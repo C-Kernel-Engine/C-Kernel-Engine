@@ -83,7 +83,9 @@ def compile_entry(folder, role, graph, config, reader):
     return declaration, set(json.loads((folder/"build-identity.json").read_text())["source_sha256"])
 
 
-def package(folder, target, draft, readers, *, packed=False):
+def package(folder, target, draft, readers, *, packed=False, q8_activations=False, q8_experts=False):
+    if (q8_activations or q8_experts) and not packed:
+        raise ValueError("Q8 activations require packed weights")
     folder.mkdir(parents=True)
     t, d = target[1], draft[1]
     conditioned = "predecessor" in draft[0].circuit["execution_exports"]["ports"]
@@ -98,7 +100,7 @@ def package(folder, target, draft, readers, *, packed=False):
     sources = set()
     for role, graph, read in zip(("target", "draft"), (target, draft), readers, strict=True):
         if packed:
-            graph = (packed_graph(graph[0]), graph[1])
+            graph = (packed_graph(graph[0], q8_activations=q8_activations, q8_experts=q8_experts), graph[1])
         declaration, providers = compile_entry(folder / role, role, *graph, read)
         sources.update(providers)
         header += declaration
@@ -107,18 +109,30 @@ def package(folder, target, draft, readers, *, packed=False):
 
 
 def link_pair(folder, sources, capacity):
+    (folder/"SHA256SUMS").unlink(missing_ok=True)
     from version.v8.scripts.mtp_verify_v8 import emit_verify
-    emit_verify(folder/"target", capacity)
-    subprocess.run(["cc", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "-static",
+    count = emit_verify(folder/"target", capacity)
+    subprocess.run(["cc", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror", "-static", f"-DCK_PACKET_OPS={count}",
                     "-ffp-contract=off", "-ffunction-sections", "-fdata-sections", "-Wl,--gc-sections",
                     "-I", ROOT/"include", "-I", folder, ROOT/"src/runtime/checked_mtp_cli.c",
                     ROOT/"src/runtime/checked_mtp_decode.c", folder/"verify.c",
                     folder/"draft/generated.c", *(ROOT/p for p in sorted(sources)), "-lm", "-lpthread",
                     "-o", folder/"decode"], check=True)
-    with (folder/"SHA256SUMS").open("w") as manifest:
-        for name in ("decode", "target.bin", "draft.bin"):
-            with (folder/name).open("rb") as f:
-                print(hashlib.file_digest(f, "sha256").hexdigest(), name, file=manifest)
+    publish_manifest(folder)
+
+
+def publish_manifest(folder):
+    """Make all three digests visible together after the pair is ready."""
+    staging = folder/".SHA256SUMS.tmp"
+    stream = staging.open("x")
+    try:
+        with stream as manifest:
+            for name in ("decode", "target.bin", "draft.bin"):
+                with (folder/name).open("rb") as f:
+                    print(hashlib.file_digest(f, "sha256").hexdigest(), name, file=manifest)
+        staging.replace(folder/"SHA256SUMS")
+    finally:
+        staging.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":
@@ -127,6 +141,8 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--capacity", type=int, default=128)
     parser.add_argument("--packed", action="store_true")
+    parser.add_argument("--q8-activations", action="store_true", help="use Q8 inputs to packed linear projections")
+    parser.add_argument("--q8-experts", action="store_true", help="use Q8_K hidden and Q8_0 down inputs for routed SwiGLU")
     args = parser.parse_args()
     c = json.loads((args.checkpoint/"config.json").read_text())
     read = checkpoint_reader(args.checkpoint)
@@ -142,4 +158,5 @@ if __name__ == "__main__":
     else:
         build = dense_decoder
     package(args.output, build(c, args.capacity, draft=False),
-            build(c, args.capacity, draft=True), (read, read), packed=args.packed)
+            build(c, args.capacity, draft=True), (read, read), packed=args.packed,
+            q8_activations=args.q8_activations, q8_experts=args.q8_experts)

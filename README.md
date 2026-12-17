@@ -945,7 +945,20 @@ The original full-precision path remains the default. Compare greedy IDs
 within each precision, since repacking can change predictions. DeepSeek
 repacking from decoded FP8 weights does not simulate FP8 activations.
 
-The optional `--batch` decoder switch verifies an anchor and its draft
+Add `--packed --q8-activations` at build time to use nearest-even Q8_0
+activation packing for checked Q8_0 projections. This changes the numerical
+contract. Biased projections, attention, routing and mixed expert inputs
+retain their existing precision. The optional MiMo replay accepts the
+same flags. It checks target IDs with PyTorch and uses an independent
+ordered block reduction for the draft because a rounding boundary can
+change subsequent quantized activations. Four-row AVX2/FMA/F16C tiles
+reuse weight blocks on eligible projections. Other CPUs retain the scalar
+or existing dispatched path.
+
+The optional `--batch` decoder switch processes the prompt before its last
+token in packets of up to 16 target rows, including at depth zero. Draft
+prefill uses the preceding authoritative target state. The final prompt
+token anchors decoding. The same switch verifies an anchor and its draft
 suffix in one native packet. The generated target groups contiguous linear
 projections across positions and appends attention rows in causal order.
 On rejection only the processed prefix survives. Later appends overwrite
@@ -962,6 +975,48 @@ second, as in the [publisher layer](https://huggingface.co/XiaomiMiMo/MiMo-7B-Ba
 Draft positions start at zero for the second input token, a uniform shift
 under relative RoPE. The offline `v8_mimo_mtp` suite uses small deterministic
 weights and an independent full-prefix NumPy oracle for both graphs.
+
+### Finding slow MTP packet operations
+
+Build a fresh native pair. From the repository root, run the following with
+a matching vocabulary and a CPU list inside the current affinity mask.
+
+```sh
+lscpu -e=CPU,CORE,CACHE,MAXMHZ
+taskset -pc $$
+PAIR=build/mimo-pair
+CPUS=0,2,4,6
+(cd "$PAIR" && CK_NUM_THREADS=4 taskset -c "$CPUS" ./decode --profile-ops --batch 3 6 9190 5612 551 419) > packet.json
+python benchmarks/report_mtp_packet.py "$PAIR/target/call.json" packet.json
+cc -std=c11 -O3 -march=native -fopenmp -Iinclude benchmarks/bench_projection_geometry.c -o build/geometry
+OMP_NUM_THREADS=4 OMP_PROC_BIND=true taskset -c "$CPUS" build/geometry 4096 4096
+```
+
+Use the same build's call IR. The two packet timing arrays index its
+operations in execution order. They sum elapsed nanoseconds across prefix
+and verification packets separately. Serial steps, draft calls, packet
+setup and cleanup are outside the arrays. Depth zero uses serial target
+steps after the prefix. Use ordinary `--profile` for speed comparisons
+to exclude per-operation clock reads. Check IDs and transaction counts
+before comparing times.
+
+The report groups projections by provider and shape. Logical weight GB/s
+counts the matrix once per evaluated target row, including rejected rows.
+For routed projections it counts selected experts only. Cache hits and
+packet reuse can raise this rate above physical memory bandwidth. Validation
+passes and repeated reads can also increase traffic. The calibration reads
+512 MiB with a standalone OpenMP benchmark and reports the median of seven
+warm runs. The time to stream a matrix once is a reference for that CPU
+set. It excludes math, unpacking, activations and synchronization. FP8
+payload excludes scale metadata. Formats with incomplete blocks are marked
+unaligned. The native pair itself uses CKE's pool.
+
+Compare masks spanning one cache domain, all physical cores, then SMT.
+Repeat with the same token IDs and reverse the trial order. Use
+`perf stat -e task-clock,cycles,instructions,cache-misses,cpu-migrations`
+around the native command, and `top -H -p PID` for worker occupancy.
+High occupancy can include spin waits. Check elapsed time and completed
+rows alongside CPU use.
 
 ### GLM draft replay
 
@@ -988,6 +1043,78 @@ The `v8_glm_mtp` suite checks both architectures on small synthetic weights.
 The standalone builder also accepts complete GLM checkpoints. A paired
 build defaults to FP32 expansion and can require hundreds of GB. Draft
 parity alone does not establish full target parity or speedup.
+
+To validate a complete weight-only pair, use a full publisher checkpoint
+with its original index and all shards. The output must contain the matching
+target and draft bundles, static CLI, weight arenas and hash manifest.
+
+```sh
+python -m version.v8.scripts.build_mtp_pair_v8 CHECKPOINT PAIR --packed --capacity 160
+OPENBLAS_NUM_THREADS=4 python -m tests.replay_glm_mtp CHECKPOINT PAIR --packed \
+  --verify-pair --prompt 1 2 3 --count 3 --depth 2
+```
+
+This checks serial, target-only and batched greedy IDs, then evaluates
+full causal prefixes from the original checkpoint. The reference inspects
+each block's attention residual and output, routed expert indices and
+weights, final feedback and logits. The conditioned draft consumes reference
+target states. The first failed trace identifies a position and buffer.
+For GLM Flash and Air, add `--q8-activations` to **both** commands to
+check packed projections with quantized inputs. This reference simulates
+eight-lane FMA reduction from original tensors. By default, expert banks use
+mixed weight-only arithmetic. Add `--q8-experts` to both the packed build
+and pair replay to select the separate routed SwiGLU contract. This packs
+hidden rows to Q8_K for the Q4_K gate and up projections and the SiLU
+products to Q8_0 for the Q8_0 down projection. Router inputs stay FP32.
+The activation oracle targets the x86 AVX2/FMA/F16C reduction order.
+Compare each pair against its own reference before measuring speed. The DeepSeek
+pair oracle covers FP32 and weight-only packing. Use the native sweep
+separately for same-precision token comparisons across depths.
+
+### Practical long-context MTP replay
+
+Use a matching raw tokenizer and a pair with room for the prompt and
+generation. For example, a capacity of 4352 allows 4096 prompt IDs and
+256 generated IDs. Choose a supported capacity when building the pair.
+
+```sh
+python -m tests.replay_mtp_workload PAIR CHECKPOINT/tokenizer.json results/summary-4096 \
+  --task summary --prompt-tokens 4096 --count 96 --threads 16 --depths 1 --profile-ops
+python -m tests.replay_mtp_workload PAIR CHECKPOINT/tokenizer.json results/code-8192 \
+  --task code --prompt-tokens 8192 --count 256 --threads 16 --depths 1 3 --trials 3
+```
+
+The summary embeds three release notes in real project material. The
+`code` and `docs` cases ask for a C test or a developer guide using the
+native MTP header. The task request stays at the end of the input.
+`--prompt-tokens` is the input length alone. A 32K model window cannot
+fit a 32K input plus a multi-token continuation. Use a compatible larger
+window for 32768 or 65536 input IDs. The Linux driver records the CPU
+mask. Use `--placement physical` for one logical CPU per allowed core or
+`--placement largest-l3` for the largest visible group sharing an L3.
+Omit `--threads` to match the selected CPU count. Use taskset to compare
+other groups. These choices constrain scheduling without ranking cores.
+
+For work completion measurements, pass the checkpoint's complete list
+of stop IDs, e.g. `--eos 151643` for MiMo-7B-Base. Only committed target
+tokens stop generation. The ID remains in the parity trace and is excluded
+from decoded content and its rate. Without stop IDs this is a fixed-budget
+runtime test and can count tokens after end of text.
+
+Add `--adaptive` to compare each fixed depth with native cost control.
+Each trial first measures target-only decode nanoseconds per emitted ID.
+After at least eight new committed tokens the native loop halves depth
+if its elapsed time per token exceeds that budget. Depth zero retires
+the draft for this request. This cannot recover draft prefill cost.
+Rebuild the standalone binary before using the new options.
+
+The offline driver uses the tokenizers package. The native executable
+processes bounded token budgets without chat wrapping, stop-string handling
+or a server. The run saves the exact IDs, decoded text, timings, transaction
+counts and hashes. Each depth must match batched target-only IDs. Only
+trust a run with the `complete` marker. Compare end-to-end time separately
+from generation throughput because draft prefill has a cost. The driver
+never executes generated C text. Review answer quality separately.
 
 ### DeepSeek-V3 NextN replay
 
@@ -1052,3 +1179,27 @@ and compares cached draft feedback, vocabulary logits and greedy IDs using
 the reference predecessor states. Only the optional oracle requires PyTorch.
 An untrusted manifest cannot establish the origin of a binary. Use a locally
 built or independently authenticated bundle.
+
+
+### Native MTP context and depth gate
+
+Use a trusted local pair built with the current CLI. The sweep takes raw
+token IDs from one vocabulary and runs each requested prefix against
+serial target-only decoding. Supply enough IDs for the longest prefix.
+
+```sh
+python -m tests.sweep_mtp_pair build/mimo-pair --contexts 4 8 --depths 1 3 7 \
+  --count 16 --threads 6 --trials 3 --serial --prompt 9707 11 1879 0 358 2776 13 198
+```
+
+The gate verifies the three file hashes and checks every output ID and
+transaction count. It always includes serial and batched depth zero.
+`--serial` also checks each assisted depth with serial verification.
+`./decode --profile --batch DEPTH COUNT TOKEN...` exposes the same native
+counters. Prefix time includes both graphs before the anchor. Target and
+draft time cover their remaining calls, including corrections. Wall time
+includes process startup. Compare target rows with the output count to
+measure rejected work. Each JSON line identifies the manifest, raw input,
+requested threads, counters and timings. A failed invocation invalidates
+the sweep even if earlier records passed. Use matched hardware and multiple
+trials for performance comparisons.

@@ -7,6 +7,8 @@ import sys
 import subprocess
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "version/v8/scripts"))
 
@@ -36,7 +38,6 @@ def test_gguf_tag_selects_declared_generated_policy() -> None:
 
 
 def test_unknown_declared_profile_cannot_fall_back_to_gpt2() -> None:
-    import pytest
 
     with pytest.raises(ValueError, match="unsupported BPE pretokenizer"):
         build_ir_v8._generate_tokenizer_c_code(
@@ -91,3 +92,113 @@ def test_native_newline_boundaries_differ_from_gpt2() -> None:
     assert encode(2, "A\n\n\nB") == [0, 3, 2, 1]
     assert encode(2, "A\n\t B") == [0, 5, 6, 1]
     assert encode(2, "A  1") == [0, 7, 8]
+
+
+def test_added_tokens_preserve_longest_match_and_updates_after_growth():
+    subprocess.run(["make", "build/libckernel_tokenizer.so"], cwd=ROOT,
+                   check=True, capture_output=True)
+    lib = ctypes.CDLL(str(ROOT / "build/libckernel_tokenizer.so"))
+    lib.ck_true_bpe_create.restype = ctypes.c_void_p
+    lib.ck_true_bpe_free.argtypes = [ctypes.c_void_p]
+    lib.ck_true_bpe_add_special_token.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int32]
+    lib.ck_true_bpe_encode.argtypes = [
+        ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int, ctypes.POINTER(ctypes.c_int32), ctypes.c_int,
+    ]
+    handle = lib.ck_true_bpe_create()
+    assert handle
+    try:
+        # Out-of-order insertions cross allocation boundaries and shift later byte ranges.
+        entries = [("世界".encode(), 1), (b"<", 2), (b"<svg", 3), (b"<svg>", 4),
+                   (b"1234", 5), (b"12", 6), (b" xmlns=", 7), (b"\xff", 8)]
+        for text, token in entries + [(bytes([i])+b"!", i+100) for i in range(255, 0, -1)]:
+            assert lib.ck_true_bpe_add_special_token(handle, text, token) == 0
+        assert lib.ck_true_bpe_add_special_token(handle, b"<svg", 42) == 0
+        prompt = b"<svg>123412" + "世界".encode() + b"\xff<svg xmlns=<"
+        out = (ctypes.c_int32 * 8)()
+        assert lib.ck_true_bpe_encode(handle, prompt, len(prompt), out, 8) == 8
+        assert list(out) == [4, 5, 6, 1, 8, 42, 7, 2]
+        assert lib.ck_true_bpe_encode(handle, prompt, len(prompt), out, 7) == -1
+    finally:
+        lib.ck_true_bpe_free(handle)
+
+
+def test_unlimited_svg_added_tokens():
+    """Optional full vocabulary comparison with the publisher tokenizer."""
+    import hashlib
+    import json
+    import os
+    import statistics
+    import timeit
+
+    checkpoint = os.environ.get("CK_UNLIMITED_SVG_CHECKPOINT")
+    if not checkpoint:
+        pytest.skip("set CK_UNLIMITED_SVG_CHECKPOINT to compare the SVG tokenizer")
+    from tokenizers import Tokenizer
+
+    path = Path(checkpoint) / "tokenizer.json"
+    data = path.read_bytes()
+    assert hashlib.sha256(data).hexdigest() == "1c48b414abc79b697aeda45882188988393557ac349850e684fa1cd5c47304ad"
+    reference = Tokenizer.from_file(str(path))
+    if hasattr(reference, "compile"):
+        reference = reference.compile()
+    spec = json.loads(data)
+    model = spec["model"]
+    vocab = model["vocab"]
+    blob, offsets = bytearray(), []
+    for i, key in enumerate(sorted(vocab, key=vocab.get)):
+        assert vocab[key] == i
+        offsets.append(len(blob))
+        blob.extend(key.encode() + b"\0")
+    merges = [idx for a, b in model["merges"] for idx in (vocab[a], vocab[b], vocab[a+b])]
+
+    def array(values):
+        return (ctypes.c_int32 * len(values))(*values)
+
+    subprocess.run(["make", "build/libckernel_tokenizer.so"], cwd=ROOT, check=True, capture_output=True)
+    lib = ctypes.CDLL(str(ROOT / "build/libckernel_tokenizer.so"))
+    lib.ck_true_bpe_create.restype = ctypes.c_void_p
+    handle = ctypes.c_void_p(lib.ck_true_bpe_create())
+    assert handle
+    try:
+        assert lib.ck_true_bpe_load_binary(handle, len(vocab), array(offsets), bytes(blob),
+                                           len(merges)//3, array(merges)) == 0
+        for entry in spec["added_tokens"]:
+            assert lib.ck_true_bpe_add_special_token(handle, entry["content"].encode(), entry["id"]) == 0
+        lib.ck_true_bpe_set_config(handle, ctypes.byref(Config(False, False, True, 1, 1)))
+        diagram = (ROOT / "docs/site/assets/batch2-decode-loop-v8.svg").read_text()
+        for text in (" SVG:", "123456789", "Résumé 世界 文本 🧠 CK-42\n\t", diagram):
+            encoded = text.encode()
+            result = (ctypes.c_int32 * (len(encoded)+1))()
+
+            def encode():
+                return lib.ck_true_bpe_encode(handle, encoded, len(encoded), result, len(result))
+
+            n = encode()
+            assert n > 0 and result[:n] == reference.encode(text, add_special_tokens=False).ids
+            samples = timeit.repeat(encode, number=3, repeat=7)
+            print(f"{n} tokens, median {statistics.median(samples)*1e6/3:.2f} us per native encode")
+    finally:
+        lib.ck_true_bpe_free(handle)
+
+
+def test_bpe_chunk_lifetime_across_merges_and_unknown_bytes():
+    subprocess.run(["make", "build/libckernel_tokenizer.so"], cwd=ROOT,
+                   check=True, capture_output=True)
+    lib = ctypes.CDLL(str(ROOT / "build/libckernel_tokenizer.so"))
+    lib.ck_true_bpe_create.restype = ctypes.c_void_p
+    handle = ctypes.c_void_p(lib.ck_true_bpe_create())
+    assert handle.value
+    try:
+        for i, piece in enumerate((b"a", b"b", b"c", b"abc", b"<0x78>", b"<0x79>")):
+            assert lib.ck_true_bpe_add_token(handle, piece, i, ctypes.c_float(0)) == 0
+        # ID 10 has no vocabulary string. The next merge consumes it by ID.
+        assert lib.ck_true_bpe_add_merge(handle, 0, 1, 10, 0) == 0
+        assert lib.ck_true_bpe_add_merge(handle, 10, 2, 3, 1) == 0
+        lib.ck_true_bpe_set_config(handle, ctypes.byref(Config(False, False, True, 3, 0)))
+        data = b"xabcyabcx"
+        out = (ctypes.c_int32 * 5)()
+        assert lib.ck_true_bpe_encode(handle, data, len(data), out, 4) == -1
+        assert lib.ck_true_bpe_encode(handle, data, len(data), out, 5) == 5
+        assert list(out) == [4, 3, 5, 3, 4]
+    finally:
+        lib.ck_true_bpe_free(handle)
