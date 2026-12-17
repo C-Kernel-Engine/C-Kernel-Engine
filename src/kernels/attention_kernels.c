@@ -5908,7 +5908,9 @@ void attention_forward_full_head_major_gqa_ggml_strided_workspace(
         return;
     }
 
+#ifndef CK_SERIAL_ATTENTION
 #pragma omp parallel for schedule(static) if(num_heads > 1)
+#endif
     for (int h = 0; h < num_heads; ++h) {
         float *score_row = score_rows + (size_t) h * (size_t) token_count;
         float *v_cols = v_columns + (size_t) h * (size_t) head_dim * (size_t) token_count;
@@ -9069,14 +9071,18 @@ static inline __m512 ck_pytorch_flash_fexp_u20_f32x16(__m512 values)
 }
 
 static float ck_pytorch_exp_sum_bf16(
-    float *scores, uint16_t *probabilities, int count, float maximum)
+    float *scores, uint16_t *probabilities, int count, float maximum,
+    ck_attention_reduction_t reduction)
 {
     const __m512 maximum_v = _mm512_set1_ps(maximum);
     __m512 sum_lo_v = _mm512_setzero_ps();
     __m512 sum_hi_v = _mm512_setzero_ps();
     __m512 sum_tail_v = _mm512_setzero_ps();
     int i = 0;
-    for (; i + 32 <= count; i += 32) {
+    /* PyTorch 2.12 accumulates consecutive vectors in one register. The
+     * paired loop changes rounding even when the probabilities are identical. */
+    const int paired = reduction == CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH;
+    for (; paired && i + 32 <= count; i += 32) {
         __m512 values_lo = _mm512_sub_ps(
             _mm512_loadu_ps(scores + i), maximum_v);
         __m512 values_hi = _mm512_sub_ps(
@@ -9556,7 +9562,7 @@ static ck_attention_status_t ck_attention_decode_bf16_pytorch_math_gqa(
 static ck_attention_status_t ck_attention_prefill_bf16_pytorch_cpu_flash(
     const float *q, const uint16_t *k_cache, const uint16_t *v_cache,
     float *output, int heads, int kv_heads, int tokens, int past,
-    int capacity, int dim, int stride)
+    int capacity, int dim, int stride, ck_attention_reduction_t reduction)
 {
     enum { Q_TILE = 64, KV_TILE = 512, MAX_DIM = 512 };
     if (!ck_pytorch_bf16_gemm || !ck_pytorch_attention_expf16 || dim > MAX_DIM)
@@ -9598,7 +9604,8 @@ static ck_attention_status_t ck_attention_prefill_bf16_pytorch_cpu_flash(
                     for (int j = valid; j < cols; ++j) row[j] = -INFINITY;
                     float maximum = fmaxf(maxima[i], ck_pytorch_scale_max_f32(row, cols, scale));
                     float prev = expf(maxima[i] - maximum);
-                    sums[i] = prev * sums[i] + ck_pytorch_exp_sum_bf16(row, probs + i * cols, cols, maximum);
+                    sums[i] = prev * sums[i] + ck_pytorch_exp_sum_bf16(
+                        row, probs + i * cols, cols, maximum, reduction);
                     maxima[i] = maximum;
                     if (start)
                         for (int d = 0; d < dim; ++d) dst[i * dim + d] *= prev;
@@ -9820,7 +9827,8 @@ static ck_attention_status_t ck_attention_decode_bf16_pytorch_cpu_flash_masked(
     int kv_tokens,
     int cache_capacity,
     int head_dim,
-    int aligned_head_dim)
+    int aligned_head_dim,
+    ck_attention_reduction_t reduction)
 {
     enum { CK_PYTORCH_KV_SPLIT = 512, CK_PYTORCH_MAX_HEAD_DIM = 512 };
     if (head_dim > CK_PYTORCH_MAX_HEAD_DIM || aligned_head_dim > CK_PYTORCH_MAX_HEAD_DIM) {
@@ -9894,7 +9902,7 @@ static ck_attention_status_t ck_attention_decode_bf16_pytorch_cpu_flash_masked(
             const float block_max = ck_pytorch_scale_max_f32(scores, block, scale);
             const float maximum = running_max > block_max ? running_max : block_max;
             const float block_sum = ck_pytorch_exp_sum_bf16(
-                scores, probabilities, block, maximum);
+                scores, probabilities, block, maximum, reduction);
             const float previous_scale = expf(running_max - maximum);
             running_sum = block_sum + previous_scale * running_sum;
             if (has_destination) {
@@ -10002,7 +10010,7 @@ void attention_forward_sparse_token_major_gqa_bf16cache_pytorch_cpu_flash_contra
                 output + (size_t)row * (size_t)query_heads * (size_t)head_dim,
                 selected_indices + (size_t)row * (size_t)selection_width,
                 selection_width, query_heads, kv_heads, visible_tokens,
-                context_length, head_dim, head_dim);
+                context_length, head_dim, head_dim, CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH);
         if (status != CK_ATTENTION_STATUS_OK) {
             fprintf(stderr,
                     "CK sparse BF16 CPU-flash attention unavailable (status=%d)\n",
@@ -10338,11 +10346,12 @@ ck_attention_status_t attention_forward_decode_head_major_gqa_bf16cache_pytorch_
         return CK_ATTENTION_STATUS_INVALID_ARGUMENT;
     }
 #if defined(__AVX512F__)
-    if (reduction == CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH) {
+    if (reduction == CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH ||
+        reduction == CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH_212) {
         pthread_once(&ck_pytorch_attention_once, ck_bind_pytorch_attention_primitives);
         return ck_attention_decode_bf16_pytorch_cpu_flash_masked(
             q_token, k_cache, v_cache, out_token, NULL, 0, num_heads,
-            num_kv_heads, kv_tokens, cache_capacity, head_dim, aligned_head_dim);
+            num_kv_heads, kv_tokens, cache_capacity, head_dim, aligned_head_dim, reduction);
     }
 #endif
     if (reduction != CK_ATTN_REDUCTION_BF16_PYTORCH_SDPA) {
@@ -10539,11 +10548,12 @@ ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_full_bf16c
         return CK_ATTENTION_STATUS_INVALID_ARGUMENT;
     }
 #if defined(__AVX512F__)
-    if (reduction == CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH) {
+    if (reduction == CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH ||
+        reduction == CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH_212) {
         pthread_once(&ck_pytorch_attention_once, ck_bind_pytorch_attention_primitives);
         return ck_attention_prefill_bf16_pytorch_cpu_flash(
             q, k_cache, v_cache, output, num_heads, num_kv_heads, q_tokens,
-            past_tokens, cache_capacity, head_dim, aligned_head_dim);
+            past_tokens, cache_capacity, head_dim, aligned_head_dim, reduction);
     }
 #endif
     if (reduction != CK_ATTN_REDUCTION_BF16_PYTORCH_SDPA) {
@@ -10722,7 +10732,9 @@ void attention_forward_decode_head_major_gqa_regular(const float *q_token,
     #define FLASH_QUERY_IMPL_DECODE attention_flash_query_causal
 #endif
 
+#ifndef CK_SERIAL_ATTENTION
 #pragma omp parallel for schedule(static) if(num_heads > 1)
+#endif
     for (int h = 0; h < num_heads; ++h) {
         int kv_head = (int)((long long)h * (long long)num_kv_heads / (long long)num_heads);
         const float *q_vec = q_token + (size_t)h * (size_t)aligned_head_dim;

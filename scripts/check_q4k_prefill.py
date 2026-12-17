@@ -12,17 +12,23 @@ import subprocess
 import sys
 
 
+# Seven iterations of a short prompt can finish in under two milliseconds,
+# making worker scheduling dominate the sample on shared runners. Time both
+# implementations over the same longer window at every prompt length.
+REPEATS = 32
+
+
 def measure(binary, tokens, threads, limit):
     env = dict(os.environ, CK_NUM_THREADS=str(threads), CK_THREADPOOL_CAPACITY=str(threads),
                CK_Q4K_LLAMA_THREADS=str(threads), OMP_NUM_THREADS="1",
                CK_Q4K_PERF_M=str(tokens), CK_Q4K_PERF_N="2048", CK_Q4K_PERF_K="2048",
-               CK_Q4K_PERF_REPEATS="7")
+               CK_Q4K_PERF_REPEATS=str(REPEATS))
     # Enforce the limit on the median of three independent process runs.
     env.pop("CK_Q4K_LLAMA_MAX_RATIO", None)
     case = dict(tokens=tokens, samples=[], passed=False)
     for _ in range(3):
         result = subprocess.run([binary, "--perf"], capture_output=True, text=True, env=env)
-        match = re.search(rf"Q4_K performance: M={tokens} N=2048 K=2048 repeats=7 "
+        match = re.search(rf"Q4_K performance: M={tokens} N=2048 K=2048 repeats={REPEATS} "
                           r"ck_ms=([0-9.]+) llama_ms=([0-9.]+) ck_over_llama=([0-9.]+)", result.stdout)
         exact = f"bit_exact ({tokens * 2048} values) [PASS]"
         if result.returncode or not match or exact not in result.stdout:
@@ -92,7 +98,7 @@ def main():
                   ggml_cpu_sha256=hashlib.sha256(lib.read_bytes()).hexdigest(),
                   host=platform.node(), cpu=cpu, affinity=sorted(os.sched_getaffinity(0))
                   if hasattr(os, "sched_getaffinity") else None,
-                  n=2048, k=2048, repeats=7, cases=cases)
+                  n=2048, k=2048, repeats=REPEATS, cases=cases)
     baseline = os.getenv("CK_Q4K_BASELINE")
     if baseline:
         if Path(baseline).resolve() == args.output.resolve():

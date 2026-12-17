@@ -34,6 +34,55 @@ DEFAULT_REPORT = ROOT / "version" / "v8" / ".cache" / "reports" / "training_cert
 DEFAULT_RUN_DIR = ROOT / "version" / "v8" / ".cache" / "training_certification" / "fp32_dense_2layer"
 
 
+def initialize_f32_tensors(shapes, *, seed, std, unit_scales=()):
+    """Create a deterministic FP32 fixture independent of declaration order."""
+    rng = np.random.default_rng(seed)
+    return {
+        name: (np.ones(shape, "f4") if name in unit_scales
+               else rng.normal(0, std, shape).astype("f4"))
+        for name, shape in sorted(shapes.items())
+    }
+
+
+def epoch_permutations(size, epochs, *, seed):
+    rng = np.random.default_rng(seed)
+    for _ in range(epochs):
+        yield rng.permutation(size)
+
+
+def f32_snapshot_views(arena, entries, shapes):
+    """Use the same byte offsets for live weights and their gradient mirror."""
+    return {
+        item["name"]: np.ndarray(shapes[item["name"]], "f4", buffer=arena, offset=item["abs_offset"])
+        for item in entries
+    }
+
+
+def save_tensor_snapshot(path, tensors):
+    if any(np.asarray(value).dtype.hasobject for value in tensors.values()):
+        raise ValueError("snapshot cannot contain Python objects")
+    np.savez(path, **tensors)
+
+
+def load_tensor_snapshot(path, keys):
+    with np.load(path, allow_pickle=False) as data:
+        if sorted(data.files) != sorted(keys):
+            raise ValueError("checkpoint schema mismatch")
+        return {name: data[name] for name in data.files}
+
+
+def save_replay_logits(path, rows):
+    np.save(path, np.stack(rows), allow_pickle=False)
+
+
+def verify_replay_logits(path, rows):
+    expected = np.load(path, allow_pickle=False)
+    actual = np.stack(rows)
+    if actual.dtype != expected.dtype or not np.isfinite(actual).all() or not np.array_equal(actual, expected):
+        raise ValueError("reloaded logits differ from the saved replay")
+    return actual.size
+
+
 def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 

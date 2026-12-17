@@ -4,49 +4,21 @@ import hashlib
 import json
 import math
 from pathlib import Path
+import struct
 import subprocess
-
-import numpy as np
 
 from version.v8.scripts.compile_checked_bundle_v8 import ROOT, compile_native_graph
 from version.v8.scripts.checked_execution_exports_v8 import load_exports
-from version.v8.scripts.mtp_packing_v8 import pack, packed_graph, storage_bytes
+from version.v8.scripts.mtp_packing_v8 import packed_graph
+from version.v8.scripts.convert_safetensors_to_bump_v8 import pack_weight_rows, packed_weight_bytes
 from version.v8.scripts.mimo_mtp_v8 import dense_decoder
 
 
 def checkpoint_reader(folder):
-    """Use the converter's validated directory and stream BF16 rows without torch."""
-    from version.v8.scripts.convert_safetensors_to_bump_v8 import _load_safetensors_headers
-    headers = _load_safetensors_headers(folder)
-    shards = {}
-    for path in {item.shard for item in headers.values()}:
-        with path.open("rb") as f:
-            length = int.from_bytes(f.read(8), "little")
-            shards[path] = (8 + length, json.loads(f.read(length)))
-
-    def raw_tensor(key, shape, storage, dtype):
-        item = headers[key]
-        base, tensors = shards[item.shard]
-        start, end = tensors[key]["data_offsets"]
-        if item.shape != shape or item.dtype != storage or end-start != np.dtype(dtype).itemsize*math.prod(shape):
-            raise ValueError(f"unexpected checkpoint layout for {key}")
-        return np.memmap(item.shard, mode="r", offset=base+start, dtype=dtype, shape=tuple(shape))
-
-    def read(key, shape):
-        if headers[key].dtype == "F8_E4M3":
-            from version.v8.scripts.deepseek_mtp_v8 import expand_e4m3
-            if len(shape) != 2:
-                raise ValueError("expected a block-scaled matrix")
-            scales = raw_tensor(key+"_scale_inv", [(n+127)//128 for n in shape], "F32", "<f4")
-            yield from expand_e4m3(raw_tensor(key, shape, "F8_E4M3", "u1"), scales)
-            return
-        dtype = "<f4" if key.endswith(".e_score_correction_bias") else "<u2"
-        storage = "F32" if dtype == "<f4" else "BF16"
-        raw = raw_tensor(key, shape, storage, dtype)
-        for i in range(0, len(raw), 1024):
-            yield raw[i:i+1024] if dtype == "<f4" else (raw[i:i+1024].astype("<u4") << 16).view("<f4")
-
-    return read
+    """Use the converter's validated directory and stream BF16 rows and FP32 router corrections."""
+    from version.v8.scripts.convert_safetensors_to_bump_v8 import bf16_row_reader
+    from version.v8.scripts.deepseek_mtp_v8 import expand_e4m3
+    return bf16_row_reader(folder, fp32_suffixes=(".e_score_correction_bias",), expand_e4m3=expand_e4m3)
 
 
 def compile_entry(folder, role, graph, config, reader):
@@ -54,7 +26,7 @@ def compile_entry(folder, role, graph, config, reader):
     entries = []
     offset = 0
     for key, (shape, dtype) in graph.weights.items():
-        size = storage_bytes(shape, dtype)
+        size = packed_weight_bytes(shape, dtype)
         offset = (offset + 63) & ~63
         entries.append(dict(name=key, shape=shape, dtype=dtype, size=size, file_offset=offset))
         offset += size
@@ -90,19 +62,20 @@ def compile_entry(folder, role, graph, config, reader):
                 if item["size"] < count*4:
                     raise ValueError("invalid expert bank index capacity")
                 out.seek(item["abs_offset"])
-                np.arange(count, dtype="<i4").tofile(out)
+                out.write(struct.pack(f"<{count}i", *range(count)))
         for item in layout["memory"]["weights"]["entries"]:
             key = item["name"]
             shape, dtype = graph.weights[key]
             out.seek(item["abs_offset"])
             rows = 0
             for a in reader(key, shape):
-                if (a.dtype != np.dtype("<f4") or a.ndim != len(shape) or list(a.shape[1:]) != shape[1:]
-                        or not 0 < len(a) <= shape[0]-rows or not np.isfinite(a).all()):
+                if (a.dtype != "<f4" or a.ndim != len(shape) or list(a.shape[1:]) != shape[1:]
+                        or not 0 < len(a) <= shape[0]-rows
+                        or not math.isfinite(a.min()) or not math.isfinite(a.max())):
                     raise ValueError("invalid slice for " + key)
-                pack(a, dtype).tofile(out)
+                pack_weight_rows(a, dtype).tofile(out)
                 rows += len(a)
-            if rows != shape[0] or out.tell() != item["abs_offset"] + storage_bytes(shape, dtype):
+            if rows != shape[0] or out.tell() != item["abs_offset"] + packed_weight_bytes(shape, dtype):
                 raise ValueError("short read for " + key)
     args = ", ".join(map(str, [fn, arena, *offsets, width, "NULL"]))
     declaration = (f"int {fn}(uint8_t *, size_t, size_t);\n"

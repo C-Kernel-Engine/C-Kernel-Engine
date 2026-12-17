@@ -18,8 +18,10 @@ from typing import Any
 
 
 if __package__:
+    from .multimodal_contract_v8 import declarations, text_config, precision
     from .nemotron_schedule_v8 import backbone_layers, mixed_weights
 else:
+    from multimodal_contract_v8 import declarations, text_config, precision
     from nemotron_schedule_v8 import backbone_layers, mixed_weights
 
 
@@ -54,13 +56,17 @@ def _model_root(path: Path) -> Path:
 
 
 def _text_config(config: dict[str, Any]) -> dict[str, Any]:
-    return config.get("text_config") if isinstance(config.get("text_config"), dict) else config
+    return text_config(config)
 
 
 def _infer_arch(config: dict[str, Any]) -> str:
     text = _text_config(config)
     model_type = str(text.get("model_type") or config.get("model_type") or "").lower()
     architectures = " ".join(str(x).lower() for x in config.get("architectures", []))
+    if config.get("architectures") == ["LiLiCorrDraftModel"]:
+        return "lilicorr_draft"
+    if model_type in {"qwen3_next", "qwen3_5_moe_text", "qwen3_5_moe"}:
+        return model_type
     # Instella deliberately publishes model_type=deepseek_v3 because it reuses
     # Transformers' DeepSeek-V3 blocks.  Its architecture class is authoritative:
     # gated MLA and FarSkip two-stream residuals are not stock DeepSeek-V3.
@@ -70,10 +76,14 @@ def _infer_arch(config: dict[str, Any]) -> str:
         return "qwen35"
     if "nemotron_h" in model_type or "nemotronh" in architectures:
         return "nemotron_h"
-    if "kimi_vl" in model_type or "kimivl" in architectures or "kimi" in architectures:
+    if str(config.get("model_type", "")).startswith("kimi_") and config["model_type"] != "kimi_vl":
+        return config["model_type"]
+    if "kimi_vl" in model_type or "kimivl" in architectures:
         return "kimi_vl"
     if "cohere" in model_type or "cohere" in architectures or "command" in model_type:
         return "cohere"
+    if config.get("model_type") in ("gemma4_assistant", "gemma4_unified_assistant"):
+        return config["model_type"]
     if "gemma" in model_type and "4" in model_type:
         return "gemma4"
     if "gemma" in model_type and "3" in model_type:
@@ -145,7 +155,8 @@ def _instella_moe_layers(config: dict[str, Any]) -> list[str]:
 def _layer_kinds(arch: str, config: dict[str, Any]) -> list[str]:
     text = _text_config(config)
     if arch == "nemotron_h":
-        count = int(text.get("num_hidden_layers") or 0)
+        schedule = text.get("layers_block_type")
+        count = int(text.get("num_hidden_layers", len(schedule) if isinstance(schedule, list) else 0) or 0)
         try:
             return backbone_layers(text, count)
         except ValueError:
@@ -402,9 +413,10 @@ def suggest_template(config: dict[str, Any]) -> dict[str, Any]:
     if arch == "gemma4":
         footer = ["final_rmsnorm", "final_logit_softcap", "weight_tying", "logits"]
     modalities = ["text"]
-    if isinstance(config.get("vision_config"), dict):
+    declared = declarations(config)
+    if declared["vision"]:
         modalities.append("vision")
-    if isinstance(config.get("audio_config"), dict):
+    if declared["audio"]:
         modalities.append("audio")
     return {
         "candidate_template": template_name,
@@ -482,8 +494,25 @@ def inspect_config(config: dict[str, Any], *, model_root: Path | None = None, in
         missing_ops.extend(["checkpoint_attention_override", "checkpoint_decision_readout"])
     kernel_report = _kernel_registry_report(required_ops)
     template_suggestion = suggest_template(config)
+    declared = declarations(config)
+    decoder_status = "supported" if not missing_ops else "bringup_required"
+    # A decoder template cannot establish image preprocessing, projection,
+    # media positions, or replay of the resulting mixed prefix.
+    if declared["vision"]:
+        missing_ops.append("image_to_answer_validation")
+    if declared["draft"] == "conflict":
+        missing_ops.append("conflicting_mtp_configuration")
     status = "supported" if not missing_ops else "bringup_required"
     report = {
+        "decoder_contract_status": decoder_status,
+        "capabilities": {
+            "scope": "configuration_only",
+            "declared_precision": precision(config),
+            "vision": "unverified" if declared["vision"] else "not_declared",
+            "mtp": declared["draft"],
+            "mtp_steps": declared["steps"],
+            "vision_mtp_execution": "unverified" if declared["vision"] else "not_applicable",
+        },
         "arch": arch,
         "model_type": text.get("model_type") or config.get("model_type"),
         "architectures": config.get("architectures", []),
