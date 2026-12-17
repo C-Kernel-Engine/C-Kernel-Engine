@@ -29,3 +29,24 @@ def test_sweep_detects_disagreement(tmp_path, monkeypatch):
     (tmp_path/"SHA256SUMS").write_text("a decode\n")
     with pytest.raises(ValueError, match="incomplete pair manifest"):
         list(sweep(tmp_path, [1, 2], [2], [1], 1, 2, 1))
+
+
+def test_pair_manifest_publication(tmp_path, monkeypatch):
+    import hashlib
+    import pytest
+    from version.v8.scripts.build_mtp_pair_v8 import publish_manifest
+
+    digest = hashlib.file_digest
+    def inspect(stream, algorithm):
+        assert not (tmp_path/"SHA256SUMS").exists()
+        return digest(stream, algorithm)
+
+    monkeypatch.setattr(hashlib, "file_digest", inspect)
+    for name in ("decode", "target.bin"):
+        (tmp_path/name).write_bytes(name.encode())
+    with pytest.raises(FileNotFoundError):
+        publish_manifest(tmp_path)
+    assert not (tmp_path/"SHA256SUMS").exists()
+    (tmp_path/"draft.bin").write_bytes(b"draft")
+    publish_manifest(tmp_path)
+    subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=tmp_path, check=True)
