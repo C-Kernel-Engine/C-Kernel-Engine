@@ -18,7 +18,7 @@ REGISTRY = MAPS / "KERNEL_REGISTRY.json"
 EXCLUDED = {"KERNEL_REGISTRY.json", "kernel_bindings.json", "kernel_bindings.overlay.json"}
 BUILD_IR = ROOT / "version" / "v8" / "scripts" / "build_ir_v8.py"
 EXPECTED_GOVERNED_MAP_COUNT = 346
-EXPECTED_MAP_OWNED_ABI_COUNT = 671
+EXPECTED_MAP_OWNED_ABI_COUNT = 688
 GLM4_PARITY_PROVIDERS = {
     "rope_forward_qk_pairwise_llama_cpu",
     "rope_precompute_cache_llama_cpu",
@@ -247,7 +247,18 @@ class V8KernelCallABITests(unittest.TestCase):
         call_abis = build_ir_v8.load_kernel_call_abis()
         legacy = build_ir_v8.load_kernel_bindings()
         self.assertEqual(len(call_abis), EXPECTED_MAP_OWNED_ABI_COUNT)
+        for op in ("axis", "binary", "constant", "conv", "expand", "join",
+                   "mm", "pick", "pool", "select", "unary"):
+            self.assertIn(f"tensor_{op}_f32_checked", call_abis)
+        for provider in (
+            "attention_ranges_checked_bf16_tree64",
+            "full_softmax_topk_unrenormalized_lanes8_f32_checked",
+            "linear_rows_checked_no_bias_lanes8_f32",
+            "routed_swiglu_tree64_fp32_route_sum_bf16_checked",
+        ):
+            self.assertIn(provider, call_abis)
         self.assertIn("grouped_sigmoid_router_checked_f32", call_abis)
+        self.assertIn("calibrated_prefix_softmax_rows_checked_f32", call_abis)
         self.assertIn("rope_split_yarn_position_f32_checked", call_abis)
         self.assertIn("diffusion_unit_guidance_checked", call_abis)
         self.assertIn("linear_rows_iq2_xs_q8_k_checked_f32", call_abis)
@@ -266,6 +277,7 @@ class V8KernelCallABITests(unittest.TestCase):
         self.assertIn("routed_softcapped_experts_checked_iq3_xxs_iq4_nl", call_abis)
         self.assertIn("routed_swiglu_experts_checked_q4_k_q5_0", call_abis)
         self.assertIn("routed_swiglu_experts_checked_q4_k_q8_0", call_abis)
+        self.assertIn("routed_swiglu_experts_checked_q4_k_q8_0_q8_activation", call_abis)
         self.assertIn("routed_relu2_experts_checked_iq4_nl", call_abis)
         self.assertIn("linear_rows_bf16_lanes_checked_f32", call_abis)
         self.assertIn("attention_decode_append_pair_checked_f32", call_abis)

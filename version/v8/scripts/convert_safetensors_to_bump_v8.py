@@ -813,7 +813,7 @@ def _scaled_fp8_moe_refs(
 
 
 def packed_weight_bytes(shape, dtype):
-    block, size = {"F32": (1, 4), "Q8_0": (32, 34), "Q4_K": (256, 144)}[dtype]
+    block, size = {"F32": (1, 4), "Q8_0": (32, 34), "Q4_K": (256, 144), "Q8_K": (256, 292)}[dtype]
     if shape[-1] % block:
         raise ValueError(f"{dtype} requires complete {block}-element rows")
     return math.prod(shape) // block * size

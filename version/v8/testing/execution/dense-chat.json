@@ -1,6 +1,6 @@
 {
-  "model": "Mistral 7B v0.3, Devstral Small 2507, Llama 3.1 and 3.2, Phi-3 and Phi-4",
-  "capability": "Run pinned dense GGUF chat protocols over four local interfaces",
+  "model": "Mistral 7B v0.3, Devstral Small 2507, Llama 3.1 and 3.2, Phi-3, Phi-4, Ministral 3 Instruct 2512 and Devstral Small 2",
+  "capability": "Run pinned dense GGUF chat protocols over four local interfaces, including checkpoint-specific prompts and bounded YaRN text generation",
   "stages": [
     "format",
     "tokenize",
@@ -11,5 +11,5 @@
     "deliver"
   ],
   "status": "partial",
-  "remaining": "Investigate the longer Llama 3.1 and Phi-4 Mini greedy divergences. Verify each checkpoint on both CPUs. Record independent kernel call counts, native failure propagation and recovery for all stages."
+  "remaining": "Investigate the longer Llama 3.1 and Phi-4 Mini greedy divergences. Verify each checkpoint on both CPUs. For Ministral 3 and Devstral Small 2, implement position-dependent attention temperature before expanding past the original context. Verify longer real prompts. Record independent kernel call counts, native failure propagation and recovery for all stages."
 }

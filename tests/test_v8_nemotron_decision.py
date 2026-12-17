@@ -319,3 +319,21 @@ int ck_packed_decision_backbone(uint8_t *p, size_t n) {
     (tmp_path / "decision.json").write_text(json.dumps(manifest))
     arena.write_bytes(b"x"*128)
     assert subprocess.run(command+["--request", req], env=env).returncode != 0
+
+
+@pytest.mark.parametrize("state,count,digest", [
+    ("Überweisung nicht erhalten", 408, "987151a5e88e64d5fdd682e66fcd3a97c2cba78935f07bc89cc32f080a18e314"),
+    ("  A\t\n   B\r\n  ", 420, "0c23da4698dcf1995ab07eb2f2a4a5a896ce624fb42200f16c0ad360adef982f"),
+    ("def HTTPServer(x):\n    return x+42\n", 435, "7e8cbfe26692a0857eeeda4c4650d04b1470a5454284bf5bdfc9873a3592b5c5"),
+])
+def test_native_rendered_decision_ids(state, count, digest):
+    """Independent tokenizer 0.22.2 on the entire rendered invoice, including controls."""
+    import hashlib
+    from tests.package_nemotron_decision import inputs
+
+    request = json.loads((FIXTURES / "request.json").read_text())
+    layout = prepare(checkpoint(), dict(request, state=state))
+    ids = np.asarray(layout.token_ids, dtype="<i4")
+    assert ids.size == count
+    assert hashlib.sha256(ids.tobytes()).hexdigest() == digest
+    assert tuple(x for read in inputs(layout)["reads"] for x in read) == layout.token_ids
