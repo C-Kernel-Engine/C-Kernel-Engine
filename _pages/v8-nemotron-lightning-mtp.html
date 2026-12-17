@@ -50,6 +50,23 @@ once for both rows. The router uses FP32 weights. Use <code>--fp32-dense</code> 
 replay command to compare with the original dense projection provider.
 The PyTorch draft oracle requires identical expert and draft IDs, and compares
 every logit with absolute tolerance 0.0002 and relative tolerance 0.0001.</p>
+<h2>Verify prompt IDs before loading the checkpoint</h2>
+<p>From the repository root, use the pinned BF16 snapshot above and a fresh
+output directory. For this check only, config.json and tokenizer.json suffice.</p>
+<pre><code class="language-bash">python -m pip install numpy regex jinja2 jsonschema safetensors ml_dtypes
+make build/libckernel_tokenizer.so
+python -m tests.bench_lightning_decode --checkpoint "$CKPT" --output build/lightning-inputs --inputs-only</code></pre>
+<p>Expect three verified prompts and an inputs.json file. The full benchmark
+runs the same ID gate before compiling. The reader splits original Unicode text
+using the pinned expression and sends UTF-8 spans to CKE’s C byte mapper and BPE.
+The target and draft loaders use NumPy Safetensors and ml_dtypes. PyTorch and
+Transformers are still required for the independent oracle.</p>
+<p>Horizon results include a SHA-256 digest of little-endian int32 prompt IDs,
+prefix and suffix lengths, and source segment offsets and digests. Compare
+identical source revisions before attributing a change to tokenization.
+The check_stage field distinguishes an incomplete answer, a source filter
+rejection, compilation failure and a failed Wasm check. The original submissions
+and pass criteria are preserved.</p>
 <h2 id="modelopt-rows">Check packed ModelOpt projections on CPU</h2>
 <p>From a CKE development environment with NumPy and CPU PyTorch supporting
 <code>float8_e4m3fn</code>, run the following command with a fresh output directory.

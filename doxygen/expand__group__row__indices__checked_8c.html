@@ -135,7 +135,7 @@ $(function(){initNavTree('expand__group__row__indices__checked_8c.html','',''); 
 Functions</h2></td></tr>
 <tr class="memitem:a0d836fdf86463158b81d860df21253c3" id="r_a0d836fdf86463158b81d860df21253c3"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a0d836fdf86463158b81d860df21253c3">ck_expand_group_row_indices_checked_i32</a> (const int32_t *group_counts, size_t group_count_elements, size_t groups, size_t rows, int32_t *row_indices, size_t row_index_elements, int32_t *owner_indices, size_t owner_index_elements)</td></tr>
 <tr class="memitem:a690108a0cfdde800dba1c9448d2e2909" id="r_a690108a0cfdde800dba1c9448d2e2909"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a690108a0cfdde800dba1c9448d2e2909">overlaps</a> (const void *a, size_t a_bytes, const void *b, size_t b_bytes)</td></tr>
-<tr class="memitem:a3eea353e35c53db4eae0daa7a2f1e776" id="r_a3eea353e35c53db4eae0daa7a2f1e776"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3eea353e35c53db4eae0daa7a2f1e776">region_ok</a> (const void *ptr, size_t <a class="el" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>, size_t element_bytes)</td></tr>
+<tr class="memitem:a3eea353e35c53db4eae0daa7a2f1e776" id="r_a3eea353e35c53db4eae0daa7a2f1e776"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3eea353e35c53db4eae0daa7a2f1e776">region_ok</a> (const void *ptr, size_t <a class="el" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>, size_t element_bytes)</td></tr>
 </table>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
 <a id="a0d836fdf86463158b81d860df21253c3" name="a0d836fdf86463158b81d860df21253c3"></a>
@@ -206,9 +206,9 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   37</span>        <span class="keywordflow">return</span> -1;</div>
 <div class="line"><span class="lineno">   38</span>    <span class="keywordtype">size_t</span> total = 0;</div>
 <div class="line"><span class="lineno">   39</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> group = 0; group &lt; groups; ++group) {</div>
-<div class="line"><span class="lineno">   40</span>        int32_t <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> = group_counts[group];</div>
-<div class="line"><span class="lineno">   41</span>        <span class="keywordflow">if</span> (<a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> &lt;= 0 || (<span class="keywordtype">size_t</span>)<a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> &gt; rows - total) <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">   42</span>        total += (size_t)<a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>;</div>
+<div class="line"><span class="lineno">   40</span>        int32_t <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> = group_counts[group];</div>
+<div class="line"><span class="lineno">   41</span>        <span class="keywordflow">if</span> (<a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> &lt;= 0 || (<span class="keywordtype">size_t</span>)<a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> &gt; rows - total) <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">   42</span>        total += (size_t)<a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>;</div>
 <div class="line"><span class="lineno">   43</span>    }</div>
 <div class="line"><span class="lineno">   44</span>    <span class="keywordflow">if</span> (total != rows) <span class="keywordflow">return</span> -2;</div>
 <div class="line"><span class="lineno">   45</span>    <span class="keywordtype">size_t</span> row = 0;</div>
@@ -222,7 +222,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   53</span>}</div>
 <div class="ttc" id="aexpand__group__row__indices__checked_8c_html_a3eea353e35c53db4eae0daa7a2f1e776"><div class="ttname"><a href="#a3eea353e35c53db4eae0daa7a2f1e776">region_ok</a></div><div class="ttdeci">static int region_ok(const void *ptr, size_t count, size_t element_bytes)</div><div class="ttdef"><b>Definition</b> <a href="expand__group__row__indices__checked_8c_source.html#l00004">expand_group_row_indices_checked.c:4</a></div></div>
 <div class="ttc" id="aexpand__group__row__indices__checked_8c_html_a690108a0cfdde800dba1c9448d2e2909"><div class="ttname"><a href="#a690108a0cfdde800dba1c9448d2e2909">overlaps</a></div><div class="ttdeci">static int overlaps(const void *a, size_t a_bytes, const void *b, size_t b_bytes)</div><div class="ttdef"><b>Definition</b> <a href="expand__group__row__indices__checked_8c_source.html#l00010">expand_group_row_indices_checked.c:10</a></div></div>
-<div class="ttc" id="atrue__bpe_8h_html_ac7f5fd4f55df36920bf0583c3516e72f"><div class="ttname"><a href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_a285d5f1034d0ed4a1f78c79ebaecee31"><div class="ttname"><a href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00211">count</a>, <a class="el" href="expand__group__row__indices__checked_8c_source.html#l00010">overlaps()</a>, and <a class="el" href="expand__group__row__indices__checked_8c_source.html#l00004">region_ok()</a>.</p>
 
@@ -310,8 +310,8 @@ Functions</h2></td></tr>
 <p class="definition">Definition at line <a class="el" href="expand__group__row__indices__checked_8c_source.html#l00004">4</a> of file <a class="el" href="expand__group__row__indices__checked_8c_source.html">expand_group_row_indices_checked.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">    4</span>                                                                          {</div>
 <div class="line"><span class="lineno">    5</span>    <span class="keywordflow">return</span> ptr &amp;&amp; (uintptr_t)ptr % element_bytes == 0 &amp;&amp;</div>
-<div class="line"><span class="lineno">    6</span>           <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> &lt;= SIZE_MAX / element_bytes &amp;&amp;</div>
-<div class="line"><span class="lineno">    7</span>           (uintptr_t)ptr &lt;= UINTPTR_MAX - <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> * element_bytes;</div>
+<div class="line"><span class="lineno">    6</span>           <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> &lt;= SIZE_MAX / element_bytes &amp;&amp;</div>
+<div class="line"><span class="lineno">    7</span>           (uintptr_t)ptr &lt;= UINTPTR_MAX - <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> * element_bytes;</div>
 <div class="line"><span class="lineno">    8</span>}</div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00211">count</a>.</p>

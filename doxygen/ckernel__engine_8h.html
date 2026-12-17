@@ -301,7 +301,7 @@ Functions</h2></td></tr>
 <tr class="memdesc:aac849c8be1c936169d2f525ac0f3d87e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Wrapper to call TRUE flash attention from orchestration layer.  <br /></td></tr>
 <tr class="memitem:a03b8400f9bf650be717d011789746cc1" id="r_a03b8400f9bf650be717d011789746cc1"><td class="memItemLeft" align="right" valign="top">float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a03b8400f9bf650be717d011789746cc1">ck_attention_pytorch_sdpa_scale_f32</a> (int head_dim)</td></tr>
 <tr class="memitem:adb9071e9b2cf2417ea27a88b5f9f8585" id="r_adb9071e9b2cf2417ea27a88b5f9f8585"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#adb9071e9b2cf2417ea27a88b5f9f8585">ck_attention_sparse_bf16_pytorch_gqa_available</a> (void)</td></tr>
-<tr class="memitem:a03a1e4c3e3f3a2177f99a8bc53107423" id="r_a03a1e4c3e3f3a2177f99a8bc53107423"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a03a1e4c3e3f3a2177f99a8bc53107423">ck_decision_slot_lm_bf16_f32</a> (const float *features, const uint16_t *head, int width, int vocab, const int32_t *slots, int <a class="el" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>, int capacity, float *logits, float *probabilities)</td></tr>
+<tr class="memitem:a03a1e4c3e3f3a2177f99a8bc53107423" id="r_a03a1e4c3e3f3a2177f99a8bc53107423"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a03a1e4c3e3f3a2177f99a8bc53107423">ck_decision_slot_lm_bf16_f32</a> (const float *features, const uint16_t *head, int width, int vocab, const int32_t *slots, int <a class="el" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>, int capacity, float *logits, float *probabilities)</td></tr>
 <tr class="memitem:a0a172ab2e2319c20408ffdc9e98b3b42" id="r_a0a172ab2e2319c20408ffdc9e98b3b42"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a0a172ab2e2319c20408ffdc9e98b3b42">ck_flash_attn_choose_tile_k</a> (int D_h)</td></tr>
 <tr class="memitem:ad2a838269326bb70a8ced00de62d69b8" id="r_ad2a838269326bb70a8ced00de62d69b8"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad2a838269326bb70a8ced00de62d69b8">ck_flash_attn_fast_exp_kind</a> (void)</td></tr>
 <tr class="memitem:a04f9664e93de5fbca0070e67a90008a1" id="r_a04f9664e93de5fbca0070e67a90008a1"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a04f9664e93de5fbca0070e67a90008a1">ck_gemm_backward_input_accum64_f32</a> (const float *d_output, const float *weight, float *d_input, int tokens, int input_width, int output_width)</td></tr>
@@ -5190,8 +5190,8 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">10450</span>        } <span class="keywordflow">else</span> {</div>
 <div class="line"><span class="lineno">10451</span>            <a class="code hl_function" href="attention__kernels_8c.html#a95111f3edc6b141fcd92dfcdf44f23d3">ck_attention_f16_prefill_qtile64_work</a>(0, 1, &amp;args);</div>
 <div class="line"><span class="lineno">10452</span>        }</div>
-<div class="line"><span class="lineno">10453</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> = (size_t)num_heads * (<span class="keywordtype">size_t</span>)q_tokens * (size_t)aligned_head_dim;</div>
-<div class="line"><span class="lineno">10454</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++i) {</div>
+<div class="line"><span class="lineno">10453</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> = (size_t)num_heads * (<span class="keywordtype">size_t</span>)q_tokens * (size_t)aligned_head_dim;</div>
+<div class="line"><span class="lineno">10454</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++i) {</div>
 <div class="line"><span class="lineno">10455</span>            output[i] = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(output[i]));</div>
 <div class="line"><span class="lineno">10456</span>        }</div>
 <div class="line"><span class="lineno">10457</span>        <span class="keywordflow">return</span> <a class="code hl_enumvalue" href="#adcb33ce8a8fd7acd821411605a3baf67abea27a79c4c94ac03dfe2ab71fb2cdf1">CK_ATTENTION_STATUS_OK</a>;</div>
@@ -5227,7 +5227,7 @@ Functions</h2></td></tr>
 <div class="ttc" id="aattention__kernels_8c_html_a95111f3edc6b141fcd92dfcdf44f23d3"><div class="ttname"><a href="attention__kernels_8c.html#a95111f3edc6b141fcd92dfcdf44f23d3">ck_attention_f16_prefill_qtile64_work</a></div><div class="ttdeci">static void ck_attention_f16_prefill_qtile64_work(int ith, int nth, void *opaque)</div><div class="ttdef"><b>Definition</b> <a href="attention__kernels_8c_source.html#l07614">attention_kernels.c:7614</a></div></div>
 <div class="ttc" id="aattention__kernels_8c_html_ab0a9c9cc11cdf029cbee5fefecd77ae1"><div class="ttname"><a href="attention__kernels_8c.html#ab0a9c9cc11cdf029cbee5fefecd77ae1">attention_forward_decode_head_major_gqa_bf16cache_pytorch_contract</a></div><div class="ttdeci">ck_attention_status_t attention_forward_decode_head_major_gqa_bf16cache_pytorch_contract(const float *q_token, const uint16_t *k_cache, const uint16_t *v_cache, float *out_token, int num_heads, int num_kv_heads, int kv_tokens, int cache_capacity, int head_dim, int aligned_head_dim, ck_attention_reduction_t reduction)</div><div class="ttdef"><b>Definition</b> <a href="attention__kernels_8c_source.html#l10328">attention_kernels.c:10328</a></div></div>
 <div class="ttc" id="ack__threadpool_8h_html_ada9a2b22c2eb79fe8834b026a3c7d8b4"><div class="ttname"><a href="ck__threadpool_8h.html#ada9a2b22c2eb79fe8834b026a3c7d8b4">ck_threadpool_thread_id</a></div><div class="ttdeci">int ck_threadpool_thread_id(const ck_threadpool_t *pool)</div><div class="ttdef"><b>Definition</b> <a href="ck__threadpool_8c_source.html#l00652">ck_threadpool.c:652</a></div></div>
-<div class="ttc" id="atrue__bpe_8h_html_ac7f5fd4f55df36920bf0583c3516e72f"><div class="ttname"><a href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_a285d5f1034d0ed4a1f78c79ebaecee31"><div class="ttname"><a href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="attention__kernels_8c_source.html#l10328">attention_forward_decode_head_major_gqa_bf16cache_pytorch_contract()</a>, <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="attention__kernels_8c_source.html#l07614">ck_attention_f16_prefill_qtile64_work()</a>, <a class="el" href="ckernel__engine_8h_source.html#l02430">CK_ATTENTION_STATUS_INVALID_ARGUMENT</a>, <a class="el" href="ckernel__engine_8h_source.html#l02429">CK_ATTENTION_STATUS_OK</a>, <a class="el" href="ckernel__engine_8h_source.html#l02431">CK_ATTENTION_STATUS_UNSUPPORTED_CONTRACT</a>, <a class="el" href="ckernel__engine_8h_source.html#l02407">CK_ATTN_REDUCTION_BF16_PYTORCH_SDPA</a>, <a class="el" href="attention__kernels_8c_source.html#l02912">CK_GGML_FA_TILE_Q</a>, <a class="el" href="ck__threadpool_8c_source.html#l00451">ck_threadpool_dispatch_n()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00743">ck_threadpool_global()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00637">ck_threadpool_n_threads()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00652">ck_threadpool_thread_id()</a>, <a class="el" href="true__bpe_8h_source.html#l00211">count</a>, and <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>.</p>
 
@@ -9601,9 +9601,9 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno"> 5195</span>        <span class="comment">/*output_token_major=*/</span>0,</div>
 <div class="line"><span class="lineno"> 5196</span>        1.0f / sqrtf((<span class="keywordtype">float</span>)head_dim)</div>
 <div class="line"><span class="lineno"> 5197</span>    );</div>
-<div class="line"><span class="lineno"> 5198</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> = (size_t)num_heads * (<span class="keywordtype">size_t</span>)num_tokens</div>
+<div class="line"><span class="lineno"> 5198</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> = (size_t)num_heads * (<span class="keywordtype">size_t</span>)num_tokens</div>
 <div class="line"><span class="lineno"> 5199</span>                       * (size_t)aligned_head_dim;</div>
-<div class="line"><span class="lineno"> 5200</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++i) {</div>
+<div class="line"><span class="lineno"> 5200</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++i) {</div>
 <div class="line"><span class="lineno"> 5201</span>        output[i] = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(output[i]));</div>
 <div class="line"><span class="lineno"> 5202</span>    }</div>
 <div class="line"><span class="lineno"> 5203</span>}</div>
@@ -10329,9 +10329,9 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno"> 5217</span>    <span class="keywordflow">if</span> (<a class="code hl_function" href="attention__kernels_8c.html#a85bfd225df17c6a100fae44ab266b081">ck_attention_full_bf16_sdpa_tiled</a>(</div>
 <div class="line"><span class="lineno"> 5218</span>            q, k, v, output, num_heads, num_kv_heads, num_tokens,</div>
 <div class="line"><span class="lineno"> 5219</span>            head_dim, aligned_head_dim, kv_stride_tokens)) {</div>
-<div class="line"><span class="lineno"> 5220</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> = (size_t)num_heads * (<span class="keywordtype">size_t</span>)num_tokens</div>
+<div class="line"><span class="lineno"> 5220</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> = (size_t)num_heads * (<span class="keywordtype">size_t</span>)num_tokens</div>
 <div class="line"><span class="lineno"> 5221</span>                           * (size_t)aligned_head_dim;</div>
-<div class="line"><span class="lineno"> 5222</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++i) {</div>
+<div class="line"><span class="lineno"> 5222</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++i) {</div>
 <div class="line"><span class="lineno"> 5223</span>            output[i] = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(output[i]));</div>
 <div class="line"><span class="lineno"> 5224</span>        }</div>
 <div class="line"><span class="lineno"> 5225</span>        <span class="keywordflow">return</span>;</div>
@@ -12753,16 +12753,16 @@ Functions</h2></td></tr>
 <p class="definition">Definition at line <a class="el" href="decision__tensor__ops_8c_source.html#l00187">187</a> of file <a class="el" href="decision__tensor__ops_8c_source.html">decision_tensor_ops.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">  190</span>{</div>
 <div class="line"><span class="lineno">  191</span>    <span class="keywordflow">if</span> (!features || !head || width &lt;= 0 || vocab &lt;= 0 || capacity &lt;= 0 ||</div>
-<div class="line"><span class="lineno">  192</span>        capacity &gt; vocab || <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count &lt; 0 || count &gt;</a> capacity ||</div>
+<div class="line"><span class="lineno">  192</span>        capacity &gt; vocab || <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count &lt; 0 || count &gt;</a> capacity ||</div>
 <div class="line"><span class="lineno">  193</span>        (<span class="keywordtype">size_t</span>)vocab &gt; SIZE_MAX / <span class="keyword">sizeof</span>(*head) / (<span class="keywordtype">size_t</span>)width)</div>
 <div class="line"><span class="lineno">  194</span>        <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  195</span>    <span class="keywordflow">if</span> (<a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> == 0) <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  195</span>    <span class="keywordflow">if</span> (<a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> == 0) <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno">  196</span>    <span class="keywordflow">if</span> (!slots || !logits || !probabilities) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  197</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++i)</div>
+<div class="line"><span class="lineno">  197</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++i)</div>
 <div class="line"><span class="lineno">  198</span>        <span class="keywordflow">if</span> (slots[i] &lt; 0 || slots[i] &gt;= vocab) <span class="keywordflow">return</span> -1;</div>
 <div class="line"><span class="lineno">  199</span> </div>
 <div class="line"><span class="lineno">  200</span>    <span class="keywordtype">float</span> maximum = -INFINITY;</div>
-<div class="line"><span class="lineno">  201</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++i) {</div>
+<div class="line"><span class="lineno">  201</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++i) {</div>
 <div class="line"><span class="lineno">  202</span>        <span class="keyword">const</span> uint16_t *row = head + (size_t)slots[i] * (<span class="keywordtype">size_t</span>)width;</div>
 <div class="line"><span class="lineno">  203</span>        <span class="keywordtype">float</span> value = 0.0f;</div>
 <div class="line"><span class="lineno">  204</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> k = 0; k &lt; width; ++k) {</div>
@@ -12776,11 +12776,11 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  212</span>        <span class="keywordflow">if</span> (value &gt; maximum) maximum = value;</div>
 <div class="line"><span class="lineno">  213</span>    }</div>
 <div class="line"><span class="lineno">  214</span>    <span class="keywordtype">float</span> sum = 0.0f;</div>
-<div class="line"><span class="lineno">  215</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++i) {</div>
+<div class="line"><span class="lineno">  215</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++i) {</div>
 <div class="line"><span class="lineno">  216</span>        probabilities[i] = expf(logits[i] - maximum);</div>
 <div class="line"><span class="lineno">  217</span>        sum += probabilities[i];</div>
 <div class="line"><span class="lineno">  218</span>    }</div>
-<div class="line"><span class="lineno">  219</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++i)</div>
+<div class="line"><span class="lineno">  219</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++i)</div>
 <div class="line"><span class="lineno">  220</span>        probabilities[i] /= sum;</div>
 <div class="line"><span class="lineno">  221</span>    <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno">  222</span>}</div>
@@ -14206,8 +14206,8 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="add__kernels__bf16_8c_source.html#l00067">67</a> of file <a class="el" href="add__kernels__bf16_8c_source.html">add_kernels_bf16.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">   72</span>{</div>
-<div class="line"><span class="lineno">   73</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> = (size_t)tokens * (<span class="keywordtype">size_t</span>)aligned_embed_dim;</div>
-<div class="line"><span class="lineno">   74</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++i) {</div>
+<div class="line"><span class="lineno">   73</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> = (size_t)tokens * (<span class="keywordtype">size_t</span>)aligned_embed_dim;</div>
+<div class="line"><span class="lineno">   74</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++i) {</div>
 <div class="line"><span class="lineno">   75</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> av = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(a[i]));</div>
 <div class="line"><span class="lineno">   76</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> bv = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(b[i]));</div>
 <div class="line"><span class="lineno">   77</span>        out[i] = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(av + bv));</div>
@@ -26311,20 +26311,20 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno"> 3490</span>            <span class="keywordtype">double</span> even[OUTPUT_GROUP] = {0};</div>
 <div class="line"><span class="lineno"> 3491</span>            <span class="keywordtype">double</span> odd[OUTPUT_GROUP] = {0};</div>
 <div class="line"><span class="lineno"> 3492</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> first = 0; first &lt; K; first += INPUT_TILE) {</div>
-<div class="line"><span class="lineno"> 3493</span>                <span class="keyword">const</span> <span class="keywordtype">int</span> <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> = K - first &lt; INPUT_TILE ? K - first : INPUT_TILE;</div>
+<div class="line"><span class="lineno"> 3493</span>                <span class="keyword">const</span> <span class="keywordtype">int</span> <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> = K - first &lt; INPUT_TILE ? K - first : INPUT_TILE;</div>
 <div class="line"><span class="lineno"> 3494</span>                <span class="keywordtype">double</span> <a class="code hl_function" href="gqa__mix__l2__bf16__checked_8c.html#abbb82be55688a4c79dea5c3c4904b0f8">rounded</a>[INPUT_TILE];</div>
-<div class="line"><span class="lineno"> 3495</span>                <span class="keywordflow">for</span> (<span class="keywordtype">int</span> k = 0; k &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++k)</div>
+<div class="line"><span class="lineno"> 3495</span>                <span class="keywordflow">for</span> (<span class="keywordtype">int</span> k = 0; k &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++k)</div>
 <div class="line"><span class="lineno"> 3496</span>                    <a class="code hl_function" href="gqa__mix__l2__bf16__checked_8c.html#abbb82be55688a4c79dea5c3c4904b0f8">rounded</a>[k] = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(a_row[first + k]));</div>
 <div class="line"><span class="lineno"> 3497</span>                <span class="keywordflow">for</span> (<span class="keywordtype">int</span> o = 0; o &lt; outputs; ++o) {</div>
 <div class="line"><span class="lineno"> 3498</span>                    <span class="keyword">const</span> uint16_t *w_row = w + (size_t)(col + o) * K + first;</div>
 <div class="line"><span class="lineno"> 3499</span>                    <span class="keywordtype">double</span> e = even[o], d = odd[o];</div>
 <div class="line"><span class="lineno"> 3500</span>                    <span class="keywordtype">int</span> k = 0;</div>
 <div class="line"><span class="lineno"> 3501</span>                    <span class="comment">/* Tile starts are even, preserving both original accumulation chains. */</span></div>
-<div class="line"><span class="lineno"> 3502</span>                    <span class="keywordflow">for</span> (; k + 1 &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; k += 2) {</div>
+<div class="line"><span class="lineno"> 3502</span>                    <span class="keywordflow">for</span> (; k + 1 &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; k += 2) {</div>
 <div class="line"><span class="lineno"> 3503</span>                        e += <a class="code hl_function" href="gqa__mix__l2__bf16__checked_8c.html#abbb82be55688a4c79dea5c3c4904b0f8">rounded</a>[k] * (double)<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(w_row[k]);</div>
 <div class="line"><span class="lineno"> 3504</span>                        d += <a class="code hl_function" href="gqa__mix__l2__bf16__checked_8c.html#abbb82be55688a4c79dea5c3c4904b0f8">rounded</a>[k + 1] * (double)<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(w_row[k + 1]);</div>
 <div class="line"><span class="lineno"> 3505</span>                    }</div>
-<div class="line"><span class="lineno"> 3506</span>                    <span class="keywordflow">if</span> (k &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>)</div>
+<div class="line"><span class="lineno"> 3506</span>                    <span class="keywordflow">if</span> (k &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>)</div>
 <div class="line"><span class="lineno"> 3507</span>                        e += <a class="code hl_function" href="gqa__mix__l2__bf16__checked_8c.html#abbb82be55688a4c79dea5c3c4904b0f8">rounded</a>[k] * (double)<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(w_row[k]);</div>
 <div class="line"><span class="lineno"> 3508</span>                    even[o] = e;</div>
 <div class="line"><span class="lineno"> 3509</span>                    odd[o] = d;</div>
@@ -27295,14 +27295,14 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  815</span>            }</div>
 <div class="line"><span class="lineno">  816</span>            <span class="comment">/* Reuse rounded activations while each output keeps its original K order. */</span></div>
 <div class="line"><span class="lineno">  817</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> k0 = 0; k0 &lt; K; k0 += 128) {</div>
-<div class="line"><span class="lineno">  818</span>                <span class="keyword">const</span> <span class="keywordtype">int</span> <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> = K - k0 &lt; 128 ? K - k0 : 128;</div>
+<div class="line"><span class="lineno">  818</span>                <span class="keyword">const</span> <span class="keywordtype">int</span> <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> = K - k0 &lt; 128 ? K - k0 : 128;</div>
 <div class="line"><span class="lineno">  819</span>                <span class="keywordtype">float</span> <a class="code hl_function" href="gqa__mix__l2__bf16__checked_8c.html#abbb82be55688a4c79dea5c3c4904b0f8">rounded</a>[128];</div>
-<div class="line"><span class="lineno">  820</span>                <span class="keywordflow">for</span> (<span class="keywordtype">int</span> k = 0; k &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++k) {</div>
+<div class="line"><span class="lineno">  820</span>                <span class="keywordflow">for</span> (<span class="keywordtype">int</span> k = 0; k &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++k) {</div>
 <div class="line"><span class="lineno">  821</span>                    <a class="code hl_function" href="gqa__mix__l2__bf16__checked_8c.html#abbb82be55688a4c79dea5c3c4904b0f8">rounded</a>[k] = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(a_row[k0 + k]));</div>
 <div class="line"><span class="lineno">  822</span>                }</div>
 <div class="line"><span class="lineno">  823</span>                <span class="keywordflow">for</span> (<span class="keywordtype">int</span> lane = 0; lane &lt; width; ++lane) {</div>
 <div class="line"><span class="lineno">  824</span>                    <span class="keyword">const</span> uint16_t *w_row = w + ((size_t)j + (size_t)lane) * (<span class="keywordtype">size_t</span>)K + (size_t)k0;</div>
-<div class="line"><span class="lineno">  825</span>                    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> k = 0; k &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++k) {</div>
+<div class="line"><span class="lineno">  825</span>                    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> k = 0; k &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++k) {</div>
 <div class="line"><span class="lineno">  826</span>                        sums[lane] += <a class="code hl_function" href="gqa__mix__l2__bf16__checked_8c.html#abbb82be55688a4c79dea5c3c4904b0f8">rounded</a>[k] * <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(w_row[k]);</div>
 <div class="line"><span class="lineno">  827</span>                    }</div>
 <div class="line"><span class="lineno">  828</span>                }</div>
@@ -35011,9 +35011,9 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  123</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno">  124</span>    }</div>
 <div class="line"><span class="lineno">  125</span>    <a class="code hl_function" href="vision__kernels_8c.html#a86aec042bcceb0bd8955f0daf0d986c4">im2patch</a>(image, patches, <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>, H, W, P);</div>
-<div class="line"><span class="lineno">  126</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> = (size_t)(H / P) * (size_t)(W / P) *</div>
+<div class="line"><span class="lineno">  126</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> = (size_t)(H / P) * (size_t)(W / P) *</div>
 <div class="line"><span class="lineno">  127</span>                         (size_t)<a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a> * (<span class="keywordtype">size_t</span>)P * (size_t)P;</div>
-<div class="line"><span class="lineno">  128</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++i) {</div>
+<div class="line"><span class="lineno">  128</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++i) {</div>
 <div class="line"><span class="lineno">  129</span>        patches[i] = <a class="code hl_function" href="ckernel__quant_8h.html#ac14fcad36b93665d0bc01dfca3d9e6d9">ck_fp16_to_fp32</a>(<a class="code hl_function" href="ckernel__quant_8h.html#aa18d3f14b90d1f8a16ea4c1f811f2a6e">ck_fp32_to_fp16</a>(patches[i]));</div>
 <div class="line"><span class="lineno">  130</span>    }</div>
 <div class="line"><span class="lineno">  131</span>}</div>
@@ -36525,15 +36525,15 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="layernorm__kernels_8c_source.html#l00818">818</a> of file <a class="el" href="layernorm__kernels_8c_source.html">layernorm_kernels.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">  825</span>{</div>
-<div class="line"><span class="lineno">  826</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> = (size_t)tokens * (<span class="keywordtype">size_t</span>)d_model;</div>
-<div class="line"><span class="lineno">  827</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++i) {</div>
+<div class="line"><span class="lineno">  826</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> = (size_t)tokens * (<span class="keywordtype">size_t</span>)d_model;</div>
+<div class="line"><span class="lineno">  827</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++i) {</div>
 <div class="line"><span class="lineno">  828</span>        output[i] = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(input[i]));</div>
 <div class="line"><span class="lineno">  829</span>    }</div>
 <div class="line"><span class="lineno">  830</span>    <a class="code hl_function" href="layernorm__kernels_8c.html#ab7eb718238b03c5464550303af26bbad">layernorm_forward_ggml_exact</a>(output, gamma, beta,</div>
 <div class="line"><span class="lineno">  831</span>                                 output, mean_cache, rstd_cache,</div>
 <div class="line"><span class="lineno">  832</span>                                 tokens, d_model,</div>
 <div class="line"><span class="lineno">  833</span>                                 d_model, d_model, d_model, eps, 0);</div>
-<div class="line"><span class="lineno">  834</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++i) {</div>
+<div class="line"><span class="lineno">  834</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++i) {</div>
 <div class="line"><span class="lineno">  835</span>        output[i] = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(output[i]));</div>
 <div class="line"><span class="lineno">  836</span>    }</div>
 <div class="line"><span class="lineno">  837</span>}</div>
@@ -40054,32 +40054,32 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  737</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> down_stride = h * i;</div>
 <div class="line"><span class="lineno">  738</span>    memset(output, 0, r * h * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
 <div class="line"><span class="lineno">  739</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> e = 0; e &lt; n_experts; ++e) {</div>
-<div class="line"><span class="lineno">  740</span>        <span class="keywordtype">int</span> <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> = 0;</div>
+<div class="line"><span class="lineno">  740</span>        <span class="keywordtype">int</span> <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> = 0;</div>
 <div class="line"><span class="lineno">  741</span>        <span class="comment">/* Slot-major order matches torch.where on the publisher expert mask. */</span></div>
 <div class="line"><span class="lineno">  742</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_function" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a> = 0; <a class="code hl_function" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a> &lt; top_k; ++<a class="code hl_function" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a>) {</div>
 <div class="line"><span class="lineno">  743</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; rows; ++row) {</div>
 <div class="line"><span class="lineno">  744</span>                <span class="keywordflow">if</span> (indices[(<span class="keywordtype">size_t</span>)row * (<span class="keywordtype">size_t</span>)top_k + (<span class="keywordtype">size_t</span>)<a class="code hl_function" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a>] != e)</div>
 <div class="line"><span class="lineno">  745</span>                    <span class="keywordflow">continue</span>;</div>
-<div class="line"><span class="lineno">  746</span>                group_rows[<a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>] = row;</div>
-<div class="line"><span class="lineno">  747</span>                group_slots[<a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>] = <a class="code hl_function" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a>;</div>
-<div class="line"><span class="lineno">  748</span>                memcpy(group_input + (<span class="keywordtype">size_t</span>)<a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> * h,</div>
+<div class="line"><span class="lineno">  746</span>                group_rows[<a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>] = row;</div>
+<div class="line"><span class="lineno">  747</span>                group_slots[<a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>] = <a class="code hl_function" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a>;</div>
+<div class="line"><span class="lineno">  748</span>                memcpy(group_input + (<span class="keywordtype">size_t</span>)<a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> * h,</div>
 <div class="line"><span class="lineno">  749</span>                       hidden + (<span class="keywordtype">size_t</span>)row * h, h * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
-<div class="line"><span class="lineno">  750</span>                ++<a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>;</div>
+<div class="line"><span class="lineno">  750</span>                ++<a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>;</div>
 <div class="line"><span class="lineno">  751</span>            }</div>
 <div class="line"><span class="lineno">  752</span>        }</div>
-<div class="line"><span class="lineno">  753</span>        <span class="keywordflow">if</span> (!<a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>) <span class="keywordflow">continue</span>;</div>
-<div class="line"><span class="lineno">  754</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> grouped = (size_t)<a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>;</div>
+<div class="line"><span class="lineno">  753</span>        <span class="keywordflow">if</span> (!<a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>) <span class="keywordflow">continue</span>;</div>
+<div class="line"><span class="lineno">  754</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> grouped = (size_t)<a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>;</div>
 <div class="line"><span class="lineno">  755</span>        <a class="code hl_function" href="#a3074211a5332a2d3ba8cee995695163d">gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage_workspace</a>(</div>
 <div class="line"><span class="lineno">  756</span>            group_input, expert_gate + (<span class="keywordtype">size_t</span>)e * up_stride, NULL,</div>
-<div class="line"><span class="lineno">  757</span>            gate_output, <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>, intermediate_dim, hidden_dim,</div>
+<div class="line"><span class="lineno">  757</span>            gate_output, <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>, intermediate_dim, hidden_dim,</div>
 <div class="line"><span class="lineno">  758</span>            stage_input, 2u * grouped * h,</div>
 <div class="line"><span class="lineno">  759</span>            stage_output, 2u * grouped * i, NULL, 0);</div>
 <div class="line"><span class="lineno">  760</span>        <a class="code hl_function" href="#a3074211a5332a2d3ba8cee995695163d">gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage_workspace</a>(</div>
 <div class="line"><span class="lineno">  761</span>            group_input, expert_up + (<span class="keywordtype">size_t</span>)e * up_stride, NULL,</div>
-<div class="line"><span class="lineno">  762</span>            up_output, <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>, intermediate_dim, hidden_dim,</div>
+<div class="line"><span class="lineno">  762</span>            up_output, <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>, intermediate_dim, hidden_dim,</div>
 <div class="line"><span class="lineno">  763</span>            stage_input, 2u * grouped * h,</div>
 <div class="line"><span class="lineno">  764</span>            stage_output, 2u * grouped * i, NULL, 0);</div>
-<div class="line"><span class="lineno">  765</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++row) {</div>
+<div class="line"><span class="lineno">  765</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++row) {</div>
 <div class="line"><span class="lineno">  766</span>            memcpy(projection, gate_output + (<span class="keywordtype">size_t</span>)row * i, i * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
 <div class="line"><span class="lineno">  767</span>            memcpy(projection + i, up_output + (<span class="keywordtype">size_t</span>)row * i,</div>
 <div class="line"><span class="lineno">  768</span>                   i * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
@@ -40088,10 +40088,10 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  771</span>        }</div>
 <div class="line"><span class="lineno">  772</span>        <a class="code hl_function" href="#a3074211a5332a2d3ba8cee995695163d">gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage_workspace</a>(</div>
 <div class="line"><span class="lineno">  773</span>            activation, expert_down + (<span class="keywordtype">size_t</span>)e * down_stride, NULL,</div>
-<div class="line"><span class="lineno">  774</span>            expert_output, <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>, hidden_dim, intermediate_dim,</div>
+<div class="line"><span class="lineno">  774</span>            expert_output, <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>, hidden_dim, intermediate_dim,</div>
 <div class="line"><span class="lineno">  775</span>            stage_input, 2u * grouped * i,</div>
 <div class="line"><span class="lineno">  776</span>            stage_output, 2u * grouped * h, NULL, 0);</div>
-<div class="line"><span class="lineno">  777</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++row) {</div>
+<div class="line"><span class="lineno">  777</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++row) {</div>
 <div class="line"><span class="lineno">  778</span>            <span class="keyword">const</span> <span class="keywordtype">int</span> owner = group_rows[row];</div>
 <div class="line"><span class="lineno">  779</span>            <span class="keyword">const</span> <span class="keywordtype">int</span> <a class="code hl_function" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a> = group_slots[row];</div>
 <div class="line"><span class="lineno">  780</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> route_weight = routing_weights[</div>
@@ -49907,9 +49907,9 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  230</span>        abort();</div>
 <div class="line"><span class="lineno">  231</span>    }</div>
 <div class="line"><span class="lineno">  232</span>    <span class="keyword">const</span> __m512 threshold = _mm512_set1_ps(20.0f);</div>
-<div class="line"><span class="lineno">  233</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> = rows * num_heads;</div>
+<div class="line"><span class="lineno">  233</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> = rows * num_heads;</div>
 <div class="line"><span class="lineno">  234</span>    <span class="keywordtype">int</span> index = 0;</div>
-<div class="line"><span class="lineno">  235</span>    <span class="keywordflow">for</span> (; index + 32 &lt;= <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; index += 32) {</div>
+<div class="line"><span class="lineno">  235</span>    <span class="keywordflow">for</span> (; index + 32 &lt;= <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; index += 32) {</div>
 <div class="line"><span class="lineno">  236</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> half = 0; half &lt; 2; ++half) {</div>
 <div class="line"><span class="lineno">  237</span>            <span class="keywordtype">float</span> x_lanes[16] <a class="code hl_function" href="tokenizer_8h.html#a42cef42021e2391865cfbed2c2ee5278">__attribute__</a>((aligned(64)));</div>
 <div class="line"><span class="lineno">  238</span>            <span class="keywordtype">float</span> a_lanes[16] <a class="code hl_function" href="tokenizer_8h.html#a42cef42021e2391865cfbed2c2ee5278">__attribute__</a>((aligned(64)));</div>
@@ -49929,7 +49929,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  252</span>                _mm512_mul_ps(softplus, _mm512_load_ps(a_lanes)));</div>
 <div class="line"><span class="lineno">  253</span>        }</div>
 <div class="line"><span class="lineno">  254</span>    }</div>
-<div class="line"><span class="lineno">  255</span>    <span class="keywordflow">for</span> (; index &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++index) {</div>
+<div class="line"><span class="lineno">  255</span>    <span class="keywordflow">for</span> (; index &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++index) {</div>
 <div class="line"><span class="lineno">  256</span>        <span class="keyword">const</span> <span class="keywordtype">int</span> head = index % num_heads;</div>
 <div class="line"><span class="lineno">  257</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> x = alpha[index] + dt_bias[head];</div>
 <div class="line"><span class="lineno">  258</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> softplus = x &gt; 20.0f</div>
@@ -50862,10 +50862,10 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  373</span>        abort();</div>
 <div class="line"><span class="lineno">  374</span>    }</div>
 <div class="line"><span class="lineno">  375</span><span class="preprocessor">#endif</span></div>
-<div class="line"><span class="lineno">  376</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> = rows * dim;</div>
+<div class="line"><span class="lineno">  376</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> = rows * dim;</div>
 <div class="line"><span class="lineno">  377</span>    <span class="keywordtype">int</span> i = 0;</div>
 <div class="line"><span class="lineno">  378</span><span class="preprocessor">#if defined(__AVX512F__)</span></div>
-<div class="line"><span class="lineno">  379</span>    <span class="keywordflow">for</span> (; i + 16 &lt;= <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; i += 16) {</div>
+<div class="line"><span class="lineno">  379</span>    <span class="keywordflow">for</span> (; i + 16 &lt;= <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; i += 16) {</div>
 <div class="line"><span class="lineno">  380</span>        <span class="keywordtype">float</span> lanes[16] <a class="code hl_function" href="tokenizer_8h.html#a42cef42021e2391865cfbed2c2ee5278">__attribute__</a>((aligned(64)));</div>
 <div class="line"><span class="lineno">  381</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> lane = 0; lane &lt; 16; ++lane) {</div>
 <div class="line"><span class="lineno">  382</span>            lanes[lane] = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(x[i + lane]));</div>
@@ -50879,7 +50879,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  390</span>                         _mm512_div_ps(_mm512_set1_ps(1.0f), denominator));</div>
 <div class="line"><span class="lineno">  391</span>    }</div>
 <div class="line"><span class="lineno">  392</span><span class="preprocessor">#endif</span></div>
-<div class="line"><span class="lineno">  393</span>    <span class="keywordflow">for</span> (; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++i) {</div>
+<div class="line"><span class="lineno">  393</span>    <span class="keywordflow">for</span> (; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++i) {</div>
 <div class="line"><span class="lineno">  394</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> value = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(x[i]));</div>
 <div class="line"><span class="lineno">  395</span>        out[i] = 1.0f / (1.0f + expf(-value));</div>
 <div class="line"><span class="lineno">  396</span>    }</div>
@@ -51099,10 +51099,10 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  332</span>        abort();</div>
 <div class="line"><span class="lineno">  333</span>    }</div>
 <div class="line"><span class="lineno">  334</span><span class="preprocessor">#endif</span></div>
-<div class="line"><span class="lineno">  335</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> = rows * dim;</div>
+<div class="line"><span class="lineno">  335</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> = rows * dim;</div>
 <div class="line"><span class="lineno">  336</span>    <span class="keywordtype">int</span> i = 0;</div>
 <div class="line"><span class="lineno">  337</span><span class="preprocessor">#if defined(__AVX512F__)</span></div>
-<div class="line"><span class="lineno">  338</span>    <span class="keywordflow">for</span> (; i + 16 &lt;= <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; i += 16) {</div>
+<div class="line"><span class="lineno">  338</span>    <span class="keywordflow">for</span> (; i + 16 &lt;= <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; i += 16) {</div>
 <div class="line"><span class="lineno">  339</span>        <span class="keywordtype">float</span> lanes[16] <a class="code hl_function" href="tokenizer_8h.html#a42cef42021e2391865cfbed2c2ee5278">__attribute__</a>((aligned(64)));</div>
 <div class="line"><span class="lineno">  340</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> lane = 0; lane &lt; 16; ++lane) {</div>
 <div class="line"><span class="lineno">  341</span>            lanes[lane] = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(x[i + lane]));</div>
@@ -51115,7 +51115,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  348</span>        _mm512_storeu_ps(out + i, _mm512_div_ps(values, denominator));</div>
 <div class="line"><span class="lineno">  349</span>    }</div>
 <div class="line"><span class="lineno">  350</span><span class="preprocessor">#endif</span></div>
-<div class="line"><span class="lineno">  351</span>    <span class="keywordflow">for</span> (; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++i) {</div>
+<div class="line"><span class="lineno">  351</span>    <span class="keywordflow">for</span> (; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++i) {</div>
 <div class="line"><span class="lineno">  352</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> value = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(x[i]));</div>
 <div class="line"><span class="lineno">  353</span>        out[i] = value / (1.0f + expf(-value));</div>
 <div class="line"><span class="lineno">  354</span>    }</div>
@@ -57350,11 +57350,11 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   40</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno">   41</span>    }</div>
 <div class="line"><span class="lineno">   42</span> </div>
-<div class="line"><span class="lineno">   43</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> = (size_t)tokens * (<span class="keywordtype">size_t</span>)<a class="code hl_variable" href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a>;</div>
+<div class="line"><span class="lineno">   43</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> = (size_t)tokens * (<span class="keywordtype">size_t</span>)<a class="code hl_variable" href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a>;</div>
 <div class="line"><span class="lineno">   44</span> </div>
-<div class="line"><span class="lineno">   45</span>    <a class="code hl_function" href="bf16__utils_8h.html#a94c0b1e3b43eb46dcce37900ed5c1333">bf16_tensor_to_float</a>(logits, scratch_logits, <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>);</div>
+<div class="line"><span class="lineno">   45</span>    <a class="code hl_function" href="bf16__utils_8h.html#a94c0b1e3b43eb46dcce37900ed5c1333">bf16_tensor_to_float</a>(logits, scratch_logits, <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>);</div>
 <div class="line"><span class="lineno">   46</span>    <a class="code hl_function" href="#aed0168fe0364ab17b0d9dd02b1ac3ffa">softmax_cross_entropy_loss</a>(scratch_logits, targets, tokens, <a class="code hl_variable" href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a>, scratch_d_logits, loss_out);</div>
-<div class="line"><span class="lineno">   47</span>    <a class="code hl_function" href="bf16__utils_8h.html#a027b5c4dd4c6ce7f656e922fc694e52a">float_tensor_to_bf16</a>(scratch_d_logits, d_logits, <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>);</div>
+<div class="line"><span class="lineno">   47</span>    <a class="code hl_function" href="bf16__utils_8h.html#a027b5c4dd4c6ce7f656e922fc694e52a">float_tensor_to_bf16</a>(scratch_d_logits, d_logits, <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>);</div>
 <div class="line"><span class="lineno">   48</span>}</div>
 <div class="ttc" id="ackernel__engine_8h_html_aed0168fe0364ab17b0d9dd02b1ac3ffa"><div class="ttname"><a href="#aed0168fe0364ab17b0d9dd02b1ac3ffa">softmax_cross_entropy_loss</a></div><div class="ttdeci">void softmax_cross_entropy_loss(const float *logits, const int32_t *targets, int tokens, int vocab_size, float *d_logits, float *loss_out)</div><div class="ttdef"><b>Definition</b> <a href="loss__kernels_8c_source.html#l00265">loss_kernels.c:265</a></div></div>
 </div><!-- fragment -->
@@ -58402,9 +58402,9 @@ Functions</h2></td></tr>
 <div class="fragment"><div class="line"><span class="lineno">  306</span>{</div>
 <div class="line"><span class="lineno">  307</span>    <a class="code hl_function" href="ssm__kernels_8c.html#a6e84239cff90dfd33ba8a31438ce5054">ssm_conv1d_forward_ref</a>(</div>
 <div class="line"><span class="lineno">  308</span>        conv_x, kernel, out, kernel_size, num_channels, num_tokens, num_seqs);</div>
-<div class="line"><span class="lineno">  309</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> =</div>
+<div class="line"><span class="lineno">  309</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> =</div>
 <div class="line"><span class="lineno">  310</span>        (size_t)num_seqs * (<span class="keywordtype">size_t</span>)num_tokens * (size_t)num_channels;</div>
-<div class="line"><span class="lineno">  311</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++i) {</div>
+<div class="line"><span class="lineno">  311</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++i) {</div>
 <div class="line"><span class="lineno">  312</span>        out[i] = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(out[i]));</div>
 <div class="line"><span class="lineno">  313</span>    }</div>
 <div class="line"><span class="lineno">  314</span>}</div>

@@ -137,7 +137,7 @@ $(function(){initNavTree('ckernel__model__load_8c.html','',''); });
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
 <tr class="memitem:a408dbae8dc539ddfe04ee35f35c9257d" id="r_a408dbae8dc539ddfe04ee35f35c9257d"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a408dbae8dc539ddfe04ee35f35c9257d">ck_model_load_weights_flat</a> (<a class="el" href="structTransformerModel.html">TransformerModel</a> *m, const char *path)</td></tr>
-<tr class="memitem:a691b1787a9c074fee7219cad5b2f22a4" id="r_a691b1787a9c074fee7219cad5b2f22a4"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a691b1787a9c074fee7219cad5b2f22a4">read_floats</a> (FILE *f, float *dst, size_t <a class="el" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>)</td></tr>
+<tr class="memitem:a691b1787a9c074fee7219cad5b2f22a4" id="r_a691b1787a9c074fee7219cad5b2f22a4"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a691b1787a9c074fee7219cad5b2f22a4">read_floats</a> (FILE *f, float *dst, size_t <a class="el" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>)</td></tr>
 </table>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
 <a id="a408dbae8dc539ddfe04ee35f35c9257d" name="a408dbae8dc539ddfe04ee35f35c9257d"></a>
@@ -402,20 +402,20 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="ckernel__model__load_8c_source.html#l00008">8</a> of file <a class="el" href="ckernel__model__load_8c_source.html">ckernel_model_load.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">    9</span>{</div>
-<div class="line"><span class="lineno">   10</span>    <span class="keywordtype">size_t</span> n = fread(dst, <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>), <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>, f);</div>
-<div class="line"><span class="lineno">   11</span>    <span class="keywordflow">if</span> (n != <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>) {</div>
+<div class="line"><span class="lineno">   10</span>    <span class="keywordtype">size_t</span> n = fread(dst, <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>), <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>, f);</div>
+<div class="line"><span class="lineno">   11</span>    <span class="keywordflow">if</span> (n != <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>) {</div>
 <div class="line"><span class="lineno">   12</span>        <span class="keywordflow">if</span> (ferror(f)) {</div>
 <div class="line"><span class="lineno">   13</span>            fprintf(stderr, <span class="stringliteral">&quot;ck_model_load_weights_flat: fread error: %s\n&quot;</span>,</div>
 <div class="line"><span class="lineno">   14</span>                    strerror(errno));</div>
 <div class="line"><span class="lineno">   15</span>        } <span class="keywordflow">else</span> {</div>
 <div class="line"><span class="lineno">   16</span>            fprintf(stderr, <span class="stringliteral">&quot;ck_model_load_weights_flat: unexpected EOF (wanted %zu floats, got %zu)\n&quot;</span>,</div>
-<div class="line"><span class="lineno">   17</span>                    <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>, n);</div>
+<div class="line"><span class="lineno">   17</span>                    <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>, n);</div>
 <div class="line"><span class="lineno">   18</span>        }</div>
 <div class="line"><span class="lineno">   19</span>        <span class="keywordflow">return</span> -1;</div>
 <div class="line"><span class="lineno">   20</span>    }</div>
 <div class="line"><span class="lineno">   21</span>    <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno">   22</span>}</div>
-<div class="ttc" id="atrue__bpe_8h_html_ac7f5fd4f55df36920bf0583c3516e72f"><div class="ttname"><a href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_a285d5f1034d0ed4a1f78c79ebaecee31"><div class="ttname"><a href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00211">count</a>.</p>
 

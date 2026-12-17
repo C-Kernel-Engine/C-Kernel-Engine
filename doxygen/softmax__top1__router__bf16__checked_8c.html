@@ -138,7 +138,7 @@ $(function(){initNavTree('softmax__top1__router__bf16__checked_8c.html','',''); 
 Functions</h2></td></tr>
 <tr class="memitem:ad4f19638e67ef84d08552540b1089a10" id="r_ad4f19638e67ef84d08552540b1089a10"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad4f19638e67ef84d08552540b1089a10">ck_softmax_top1_router_bf16_checked</a> (const uint16_t *logits, const float *bias, int32_t *expert, float *route, size_t rows, size_t classes, size_t logits_elements, size_t skip_last)</td></tr>
 <tr class="memitem:a2e1b2d3a2d931e48cee84b3ead04b739" id="r_a2e1b2d3a2d931e48cee84b3ead04b739"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a2e1b2d3a2d931e48cee84b3ead04b739">overlap</a> (const void *a, size_t a_bytes, const void *b, size_t b_bytes)</td></tr>
-<tr class="memitem:a1a1880105aee6e5cb87878196af74a18" id="r_a1a1880105aee6e5cb87878196af74a18"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a1a1880105aee6e5cb87878196af74a18">span</a> (const void *ptr, size_t <a class="el" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>, size_t width)</td></tr>
+<tr class="memitem:a1a1880105aee6e5cb87878196af74a18" id="r_a1a1880105aee6e5cb87878196af74a18"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a1a1880105aee6e5cb87878196af74a18">span</a> (const void *ptr, size_t <a class="el" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>, size_t width)</td></tr>
 </table>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
 <a id="ad4f19638e67ef84d08552540b1089a10" name="ad4f19638e67ef84d08552540b1089a10"></a>
@@ -329,9 +329,9 @@ Functions</h2></td></tr>
 <p class="definition">Definition at line <a class="el" href="softmax__top1__router__bf16__checked_8c_source.html#l00008">8</a> of file <a class="el" href="softmax__top1__router__bf16__checked_8c_source.html">softmax_top1_router_bf16_checked.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">    9</span>{</div>
 <div class="line"><span class="lineno">   10</span>    <span class="keywordflow">return</span> ptr &amp;&amp; (uintptr_t)ptr % width == 0 &amp;&amp;</div>
-<div class="line"><span class="lineno">   11</span>           <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> &lt;= (UINTPTR_MAX - (uintptr_t)ptr) / width;</div>
+<div class="line"><span class="lineno">   11</span>           <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> &lt;= (UINTPTR_MAX - (uintptr_t)ptr) / width;</div>
 <div class="line"><span class="lineno">   12</span>}</div>
-<div class="ttc" id="atrue__bpe_8h_html_ac7f5fd4f55df36920bf0583c3516e72f"><div class="ttname"><a href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_a285d5f1034d0ed4a1f78c79ebaecee31"><div class="ttname"><a href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00211">count</a>.</p>
 

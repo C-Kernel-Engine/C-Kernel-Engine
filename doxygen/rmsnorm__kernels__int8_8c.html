@@ -139,8 +139,8 @@ $(function(){initNavTree('rmsnorm__kernels__int8_8c.html','',''); });
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
 <tr class="memitem:a0296ca33e8e3ca947f0b2368c526aacd" id="r_a0296ca33e8e3ca947f0b2368c526aacd"><td class="memItemLeft" align="right" valign="top">static int8_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a0296ca33e8e3ca947f0b2368c526aacd">clamp_int8</a> (float value)</td></tr>
-<tr class="memitem:aa0f94daa3cbcf5611313ea3211874b55" id="r_aa0f94daa3cbcf5611313ea3211874b55"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa0f94daa3cbcf5611313ea3211874b55">convert_float_to_int8</a> (const float *src, int8_t *dst, size_t <a class="el" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>)</td></tr>
-<tr class="memitem:a45fe3ed3025a14b8ff912b887963cf4b" id="r_a45fe3ed3025a14b8ff912b887963cf4b"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a45fe3ed3025a14b8ff912b887963cf4b">convert_int8_to_float</a> (const int8_t *src, float *dst, size_t <a class="el" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>)</td></tr>
+<tr class="memitem:aa0f94daa3cbcf5611313ea3211874b55" id="r_aa0f94daa3cbcf5611313ea3211874b55"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa0f94daa3cbcf5611313ea3211874b55">convert_float_to_int8</a> (const float *src, int8_t *dst, size_t <a class="el" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>)</td></tr>
+<tr class="memitem:a45fe3ed3025a14b8ff912b887963cf4b" id="r_a45fe3ed3025a14b8ff912b887963cf4b"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a45fe3ed3025a14b8ff912b887963cf4b">convert_int8_to_float</a> (const int8_t *src, float *dst, size_t <a class="el" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>)</td></tr>
 <tr class="memitem:a8bcb792646f1c21869164c8394c76bf1" id="r_a8bcb792646f1c21869164c8394c76bf1"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8bcb792646f1c21869164c8394c76bf1">rmsnorm_backward_int8</a> (const int8_t *d_output, const int8_t *input, const float *gamma, const float *rstd_cache, int8_t *d_input, float *d_gamma, int tokens, int d_model, int aligned_embed_dim, float *scratch_d_output, float *scratch_input, float *scratch_d_input)</td></tr>
 <tr class="memitem:a05ce669a05d4f41b108073959a8a2449" id="r_a05ce669a05d4f41b108073959a8a2449"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a05ce669a05d4f41b108073959a8a2449">rmsnorm_forward_int8</a> (const int8_t *input, const float *gamma, int8_t *output, float *rstd_cache, int tokens, int d_model, int aligned_embed_dim, float eps, float *scratch_input, float *scratch_output)</td></tr>
 </table>
@@ -230,12 +230,12 @@ CK-ENGINE KERNEL RULES:</h1>
 
 <p class="definition">Definition at line <a class="el" href="rmsnorm__kernels__int8_8c_source.html#l00045">45</a> of file <a class="el" href="rmsnorm__kernels__int8_8c_source.html">rmsnorm_kernels_int8.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">   48</span>{</div>
-<div class="line"><span class="lineno">   49</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++i) {</div>
+<div class="line"><span class="lineno">   49</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++i) {</div>
 <div class="line"><span class="lineno">   50</span>        dst[i] = <a class="code hl_function" href="#a0296ca33e8e3ca947f0b2368c526aacd">clamp_int8</a>(src[i]);</div>
 <div class="line"><span class="lineno">   51</span>    }</div>
 <div class="line"><span class="lineno">   52</span>}</div>
 <div class="ttc" id="armsnorm__kernels__int8_8c_html_a0296ca33e8e3ca947f0b2368c526aacd"><div class="ttname"><a href="#a0296ca33e8e3ca947f0b2368c526aacd">clamp_int8</a></div><div class="ttdeci">static int8_t clamp_int8(float value)</div><div class="ttdef"><b>Definition</b> <a href="rmsnorm__kernels__int8_8c_source.html#l00034">rmsnorm_kernels_int8.c:34</a></div></div>
-<div class="ttc" id="atrue__bpe_8h_html_ac7f5fd4f55df36920bf0583c3516e72f"><div class="ttname"><a href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_a285d5f1034d0ed4a1f78c79ebaecee31"><div class="ttname"><a href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="rmsnorm__kernels__int8_8c_source.html#l00034">clamp_int8()</a>, and <a class="el" href="true__bpe_8h_source.html#l00211">count</a>.</p>
 
@@ -277,7 +277,7 @@ CK-ENGINE KERNEL RULES:</h1>
 
 <p class="definition">Definition at line <a class="el" href="rmsnorm__kernels__int8_8c_source.html#l00025">25</a> of file <a class="el" href="rmsnorm__kernels__int8_8c_source.html">rmsnorm_kernels_int8.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">   28</span>{</div>
-<div class="line"><span class="lineno">   29</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++i) {</div>
+<div class="line"><span class="lineno">   29</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++i) {</div>
 <div class="line"><span class="lineno">   30</span>        dst[i] = (float)src[i];</div>
 <div class="line"><span class="lineno">   31</span>    }</div>
 <div class="line"><span class="lineno">   32</span>}</div>

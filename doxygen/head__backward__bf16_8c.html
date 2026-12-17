@@ -141,7 +141,7 @@ Functions</h2></td></tr>
 <tr class="memitem:af2df54ac14f2de8b82e1ed69060c83ff" id="r_af2df54ac14f2de8b82e1ed69060c83ff"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af2df54ac14f2de8b82e1ed69060c83ff">extent</a> (size_t rows, size_t cols, size_t stride, size_t size)</td></tr>
 <tr class="memitem:a15a398942b9fb99af49f994a870ef1e3" id="r_a15a398942b9fb99af49f994a870ef1e3"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a15a398942b9fb99af49f994a870ef1e3">product</a> (size_t a, size_t b, size_t *v)</td></tr>
 <tr class="memitem:adf63576a7248eb9e01728790588e42fa" id="r_adf63576a7248eb9e01728790588e42fa"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#adf63576a7248eb9e01728790588e42fa">publish</a> (uint16_t *dst, const float *src, size_t rows, size_t cols, size_t stride)</td></tr>
-<tr class="memitem:a316daefc74c05dd470e9cf89e8578b47" id="r_a316daefc74c05dd470e9cf89e8578b47"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a316daefc74c05dd470e9cf89e8578b47">regions</a> (const Region *r, size_t <a class="el" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>, size_t reads)</td></tr>
+<tr class="memitem:a316daefc74c05dd470e9cf89e8578b47" id="r_a316daefc74c05dd470e9cf89e8578b47"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a316daefc74c05dd470e9cf89e8578b47">regions</a> (const Region *r, size_t <a class="el" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>, size_t reads)</td></tr>
 <tr class="memitem:a16270422422d48cce054bc5c29c7fcd0" id="r_a16270422422d48cce054bc5c29c7fcd0"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a16270422422d48cce054bc5c29c7fcd0">roundable</a> (const float *src, size_t n)</td></tr>
 <tr class="memitem:a6715f7ab3883e3bbc346fb10a20e2292" id="r_a6715f7ab3883e3bbc346fb10a20e2292"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a6715f7ab3883e3bbc346fb10a20e2292">sum_size</a> (size_t a, size_t b, size_t *v)</td></tr>
 </table>
@@ -749,17 +749,17 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="head__backward__bf16_8c_source.html#l00020">20</a> of file <a class="el" href="head__backward__bf16_8c_source.html">head_backward_bf16.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">   20</span>                                                              {</div>
-<div class="line"><span class="lineno">   21</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i=0;i&lt;<a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>;++i) {</div>
+<div class="line"><span class="lineno">   21</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i=0;i&lt;<a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>;++i) {</div>
 <div class="line"><span class="lineno">   22</span>        <span class="keywordflow">if</span> (!r[i].ptr || !r[i].elements || (uintptr_t)r[i].ptr%r[i].unit ||</div>
 <div class="line"><span class="lineno">   23</span>            r[i].elements&gt;SIZE_MAX/r[i].unit ||</div>
 <div class="line"><span class="lineno">   24</span>            (uintptr_t)r[i].ptr&gt;UINTPTR_MAX-r[i].elements*r[i].unit) <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno">   25</span>    }</div>
-<div class="line"><span class="lineno">   26</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i=reads;i&lt;<a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>;++i) <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> j=0;j&lt;i;++j)</div>
+<div class="line"><span class="lineno">   26</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i=reads;i&lt;<a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>;++i) <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> j=0;j&lt;i;++j)</div>
 <div class="line"><span class="lineno">   27</span>        <span class="keywordflow">if</span> ((uintptr_t)r[i].ptr&lt;(uintptr_t)r[j].ptr+r[j].elements*r[j].unit &amp;&amp;</div>
 <div class="line"><span class="lineno">   28</span>            (uintptr_t)r[j].ptr&lt;(uintptr_t)r[i].ptr+r[i].elements*r[i].unit) <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno">   29</span>    <span class="keywordflow">return</span> 1;</div>
 <div class="line"><span class="lineno">   30</span>}</div>
-<div class="ttc" id="atrue__bpe_8h_html_ac7f5fd4f55df36920bf0583c3516e72f"><div class="ttname"><a href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_a285d5f1034d0ed4a1f78c79ebaecee31"><div class="ttname"><a href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00211">count</a>.</p>
 

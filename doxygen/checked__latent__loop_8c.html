@@ -138,7 +138,7 @@ Functions</h2></td></tr>
 <tr class="memitem:ac5f70d2d3518286ac13b02e32fe43718" id="r_ac5f70d2d3518286ac13b02e32fe43718"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac5f70d2d3518286ac13b02e32fe43718">finite_values</a> (const float *p, size_t n)</td></tr>
 <tr class="memitem:ad0ca7af6378bfbcaebb5c33dc2b4f0ab" id="r_ad0ca7af6378bfbcaebb5c33dc2b4f0ab"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad0ca7af6378bfbcaebb5c33dc2b4f0ab">overlap</a> (const void *a, size_t na, const void *b, size_t nb)</td></tr>
 <tr class="memitem:aa84ee96a688360db8ff90147bab32031" id="r_aa84ee96a688360db8ff90147bab32031"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa84ee96a688360db8ff90147bab32031">region</a> (const void *p, size_t n, size_t align)</td></tr>
-<tr class="memitem:a006ce900287bec0faa69135e2d2e94ae" id="r_a006ce900287bec0faa69135e2d2e94ae"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a006ce900287bec0faa69135e2d2e94ae">slices</a> (size_t bytes, const size_t *off, const size_t *len, size_t <a class="el" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>)</td></tr>
+<tr class="memitem:a006ce900287bec0faa69135e2d2e94ae" id="r_a006ce900287bec0faa69135e2d2e94ae"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a006ce900287bec0faa69135e2d2e94ae">slices</a> (size_t bytes, const size_t *off, const size_t *len, size_t <a class="el" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>)</td></tr>
 </table>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
 <a id="a145307f540e473967f61ce408b912929" name="a145307f540e473967f61ce408b912929"></a>
@@ -463,13 +463,13 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="checked__latent__loop_8c_source.html#l00010">10</a> of file <a class="el" href="checked__latent__loop_8c_source.html">checked_latent_loop.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">   10</span>                                                                                 {</div>
-<div class="line"><span class="lineno">   11</span>    <span class="keywordflow">for</span>(<span class="keywordtype">size_t</span> i=0;i&lt;<a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>;++i) {</div>
+<div class="line"><span class="lineno">   11</span>    <span class="keywordflow">for</span>(<span class="keywordtype">size_t</span> i=0;i&lt;<a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>;++i) {</div>
 <div class="line"><span class="lineno">   12</span>        <span class="keywordflow">if</span>(off[i]%4 || off[i]&gt;bytes || len[i]&gt;(bytes-off[i])/4) <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno">   13</span>        <span class="keywordflow">for</span>(<span class="keywordtype">size_t</span> j=0;j&lt;i;++j) <span class="keywordflow">if</span>(off[i]&lt;off[j]+len[j]*4 &amp;&amp; off[j]&lt;off[i]+len[i]*4) <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno">   14</span>    }</div>
 <div class="line"><span class="lineno">   15</span>    <span class="keywordflow">return</span> 1;</div>
 <div class="line"><span class="lineno">   16</span>}</div>
-<div class="ttc" id="atrue__bpe_8h_html_ac7f5fd4f55df36920bf0583c3516e72f"><div class="ttname"><a href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_a285d5f1034d0ed4a1f78c79ebaecee31"><div class="ttname"><a href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00211">count</a>.</p>
 

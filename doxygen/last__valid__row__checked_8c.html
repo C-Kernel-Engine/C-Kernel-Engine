@@ -135,7 +135,7 @@ $(function(){initNavTree('last__valid__row__checked_8c.html','',''); });
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
 <tr class="memitem:ad664e16efa9f1e9f46b36dd5e387d2a5" id="r_ad664e16efa9f1e9f46b36dd5e387d2a5"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad664e16efa9f1e9f46b36dd5e387d2a5">ck_last_valid_row_checked_f32</a> (const float *input, size_t input_elements, size_t input_stride, size_t token_capacity, size_t valid_tokens, size_t channels, const int32_t *span, size_t span_elements, float *output, size_t output_elements)</td></tr>
-<tr class="memitem:a3844e66a03ff13c476419b5ace1213b8" id="r_a3844e66a03ff13c476419b5ace1213b8"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3844e66a03ff13c476419b5ace1213b8">region_ok</a> (const void *ptr, size_t <a class="el" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>, size_t width)</td></tr>
+<tr class="memitem:a3844e66a03ff13c476419b5ace1213b8" id="r_a3844e66a03ff13c476419b5ace1213b8"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3844e66a03ff13c476419b5ace1213b8">region_ok</a> (const void *ptr, size_t <a class="el" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>, size_t width)</td></tr>
 <tr class="memitem:a84e56e0db11c8ed0bcb4b428fd5ae831" id="r_a84e56e0db11c8ed0bcb4b428fd5ae831"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a84e56e0db11c8ed0bcb4b428fd5ae831">regions_overlap</a> (const void *<a class="el" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a>, size_t left_bytes, const void *<a class="el" href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a>, size_t right_bytes)</td></tr>
 </table>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
@@ -266,10 +266,10 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="last__valid__row__checked_8c_source.html#l00005">5</a> of file <a class="el" href="last__valid__row__checked_8c_source.html">last_valid_row_checked.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">    5</span>                                                                  {</div>
-<div class="line"><span class="lineno">    6</span>    <span class="keywordflow">return</span> ptr &amp;&amp; (uintptr_t)ptr % width == 0 &amp;&amp; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> &lt;= SIZE_MAX / width &amp;&amp;</div>
-<div class="line"><span class="lineno">    7</span>           (uintptr_t)ptr &lt;= UINTPTR_MAX - <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> * width;</div>
+<div class="line"><span class="lineno">    6</span>    <span class="keywordflow">return</span> ptr &amp;&amp; (uintptr_t)ptr % width == 0 &amp;&amp; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> &lt;= SIZE_MAX / width &amp;&amp;</div>
+<div class="line"><span class="lineno">    7</span>           (uintptr_t)ptr &lt;= UINTPTR_MAX - <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> * width;</div>
 <div class="line"><span class="lineno">    8</span>}</div>
-<div class="ttc" id="atrue__bpe_8h_html_ac7f5fd4f55df36920bf0583c3516e72f"><div class="ttname"><a href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_a285d5f1034d0ed4a1f78c79ebaecee31"><div class="ttname"><a href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00211">count</a>.</p>
 

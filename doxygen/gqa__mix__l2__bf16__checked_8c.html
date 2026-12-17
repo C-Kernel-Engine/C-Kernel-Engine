@@ -140,7 +140,7 @@ Functions</h2></td></tr>
 <tr class="memitem:ad0dffa767e4fbb2f3e42396384c4afeb" id="r_ad0dffa767e4fbb2f3e42396384c4afeb"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad0dffa767e4fbb2f3e42396384c4afeb">normalize</a> (uint16_t *row, size_t dim, float target, float temperature)</td></tr>
 <tr class="memitem:af311e64dbc818b2c91892b45b67811e0" id="r_af311e64dbc818b2c91892b45b67811e0"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af311e64dbc818b2c91892b45b67811e0">overlap</a> (const uint16_t *a, size_t a_count, const uint16_t *b, size_t b_count)</td></tr>
 <tr class="memitem:abbb82be55688a4c79dea5c3c4904b0f8" id="r_abbb82be55688a4c79dea5c3c4904b0f8"><td class="memItemLeft" align="right" valign="top">static float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#abbb82be55688a4c79dea5c3c4904b0f8">rounded</a> (float value)</td></tr>
-<tr class="memitem:af1362e8fc9fbe5f044efd2331c7839fe" id="r_af1362e8fc9fbe5f044efd2331c7839fe"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af1362e8fc9fbe5f044efd2331c7839fe">valid_span</a> (const uint16_t *ptr, size_t <a class="el" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>)</td></tr>
+<tr class="memitem:af1362e8fc9fbe5f044efd2331c7839fe" id="r_af1362e8fc9fbe5f044efd2331c7839fe"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af1362e8fc9fbe5f044efd2331c7839fe">valid_span</a> (const uint16_t *ptr, size_t <a class="el" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>)</td></tr>
 </table>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
 <a id="ab1dfaa29a8e7d0d74e724497b51ab128" name="ab1dfaa29a8e7d0d74e724497b51ab128"></a>
@@ -459,9 +459,9 @@ Functions</h2></td></tr>
 <p class="definition">Definition at line <a class="el" href="gqa__mix__l2__bf16__checked_8c_source.html#l00013">13</a> of file <a class="el" href="gqa__mix__l2__bf16__checked_8c_source.html">gqa_mix_l2_bf16_checked.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">   14</span>{</div>
 <div class="line"><span class="lineno">   15</span>    <span class="keywordflow">return</span> ptr &amp;&amp; (uintptr_t)ptr % _Alignof(uint16_t) == 0 &amp;&amp;</div>
-<div class="line"><span class="lineno">   16</span>           <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> &lt;= (UINTPTR_MAX - (uintptr_t)ptr) / <span class="keyword">sizeof</span>(*ptr);</div>
+<div class="line"><span class="lineno">   16</span>           <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> &lt;= (UINTPTR_MAX - (uintptr_t)ptr) / <span class="keyword">sizeof</span>(*ptr);</div>
 <div class="line"><span class="lineno">   17</span>}</div>
-<div class="ttc" id="atrue__bpe_8h_html_ac7f5fd4f55df36920bf0583c3516e72f"><div class="ttname"><a href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_a285d5f1034d0ed4a1f78c79ebaecee31"><div class="ttname"><a href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00211">count</a>.</p>
 

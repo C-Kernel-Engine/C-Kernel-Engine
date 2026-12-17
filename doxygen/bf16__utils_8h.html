@@ -133,9 +133,9 @@ $(function(){initNavTree('bf16__utils_8h.html','',''); });
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
-<tr class="memitem:a94c0b1e3b43eb46dcce37900ed5c1333" id="r_a94c0b1e3b43eb46dcce37900ed5c1333"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a94c0b1e3b43eb46dcce37900ed5c1333">bf16_tensor_to_float</a> (const uint16_t *src, float *dst, size_t <a class="el" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>)</td></tr>
+<tr class="memitem:a94c0b1e3b43eb46dcce37900ed5c1333" id="r_a94c0b1e3b43eb46dcce37900ed5c1333"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a94c0b1e3b43eb46dcce37900ed5c1333">bf16_tensor_to_float</a> (const uint16_t *src, float *dst, size_t <a class="el" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>)</td></tr>
 <tr class="memitem:a314c3970fd5e2770d19b1bb49aefcf94" id="r_a314c3970fd5e2770d19b1bb49aefcf94"><td class="memItemLeft" align="right" valign="top">static float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a> (uint16_t v)</td></tr>
-<tr class="memitem:a027b5c4dd4c6ce7f656e922fc694e52a" id="r_a027b5c4dd4c6ce7f656e922fc694e52a"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a027b5c4dd4c6ce7f656e922fc694e52a">float_tensor_to_bf16</a> (const float *src, uint16_t *dst, size_t <a class="el" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>)</td></tr>
+<tr class="memitem:a027b5c4dd4c6ce7f656e922fc694e52a" id="r_a027b5c4dd4c6ce7f656e922fc694e52a"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a027b5c4dd4c6ce7f656e922fc694e52a">float_tensor_to_bf16</a> (const float *src, uint16_t *dst, size_t <a class="el" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>)</td></tr>
 <tr class="memitem:a174b16a92b3a5972230d7519fc0c5aa3" id="r_a174b16a92b3a5972230d7519fc0c5aa3"><td class="memItemLeft" align="right" valign="top">static uint16_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a> (float f)</td></tr>
 </table>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
@@ -175,21 +175,21 @@ Functions</h2></td></tr>
 <div class="fragment"><div class="line"><span class="lineno">  251</span>{</div>
 <div class="line"><span class="lineno">  252</span><span class="preprocessor">#if defined(__AVX512F__)</span></div>
 <div class="line"><span class="lineno">  253</span>    <span class="keywordtype">size_t</span> i = 0;</div>
-<div class="line"><span class="lineno">  254</span>    <span class="keywordflow">for</span> (; i + 16 &lt;= <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; i += 16) {</div>
+<div class="line"><span class="lineno">  254</span>    <span class="keywordflow">for</span> (; i + 16 &lt;= <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; i += 16) {</div>
 <div class="line"><span class="lineno">  255</span>        __m512 fp32_vec = bf16_loadu_cvt_fp32(&amp;src[i]);</div>
 <div class="line"><span class="lineno">  256</span>        _mm512_storeu_ps(&amp;dst[i], fp32_vec);</div>
 <div class="line"><span class="lineno">  257</span>    }</div>
-<div class="line"><span class="lineno">  258</span>    <span class="keywordflow">for</span> (; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++i) {</div>
+<div class="line"><span class="lineno">  258</span>    <span class="keywordflow">for</span> (; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++i) {</div>
 <div class="line"><span class="lineno">  259</span>        dst[i] = <a class="code hl_function" href="#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(src[i]);</div>
 <div class="line"><span class="lineno">  260</span>    }</div>
 <div class="line"><span class="lineno">  261</span><span class="preprocessor">#else</span></div>
-<div class="line"><span class="lineno">  262</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++i) {</div>
+<div class="line"><span class="lineno">  262</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++i) {</div>
 <div class="line"><span class="lineno">  263</span>        dst[i] = <a class="code hl_function" href="#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(src[i]);</div>
 <div class="line"><span class="lineno">  264</span>    }</div>
 <div class="line"><span class="lineno">  265</span><span class="preprocessor">#endif</span></div>
 <div class="line"><span class="lineno">  266</span>}</div>
 <div class="ttc" id="abf16__utils_8h_html_a314c3970fd5e2770d19b1bb49aefcf94"><div class="ttname"><a href="#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a></div><div class="ttdeci">static float bf16_to_float(uint16_t v)</div><div class="ttdef"><b>Definition</b> <a href="bf16__utils_8h_source.html#l00038">bf16_utils.h:38</a></div></div>
-<div class="ttc" id="atrue__bpe_8h_html_ac7f5fd4f55df36920bf0583c3516e72f"><div class="ttname"><a href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_a285d5f1034d0ed4a1f78c79ebaecee31"><div class="ttname"><a href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, and <a class="el" href="true__bpe_8h_source.html#l00211">count</a>.</p>
 
@@ -270,15 +270,15 @@ Functions</h2></td></tr>
 <div class="fragment"><div class="line"><span class="lineno">  272</span>{</div>
 <div class="line"><span class="lineno">  273</span><span class="preprocessor">#if defined(__AVX512F__)</span></div>
 <div class="line"><span class="lineno">  274</span>    <span class="keywordtype">size_t</span> i = 0;</div>
-<div class="line"><span class="lineno">  275</span>    <span class="keywordflow">for</span> (; i + 16 &lt;= <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; i += 16) {</div>
+<div class="line"><span class="lineno">  275</span>    <span class="keywordflow">for</span> (; i + 16 &lt;= <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; i += 16) {</div>
 <div class="line"><span class="lineno">  276</span>        __m512 fp32_vec = _mm512_loadu_ps(&amp;src[i]);</div>
 <div class="line"><span class="lineno">  277</span>        fp32_cvt_storeu_bf16(&amp;dst[i], fp32_vec);</div>
 <div class="line"><span class="lineno">  278</span>    }</div>
-<div class="line"><span class="lineno">  279</span>    <span class="keywordflow">for</span> (; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++i) {</div>
+<div class="line"><span class="lineno">  279</span>    <span class="keywordflow">for</span> (; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++i) {</div>
 <div class="line"><span class="lineno">  280</span>        dst[i] = <a class="code hl_function" href="#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(src[i]);</div>
 <div class="line"><span class="lineno">  281</span>    }</div>
 <div class="line"><span class="lineno">  282</span><span class="preprocessor">#else</span></div>
-<div class="line"><span class="lineno">  283</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++i) {</div>
+<div class="line"><span class="lineno">  283</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++i) {</div>
 <div class="line"><span class="lineno">  284</span>        dst[i] = <a class="code hl_function" href="#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(src[i]);</div>
 <div class="line"><span class="lineno">  285</span>    }</div>
 <div class="line"><span class="lineno">  286</span><span class="preprocessor">#endif</span></div>

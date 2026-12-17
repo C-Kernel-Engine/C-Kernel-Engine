@@ -360,17 +360,17 @@ Variables</h2></td></tr>
 <div class="line"><span class="lineno">  702</span><span class="preprocessor">#ifdef __linux__</span></div>
 <div class="line"><span class="lineno">  703</span>    cpu_set_t allowed;</div>
 <div class="line"><span class="lineno">  704</span>    <span class="keywordflow">if</span> (sched_getaffinity(0, <span class="keyword">sizeof</span>(allowed), &amp;allowed) == 0) {</div>
-<div class="line"><span class="lineno">  705</span>        <span class="keywordtype">int</span> <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> = 0;</div>
+<div class="line"><span class="lineno">  705</span>        <span class="keywordtype">int</span> <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> = 0;</div>
 <div class="line"><span class="lineno">  706</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> cpu = 0; cpu &lt; CPU_SETSIZE; ++cpu) {</div>
-<div class="line"><span class="lineno">  707</span>            <span class="keywordflow">if</span> (CPU_ISSET(cpu, &amp;allowed)) ++<a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>;</div>
+<div class="line"><span class="lineno">  707</span>            <span class="keywordflow">if</span> (CPU_ISSET(cpu, &amp;allowed)) ++<a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>;</div>
 <div class="line"><span class="lineno">  708</span>        }</div>
-<div class="line"><span class="lineno">  709</span>        <span class="keywordflow">if</span> (<a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> &gt; 0) <span class="keywordflow">return</span> <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>;</div>
+<div class="line"><span class="lineno">  709</span>        <span class="keywordflow">if</span> (<a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> &gt; 0) <span class="keywordflow">return</span> <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>;</div>
 <div class="line"><span class="lineno">  710</span>    }</div>
 <div class="line"><span class="lineno">  711</span><span class="preprocessor">#endif</span></div>
 <div class="line"><span class="lineno">  712</span>    <span class="keyword">const</span> <span class="keywordtype">long</span> online = sysconf(_SC_NPROCESSORS_ONLN);</div>
 <div class="line"><span class="lineno">  713</span>    <span class="keywordflow">return</span> online &gt; 0 ? (int)online : 1;</div>
 <div class="line"><span class="lineno">  714</span>}</div>
-<div class="ttc" id="atrue__bpe_8h_html_ac7f5fd4f55df36920bf0583c3516e72f"><div class="ttname"><a href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_a285d5f1034d0ed4a1f78c79ebaecee31"><div class="ttname"><a href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00211">count</a>.</p>
 

@@ -859,9 +859,9 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  124</span>    <span class="keywordtype">size_t</span> first=0;</div>
 <div class="line"><span class="lineno">  125</span>    <span class="keyword">const</span> <span class="keywordtype">double</span> scale=1.0/sqrt((<span class="keywordtype">double</span>)channels);</div>
 <div class="line"><span class="lineno">  126</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> q=0; q&lt;groups; ++q) {</div>
-<div class="line"><span class="lineno">  127</span>        <span class="keywordtype">size_t</span> <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>=(size_t)group_counts[q];</div>
+<div class="line"><span class="lineno">  127</span>        <span class="keywordtype">size_t</span> <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>=(size_t)group_counts[q];</div>
 <div class="line"><span class="lineno">  128</span>        <span class="keywordtype">double</span> weighted=0;</div>
-<div class="line"><span class="lineno">  129</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i=0; i&lt;<a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++i) {</div>
+<div class="line"><span class="lineno">  129</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i=0; i&lt;<a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++i) {</div>
 <div class="line"><span class="lineno">  130</span>            <span class="keywordtype">size_t</span> r=first+i; <span class="keywordtype">double</span> sum=0;</div>
 <div class="line"><span class="lineno">  131</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> c=0; c&lt;channels; ++c) {</div>
 <div class="line"><span class="lineno">  132</span>                <span class="keyword">volatile</span> <span class="keywordtype">double</span> term=(double)d_output[q*d_output_stride+c]*options[r*option_stride+c];</div>
@@ -871,7 +871,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  136</span>            <span class="keyword">volatile</span> <span class="keywordtype">double</span> term=(double)scratch[r]*dz[r]; weighted+=term;</div>
 <div class="line"><span class="lineno">  137</span>        }</div>
 <div class="line"><span class="lineno">  138</span>        <span class="keywordflow">if</span> (!isfinite(weighted)) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  139</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i=0; i&lt;<a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++i) {</div>
+<div class="line"><span class="lineno">  139</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i=0; i&lt;<a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++i) {</div>
 <div class="line"><span class="lineno">  140</span>            <span class="keywordtype">size_t</span> r=first+i;</div>
 <div class="line"><span class="lineno">  141</span>            <span class="keywordflow">if</span> (!<a class="code hl_function" href="head__backward_8c.html#a17365fd3d8b89e2135abbd6fa0689ed9">store</a>(dz+r,(<span class="keywordtype">double</span>)scratch[r]*((<span class="keywordtype">double</span>)dz[r]-weighted)*scale)) <span class="keywordflow">return</span> -1;</div>
 <div class="line"><span class="lineno">  142</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> c=0; c&lt;channels; ++c) {</div>
@@ -882,19 +882,19 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  147</span>        }</div>
 <div class="line"><span class="lineno">  148</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> c=0; c&lt;channels; ++c) {</div>
 <div class="line"><span class="lineno">  149</span>            <span class="keywordtype">double</span> sum=0;</div>
-<div class="line"><span class="lineno">  150</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i=0; i&lt;<a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++i) {</div>
+<div class="line"><span class="lineno">  150</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i=0; i&lt;<a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++i) {</div>
 <div class="line"><span class="lineno">  151</span>                <span class="keyword">volatile</span> <span class="keywordtype">double</span> term=(double)dz[first+i]*options[(first+i)*option_stride+c];</div>
 <div class="line"><span class="lineno">  152</span>                sum+=term;</div>
 <div class="line"><span class="lineno">  153</span>            }</div>
 <div class="line"><span class="lineno">  154</span>            <span class="keywordflow">if</span> (!<a class="code hl_function" href="head__backward_8c.html#a17365fd3d8b89e2135abbd6fa0689ed9">store</a>(df+q*channels+c,sum)) <span class="keywordflow">return</span> -1;</div>
 <div class="line"><span class="lineno">  155</span>        }</div>
-<div class="line"><span class="lineno">  156</span>        first+=<a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>;</div>
+<div class="line"><span class="lineno">  156</span>        first+=<a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>;</div>
 <div class="line"><span class="lineno">  157</span>    }</div>
 <div class="line"><span class="lineno">  158</span>    <a class="code hl_function" href="head__backward_8c.html#a46108ba5cf1a108c352d0a8c93401c66">publish</a>(d_options,d_options_stride,dx,option_rows,channels);</div>
 <div class="line"><span class="lineno">  159</span>    <a class="code hl_function" href="head__backward_8c.html#a46108ba5cf1a108c352d0a8c93401c66">publish</a>(d_fields,d_fields_stride,df,groups,channels); <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno">  160</span>}</div>
 <div class="ttc" id="ackernel__grouped__weighted__rows_8h_html_ab7af94539e0c32290ebe2af99ea46563"><div class="ttname"><a href="ckernel__grouped__weighted__rows_8h.html#ab7af94539e0c32290ebe2af99ea46563">ck_grouped_softmax_weighted_rows_f32</a></div><div class="ttdeci">int ck_grouped_softmax_weighted_rows_f32(const float *options, size_t option_elements, size_t option_stride, const float *fields, size_t field_elements, size_t field_stride, const int32_t *group_counts, size_t count_elements, float *output, size_t output_elements, size_t output_stride, float *scratch, size_t scratch_elements, size_t groups, size_t option_rows, size_t channels)</div><div class="ttdef"><b>Definition</b> <a href="grouped__weighted__rows_8c_source.html#l00026">grouped_weighted_rows.c:26</a></div></div>
-<div class="ttc" id="atrue__bpe_8h_html_ac7f5fd4f55df36920bf0583c3516e72f"><div class="ttname"><a href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_a285d5f1034d0ed4a1f78c79ebaecee31"><div class="ttname"><a href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="head__backward_8c_source.html#l00023">check_regions()</a>, <a class="el" href="grouped__weighted__rows_8c_source.html#l00026">ck_grouped_softmax_weighted_rows_f32()</a>, <a class="el" href="true__bpe_8h_source.html#l00211">count</a>, <a class="el" href="head__backward_8c_source.html#l00030">finite_rows()</a>, <a class="el" href="head__backward_8c_source.html#l00007">mul()</a>, <a class="el" href="head__backward_8c_source.html#l00039">publish()</a>, <a class="el" href="head__backward_8c_source.html#l00011">span()</a>, and <a class="el" href="head__backward_8c_source.html#l00035">store()</a>.</p>
 

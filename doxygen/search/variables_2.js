@@ -126,7 +126,7 @@ var searchData=
   ['context_5fwindow_123',['context_window',['../structCKDecoderFeatures.html#ad6dac12a53b690ed08676c1845f9bb57',1,'CKDecoderFeatures::context_window'],['../structCKModelConfig.html#a18a327829d25405e92ba46a79009b89f',1,'CKModelConfig::context_window']]],
   ['cores_5fper_5fsocket_124',['cores_per_socket',['../structCPUInfo.html#a56944d65b1cfd32ed417f22613fd3625',1,'CPUInfo']]],
   ['corrections_125',['corrections',['../structck__mtp__stats.html#abb247a351543cae9908800641496dd2f',1,'ck_mtp_stats']]],
-  ['count_126',['count',['../structCKTokenizerHashTable.html#a47467c22f88499e6d80e3ce5679d1cc7',1,'CKTokenizerHashTable::count'],['../true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f',1,'count:&#160;true_bpe.h']]],
+  ['count_126',['count',['../structCKTokenizerHashTable.html#a47467c22f88499e6d80e3ce5679d1cc7',1,'CKTokenizerHashTable::count'],['../true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31',1,'count:&#160;true_bpe.h']]],
   ['cpu_127',['cpu',['../structSystemTopology.html#adc508695d39b4d03b78e2cda88d0f936',1,'SystemTopology']]],
   ['cpu_5flist_128',['cpu_list',['../structNUMANode.html#a0c71fe04154d6a80d08829e547f5145d',1,'NUMANode']]],
   ['curl_5fhandle_129',['curl_handle',['../structCKMetricsContext.html#a1a381eb6c9fdf4d038e2c1970a95e85d',1,'CKMetricsContext']]],

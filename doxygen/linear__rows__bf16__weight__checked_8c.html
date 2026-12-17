@@ -137,7 +137,7 @@ $(function(){initNavTree('linear__rows__bf16__weight__checked_8c.html','',''); }
 Functions</h2></td></tr>
 <tr class="memitem:a81fd9f19667422b36e9551df329186c5" id="r_a81fd9f19667422b36e9551df329186c5"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a81fd9f19667422b36e9551df329186c5">ck_linear_rows_bf16_weight_checked</a> (const float *x, size_t xn, const uint16_t *w, size_t wn, const float *bias, size_t bn, float *out, size_t on, float *stage, size_t sn, size_t m, size_t k, size_t n)</td></tr>
 <tr class="memitem:aa9fbf0c1330eddc54696a75a17663548" id="r_aa9fbf0c1330eddc54696a75a17663548"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa9fbf0c1330eddc54696a75a17663548">intersects</a> (const float *a, size_t an, const float *b, size_t bn)</td></tr>
-<tr class="memitem:af1ab3a9f6b0801ef3c7b2853ca2b33ad" id="r_af1ab3a9f6b0801ef3c7b2853ca2b33ad"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af1ab3a9f6b0801ef3c7b2853ca2b33ad">valid_region</a> (const float *p, size_t <a class="el" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>)</td></tr>
+<tr class="memitem:af1ab3a9f6b0801ef3c7b2853ca2b33ad" id="r_af1ab3a9f6b0801ef3c7b2853ca2b33ad"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af1ab3a9f6b0801ef3c7b2853ca2b33ad">valid_region</a> (const float *p, size_t <a class="el" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>)</td></tr>
 </table>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
 <a id="a81fd9f19667422b36e9551df329186c5" name="a81fd9f19667422b36e9551df329186c5"></a>
@@ -324,9 +324,9 @@ Functions</h2></td></tr>
 <p class="definition">Definition at line <a class="el" href="linear__rows__bf16__weight__checked_8c_source.html#l00008">8</a> of file <a class="el" href="linear__rows__bf16__weight__checked_8c_source.html">linear_rows_bf16_weight_checked.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">    9</span>{</div>
 <div class="line"><span class="lineno">   10</span>    <span class="keywordflow">return</span> p &amp;&amp; (uintptr_t)p % _Alignof(<span class="keywordtype">float</span>) == 0 &amp;&amp;</div>
-<div class="line"><span class="lineno">   11</span>        <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> &lt;= (UINTPTR_MAX - (uintptr_t)p) / <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>);</div>
+<div class="line"><span class="lineno">   11</span>        <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> &lt;= (UINTPTR_MAX - (uintptr_t)p) / <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>);</div>
 <div class="line"><span class="lineno">   12</span>}</div>
-<div class="ttc" id="atrue__bpe_8h_html_ac7f5fd4f55df36920bf0583c3516e72f"><div class="ttname"><a href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_a285d5f1034d0ed4a1f78c79ebaecee31"><div class="ttname"><a href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00211">count</a>.</p>
 

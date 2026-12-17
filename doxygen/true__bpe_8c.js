@@ -19,6 +19,7 @@ var true__bpe_8c =
     [ "ck_true_bpe_decode", "true__bpe_8c.html#a11af45a409593cf28602d2cbfb3df00e", null ],
     [ "ck_true_bpe_detect_space_style", "true__bpe_8c.html#a43e5cb689cfbcd8b4f80920c1416d991", null ],
     [ "ck_true_bpe_encode", "true__bpe_8c.html#a2575ccc3febd74fd764ead2153ac9c11", null ],
+    [ "ck_true_bpe_encode_byte_spans", "true__bpe_8c.html#aeaeaf1c8980920cf89c2d2293b821b8a", null ],
     [ "ck_true_bpe_free", "true__bpe_8c.html#a595b35162c872e368792875138226c51", null ],
     [ "ck_true_bpe_id_to_token", "true__bpe_8c.html#aa159885f672f877a611dd6ef903021b4", null ],
     [ "ck_true_bpe_load_binary", "true__bpe_8c.html#aa617ef3b2cc12fc877fc917e2e588d9c", null ],

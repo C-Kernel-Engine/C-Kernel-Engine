@@ -182,9 +182,9 @@ Functions</h2></td></tr>
 <tr class="memitem:afc56e2a287d43968dfd65cd0af95fa75" id="r_afc56e2a287d43968dfd65cd0af95fa75"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#afc56e2a287d43968dfd65cd0af95fa75">ck_gemm_f16_threadpool_enabled</a> (int M, int N, int K)</td></tr>
 <tr class="memitem:a10d93f161ccd3274a82de1245503842c" id="r_a10d93f161ccd3274a82de1245503842c"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a10d93f161ccd3274a82de1245503842c">ck_gemm_nt_f16_ggml_oracle</a> (const float *A, const void *B, const float *bias, float *<a class="el" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>, int M, int N, int K)</td></tr>
 <tr class="memitem:a6a9502201ad691cc13be70eec5797ec8" id="r_a6a9502201ad691cc13be70eec5797ec8"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a6a9502201ad691cc13be70eec5797ec8">ck_gemm_nt_f16_simd_lanes</a> (void)</td></tr>
-<tr class="memitem:a530e76bf949403310759bd4af57f7472" id="r_a530e76bf949403310759bd4af57f7472"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a530e76bf949403310759bd4af57f7472">convert_f16_to_f32</a> (float *dst, const uint16_t *src, size_t <a class="el" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>)</td></tr>
+<tr class="memitem:a530e76bf949403310759bd4af57f7472" id="r_a530e76bf949403310759bd4af57f7472"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a530e76bf949403310759bd4af57f7472">convert_f16_to_f32</a> (float *dst, const uint16_t *src, size_t <a class="el" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>)</td></tr>
 <tr class="memdesc:a530e76bf949403310759bd4af57f7472"><td class="mdescLeft">&#160;</td><td class="mdescRight">Convert FP16 tensor to FP32.  <br /></td></tr>
-<tr class="memitem:a7687c3ecdb1194e9bcbd60d1f1dc6e1c" id="r_a7687c3ecdb1194e9bcbd60d1f1dc6e1c"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a7687c3ecdb1194e9bcbd60d1f1dc6e1c">convert_f32_to_f16</a> (uint16_t *dst, const float *src, size_t <a class="el" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>)</td></tr>
+<tr class="memitem:a7687c3ecdb1194e9bcbd60d1f1dc6e1c" id="r_a7687c3ecdb1194e9bcbd60d1f1dc6e1c"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a7687c3ecdb1194e9bcbd60d1f1dc6e1c">convert_f32_to_f16</a> (uint16_t *dst, const float *src, size_t <a class="el" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>)</td></tr>
 <tr class="memdesc:a7687c3ecdb1194e9bcbd60d1f1dc6e1c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Convert FP32 tensor to FP16.  <br /></td></tr>
 <tr class="memitem:a634e4296414805dcb756650f36825e84" id="r_a634e4296414805dcb756650f36825e84"><td class="memItemLeft" align="right" valign="top">float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a634e4296414805dcb756650f36825e84">dot_f16</a> (const uint16_t *w_f16, const float *x, int K)</td></tr>
 <tr class="memitem:a26af1320a349370cf24a9c1fcdd17661" id="r_a26af1320a349370cf24a9c1fcdd17661"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a26af1320a349370cf24a9c1fcdd17661">gemm_f16</a> (float *Y, const uint16_t *W, const float *X, int M, int N, int K)</td></tr>
@@ -1463,7 +1463,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <p class="definition">Definition at line <a class="el" href="gemm__kernels__f16_8c_source.html#l01178">1178</a> of file <a class="el" href="gemm__kernels__f16_8c_source.html">gemm_kernels_f16.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno"> 1179</span>{</div>
 <div class="line"><span class="lineno"> 1180</span><span class="preprocessor">#ifdef __AVX512F__</span></div>
-<div class="line"><span class="lineno"> 1181</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> count16 = <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> / 16 * 16;</div>
+<div class="line"><span class="lineno"> 1181</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> count16 = <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> / 16 * 16;</div>
 <div class="line"><span class="lineno"> 1182</span> </div>
 <div class="line"><span class="lineno"> 1183</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; count16; i += 16) {</div>
 <div class="line"><span class="lineno"> 1184</span>        __m256i f16 = _mm256_loadu_si256((<span class="keyword">const</span> __m256i *)&amp;src[i]);</div>
@@ -1471,16 +1471,16 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno"> 1186</span>        _mm512_storeu_ps(&amp;dst[i], f32);</div>
 <div class="line"><span class="lineno"> 1187</span>    }</div>
 <div class="line"><span class="lineno"> 1188</span> </div>
-<div class="line"><span class="lineno"> 1189</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = count16; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; i++) {</div>
+<div class="line"><span class="lineno"> 1189</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = count16; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; i++) {</div>
 <div class="line"><span class="lineno"> 1190</span>        dst[i] = <a class="code hl_define" href="#a5f379940f9b0147bf4f339d732f3341d">fp16_to_fp32</a>(src[i]);</div>
 <div class="line"><span class="lineno"> 1191</span>    }</div>
 <div class="line"><span class="lineno"> 1192</span><span class="preprocessor">#else</span></div>
-<div class="line"><span class="lineno"> 1193</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; i++) {</div>
+<div class="line"><span class="lineno"> 1193</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; i++) {</div>
 <div class="line"><span class="lineno"> 1194</span>        dst[i] = <a class="code hl_define" href="#a5f379940f9b0147bf4f339d732f3341d">fp16_to_fp32</a>(src[i]);</div>
 <div class="line"><span class="lineno"> 1195</span>    }</div>
 <div class="line"><span class="lineno"> 1196</span><span class="preprocessor">#endif</span></div>
 <div class="line"><span class="lineno"> 1197</span>}</div>
-<div class="ttc" id="atrue__bpe_8h_html_ac7f5fd4f55df36920bf0583c3516e72f"><div class="ttname"><a href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_a285d5f1034d0ed4a1f78c79ebaecee31"><div class="ttname"><a href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00211">count</a>, and <a class="el" href="gemm__kernels__f16_8c_source.html#l00279">fp16_to_fp32</a>.</p>
 
@@ -1515,7 +1515,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <p class="definition">Definition at line <a class="el" href="gemm__kernels__f16_8c_source.html#l01202">1202</a> of file <a class="el" href="gemm__kernels__f16_8c_source.html">gemm_kernels_f16.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno"> 1203</span>{</div>
 <div class="line"><span class="lineno"> 1204</span><span class="preprocessor">#ifdef __AVX512F__</span></div>
-<div class="line"><span class="lineno"> 1205</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> count16 = <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> / 16 * 16;</div>
+<div class="line"><span class="lineno"> 1205</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> count16 = <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> / 16 * 16;</div>
 <div class="line"><span class="lineno"> 1206</span> </div>
 <div class="line"><span class="lineno"> 1207</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; count16; i += 16) {</div>
 <div class="line"><span class="lineno"> 1208</span>        __m512 f32 = _mm512_loadu_ps(&amp;src[i]);</div>
@@ -1523,11 +1523,11 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno"> 1210</span>        _mm256_storeu_si256((__m256i *)&amp;dst[i], f16);</div>
 <div class="line"><span class="lineno"> 1211</span>    }</div>
 <div class="line"><span class="lineno"> 1212</span> </div>
-<div class="line"><span class="lineno"> 1213</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = count16; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; i++) {</div>
+<div class="line"><span class="lineno"> 1213</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = count16; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; i++) {</div>
 <div class="line"><span class="lineno"> 1214</span>        dst[i] = <a class="code hl_define" href="#ae9f44b9540b2b8d83760c1941ce8ccd2">fp32_to_fp16</a>(src[i]);</div>
 <div class="line"><span class="lineno"> 1215</span>    }</div>
 <div class="line"><span class="lineno"> 1216</span><span class="preprocessor">#else</span></div>
-<div class="line"><span class="lineno"> 1217</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; i++) {</div>
+<div class="line"><span class="lineno"> 1217</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; i++) {</div>
 <div class="line"><span class="lineno"> 1218</span>        dst[i] = <a class="code hl_define" href="#ae9f44b9540b2b8d83760c1941ce8ccd2">fp32_to_fp16</a>(src[i]);</div>
 <div class="line"><span class="lineno"> 1219</span>    }</div>
 <div class="line"><span class="lineno"> 1220</span><span class="preprocessor">#endif</span></div>

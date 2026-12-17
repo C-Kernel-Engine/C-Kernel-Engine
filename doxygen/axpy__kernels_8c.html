@@ -6783,32 +6783,32 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  737</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> down_stride = h * i;</div>
 <div class="line"><span class="lineno">  738</span>    memset(output, 0, r * h * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
 <div class="line"><span class="lineno">  739</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> e = 0; e &lt; n_experts; ++e) {</div>
-<div class="line"><span class="lineno">  740</span>        <span class="keywordtype">int</span> <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> = 0;</div>
+<div class="line"><span class="lineno">  740</span>        <span class="keywordtype">int</span> <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> = 0;</div>
 <div class="line"><span class="lineno">  741</span>        <span class="comment">/* Slot-major order matches torch.where on the publisher expert mask. */</span></div>
 <div class="line"><span class="lineno">  742</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_function" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a> = 0; <a class="code hl_function" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a> &lt; top_k; ++<a class="code hl_function" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a>) {</div>
 <div class="line"><span class="lineno">  743</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; rows; ++row) {</div>
 <div class="line"><span class="lineno">  744</span>                <span class="keywordflow">if</span> (indices[(<span class="keywordtype">size_t</span>)row * (<span class="keywordtype">size_t</span>)top_k + (<span class="keywordtype">size_t</span>)<a class="code hl_function" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a>] != e)</div>
 <div class="line"><span class="lineno">  745</span>                    <span class="keywordflow">continue</span>;</div>
-<div class="line"><span class="lineno">  746</span>                group_rows[<a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>] = row;</div>
-<div class="line"><span class="lineno">  747</span>                group_slots[<a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>] = <a class="code hl_function" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a>;</div>
-<div class="line"><span class="lineno">  748</span>                memcpy(group_input + (<span class="keywordtype">size_t</span>)<a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> * h,</div>
+<div class="line"><span class="lineno">  746</span>                group_rows[<a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>] = row;</div>
+<div class="line"><span class="lineno">  747</span>                group_slots[<a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>] = <a class="code hl_function" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a>;</div>
+<div class="line"><span class="lineno">  748</span>                memcpy(group_input + (<span class="keywordtype">size_t</span>)<a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> * h,</div>
 <div class="line"><span class="lineno">  749</span>                       hidden + (<span class="keywordtype">size_t</span>)row * h, h * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
-<div class="line"><span class="lineno">  750</span>                ++<a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>;</div>
+<div class="line"><span class="lineno">  750</span>                ++<a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>;</div>
 <div class="line"><span class="lineno">  751</span>            }</div>
 <div class="line"><span class="lineno">  752</span>        }</div>
-<div class="line"><span class="lineno">  753</span>        <span class="keywordflow">if</span> (!<a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>) <span class="keywordflow">continue</span>;</div>
-<div class="line"><span class="lineno">  754</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> grouped = (size_t)<a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>;</div>
+<div class="line"><span class="lineno">  753</span>        <span class="keywordflow">if</span> (!<a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>) <span class="keywordflow">continue</span>;</div>
+<div class="line"><span class="lineno">  754</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> grouped = (size_t)<a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>;</div>
 <div class="line"><span class="lineno">  755</span>        <a class="code hl_function" href="ckernel__engine_8h.html#a3074211a5332a2d3ba8cee995695163d">gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage_workspace</a>(</div>
 <div class="line"><span class="lineno">  756</span>            group_input, expert_gate + (<span class="keywordtype">size_t</span>)e * up_stride, NULL,</div>
-<div class="line"><span class="lineno">  757</span>            gate_output, <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>, intermediate_dim, hidden_dim,</div>
+<div class="line"><span class="lineno">  757</span>            gate_output, <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>, intermediate_dim, hidden_dim,</div>
 <div class="line"><span class="lineno">  758</span>            stage_input, 2u * grouped * h,</div>
 <div class="line"><span class="lineno">  759</span>            stage_output, 2u * grouped * i, NULL, 0);</div>
 <div class="line"><span class="lineno">  760</span>        <a class="code hl_function" href="ckernel__engine_8h.html#a3074211a5332a2d3ba8cee995695163d">gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage_workspace</a>(</div>
 <div class="line"><span class="lineno">  761</span>            group_input, expert_up + (<span class="keywordtype">size_t</span>)e * up_stride, NULL,</div>
-<div class="line"><span class="lineno">  762</span>            up_output, <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>, intermediate_dim, hidden_dim,</div>
+<div class="line"><span class="lineno">  762</span>            up_output, <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>, intermediate_dim, hidden_dim,</div>
 <div class="line"><span class="lineno">  763</span>            stage_input, 2u * grouped * h,</div>
 <div class="line"><span class="lineno">  764</span>            stage_output, 2u * grouped * i, NULL, 0);</div>
-<div class="line"><span class="lineno">  765</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++row) {</div>
+<div class="line"><span class="lineno">  765</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++row) {</div>
 <div class="line"><span class="lineno">  766</span>            memcpy(projection, gate_output + (<span class="keywordtype">size_t</span>)row * i, i * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
 <div class="line"><span class="lineno">  767</span>            memcpy(projection + i, up_output + (<span class="keywordtype">size_t</span>)row * i,</div>
 <div class="line"><span class="lineno">  768</span>                   i * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
@@ -6817,10 +6817,10 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  771</span>        }</div>
 <div class="line"><span class="lineno">  772</span>        <a class="code hl_function" href="ckernel__engine_8h.html#a3074211a5332a2d3ba8cee995695163d">gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage_workspace</a>(</div>
 <div class="line"><span class="lineno">  773</span>            activation, expert_down + (<span class="keywordtype">size_t</span>)e * down_stride, NULL,</div>
-<div class="line"><span class="lineno">  774</span>            expert_output, <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>, hidden_dim, intermediate_dim,</div>
+<div class="line"><span class="lineno">  774</span>            expert_output, <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>, hidden_dim, intermediate_dim,</div>
 <div class="line"><span class="lineno">  775</span>            stage_input, 2u * grouped * i,</div>
 <div class="line"><span class="lineno">  776</span>            stage_output, 2u * grouped * h, NULL, 0);</div>
-<div class="line"><span class="lineno">  777</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++row) {</div>
+<div class="line"><span class="lineno">  777</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++row) {</div>
 <div class="line"><span class="lineno">  778</span>            <span class="keyword">const</span> <span class="keywordtype">int</span> owner = group_rows[row];</div>
 <div class="line"><span class="lineno">  779</span>            <span class="keyword">const</span> <span class="keywordtype">int</span> <a class="code hl_function" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a> = group_slots[row];</div>
 <div class="line"><span class="lineno">  780</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> route_weight = routing_weights[</div>
@@ -6835,7 +6835,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  789</span>    }</div>
 <div class="line"><span class="lineno">  790</span>    <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno">  791</span>}</div>
-<div class="ttc" id="atrue__bpe_8h_html_ac7f5fd4f55df36920bf0583c3516e72f"><div class="ttname"><a href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_a285d5f1034d0ed4a1f78c79ebaecee31"><div class="ttname"><a href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="axpy__kernels_8c_source.html#l00439">ck_moe_bf16_round()</a>, <a class="el" href="true__bpe_8h_source.html#l00211">count</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l01704">gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage_workspace()</a>, <a class="el" href="checked__diffusion__session_8c_source.html#l00034">slot()</a>, and <a class="el" href="swiglu__kernels_8c_source.html#l00861">swiglu_forward_pytorch_bf16_storage()</a>.</p>
 

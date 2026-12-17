@@ -12,7 +12,12 @@ and an AVX2 Linux host, a C compiler and an LP64 BLAS library exporting
 <code>dgemm_</code>. Use a trusted library path. Allow 17 GB for the model and at
 least another 19 GB for temporary arena storage. A 64 GB host is recommended.
 This example uses the MKL runtime on the test host. Adjust its path locally.</p>
-<pre><code class="language-sh">python -m pip install numpy tokenizers jinja2 jsonschema huggingface_hub
+<p>The reader and package builder use the same pinned tokenizer. Python renders
+each read and applies the publisher’s Unicode split before CKE maps UTF-8
+bytes and merges the pieces in C. The 512-token cap covers the sum of all
+reads, including repeated state. Check the token IDs independently of logits.</p>
+<pre><code class="language-sh">python -m pip install numpy regex jinja2 jsonschema huggingface_hub
+make build/libckernel_tokenizer.so
 export CK_NEMOTRON_DECISION=&quot;$PWD/checkpoints/nemotron-decision&quot;
 hf download nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16 \
   --revision 23d5cfcfa6df559b92b1d4be81c7d980055f829e \

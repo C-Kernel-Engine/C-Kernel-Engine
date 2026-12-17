@@ -64,7 +64,7 @@ var searchData=
   ['max_5fframes_61',['max_frames',['../structck__checked__frame__loop.html#a69d98942b2500e044b28d10df5d3e859',1,'ck_checked_frame_loop::max_frames'],['../structck__checked__latent__loop.html#a88b81acc12055e75cfb45ff1701b0807',1,'ck_checked_latent_loop::max_frames']]],
   ['max_5ffreq_5fmhz_62',['max_freq_mhz',['../structCPUInfo.html#a34e7cc2aa5fd5ec5cf99828837563a61',1,'CPUInfo']]],
   ['max_5fgenerator_5fsamples_63',['max_generator_samples',['../structCKKokoroShapeLimitsV8.html#af034f7415248b3715e1940e3430aa9cb',1,'CKKokoroShapeLimitsV8']]],
-  ['max_5fids_64',['max_ids',['../true__bpe_8h.html#adc7b8f0514fd7d4fefa123e27ce8922d',1,'true_bpe.h']]],
+  ['max_5fids_64',['max_ids',['../true__bpe_8h.html#af38a13771322b9d2789f65e76800d12a',1,'true_bpe.h']]],
   ['max_5fk_5ffor_5fquery_65',['max_k_for_query',['../attention__flash__true_8c.html#a5e3e567c8d4fc6572fa9ec65ce852409',1,'attention_flash_true.c']]],
   ['max_5flen_66',['max_len',['../true__bpe_8h.html#a59dd98a65ac03cdb1deea39c7580fb33',1,'true_bpe.h']]],
   ['max_5fmemory_5fslots_67',['MAX_MEMORY_SLOTS',['../system__topology_8h.html#a653d809668c0f9aed5323a47614f16b5',1,'system_topology.h']]],

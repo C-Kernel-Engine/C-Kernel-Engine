@@ -607,9 +607,9 @@ Variables</h2></td></tr>
 <div class="line"><span class="lineno">  230</span>        abort();</div>
 <div class="line"><span class="lineno">  231</span>    }</div>
 <div class="line"><span class="lineno">  232</span>    <span class="keyword">const</span> __m512 threshold = _mm512_set1_ps(20.0f);</div>
-<div class="line"><span class="lineno">  233</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> = rows * num_heads;</div>
+<div class="line"><span class="lineno">  233</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> = rows * num_heads;</div>
 <div class="line"><span class="lineno">  234</span>    <span class="keywordtype">int</span> index = 0;</div>
-<div class="line"><span class="lineno">  235</span>    <span class="keywordflow">for</span> (; index + 32 &lt;= <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; index += 32) {</div>
+<div class="line"><span class="lineno">  235</span>    <span class="keywordflow">for</span> (; index + 32 &lt;= <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; index += 32) {</div>
 <div class="line"><span class="lineno">  236</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> half = 0; half &lt; 2; ++half) {</div>
 <div class="line"><span class="lineno">  237</span>            <span class="keywordtype">float</span> x_lanes[16] <a class="code hl_function" href="tokenizer_8h.html#a42cef42021e2391865cfbed2c2ee5278">__attribute__</a>((aligned(64)));</div>
 <div class="line"><span class="lineno">  238</span>            <span class="keywordtype">float</span> a_lanes[16] <a class="code hl_function" href="tokenizer_8h.html#a42cef42021e2391865cfbed2c2ee5278">__attribute__</a>((aligned(64)));</div>
@@ -629,7 +629,7 @@ Variables</h2></td></tr>
 <div class="line"><span class="lineno">  252</span>                _mm512_mul_ps(softplus, _mm512_load_ps(a_lanes)));</div>
 <div class="line"><span class="lineno">  253</span>        }</div>
 <div class="line"><span class="lineno">  254</span>    }</div>
-<div class="line"><span class="lineno">  255</span>    <span class="keywordflow">for</span> (; index &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++index) {</div>
+<div class="line"><span class="lineno">  255</span>    <span class="keywordflow">for</span> (; index &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++index) {</div>
 <div class="line"><span class="lineno">  256</span>        <span class="keyword">const</span> <span class="keywordtype">int</span> head = index % num_heads;</div>
 <div class="line"><span class="lineno">  257</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> x = alpha[index] + dt_bias[head];</div>
 <div class="line"><span class="lineno">  258</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> softplus = x &gt; 20.0f</div>
@@ -646,7 +646,7 @@ Variables</h2></td></tr>
 <div class="ttc" id="arecurrent__gate__kernels_8c_html_ab2326818d7de8bb62d3067fb5e93145a"><div class="ttname"><a href="#ab2326818d7de8bb62d3067fb5e93145a">ck_bind_recurrent_llama_libm</a></div><div class="ttdeci">static void ck_bind_recurrent_llama_libm(void)</div><div class="ttdef"><b>Definition</b> <a href="recurrent__gate__kernels_8c_source.html#l00025">recurrent_gate_kernels.c:25</a></div></div>
 <div class="ttc" id="arecurrent__gate__kernels_8c_html_af2e23ba05a119b2f7660263235741827"><div class="ttname"><a href="#af2e23ba05a119b2f7660263235741827">ck_recurrent_libm_once</a></div><div class="ttdeci">static pthread_once_t ck_recurrent_libm_once</div><div class="ttdef"><b>Definition</b> <a href="recurrent__gate__kernels_8c_source.html#l00023">recurrent_gate_kernels.c:23</a></div></div>
 <div class="ttc" id="atokenizer_8h_html_a42cef42021e2391865cfbed2c2ee5278"><div class="ttname"><a href="tokenizer_8h.html#a42cef42021e2391865cfbed2c2ee5278">__attribute__</a></div><div class="ttdeci">__attribute__((visibility(&quot;default&quot;))) CKTokenizer *ck_tokenizer_create(CKTokenizerType type)</div></div>
-<div class="ttc" id="atrue__bpe_8h_html_ac7f5fd4f55df36920bf0583c3516e72f"><div class="ttname"><a href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_a285d5f1034d0ed4a1f78c79ebaecee31"><div class="ttname"><a href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00211">true_bpe.h:211</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="tokenizer_8h.html#a42cef42021e2391865cfbed2c2ee5278">__attribute__()</a>, <a class="el" href="recurrent__gate__kernels_8c_source.html#l00025">ck_bind_recurrent_llama_libm()</a>, <a class="el" href="recurrent__gate__kernels_8c_source.html#l00023">ck_recurrent_libm_once</a>, <a class="el" href="recurrent__gate__kernels_8c_source.html#l00019">ck_recurrent_llama_expf</a>, <a class="el" href="recurrent__gate__kernels_8c_source.html#l00021">ck_recurrent_pytorch_log1pf</a>, and <a class="el" href="true__bpe_8h_source.html#l00211">count</a>.</p>
 
@@ -780,10 +780,10 @@ Variables</h2></td></tr>
 <div class="line"><span class="lineno">  373</span>        abort();</div>
 <div class="line"><span class="lineno">  374</span>    }</div>
 <div class="line"><span class="lineno">  375</span><span class="preprocessor">#endif</span></div>
-<div class="line"><span class="lineno">  376</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> = rows * dim;</div>
+<div class="line"><span class="lineno">  376</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> = rows * dim;</div>
 <div class="line"><span class="lineno">  377</span>    <span class="keywordtype">int</span> i = 0;</div>
 <div class="line"><span class="lineno">  378</span><span class="preprocessor">#if defined(__AVX512F__)</span></div>
-<div class="line"><span class="lineno">  379</span>    <span class="keywordflow">for</span> (; i + 16 &lt;= <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; i += 16) {</div>
+<div class="line"><span class="lineno">  379</span>    <span class="keywordflow">for</span> (; i + 16 &lt;= <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; i += 16) {</div>
 <div class="line"><span class="lineno">  380</span>        <span class="keywordtype">float</span> lanes[16] <a class="code hl_function" href="tokenizer_8h.html#a42cef42021e2391865cfbed2c2ee5278">__attribute__</a>((aligned(64)));</div>
 <div class="line"><span class="lineno">  381</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> lane = 0; lane &lt; 16; ++lane) {</div>
 <div class="line"><span class="lineno">  382</span>            lanes[lane] = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(x[i + lane]));</div>
@@ -797,7 +797,7 @@ Variables</h2></td></tr>
 <div class="line"><span class="lineno">  390</span>                         _mm512_div_ps(_mm512_set1_ps(1.0f), denominator));</div>
 <div class="line"><span class="lineno">  391</span>    }</div>
 <div class="line"><span class="lineno">  392</span><span class="preprocessor">#endif</span></div>
-<div class="line"><span class="lineno">  393</span>    <span class="keywordflow">for</span> (; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++i) {</div>
+<div class="line"><span class="lineno">  393</span>    <span class="keywordflow">for</span> (; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++i) {</div>
 <div class="line"><span class="lineno">  394</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> value = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(x[i]));</div>
 <div class="line"><span class="lineno">  395</span>        out[i] = 1.0f / (1.0f + expf(-value));</div>
 <div class="line"><span class="lineno">  396</span>    }</div>
@@ -1098,10 +1098,10 @@ Variables</h2></td></tr>
 <div class="line"><span class="lineno">  332</span>        abort();</div>
 <div class="line"><span class="lineno">  333</span>    }</div>
 <div class="line"><span class="lineno">  334</span><span class="preprocessor">#endif</span></div>
-<div class="line"><span class="lineno">  335</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a> = rows * dim;</div>
+<div class="line"><span class="lineno">  335</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> = rows * dim;</div>
 <div class="line"><span class="lineno">  336</span>    <span class="keywordtype">int</span> i = 0;</div>
 <div class="line"><span class="lineno">  337</span><span class="preprocessor">#if defined(__AVX512F__)</span></div>
-<div class="line"><span class="lineno">  338</span>    <span class="keywordflow">for</span> (; i + 16 &lt;= <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; i += 16) {</div>
+<div class="line"><span class="lineno">  338</span>    <span class="keywordflow">for</span> (; i + 16 &lt;= <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; i += 16) {</div>
 <div class="line"><span class="lineno">  339</span>        <span class="keywordtype">float</span> lanes[16] <a class="code hl_function" href="tokenizer_8h.html#a42cef42021e2391865cfbed2c2ee5278">__attribute__</a>((aligned(64)));</div>
 <div class="line"><span class="lineno">  340</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> lane = 0; lane &lt; 16; ++lane) {</div>
 <div class="line"><span class="lineno">  341</span>            lanes[lane] = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(x[i + lane]));</div>
@@ -1114,7 +1114,7 @@ Variables</h2></td></tr>
 <div class="line"><span class="lineno">  348</span>        _mm512_storeu_ps(out + i, _mm512_div_ps(values, denominator));</div>
 <div class="line"><span class="lineno">  349</span>    }</div>
 <div class="line"><span class="lineno">  350</span><span class="preprocessor">#endif</span></div>
-<div class="line"><span class="lineno">  351</span>    <span class="keywordflow">for</span> (; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#ac7f5fd4f55df36920bf0583c3516e72f">count</a>; ++i) {</div>
+<div class="line"><span class="lineno">  351</span>    <span class="keywordflow">for</span> (; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++i) {</div>
 <div class="line"><span class="lineno">  352</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> value = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(x[i]));</div>
 <div class="line"><span class="lineno">  353</span>        out[i] = value / (1.0f + expf(-value));</div>
 <div class="line"><span class="lineno">  354</span>    }</div>
