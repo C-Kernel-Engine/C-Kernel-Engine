@@ -129,7 +129,9 @@ def load_readout(path, labels, width):
         return bits
 
 
-def run(root, request, output, *, mixed_weights=False, capture=None, tree64=False, readout=None):
+def run(root, request, output, *, mixed_weights=False, capture=None, tree64=None, readout=None):
+    if tree64 is None:
+        tree64 = not mixed_weights
     packed = prepare(root, request, mixed_weights=mixed_weights)
     config = json.loads((root / "config.json").read_text())
     tokens, inverse = np.unique(packed.token_ids, return_inverse=True)
@@ -166,7 +168,10 @@ if __name__ == "__main__":
     parser.add_argument("request", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--expand-modelopt", action="store_true", help="expand FP8 and FP4 weights, retain BF16 activations")
-    parser.add_argument("--tree64", action="store_true", help="experimental FP32 reduction")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--tree64", dest="tree64", action="store_true", help="FP32 tree projections and attention (BF16 default)")
+    mode.add_argument("--fp64", dest="tree64", action="store_false", help="ordered attention and FP64 BLAS projections")
+    parser.set_defaults(tree64=None)
     parser.add_argument("--readout", type=Path, help="use trained option rows, rounded to BF16")
     args = parser.parse_args()
     print(json.dumps(run(args.checkpoint, json.loads(args.request.read_text()), args.output,
