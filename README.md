@@ -1029,6 +1029,34 @@ mixed weight-only arithmetic and router inputs remain FP32. The DeepSeek
 pair oracle covers FP32 and weight-only packing. Use the native sweep
 separately for same-precision token comparisons across depths.
 
+### Practical long-context MTP replay
+
+Use a matching raw tokenizer and a pair with room for the prompt and
+generation. For example, a capacity of 4352 allows 4096 prompt IDs and
+256 generated IDs. Choose a supported capacity when building the pair.
+
+```sh
+python -m tests.replay_mtp_workload PAIR CHECKPOINT/tokenizer.json results/summary-4096 \
+  --task summary --prompt-tokens 4096 --count 96 --threads 16 --depths 1 --profile-ops
+python -m tests.replay_mtp_workload PAIR CHECKPOINT/tokenizer.json results/code-8192 \
+  --task code --prompt-tokens 8192 --count 256 --threads 16 --depths 1 3 --trials 3
+```
+
+The summary embeds three release notes in real project material. The
+`code` and `docs` cases ask for a C test or a developer guide using the
+native MTP header. The task request stays at the end of the input.
+`--prompt-tokens` is the input length alone. A 32K model window cannot
+fit a 32K input plus a multi-token continuation. Use a compatible larger
+window for 32768 or 65536 input IDs. Capture the CPU mask with the results.
+
+The offline driver uses the tokenizers package. The native executable
+processes fixed token budgets without chat wrapping, stop-string handling
+or a server. The run saves the exact IDs, decoded text, timings, transaction
+counts and hashes. Each depth must match batched target-only IDs. Only
+trust a run with the `complete` marker. Compare end-to-end time separately
+from generation throughput because draft prefill has a cost. The driver
+never executes generated C text. Review answer quality separately.
+
 ### DeepSeek-V3 NextN replay
 
 The same `python -m tests.replay_glm_mtp CHECKPOINT FRESH_OUTPUT` command

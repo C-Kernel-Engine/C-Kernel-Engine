@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from tests.replay_glm_mtp import mix_experts, quantized_reference, reference, verify_pair
-from tests.test_v8_mimo_mtp import check_entry, geometry
+from tests.test_v8_mimo_mtp import check_entry, check_packet, geometry
 from version.v8.scripts.build_mtp_pair_v8 import package
 from version.v8.scripts.glm_mtp_v8 import glm_decoder, glm_reader
 
@@ -125,7 +125,7 @@ def _check_packed(tmp_path, variant, q8):
     else:
         c = config(variant == "flash")
         decoder = glm_decoder
-    c.update(hidden_size=256, intermediate_size=256, moe_intermediate_size=64,
+    c.update(hidden_size=256, intermediate_size=256, moe_intermediate_size=256,
              num_attention_heads=8, q_lora_rank=32, kv_lora_rank=32)
     rng = np.random.default_rng(1649)
     weights = {}
@@ -153,6 +153,10 @@ def _check_packed(tmp_path, variant, q8):
     tokens = [3, 1, 2, 4]
     prev = rng.standard_normal((len(tokens), c["hidden_size"]), dtype=np.float32)
     source = read if q8 else None
+    if variant == "flash" and q8:
+        # Inspect every packet row, including rows that a correction discards.
+        packet = reference(c, quantized_reference(c, read), tokens, activation_source=source)
+        check_packet(folder, tokens, packet)
     verify_pair(c, quantized_reference(c, read), folder, tokens, 3, 2, activation_source=source)
     expected = reference(c, quantized_reference(c, read), tokens, prev, activation_source=source)
     check_entry(folder, "draft", tokens, expected, prev)

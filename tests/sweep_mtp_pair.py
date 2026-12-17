@@ -8,7 +8,9 @@ import subprocess
 import time
 
 
-def sweep(bundle, prompt, contexts, depths, count, threads, trials, serial=False):
+def sweep(bundle, prompt, contexts, depths, count, threads, trials, serial=False, *, packet_only=False, profile_ops=False):
+    if (profile_ops and not packet_only) or (packet_only and serial):
+        raise ValueError("operation timing requires packet-only replay")
     if (not contexts or not depths or min(contexts) < 2 or max(contexts) > len(prompt)
             or min(depths) < 1 or max(depths) > count or min(count, threads, trials) <= 0
             or len(set(depths)) != len(depths) or len(set(contexts)) != len(contexts)):
@@ -22,12 +24,14 @@ def sweep(bundle, prompt, contexts, depths, count, threads, trials, serial=False
         expected = None
         transactions = {}
         modes = [(False, 0), (True, 0)] + [(True, d) for d in depths]
+        if packet_only:
+            modes = modes[1:]
         if serial:
             modes.extend((False, d) for d in depths)
         for trial in range(trials):
             shift = trial % len(modes)
             for batch, depth in modes[shift:] + modes[:shift]:
-                args = ["./decode", "--profile"] + (["--batch"] if batch else [])
+                args = ["./decode", "--profile-ops" if profile_ops else "--profile"] + (["--batch"] if batch else [])
                 args.extend(map(str, [depth, count, *prompt[:length]]))
                 start = time.perf_counter_ns()
                 result = json.loads(subprocess.check_output(

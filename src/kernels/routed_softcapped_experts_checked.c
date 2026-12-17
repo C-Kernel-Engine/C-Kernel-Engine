@@ -495,6 +495,77 @@ static void mix_grouped_rows(size_t begin, size_t end, void *data)
     }
 }
 
+/* For short packets, group the route slots by expert without reordering
+ * outputs. Each tile reads the same weight rows for all matching tokens. */
+enum { route_limit = 256 };
+struct route_tiles {
+    struct routed_work *work;
+    size_t first[route_limit + 1], routes[route_limit];
+    int down;
+};
+
+static void project_route_tiles(size_t begin, size_t end, void *data)
+{
+    const struct route_tiles *tiles = data;
+    struct routed_work *work = tiles->work;
+    const struct routed_projection *p = work->projection;
+    const size_t channels = tiles->down ? p->width : p->inner;
+    while (begin < end) {
+        const size_t group = begin / channels, first = begin % channels;
+        const size_t count = end - begin < channels - first ? end - begin : channels - first;
+        for (size_t j = tiles->first[group]; j < tiles->first[group+1]; ++j) {
+            const size_t route = tiles->routes[j], slot = work->slots[work->ids[route]];
+            float *gate = work->row_work + route * work->row_scratch;
+            float *up = gate + p->inner, *activation = up + p->inner;
+            if (tiles->down) {
+                const unsigned char *down = p->down + slot * p->down_expert_bytes;
+                float *output = work->staged_experts + route * p->width;
+                for (size_t i = first; i < first + count; ++i) {
+                    output[i] = ck_packed_q8_dot_ordered(activation, down + i * p->down_row, p->inner);
+                    if (!isfinite(output[i])) goto fail;
+                }
+            } else {
+                const float *input = work->hidden + (route / work->top_k) * p->width;
+                for (size_t i = first; i < first + count; ++i) {
+                    const size_t offset = slot * p->gate_expert_bytes + i * p->gate_row;
+                    gate[i] = ck_packed_q4_k_dot_ordered(input, p->gate + offset, p->width);
+                    up[i] = ck_packed_q4_k_dot_ordered(input, p->up + offset, p->width);
+                }
+                if (silu_mul_rows_checked_f32(gate + first, count, up + first, count,
+                                              activation + first, count, count)) goto fail;
+            }
+        }
+        begin += count;
+    }
+    return;
+fail:
+    atomic_store_explicit(&work->failed, 1, memory_order_relaxed);
+}
+
+static int project_ordered_packet(struct routed_work *work)
+{
+    struct route_tiles tiles;
+    tiles.work = work;
+    size_t groups = 0, next = 0;
+    for (size_t id = 0; id < work->experts; ++id) {
+        size_t start = next;
+        for (size_t route = 0; route < work->rows * work->top_k; ++route)
+            if ((size_t)work->ids[route] == id) tiles.routes[next++] = route;
+        if (next != start) tiles.first[groups++] = start;
+    }
+    tiles.first[groups] = next;
+    /* Join all activation tiles before the down projection. No reduction
+     * crosses workers. Preserve the provider's ascending-ID mixing order. */
+    tiles.down = 0;
+    ck_checked_parallel_for(groups * work->projection->inner, 64, project_route_tiles, &tiles);
+    if (atomic_load_explicit(&work->failed, memory_order_relaxed)) return -3;
+    tiles.down = 1;
+    ck_checked_parallel_for(groups * work->projection->width, 64, project_route_tiles, &tiles);
+    if (atomic_load_explicit(&work->failed, memory_order_relaxed)) return -3;
+    mix_grouped_rows(0, work->rows, work);
+    return atomic_load_explicit(&work->failed, memory_order_relaxed) ? -3 : 0;
+}
+
 static void project_routes(size_t begin, size_t end, void *data)
 {
     struct routed_work *work = data;
@@ -663,13 +734,18 @@ static int routed_softcapped_experts(ROUTED_EXPERT_ARGS, size_t down_matrix_byte
     const size_t row_scratch = 3 * inner + packed_elements;
     const size_t staged_elements = row_outputs + output_elements;
     const size_t scratch_rows = work_elements >= staged_elements + rows * row_scratch ? rows : 1;
+    const int tiled = uncapped && !packed_k && !quantize && !reference_moe &&
+        !gate_up_scales && !down_scales && storage == EXPERT_Q4_K && down_storage == EXPERT_Q8_0 &&
+        route_count <= route_limit && inner >= 256 && hidden_dim >= 256 &&
+        work_elements >= staged_elements + route_count * row_scratch &&
+        (rows > 1 || ck_get_num_threads() > (int)top_k);
     const size_t route_scratch = rows == 1 && top_k > 1 &&
         work_elements >= staged_elements + top_k * row_scratch ? top_k : 0;
     const int grouped = packed_k && packed_k->group_rows && rows > 1;
     const size_t grouped_pack_elements = grouped ? rows * packed_row_bytes / sizeof(float) : 0;
     const int dispatch_pairs = grouped && packed_k->dispatch_pairs;
     const size_t jobs_elements = dispatch_pairs ? 2 * route_count : 0;
-    const size_t scratch_count = dispatch_pairs ? 2 * CK_THREADPOOL_MAX_THREADS :
+    const size_t scratch_count = tiled ? route_count : dispatch_pairs ? 2 * CK_THREADPOOL_MAX_THREADS :
         grouped ? experts * (packed_k->matvec_pair ? 2 : 1) : route_scratch ? route_scratch : scratch_rows;
     const size_t scratch_elements = staged_elements + grouped_pack_elements + jobs_elements + scratch_count * row_scratch;
     if (hidden_elements < output_elements || id_elements < route_count || route_elements < route_count ||
@@ -751,7 +827,9 @@ static int routed_softcapped_experts(ROUTED_EXPERT_ARGS, size_t down_matrix_byte
         .row_scratch = row_scratch, .scratch_rows = scratch_rows, .rows = rows, .experts = experts, .top_k = top_k,
     };
     atomic_init(&task.failed, 0);
-    if (grouped) {
+    if (tiled) {
+        if (project_ordered_packet(&task)) return -3;
+    } else if (grouped) {
         ck_checked_parallel_for(rows, 8, pack_grouped_rows, &task);
         if (atomic_load_explicit(&task.failed, memory_order_relaxed)) return -3;
         if (dispatch_pairs) {
