@@ -1,5 +1,7 @@
 """Generated BF16 storage at input, weights and output of a checked projection."""
 from copy import deepcopy
+import json
+import sys
 
 import numpy as np
 import pytest
@@ -82,6 +84,8 @@ def test_xray_packed_projection_replay(tmp_path):
     }
     packet = write_bundle(tmp_path / "packet", operation=PROVIDER, provider=PROVIDER,
                           contract=CONTRACT, runtime=runtime, context={}, tensors=tensors)
+    with pytest.raises(BundleError, match="multiple of 64"):
+        replay(packet, tmp_path / "invalid_tree", tree64=True)
     with pytest.raises(BundleError, match="invalid geometry or pair chunk"):
         replay(packet, tmp_path / "invalid", packed_chunks=(5,))
     result = replay(packet, tmp_path / "replayed", packed_chunks=(2, 4))
@@ -141,3 +145,44 @@ def test_generated_projection_consumer_edge(tmp_path, wrong_edge):
             verify_edge("readout.output", expected, view("output", np.uint16))
     else:
         verify_edge("readout.output", expected, view("output", np.uint16))
+
+
+def test_prefill_rounding_xray_preserves_failure(tmp_path, monkeypatch):
+    """An exact alternate reduction must never turn a failed capture green."""
+    from version.v8.scripts.replay_bf16_projection_bundle_v8 import main
+
+    rows, width, channels = 2, 1280, 1
+    x = np.ones((rows, width), np.float32)
+    x[1, 64:129] = 0
+    w = np.zeros((channels, width), np.float32)
+    # Two half-ULPs in one lane are lost separately in FP32. Together they
+    # move row zero above the BF16 midpoint. Row one remains an exact tie.
+    w[0, [0, 64, 128, 192]] = [1, 2**-24, 2**-24, 2**-8]
+
+    def bits(values):
+        return (values.view(np.uint32) >> 16).astype(np.uint16)
+
+    config = dict(num_layers=1, embed_dim=width, num_heads=1, num_kv_heads=1,
+                  head_dim=width, intermediate_size=channels, context_length=rows, max_seq_len=rows,
+                  activation_buffer_dtypes={"input": "bf16", "output": "bf16"})
+    run, arena, view, _ = compile_checked_weight_graph(
+        tmp_path, projection_graph(rows, width, channels), {"projection.weight": bits(w)},
+        {"projection.weight": ([channels, width], "BF16")}, source_config=config)
+    view("input", np.uint16)[:] = bits(x)
+    assert run(arena, len(arena)) == 0
+    recorded = np.array([[1 + 2**-7], [1]], np.float32)
+    np.testing.assert_array_equal(view("output", np.uint16).reshape(rows, channels), bits(recorded))
+    tensors = {
+        "activation": (bits(x), "bf16_bits", ("token", "feature")),
+        "weight": (bits(w), "bf16_bits", ("channel", "feature")),
+        "cke": (recorded, "fp32", ("token", "channel")),
+        "oracle": (np.ones_like(recorded), "fp32", ("token", "channel")),
+    }
+    packet = write_bundle(tmp_path / "rounding", operation=PROVIDER, provider=PROVIDER,
+                          contract=CONTRACT, runtime=tmp_path / "generated.so", context={}, tensors=tensors)
+    output = tmp_path / "replay"
+    monkeypatch.setattr(sys, "argv", ["replay", str(packet), str(output), "--tree64"])
+    assert main() == 3
+    result = json.loads((output / "replay.json").read_text())
+    assert result["capture_reproduced"] and result["oracle_exact_count"] == 1
+    assert result["tree64_candidate"]["oracle_exact_count"] == rows
