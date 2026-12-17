@@ -117,6 +117,84 @@ def manifest(graph):
     return {"config": graph.config, "entries": entries, "quant_summary": {}, "template": graph.graph}
 
 
+def execute_graph(graph, weights, output, frequencies, packed, tokens, inverse, option_ids,
+                  kinds, vocab_size, embedding_name, embedding_scale, result_name, *, keep_arena=False, capture=None, package=False, readout=None):
+    """Compile and execute a checked BF16 decision graph with compact vocabulary rows."""
+    width = graph.width
+    output.mkdir(parents=True)
+    circuit = output / "circuit.json"
+    circuit.write_text(json.dumps(graph.graph))
+    layout, _, library, _, invoke = compile_native_graph(
+        output, manifest(graph), circuit, target_isa="avx2",
+    )
+    entries = layout["memory"]["weights"]["entries"]
+    memory = layout["memory"]["arena"]["total_size"]
+    activations = {item["name"]: item["abs_offset"] for item in layout["memory"]["activations"]["buffers"]}
+    if memory > shutil.disk_usage(output).free:
+        raise ValueError(f"planned arena requires {memory} free bytes in {output}")
+    arena_path = output / "arena.bin"
+    file = arena_path.open("x+b")
+    try:
+        with file:
+            file.truncate(memory)
+            with mmap.mmap(file.fileno(), memory) as arena:
+                for entry in entries:
+                    name, offset = entry["name"], entry["abs_offset"]
+                    shape, dtype = graph.weights[name]
+                    target = np.ndarray(shape, "<u2" if dtype == "BF16" else "<f4", buffer=arena, offset=offset)
+                    try:
+                        if name.startswith("unit."):
+                            target.fill(0x3F80)
+                        elif name in frequencies:
+                            target[:] = frequencies[name]
+                        elif name == "option.weight":
+                            if readout is None:
+                                target[:] = weights.tensor("lm_head.weight", [vocab_size, width])[option_ids]
+                            else:
+                                target[:] = readout
+                        else:
+                            stored = weights.tensor(name, shape)
+                            target[:] = widen(stored) if dtype == "F32" else stored
+                    finally:
+                        del target
+
+                def view(name, dtype):
+                    shape = graph.graph["activation_buffers"][name]["shape"]
+                    return np.ndarray(shape, dtype, buffer=arena, offset=activations[name])
+
+                embedding = weights.tensor(embedding_name, [vocab_size, width])
+                if package:
+                    if embedding_scale != 1. or not keep_arena:
+                        raise ValueError("persistent decision package requires unscaled embeddings")
+                    view("embedding_table", np.uint16)[:] = embedding
+                    return activations, library, memory
+                scale = widen(bf16_bits(embedding_scale))
+                view("embedding_table", np.uint16)[:] = bf16_bits(widen(embedding[tokens]) * scale)
+                view("token_rows", np.int32)[:] = inverse
+                view("positions", np.int32)[:] = packed.position_ids
+                for kind in kinds:
+                    name = kind + "_ranges"
+                    view(name, np.int32)[:] = getattr(packed, name)
+                if result_name == "scores":
+                    view("answer_rows", np.int32)[:] = [row for _, row, _ in packed.answers]
+                start = time.monotonic()
+                native_arena = (ctypes.c_uint8 * memory).from_buffer(arena)
+                try:
+                    result = invoke(native_arena, memory)
+                finally:
+                    del native_arena
+                seconds = time.monotonic() - start
+                if result:
+                    raise RuntimeError(f"generated backbone rejected the request with status {result}")
+                observed = widen(view(result_name, np.uint16))
+                if capture is not None:
+                    capture["selected"] = widen(view("selected", np.uint16))
+    finally:
+        if not keep_arena:
+            arena_path.unlink()
+    return observed, library, seconds
+
+
 def run(checkpoint, request_path, output, *, blas=True, limit=None, keep_arena=False,
         oracle_path=None, max_abs=None, max_rmse=None, cblas=False, partition_topk=False):
     request = json.loads(request_path.read_text())
@@ -164,68 +242,10 @@ def run(checkpoint, request_path, output, *, blas=True, limit=None, keep_arena=F
         hidden = graph.layer(index, layer, hidden, moe=experts)
     if full:
         graph.readout(hidden, len(questions), len(option_ids))
-    output.mkdir(parents=True)
-    circuit = output / "circuit.json"
-    circuit.write_text(json.dumps(graph.graph))
-    layout, _, library, _, invoke = compile_native_graph(
-        output, manifest(graph), circuit, target_isa="avx2",
-    )
-    entries = layout["memory"]["weights"]["entries"]
-    memory = layout["memory"]["arena"]["total_size"]
-    activations = {item["name"]: item["abs_offset"] for item in layout["memory"]["activations"]["buffers"]}
-    if memory > shutil.disk_usage(output).free:
-        raise ValueError(f"planned arena requires {memory} free bytes in {output}")
-    arena_path = output / "arena.bin"
-    file = arena_path.open("x+b")
-    try:
-        with file:
-            file.truncate(memory)
-            with mmap.mmap(file.fileno(), memory) as arena:
-                for entry in entries:
-                    name, offset = entry["name"], entry["abs_offset"]
-                    shape, dtype = graph.weights[name]
-                    target = np.ndarray(shape, "<u2" if dtype == "BF16" else "<f4", buffer=arena, offset=offset)
-                    try:
-                        if name.startswith("unit."):
-                            target.fill(0x3F80)
-                        elif name in frequencies:
-                            target[:] = frequencies[name]
-                        elif name == "option.weight":
-                            target[:] = weights.tensor("lm_head.weight", [text["vocab_size"], width])[option_ids]
-                        else:
-                            stored = weights.tensor(name, shape)
-                            target[:] = widen(stored) if dtype == "F32" else stored
-                    finally:
-                        del target
-
-                def view(name, dtype):
-                    shape = graph.graph["activation_buffers"][name]["shape"]
-                    return np.ndarray(shape, dtype, buffer=arena, offset=activations[name])
-
-                embedding = weights.tensor(PREFIX + "embed_tokens.weight", [text["vocab_size"], width])
-                scale = widen(bf16_bits(math.sqrt(width)))
-                view("embedding_table", np.uint16)[:] = bf16_bits(widen(embedding[tokens]) * scale)
-                view("token_rows", np.int32)[:] = inverse
-                view("positions", np.int32)[:] = packed.position_ids
-                kinds = {layer.visibility for layer in layers}
-                for kind in kinds:
-                    name = kind + "_ranges"
-                    view(name, np.int32)[:] = getattr(packed, name)
-                if full:
-                    view("answer_rows", np.int32)[:] = [row for _, row, _ in packed.answers]
-                start = time.monotonic()
-                native_arena = (ctypes.c_uint8 * memory).from_buffer(arena)
-                try:
-                    result = invoke(native_arena, memory)
-                finally:
-                    del native_arena
-                seconds = time.monotonic() - start
-                if result:
-                    raise RuntimeError(f"generated backbone rejected the request with status {result}")
-                observed = widen(view("scores" if full else hidden, np.uint16))
-    finally:
-        if not keep_arena:
-            arena_path.unlink()
+    observed, library, seconds = execute_graph(
+        graph, weights, output, frequencies, packed, tokens, inverse, option_ids,
+        {layer.visibility for layer in layers}, text["vocab_size"], PREFIX + "embed_tokens.weight",
+        math.sqrt(width), "scores" if full else hidden, keep_arena=keep_arena)
     report = {
         "checkpoint": revision, "verified_files": weights.verified, "request_sha256": request_sha,
         "layers": len(layers), "tokens": len(packed.token_ids), "library_sha256": file_sha256(library),

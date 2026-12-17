@@ -410,6 +410,64 @@ static CK_ORDERED_AVX2 void project_avx2_widened_row(struct ordered_projection *
 }
 #endif
 
+/* Fixed 64-way FP32 reduction for BF16 CPU dot products. The tree is part
+ * of the numerical contract, independent of the target's vector width. */
+static float dot64(const uint16_t *x, const uint16_t *w, size_t k)
+{
+    float sums[64] = {0};
+    for (size_t i = 0; i < k; i += 64)
+        for (size_t j = 0; j < 64; j++)
+            sums[j] += bf16_to_float(x[i+j]) * bf16_to_float(w[i+j]);
+    for (size_t n = 32; n; n /= 2)
+        for (size_t j = 0; j < n; j++) sums[j] += sums[j+n];
+    return sums[0];
+}
+
+#ifdef CK_ORDERED_AVX2
+static CK_ORDERED_AVX2 float dot64_avx2(const uint16_t *x, const uint16_t *w, size_t k)
+{
+    __m256 a[8] = {0};
+    for (size_t i = 0; i < k; i += 64) {
+        for (int j = 0; j < 8; j++) {
+            const __m128i xv = _mm_loadu_si128((const __m128i *)(x+i+8*j));
+            const __m128i wv = _mm_loadu_si128((const __m128i *)(w+i+8*j));
+            const __m256 xf = _mm256_castsi256_ps(_mm256_slli_epi32(_mm256_cvtepu16_epi32(xv),16));
+            const __m256 wf = _mm256_castsi256_ps(_mm256_slli_epi32(_mm256_cvtepu16_epi32(wv),16));
+            a[j] = _mm256_fmadd_ps(xf, wf, a[j]);
+        }
+    }
+    for (int j = 0; j < 4; j++) a[j] = _mm256_add_ps(a[j], a[j+4]);
+    __m256 t = _mm256_add_ps(_mm256_add_ps(a[0],a[2]), _mm256_add_ps(a[1],a[3]));
+    __m128 v = _mm_add_ps(_mm256_castps256_ps128(t), _mm256_extractf128_ps(t,1));
+    v = _mm_add_ps(v, _mm_movehl_ps(v,v));
+    return _mm_cvtss_f32(_mm_add_ss(v, _mm_shuffle_ps(v,v,0x55)));
+}
+#endif
+
+static void project_tree64(size_t begin, size_t end, void *opaque)
+{
+    struct ordered_projection *p = opaque;
+    const size_t k = p->input_width;
+    for (size_t col = begin; col < end; col++) {
+        const uint16_t *w = p->weight + col*k;
+        for (size_t row = 0; row < p->rows; row++) {
+            const uint16_t *x = p->input + row*k;
+            float sum;
+#ifdef CK_ORDERED_AVX2
+            if (p->avx2) sum = dot64_avx2(x,w,k);
+            else
+#endif
+            sum = dot64(x,w,k);
+            const uint16_t value = float_to_bf16(sum);
+            if ((value & 0x7f80u) == 0x7f80u) {
+                atomic_store_explicit(&p->failed, 1, memory_order_relaxed);
+                return;
+            }
+            p->stage[row*p->output_width+col] = value;
+        }
+    }
+}
+
 /* Ascending FP64 reduction, narrowed through FP32 to BF16 RNE on publication. */
 static int linear_rows_bf16_checked(
     const uint16_t *input, size_t input_elements,
@@ -417,7 +475,7 @@ static int linear_rows_bf16_checked(
     const uint16_t *bias, size_t bias_elements,
     uint16_t *output, size_t output_elements,
     uint16_t *staged, size_t staged_elements,
-    size_t rows, size_t input_width, size_t output_width)
+    size_t rows, size_t input_width, size_t output_width, int tree64)
 {
     if (!rows || !input_width || !output_width ||
         rows > SIZE_MAX / input_width || output_width > SIZE_MAX / input_width ||
@@ -449,6 +507,13 @@ static int linear_rows_bf16_checked(
     avx2 = input_width >= 8 && __builtin_cpu_supports("avx2") && __builtin_cpu_supports("fma");
 #endif
     struct ordered_projection work = {input, weight, bias, NULL, staged, rows, input_width, output_width, avx2, 0};
+    if (tree64) {
+        if (input_width % 64) return -2;
+        ck_checked_parallel_for(output_width, 4, project_tree64, &work);
+        if (atomic_load_explicit(&work.failed, memory_order_relaxed)) return -1;
+        memcpy(output, staged, out_count * sizeof(*output));
+        return 0;
+    }
     size_t tiles = (output_width - 1) / 4 + 1;
     ck_checked_range_fn project = project_ordered_tiles;
     int grain = 4;
@@ -476,6 +541,18 @@ static int linear_rows_bf16_checked(
     return 0;
 }
 
+int ck_linear_rows_bf16_tree64_checked(
+    const uint16_t *input, size_t input_elements,
+    const uint16_t *weight, size_t weight_elements,
+    uint16_t *output, size_t output_elements,
+    uint16_t *staged, size_t staged_elements,
+    size_t rows, size_t input_width, size_t output_width)
+{
+    return linear_rows_bf16_checked(input, input_elements, weight, weight_elements,
+                                    NULL, 0, output, output_elements, staged, staged_elements,
+                                    rows, input_width, output_width, 1);
+}
+
 int ck_linear_rows_bf16_checked(
     const uint16_t *input, size_t input_elements,
     const uint16_t *weight, size_t weight_elements,
@@ -485,7 +562,7 @@ int ck_linear_rows_bf16_checked(
 {
     return linear_rows_bf16_checked(input, input_elements, weight, weight_elements,
                                     NULL, 0, output, output_elements, staged, staged_elements,
-                                    rows, input_width, output_width);
+                                    rows, input_width, output_width, 0);
 }
 
 int ck_linear_rows_bias_bf16_checked(
@@ -499,7 +576,7 @@ int ck_linear_rows_bias_bf16_checked(
     if (!bias) return -1;
     return linear_rows_bf16_checked(input, input_elements, weight, weight_elements,
                                     bias, bias_elements, output, output_elements, staged, staged_elements,
-                                    rows, input_width, output_width);
+                                    rows, input_width, output_width, 0);
 }
 
 typedef void (*ck_dgemm_fn)(const char *, const char *, const int *, const int *, const int *,
