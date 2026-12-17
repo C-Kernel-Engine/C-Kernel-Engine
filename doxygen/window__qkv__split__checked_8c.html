@@ -200,8 +200,8 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="window__qkv__split__checked_8c_source.html#l00015">15</a> of file <a class="el" href="window__qkv__split__checked_8c_source.html">window_qkv_split_checked.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">   18</span>{</div>
-<div class="line"><span class="lineno">   19</span>    <span class="keywordflow">if</span> (!windows || windows &gt; 384 || !tokens || tokens &gt; 4096 ||</div>
-<div class="line"><span class="lineno">   20</span>        !heads || heads &gt; 32 || !channels || channels &gt; 128 || windows * heads &gt; 384 ||</div>
+<div class="line"><span class="lineno">   19</span>    <span class="keywordflow">if</span> (!windows || windows &gt; 384 || !tokens || tokens &gt; 128 * 128 ||</div>
+<div class="line"><span class="lineno">   20</span>        !heads || heads &gt; 32 || !channels || channels &gt; 128 || windows * heads &gt; 1200 ||</div>
 <div class="line"><span class="lineno">   21</span>        windows * heads * tokens &gt; 64 * 64 * 64)</div>
 <div class="line"><span class="lineno">   22</span>        <span class="keywordflow">return</span> -2;</div>
 <div class="line"><span class="lineno">   23</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> width = heads * channels, elements = windows * tokens * width;</div>

@@ -152,7 +152,7 @@ $(function(){initNavTree('spatial__neck__bf16__checked_8c_source.html','',''); }
 <div class="line"><a id="l00019" name="l00019"></a><span class="lineno">   19</span>    <span class="keywordtype">size_t</span> input_elements, <span class="keywordtype">size_t</span> row_elements, <span class="keywordtype">size_t</span> height, <span class="keywordtype">size_t</span> width,</div>
 <div class="line"><a id="l00020" name="l00020"></a><span class="lineno">   20</span>    <span class="keywordtype">size_t</span> channels, <span class="keywordtype">size_t</span> kernel, <span class="keywordtype">size_t</span> stride, <span class="keywordtype">size_t</span> <a class="code hl_variable" href="tokenizer_8h.html#ae478acd31a350e380062e576e1d8d61c">pad</a>)</div>
 <div class="line"><a id="l00021" name="l00021"></a><span class="lineno">   21</span>{</div>
-<div class="line"><a id="l00022" name="l00022"></a><span class="lineno">   22</span>    <span class="keywordflow">if</span> (!height || height &gt; 64 || !width || width &gt; 64 || !channels || channels &gt; 1024 ||</div>
+<div class="line"><a id="l00022" name="l00022"></a><span class="lineno">   22</span>    <span class="keywordflow">if</span> (!height || height &gt; 128 || !width || width &gt; 128 || !channels || channels &gt; 1024 ||</div>
 <div class="line"><a id="l00023" name="l00023"></a><span class="lineno">   23</span>        !kernel || kernel &gt; 3 || !stride || stride &gt; 2 || <a class="code hl_variable" href="tokenizer_8h.html#ae478acd31a350e380062e576e1d8d61c">pad</a> &gt; 1 ||</div>
 <div class="line"><a id="l00024" name="l00024"></a><span class="lineno">   24</span>        height + 2*<a class="code hl_variable" href="tokenizer_8h.html#ae478acd31a350e380062e576e1d8d61c">pad</a> &lt; kernel || width + 2*<a class="code hl_variable" href="tokenizer_8h.html#ae478acd31a350e380062e576e1d8d61c">pad</a> &lt; kernel)</div>
 <div class="line"><a id="l00025" name="l00025"></a><span class="lineno">   25</span>        <span class="keywordflow">return</span> -2;</div>
@@ -192,7 +192,7 @@ $(function(){initNavTree('spatial__neck__bf16__checked_8c_source.html','',''); }
 <div class="line"><a id="l00055" name="l00055"></a><span class="lineno">   55</span>    <span class="keyword">const</span> uint16_t *beta, uint16_t *output, uint16_t *stage,</div>
 <div class="line"><a id="l00056" name="l00056"></a><span class="lineno">   56</span>    <span class="keywordtype">size_t</span> rows, <span class="keywordtype">size_t</span> channels, <span class="keywordtype">size_t</span> elements, <span class="keywordtype">float</span> epsilon)</div>
 <div class="line"><a id="l00057" name="l00057"></a><span class="lineno">   57</span>{</div>
-<div class="line"><a id="l00058" name="l00058"></a><span class="lineno">   58</span>    <span class="keywordflow">if</span> (!rows || rows &gt; 4356 || !channels || channels &gt; 1024 ||</div>
+<div class="line"><a id="l00058" name="l00058"></a><span class="lineno">   58</span>    <span class="keywordflow">if</span> (!rows || rows &gt; 128 * 128 || !channels || channels &gt; 1024 ||</div>
 <div class="line"><a id="l00059" name="l00059"></a><span class="lineno">   59</span>        elements != rows*channels || !isfinite(epsilon) || epsilon &lt;= 0.0f)</div>
 <div class="line"><a id="l00060" name="l00060"></a><span class="lineno">   60</span>        <span class="keywordflow">return</span> -2;</div>
 <div class="line"><a id="l00061" name="l00061"></a><span class="lineno">   61</span>    <span class="keyword">const</span> uint16_t *read[] = {input,gamma,beta};</div>

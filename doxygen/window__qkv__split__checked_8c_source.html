@@ -149,8 +149,8 @@ $(function(){initNavTree('window__qkv__split__checked_8c_source.html','',''); })
 <div class="line"><a id="l00016" name="l00016"></a><span class="lineno">   16</span>                                     uint16_t *value, <span class="keywordtype">size_t</span> packed_elements, <span class="keywordtype">size_t</span> plane_elements,</div>
 <div class="line"><a id="l00017" name="l00017"></a><span class="lineno">   17</span>                                     <span class="keywordtype">size_t</span> windows, <span class="keywordtype">size_t</span> tokens, <span class="keywordtype">size_t</span> heads, <span class="keywordtype">size_t</span> channels)</div>
 <div class="line"><a id="l00018" name="l00018"></a><span class="lineno">   18</span>{</div>
-<div class="line"><a id="l00019" name="l00019"></a><span class="lineno">   19</span>    <span class="keywordflow">if</span> (!windows || windows &gt; 384 || !tokens || tokens &gt; 4096 ||</div>
-<div class="line"><a id="l00020" name="l00020"></a><span class="lineno">   20</span>        !heads || heads &gt; 32 || !channels || channels &gt; 128 || windows * heads &gt; 384 ||</div>
+<div class="line"><a id="l00019" name="l00019"></a><span class="lineno">   19</span>    <span class="keywordflow">if</span> (!windows || windows &gt; 384 || !tokens || tokens &gt; 128 * 128 ||</div>
+<div class="line"><a id="l00020" name="l00020"></a><span class="lineno">   20</span>        !heads || heads &gt; 32 || !channels || channels &gt; 128 || windows * heads &gt; 1200 ||</div>
 <div class="line"><a id="l00021" name="l00021"></a><span class="lineno">   21</span>        windows * heads * tokens &gt; 64 * 64 * 64)</div>
 <div class="line"><a id="l00022" name="l00022"></a><span class="lineno">   22</span>        <span class="keywordflow">return</span> -2;</div>
 <div class="line"><a id="l00023" name="l00023"></a><span class="lineno">   23</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> width = heads * channels, elements = windows * tokens * width;</div>

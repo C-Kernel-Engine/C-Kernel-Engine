@@ -1,5 +1,7 @@
 var NAVTREEINDEX18 =
 {
+"gemm__kernels__q8__0__q8__0__contract_8c.html#ab6cc98961491d512c50d122d1d47cce7":[2,0,1,1,109,8],
+"gemm__kernels__q8__0__q8__0__contract_8c.html#ab98c23d11c464ec0c37e98eb1d16b2b0":[2,0,1,1,109,10],
 "gemm__kernels__q8__0__q8__0__contract_8c.html#acd64f0cd3b293702684699503fd50470":[2,0,1,1,109,36],
 "gemm__kernels__q8__0__q8__0__contract_8c.html#ad4c3722ca69296c398b19d1fafcda4c3":[2,0,1,1,109,5],
 "gemm__kernels__q8__0__q8__0__contract_8c.html#ad714da1097f9f5e5350822940e6e4c9c":[2,0,1,1,109,13],
@@ -138,8 +140,9 @@ var NAVTREEINDEX18 =
 "globals_defs_r.html":[2,1,6,17],
 "globals_defs_s.html":[2,1,6,18],
 "globals_defs_u.html":[2,1,6,19],
-"globals_defs_w.html":[2,1,6,20],
-"globals_defs_y.html":[2,1,6,21],
+"globals_defs_v.html":[2,1,6,20],
+"globals_defs_w.html":[2,1,6,21],
+"globals_defs_y.html":[2,1,6,22],
 "globals_e.html":[2,1,0,5],
 "globals_enum.html":[2,1,4],
 "globals_eval.html":[2,1,5],
@@ -246,8 +249,5 @@ var NAVTREEINDEX18 =
 "gqa__relative__sink__checked_8c.html#a9ab2c832063e92787ea6f97526879f61":[2,0,1,1,117,3],
 "gqa__relative__sink__checked_8c.html#abd2f7b8e722e36d862523cdf83911744":[2,0,1,1,117,4],
 "gqa__relative__sink__checked_8c.html#aef752f7276197741f142d06d26c31d71":[2,0,1,1,117,2],
-"gqa__relative__sink__checked_8c_source.html":[2,0,1,1,117],
-"grouped__cross__entropy_8c.html":[2,0,1,1,118],
-"grouped__cross__entropy_8c.html#a48163d090223ebf153ff61d31820c2e8":[2,0,1,1,118,0],
-"grouped__cross__entropy_8c.html#a74328015a807674412b593aec9f33d8f":[2,0,1,1,118,1]
+"gqa__relative__sink__checked_8c_source.html":[2,0,1,1,117]
 };

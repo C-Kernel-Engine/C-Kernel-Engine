@@ -9,8 +9,9 @@ var searchData=
   ['reg_5fv_5ftile_6',['REG_V_TILE',['../mega__fused__attention__avx_8c.html#a0dfb0d638f2eaaba130772508d90f5e8',1,'mega_fused_attention_avx.c']]],
   ['relu2_5fargs_7',['RELU2_ARGS',['../routed__softcapped__experts__checked_8c.html#aea2c4fc2741ce35c525f1ab7acde7998',1,'routed_softcapped_experts_checked.c']]],
   ['relu2_5fprovider_8',['RELU2_PROVIDER',['../routed__softcapped__experts__checked_8c.html#a9ca8886e4f55244855e2eaab93ed6c85',1,'routed_softcapped_experts_checked.c']]],
-  ['reset_9',['RESET',['../show__config_8c.html#ab702106cf3b3e96750b6845ded4e0299',1,'show_config.c']]],
-  ['routed_5fexpert_5fargs_10',['ROUTED_EXPERT_ARGS',['../routed__softcapped__experts__checked_8c.html#a0bd719ef28d932a7e818c7c599908d49',1,'routed_softcapped_experts_checked.c']]],
-  ['routed_5fexpert_5fforward_11',['ROUTED_EXPERT_FORWARD',['../routed__softcapped__experts__checked_8c.html#a446c7af36b93aac71bac4cdacb70b241',1,'routed_softcapped_experts_checked.c']]],
-  ['rtld_5fdefault_12',['RTLD_DEFAULT',['../attention__kernels_8c.html#a58d13c5dcabbb85848fa97b446086247',1,'RTLD_DEFAULT:&#160;attention_kernels.c'],['../attention__oracle__ggml_8c.html#a58d13c5dcabbb85848fa97b446086247',1,'RTLD_DEFAULT:&#160;attention_oracle_ggml.c']]]
+  ['require_9',['REQUIRE',['../tensor__ops__checked_8c.html#ae323078af8b5a4808c4bafee4e2bee0d',1,'tensor_ops_checked.c']]],
+  ['reset_10',['RESET',['../show__config_8c.html#ab702106cf3b3e96750b6845ded4e0299',1,'show_config.c']]],
+  ['routed_5fexpert_5fargs_11',['ROUTED_EXPERT_ARGS',['../routed__softcapped__experts__checked_8c.html#a0bd719ef28d932a7e818c7c599908d49',1,'routed_softcapped_experts_checked.c']]],
+  ['routed_5fexpert_5fforward_12',['ROUTED_EXPERT_FORWARD',['../routed__softcapped__experts__checked_8c.html#a446c7af36b93aac71bac4cdacb70b241',1,'routed_softcapped_experts_checked.c']]],
+  ['rtld_5fdefault_13',['RTLD_DEFAULT',['../attention__kernels_8c.html#a58d13c5dcabbb85848fa97b446086247',1,'RTLD_DEFAULT:&#160;attention_kernels.c'],['../attention__oracle__ggml_8c.html#a58d13c5dcabbb85848fa97b446086247',1,'RTLD_DEFAULT:&#160;attention_oracle_ggml.c']]]
 ];

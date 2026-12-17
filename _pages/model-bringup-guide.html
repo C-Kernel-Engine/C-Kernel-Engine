@@ -1605,6 +1605,74 @@ PYCODE</code></pre>
   and append after using the single-row export.</p>
 
 
+  <h3 id="native-image-readers">Native image REPL and loopback server</h3>
+  <p>Download the pinned checkpoints below. On Linux install the v8 dependencies,
+  Python 3.11+, libjson-c-dev, libmicrohttpd-dev and libssl-dev. Allow 25 GiB of free
+  build space per package beyond the checkpoint. The sample conversion uses Pillow at build time. Run from the repository root.</p>
+  <pre class="mb-code"><code>make -j2 ck-cli-v8 ck-host-v8
+python -m version.v8.scripts.package_unlimited_reader_v8 --task ocr --checkpoint unlimited-ocr-checkpoint --vertical-border 128 --output receipt-reader --ir
+python -m version.v8.scripts.package_unlimited_reader_v8 --task svg --checkpoint svg-checkpoint --image-size 1024 --output svg-reader --ir
+(cd receipt-reader &amp;&amp; sha256sum -c SHA256SUMS)
+python -c "from PIL import Image; Image.open('tests/fixtures/nano_vl_ocr/receipt.png').convert('RGB').save('receipt.ppm')"
+build/ck-cli-v8 --reader receipt-reader --image receipt.ppm
+build/ck-cli-v8 --reader svg-reader</code></pre>
+  <p>Enter one PPM path per line, then /quit. The receipt returns OCR text. The SVG reader
+  returns markup as JSON text. Treat generated markup as untrusted. To read page layout,
+  use the OCR checkpoint with --task document and omit the receipt border. Use only
+  trusted packages built for the target CPU. Python is only needed at build time.</p>
+  <pre class="mb-code"><code>build/ck-cli-v8 --viz svg-reader/prefill &gt; prefill.html
+build/ck-host-v8 --reader svg-reader --server --port 8080
+# In a second terminal
+curl -fsS -H 'Content-Type: image/x-portable-pixmap' --data-binary @drawing.ppm http://127.0.0.1:8080/v1/images/read</code></pre>
+  <p>Use either directory for serialized loopback requests. Send raw 8-bit binary P6 PPMs without header comments up to
+  8 MiB and 4096 pixels per side. Check stop for eos or budget before using text.
+  Exact token agreement across clients does not establish PyTorch parity. The 1024
+  favicon replay matched 368 of 386 teacher-forced SVG choices with a shared prefix.</p>
+
+  <h3 id="unlimited-svg">Convert a raster drawing to SVG</h3>
+  <p>Start with a simple PNG such as a logo. From the repository root on Linux, use
+  Python 3.11 or later with the v8 dependencies, Pillow, NumPy, Hugging Face tokenizers,
+  the hf CLI and a C compiler. Allow 20 GiB of temporary disk space in the working
+  directory in addition to the checkpoint. The reader verifies both downloads by SHA-256.</p>
+  <pre class="mb-code"><code>hf download baidu/Unlimited-SVG model-00001-of-000001.safetensors tokenizer.json &#92;
+    --revision 63a509cb38ff64917dbc76662bf2fdf4856e47b2 --local-dir svg-checkpoint
+CK_NUM_THREADS=8 OMP_NUM_THREADS=8 python -m version.v8.scripts.unlimited_ocr_reader_v8 &#92;
+    --checkpoint svg-checkpoint --work-dir . --svg-output drawing.svg --ir-dir svg-ir --audit-edges drawing.png &gt; drawing.json</code></pre>
+  <p>To convert several images in one process, give each image a new destination in
+  the same order. Each image gets its own history. The stages load once.</p>
+  <pre class="mb-code"><code>python -m version.v8.scripts.unlimited_ocr_reader_v8 &#92;
+    --checkpoint svg-checkpoint --work-dir . --image-size 1024 --audit-edges &#92;
+    --svg-output logo.svg --svg-output diagram.svg logo.png diagram.png &gt; results.jsonl</code></pre>
+  <p>The command checks paths before building. A failed SVG export adds
+  <code>svg_error</code> to that image’s JSON record. Later images can still complete,
+  and the command exits with an error if any export failed. Successful records contain
+  <code>svg_output</code>. Treat failures during inference as fatal.</p>
+  <p>Choose a new output filename. Inspect the SVG alongside the input. The JSON records
+  token IDs, stop reason, stage timings and transfer hashes. Python prepares one global
+  view and drives generated C for SAM, CLIP, projection, prefill and decoding.
+  The default 2048-pixel view can take several minutes on CPU. Add <code>--image-size 1024</code>
+  for a smaller trial. The token budget defaults to 2048 and supports up to 8192.
+  Larger budgets reserve more cache memory and can slow every step. The 8192-row budget
+  was exercised with a miniature decoder and a padded cache. The rasterized
+  <code>ir-dumb-codegen.svg</code> example reached EOS at 1025 tokens with eight of
+  twelve labels exact. Check mathematical symbols and text against the source.
+  Open <code>svg-ir/sam/ir_report.html</code> or the corresponding report in
+  <code>clip</code>, <code>bridge</code>, <code>prefill</code> and <code>step</code>.
+  Omit <code>--ir-dir</code> to discard generated artifacts after the run.
+  Incomplete XML fails without writing an SVG. XML parsing does not sanitize generated
+  content. Review and sanitize files before embedding them in a website.</p>
+  <p>The rasterized CKE favicon produced vector paths at both sizes. Colors and text
+  outlines can change, and transparent input is composited onto white. To repeat the
+  checkpoint tests, install CairoSVG and PyTorch and run
+  <code>CK_UNLIMITED_SVG_CHECKPOINT=$PWD/svg-checkpoint python -m pytest -q tests/test_v8_unlimited_svg.py</code>
+  with sufficient temporary disk space.</p>
+  <p>To investigate numerical drift, set <code>CK_UNLIMITED_SVG_ORACLE_STEPS=all</code>
+  with the checkpoint variable and run <code>python -m pytest -qs tests/test_v8_unlimited_svg.py -k shared_prefix</code>.
+  The default checks the first greedy token. The extended check gives PyTorch the same
+  generated image prefix and each preceding CKE token. It reports differing choices
+  and fails on any mismatch. The favicon has known coordinate differences.
+  This comparison starts after the vision bridge.</p>
+
   <h3 id="unlimited-ocr-reader">Read a document with Unlimited-OCR</h3>
   <p>From the repository root on Linux, use the v8 Python environment with Pillow, tokenizers
   and a C compiler. Download the two pinned publisher files once. Set the work directory to a
@@ -1617,7 +1685,14 @@ CK_NUM_THREADS=8 python -m version.v8.scripts.unlimited_ocr_reader_v8 &#92;
     --checkpoint ./unlimited-ocr-checkpoint --work-dir ./ocr-work document.png</code></pre>
   <p>The command writes one JSON line per image with raw decoded text (including layout markup),
   token IDs, token count including EOS when present, and the stop reason. <code>--max-tokens</code>
-  accepts 1–160 (default 160). A <code>budget</code> stop can leave a partial answer.
+  accepts 1–8192 (default 160 for Free OCR and 1024 for document parsing). The pinned checkpoint retains a 128-token sliding
+  window alongside the image and prompt. A <code>budget</code> stop can leave a partial answer.
+  For structured documents, try <code>--document-parsing --max-tokens 1024</code> to select
+  the document parsing prompt. The default prompt remains Free OCR. Each image is
+  independent. Adding several paths does not combine them into a multi-page prompt.
+  With <code>--audit-edges</code>, both readers check each generated key and value write.
+  Compare <code>cache_write_sha256</code> and <code>cache_writes_checked</code> across
+  repeated inputs. These checks measure internal transfers, not recognition accuracy.
   Timings start at image open and exclude the once-per-process model build and load.
   Supply additional image paths to reuse the five loaded generated C stages. Python handles
   image preparation, stage handoffs, greedy token selection and detokenization.</p>
