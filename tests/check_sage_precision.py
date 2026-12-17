@@ -9,7 +9,8 @@ from pathlib import Path
 
 import numpy as np
 
-from version.v8.decision.run_sage_decision import publisher, readout
+from tests.replay_sage_decision import publisher
+from version.v8.decision.run_sage_decision import readout
 from version.v8.scripts.packed_draft_projection_v8 import TYPES, ggml_row_bytes
 
 

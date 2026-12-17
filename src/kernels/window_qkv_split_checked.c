@@ -16,8 +16,8 @@ int ck_window_qkv_split_bf16_checked(const uint16_t *packed, uint16_t *query, ui
                                      uint16_t *value, size_t packed_elements, size_t plane_elements,
                                      size_t windows, size_t tokens, size_t heads, size_t channels)
 {
-    if (!windows || windows > 384 || !tokens || tokens > 4096 ||
-        !heads || heads > 32 || !channels || channels > 128 || windows * heads > 384 ||
+    if (!windows || windows > 384 || !tokens || tokens > 128 * 128 ||
+        !heads || heads > 32 || !channels || channels > 128 || windows * heads > 1200 ||
         windows * heads * tokens > 64 * 64 * 64)
         return -2;
     const size_t width = heads * channels, elements = windows * tokens * width;

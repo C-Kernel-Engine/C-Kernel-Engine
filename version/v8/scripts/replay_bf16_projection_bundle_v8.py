@@ -55,7 +55,7 @@ def projection_graph(rows, width, channels):
     }
 
 
-def replay(packet, output, *, packed_chunks=()):
+def replay(packet, output, *, packed_chunks=(), tree64=False):
     manifest, tensors = load_bundle(packet)
     if (manifest["operation"] != PROVIDER or manifest["provider"] != PROVIDER
             or manifest["contract"] != CONTRACT):
@@ -79,6 +79,8 @@ def replay(packet, output, *, packed_chunks=()):
             or oracle.shape != recorded.shape or rows * width * channels > (1 << 27)):
         raise BundleError("projection geometry disagrees with the packet or exceeds the replay bound")
 
+    if tree64 and width % 64:
+        raise BundleError("tree64 requires a multiple of 64 input features")
     if packed_chunks and (width % 2 or channels % 16 or any(
             type(chunk) is not int or not 1 <= chunk <= width // 2 for chunk in packed_chunks)):
         raise BundleError("invalid geometry or pair chunk for packed BF16 replay")
@@ -104,9 +106,14 @@ def replay(packet, output, *, packed_chunks=()):
         "oracle_max_abs": float(np.max(np.abs(observed.astype(np.float64) - oracle))),
         "packet_sha256": sha256(packet), "new_runtime_sha256": sha256(output / "generated.so"),
     }
+    if tree64:
+        report["tree64_candidate"] = (
+            _candidate(output / "tree64", config, x, w, oracle, "linear_rows_bf16_tree64_checked")
+            if matches_capture else None
+        )
     if packed_chunks:
         report["packed_candidates"] = (
-            _packed_candidates(output, graph, config, x, w, oracle, packed_chunks)
+            _packed_candidates(output, config, x, w, oracle, packed_chunks)
             if matches_capture else []
         )
     (output / "replay.json").write_text(json.dumps(report, indent=2) + "\n")
@@ -114,37 +121,40 @@ def replay(packet, output, *, packed_chunks=()):
 
 
 
-def _packed_candidates(output, graph, config, activation, weight, oracle, chunks):
+def _packed_candidates(output, config, activation, weight, oracle, chunks):
     from version.v8.scripts.reki_projection_layout_v8 import PACKED, pack_weight
 
     packed = pack_weight(weight)
+    return [_candidate(output / f"packed_{chunk}", config, activation, packed, oracle,
+                       PACKED, pair_chunk=chunk) for chunk in chunks]
+
+
+def _candidate(directory, config, activation, weight, oracle, provider, **constants):
+    graph = projection_graph(*activation.shape, oracle.shape[1])
     projection = graph["block_types"]["block"]["body"]["ops"][0]
-    projection["kernel"] = PACKED
-    result = []
-    for chunk in chunks:
-        projection["params"]["call_constants"]["pair_chunk"] = chunk
-        directory = output / f"packed_{chunk}"
-        directory.mkdir()
-        run, arena, view, _ = compile_checked_weight_graph(
-            directory, graph, {"projection.weight": packed},
-            {"projection.weight": (list(weight.shape), "BF16")}, source_config=config,
-        )
-        view("input", np.uint16)[:] = activation
-        status = run(arena, len(arena))
-        candidate = {"provider": PACKED, "pair_chunk": chunk, "status": status,
-                     "runtime_sha256": sha256(directory / "generated.so")}
-        if status == -4:
-            candidate["verdict"] = "unsupported_isa"
-        elif status != 0:
-            candidate["verdict"] = "failed"
-        else:
-            observed = (view("output", np.uint16).astype(np.uint32) << 16).view(np.float32)
-            exact = int(np.count_nonzero(observed.view("u4") == oracle.view("u4")))
-            candidate.update(verdict="exact" if exact == oracle.size else "differs",
-                             oracle_exact_count=exact,
-                             oracle_max_abs=float(np.max(np.abs(observed.astype(np.float64) - oracle))))
-        result.append(candidate)
-    return result
+    projection["kernel"] = provider
+    projection["params"]["call_constants"].update(constants)
+    directory.mkdir()
+    run, arena, view, _ = compile_checked_weight_graph(
+        directory, graph, {"projection.weight": weight},
+        {"projection.weight": (list(weight.shape), "BF16")}, source_config=config,
+    )
+    view("input", np.uint16)[:] = activation
+    status = run(arena, len(arena))
+    candidate = {"provider": provider, **constants, "status": status,
+                 "runtime_sha256": sha256(directory / "generated.so")}
+    if status == -4:
+        candidate["verdict"] = "unsupported_isa"
+    elif status != 0:
+        candidate["verdict"] = "failed"
+    else:
+        observed = (view("output", np.uint16).astype(np.uint32) << 16).view(np.float32)
+        exact = int(np.count_nonzero(observed.view("u4") == oracle.view("u4")))
+        candidate.update(verdict="exact" if exact == oracle.size else "differs",
+                         oracle_exact_count=exact,
+                         oracle_max_abs=float(np.max(np.abs(observed.astype(np.float64) - oracle))))
+    return candidate
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -152,8 +162,10 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--packed-chunk", action="append", type=int, default=[],
                         help="Replay the same operands with a supplied native BF16 accumulation chunk")
+    parser.add_argument("--tree64", action="store_true",
+                        help="Compare FP32 tree reduction without changing the captured provider verdict")
     args = parser.parse_args()
-    result = replay(args.packet, args.output, packed_chunks=args.packed_chunk)
+    result = replay(args.packet, args.output, packed_chunks=args.packed_chunk, tree64=args.tree64)
     print(json.dumps(result, indent=2))
     return 0 if result["capture_reproduced"] and result["oracle_exact_count"] == result["output_count"] else 3
 

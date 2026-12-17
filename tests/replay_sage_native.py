@@ -10,8 +10,9 @@ from pathlib import Path
 
 import numpy as np
 
+from tests.replay_sage_decision import publisher
 from version.v8.decision.build_sage_backbone import PROFILE
-from version.v8.decision.run_sage_decision import GEOMETRY, publisher, readout
+from version.v8.decision.run_sage_decision import GEOMETRY, readout
 
 IP = C.POINTER(C.c_int32)
 FP = C.POINTER(C.c_float)
