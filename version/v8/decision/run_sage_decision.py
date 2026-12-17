@@ -1,4 +1,4 @@
-"""Sage-Decision 1.5 0.8B publisher backbone with a generated CKE candidate readout."""
+"""Sage-Decision 1.5 publisher backbone with a generated CKE candidate readout."""
 
 import argparse
 import hashlib
@@ -16,54 +16,64 @@ if str(ROOT) not in sys.path:
 
 from version.v8.decision.build_packed_option_readout import option_readout_graph
 
-REPO = "internlm/Sage-Decision-1.5-0.8B"
-REVISION = "b4a3e6d39d7f358b1f589fad653d6f7b3d0f07a5"
-HASHES = {
-    "chat_template.jinja": "273d8e0e683b885071fb17e08d71e5f2a5ddfb5309756181681de4f5a1822d80",
-    "config.json": "db02e813706061667dd9a68b11dbbd2baa0acac165b3637ba62e76683dfad521",
-    "inference.py": "c8cf07d4e8532a6a3e40becd48189dace70980b67f51248fce304118fd1961b3",
-    "merges.txt": "a9d356d7bdf1ef4949e3e748e95b8e10ad9d4e2e838eddc38a0a7b6b94d1db8d",
-    "model-language-0001-save_rank0.safetensors": "3028ea7e8073dcee511b4b8a269768217721089bca7f613dd43c6c7ce0f5436a",
-    "model-projector-0001-save_rank0.safetensors": "52e764804f04eaa35576d21e9b815567314402b86371d54a5bfb27b43e710d8f",
-    "model-vision-0001-save_rank0.safetensors": "bf8e03e3be40018e51037b46bb8ebe0471e2aceb394ad988632cce2c87d2e177",
-    "model.safetensors.index.json": "f71a08fca77f74382c1b358bbf958bdbc9f82008c1bd7e9a842fc412eeec3ba9",
-    "preprocessor_config.json": "27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516",
-    "tokenizer.json": "43d60aa08045cab4d8165c8d104ea2badefa956be2750be0dcb0daa86dc9786e",
-    "tokenizer_config.json": "5ce7343f1e37a556bd0839385c2a1447292a77bb11229d7d17fd1dc26ffa5d5c",
-    "video_preprocessor_config.json": "7768af27c1fafa9cc9011c1dc20067e03f8915e03b63504550e11d5066986d13",
-    "vocab.json": "ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003",
-}
+CHECKPOINTS = json.loads(Path(__file__).with_name("sage_checkpoints.json").read_text())
+GEOMETRY = {"0.8B": (1024, 24), "2B": (2048, 24), "4B": (2560, 32), "9B": (4096, 32)}
 
 
-def publisher(folder):
-    for name, expected in HASHES.items():
+def publisher(folder, *, frontend_only=False):
+    config = folder / "config.json"
+    digest = (
+        hashlib.sha256(config.read_bytes()).hexdigest() if config.is_file() else None
+    )
+    size = next(
+        (k for k, v in CHECKPOINTS.items() if v["hashes"]["config.json"] == digest),
+        None,
+    )
+    if size is None:
+        raise ValueError("unexpected checkpoint config")
+    pin = CHECKPOINTS[size]
+    for name, expected in pin["hashes"].items():
         with (folder / name).open("rb") as stream:
             if hashlib.file_digest(stream, "sha256").hexdigest() != expected:
                 raise ValueError(f"unexpected checkpoint file: {name}")
     cfg = json.loads((folder / "config.json").read_text())
     policy = cfg["sage_decision_attention"]
     kinds = cfg["text_config"]["layer_types"]
-    if (
-        policy["mode"] != "noncausal_full_attention"
-        or kinds.count("full_attention") != 6
-        or kinds.count("linear_attention") != 18
-    ):
+    if policy["mode"] != "noncausal_full_attention" or kinds != (
+        ["linear_attention"] * 3 + ["full_attention"]
+    ) * (GEOMETRY[size][1] // 4):
         raise ValueError("Sage hybrid attention policy mismatch")
     # Load the reviewed publisher harness only from the pinned source bytes.
     source = (folder / "inference.py").read_bytes()
-    if hashlib.sha256(source).hexdigest() != HASHES["inference.py"]:
+    if hashlib.sha256(source).hexdigest() != pin["hashes"]["inference.py"]:
         raise ValueError("publisher source mismatch")
+    if frontend_only:
+        # Use only the reviewed pure request compiler. The heavy imports and
+        # model implementation are reserved for the independent oracle.
+        source = (
+            source.split(b"import torch", 1)[0]
+            + b"MODEL_NAME ="
+            + source.split(b"MODEL_NAME =", 1)[1].split(
+                b"def validate_temperature(", 1
+            )[0]
+        )
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "inference.py"
         path.write_bytes(source)
-        spec = importlib.util.spec_from_file_location("sage_15_reference", path)
+        spec = importlib.util.spec_from_file_location(
+            "sage_15_frontend" if frontend_only else "sage_15_reference", path
+        )
         api = importlib.util.module_from_spec(spec)
         sys.modules[spec.name] = api
         spec.loader.exec_module(api)
+    api.revision = pin["revision"]
+    api.size = size
     return api
 
 
-def readout(folder, hidden, weights, positions, counts):
+def readout(
+    folder, hidden, weights, positions, counts, *, temperature=None, packed=None
+):
     from version.v8.scripts.compile_checked_bundle_v8 import (
         compile_checked_weight_graph,
     )
@@ -126,6 +136,16 @@ def readout(folder, hidden, weights, positions, counts):
             },
         },
     ]
+    if temperature is not None:
+        if not np.isfinite(temperature) or temperature <= 0:
+            raise ValueError("invalid calibration temperature")
+        graph["activation_buffers"]["temperatures"] = {"shape": [q]}
+        graph["activation_bindings"]["temperatures"] = "temperatures"
+        op = block["footer"][-1]
+        op["op"] = "calibrated_prefix_softmax_rows_checked"
+        op["kernel"] = op["op"] + "_f32"
+        op["graph_slots"]["inputs"]["temperatures"] = "external:temperatures"
+        op["params"]["call_constants"]["temperature_elements"] = q
     config = {
         "num_layers": 1,
         "embed_dim": width,
@@ -143,17 +163,34 @@ def readout(folder, hidden, weights, positions, counts):
             "counts": "i32",
         },
     }
+    precision = "BF16"
+    if packed is not None:
+        from version.v8.scripts.packed_draft_projection_v8 import packed_draft_ops
+
+        precision, weights = packed
+
+        def buffer(name, shape, dtype="bf16"):
+            graph["activation_buffers"][name] = {"shape": shape}
+            graph["activation_bindings"][name] = name
+            config["activation_buffer_dtypes"][name] = dtype
+            return name
+
+        block["body"]["ops"][1:] = packed_draft_ops(
+            q, width, labels, precision, "selected", "option.weight", "scores", buffer
+        )
     invoke, arena, view, _lib = compile_checked_weight_graph(
         folder,
         graph,
         {"option.weight": weights},
-        {"option.weight": ([labels, width], "BF16")},
+        {"option.weight": ([labels, width], precision)},
         source_config=config,
         preserve_activations=["logits"],
     )
     view("hidden", np.uint16)[:] = hidden
     view("answer_rows", np.int32)[:] = positions
     view("counts", np.int32)[:] = counts
+    if temperature is not None:
+        view("temperatures")[:] = temperature
     if invoke(arena, len(arena)):
         raise RuntimeError("generated Sage readout failed")
     return view("logits").copy(), view("probs").copy()
@@ -165,7 +202,7 @@ def predict(api, engine, request, folder, verify):
     backend = engine.backend
     if (
         backend.attention_mode != "noncausal_full_attention"
-        or backend.noncausal_layers != 6
+        or backend.noncausal_layers != GEOMETRY[api.size][1] // 4
     ):
         raise ValueError("noncausal full attention required")
     row = api.validate_request(request, capacity=len(backend.symbols))
@@ -218,8 +255,8 @@ def predict(api, engine, request, folder, verify):
     for answer in result["answers"].values():
         answer["decision"] = api.argmax(answer["probabilities"])
     result.update(
-        model=REPO,
-        revision=REVISION,
+        model="internlm/" + api.MODEL_NAME,
+        revision=api.revision,
         backend="publisher-bf16+cke-readout",
         input_tokens=len(hidden),
         positions=positions.tolist(),
