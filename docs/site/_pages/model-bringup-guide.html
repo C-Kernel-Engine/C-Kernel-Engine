@@ -1605,6 +1605,30 @@ PYCODE</code></pre>
   and append after using the single-row export.</p>
 
 
+  <h3 id="native-image-readers">Native image REPL and loopback server</h3>
+  <p>Download the pinned checkpoints below. On Linux install the v8 dependencies,
+  Python 3.11+, libjson-c-dev, libmicrohttpd-dev and libssl-dev. Allow 25 GiB of free
+  build space per package beyond the checkpoint. The sample conversion uses Pillow at build time. Run from the repository root.</p>
+  <pre class="mb-code"><code>make -j2 ck-cli-v8 ck-host-v8
+python -m version.v8.scripts.package_unlimited_reader_v8 --task ocr --checkpoint unlimited-ocr-checkpoint --vertical-border 128 --output receipt-reader --ir
+python -m version.v8.scripts.package_unlimited_reader_v8 --task svg --checkpoint svg-checkpoint --image-size 1024 --output svg-reader --ir
+(cd receipt-reader &amp;&amp; sha256sum -c SHA256SUMS)
+python -c "from PIL import Image; Image.open('tests/fixtures/nano_vl_ocr/receipt.png').convert('RGB').save('receipt.ppm')"
+build/ck-cli-v8 --reader receipt-reader --image receipt.ppm
+build/ck-cli-v8 --reader svg-reader</code></pre>
+  <p>Enter one PPM path per line, then /quit. The receipt returns OCR text. The SVG reader
+  returns markup as JSON text. Treat generated markup as untrusted. To read page layout,
+  use the OCR checkpoint with --task document and omit the receipt border. Use only
+  trusted packages built for the target CPU. Python is only needed at build time.</p>
+  <pre class="mb-code"><code>build/ck-cli-v8 --viz svg-reader/prefill &gt; prefill.html
+build/ck-host-v8 --reader svg-reader --server --port 8080
+# In a second terminal
+curl -fsS -H 'Content-Type: image/x-portable-pixmap' --data-binary @drawing.ppm http://127.0.0.1:8080/v1/images/read</code></pre>
+  <p>Use either directory for serialized loopback requests. Send raw 8-bit binary P6 PPMs without header comments up to
+  8 MiB and 4096 pixels per side. Check stop for eos or budget before using text.
+  Exact token agreement across clients does not establish PyTorch parity. The 1024
+  favicon replay matched 368 of 386 teacher-forced SVG choices with a shared prefix.</p>
+
   <h3 id="unlimited-svg">Convert a raster drawing to SVG</h3>
   <p>Start with a simple PNG such as a logo. From the repository root on Linux, use
   Python 3.11 or later with the v8 dependencies, Pillow, NumPy, Hugging Face tokenizers,

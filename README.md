@@ -124,6 +124,42 @@ limitations, vision/audio inputs, and long-context operation.
 | **IBM Granite Docling V2 500M** | PNG/JPEG page → structured DocLang | The local reader reuses a loaded plan for pages of the same geometry. A receipt still produced the same token sequence after a rejected file and a cheque. Coarse and fine tile routes are selectable; difficult cheque fields can be omitted. [Checkpoint, command and page results](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1433) |
 | **OCRia Nano 1.0.0** | Upright Latin text in an image → detected and recognized text | Generated C runs the detector and Latin recognizer. The image runner handles geometry and assembles the text. Coverage is limited to upright Latin images. [Image command and CPU results](https://c-kernel-engine.github.io/C-Kernel-Engine/v8-vision-status.html) |
 
+### Native image REPL and HTTP
+
+Use the [pinned downloads in the bring-up guide](https://c-kernel-engine.github.io/C-Kernel-Engine/model-bringup-guide.html#native-image-readers).
+On Linux, install the v8 build dependencies, Python 3.11+, libjson-c-dev, libmicrohttpd-dev and libssl-dev.
+Allow 25 GiB free during packaging per checkpoint, plus space for the checkpoint itself.
+The sample conversion uses Pillow at build time. Build once on the target CPU. Each output directory must be new.
+
+```bash
+make -j2 ck-cli-v8 ck-host-v8
+python -m version.v8.scripts.package_unlimited_reader_v8 --task ocr --checkpoint unlimited-ocr-checkpoint --vertical-border 128 --output receipt-reader --ir
+python -m version.v8.scripts.package_unlimited_reader_v8 --task svg --checkpoint svg-checkpoint --image-size 1024 --output svg-reader --ir
+(cd receipt-reader && sha256sum -c SHA256SUMS)
+python -c "from PIL import Image; Image.open('tests/fixtures/nano_vl_ocr/receipt.png').convert('RGB').save('receipt.ppm')"
+build/ck-cli-v8 --reader receipt-reader --image receipt.ppm
+build/ck-cli-v8 --reader svg-reader
+```
+
+Enter one PPM path per line and use `/quit` to exit. Only load trusted packages because they contain executable code.
+Python is used during packaging. The native binaries use the generated libraries and system dependencies at runtime.
+For page layout use `--task document` with the OCR checkpoint and omit the receipt border.
+Export a stage report with `build/ck-cli-v8 --viz svg-reader/prefill > prefill.html`.
+
+```bash
+build/ck-host-v8 --reader svg-reader --server --port 8080
+# In another terminal
+curl -fsS -H 'Content-Type: image/x-portable-pixmap' --data-binary @drawing.ppm http://127.0.0.1:8080/v1/images/read
+```
+
+Use either directory with either binary. The loopback server handles one request at a time.
+Send raw 8-bit binary P6 PPMs without header comments up to 8 MiB and 4096 pixels per side. JSON includes `task`, `token_ids`, `token_count`, `text` and `stop`.
+A budget stop can truncate the result. Treat generated SVG as untrusted text and validate before rendering.
+Interface agreement on the receipt and favicon is separate from numerical parity. On the 1024 favicon,
+PyTorch agreed with 368 of 386 teacher-forced SVG choices using the same image prefix.
+
+#### Python batch reader
+
 With the pinned Unlimited-OCR checkpoint downloaded and at least 16 GiB free for the work directory, read multiple images in one process from the repository root:
 
 ```bash

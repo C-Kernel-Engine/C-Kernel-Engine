@@ -143,6 +143,12 @@ def audit_cache_write(step, position, slot):
             yield name, digest
 
 
+def rotation_tables(rows, budget):
+    phase = np.arange(rows + budget, dtype=np.float32)[:, None] * np.power(
+        10000.0, -np.arange(0, 128, 2, dtype=np.float32)/128)[None, :]
+    return bits(np.cos(phase)), bits(np.sin(phase))
+
+
 class Reader:
     def __init__(self, checkpoint, work, *, svg=False, budget=160, image_size=1024, document_parsing=False):
         if image_size not in (1024, 2048) or (not svg and image_size != 1024):
@@ -242,9 +248,7 @@ class Reader:
         bridged = perf_counter()
 
         rows = self.rows
-        phase = np.arange(rows + budget, dtype=np.float32)[:, None] * np.power(
-            10000.0, -np.arange(0, 128, 2, dtype=np.float32)/128)[None, :]
-        cos, sin = bits(np.cos(phase)), bits(np.sin(phase))
+        cos, sin = rotation_tables(rows, budget)
         pre = self.prefill
         pre.bf16("hidden")[:] = np.concatenate((self.embedding[:1], self.bridge.bf16("prefix"),
                                                 self.embedding[self.prompt_ids]))
