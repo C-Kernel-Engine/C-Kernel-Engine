@@ -63,7 +63,7 @@ jobs:
         shell: bash
       - name: Install CPU oracle for selected replay tests
         if: steps.consumers.outputs.needs_torch == 'true' || steps.consumers.outputs.circuit_replay == 'true'
-        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+        run: python -m pip install -c .github/requirements-nightly-constraints.txt torch --index-url https://download.pytorch.org/whl/cpu
       - name: Replay bounded circuits and check numerical contracts
         if: steps.consumers.outputs.circuit_replay == 'true'
         run: |

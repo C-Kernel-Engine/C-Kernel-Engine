@@ -186,3 +186,11 @@ def test_prefill_rounding_xray_preserves_failure(tmp_path, monkeypatch):
     result = json.loads((output / "replay.json").read_text())
     assert result["capture_reproduced"] and result["oracle_exact_count"] == 1
     assert result["tree64_candidate"]["oracle_exact_count"] == rows
+
+    tensors["cke"] = (recorded + 1, "fp32", ("token", "channel"))
+    wrong = write_bundle(tmp_path / "wrong", operation=PROVIDER, provider=PROVIDER,
+                         contract=CONTRACT, runtime=tmp_path / "generated.so", context={}, tensors=tensors)
+    result = replay(wrong, tmp_path / "unreproduced", tree64=True)
+    assert not result["capture_reproduced"]
+    assert result["tree64_candidate"] is None
+    assert not (tmp_path / "unreproduced" / "tree64").exists()

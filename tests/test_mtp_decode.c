@@ -5,7 +5,7 @@
 typedef struct {
     int draft, mismatch, fail, conditioned;
     float row;
-    int32_t cache[16];
+    int32_t cache[64];
 } toy;
 
 static int step(void *context, size_t pos, int32_t input, const float *previous,
@@ -14,7 +14,7 @@ static int step(void *context, size_t pos, int32_t input, const float *previous,
     toy *s = context;
     if ((int)pos == s->fail)
         return -1;
-    assert(pos < 16);
+    assert(pos < 64);
     int shift = s->draft && s->conditioned;
     assert(!!previous == shift);
     if (shift)
@@ -30,7 +30,7 @@ static int verify(void *context, size_t pos, int32_t anchor, const int32_t *pack
                   size_t rows, int32_t *ids, float *states)
 {
     toy *t = context;
-    assert(rows > 0 && rows <= 6 && rows <= 16 - pos);
+    assert(rows > 0 && rows <= 16 && rows <= 64 - pos);
     for (size_t i = 0; i < rows; ++i) {
         const float *hidden;
         if (step(t, pos + i, i ? packet[i-1] : anchor, NULL, ids+i, &hidden))
@@ -40,6 +40,13 @@ static int verify(void *context, size_t pos, int32_t anchor, const int32_t *pack
     if (t->fail == -2)
         ids[rows-1] = 19;
     return 0;
+}
+
+static uint64_t fake_time;
+
+static uint64_t next_tick(void)
+{
+    return fake_time += 1000;
 }
 
 int main(void)
@@ -97,6 +104,49 @@ int main(void)
     t.width = SIZE_MAX;
     assert(ck_mtp_decode_batch(&t, &d, 0, 3, prompt, 3, out, 14, &stats, verify));
     t.width = 4;
+    target.fail = -1;
+    t.capacity = d.capacity = 64;
+    d.width = t.width;
+    draft.conditioned = 1;
+    int32_t long_prompt[35];
+    for (int i = 0; i < 35; i++) long_prompt[i] = (i+6)%19;
+    for (size_t len = 15; len <= 35; ++len) {
+        for (size_t depth = 0; depth <= 4; depth++) {
+            assert(!ck_mtp_decode(&t, &d, 1, depth, long_prompt, len, oracle, 14, &stats));
+            assert(!ck_mtp_decode_batch(&t, &d, 1, depth, long_prompt, len, out, 14, &stats, verify));
+            assert(!memcmp(oracle, out, sizeof(out)));
+        }
+    }
+    int32_t stop[] = {4, 10};
+    ck_mtp_control ctl = {.stop_ids=stop, .stop_count=2};
+    for (int bad = 2; bad <= 5; ++bad) {
+        draft.mismatch = bad;
+        out[2] = -1;
+        assert(!ck_mtp_decode_controlled(&t, &d, 1, 3, prompt, 3, out, 14, &stats, verify, &ctl));
+        assert(ctl.emitted == 2 && out[0] == 9 && out[1] == 10 && out[2] == -1);
+    }
+    /* The draft alone predicts stop 10 at the first row. Only the target
+     * can stop generation, so the correction must commit token 9 first. */
+    draft.mismatch = 2;
+    stop[0] = 9;
+    assert(!ck_mtp_decode_controlled(&t, &d, 1, 3, prompt, 3, out, 14, &stats, verify, &ctl));
+    assert(ctl.emitted == 1 && stats.corrections == 1);
+    stop[0] = 19;
+    assert(ck_mtp_decode_controlled(&t, &d, 1, 3, prompt, 3, out, 14, &stats, verify, &ctl));
+    int32_t longer[36], baseline[36];
+    assert(!ck_mtp_decode(&t, NULL, 0, 0, prompt, 3, baseline, 36, &stats));
+    ctl = (ck_mtp_control){.target_ns_per_token=1, .clock_ns=next_tick};
+    for (int bad = -1; bad < 21; ++bad) {
+        draft.mismatch = bad;
+        assert(!ck_mtp_decode_controlled(&t, &d, 1, 3, prompt, 3, longer, 36, &stats, verify, &ctl));
+        assert(!memcmp(longer, baseline, sizeof(baseline)));
+        assert(ctl.final_depth == 0 && ctl.fallback_tokens > 0 && ctl.emitted == 36);
+        assert(ctl.fallback_tokens + stats.accepted + stats.corrections + stats.bonuses == 36);
+    }
+    ctl.target_ns_per_token = 2000;
+    assert(!ck_mtp_decode_controlled(&t, &d, 1, 3, prompt, 3, longer, 36, &stats, verify, &ctl));
+    assert(ctl.final_depth == 3 && !ctl.fallback_tokens);
+    assert(!memcmp(longer, baseline, sizeof(baseline)));
     prompt[0] = -1;
     assert(ck_mtp_decode(&t, &d, 0, 3, prompt, 3, out, 1, &stats));
 }

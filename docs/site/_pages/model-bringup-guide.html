@@ -1605,6 +1605,30 @@ PYCODE</code></pre>
   and append after using the single-row export.</p>
 
 
+  <h3 id="native-image-readers">Native image REPL and loopback server</h3>
+  <p>Download the pinned checkpoints below. On Linux install the v8 dependencies,
+  Python 3.11+, libjson-c-dev, libmicrohttpd-dev and libssl-dev. Allow 25 GiB of free
+  build space per package beyond the checkpoint. The sample conversion uses Pillow at build time. Run from the repository root.</p>
+  <pre class="mb-code"><code>make -j2 ck-cli-v8 ck-host-v8
+python -m version.v8.scripts.package_unlimited_reader_v8 --task ocr --checkpoint unlimited-ocr-checkpoint --vertical-border 128 --output receipt-reader --ir
+python -m version.v8.scripts.package_unlimited_reader_v8 --task svg --checkpoint svg-checkpoint --image-size 1024 --output svg-reader --ir
+(cd receipt-reader &amp;&amp; sha256sum -c SHA256SUMS)
+python -c "from PIL import Image; Image.open('tests/fixtures/nano_vl_ocr/receipt.png').convert('RGB').save('receipt.ppm')"
+build/ck-cli-v8 --reader receipt-reader --image receipt.ppm
+build/ck-cli-v8 --reader svg-reader</code></pre>
+  <p>Enter one PPM path per line, then /quit. The receipt returns OCR text. The SVG reader
+  returns markup as JSON text. Treat generated markup as untrusted. To read page layout,
+  use the OCR checkpoint with --task document and omit the receipt border. Use only
+  trusted packages built for the target CPU. Python is only needed at build time.</p>
+  <pre class="mb-code"><code>build/ck-cli-v8 --viz svg-reader/prefill &gt; prefill.html
+build/ck-host-v8 --reader svg-reader --server --port 8080
+# In a second terminal
+curl -fsS -H 'Content-Type: image/x-portable-pixmap' --data-binary @drawing.ppm http://127.0.0.1:8080/v1/images/read</code></pre>
+  <p>Use either directory for serialized loopback requests. Send raw 8-bit binary P6 PPMs without header comments up to
+  8 MiB and 4096 pixels per side. Check stop for eos or budget before using text.
+  Exact token agreement across clients does not establish PyTorch parity. The 1024
+  favicon replay matched 368 of 386 teacher-forced SVG choices with a shared prefix.</p>
+
   <h3 id="unlimited-svg">Convert a raster drawing to SVG</h3>
   <p>Start with a simple PNG such as a logo. From the repository root on Linux, use
   Python 3.11 or later with the v8 dependencies, Pillow, NumPy, Hugging Face tokenizers,
@@ -1655,12 +1679,18 @@ CK_NUM_THREADS=8 OMP_NUM_THREADS=8 python -m version.v8.scripts.unlimited_ocr_re
   <h4>Check single-token BF16 reductions on CPU</h4>
   <p>The SVG reader accepts <code>--tree64-decode</code> to select an experimental
   reduction order for cached queries. Prefill and the default reader are unchanged.
-  Use the checkpoint above, PyTorch and CairoSVG. Allow about 20 GiB of temporary
+  Use the checkpoint above, PyTorch 2.12.1 CPU and CairoSVG. Allow about 20 GiB of temporary
   disk space and point <code>TMPDIR</code> at that filesystem.</p>
   <pre><code>export CK_UNLIMITED_SVG_CHECKPOINT="$PWD/svg-checkpoint"
+export CK_NUM_THREADS=8 OMP_NUM_THREADS=3
 python -m pytest -qs tests/test_v8_decoder_reductions.py
 CK_UNLIMITED_SVG_TREE64=1 CK_UNLIMITED_SVG_ORACLE_STEPS=all python -m pytest -qs tests/test_v8_unlimited_svg.py -k shared_prefix</code></pre>
-  <p>The first test suite seeds generated C with PyTorch’s prefill keys and values
+  <p>The synthetic cases run PyTorch in an isolated AVX2 process with explicit
+  eight-lane router accumulation. The reference must reproduce the original Intel
+  hashes for expert IDs, scores and logits. The optional checkpoint test uses
+  the live PyTorch decoder. It sets three PyTorch threads and verifies the
+  initial cache hash because CPU reduction order can change the seed.</p>
+  <p>The checkpoint test seeds generated C with PyTorch’s prefill keys and values
   once. Each decoder then writes its own cache. The pinned favicon token inputs
   keep the comparison on the same trajectory. On an Intel i7-14700T with PyTorch
   2.12.1 CPU, all 385 continuation logit rows matched exactly. Other providers and
@@ -1683,6 +1713,16 @@ CK_UNLIMITED_SVG_TREE64=1 CK_UNLIMITED_SVG_ORACLE_STEPS=all python -m pytest -qs
   64 FP32 lanes in a tree. Even with identical inputs and BF16 outputs, the
   sums can fall on opposite sides of a rounding midpoint. Exit code 3 still
   reports a failed original comparison even if the candidate matches.</p>
+
+  <h4 id="unlimited-svg-prefill-todo">Unlimited-SVG prefill TODO</h4>
+  <ul>
+    <li>Trace the remaining differences after layer-zero Q, K and V through
+    attention, expert routing and cache writes using identical inputs.</li>
+    <li>Resolve independent prefill drift and rerun the strict favicon comparison
+    above without seeding CKE with reference history. Track the initial maximum
+    absolute logit error (0.84375) and the 21 differing token choices in 387
+    positions from the P3 tree64 decode run. Keep the existing tolerances.</li>
+  </ul>
 
   <h3 id="unlimited-ocr-reader">Read a document with Unlimited-OCR</h3>
   <p>From the repository root on Linux, use the v8 Python environment with Pillow, tokenizers

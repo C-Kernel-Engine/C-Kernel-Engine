@@ -1,0 +1,201 @@
+{
+  "id": "tensor_conv_f32_checked",
+  "op": "tensor_conv",
+  "operation_interface": "tensor.conv.fp32.v1",
+  "variant": "checked_contiguous",
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "a",
+      "dtype": "fp32",
+      "shape": [
+        "A_N"
+      ],
+      "layout": "flat",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "b",
+      "dtype": "fp32",
+      "shape": [
+        "B_N"
+      ],
+      "layout": "flat",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "c",
+      "dtype": "fp32",
+      "shape": [
+        "C_N"
+      ],
+      "layout": "flat",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "OUTPUT_N"
+      ],
+      "layout": "flat",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "a_n",
+    "b_n",
+    "c_n",
+    "output_n",
+    "batch",
+    "ic",
+    "ih",
+    "iw",
+    "oc",
+    "kh",
+    "kw",
+    "sy",
+    "sx",
+    "py",
+    "px",
+    "groups"
+  ],
+  "impl": {
+    "function": "tensor_conv_f32_checked",
+    "c_declaration": "int tensor_conv_f32_checked(const float* a, const float* b, const float* c, float* output, size_t a_n, size_t b_n, size_t c_n, size_t output_n, size_t batch, size_t ic, size_t ih, size_t iw, size_t oc, size_t kh, size_t kw, size_t sy, size_t sx, size_t py, size_t px, size_t groups);",
+    "sources": [
+      "src/kernels/tensor_ops_checked.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "a",
+        "source": "activation:a",
+        "cast": "const float*",
+        "ports": [
+          "input:a"
+        ]
+      },
+      {
+        "name": "b",
+        "source": "activation:b",
+        "cast": "const float*",
+        "ports": [
+          "input:b"
+        ]
+      },
+      {
+        "name": "c",
+        "source": "activation:c",
+        "cast": "const float*",
+        "ports": [
+          "input:c"
+        ]
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "a_n",
+        "source": "dim:a_n"
+      },
+      {
+        "name": "b_n",
+        "source": "dim:b_n"
+      },
+      {
+        "name": "c_n",
+        "source": "dim:c_n"
+      },
+      {
+        "name": "output_n",
+        "source": "dim:output_n"
+      },
+      {
+        "name": "batch",
+        "source": "dim:batch"
+      },
+      {
+        "name": "ic",
+        "source": "dim:ic"
+      },
+      {
+        "name": "ih",
+        "source": "dim:ih"
+      },
+      {
+        "name": "iw",
+        "source": "dim:iw"
+      },
+      {
+        "name": "oc",
+        "source": "dim:oc"
+      },
+      {
+        "name": "kh",
+        "source": "dim:kh"
+      },
+      {
+        "name": "kw",
+        "source": "dim:kw"
+      },
+      {
+        "name": "sy",
+        "source": "dim:sy"
+      },
+      {
+        "name": "sx",
+        "source": "dim:sx"
+      },
+      {
+        "name": "py",
+        "source": "dim:py"
+      },
+      {
+        "name": "px",
+        "source": "dim:px"
+      },
+      {
+        "name": "groups",
+        "source": "dim:groups"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_indra_tiny.py"
+    ]
+  }
+}

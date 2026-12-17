@@ -1,0 +1,161 @@
+{
+  "id": "tensor_expand_f32_checked",
+  "op": "tensor_expand",
+  "operation_interface": "tensor.expand.fp32.v1",
+  "variant": "checked_contiguous",
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "a",
+      "dtype": "fp32",
+      "shape": [
+        "A_N"
+      ],
+      "layout": "flat",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "OUTPUT_N"
+      ],
+      "layout": "flat",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "a_n",
+    "output_n",
+    "rank",
+    "offset",
+    "n0",
+    "s0",
+    "n1",
+    "s1",
+    "n2",
+    "s2",
+    "n3",
+    "s3",
+    "n4",
+    "s4",
+    "n5",
+    "s5"
+  ],
+  "impl": {
+    "function": "tensor_expand_f32_checked",
+    "c_declaration": "int tensor_expand_f32_checked(const float* a, float* output, size_t a_n, size_t output_n, size_t rank, size_t offset, size_t n0, size_t s0, size_t n1, size_t s1, size_t n2, size_t s2, size_t n3, size_t s3, size_t n4, size_t s4, size_t n5, size_t s5);",
+    "sources": [
+      "src/kernels/tensor_ops_checked.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "a",
+        "source": "activation:a",
+        "cast": "const float*",
+        "ports": [
+          "input:a"
+        ]
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "a_n",
+        "source": "dim:a_n"
+      },
+      {
+        "name": "output_n",
+        "source": "dim:output_n"
+      },
+      {
+        "name": "rank",
+        "source": "dim:rank"
+      },
+      {
+        "name": "offset",
+        "source": "dim:offset"
+      },
+      {
+        "name": "n0",
+        "source": "dim:n0"
+      },
+      {
+        "name": "s0",
+        "source": "dim:s0"
+      },
+      {
+        "name": "n1",
+        "source": "dim:n1"
+      },
+      {
+        "name": "s1",
+        "source": "dim:s1"
+      },
+      {
+        "name": "n2",
+        "source": "dim:n2"
+      },
+      {
+        "name": "s2",
+        "source": "dim:s2"
+      },
+      {
+        "name": "n3",
+        "source": "dim:n3"
+      },
+      {
+        "name": "s3",
+        "source": "dim:s3"
+      },
+      {
+        "name": "n4",
+        "source": "dim:n4"
+      },
+      {
+        "name": "s4",
+        "source": "dim:s4"
+      },
+      {
+        "name": "n5",
+        "source": "dim:n5"
+      },
+      {
+        "name": "s5",
+        "source": "dim:s5"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_indra_tiny.py"
+    ]
+  }
+}
