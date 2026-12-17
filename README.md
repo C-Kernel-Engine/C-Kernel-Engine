@@ -166,6 +166,7 @@ are separate evidence.
 | **Joey-1** | Generated C matched both reference choices on two text questions and reproduced both with a shared prefix. A separate native FP32 readout training run used frozen backbone features. Vision, quantized execution and backbone training remain unverified. [Replay and training commands](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1492) |
 | **Strands** | Accepts fresh JSON questions and returns typed answers. [Request harness](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1269) |
 | **Cloudflare Clef 2** | Generated FP32 C trained the released decision head on six synthetic feature rows. Four AdamW steps and input gradients passed PyTorch comparison. [Head-only CPU timings and memory](https://c-kernel-engine.github.io/C-Kernel-Engine/v8-clef-decision-head.html#clef2-cpu) |
+| **Sage-Decision 1.5 0.8B** | [CPU text and image decision pilot](#sage-decision-15-08b). The publisher runs the BF16 backbone. Generated CKE C scores only the allowed symbol prefix for each question. |
 | **Clef-Flash and Karpo** | Clef-Flash scores supplied features and supports head-only training. Karpo trains its readout on features produced from fresh text. [Clef-Flash guide](https://cke.antshiv.com/guides/model-clef-flash-decision-head) · [Karpo training](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1272) |
 | **Bison-1, Groundhog-1, and Inkling Decision** | [Bison choice scoring](https://c-kernel-engine.github.io/C-Kernel-Engine/v8-runbook.html#bison-choices) accepts text through a CLI, REPL and loopback endpoint. Groundhog has a bounded BF16 score replay. Inkling Decision has a generated BF16 sliding-attention prefix and a separate confidence-gate replay; this is not a complete decision workflow. [Bison](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1208) · [Groundhog](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1218) · [Inkling Decision](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1293) |
 
@@ -802,6 +803,42 @@ Depending on the circuit and model lane, generated `libmodel.so` runtimes can pr
 - FP32 teacher-forced forward/backward for supported v8 training workflows.
 - Bounded semantic tensor exports for parity attribution.
 - IR and memory visualizations for inspecting the generated program.
+
+### Sage-Decision 1.5 0.8B
+
+[Shanghai AI Lab's checkpoint](https://huggingface.co/internlm/Sage-Decision-1.5-0.8B)
+answers multiple structured questions in a single forward pass. This CPU pilot
+uses the pinned publisher harness for tokenization, image processing, the
+Transformers BF16 backbone and temperature calibration. Six noncausal full
+attention layers share context across fields. Eighteen Gated DeltaNet layers
+retain causal recurrence. Ordinary autoregressive Qwen decoding would change
+this contract.
+
+CKE generates a C readout for each request shape. It gathers the row before
+each decision marker, projects to the longest required symbol prefix using
+BF16 weights, converts logits to FP32 and normalizes each field over its own
+allowed count. Use a C compiler and a separate Python 3.12 environment.
+Run from the repository root, with local image paths relative to that root.
+
+```sh
+python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.9.1 torchvision==0.24.1
+python -m pip install transformers==5.14.1 pillow jsonschema pytest
+export CKE_SAGE_08B="$PWD/build/sage-08b"
+hf download internlm/Sage-Decision-1.5-0.8B --revision b4a3e6d39d7f358b1f589fad653d6f7b3d0f07a5 --local-dir "$CKE_SAGE_08B"
+export HF_HUB_OFFLINE=1 OMP_NUM_THREADS=6 CK_NUM_THREADS=4
+python version/v8/decision/run_sage_decision.py "$CKE_SAGE_08B" --verify \
+  tests/fixtures/sage_decision/support.json tests/fixtures/sage_decision/receipt.json
+python scripts/nightly_runner.py --tests decision_sage_readout --require-executed
+```
+
+The runner verifies file hashes before importing the checkpoint's Python
+harness. It emits one JSON object per request. Omit `--verify` to skip the
+second publisher pass. Verification requires exact BF16 candidate logits,
+matching winning symbols and calibrated probabilities within 1e-6 absolute
+error. The optional checkpoint test includes a 63-option question and a
+single-option question together. This measures readout parity. It does not establish accuracy
+on an independent decision benchmark. The other checkpoint sizes have
+separate weights and are outside this pilot.
 
 ## Licensing
 
