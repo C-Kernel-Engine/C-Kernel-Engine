@@ -157,25 +157,39 @@ def measure(target, draft, ids, args, eos):
     return report
 
 
-def main():
-    from tokenizers import Tokenizer
+def verified_prompts(root, config):
+    from version.v8.scripts.true_bpe_v8 import nemotron_tokenizer
 
+    tokenizer = nemotron_tokenizer(root / "tokenizer.json")
+    prompts = {name: [config["bos_token_id"]] + tokenizer.encode(prompt).ids
+               for name, prompt in PROMPTS.items()}
+    expected = load_unique_json(Path(__file__).parent / "fixtures/lightning/prompts.json")
+    if prompts != expected:
+        raise ValueError("Lightning prompt IDs differ from the independent reference")
+    return prompts
+
+
+def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--checkpoint", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--tokens", default=8, type=int)
     parser.add_argument("--repeats", default=3, type=int)
     parser.add_argument("--oracle", action="store_true")
+    parser.add_argument("--inputs-only", action="store_true", help="verify exact prompt IDs without loading weights")
     args = parser.parse_args()
     if args.tokens < 3 or args.repeats < 1:
         parser.error("two-row verification requires at least three output tokens and one trial")
     root = args.checkpoint
     c = load_unique_json(root / "config.json")
-    tokenizer = Tokenizer.from_file(str(root / "tokenizer.json"))
-    prompts = {
-        key: [c["bos_token_id"]] + tokenizer.encode(prompt, add_special_tokens=False).ids
-        for key, prompt in PROMPTS.items()
-    }
+    prompts = verified_prompts(root, c)
+    if args.inputs_only:
+        if args.oracle:
+            parser.error("--oracle requires model execution")
+        args.output.mkdir(parents=True, exist_ok=False)
+        (args.output / "inputs.json").write_text(json.dumps(prompts, indent=2) + "\n")
+        print("Verified three native prompt sequences. No generation requested.")
+        return
     capacity = max(map(len, prompts.values())) + args.tokens
     report = {
         "tokens": args.tokens,
