@@ -101,7 +101,7 @@ def main():
             for path in sorted(output.rglob("*")):
                 if path.is_file() and path.name != "SHA256SUMS":
                     with path.open("rb") as f:
-                        print(hashlib.file_digest(f, "sha256").hexdigest(), " ", path.relative_to(output), sep="", file=sums)
+                        print(hashlib.file_digest(f, "sha256").hexdigest(), "  ", path.relative_to(output), sep="", file=sums)
         output.rename(args.output)
 
 

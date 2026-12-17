@@ -31,6 +31,7 @@ def test_byte_pieces(tmp_path):
 def test_native_reader(task, tmp_path):
     prefix = f"CK_NATIVE_{task.upper()}_"
     root = package(prefix + "DIR")
+    subprocess.run(["sha256sum", "-c", "--quiet", "SHA256SUMS"], cwd=root, check=True)
     image = package(prefix + "PPM")
     expected = json.loads(package(prefix + "GOLDEN").read_text().splitlines()[0])
     args = [CLI, "--reader", root]
