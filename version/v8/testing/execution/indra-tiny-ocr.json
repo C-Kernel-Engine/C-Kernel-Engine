@@ -1,0 +1,7 @@
+{
+  "model": "datalab-to/indra-tiny",
+  "capability": "Convert printed Latin pages from images and PDFs to Markdown",
+  "stages": ["page_preprocessing", "orientation", "detection", "reading_order", "table_structure", "recognizer_prefix", "recognizer_footer", "ctc_decoding", "page_assembly"],
+  "status": "partial",
+  "remaining": "CKE generates the final recognition projection, vocabulary mapping and frame selection. The publisher host and ONNX Runtime still handle page processing, the recognizer prefix, decoding and assembly. Generate the remaining model stages and verify complete page outputs before claiming end-to-end execution."
+}

@@ -9,7 +9,8 @@ class Entry:
         folder.mkdir()
 
         def load(name):
-            yield checkpoint.tensor(name, circuit.weights[name][0])
+            shape, dtype = circuit.weights[name]
+            yield checkpoint.tensor(name, shape) if dtype == "F32" else checkpoint.tensor(name, shape, dtype)
 
         fresh = shared.layout is None
         self.run, self.arena, self.view, self.library = compile_checked_weight_graph(

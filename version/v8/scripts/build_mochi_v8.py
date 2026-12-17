@@ -20,6 +20,7 @@ def operation(kernel):
 
 class Circuit:
     def __init__(self, name, width, heads, inner, rows):
+        self.compact = False
         self.width, self.heads, self.inner, self.rows = width, heads, inner, rows
         self.graph = projection_graph(1, 1, 1)
         self.graph["name"] = name
@@ -37,8 +38,8 @@ class Circuit:
         self.sizes["external:" + key] = count
         return "external:" + key
 
-    def weight(self, name, *shape):
-        desc = (list(shape), "F32")
+    def weight(self, name, *shape, dtype="F32"):
+        desc = (list(shape), dtype)
         if self.weights.setdefault(name, desc) != desc:
             raise ValueError("inconsistent weight " + name)
         return name
@@ -111,6 +112,18 @@ class Circuit:
         if rows <= 0 or out <= 0 or self.sizes[x] % rows:
             raise ValueError("invalid projection shape")
         k = self.sizes[x] // rows
+        if self.compact:
+            stage = (k + rows) * out
+            return self.emit(
+                "linear_rows_bf16_weight_checked_f32",
+                {"input": x}, rows * out,
+                {"M": rows, "K": k, "N": out, "X": stage},
+                dict(linear_rows=rows, linear_input_channels=k, linear_output_channels=out,
+                     linear_input_elements=rows*k, linear_weight_elements=k*out,
+                     linear_bias_elements=out, linear_output_elements=rows*out, stage_elements=stage),
+                {"weight": self.weight(key + ".weight", out, k, dtype="BF16"),
+                 "bias": self.weight(key + ".bias" if bias else f"zeros_{out}", out)},
+            )
         name = f"row_{len(self.ops)}"
         op = linear(name, x, name, k, out, rows, key)
         self.weight(key + ".weight", out, k)
@@ -275,11 +288,12 @@ def geometry(t, h, w):
         raise ValueError("invalid latent grid")
 
 
-def denoiser(t, h, w, s, *, guided=False):
+def denoiser(t, h, w, s, *, guided=False, compact=False):
     geometry(t, h, w)
     if type(s) != int or not 1 <= s <= 256:
         raise ValueError("invalid text length")
     g = Circuit("asymmetric_video_dit", 3072, 24, 8192, t * h * w // 4 + s)
+    g.compact = compact
     r = t * h * w // 4
     z = g.input("latent", r * 48)
     text = g.input("text", s * 4096)
