@@ -13,6 +13,13 @@ Validate locally before opening or editing the PR:
 
 <!-- Describe the implementation and ownership boundary. -->
 
+<!-- Under Evidence, add exactly one line from the choices below. See CONTRIBUTING.md.
+Execution: partial <workstream>
+Execution: generated-e2e <workstream>
+Execution: infrastructure <why this change introduces no model capability>
+For partial work identify the last generated stage and remaining host work.
+For completion link the execution record, native trace and oracle comparison. -->
+
 ## Evidence
 
 <!-- Record measurements, numerical deltas, artifact paths, and the comparison baseline. -->

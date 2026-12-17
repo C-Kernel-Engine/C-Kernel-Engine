@@ -85,11 +85,11 @@ def _build(c, rows, capacity, packed, target):
         embedded={"shape": [rows, h]},
         embedding={"shape": [rows, h]},
     )
-    if capacity is not None:
-        g.circuit["native_entry"]["params"].append({"c_type": "size_t", "name": "position"})
-    else:
+    if capacity is None:
         g.buffers["ranges"] = {"shape": [rows, 4]}
     if not target:
+        if capacity is not None:
+            g.circuit["native_entry"]["params"].append({"c_type": "size_t", "name": "position"})
         g.buffers["hidden"] = {"shape": [rows, h]}
     table = "backbone.embeddings.weight"
     g.weights[table] = ([v, h], "BF16")
@@ -99,8 +99,8 @@ def _build(c, rows, capacity, packed, target):
     def norm(name, source, weight):
         g.op(
             name,
-            "rmsnorm_rows_checked",
-            "rmsnorm_rows_checked_f32",
+            "rmsnorm_f32_square_f64_sum_rows_checked",
+            "rmsnorm_f32_square_f64_sum_rows_checked",
             {"input": source},
             h,
             {
@@ -267,6 +267,9 @@ def _build(c, rows, capacity, packed, target):
         if c.get("use_bias", False) is not False or c.get("mamba_ssm_cache_dtype", "float32") != "float32":
             raise ValueError("unsupported Lightning bias or recurrent state precision")
         schedule = backbone_layers(c, c["num_hidden_layers"])
+        # Only KV append consumes a position. A recurrent prefix owns scan state only.
+        if "attention" in schedule:
+            g.circuit["native_entry"]["params"].append({"c_type": "size_t", "name": "position"})
         parent = g
         source = "embedding"
         for layer, kind in enumerate(schedule):

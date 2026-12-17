@@ -67,6 +67,7 @@ PROVIDER_AVAILABLE.restype = ctypes.c_int
 
 CK_ATTN_REDUCTION_BF16_PYTORCH_SDPA = 4
 CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH = 11
+CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH_212 = 12
 CK_ATTENTION_STATUS_OK = 0
 
 
@@ -429,7 +430,10 @@ def run_flash_case(tokens: int, past: int = 0) -> None:
     args = (query.ctypes.data_as(FLOAT_P), k.view(torch.uint16).numpy().ctypes.data_as(U16_P),
             v.view(torch.uint16).numpy().ctypes.data_as(U16_P), actual.ctypes.data_as(FLOAT_P),
             heads, groups)
-    tail = (capacity, dim, dim, CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH)
+    version = tuple(map(int, torch.__version__.split(".")[:2]))
+    reduction = (CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH_212 if version == (2, 12)
+                 else CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH)
+    tail = (capacity, dim, dim, reduction)
     if tokens == 1:
         status = KERNEL(*args, length, *tail)
     else:

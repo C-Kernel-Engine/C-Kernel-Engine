@@ -28,7 +28,7 @@ def rows(ids, hidden, replay, start, eos, vocab, width):
     return hidden[:-1], ids[start:-1], ids[start + 1 :]
 
 
-def load(folder):
+def load(folder, *, prompts=PROMPTS):
     meta = json.loads((folder / "manifest.json").read_text())
     if (
         meta["hashes"] != PINNED_HASHES
@@ -37,7 +37,7 @@ def load(folder):
         or meta["tap"] != "last_hidden_state"
         or meta["precision"] != "BF16"
         or meta["template"] != "raw"
-        or [(r["split"], r["group"], r["prompt"]) for r in meta["requests"]] != PROMPTS
+        or [(r["split"], r["group"], r["prompt"]) for r in meta["requests"]] != prompts
     ):
         raise ValueError("teacher contract or source split changed")
     if digest(folder / "table.npy") != meta["table_sha256"]:

@@ -59,7 +59,7 @@ class MakeDiagnosticVerdicts(unittest.TestCase):
         baseline = dict(schema=1, host="host", cpu="model", affinity=[1], llama_revision="sha",
                         ggml_cpu_sha256="lib", threads=1, n=2048, k=2048, repeats=7,
                         cases=[dict(tokens=16, passed=True, samples=[dict(ck_ms=1)] * 3)])
-        for override in (dict(cpu="other"), dict(cases=[]), dict(threads=2)):
+        for override in (dict(cpu="other"), dict(cases=[]), dict(threads=2), dict(repeats=32)):
             with self.assertRaises(ValueError):
                 compare_baseline(baseline, {**baseline, **override}, 10)
         current = deepcopy(baseline)
@@ -72,7 +72,7 @@ class MakeDiagnosticVerdicts(unittest.TestCase):
 
         def result(ratio, status=0, exact=True):
             evidence = "bit_exact (32768 values) [PASS]" if exact else ""
-            text = (f"{evidence}\nQ4_K performance: M=16 N=2048 K=2048 repeats=7 "
+            text = (f"{evidence}\nQ4_K performance: M=16 N=2048 K=2048 repeats={sweep.REPEATS} "
                     f"ck_ms={ratio} llama_ms=1 ck_over_llama={ratio}")
             return subprocess.CompletedProcess([], status, text, "")
 

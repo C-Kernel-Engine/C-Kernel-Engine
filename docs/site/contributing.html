@@ -1178,6 +1178,16 @@
   </tbody>
 </table>
 
+<h3>When can a PR claim generated C runs the full model?</h3>
+<p>Declare the execution boundary in the PR body. For example, <code>Execution: partial trained-mtp</code>
+refers to <code>version/v8/testing/execution/trained-mtp.json</code>. Keep that status while the host or a
+reference model computes any required stage, even if every tested kernel matches its reference.</p>
+<p>Before declaring <code>Execution: generated-e2e &lt;stream&gt;</code>, run the committed source with real weights.
+For each stage, compare planned kernel calls with an independently collected runtime trace and force a native
+error to verify it reaches the caller. Compare the final output against an independent oracle. Commit the
+evidence record and link the traces in the PR. Change Metadata checks the record against Git and the provider
+registry. Reviewers verify that the traces cover the full request.</p>
+
 <h3>Updating a stacked provider PR</h3>
 <p>After a parent lands, verify the child targets the intended branch and its diff contains the remaining feature changes.
 Resolve source declarations first, then run <code>make v8-regenerate-provider-inventories</code> to rebuild the kernel registry,

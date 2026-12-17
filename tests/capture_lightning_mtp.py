@@ -47,7 +47,7 @@ class SelectedExperts(torch.nn.Module):
 
 
 @torch.inference_mode()
-def capture(config, read, ids):
+def capture(config, read, ids, *, observe=None):
     from transformers.models.nemotron_h.modeling_nemotron_h import NemotronHBlock
 
     if not ids or any(type(i) is not int or not 0 <= i < config.vocab_size for i in ids):
@@ -63,6 +63,8 @@ def capture(config, read, ids):
         block.load_state_dict({key: read(prefix + key) for key in block.state_dict()}, assign=True)
         block.eval()
         x = block(x, attention_mask=mask if kind == "full_attention" else None)
+        if observe is not None:
+            observe(j, kind, x[0])
         del block
     x = torch.nn.functional.rms_norm(
         x, (config.hidden_size,), read("backbone.norm_f.weight"), config.layer_norm_epsilon

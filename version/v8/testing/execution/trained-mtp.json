@@ -1,0 +1,7 @@
+{
+  "model": "Qwen/Qwen3.5-4B",
+  "capability": "Train and use a one-token speculative head for greedy generation",
+  "stages": ["training", "prefill", "draft", "verify", "commit", "decode"],
+  "status": "partial",
+  "remaining": "The pilot in #1659 uses a Transformers target and host-driven replay. Generate the complete target and draft path, including verification, cache rollback and token delivery. Test rejection, EOS and tool boundaries against ordinary decoding."
+}

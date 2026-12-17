@@ -410,7 +410,10 @@ class InklingQ8DecoderBlockTests(unittest.TestCase):
             self.assertEqual(project_f32(inputs, observed), 0)
             self.assertEqual(reference.tobytes(), observed.tobytes())
 
-            for rows in (64, 65):
+            for rows, channels in ((64, 129), (65, 129), (4, 2049), (5, 2049), (8, 2049)):
+                if channels != len(weights):
+                    weights = np.resize(weights, (channels, width // 32, 34))
+                    bank_rows = weights.ctypes.data_as(byte_p)
                 with self.subTest(rows=rows):
                     input_rows = rng.normal(0, .3, (rows, width)).astype("f4")
                     expected_rows = (ctypes.c_float * (rows * channels))()

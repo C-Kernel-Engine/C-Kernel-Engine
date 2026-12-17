@@ -115,7 +115,8 @@ class LinearRowsOracleTest(unittest.TestCase):
         self.assertTrue(pool)
         try:
             shapes = ((16, 515, 257), (17, 515, 257), (19, 515, 257), (19, 67, 257),
-                      (259, 139, 16), (19, 129, 31), (513, 515, 16))
+                      (259, 139, 16), (19, 129, 31), (513, 515, 16),
+                      (1, 1024, 1024), (3, 1027, 1024))
             for rows, channels, width in shapes:
                 with self.subTest(rows=rows, channels=channels, width=width):
                     inputs = rng.normal(size=(rows, width + 4)).astype(np.float32)

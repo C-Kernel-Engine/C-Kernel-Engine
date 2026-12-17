@@ -17,11 +17,17 @@ def geometry():
                 attention_bias=True, tie_word_embeddings=False, num_nextn_predict_layers=1)
 
 
-def oracle(c, weights, tokens, previous=None):
+def oracle(c, weights, tokens, previous=None, *, q8=False):
     def norm(x, key):
         return x * weights[key+".weight"] / np.sqrt((x*x).mean(-1, keepdims=True)+c["rms_norm_eps"])
 
     def project(x, key):
+        if q8 and key+".bias" not in weights:
+            blocks = x.astype("f4").reshape(-1, 32)
+            peak = np.abs(blocks).max(1, keepdims=True)
+            scale = (peak / 127).astype("f2").astype("f4")
+            inv = np.divide(127, peak, out=np.zeros_like(peak), where=scale > 0)
+            x = (np.rint(blocks * inv).clip(-127, 127) * scale).reshape(x.shape)
         return x @ weights[key+".weight"].T + weights.get(key+".bias", 0)
 
     def rotate(x):
@@ -53,7 +59,7 @@ def oracle(c, weights, tokens, previous=None):
     return x, project(x, "lm_head")
 
 
-def check_entry(folder, role, tokens, expected, inputs=None):
+def check_entry(folder, role, tokens, expected, inputs=None, *, trace=None):
     path = folder / role
     from version.v8.scripts.checked_bundle_evidence_v8 import load_verified_checked_bundle
     from version.v8.scripts.checked_execution_exports_v8 import digest_file, load_exports
@@ -63,6 +69,9 @@ def check_entry(folder, role, tokens, expected, inputs=None):
     exports = load_exports(path, lib)
     if (folder/(role+".bin")).stat().st_size != exports["arena_bytes"]:
         raise ValueError("wrong arena length")
+    if trace:
+        calls = path/"call.json"
+        buffers = {b["name"]: b for b in json.loads(calls.read_text())["memory"]["activations"]["buffers"]}
     entry = getattr(lib, exports["entries"][role])
     entry.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_size_t]
     with (folder/(role+".bin")).open("rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_COPY) as arena:
@@ -76,6 +85,19 @@ def check_entry(folder, role, tokens, expected, inputs=None):
                 port("predecessor")[:] = inputs[i]
             if entry(ctypes.addressof(ctypes.c_char.from_buffer(arena)), len(arena), i):
                 raise ValueError(f"{role} rejected position {i}")
+            for name, ref in (trace or {}).items():
+                b = buffers[name]
+                dtype = {"i32": "i4", "fp32": "f4"}[b["dtype"]]
+                if b["size"] != ref[i].size * 4 or ref[i].dtype != np.dtype(dtype):
+                    raise ValueError(f"incompatible trace slot {name}")
+                value = np.ndarray(ref[i].shape, dtype, arena, b["abs_offset"])
+                label = f"{role} {name} at position {i}"
+                if dtype == "i4":
+                    np.testing.assert_array_equal(value, ref[i], err_msg=label)
+                else:
+                    if not np.isfinite(value).all() or not np.isfinite(ref[i]).all():
+                        raise ValueError("nonfinite " + label)
+                    np.testing.assert_allclose(value, ref[i], rtol=1e-4, atol=2e-5, err_msg=label)
             for key, ref in zip(("feedback", "logits"), expected):
                 if not np.isfinite(port(key)).all() or not np.isfinite(ref[i]).all():
                     raise ValueError(f"nonfinite {role} {key} at position {i}")
@@ -115,8 +137,8 @@ def check_packet(folder, tokens, expected):
         np.testing.assert_allclose(states, expected[0], rtol=1e-4, atol=2e-5, equal_nan=False)
 
 
-@pytest.mark.parametrize("packed", [False, True])
-def test_standalone(tmp_path, packed):
+@pytest.mark.parametrize("packed,q8", [(False, False), (True, False), (True, True)])
+def test_standalone(tmp_path, packed, q8):
     c = geometry()
     if packed:
         c["intermediate_size"] = 64
@@ -129,7 +151,13 @@ def test_standalone(tmp_path, packed):
         yield weights[key]
 
     folder = tmp_path / "pair"
-    package(folder, t, d, (reader, reader), packed=packed)
+    if q8:
+        with pytest.raises(ValueError, match="packed weights"):
+            package(folder, t, d, (reader, reader), q8_activations=True)
+    package(folder, t, d, (reader, reader), packed=packed, q8_activations=q8)
+    if q8:
+        for role in ("target", "draft"):
+            assert "linear_rows_q8_0_checked_q8_activation(" in (folder/role/"generated.c").read_text()
     if packed:
         for name, value in weights.items():
             if value.ndim == 2 and name.removesuffix(".weight")+".bias" not in weights:
@@ -137,14 +165,14 @@ def test_standalone(tmp_path, packed):
                 scale = (np.max(abs(blocks), axis=1) / 127).astype("f2").astype("f4")[:, None]
                 blocks[:] = np.round(blocks/scale).clip(-127, 127)*scale
     tokens = [2, 7, 4, 13]
-    target = oracle(c, weights, tokens)
+    target = oracle(c, weights, tokens, q8=q8)
     check_entry(folder, "target", tokens, target)
     check_packet(folder, tokens, target)
     previous = target[0][:-1]
-    check_entry(folder, "draft", tokens[1:], oracle(c, weights, tokens[1:], previous), previous)
+    check_entry(folder, "draft", tokens[1:], oracle(c, weights, tokens[1:], previous, q8=q8), previous)
     expected = []
     for _ in range(13):
-        expected.append(int(oracle(c, weights, tokens + expected)[1][-1].argmax()))
+        expected.append(int(oracle(c, weights, tokens + expected, q8=q8)[1][-1].argmax()))
     subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=folder, check=True)
     for depth in (0, 1, 3, 8):
         result = json.loads(subprocess.check_output(["./decode", str(depth), "13", *map(str, tokens)],
@@ -156,13 +184,34 @@ def test_standalone(tmp_path, packed):
         if depth:
             assert result["proposed"] > 0
             assert result["accepted"] + result["bonuses"] + result["corrections"] == 13
+    if q8:
+        from tests.sweep_mtp_pair import sweep
+        records = list(sweep(folder, tokens*3, [4, 9], [1, 3], 8, 2, 2, serial=True))
+        assert len(records) == 24
+        controlled = list(sweep(folder, tokens*3, [4], [1], 10, 2, 1,
+                                packet_only=True, adaptive=True))
+        assert [r["adaptive"] for r in controlled] == [False, False, True]
+        assert controlled[-1]["budget_ns"] == controlled[0]["target_ns"] // 10
+        stop = controlled[0]["tokens"][0]
+        stopped = list(sweep(folder, tokens*3, [4], [3], 10, 2, 1,
+                             packet_only=True, adaptive=True, eos=[stop]))
+        assert len(stopped) == 3
+        assert all(r["stopped"] and r["tokens"] == [stop] for r in stopped)
+        for row in records:
+            assert row["prefix_ns"] + row["target_ns"] + row["draft_ns"] <= row["wall_ns"]
+            if not row["depth"]:
+                assert row["draft_ns"] == 0
+                assert row["target_rows"] == row["target_calls"] == 8
+            else:
+                assert row["draft_ns"] > 0
+        with pytest.raises(ValueError, match="bounds"):
+            list(sweep(folder, tokens, [5], [1], 2, 1, 1))
     for args in ("3 14 1 2 3 4", "1 1 1", "1 1 2 64", "-1 1 1 2"):
         assert subprocess.run(["./decode", *args.split()], cwd=folder).returncode
     original = (folder/"target"/"execution-bindings.json").read_bytes()
     (folder/"target"/"execution-bindings.json").write_text("{}")
     with pytest.raises(ValueError, match="execution bindings"):
         check_entry(folder, "target", tokens, target)
-    check_packet(folder, tokens, target)
     (folder/"target"/"execution-bindings.json").write_bytes(original)
     (folder/"draft.bin").write_bytes(b"truncated")
     with pytest.raises(ValueError, match="arena length"):
@@ -200,3 +249,13 @@ def test_quant_blocks():
             b = fields[g+4] & 63 if g < 4 else (fields[g+4] >> 4) + (fields[g] >> 6)*16
             code = (int(block[16+g//2*32+j]) >> (4*(g%2))) & 15
             assert abs(value - (code*s*d - b*m)) < .09
+
+
+def test_activation_oracle():
+    from tests.mtp_q8_oracle import projection
+    # Unit activation scale, halfway ties round to the nearest even integer.
+    inputs = np.zeros((2, 64), "f4")
+    inputs[0, :5] = [.5, 1.5, -1.5, -2.5, 127]
+    weights = np.eye(5, 64, dtype="f4") * 127
+    np.testing.assert_array_equal(projection(inputs, weights),
+                                  [[0, 254, -254, -254, 16129], [0]*5])
