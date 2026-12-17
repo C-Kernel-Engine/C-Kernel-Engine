@@ -50,6 +50,42 @@ once for both rows. The router uses FP32 weights. Use <code>--fp32-dense</code> 
 replay command to compare with the original dense projection provider.
 The PyTorch draft oracle requires identical expert and draft IDs, and compares
 every logit with absolute tolerance 0.0002 and relative tolerance 0.0001.</p>
+<h2>Verify prompt IDs before loading the checkpoint</h2>
+<p>From the repository root, use the pinned BF16 snapshot above and a fresh
+output directory. For this check only, config.json and tokenizer.json suffice.</p>
+<pre><code class="language-bash">python -m pip install numpy regex jinja2 jsonschema safetensors ml_dtypes
+make build/libckernel_tokenizer.so
+python -m tests.bench_lightning_decode --checkpoint "$CKPT" --output build/lightning-inputs --inputs-only</code></pre>
+<p>Expect three verified prompts and an inputs.json file. The full benchmark
+runs the same ID gate before compiling. The reader splits original Unicode text
+using the pinned expression and sends UTF-8 spans to CKE’s C byte mapper and BPE.
+The target and draft loaders use NumPy Safetensors and ml_dtypes. PyTorch and
+Transformers are still required for the independent oracle.</p>
+<p>Horizon results include a SHA-256 digest of little-endian int32 prompt IDs,
+prefix and suffix lengths, and source segment offsets and digests. Compare
+identical source revisions before attributing a change to tokenization.
+The check_stage field distinguishes an incomplete answer, a source filter
+rejection, compilation failure and a failed Wasm check. The original submissions
+and pass criteria are preserved.</p>
+<h2 id="modelopt-rows">Check packed ModelOpt projections on CPU</h2>
+<p>From a CKE development environment with NumPy and CPU PyTorch supporting
+<code>float8_e4m3fn</code>, run the following command with a fresh output directory.
+It downloads about 35 MB of pinned byte ranges and configuration, checks SHA-256
+digests and keeps the source data for offline reruns.</p>
+<pre><code>python -m tests.replay_lightning_modelopt lightning-weights lightning-packed</code></pre>
+<p>The first test uses the real 10,304 by 2,688 Mamba input projection.
+It applies a static E4M3FN activation scale with saturation and nearest-even
+rounding. The second uses the first layer-one expert, rounding its inputs to
+BF16 before each packed NVFP4 projection. Each row holds E2M1 pairs followed
+by a scale byte per 16 values. The expert circuit connects the up projection,
+squared ReLU and down projection. Both providers accumulate in double precision
+and write FP32 results. The generated code reads packed weights directly.
+The independent PyTorch reference expands the weights for comparison.</p>
+<p>On two synthetic input rows all four checked outputs matched exactly.
+The packed Mamba matrix and scales used 27,697,160 bytes. The expert matrices
+and scales used 5,612,552 bytes. This check covers selected projections.
+Full routed execution, FP8 KV storage, end-to-end logits, throughput and
+training still require separate tests.</p>
 <h2>Run the complete model</h2>
 <p>Allow about 70 GB of temporary space in addition to the checkpoint. The
 compiler streams one expert at a time into a temporary file. The ordinary
@@ -68,8 +104,56 @@ tokens after the first one, since the final prompt step produces that token.
 Acceptance counts distinct attempted proposals in a single deterministic
 generation. Repeating a prompt does not increase the sample count.
 With <code>--oracle</code>, a separate teacher-forced Transformers pass checks the target
-at every prompt and continuation position and reports the maximum absolute
-hidden-state and logit differences.</p>
+at every prompt and continuation position. The same forced sequence checks
+both verifier rows, including the discarded row when the next supplied token
+differs from the greedy answer. The verifier must commit exactly one or two
+positions. These forced decisions are separate from live acceptance counts.</p>
+<p>The draft oracle pairs each generated target state with the next token,
+using the final greedy answer for the last row. It compares a fresh PyTorch
+prefix with the cached C circuit, including every routed expert ID, attention
+context, hidden row and logit. These parity checks require finite values
+and absolute error at most <code>0.0002 + 0.0001 * abs(reference)</code>.
+A change to a losing logit can fail the check even when the text agrees.</p>
+<h2 id="base-checkpoint">Run Lightning Base</h2>
+<p>The pretrained checkpoint uses raw completions. Download all fourteen shards
+for this test. Use a new output directory and the same development environment
+as above. The index hash in the report distinguishes the Base and post-trained
+shard mappings.</p>
+<pre><code>hf download nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Base-BF16 \
+  --revision 434456c9a6753f29d24e23c95d622aaf17111b3b --local-dir lightning-base
+CK_NUM_THREADS=8 OMP_NUM_THREADS=8 MKL_NUM_THREADS=8 python -m tests.bench_lightning_decode \
+  --checkpoint lightning-base --output lightning-base-run --tokens 8 --repeats 1 --oracle</code></pre>
+<p>Inspect <code>oracle_status</code> in <code>results.json</code>. Only
+<code>passed</code> records a complete check. A failed row reports its tensor,
+position and column. Each prompt retains its own results. Prompt replay alone
+does not certify long prompts, tools or HTTP serving.</p>
+<h3 id="base-results">Lightning Base results on Ryzen 9 9950X3D</h3>
+<p>The 52-layer generated target and MTP loop agreed on all 24 output IDs.
+The first coding run still failed at target row 4, vocabulary column 116256.
+After switching RMS normalization to the existing kernel that sums FP32
+squares in FP64, the same case passed with unchanged tolerances. Inspect
+<code>residual_max_abs</code> for the largest absolute difference at each
+block output across visited rows. These intermediate values are diagnostics.
+The parity checks above apply to the target outputs, verifier and draft.</p>
+<table>
+<thead><tr><th>Prompt</th><th>Positions per target and draft</th><th>Verifier rows</th>
+<th>Max target logit error</th><th>Max draft logit error</th>
+<th>Live accepts</th><th>Ordinary time / MTP time</th></tr></thead>
+<tbody>
+<tr><td>Coding</td><td>16</td><td>18</td>
+<td>5.87e-05</td><td>3.81e-06</td>
+<td>3/4</td><td>1.083×</td></tr>
+<tr><td>Reasoning</td><td>13</td><td>16</td>
+<td>2.43e-05</td><td>5.72e-06</td>
+<td>2/4</td><td>0.995×</td></tr>
+<tr><td>Conversation</td><td>13</td><td>16</td>
+<td>2.96e-05</td><td>3.81e-06</td>
+<td>2/4</td><td>1.028×</td></tr>
+</tbody>
+</table>
+<p>Each ratio covers prompt processing and eight output tokens in one warmed
+trial on a shared CPU with eight threads. The model was already loaded.
+Longer prompts and repeated measurements are needed to estimate throughput.</p>
 <h2>Commit rules</h2>
 <ol>
 <li>Pair each target hidden row with the next known token. During prompt
@@ -136,6 +220,25 @@ python -m tests.bench_lightning_horizon --checkpoint &quot;$CKPT&quot; \
   --output build/filled --fill --budgets 16384 32768 65536 131072 262144 \
   --tokens 512 --tasks kernel summary documentation svg tool
 </code></pre>
+<p>Add <code>--adaptive</code> with a fresh output directory to time a third
+continuation from the same prefix. After each verified proposal, the benchmark
+switches to ordinary decoding for the rest of the answer if fewer than six of
+the last eight proposals matched. It checks every output ID against ordinary
+decoding and every attempted proposal against fixed MTP. The JSON field
+<code>adaptive.cutoff_after</code> counts proposals through the switch and is
+null when drafting stays enabled. All speed ratios use ordinary decode time
+as the numerator and exclude shared prefill.</p>
+<p>This experimental threshold can discard later hits after a brief run of
+misses. Compare elapsed time against both baselines before choosing a policy.
+The flag affects the benchmark only.</p>
+<p>The model-independent <code>acceptance_graph(window, minimum_hits)</code>
+circuit in <code>version/v8/scripts/speculative_policy_v8.py</code> lowers
+<code>speculative_acceptance_window</code> through the checked compiler.
+Its generated C entry reads an int32 matrix of verified proposal and target
+IDs, with one pair per row. Leading rows of <code>(-1, -1)</code> indicate
+warmup. The output is a single stop-drafting flag. The host binds the history,
+retires the draft on that flag and continues delivering authoritative tokens.
+The policy cannot accept a token or change the target cache.</p>
 <p>The practical suite supplies 160 source tokens plus the chat template and
 task. The sweep fills the prompt with progressively longer excerpts from
 the quantization guide, kernel documentation and C sources, reserving

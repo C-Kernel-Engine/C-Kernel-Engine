@@ -6,6 +6,7 @@ import pytest
 from tests.lightning_decode import Decoder, compile_draft
 from tests.test_v8_lightning_mtp import geometry
 from version.v8.scripts.lightning_mtp_v8 import build_mtp, build_target
+from version.v8.scripts.speculative_policy_v8 import AcceptancePolicy, acceptance_graph
 
 
 def hybrid():
@@ -37,6 +38,52 @@ def random_weights(schema):
             data[-72:-68] = -np.exp(data[-72:-68])
         weights[name] = (data.view(np.uint32) >> 16).astype(np.uint16) if dtype == "BF16" else data
     return weights
+
+
+def test_oracle_rejects_nonwinning_logit_and_hidden_drift():
+    from tests.bench_lightning_decode import check_target
+
+    class Target:
+        def reset(self):
+            pass
+
+        def step(self, token):
+            return 1, np.array([0.5])
+
+        def view(self, name):
+            if name == "l0__out":
+                return np.array([[0.75]])
+            assert name == "draft_logits"
+            return np.array([[0.0, 2.0, 1.0]])
+
+    target = Target()
+    args = (target, [1], [[0.5]], np.array([[0.0, 2.0, 1.0]]))
+    trace = {}
+    check_target(*args, residuals={"l0__out": np.array([[0.5]])}, trace=trace)
+    assert trace == {"l0__out": 0.25}
+    for invalid in (np.array([[np.nan]]), np.array([[1, 2]])):
+        with pytest.raises(ValueError, match="l0__out"):
+            check_target(*args, residuals={"l0__out": invalid}, trace={})
+    with pytest.raises(ValueError, match="target logits differs at row 0, column 0"):
+        check_target(target, [1], [[0.5]], np.array([[0.01, 2.0, 1.0]]))
+    for bad in (0.6, np.inf, np.nan):
+        with pytest.raises(ValueError, match="target hidden"):
+            check_target(target, [1], [[bad]], np.array([[0.0, 2.0, 1.0]]))
+
+
+def test_recurrent_prefix_without_kv_position(tmp_path):
+    c = dict(hybrid(), layers_block_type=["mamba", "moe"], num_hidden_layers=2)
+    graph, _, schema = build_target(c, 3)
+    assert [p["name"] for p in graph["native_entry"]["params"]] == ["arena", "arena_bytes"]
+    model = Decoder(tmp_path / "prefix", c, 3, weights=random_weights(schema), verifier=True)
+    truth, first = model.step(1)
+    bonus, second = model.step(truth)
+    model.reset()
+    actual, hidden, extra = model.verify_pair(1, truth)
+    assert actual == truth and extra[0] == bonus
+    np.testing.assert_array_equal(hidden, first)
+    np.testing.assert_array_equal(extra[1], second)
+    assert model.position == 2
 
 
 def test_generated_target(tmp_path):
@@ -107,6 +154,15 @@ def test_cached_draft(tmp_path):
     c = geometry()
     weights = random_weights(build_mtp(c, 3)[2])
     draft = Decoder(tmp_path / "draft", c, 3, draft=True, weights=weights)
+    # Each small square disappears if added sequentially to 1.0 in FP32.
+    probe = np.full(64, 2.0**-13, dtype=np.float32)
+    probe[0] = 1.0
+    draft.step(1, probe)
+    mean = np.float32(np.mean(probe * probe, dtype=np.float64))
+    scale = np.float32(1) / np.sqrt(mean + np.float32(c["layer_norm_epsilon"]))
+    expected_norm = probe * scale * weights["mtp.layers.0.hnorm.weight"]
+    np.testing.assert_array_equal(draft.view("hnorm")[0], expected_norm)
+    draft.reset()
     hidden = np.random.default_rng(42).normal(size=(3, 64)).astype(np.float32)
     folder = tmp_path / "prefix"
     folder.mkdir()
@@ -122,6 +178,15 @@ def test_cached_draft(tmp_path):
         np.testing.assert_allclose(row, view("draft_hidden")[i], atol=1e-5)
         np.testing.assert_allclose(draft.view("draft_logits")[0], view("draft_logits")[i], atol=1e-5)
     assert actual == proposal
+    from tests.bench_lightning_decode import check_draft
+    from tests.replay_lightning_mtp import reference
+    import torch
+
+    expected = {k: v.numpy() for k, v in reference(c, weights, ids, torch.from_numpy(hidden)).items()}
+    assert check_draft(draft, ids, hidden, expected)["matched"] == 3
+    expected["indices"][2, 0] = -1
+    with pytest.raises(ValueError, match="expert selection differs at row 2"):
+        check_draft(draft, ids, hidden, expected)
     draft.reset()
     for i in range(2):
         draft.sync(ids[i], hidden[i])
@@ -146,6 +211,20 @@ def test_verification_frontier(tmp_path):
     c = hybrid()
     weights = random_weights(build_target(c, 6)[2])
     model = Decoder(tmp_path / "model", c, 6, verifier=True, loader=lambda name: [weights[name]])
+    from tests.bench_lightning_decode import check_pairs
+
+    first, h = model.step(1)
+    ids = [1, (first + 1) % c["vocab_size"]]
+    states, scores = [h], [model.view("draft_logits")[0].copy()]
+    for i in (1, 2):
+        token, h = model.step(ids[i])
+        states.append(h)
+        scores.append(model.view("draft_logits")[0].copy())
+        if i == 1:
+            ids.append(token)
+    result = check_pairs(model, ids, states, scores)
+    assert result["accepted"] == result["rejected"] == 1
+    model.reset()
     model.step(1)
     # Fail at attention, after the verifier has already run Mamba and MoE.
     # A failed private branch must leave the live recurrent state untouched.
@@ -271,16 +350,30 @@ def test_horizon_resume(tmp_path):
     for name in ["config.json", "model.safetensors.index.json", "tokenizer.json"]:
         (tmp_path / name).write_text("{}")
     (tmp_path / "chat_template.jinja").write_text("{{messages[1].content}}")
-    args = SimpleNamespace(tasks=["summary", "documentation"], budgets=[128, 192], fill=True, tokens=10)
+    args = SimpleNamespace(
+        tasks=["summary", "documentation"],
+        budgets=[128, 192],
+        fill=True,
+        tokens=16,
+        adaptive=True,
+    )
     run(args, tmp_path, tmp_path, c, Tokenizer(), target, draft)
     path = tmp_path / "192-documentation.json"
     expected = load_unique_json(path)
-    assert 160 < expected["prompt_tokens"] <= 182
+    assert 160 < expected["prompt_tokens"] <= 176
+    assert len(expected["prompt_sha256"]) == 64
+    assert expected["source_segments"][0]["offset"] == expected["prefix_tokens"]
     path.unlink()
     target.reset()
     draft.reset()
     run(args, tmp_path, tmp_path, c, Tokenizer(), target, draft)
     result = load_unique_json(path)
+    assert result["adaptive"]["cutoff_after"] == 8
+    assert result["adaptive"]["proposed"] < result["proposed"]
+    assert result["adaptive"]["seconds"] > 0
+    args.adaptive = False
+    with pytest.raises(ValueError, match="identity mismatch"):
+        run(args, tmp_path, tmp_path, c, Tokenizer(), target, draft)
     assert expected["output_ids"] == result["output_ids"]
     assert expected["proposal_and_truth"] == result["proposal_and_truth"]
 
@@ -306,3 +399,132 @@ def test_long_cache_keeps_transient_rows_bounded(capacity):
         graph, cfg, _ = build_target(hybrid(), capacity, verify=pair)
         assert cfg["prefill_chunk_length"] == 1 + int(pair)
         assert graph["activation_buffers"]["l2__cache_k"]["shape"] == [2, capacity, 16]
+
+
+@pytest.mark.parametrize("hits", ["00011111", "11111000", "111111000", "00111111"])
+def test_adaptive_boundary(hits, tmp_path):
+    from tests.bench_lightning_decode import continue_decode
+
+    class Target:
+        def step(self, token):
+            return token + 1, token
+
+        def verify_pair(self, anchor, proposal):
+            truth, row = self.step(anchor)
+            return truth, row, self.step(truth) if truth == proposal else None
+
+    class Draft:
+        count = 0
+
+        def step(self, anchor, hidden):
+            assert hidden == anchor - 1
+            self.count += 1
+            return anchor + int(self.count > len(hits) or hits[self.count - 1] == "1"), None
+
+        def sync(self, token, hidden):
+            assert token == hidden + 1
+            assert self.count < len(hits) or hits == "00111111"
+
+    seen = []
+    draft = Draft()
+    result = continue_decode(Target(), draft, 1, 0, 32, 24, stop=seen.append, policy=AcceptancePolicy(tmp_path, 8, 6))
+    assert result["tokens"] == seen == list(range(1, 25))
+    if hits == "00111111":
+        assert result["cutoff_after"] is None and draft.count > 8
+    else:
+        assert result["cutoff_after"] == draft.count == len(hits)
+
+
+def test_checked_acceptance_policy(tmp_path):
+    from itertools import product
+
+    for window, minimum in [(0, 0), (True, 1), (8, -1), (8, 9), (8, 1.2), (65537, 1)]:
+        with pytest.raises(ValueError):
+            acceptance_graph(window, minimum)
+    policy = AcceptancePolicy(tmp_path, 8, 6)
+    for length in range(10):
+        for bits in product((0, 1), repeat=length):
+            pairs = [(1, bit) for bit in bits]
+            assert policy(pairs) == (length >= 8 and sum(bits[-8:]) < 6)
+    # Count matches on real IDs, including the largest signed int32 token.
+    rng = np.random.default_rng(1663)
+    pairs = rng.integers(0, 2**31, size=(24, 2), dtype=np.int32)
+    pairs[0] = 2147483647
+    pairs[2:8, 1] = pairs[2:8, 0]
+    for end in range(8, len(pairs) + 1):
+        history = pairs[:end]
+        hits = np.count_nonzero(history[-8:, 0] == history[-8:, 1])
+        assert policy(history.tolist()) == (hits < 6)
+    for bad in [[(-1, 0)], [(1, 1), (-1, -1)], [(0, -2)]]:
+        policy.pairs.fill(-1)
+        policy.pairs[-len(bad):] = bad
+        policy.output.fill(42)
+        assert policy.run(policy.arena, len(policy.arena)) != 0
+        assert policy.output[0, 0] == 42
+    for bad in [[(1,)], [(-1, -1)], [(1.0, 1)], [(0, 2**31)], [True]]:
+        with pytest.raises(ValueError, match="int32"):
+            policy(bad)
+    assert not policy([])
+
+
+def test_adaptive_requires_native_decision(tmp_path, monkeypatch):
+    """Make the native result disagree with a host-side acceptance calculation."""
+    from tests.bench_lightning_decode import continue_decode
+
+    class AlwaysHit:
+        def step(self, token, hidden=None):
+            return token + 1, token
+
+        sync = step
+
+        def verify_pair(self, token, proposal):
+            assert proposal == token + 1
+            return proposal, token, self.step(proposal)
+
+    policy = AcceptancePolicy(tmp_path, 8, 6)
+    calls = []
+
+    def force_stop(arena, size):
+        assert arena is policy.arena and size == len(arena)
+        calls.append(tuple(policy.pairs[-1]))
+        policy.output[0, 0] = 1
+        return 0
+
+    args = AlwaysHit(), AlwaysHit(), 1, 0, 24, 99
+    monkeypatch.setattr(policy, "run", force_stop)
+    result = continue_decode(*args, policy=policy)
+    assert calls == [(2, 2)]
+    assert result["cutoff_after"] == 1
+    assert result["tokens"] == list(range(1, 25))
+
+    monkeypatch.setattr(policy, "run", lambda *args: -2)
+    with pytest.raises(ValueError, match="generated acceptance policy failed"):
+        continue_decode(*args, policy=policy)
+
+
+def test_lightning_grade_stages():
+    from tests.lightning_tasks import grade
+
+    assert grade("kernel", '// "quoted"\nvoid unpack() {}', stopped=True) == "source_filter"
+    assert grade("kernel", "void unpack(", stopped=False) == "incomplete"
+    assert grade("svg", "<svg>", stopped=True) == "task_check"
+
+
+def test_lightning_wasm_failure_stages():
+    import shutil
+    from tests.lightning_tasks import grade
+
+    if not all(shutil.which(name) for name in ("clang", "wasm-ld", "node")):
+        pytest.skip("requires clang, wasm-ld and node")
+    assert grade("kernel", "void unpack(", stopped=True) == "compile"
+    wrong = "void unpack(const unsigned char *x, float d, float *y) { y[0]=0; }"
+    assert grade("kernel", wrong, stopped=True) == "wasm_check"
+
+
+def test_prompt_digest_rejected_before_runtime(tmp_path):
+    from version.v8.scripts.true_bpe_v8 import nemotron_tokenizer
+
+    path = tmp_path / "tokenizer.json"
+    path.write_text("{}")
+    with pytest.raises(ValueError, match="unverified"):
+        nemotron_tokenizer(path)

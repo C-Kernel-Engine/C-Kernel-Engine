@@ -54,7 +54,8 @@ typedef enum {
     CK_BPE_PRETOKENIZER_GPT2 = 0,
     CK_BPE_PRETOKENIZER_UNICODE_SPLIT_ISOLATED = 1,
     /* Byte-level regex without GPT-2's punctuation/newline attachment. */
-    CK_BPE_PRETOKENIZER_BYTELEVEL_SIMPLE = 2
+    CK_BPE_PRETOKENIZER_BYTELEVEL_SIMPLE = 2,
+    CK_BPE_PRETOKENIZER_DIGIT_TRIPLES = 3
 } CKBPEPretokenizer;
 
 /* True BPE configuration */
@@ -287,6 +288,14 @@ CK_TRUE_BPE_API int ck_true_bpe_encode(CKTrueBPE *bpe,
                                         int text_len,
                                         int32_t *ids,
                                         int max_ids);
+
+/** Encode a nonempty UTF-8 segment split before byte mapping. Ends are
+ * strictly increasing exclusive byte offsets covering the entire input.
+ * Requires GPT2 byte mapping. Caller handles added tokens and BOS/EOS.
+ * On failure returns -1 and the caller must discard any partial output. */
+CK_TRUE_BPE_API int ck_true_bpe_encode_byte_spans(CKTrueBPE *bpe, const char *text,
+                                                 int text_len, const int32_t *ends,
+                                                 int count, int32_t *ids, int max_ids);
 
 /**
  * Decode token IDs to text.

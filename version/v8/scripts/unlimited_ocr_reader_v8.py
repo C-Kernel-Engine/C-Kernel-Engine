@@ -23,6 +23,7 @@ from version.v8.scripts.unlimited_ocr_weights_v8 import (
 )
 from version.v8.scripts.unlimited_ocr_clip_v8 import clip_activation_dtypes, unlimited_ocr_clip_circuit
 from version.v8.scripts.unlimited_ocr_bridge_v8 import unlimited_ocr_bridge_circuit
+from version.v8.scripts.checked_circuit_authoring_v8 import BF16_PROJECTION_REDUCTIONS
 from version.v8.scripts.unlimited_ocr_decoder_v8 import (
     prefill_logits_dtypes, ring_tail_layout, unlimited_ocr_cached_logits_circuit, unlimited_ocr_prefill_logits_circuit,
     unlimited_ocr_ring_logits_circuit,
@@ -150,7 +151,8 @@ def rotation_tables(rows, budget):
 
 
 class Reader:
-    def __init__(self, checkpoint, work, *, svg=False, budget=160, image_size=1024, document_parsing=False, tree64_decode=False):
+    def __init__(self, checkpoint, work, *, svg=False, budget=160, image_size=1024, document_parsing=False,
+                 tree64_decode=False, prefill_reduction="fp64"):
         if image_size not in (1024, 2048) or (not svg and image_size != 1024):
             raise ValueError("unsupported image size")
         self.image_size = image_size
@@ -159,6 +161,8 @@ class Reader:
             raise ValueError("invalid token budget")
         if svg and document_parsing:
             raise ValueError("incompatible image tasks")
+        if prefill_reduction not in BF16_PROJECTION_REDUCTIONS:
+            raise ValueError("unsupported prefill projection reduction")
         if tree64_decode and not svg:
             raise ValueError("tree64 decode requires append-only SVG history")
         self.svg = svg
@@ -208,7 +212,8 @@ class Reader:
         weights = {f"layers.{i}.{k}": v for i in range(12)
                    for k, v in decoder_layer(entries, tensor, i).items()}
         weights.update({"norm.weight": tensor("model.norm.weight"), "lm_head.weight": tensor("lm_head.weight")})
-        graph = unlimited_ocr_prefill_logits_circuit(self.rows, retain_kv=True)
+        graph = unlimited_ocr_prefill_logits_circuit(self.rows, retain_kv=True,
+                                                     projection_reduction=prefill_reduction)
         self.prefill = Stage(work/"prefill", graph, weights, 1280, 10, 6848, self.rows, prefill_logits_dtypes(graph))
         graph = (unlimited_ocr_cached_logits_circuit(self.rows + self.window, tree64=tree64_decode) if svg else
                  unlimited_ocr_ring_logits_circuit(self.rows, self.window))
@@ -355,6 +360,8 @@ def main():
                         help="use the publisher document parsing prompt instead of Free OCR")
     parser.add_argument("--vertical-border", type=int, choices=(0, 128), default=0)
     parser.add_argument("--ir-dir", type=Path, help="new directory for stage IR reports and generated C")
+    parser.add_argument("--prefill-reduction", choices=BF16_PROJECTION_REDUCTIONS, default="fp64",
+                        help="BF16 decoder prefill projections only (default: fp64)")
     parser.add_argument("--tree64-decode", action="store_true", help="experimental single-token SVG reductions")
     parser.add_argument("--work-dir", type=Path, help="parent directory for temporary file-backed arenas")
     parser.add_argument("images", type=Path, nargs="+")
@@ -362,6 +369,8 @@ def main():
     svg = args.svg_output is not None
     if args.max_tokens is None:
         args.max_tokens = 2048 if svg else (1024 if args.document_parsing else 160)
+    if args.tree64_decode and not svg:
+        parser.error("--tree64-decode requires --svg-output")
     if not svg and args.image_size == 2048:
         parser.error("2048 requires --svg-output")
     if svg and args.document_parsing:
@@ -387,7 +396,8 @@ def main():
     with tempfile.TemporaryDirectory(dir=args.work_dir) as tmp:
         reader = Reader(args.checkpoint, Path(tmp), svg=svg, budget=args.max_tokens,
                         image_size=args.image_size or (2048 if svg else 1024),
-                        document_parsing=args.document_parsing, tree64_decode=args.tree64_decode)
+                        document_parsing=args.document_parsing, tree64_decode=args.tree64_decode,
+                        prefill_reduction=args.prefill_reduction)
         if args.ir_dir is not None:
             args.ir_dir.mkdir(parents=True)
             with contextlib.redirect_stdout(sys.stderr):

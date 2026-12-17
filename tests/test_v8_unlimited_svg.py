@@ -17,6 +17,16 @@ from version.v8.scripts.unlimited_ocr_reader_v8 import (
 )
 
 
+def test_tree64_requires_svg_output(tmp_path):
+    run = subprocess.run(
+        [sys.executable, "-m", "version.v8.scripts.unlimited_ocr_reader_v8",
+         "--checkpoint", str(tmp_path), "--tree64-decode", "image.png"],
+        capture_output=True, text=True,
+    )
+    assert run.returncode == 2
+    assert "--tree64-decode requires --svg-output" in run.stderr
+
+
 def test_position_tables():
     torch = pytest.importorskip("torch")
     interpolate = torch.nn.functional.interpolate
@@ -170,7 +180,9 @@ def test_svg_decoder_shared_prefix(tmp_path):
     source = tmp_path / "ck.png"
     cairosvg.svg2png(url=str(root/"docs/site/assets/favicon.svg"), write_to=str(source),
                      output_width=512, output_height=512)
+    reduction = os.getenv("CK_UNLIMITED_SVG_PREFILL_REDUCTION", "fp64")
     reader = Reader(Path(checkpoint), tmp_path, svg=True, image_size=1024, budget=512,
+                    prefill_reduction=reduction,
                     tree64_decode=os.getenv("CK_UNLIMITED_SVG_TREE64") == "1")
     assert reader.prompt_ids == [125430, 28]
     result = reader.read(source, 512, 0, audit_edges=True)
@@ -197,7 +209,10 @@ def test_svg_decoder_shared_prefix(tmp_path):
                 np.testing.assert_array_equal(reader.prefill.bf16("input_layernorm"), norm.view(torch.uint16).numpy())
                 for role in ("q", "k", "v"):
                     matrix = torch.from_numpy(weights[f"self_attn.{role}_proj.weight"].copy()).view(torch.bfloat16)
-                    projected = torch.nn.functional.linear(norm.double(), matrix.double()).float().bfloat16()
+                    if reduction == "tree64":
+                        projected = torch.nn.functional.linear(norm, matrix)
+                    else:
+                        projected = torch.nn.functional.linear(norm.double(), matrix.double()).float().bfloat16()
                     np.testing.assert_array_equal(reader.prefill.bf16(role), projected.view(torch.uint16).numpy())
             ffn = (lambda hidden: oracle_moe(torch, hidden, weights)[0]) if i else None
             cache = []

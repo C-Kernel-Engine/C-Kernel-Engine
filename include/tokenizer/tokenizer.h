@@ -138,6 +138,9 @@ typedef struct CKTokenizer {
     /* Cache for encoding */
     char *encode_buffer;
     size_t encode_buffer_size;
+
+    /* Optional borrowed, NULL-terminated list of SPM controls with rstrip. */
+    const char *const *rstrip_special_tokens;
 } CKTokenizer;
 
 /* ============================================================================

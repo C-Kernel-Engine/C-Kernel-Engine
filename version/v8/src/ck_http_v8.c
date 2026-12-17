@@ -130,6 +130,7 @@ static void done(void *cls, struct MHD_Connection *c, void **state,
 
 typedef struct {
     CKSessionV8 *session;
+    ck_read_image_v8 read_image;
     void *provider;
     ck_transcribe_v8 transcribe;
     ck_synthesize_v8 synthesize;
@@ -198,15 +199,15 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
     if (!strcmp(method, "GET") && !strcmp(path, "/v1/models"))
         return reply(c, 200, "{\"object\":\"list\",\"data\":[{\"id\":\"local\",\"object\":\"model\"}]}");
     Host *host = cls;
-    size_t limit = host->transcribe ? 1024 * 1024 : BODY_LIMIT;
+    size_t limit = host->read_image ? 8u * 1024 * 1024 : host->transcribe ? 1024 * 1024 : BODY_LIMIT;
     int audio_path = !strcmp(path, "/audio/transcriptions") || !strcmp(path, "/v1/audio/transcriptions");
-    const char *route = host->score ? "/v1/decisions" : host->synthesize ? "/v1/audio/speech" : "/v1/chat/completions";
+    const char *route = host->read_image ? "/v1/images/read" : host->score ? "/v1/decisions" : host->synthesize ? "/v1/audio/speech" : "/v1/chat/completions";
     if (strcmp(method, "POST") || (host->transcribe ? !audio_path : strcmp(path, route)))
         return reply(c, 404, "{\"error\":\"unsupported endpoint\"}");
     if (!*state) {
-        if (host->score || host->synthesize || host->transcribe) {
+        if (host->read_image || host->score || host->synthesize || host->transcribe) {
             const char *type = MHD_lookup_connection_value(c, MHD_HEADER_KIND, "Content-Type");
-            const char *expected = host->transcribe ? "audio/wav" : "application/json";
+            const char *expected = host->read_image ? "image/x-portable-pixmap" : host->transcribe ? "audio/wav" : "application/json";
             if (!type || strcmp(type, expected))
                 return reply(c, 415, "{\"error\":\"unsupported request media type\"}");
             if (MHD_get_connection_values(c, MHD_GET_ARGUMENT_KIND, NULL, NULL))
@@ -226,6 +227,16 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
         return MHD_YES;
     }
     if (u->oversized) return reply(c, 413, "{\"error\":\"request too large\"}");
+    if (host->read_image) {
+        char *json = NULL;
+        int status = host->read_image(host->provider, (const uint8_t *)u->body, u->size, &json);
+        enum MHD_Result result;
+        if (status == 200 && json) result = reply(c, 200, json);
+        else if (status == 400) result = reply(c, 400, "{\"error\":\"invalid PPM\"}");
+        else result = reply(c, 500, "{\"error\":\"image reader failed\"}");
+        free(json);
+        return result;
+    }
     if (host->transcribe) return transcribe(host, c, u);
     struct json_tokener *tok = json_tokener_new();
     if (!tok) return MHD_NO;
@@ -263,7 +274,7 @@ static int run_server(Host *host, int port) {
         MHD_OPTION_CONNECTION_LIMIT, 8u, MHD_OPTION_CONNECTION_TIMEOUT, 120u,
         MHD_OPTION_NOTIFY_COMPLETED, done, NULL, MHD_OPTION_END);
     if (daemon) {
-        fprintf(stderr, "CKE native %s server http://127.0.0.1:%d\n", host->score ? "decision" : host->transcribe ? "ASR" : host->synthesize ? "TTS" : "text", port);
+        fprintf(stderr, "CKE native %s server http://127.0.0.1:%d\n", host->read_image ? "image" : host->score ? "decision" : host->transcribe ? "ASR" : host->synthesize ? "TTS" : "text", port);
         while (!stopping) sleep(1);
         MHD_stop_daemon(daemon);
     } else fprintf(stderr, "Cannot bind loopback server\n");
@@ -294,5 +305,10 @@ int ck_http_tts_v8(void *package, ck_synthesize_v8 callback, int port) {
 
 int ck_http_decision_v8(void *package, ck_score_v8 score, int port) {
     Host host = { .provider = package, .score = score };
+    return run_server(&host, port);
+}
+
+int ck_http_reader_v8(void *reader, ck_read_image_v8 callback, int port) {
+    Host host = { .provider = reader, .read_image = callback };
     return run_server(&host, port);
 }

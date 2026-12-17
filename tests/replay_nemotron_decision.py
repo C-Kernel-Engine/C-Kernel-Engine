@@ -41,7 +41,7 @@ def yarn(dim, settings):
 
 
 def prepare(root, request, *, mixed_weights=False):
-    from tokenizers import Tokenizer
+    from version.v8.scripts.true_bpe_v8 import nemotron_tokenizer
 
     hashes = HASHES
     if mixed_weights:
@@ -51,7 +51,7 @@ def prepare(root, request, *, mixed_weights=False):
             raise ValueError(f"publisher digest mismatch: {name}")
     config = json.loads((root / "decision.json").read_text())
     template = SandboxedEnvironment().from_string((root / "decision_template.jinja").read_text())
-    tokenizer = Tokenizer.from_file(str(root / "tokenizer.json"))
+    tokenizer = nemotron_tokenizer(root / "tokenizer.json")
     def encode(text):
         return tokenizer.encode(text, add_special_tokens=False).ids
 

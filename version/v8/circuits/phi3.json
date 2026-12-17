@@ -1,0 +1,175 @@
+{
+  "version": 2,
+  "name": "phi3",
+  "family": "phi3",
+  "projection_inputs": {"q_proj":{"x":"main_stream_q8"},"k_proj":{"x":"main_stream_q8"},"v_proj":{"x":"main_stream_q8"}},
+  "flags": {
+    "use_qkv_bias": "from_weights",
+    "activation": "swiglu",
+    "rope": "rope",
+    "tokenizer": "sentencepiece"
+  },
+  "contract": {
+    "tokenizer_contract": {
+      "tokenizer_type": "sentencepiece",
+      "accepted_tokenizer_types": ["sentencepiece", "bpe"],
+      "bos_policy": "model_defined",
+      "eos_policy": "model_defined",
+      "special_tokens": {
+        "source": "manifest_or_gguf"
+      }
+    },
+    "chat_contract_by_template_sha256": {
+      "41ffe9d71dd7c9017d76d8a4e527f093407c514093e087f1cf87faefc5e771ad": {
+        "version": 1,
+        "name": "role_end_lines",
+        "rstrip_special_tokens": ["<|user|>", "<|assistant|>", "<|system|>", "<|end|>"],
+        "turn_prefix": "<|{role}|>\n",
+        "turn_suffix": "<|end|>\n",
+        "assistant_generation_prefix": "<|assistant|>\n",
+        "system_prompt_mode": "dedicated_turn",
+        "template_markers": [
+          "<|user|>",
+          "<|assistant|>",
+          "<|system|>",
+          "<|end|>"
+        ],
+        "stop_text_markers": [
+          "<|end|>"
+        ],
+        "token_stop_markers": [
+          "<|end|>"
+        ],
+        "turn_prefix_by_role": {
+          "system": "<|user|>\n"
+        }
+      },
+      "febf589225c9728ab791f52e8897d7607a823d45368f0a4c92fa68997b40cce9": {
+        "version": 1,
+        "name": "role_end",
+        "turn_prefix": "<|{role}|>",
+        "turn_suffix": "<|end|>",
+        "assistant_generation_prefix": "<|assistant|>",
+        "system_prompt_mode": "dedicated_turn",
+        "template_markers": [
+          "<|user|>",
+          "<|assistant|>",
+          "<|system|>",
+          "<|end|>"
+        ],
+        "stop_text_markers": [
+          "<|end|>"
+        ],
+        "token_stop_markers": [
+          "<|end|>"
+        ]
+      },
+      "fe4120415a3858b873955c92ce3a103a95bc97c2cb00b72e62659aaf0f891ee5": {
+        "version": 1,
+        "name": "im_sep",
+        "turn_prefix": "<|im_start|>{role}<|im_sep|>",
+        "turn_suffix": "<|im_end|>",
+        "assistant_generation_prefix": "<|im_start|>assistant<|im_sep|>",
+        "system_prompt_mode": "dedicated_turn",
+        "template_markers": [
+          "<|im_start|>",
+          "<|im_end|>",
+          "<|im_sep|>"
+        ],
+        "stop_text_markers": [
+          "<|im_end|>", "<|endoftext|>"
+        ],
+        "token_stop_markers": [
+          "<|im_end|>", "<|endoftext|>"
+        ]
+      }
+    },
+    "attention_contract": {
+      "rope_layout": "split",
+      "rope_type": "rope",
+      "qk_norm": false,
+      "kv_layout": "layer_major_kv_cache",
+      "attn_variant": "dense"
+    },
+    "block_contract": {
+      "norm_type": "rmsnorm",
+      "mlp_formula": "gate_up -> silu_mul -> down",
+      "activation": "swiglu",
+      "qkv_bias": "from_weights"
+    },
+    "logits_contract": {
+      "final_norm": "rmsnorm",
+      "lm_head": "weight_tying",
+      "logits_layout": "last"
+    },
+    "quant_contract": {
+      "kernel_select": "weight_dtype_registry",
+      "activation_dtype": "fp32_or_q8_path",
+      "per_tensor_mixed_quant": true
+    },
+    "runtime_invariants": {
+      "required_call_args": {
+        "kv_cache_batch_copy": [
+          "activation:k_src",
+          "activation:v_src",
+          "output:k_dst",
+          "output:v_dst",
+          "dim:_kv_copy_bytes"
+        ]
+      }
+    }
+  },
+  "kernels": {
+    "rope_init_factored": "rope_precompute_cache_factored",
+    "rope_qk": "rope_forward_qk"
+  },
+  "required_contracts": {
+    "decoder.attention": {
+      "op": "attention",
+      "template_ops": ["attn"],
+      "phases": {
+        "prefill": {
+          "requires": {"execution.phase": "prefill", "tensor.q.dtype": "fp32", "tensor.kv.dtype": "fp32", "tensor.layout": "head_major", "numerics.attention_reduction": "f16_online_single_range"},
+          "validation": "observed",
+          "evidence": "Dense head-major provider shared with the llama circuit. Phi checkpoint validation is pending."
+        },
+        "decode": {
+          "requires": {"execution.phase": "decode", "tensor.q.dtype": "fp32", "tensor.kv.dtype": "fp32", "tensor.layout": "head_major", "numerics.attention_reduction": "f16_online_single_range"},
+          "validation": "observed",
+          "evidence": "Dense head-major provider shared with the llama circuit. Phi checkpoint validation is pending."
+        }
+      }
+    }
+  },
+  "sequence": ["decoder"],
+  "block_types": {
+    "decoder": {
+      "sequence": ["header", "body", "footer"],
+      "header": [
+        "bpe_tokenizer",
+        "dense_embedding_lookup"
+      ],
+      "body": {
+        "type": "dense",
+        "ops": [
+          "rmsnorm",
+          "qkv_proj",
+          "rope_qk",
+          "attn",
+          "out_proj",
+          "residual_add",
+          "rmsnorm",
+          "mlp_gate_up",
+          "silu_mul",
+          "mlp_down",
+          "residual_add"
+        ]
+      },
+      "footer": [
+        "rmsnorm",
+        "weight_tying",
+        "logits"
+      ]
+    }
+  }
+}

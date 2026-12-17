@@ -1,6 +1,6 @@
 """Bounded Unlimited-OCR prefill and single-token cached decoder circuits."""
 
-from version.v8.scripts.checked_circuit_authoring_v8 import linear
+from version.v8.scripts.checked_circuit_authoring_v8 import linear, select_bf16_projection_reduction
 from version.v8.scripts.sam_attention_circuit_v8 import _op, _projection
 
 
@@ -150,10 +150,10 @@ def _prefill_block(rows, width, heads, inner, routing=None, *, past_rows=0, ring
 
 def unlimited_ocr_prefill_logits_circuit(rows, width=1280, heads=10, dense_inner=6848,
                                         inner=896, experts=64, top_k=6, layers=12, vocab=129280,
-                                        *, retain_kv=False):
+                                        *, retain_kv=False, projection_reduction="fp64"):
     """Generate last-position prefill logits and optionally retain each layer's K/V."""
     return _decoder_logits(rows,width,heads,dense_inner,inner,experts,top_k,layers,vocab,
-                           retain_kv=retain_kv,past_rows=0)
+                           retain_kv=retain_kv,past_rows=0,projection_reduction=projection_reduction)
 
 
 def unlimited_ocr_cached_logits_circuit(past_rows, width=1280, heads=10, dense_inner=6848,
@@ -162,16 +162,14 @@ def unlimited_ocr_cached_logits_circuit(past_rows, width=1280, heads=10, dense_i
     if type(past_rows) is not int or not 1 <= past_rows < 32768:
         raise ValueError("unsupported past K/V extent")
     graph = _decoder_logits(1,width,heads,dense_inner,inner,experts,top_k,layers,vocab,
-                           retain_kv=True,past_rows=past_rows)
+                           retain_kv=True,past_rows=past_rows,projection_reduction="tree64" if tree64 else "fp64")
     if tree64:
-        if any(n % 64 for n in (width // heads, dense_inner, inner)):
-            raise ValueError("tree64 requires multiples of 64 for heads and projections")
+        if (width // heads) % 64:
+            raise ValueError("tree64 requires multiples of 64 for heads")
         providers = {
-            "linear_rows_bf16_checked": "linear_rows_bf16_tree64_checked",
             "attention_ranges_checked_bf16": "attention_ranges_checked_bf16_tree64",
             "linear_rows_checked_no_bias_f32": "linear_rows_checked_no_bias_lanes8_f32",
             "full_softmax_topk_unrenormalized_f32_checked": "full_softmax_topk_unrenormalized_lanes8_f32_checked",
-            "routed_swiglu_fp32_route_sum_bf16_checked": "routed_swiglu_tree64_fp32_route_sum_bf16_checked",
         }
         for op in graph["block_types"]["block"]["body"]["ops"]:
             if op["kernel"] in providers:
@@ -201,7 +199,8 @@ def ring_tail_layout(prompt_rows, window, generated):
     return indices,prompt_rows+min(generated+1,window),slot
 
 
-def _decoder_logits(rows,width,heads,dense_inner,inner,experts,top_k,layers,vocab,*,retain_kv,past_rows,ring=False):
+def _decoder_logits(rows,width,heads,dense_inner,inner,experts,top_k,layers,vocab,*,retain_kv,past_rows,ring=False,
+                    projection_reduction="fp64"):
     if (type(layers) is not int or not 2 <= layers <= 12
             or type(vocab) is not int or not 1 <= vocab <= 129280):
         raise ValueError("unsupported prefill readout geometry")
@@ -264,6 +263,7 @@ def _decoder_logits(rows,width,heads,dense_inner,inner,experts,top_k,layers,voca
         _op("widen_bf16_checked","logits",{"input": "vocab_bf16"},{"out": "logits"},
             {"N": vocab},{"elements": vocab}),
     ))
+    select_bf16_projection_reduction(ops, projection_reduction)
     return graph
 
 
