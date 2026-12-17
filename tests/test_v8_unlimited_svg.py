@@ -17,6 +17,16 @@ from version.v8.scripts.unlimited_ocr_reader_v8 import (
 )
 
 
+def test_tree64_requires_svg_output(tmp_path):
+    run = subprocess.run(
+        [sys.executable, "-m", "version.v8.scripts.unlimited_ocr_reader_v8",
+         "--checkpoint", str(tmp_path), "--tree64-decode", "image.png"],
+        capture_output=True, text=True,
+    )
+    assert run.returncode == 2
+    assert "--tree64-decode requires --svg-output" in run.stderr
+
+
 def test_position_tables():
     torch = pytest.importorskip("torch")
     interpolate = torch.nn.functional.interpolate
