@@ -121,7 +121,7 @@ limitations, vision/audio inputs, and long-context operation.
 |---|---|---|
 | **Baidu Unlimited-OCR** | Image file → decoded text and layout markup | One process read a receipt, a cheque, and the receipt again. Both receipt token sequences matched through EOS. Raw output included an extra year on the receipt and an extra date on the cheque. Python prepares images and drives five generated C stages. [Setup and command](https://c-kernel-engine.github.io/C-Kernel-Engine/model-bringup-guide.html#unlimited-ocr-reader) |
 | **IBM Granite Docling V2 500M** | PNG/JPEG page → structured DocLang | The local reader reuses a loaded plan for pages of the same geometry. A receipt still produced the same token sequence after a rejected file and a cheque. Coarse and fine tile routes are selectable; difficult cheque fields can be omitted. [Checkpoint, command and page results](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1433) |
-| **Indra Tiny** | Printed Latin images and scanned PDFs → Markdown with HTML tables | Generated CKE vocabulary projection and CTC selection with the publisher's ONNX CPU pipeline. [Run and verify](#indra-tiny-ocr) |
+| **Indra Tiny** | Printed Latin images and scanned PDFs → Markdown with HTML tables | All six networks run in generated C with Python page processing. [Run and verify](#indra-tiny-ocr) |
 | **OCRia Nano 1.0.0** | Upright Latin text in an image → detected and recognized text | Generated C runs the detector and Latin recognizer. The image runner handles geometry and assembles the text. Coverage is limited to upright Latin images. [Image command and CPU results](https://c-kernel-engine.github.io/C-Kernel-Engine/v8-vision-status.html) |
 
 With the pinned Unlimited-OCR checkpoint downloaded and at least 16 GiB free for the work directory, read multiple images in one process from the repository root:
@@ -1172,35 +1172,41 @@ trials for performance comparisons.
 
 Use [Datalab's Apache-2.0 Tiny checkpoint](https://huggingface.co/datalab-to/indra-tiny)
 for printed Latin text. The six ONNX models weigh 975,039 bytes in total.
-The runtime, compiler and working memory are additional. This experimental hybrid runner
-uses the publisher's page processing and ONNX Runtime CPU backbone. CKE
-generates C for the recognizer's final projection, vocabulary mapping and
-frame selection. The publisher assembles lines and tables. PyTorch and a
-GPU are unnecessary.
+CKE reads the pinned `.onnx` files as data. Neither the ONNX Python package
+nor ONNX Runtime is needed for import, compilation, inference or verification.
+CKE generates C for orientation, detection, recognition, reading order and
+both table networks. Python still handles image and PDF preparation, text
+decoding and Markdown assembly.
 
-Both `--backend cke` and `--backend onnx` require NumPy and ONNX Runtime
-during inference. Omitting `--verify` removes the extra reference comparison.
-Check the `backbone` and `footer` fields in `--json` output separately.
-Comparing these commands measures two hybrid configurations. A native
-end-to-end baseline is still needed for [production dependency review](docs/site/external-runtime-evidence.html).
-
-From the repository root with Python 3.12 and a C compiler installed, run
+Use a dedicated Python 3.12 environment on Linux with a C compiler. The
+publisher wheel declares ONNX Runtime for its own inference entry point.
+Install just its page helpers and their dependencies as shown below. In
+this environment `pip check` will flag the unused publisher requirement.
+Avoid installing this configuration over a regular Indra installation.
 
 ```sh
-python -m pip install indra-ocr==1.3.1 onnxruntime==1.32.0 onnx==1.23.2 jsonschema
+python3.12 -m venv .venv-indra
+. .venv-indra/bin/activate
+python -m pip install numpy opencv-python-headless pypdfium2 huggingface_hub jsonschema
+python -m pip install --no-deps indra-ocr==1.3.1
 python version/v8/scripts/run_indra_tiny_v8.py --download --verify --json \
   tests/fixtures/nano_vl_ocr/receipt.png
 python version/v8/scripts/run_indra_tiny_v8.py scan.pdf > scan.md
 ```
 
-The runner checks all input paths before fetching weights. Omit `--download` to require local
-assets. Use `--assets DIR` to select another folder containing all eight
-pinned files. The runner verifies SHA-256 before loading each file and publishes
-verified downloads atomically. It builds one
-temporary CKE footer per invocation and reuses it across input files.
-Use `--backend onnx` for the unmodified reference. With the CKE backend,
-`--verify` checks frame IDs, lengths and logits against the original
-recognizer. Identical IDs can still contain OCR errors.
+Expect `backbone=cke-generated-c`, a per-network call count and a NORTH
+MARKET table with a 13.39 total. The first use of each new input shape
+compiles a checked circuit, so processing a document with many line widths
+can take minutes. Pass multiple paths together to reuse compiled shapes.
+Omit `--download` to require local assets. Use `--assets DIR` to select a
+folder containing all eight files. Each file is checked against its SHA-256
+before use.
+
+The external backend has been removed. `--verify` compares the generated
+recognizer’s frame IDs and logits against a separately folded CKE projection
+on the same features. The page regression checks the complete Markdown
+against nine frozen publisher outputs. These checks measure agreement with
+the reference, including any OCR mistakes.
 
 For the optional published-model test, install pytest and Pillow, then run
 

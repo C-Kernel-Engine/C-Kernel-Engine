@@ -1,6 +1,5 @@
-"""Experimental Indra Tiny CPU OCR. Both backends require ONNX Runtime and
-NumPy for inference, including when verification is off. The backend selects
-the recognizer footer only.
+"""Indra Tiny OCR. CKE compiles all six pinned networks into C.
+Python handles page processing. Neither onnx nor onnxruntime is required.
 """
 
 import argparse
@@ -38,7 +37,9 @@ def stage(folder, destination, download):
         missing = not path.exists()
         if missing:
             if not download:
-                raise FileNotFoundError(f"missing asset {path}, use --download to fetch it")
+                raise FileNotFoundError(
+                    f"missing asset {path}, use --download to fetch it"
+                )
             import urllib.request
 
             url = f"https://huggingface.co/datalab-to/indra-tiny/resolve/{REVISION}/{name}"
@@ -62,7 +63,8 @@ def stage(folder, destination, download):
 
 
 def footer(folder, arrays):
-    import numpy as np
+    import struct
+    from array import array
 
     from version.v8.scripts.checked_circuit_authoring_v8 import linear
     from version.v8.scripts.compile_checked_bundle_v8 import (
@@ -72,11 +74,30 @@ def footer(folder, arrays):
 
     # Fold the width-one convolution, constant sentinel and vocabulary gather
     # into one projection. ONNX dequantizes the per-output scales to FP16.
-    weights = np.zeros((974, WIDTH), np.float32)
-    weights[:-1] = arrays["_77"][:, :, 0].astype(np.float16) * arrays["_78"][:, None]
-    bias = np.append(arrays["_79"], -10000).astype(np.float32)
-    order = arrays["_0"]
-    payload = {"head.weight": weights[order], "head.bias": bias[order]}
+    q, scales, bias, order = (arrays[k] for k in ("_77", "_78", "_79", "_0"))
+    # Keep the folded verification projection independent of the importer's
+    # dequantization and unmodified convolution/gather path.
+    half = struct.Struct("<e")
+    rows = [
+        array(
+            "f",
+            (
+                half.unpack(half.pack(float(x) * float(scales[i])))[0]
+                for x in q[i * WIDTH : (i + 1) * WIDTH]
+            ),
+        )
+        for i in range(973)
+    ]
+    rows.append(array("f", [0.0]) * WIDTH)
+    weights = array("f")
+    offsets = array("f")
+    for i in order:
+        weights.extend(rows[i])
+        offsets.append(bias[i] if i < 973 else -10000)
+    payload = {
+        "head.weight": memoryview(weights).cast("B").cast("f", [CLASSES, WIDTH]),
+        "head.bias": memoryview(offsets),
+    }
     declarations = {k: (list(v.shape), "F32") for k, v in payload.items()}
     shapes = {
         "frames": [TILE, WIDTH],
@@ -149,108 +170,173 @@ def footer(folder, arrays):
     )
 
 
-class Recognizer:
-    def __init__(self, model, folder, original, threads, verify):
-        import onnx
-        import onnxruntime as ort
-        from onnx import helper, numpy_helper
+# Shapes exposed to the publisher's document and layout routines. Dynamic
+# dimensions are specialized on the first occurrence of each feed shape.
+PORTS = {
+    "orient": ({"x": (None, 1, 768, 768)}, ("p",)),
+    "det": ({"x": (1, 1, None, None)}, ("out",)),
+    "rec": (
+        {"x": (None, 1, 96, None), "widths": (None,)},
+        ("ids", "lengths", "logits"),
+    ),
+    "order": (
+        {
+            "feats": (1, None, 16),
+            "mask": (1, None),
+            "thumbs": (1, None, 1, 12, 48),
+            "has_img": (1, None),
+        },
+        ("a", "cls", "same", "tab"),
+    ),
+    "tsr_split": ({"x": (1, 1, None, None)}, ("logits",)),
+    "tsr_rel": (
+        {"feat": (1, None, 41), "box": (1, None, 4), "wid": (1, None)},
+        ("pair", "tag"),
+    ),
+}
 
-        self.original = original
-        self.verify = verify
+
+class Network:
+    def __init__(self, models, work, name, verify):
+        from functools import lru_cache
+
+        from version.v8.scripts.indra_tiny_import_v8 import read_graph
+
+        self.name = name
+        self.work = work
+        self.inputs, self.outputs = PORTS[name]
+        path = models / (name + ".onnx")
+        self.graph = read_graph(path, DIGESTS[path.name])
+        # Recognition revisits several line widths on the same page. Bound
+        # retained specializations independently of the number of documents.
+        self.compiled = lru_cache(maxsize=12 if name == "rec" else 2)(self.compile)
         self.frames = 0
+        self.calls = 0
         self.max_error = 0.0
-        graph = onnx.load(model)
-        arrays = {t.name: numpy_helper.to_array(t) for t in graph.graph.initializer}
-        self.run_c, self.arena, self.view, self.library = footer(folder, arrays)
-        # Retain the publisher's variable-width feature extractor and lengths.
-        cut = next(
-            i
-            for i, node in enumerate(graph.graph.node)
-            if node.op_type == "Conv" and list(node.input) == ["_358", "_135", "_e9"]
-        )
-        del graph.graph.node[cut:]
-        lengths = graph.graph.output[1]
-        del graph.graph.output[:]
-        graph.graph.output.extend(
-            [
-                helper.make_tensor_value_info(
-                    "_358", onnx.TensorProto.FLOAT, ["B", WIDTH, "T"]
-                ),
-                lengths,
-            ]
-        )
-        options = ort.SessionOptions()
-        options.intra_op_num_threads = threads
-        options.enable_cpu_mem_arena = False
-        options.log_severity_level = 3
-        self.prefix = ort.InferenceSession(
-            graph.SerializeToString(), options, providers=["CPUExecutionProvider"]
-        )
+        self.check = None
+        if name == "rec" and verify:
+            self.check = footer(
+                work / "footer", {k: t.values for k, t in self.graph[0].items()}
+            )
+
+    def get_inputs(self):
+        from types import SimpleNamespace
+
+        return [SimpleNamespace(name=k, shape=s) for k, s in self.inputs.items()]
 
     def get_outputs(self):
-        return self.original.get_outputs()
+        from types import SimpleNamespace
+
+        return [SimpleNamespace(name=k) for k in self.outputs]
+
+    def get_modelmeta(self):
+        from types import SimpleNamespace
+
+        return SimpleNamespace(
+            custom_metadata_map={"n_vocab": "4096"} if self.name == "tsr_rel" else {}
+        )
+
+    def compile(self, shapes):
+        from version.v8.scripts.indra_tiny_graph_v8 import Plan
+
+        p = Plan(dict(zip(self.inputs, shapes, strict=True)))
+        outputs = list(self.outputs)
+        if self.check:
+            outputs.append("_358")
+        p.build(self.graph, outputs)
+        with tempfile.TemporaryDirectory(dir=self.work) as folder:
+            return p.compile(folder, "indra_tiny_" + self.name)
 
     def run(self, names, feed):
-        import numpy as np
+        if feed.keys() != self.inputs.keys():
+            raise ValueError(f"{self.name}: wrong inputs")
+        shapes = tuple(feed[key].shape for key in self.inputs)
+        for shape, expected in zip(shapes, self.inputs.values()):
+            if len(shape) != len(expected) or any(
+                d <= 0 or (e and e != d) for d, e in zip(shape, expected)
+            ):
+                raise ValueError(f"{self.name}: unexpected shape {shape}")
+        values = self.compiled(shapes)(feed)
+        self.calls += 1
+        if self.name == "rec":
+            for key in ("lengths", "ids"):
+                values[key] = values[key].astype("int64")
+            self.frames += values["ids"].size
+            if self.check:
+                self.verify_footer(values)
+        return [values[k] for k in (names or self.outputs)]
 
-        if names != ["ids", "lengths", "logits"]:
-            raise ValueError(f"unexpected recognition outputs {names}")
-        features, lengths = self.prefix.run(None, feed)
-        if features.ndim != 3 or features.shape[1] != WIDTH:
-            raise ValueError(f"unexpected recognition features {features.shape}")
-        batch, _, steps = features.shape
-        if lengths.shape != (batch,) or np.any((lengths < 0) | (lengths > steps)):
-            raise ValueError("invalid recognition lengths")
-        frames = features.transpose(0, 2, 1).reshape(-1, WIDTH)
-        logits = np.empty((len(frames), CLASSES), np.float32)
-        ids = np.empty(len(frames), np.int64)
-        for i in range(0, len(frames), TILE):
-            part = frames[i : i + TILE]
-            self.view("frames").fill(0)
-            self.view("frames")[: len(part)] = part
-            if self.run_c(self.arena, len(self.arena)):
-                raise RuntimeError("generated Indra projection failed")
-            logits[i : i + TILE] = self.view("logits")[: len(part)]
-            ids[i : i + TILE] = self.view("ids", np.int32)[: len(part)]
-        ids = ids.reshape(batch, steps)
-        logits = logits.reshape(batch, steps, CLASSES)
-        if self.verify:
-            ref, sizes, scores = self.original.run(names, feed)
-            np.testing.assert_array_equal(lengths, sizes)
-            np.testing.assert_array_equal(ids, ref)
-            self.max_error = max(self.max_error, float(np.max(np.abs(logits - scores))))
-            np.testing.assert_allclose(logits, scores, rtol=1e-5, atol=1e-4)
-        self.frames += len(frames)
-        return ids, lengths, logits
+    def verify_footer(self, values):
+        fn, arena, view, _ = self.check
+        frames = values["_358"].transpose(0, 2, 1).reshape(-1, WIDTH)
+        for start in range(0, len(frames), TILE):
+            part = frames[start : start + TILE]
+            view("frames").fill(0)
+            view("frames")[: len(part)] = part
+            if fn(arena, len(arena)):
+                raise ValueError("generated Indra projection failed")
+            ids = view("ids", "int32")[: len(part)]
+            ref = values["logits"].reshape(-1, CLASSES)[start : start + len(part)]
+            diff = abs(view("logits")[: len(part)] - ref)
+            if (
+                not (ids == values["ids"].reshape(-1)[start : start + len(part)]).all()
+                or not (diff <= 1e-4 + 1e-5 * abs(ref)).all()
+            ):
+                raise ValueError("folded footer disagrees with generated recognizer")
+            self.max_error = max(self.max_error, float(diff.max()))
 
 
-def convert(
-    assets, inputs, threads, work, *, backend="cke", verify=False, download=False
-):
-    if threads < 1 or backend not in ("cke", "onnx") or (verify and backend != "cke"):
-        raise ValueError("use positive threads and --backend cke for verification")
+def page_converter(models, work, verify):
+    import indra_ocr
+    from indra_ocr.pipeline import OrtOCR, TableVerifier, Vocab
+
+    if indra_ocr.__version__ != "1.3.1":
+        raise ValueError("expected indra-ocr 1.3.1 page processing")
+    meta = json.loads((models / "meta.json").read_text())
+
+    class TinyPages(OrtOCR):
+        """Reuse page algorithms with CKE networks instead of publisher sessions."""
+
+        def __init__(self):
+            self.networks = {k: Network(models, work, k, verify) for k in PORTS}
+            for key, net in self.networks.items():
+                setattr(self, key, net)
+            self.vocab = Vocab.from_json(meta["vocab"])
+            self.height = meta["rec_height"]
+            self.window = meta["rec_window"]
+            self.long_side = meta["det_long_side"]
+            self._thumb = (12, 48, meta["order_thumbs_interp"])
+            self.tsr_rel_layer = meta["tsr_rel_layer"]
+            self.tsr_rel_span = meta["tsr_rel_span"]
+            self.table_verify, self.table_verify_layer = TableVerifier.load(
+                models / "table_verify.json"
+            )
+            self.adaptive = self._order_thumbs = True
+            self.words = self.table_heads = self.furniture = self.rot_gate = False
+            self.pool = self._pic = self.mask = self.tsr_refine = self.script = None
+            self.math = self.math_span = self.math_span_img = self.rot_cls = None
+            self.rec_hw = self.hw_cls = self.hw_conf_gate = self.lm = None
+            self.groups, self.xscale, self.lms = {}, {}, {}
+            self.script_groups = tuple(meta["script_groups"])
+            self.hw_height = meta["rec_hw_height"]
+            self.hw_window = meta["rec_hw_window"]
+            self.hw_route_min = meta["hw_route_min"]
+            self.hw_min = 0.0
+
+    return indra_ocr.Converter(TinyPages(), dpi=200.0, mode="ocr")
+
+
+def convert(assets, inputs, threads, work, *, verify=False, download=False):
+    if threads < 1:
+        raise ValueError("use positive threads")
     for path in inputs:
         if not path.is_file():
             raise ValueError(f"expected a local image or PDF file at {path}")
-
-    import indra_ocr
-
     models = work / "models"
     models.mkdir()
     stage(assets, models, download)
-    converter = indra_ocr.load(
-        models,
-        variant="tiny",
-        mode="ocr",
-        threads=threads,
-        providers=["CPUExecutionProvider"],
-    )
-    rec = None
-    if backend == "cke":
-        rec = Recognizer(
-            models / "rec.onnx", work / "footer", converter.ocr.rec, threads, verify
-        )
-        converter.ocr.rec = rec
+    converter = page_converter(models, work, verify)
+    rec = converter.ocr.rec
     pages = []
     for path in inputs:
         count = 0
@@ -268,9 +354,10 @@ def convert(
     return {
         "model": "datalab-to/indra-tiny",
         "revision": REVISION,
-        "backbone": "onnxruntime-cpu",
-        "footer": backend,
-        "frames": rec.frames if rec else None,
+        "backbone": "cke-generated-c",
+        "network_calls": {k: n.calls for k, n in converter.ocr.networks.items()},
+        "footer": "cke",
+        "frames": rec.frames,
         "max_logit_error": rec.max_error if verify else None,
         "pages": pages,
     }
@@ -288,14 +375,11 @@ def main():
         "--download", action="store_true", help="download missing pinned files"
     )
     parser.add_argument("--threads", type=int, default=4)
-    parser.add_argument(
-        "--backend", choices=["cke", "onnx"], default="cke",
-        help="use generated C for the footer (cke) or the original recognizer (onnx)"
-    )
+    parser.add_argument("--backend", choices=["cke"], default="cke")
     parser.add_argument(
         "--verify",
         action="store_true",
-        help="compare CKE with publisher frame IDs and logits",
+        help="compare the generated recognizer with an independently folded CKE footer",
     )
     parser.add_argument(
         "--json",
@@ -311,7 +395,6 @@ def main():
                 args.inputs,
                 args.threads,
                 Path(folder),
-                backend=args.backend,
                 verify=args.verify,
                 download=args.download,
             )

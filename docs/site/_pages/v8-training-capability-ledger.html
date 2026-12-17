@@ -1,10 +1,10 @@
 <!-- TITLE: v8 Training Kernel Capability Ledger -->
 <h1>v8 training kernel capability ledger</h1>
-<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>0653d6f7dd22b69650315d5ab8fa3d28b30f728c022771ba026a96031fb477d2</code>; provider maps: 796.</p>
+<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>93f33b77e8dab8dd90930b41d6775e996dc53b53ab115afedcd8d1953daf860a</code>; provider maps: 807.</p>
 <p>This is a <strong>map inventory, not a training PASS</strong>. A backward declaration means a backward provider is registered; it does not prove matching geometry, selection by a generated circuit, or executed PyTorch parity. BF16-tagged includes storage or arithmetic tags. Quantized forward maps do not imply quantized-base gradients or QLoRA support. Direct executed evidence: <code>NOT_MEASURED_BY_MAP_INVENTORY</code>.</p>
 <p><strong>Authoring, lowering, and execution are separate.</strong> The public <code>cke.nn</code> module list below comes from its Python source. A class existing there does not establish that v8 can lower it, select a backward provider, or certify a generated training run. Exact kernel-map operation names are not automatically equivalent to Python modules.</p>
 <table class="table"><thead><tr><th>Dtype family</th><th>Provider maps</th><th>Forward or unspecified</th><th>Declared training forward</th><th>Declared backward</th><th>Backward-named without mode</th><th>Maps with registered tests</th></tr></thead><tbody>
-<tr><td>fp32-tagged</td><td>449</td><td>396</td><td>33</td><td>53</td><td>0</td><td>408</td></tr>
+<tr><td>fp32-tagged</td><td>460</td><td>407</td><td>33</td><td>53</td><td>0</td><td>419</td></tr>
 <tr><td>bf16-tagged</td><td>195</td><td>190</td><td>2</td><td>5</td><td>0</td><td>173</td></tr>
 <tr><td>quantized</td><td>125</td><td>124</td><td>1</td><td>1</td><td>0</td><td>105</td></tr>
 <tr><td>unspecified</td><td>27</td><td>27</td><td>1</td><td>0</td><td>0</td><td>21</td></tr>
@@ -415,6 +415,17 @@
 <tr><td>fp32-tagged</td><td>standardize_vector_f32_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>swiglu</td><td>4</td><td>swiglu_backward_exact</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>tanh_strided_checked</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>tensor_axis</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>tensor_binary</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>tensor_constant</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>tensor_conv</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>tensor_expand</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>tensor_join</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>tensor_mm</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>tensor_pick</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>tensor_pool</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>tensor_select</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>tensor_unary</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>threshold_rows_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>token_head_layout_checked</td><td>2</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>token_span_mean_backward_checked</td><td>1</td><td>token_span_mean_backward_checked_f32</td><td>—</td></tr>
@@ -487,7 +498,7 @@
 <tr><td>unspecified</td><td>speculative_commit_or_reject</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>unspecified</td><td>tokenizer</td><td>1</td><td>—</td><td>—</td></tr>
 </tbody></table>
-<details><summary>All 796 provider maps</summary>
+<details><summary>All 807 provider maps</summary>
 <table class="table"><thead><tr><th>Map</th><th>Provider ID</th><th>Operation</th><th>Dtype family</th><th>Backward mode</th><th>Registered test</th></tr></thead><tbody>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/adamw_update_f32.json">version/v8/kernel_maps/adamw_update_f32.json</a></td><td>adamw_update_f32</td><td>optimizer</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/adaptive_residual_rows_f32_checked.json">version/v8/kernel_maps/adaptive_residual_rows_f32_checked.json</a></td><td>adaptive_residual_rows_f32_checked</td><td>adaptive_residual_rows_f32_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -1264,6 +1275,17 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/swiglu_forward_ggml.json">version/v8/kernel_maps/swiglu_forward_ggml.json</a></td><td>swiglu_forward_ggml</td><td>swiglu</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/swiglu_forward_pytorch_bf16_storage.json">version/v8/kernel_maps/swiglu_forward_pytorch_bf16_storage.json</a></td><td>swiglu_forward_pytorch_bf16_storage</td><td>swiglu</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tanh_strided_f32_checked.json">version/v8/kernel_maps/tanh_strided_f32_checked.json</a></td><td>tanh_strided_f32_checked</td><td>tanh_strided_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_axis_f32_checked.json">version/v8/kernel_maps/tensor_axis_f32_checked.json</a></td><td>tensor_axis_f32_checked</td><td>tensor_axis</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_binary_f32_checked.json">version/v8/kernel_maps/tensor_binary_f32_checked.json</a></td><td>tensor_binary_f32_checked</td><td>tensor_binary</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_constant_f32_checked.json">version/v8/kernel_maps/tensor_constant_f32_checked.json</a></td><td>tensor_constant_f32_checked</td><td>tensor_constant</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_conv_f32_checked.json">version/v8/kernel_maps/tensor_conv_f32_checked.json</a></td><td>tensor_conv_f32_checked</td><td>tensor_conv</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_expand_f32_checked.json">version/v8/kernel_maps/tensor_expand_f32_checked.json</a></td><td>tensor_expand_f32_checked</td><td>tensor_expand</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_join_f32_checked.json">version/v8/kernel_maps/tensor_join_f32_checked.json</a></td><td>tensor_join_f32_checked</td><td>tensor_join</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_mm_f32_checked.json">version/v8/kernel_maps/tensor_mm_f32_checked.json</a></td><td>tensor_mm_f32_checked</td><td>tensor_mm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_pick_f32_checked.json">version/v8/kernel_maps/tensor_pick_f32_checked.json</a></td><td>tensor_pick_f32_checked</td><td>tensor_pick</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_pool_f32_checked.json">version/v8/kernel_maps/tensor_pool_f32_checked.json</a></td><td>tensor_pool_f32_checked</td><td>tensor_pool</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_select_f32_checked.json">version/v8/kernel_maps/tensor_select_f32_checked.json</a></td><td>tensor_select_f32_checked</td><td>tensor_select</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_unary_f32_checked.json">version/v8/kernel_maps/tensor_unary_f32_checked.json</a></td><td>tensor_unary_f32_checked</td><td>tensor_unary</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/threshold_rows_checked_f32.json">version/v8/kernel_maps/threshold_rows_checked_f32.json</a></td><td>threshold_rows_checked_f32</td><td>threshold_rows_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/token_span_mean_backward_checked_bf16.json">version/v8/kernel_maps/token_span_mean_backward_checked_bf16.json</a></td><td>token_span_mean_backward_checked_bf16</td><td>token_span_mean_backward_checked</td><td>bf16-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/token_span_mean_backward_checked_f32.json">version/v8/kernel_maps/token_span_mean_backward_checked_f32.json</a></td><td>token_span_mean_backward_checked_f32</td><td>token_span_mean_backward_checked</td><td>fp32-tagged</td><td>declared</td><td>registered</td></tr>

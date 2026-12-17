@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 796,
+      "total": 807,
       "by_op": {
         "adaptive_residual_rows_f32_checked": 1,
         "adaptive_rmsnorm_rows_bf16_checked": 1,
@@ -384,6 +384,17 @@
         "swiglu": 5,
         "swiglu_bf16_checked": 1,
         "tanh_strided_checked": 1,
+        "tensor_axis": 1,
+        "tensor_binary": 1,
+        "tensor_constant": 1,
+        "tensor_conv": 1,
+        "tensor_expand": 1,
+        "tensor_join": 1,
+        "tensor_mm": 1,
+        "tensor_pick": 1,
+        "tensor_pool": 1,
+        "tensor_select": 1,
+        "tensor_unary": 1,
         "threshold_rows_checked": 1,
         "token_head_layout_checked": 2,
         "token_span_mean_backward_checked": 2,
@@ -170772,6 +170783,1439 @@
       },
       "name": "tanh_strided_f32_checked",
       "_source_file": "tanh_strided_f32_checked.json"
+    },
+    {
+      "id": "tensor_axis_f32_checked",
+      "op": "tensor_axis",
+      "operation_interface": "tensor.axis.fp32.v1",
+      "variant": "checked_contiguous",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "a",
+          "dtype": "fp32",
+          "shape": [
+            "A_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "OUTPUT_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "a_n",
+        "output_n",
+        "outer",
+        "width",
+        "inner",
+        "kind"
+      ],
+      "impl": {
+        "function": "tensor_axis_f32_checked",
+        "c_declaration": "int tensor_axis_f32_checked(const float* a, float* output, size_t a_n, size_t output_n, size_t outer, size_t width, size_t inner, size_t kind);",
+        "sources": [
+          "src/kernels/tensor_ops_checked.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "a",
+            "source": "activation:a",
+            "cast": "const float*",
+            "ports": [
+              "input:a"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "a_n",
+            "source": "dim:a_n"
+          },
+          {
+            "name": "output_n",
+            "source": "dim:output_n"
+          },
+          {
+            "name": "outer",
+            "source": "dim:outer"
+          },
+          {
+            "name": "width",
+            "source": "dim:width"
+          },
+          {
+            "name": "inner",
+            "source": "dim:inner"
+          },
+          {
+            "name": "kind",
+            "source": "dim:kind"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_indra_tiny.py"
+        ]
+      },
+      "name": "tensor_axis_f32_checked",
+      "_source_file": "tensor_axis_f32_checked.json"
+    },
+    {
+      "id": "tensor_binary_f32_checked",
+      "op": "tensor_binary",
+      "operation_interface": "tensor.binary.fp32.v1",
+      "variant": "checked_contiguous",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "a",
+          "dtype": "fp32",
+          "shape": [
+            "A_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "b",
+          "dtype": "fp32",
+          "shape": [
+            "B_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "OUTPUT_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "a_n",
+        "b_n",
+        "output_n",
+        "kind"
+      ],
+      "impl": {
+        "function": "tensor_binary_f32_checked",
+        "c_declaration": "int tensor_binary_f32_checked(const float* a, const float* b, float* output, size_t a_n, size_t b_n, size_t output_n, size_t kind);",
+        "sources": [
+          "src/kernels/tensor_ops_checked.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "a",
+            "source": "activation:a",
+            "cast": "const float*",
+            "ports": [
+              "input:a"
+            ]
+          },
+          {
+            "name": "b",
+            "source": "activation:b",
+            "cast": "const float*",
+            "ports": [
+              "input:b"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "a_n",
+            "source": "dim:a_n"
+          },
+          {
+            "name": "b_n",
+            "source": "dim:b_n"
+          },
+          {
+            "name": "output_n",
+            "source": "dim:output_n"
+          },
+          {
+            "name": "kind",
+            "source": "dim:kind"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_indra_tiny.py"
+        ]
+      },
+      "name": "tensor_binary_f32_checked",
+      "_source_file": "tensor_binary_f32_checked.json"
+    },
+    {
+      "id": "tensor_constant_f32_checked",
+      "op": "tensor_constant",
+      "operation_interface": "tensor.constant.fp32.v1",
+      "variant": "checked_contiguous",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [],
+      "weights": [
+        {
+          "name": "data",
+          "dtype": "fp32",
+          "shape": [
+            "DATA_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "OUTPUT_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "data_n",
+        "output_n"
+      ],
+      "impl": {
+        "function": "tensor_constant_f32_checked",
+        "c_declaration": "int tensor_constant_f32_checked(const float* data, float* output, size_t data_n, size_t output_n);",
+        "sources": [
+          "src/kernels/tensor_ops_checked.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "data",
+            "source": "weight:data",
+            "cast": "const float*",
+            "ports": [
+              "weight:data"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "data_n",
+            "source": "dim:data_n"
+          },
+          {
+            "name": "output_n",
+            "source": "dim:output_n"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_indra_tiny.py"
+        ]
+      },
+      "name": "tensor_constant_f32_checked",
+      "_source_file": "tensor_constant_f32_checked.json"
+    },
+    {
+      "id": "tensor_conv_f32_checked",
+      "op": "tensor_conv",
+      "operation_interface": "tensor.conv.fp32.v1",
+      "variant": "checked_contiguous",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "a",
+          "dtype": "fp32",
+          "shape": [
+            "A_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "b",
+          "dtype": "fp32",
+          "shape": [
+            "B_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "c",
+          "dtype": "fp32",
+          "shape": [
+            "C_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "OUTPUT_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "a_n",
+        "b_n",
+        "c_n",
+        "output_n",
+        "batch",
+        "ic",
+        "ih",
+        "iw",
+        "oc",
+        "kh",
+        "kw",
+        "sy",
+        "sx",
+        "py",
+        "px",
+        "groups"
+      ],
+      "impl": {
+        "function": "tensor_conv_f32_checked",
+        "c_declaration": "int tensor_conv_f32_checked(const float* a, const float* b, const float* c, float* output, size_t a_n, size_t b_n, size_t c_n, size_t output_n, size_t batch, size_t ic, size_t ih, size_t iw, size_t oc, size_t kh, size_t kw, size_t sy, size_t sx, size_t py, size_t px, size_t groups);",
+        "sources": [
+          "src/kernels/tensor_ops_checked.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "a",
+            "source": "activation:a",
+            "cast": "const float*",
+            "ports": [
+              "input:a"
+            ]
+          },
+          {
+            "name": "b",
+            "source": "activation:b",
+            "cast": "const float*",
+            "ports": [
+              "input:b"
+            ]
+          },
+          {
+            "name": "c",
+            "source": "activation:c",
+            "cast": "const float*",
+            "ports": [
+              "input:c"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "a_n",
+            "source": "dim:a_n"
+          },
+          {
+            "name": "b_n",
+            "source": "dim:b_n"
+          },
+          {
+            "name": "c_n",
+            "source": "dim:c_n"
+          },
+          {
+            "name": "output_n",
+            "source": "dim:output_n"
+          },
+          {
+            "name": "batch",
+            "source": "dim:batch"
+          },
+          {
+            "name": "ic",
+            "source": "dim:ic"
+          },
+          {
+            "name": "ih",
+            "source": "dim:ih"
+          },
+          {
+            "name": "iw",
+            "source": "dim:iw"
+          },
+          {
+            "name": "oc",
+            "source": "dim:oc"
+          },
+          {
+            "name": "kh",
+            "source": "dim:kh"
+          },
+          {
+            "name": "kw",
+            "source": "dim:kw"
+          },
+          {
+            "name": "sy",
+            "source": "dim:sy"
+          },
+          {
+            "name": "sx",
+            "source": "dim:sx"
+          },
+          {
+            "name": "py",
+            "source": "dim:py"
+          },
+          {
+            "name": "px",
+            "source": "dim:px"
+          },
+          {
+            "name": "groups",
+            "source": "dim:groups"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_indra_tiny.py"
+        ]
+      },
+      "name": "tensor_conv_f32_checked",
+      "_source_file": "tensor_conv_f32_checked.json"
+    },
+    {
+      "id": "tensor_expand_f32_checked",
+      "op": "tensor_expand",
+      "operation_interface": "tensor.expand.fp32.v1",
+      "variant": "checked_contiguous",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "a",
+          "dtype": "fp32",
+          "shape": [
+            "A_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "OUTPUT_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "a_n",
+        "output_n",
+        "rank",
+        "offset",
+        "n0",
+        "s0",
+        "n1",
+        "s1",
+        "n2",
+        "s2",
+        "n3",
+        "s3",
+        "n4",
+        "s4",
+        "n5",
+        "s5"
+      ],
+      "impl": {
+        "function": "tensor_expand_f32_checked",
+        "c_declaration": "int tensor_expand_f32_checked(const float* a, float* output, size_t a_n, size_t output_n, size_t rank, size_t offset, size_t n0, size_t s0, size_t n1, size_t s1, size_t n2, size_t s2, size_t n3, size_t s3, size_t n4, size_t s4, size_t n5, size_t s5);",
+        "sources": [
+          "src/kernels/tensor_ops_checked.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "a",
+            "source": "activation:a",
+            "cast": "const float*",
+            "ports": [
+              "input:a"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "a_n",
+            "source": "dim:a_n"
+          },
+          {
+            "name": "output_n",
+            "source": "dim:output_n"
+          },
+          {
+            "name": "rank",
+            "source": "dim:rank"
+          },
+          {
+            "name": "offset",
+            "source": "dim:offset"
+          },
+          {
+            "name": "n0",
+            "source": "dim:n0"
+          },
+          {
+            "name": "s0",
+            "source": "dim:s0"
+          },
+          {
+            "name": "n1",
+            "source": "dim:n1"
+          },
+          {
+            "name": "s1",
+            "source": "dim:s1"
+          },
+          {
+            "name": "n2",
+            "source": "dim:n2"
+          },
+          {
+            "name": "s2",
+            "source": "dim:s2"
+          },
+          {
+            "name": "n3",
+            "source": "dim:n3"
+          },
+          {
+            "name": "s3",
+            "source": "dim:s3"
+          },
+          {
+            "name": "n4",
+            "source": "dim:n4"
+          },
+          {
+            "name": "s4",
+            "source": "dim:s4"
+          },
+          {
+            "name": "n5",
+            "source": "dim:n5"
+          },
+          {
+            "name": "s5",
+            "source": "dim:s5"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_indra_tiny.py"
+        ]
+      },
+      "name": "tensor_expand_f32_checked",
+      "_source_file": "tensor_expand_f32_checked.json"
+    },
+    {
+      "id": "tensor_join_f32_checked",
+      "op": "tensor_join",
+      "operation_interface": "tensor.join.fp32.v1",
+      "variant": "checked_contiguous",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "a",
+          "dtype": "fp32",
+          "shape": [
+            "A_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "b",
+          "dtype": "fp32",
+          "shape": [
+            "B_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "OUTPUT_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "a_n",
+        "b_n",
+        "output_n",
+        "outer"
+      ],
+      "impl": {
+        "function": "tensor_join_f32_checked",
+        "c_declaration": "int tensor_join_f32_checked(const float* a, const float* b, float* output, size_t a_n, size_t b_n, size_t output_n, size_t outer);",
+        "sources": [
+          "src/kernels/tensor_ops_checked.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "a",
+            "source": "activation:a",
+            "cast": "const float*",
+            "ports": [
+              "input:a"
+            ]
+          },
+          {
+            "name": "b",
+            "source": "activation:b",
+            "cast": "const float*",
+            "ports": [
+              "input:b"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "a_n",
+            "source": "dim:a_n"
+          },
+          {
+            "name": "b_n",
+            "source": "dim:b_n"
+          },
+          {
+            "name": "output_n",
+            "source": "dim:output_n"
+          },
+          {
+            "name": "outer",
+            "source": "dim:outer"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_indra_tiny.py"
+        ]
+      },
+      "name": "tensor_join_f32_checked",
+      "_source_file": "tensor_join_f32_checked.json"
+    },
+    {
+      "id": "tensor_mm_f32_checked",
+      "op": "tensor_mm",
+      "operation_interface": "tensor.mm.fp32.v1",
+      "variant": "checked_contiguous",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "a",
+          "dtype": "fp32",
+          "shape": [
+            "A_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "b",
+          "dtype": "fp32",
+          "shape": [
+            "B_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "OUTPUT_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "a_n",
+        "b_n",
+        "output_n",
+        "batches",
+        "rows",
+        "width",
+        "cols"
+      ],
+      "impl": {
+        "function": "tensor_mm_f32_checked",
+        "c_declaration": "int tensor_mm_f32_checked(const float* a, const float* b, float* output, size_t a_n, size_t b_n, size_t output_n, size_t batches, size_t rows, size_t width, size_t cols);",
+        "sources": [
+          "src/kernels/tensor_ops_checked.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "a",
+            "source": "activation:a",
+            "cast": "const float*",
+            "ports": [
+              "input:a"
+            ]
+          },
+          {
+            "name": "b",
+            "source": "activation:b",
+            "cast": "const float*",
+            "ports": [
+              "input:b"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "a_n",
+            "source": "dim:a_n"
+          },
+          {
+            "name": "b_n",
+            "source": "dim:b_n"
+          },
+          {
+            "name": "output_n",
+            "source": "dim:output_n"
+          },
+          {
+            "name": "batches",
+            "source": "dim:batches"
+          },
+          {
+            "name": "rows",
+            "source": "dim:rows"
+          },
+          {
+            "name": "width",
+            "source": "dim:width"
+          },
+          {
+            "name": "cols",
+            "source": "dim:cols"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_indra_tiny.py"
+        ]
+      },
+      "name": "tensor_mm_f32_checked",
+      "_source_file": "tensor_mm_f32_checked.json"
+    },
+    {
+      "id": "tensor_pick_f32_checked",
+      "op": "tensor_pick",
+      "operation_interface": "tensor.pick.fp32.v1",
+      "variant": "checked_contiguous",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "a",
+          "dtype": "fp32",
+          "shape": [
+            "A_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "b",
+          "dtype": "fp32",
+          "shape": [
+            "B_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "OUTPUT_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "a_n",
+        "b_n",
+        "output_n",
+        "outer",
+        "width",
+        "inner"
+      ],
+      "impl": {
+        "function": "tensor_pick_f32_checked",
+        "c_declaration": "int tensor_pick_f32_checked(const float* a, const float* b, float* output, size_t a_n, size_t b_n, size_t output_n, size_t outer, size_t width, size_t inner);",
+        "sources": [
+          "src/kernels/tensor_ops_checked.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "a",
+            "source": "activation:a",
+            "cast": "const float*",
+            "ports": [
+              "input:a"
+            ]
+          },
+          {
+            "name": "b",
+            "source": "activation:b",
+            "cast": "const float*",
+            "ports": [
+              "input:b"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "a_n",
+            "source": "dim:a_n"
+          },
+          {
+            "name": "b_n",
+            "source": "dim:b_n"
+          },
+          {
+            "name": "output_n",
+            "source": "dim:output_n"
+          },
+          {
+            "name": "outer",
+            "source": "dim:outer"
+          },
+          {
+            "name": "width",
+            "source": "dim:width"
+          },
+          {
+            "name": "inner",
+            "source": "dim:inner"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_indra_tiny.py"
+        ]
+      },
+      "name": "tensor_pick_f32_checked",
+      "_source_file": "tensor_pick_f32_checked.json"
+    },
+    {
+      "id": "tensor_pool_f32_checked",
+      "op": "tensor_pool",
+      "operation_interface": "tensor.pool.fp32.v1",
+      "variant": "checked_contiguous",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "a",
+          "dtype": "fp32",
+          "shape": [
+            "A_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "OUTPUT_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "a_n",
+        "output_n",
+        "window",
+        "maximum"
+      ],
+      "impl": {
+        "function": "tensor_pool_f32_checked",
+        "c_declaration": "int tensor_pool_f32_checked(const float* a, float* output, size_t a_n, size_t output_n, size_t window, size_t maximum);",
+        "sources": [
+          "src/kernels/tensor_ops_checked.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "a",
+            "source": "activation:a",
+            "cast": "const float*",
+            "ports": [
+              "input:a"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "a_n",
+            "source": "dim:a_n"
+          },
+          {
+            "name": "output_n",
+            "source": "dim:output_n"
+          },
+          {
+            "name": "window",
+            "source": "dim:window"
+          },
+          {
+            "name": "maximum",
+            "source": "dim:maximum"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_indra_tiny.py"
+        ]
+      },
+      "name": "tensor_pool_f32_checked",
+      "_source_file": "tensor_pool_f32_checked.json"
+    },
+    {
+      "id": "tensor_select_f32_checked",
+      "op": "tensor_select",
+      "operation_interface": "tensor.select.fp32.v1",
+      "variant": "checked_contiguous",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "a",
+          "dtype": "fp32",
+          "shape": [
+            "A_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "b",
+          "dtype": "fp32",
+          "shape": [
+            "B_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "c",
+          "dtype": "fp32",
+          "shape": [
+            "C_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "OUTPUT_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "a_n",
+        "b_n",
+        "c_n",
+        "output_n"
+      ],
+      "impl": {
+        "function": "tensor_select_f32_checked",
+        "c_declaration": "int tensor_select_f32_checked(const float* a, const float* b, const float* c, float* output, size_t a_n, size_t b_n, size_t c_n, size_t output_n);",
+        "sources": [
+          "src/kernels/tensor_ops_checked.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "a",
+            "source": "activation:a",
+            "cast": "const float*",
+            "ports": [
+              "input:a"
+            ]
+          },
+          {
+            "name": "b",
+            "source": "activation:b",
+            "cast": "const float*",
+            "ports": [
+              "input:b"
+            ]
+          },
+          {
+            "name": "c",
+            "source": "activation:c",
+            "cast": "const float*",
+            "ports": [
+              "input:c"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "a_n",
+            "source": "dim:a_n"
+          },
+          {
+            "name": "b_n",
+            "source": "dim:b_n"
+          },
+          {
+            "name": "c_n",
+            "source": "dim:c_n"
+          },
+          {
+            "name": "output_n",
+            "source": "dim:output_n"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_indra_tiny.py"
+        ]
+      },
+      "name": "tensor_select_f32_checked",
+      "_source_file": "tensor_select_f32_checked.json"
+    },
+    {
+      "id": "tensor_unary_f32_checked",
+      "op": "tensor_unary",
+      "operation_interface": "tensor.unary.fp32.v1",
+      "variant": "checked_contiguous",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "a",
+          "dtype": "fp32",
+          "shape": [
+            "A_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "OUTPUT_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "a_n",
+        "output_n",
+        "kind"
+      ],
+      "impl": {
+        "function": "tensor_unary_f32_checked",
+        "c_declaration": "int tensor_unary_f32_checked(const float* a, float* output, size_t a_n, size_t output_n, size_t kind);",
+        "sources": [
+          "src/kernels/tensor_ops_checked.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "a",
+            "source": "activation:a",
+            "cast": "const float*",
+            "ports": [
+              "input:a"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "a_n",
+            "source": "dim:a_n"
+          },
+          {
+            "name": "output_n",
+            "source": "dim:output_n"
+          },
+          {
+            "name": "kind",
+            "source": "dim:kind"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_indra_tiny.py"
+        ]
+      },
+      "name": "tensor_unary_f32_checked",
+      "_source_file": "tensor_unary_f32_checked.json"
     },
     {
       "id": "threshold_rows_checked_f32",

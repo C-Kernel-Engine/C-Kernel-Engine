@@ -1,0 +1,111 @@
+{
+  "id": "tensor_axis_f32_checked",
+  "op": "tensor_axis",
+  "operation_interface": "tensor.axis.fp32.v1",
+  "variant": "checked_contiguous",
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "a",
+      "dtype": "fp32",
+      "shape": [
+        "A_N"
+      ],
+      "layout": "flat",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "OUTPUT_N"
+      ],
+      "layout": "flat",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "a_n",
+    "output_n",
+    "outer",
+    "width",
+    "inner",
+    "kind"
+  ],
+  "impl": {
+    "function": "tensor_axis_f32_checked",
+    "c_declaration": "int tensor_axis_f32_checked(const float* a, float* output, size_t a_n, size_t output_n, size_t outer, size_t width, size_t inner, size_t kind);",
+    "sources": [
+      "src/kernels/tensor_ops_checked.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "a",
+        "source": "activation:a",
+        "cast": "const float*",
+        "ports": [
+          "input:a"
+        ]
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "a_n",
+        "source": "dim:a_n"
+      },
+      {
+        "name": "output_n",
+        "source": "dim:output_n"
+      },
+      {
+        "name": "outer",
+        "source": "dim:outer"
+      },
+      {
+        "name": "width",
+        "source": "dim:width"
+      },
+      {
+        "name": "inner",
+        "source": "dim:inner"
+      },
+      {
+        "name": "kind",
+        "source": "dim:kind"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_indra_tiny.py"
+    ]
+  }
+}

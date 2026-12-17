@@ -2871,8 +2871,8 @@ TEST_SUITES = {
         ROOT / "tests" / "test_v8_vision_encoder_accuracy_gate.py",
     ),
     "v8_indra_tiny": TestSuite(
-        "Indra Tiny generated recognition footer and optional publisher parity",
-        "inference", ROOT / "tests" / "test_v8_indra_tiny.py", timeout_sec=180, pytest=True,
+        "Indra Tiny checked tensor providers and optional six-network page parity",
+        "inference", ROOT / "tests" / "test_v8_indra_tiny.py", timeout_sec=600, pytest=True,
     ),
     "v8_image_plane_ops_checked": TestSuite(
         "Checked Image Plane Providers",
