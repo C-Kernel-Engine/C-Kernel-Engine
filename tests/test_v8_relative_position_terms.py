@@ -392,7 +392,12 @@ class RelativePositionTermsTest(unittest.TestCase):
                 build(Path(temp), shape, ht, wt, term_extra=64)
 
     def test_generated_attention_rectangular_planes_and_rejection(self):
-        p, h, w, d = shape = (2, 2, 3, 4)
+        for channels in (4, 16, 19, 64):
+            with self.subTest(channels=channels):
+                self.check_rectangular_attention(channels)
+
+    def check_rectangular_attention(self, d):
+        p, h, w, d = shape = (2, 2, 3, d)
         rng = np.random.default_rng(1324)
         q, k, v = [rng.integers(-8, 9, size=(p,h*w,d)).astype(np.float32)/8 for _ in range(3)]
         ht = rng.integers(-12, 13, size=(2*h-1,d)).astype(np.float32)/8

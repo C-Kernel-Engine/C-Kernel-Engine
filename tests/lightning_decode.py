@@ -14,10 +14,23 @@ from version.v8.scripts.lightning_mtp_v8 import build_mtp, build_target
 from version.v8.scripts.strict_json_v8 import load_unique_json
 
 
+def _read_tensor(handle, name, stored, dtype):
+    # Register bfloat16 with NumPy before asking safetensors to expose it.
+    from ml_dtypes import bfloat16
+
+    raw = handle.get_tensor(name)
+    if raw.dtype != (bfloat16 if stored == "BF16" else np.float32):
+        raise ValueError(f"unexpected Lightning tensor storage for {name}")
+    if dtype == "BF16" and stored == "BF16":
+        return raw.view(np.uint16)
+    if dtype == "F32":
+        return raw.astype(np.float32, copy=False)
+    raise ValueError(f"unsupported Lightning conversion for {name}")
+
+
 @contextmanager
 def checkpoint_loader(root, c, schema):
     """Read BF16 weights in declaration order, with one expert at a time resident."""
-    import torch
     from safetensors import safe_open
 
     root = Path(root).resolve()
@@ -34,14 +47,13 @@ def checkpoint_loader(root, c, schema):
             ):
                 raise ValueError(f"missing or invalid Lightning shard for {name}")
             if shard not in handles:
-                handles[shard] = stack.enter_context(safe_open(root / shard, framework="pt", device="cpu"))
+                handles[shard] = stack.enter_context(safe_open(root / shard, framework="np", device="cpu"))
             f = handles[shard]
             meta = f.get_slice(name)
             stored = "F32" if name.endswith("e_score_correction_bias") else "BF16"
             if meta.get_shape() != list(shape) or meta.get_dtype() != stored:
                 raise ValueError(f"invalid Lightning tensor {name}")
-            raw = f.get_tensor(name)
-            return raw.view(torch.uint16).numpy() if dtype == "BF16" else raw.float().numpy()
+            return _read_tensor(f, name, stored, dtype)
 
         def load(name):
             shape, dtype = schema[name]
@@ -93,6 +105,7 @@ class Decoder:
         folder.mkdir(parents=True, exist_ok=False)
         if verifier and (draft or capacity < 2):
             raise ValueError("pair verification needs a target with two free rows")
+        self._uses_position = any(p["name"] == "position" for p in graph["native_entry"]["params"])
         self._pair = None
         with ExitStack() as stack:
             shared = SharedWeightArena(directory=folder) if verifier or draft else None
@@ -212,7 +225,8 @@ class Decoder:
         if self.draft:
             self.view("hidden")[0] = hidden
         self.view("draft_ids", np.int32)[0] = token
-        code = self.run(self.arena, len(self.arena), self.position)
+        args = (self.position,) if self._uses_position else ()
+        code = self.run(self.arena, len(self.arena), *args)
         if code:
             self.failed = True
             raise RuntimeError(f"generated decode failed at {self.position}: {code}")
@@ -236,7 +250,8 @@ class Decoder:
         for cache, branch in self._kv:
             branch[:, :start] = cache[:, :start]
         view("draft_ids", np.int32)[:] = [anchor, candidate]
-        code = run(arena, len(arena), start)
+        args = (start,) if self._uses_position else ()
+        code = run(arena, len(arena), *args)
         if code:
             raise RuntimeError(f"generated verifier failed at {start}: {code}")
         truth = int(view("verified", np.int32)[0])
@@ -315,7 +330,7 @@ def load_weights(directory, declarations):
             raise ValueError("invalid Lightning shard path")
         by_shard.setdefault(shard, []).append(name)
     for shard, names in by_shard.items():
-        with safe_open(directory / shard, framework="pt", device="cpu") as f:
+        with safe_open(directory / shard, framework="np", device="cpu") as f:
             for name in names:
                 key, j = bindings[name]
                 shape, dtype = declarations[key]
@@ -324,19 +339,13 @@ def load_weights(directory, declarations):
                 storage = "F32" if name.endswith("e_score_correction_bias") else "BF16"
                 if t.get_shape() != expected or t.get_dtype() != storage:
                     raise ValueError(f"invalid Lightning tensor {name}")
-                tensor = f.get_tensor(name)
-                if dtype == "F32":
-                    weights[key] = tensor.float().numpy()
+                tensor = _read_tensor(f, name, storage, dtype)
+                if j is None:
+                    weights[key] = tensor
                 else:
-                    import torch
-
-                    bits = tensor.view(torch.uint16).numpy()
-                    if j is None:
-                        weights[key] = bits
-                    else:
-                        if key not in weights:
-                            weights[key] = np.empty(shape, dtype=np.uint16)
-                        weights[key][j] = bits
+                    if key not in weights:
+                        weights[key] = np.empty(shape, dtype=tensor.dtype)
+                    weights[key][j] = tensor
     return weights
 
 

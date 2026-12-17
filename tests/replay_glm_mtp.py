@@ -63,7 +63,7 @@ def mix_experts(ids, weights, outputs):
     return result
 
 
-def reference(c, read, tokens, previous=None, *, trace=None, activation_source=None):
+def reference(c, read, tokens, previous=None, *, trace=None, activation_source=None, expert_source=None):
     rows = len(tokens)
     w, h = c["hidden_size"], c["num_attention_heads"]
     v, e, k = c["vocab_size"], c["n_routed_experts"], c["num_experts_per_tok"]
@@ -77,6 +77,12 @@ def reference(c, read, tokens, previous=None, *, trace=None, activation_source=N
         return np.concatenate(list(read(stem+name, shape)))
 
     def project(x, name, out, bias=False):
+        if expert_source is not None and name.startswith("mlp.experts."):
+            from tests.mtp_q8_oracle import expert_projection, projection
+            parts = expert_source(stem+name+".weight", [out, x.shape[-1]])
+            if name.endswith("down_proj"):
+                return np.concatenate([projection(x[None], part)[0] for part in parts])
+            return np.concatenate([expert_projection(x, part) for part in parts])
         if (activation_source is not None and not bias and name != "mlp.gate"
                 and not name.startswith("mlp.experts.")):
             # Start from original weights. Repacking rounded Q8 levels can change the scale.
@@ -195,7 +201,7 @@ def reference(c, read, tokens, previous=None, *, trace=None, activation_source=N
     return final, project(final, "lm_head", v)
 
 
-def verify_pair(c, read, folder, prompt, count, depth, *, activation_source=None):
+def verify_pair(c, read, folder, prompt, count, depth, *, activation_source=None, expert_source=None):
     """Verify every emitted ID, target row and conditioned draft row."""
     if activation_source is not None and c["model_type"] not in ("glm4_moe_lite", "glm4_moe"):
         raise ValueError("Q8 activation replay requires GLM projection geometry")
@@ -214,7 +220,7 @@ def verify_pair(c, read, folder, prompt, count, depth, *, activation_source=None
         raise ValueError(f"native pair disagreement: {baseline} {serial} {batch}")
     tokens = prompt + ids[:-1]
     trace = {}
-    target = reference(c, read, tokens, trace=trace, activation_source=activation_source)
+    target = reference(c, read, tokens, trace=trace, activation_source=activation_source, expert_source=expert_source)
     oracle_ids = target[1][len(prompt)-1:].argmax(-1).tolist()
     print(json.dumps(dict(native=serial, oracle=oracle_ids)), flush=True)
     check_entry(folder, "target", tokens, target, trace=trace)
@@ -222,7 +228,7 @@ def verify_pair(c, read, folder, prompt, count, depth, *, activation_source=None
         raise ValueError("target greedy ID mismatch")
     previous = target[0][:-1]
     trace = {}
-    draft = reference(c, read, tokens[1:], previous, trace=trace, activation_source=activation_source)
+    draft = reference(c, read, tokens[1:], previous, trace=trace, activation_source=activation_source, expert_source=expert_source)
     check_entry(folder, "draft", tokens[1:], draft, previous, trace=trace)
     print(json.dumps(dict(target_rows=len(tokens), draft_ids=draft[1].argmax(1).tolist())))
 
@@ -232,14 +238,15 @@ if __name__ == "__main__":
     parser.add_argument("checkpoint", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--packed", action="store_true")
+    parser.add_argument("--q8-experts", action="store_true")
     parser.add_argument("--q8-activations", action="store_true")
     parser.add_argument("--verify-pair", action="store_true", help="validate an existing full pair")
     parser.add_argument("--prompt", type=int, nargs="+", default=[1, 2, 3])
     parser.add_argument("--count", type=int, default=3)
     parser.add_argument("--depth", type=int, default=2)
     args = parser.parse_args()
-    if args.q8_activations and not (args.packed and args.verify_pair):
-        parser.error("--q8-activations requires --packed --verify-pair")
+    if (args.q8_activations or args.q8_experts) and not (args.packed and args.verify_pair):
+        parser.error("quantized activations require --packed --verify-pair")
     c = json.loads((args.checkpoint/"config.json").read_text())
     row, = [s for s in json.loads(SOURCES.read_text()) if s["model_type"] == c["model_type"]]
     status = inspect_local(row, args.checkpoint)
@@ -250,7 +257,8 @@ if __name__ == "__main__":
     if args.verify_pair:
         verify_pair(c, quantized_reference(c, read) if args.packed else read,
                     args.output, args.prompt, args.count, args.depth,
-                    activation_source=read if args.q8_activations else None)
+                    activation_source=read if args.q8_activations else None,
+                    expert_source=read if args.q8_experts else None)
         raise SystemExit(0)
     args.output.mkdir(parents=True)
     build = glm_decoder
