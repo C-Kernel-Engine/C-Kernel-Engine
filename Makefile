@@ -7256,6 +7256,7 @@ test-kernel-maps:
 		tests/test_v8_unlimited_ocr_dense_prefill.py \
 		tests/test_v8_unlimited_ocr_routed_prefill.py \
 		tests/test_v8_unlimited_ocr_prefill_logits.py \
+		tests/test_v8_unlimited_svg.py \
 		tests/test_v8_granite_docling_decoder.py \
 		tests/test_v8_granite_docling_text_logits.py \
 		tests/test_v8_granite_docling_receipt.py \

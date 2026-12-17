@@ -33,7 +33,7 @@ int ck_relative_position_terms_bf16_checked(
     uint16_t *terms, size_t query_elements, size_t height_elements, size_t width_elements,
     size_t term_elements, size_t planes, size_t height, size_t width, size_t channels)
 {
-    if (!planes || planes > 384 || !height || height > 64 || !width || width > 64 ||
+    if (!planes || planes > 1200 || !height || height > 128 || !width || width > 128 ||
         !channels || channels > 128)
         return -2;
     const size_t pixels = height * width, rows = planes * pixels, stride = height + width;

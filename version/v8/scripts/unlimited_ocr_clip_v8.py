@@ -5,7 +5,7 @@ from version.v8.scripts.sam_attention_circuit_v8 import _op, _projection
 
 def unlimited_ocr_clip_circuit(grid=16, width=1024, heads=16, inner=4096, layers=24):
     if (any(type(v) is not int or v < 1 for v in (grid, width, heads, inner, layers))
-            or grid > 16 or width > 1024 or heads > 32 or width % heads
+            or grid > 32 or width > 1024 or heads > 32 or width % heads
             or inner > 4096 or layers > 24):
         raise ValueError("unsupported base CLIP geometry")
 

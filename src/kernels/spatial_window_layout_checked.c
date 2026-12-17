@@ -8,7 +8,7 @@ static int spatial_window_layout(
     size_t unpack, size_t item_bytes)
 {
     if (!height || height > 512 || !width || width > 512 ||
-        !window_h || window_h > 64 || !window_w || window_w > 64 ||
+        !window_h || window_h > 128 || !window_w || window_w > 128 ||
         !heads || heads > 32 || !channels || channels > 1024 || heads * channels > 4096 ||
         unpack > 1)
         return -2;

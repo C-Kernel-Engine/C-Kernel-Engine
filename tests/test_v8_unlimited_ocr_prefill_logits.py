@@ -163,6 +163,24 @@ def test_generated_stack_consumes_each_layer_and_reads_last_row(tmp_path):
     assert fn(arena,len(arena)) == 0
     assert not np.array_equal(view("logits",np.float32),expected)
 
+    # Keep the fresh token at the end of a long allocation and deliberately
+    # poison the invisible, finite gap. Only live rows may affect attention.
+    capacity = 1060 + 8192
+    padded_dir = tmp_path / "padded"
+    padded_dir.mkdir()
+    graph = unlimited_ocr_cached_logits_circuit(capacity, *geometry)
+    fn, arena, view, _ = build(padded_dir, graph, weights, 1, width, heads, dense_inner)
+    padded = pad_cache(cache, capacity - (rows - 1))
+    for planes in padded:
+        for plane in planes:
+            plane[rows-1:] = bits([32.0])[0]
+    cached_inputs(view, padded, hidden[-1:], cos[-1:], sin[-1:])
+    view("ranges", np.int32)[:] = [[0, rows-1, capacity, capacity+1]]
+    assert fn(arena, len(arena)) == 0
+    np.testing.assert_array_equal(view("logits", np.float32), expected)
+    for new, item in zip(sum(read_cache(view, layers), []), full_cache[0]+full_cache[1]):
+        np.testing.assert_array_equal(new, item[-1:])
+
     prompt,window = rows-1,2
     ring_dir = tmp_path/"ring"
     ring_dir.mkdir()
@@ -218,13 +236,13 @@ def test_pinned_receipt_full_prefill_logits(tmp_path):
     if not directory:
         pytest.skip("optional full decoder and receipt prefix not configured")
     import torch
-    from tokenizers import Tokenizer
+    from version.v8.scripts.unlimited_ocr_reader_v8 import load_tokenizer
 
     root = Path(directory)
     tensor,layer = load_decoder(root)
     tokenizer_file = checked(root/"unlimited-ocr-tokenizer-8249d20.json",
                              "a02f8fd5228c90256bb4f6554c34a579d48f909e5beb232dc4afad870b55a8b4")
-    tokenizer = Tokenizer.from_file(str(tokenizer_file))
+    tokenizer = load_tokenizer(tokenizer_file)
     prompt = "\nFree OCR. "
     text_ids = tokenizer.encode(prompt,add_special_tokens=False).ids
     embedding = tensor("model.embed_tokens.weight")
@@ -406,6 +424,10 @@ def test_reader_reuses_loaded_stages_across_documents(tmp_path):
     output = subprocess.check_output(command, text=True, cwd=fixtures.parents[1])
     first, other, again = [json.loads(line) for line in output.splitlines()]
     expected = json.loads((fixtures/"v8/unlimited_ocr_receipt_cke_tokens.json").read_text())
+    assert first["cache_write_sha256"] == again["cache_write_sha256"]
+    assert first["cache_write_sha256"] != other["cache_write_sha256"]
+    for report in (first, other, again):
+        assert report["cache_writes_checked"] == 24 * (report["token_count"] - 1)
     assert first["edge_hashes"] == again["edge_hashes"]
     assert first["edge_hashes"]["bridge_to_prefill"] != other["edge_hashes"]["bridge_to_prefill"]
     assert len(first["edge_hashes"]) == 1 + 2 * 12 * 2
@@ -418,3 +440,34 @@ def test_reader_reuses_loaded_stages_across_documents(tmp_path):
     for field in ("payee", "number", "amount", "date"):
         assert cases["cheque"]["expected"][field] in other["text"]
     assert "NORTH MARKET" not in other["text"]
+
+
+def test_ocr_long_page_wraps_history(tmp_path):
+    checkpoint = os.getenv("CK_UNLIMITED_OCR_READER_CHECKPOINT")
+    if not checkpoint:
+        pytest.skip("set CK_UNLIMITED_OCR_READER_CHECKPOINT for long document replay")
+    import subprocess
+    import sys
+    import cairosvg
+
+    lines = "".join(f'<text x="24" y="{40+i*40}">Record {1000+i}   Batch {200+i}   '
+                    f'Total {3000+7*i}</text>' for i in range(22))
+    page = ('<svg xmlns="http://www.w3.org/2000/svg" width="680" height="920">'
+            '<rect width="100%" height="100%" fill="white"/>'
+            f'<g font-family="DejaVu Sans Mono" font-size="26">{lines}</g></svg>')
+    image = tmp_path / "records.png"
+    cairosvg.svg2png(bytestring=page.encode(), write_to=str(image))
+    command = [sys.executable, "-m", "version.v8.scripts.unlimited_ocr_reader_v8",
+               "--checkpoint", str(Path(checkpoint).resolve()), "--work-dir", str(tmp_path),
+               "--audit-edges", "--document-parsing", "--max-tokens", "1024", str(image)]
+    report = json.loads(subprocess.check_output(command, text=True, cwd=Path(__file__).resolve().parents[1]))
+    check_long_page(report)
+
+
+def check_long_page(report):
+    assert report["stop"] == "eos"
+    assert 512 < report["token_count"] <= 1024
+    rows = [line.split("]", 1)[-1].strip() for line in report["text"].splitlines() if line.strip()]
+    assert rows == [f"Record {1000+i} Batch {200+i} Total {3000+7*i}" for i in range(22)]
+    assert report["cache_writes_checked"] == 24 * (report["token_count"] - 1)
+    assert len(report["cache_write_sha256"]) == 64
