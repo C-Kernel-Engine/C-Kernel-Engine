@@ -47,9 +47,14 @@ def check(bundle, fixture):
         ids = session.encode_ids(rendered)
         if ids != fixture["ids"]:
             raise ValueError(f"tokenizer mismatch: {ids}")
-        tokens = []
+        tokens, pieces = [], []
+
+        def collect(token, piece):
+            tokens.append(token)
+            pieces.append(piece)
+
         result = session.generate(system, prompt, temperature=0, top_p=1, max_tokens=limit,
-                                  on_token=lambda token, piece: tokens.append(token))
+                                  on_token=collect)
         if (tokens != fixture["output"] or stop_reason_name(result["stop_reason"]) != reason
                 or result["prompt_tokens"] != len(ids)):
             raise ValueError(f"session mismatch: {result}, {tokens}")
@@ -65,7 +70,8 @@ def check(bundle, fixture):
                 body = json.load(response)
             thread.join()
             choice = body["choices"][0]
-            if (choice["message"]["content"].strip() != fixture["answer"]
+            if (choice["message"]["content"] != "".join(pieces)
+                    or choice["message"]["content"].strip() != fixture["answer"]
                     or choice["finish_reason"] != finish or body["usage"]["prompt_tokens"] != len(ids)
                     or body["usage"]["completion_tokens"] != len(tokens)):
                 raise ValueError(f"HTTP mismatch: {body}")
