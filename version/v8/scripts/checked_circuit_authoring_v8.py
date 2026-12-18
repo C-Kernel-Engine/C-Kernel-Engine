@@ -8,6 +8,31 @@ They contain no model-family dispatch and execute no neural computation.
 import copy
 
 
+# Kernel maps share their operation ABI and BF16 storage, but not their sums.
+_BF16_PROJECTIONS = {
+    "linear_rows_bf16_checked": ("linear_rows_bf16_tree64_checked", ("K",)),
+    "routed_swiglu_fp32_route_sum_bf16_checked": (
+        "routed_swiglu_tree64_fp32_route_sum_bf16_checked", ("H", "I")),
+}
+BF16_PROJECTION_REDUCTIONS = ("fp64", "tree64")
+
+
+def select_bf16_projection_reduction(ops, reduction):
+    """Bind checked dense and routed projections before lowering a fresh circuit."""
+    if reduction not in BF16_PROJECTION_REDUCTIONS:
+        raise ValueError(f"unsupported BF16 projection reduction: {reduction!r}")
+    if reduction == "fp64":
+        return
+    for op in ops:
+        spec = _BF16_PROJECTIONS.get(op["kernel"])
+        if spec is None:
+            continue
+        kernel, dims = spec
+        if any(op["params"][dim] % 64 for dim in dims):
+            raise ValueError(f"{op['id']}: tree64 requires multiples of 64 for projection inputs")
+        op["kernel"] = kernel
+
+
 def select_ordered_bf16_avx2_panel(op):
     """Select the AVX2 biased projection; the normal compiler validates the ABI and spans."""
     if op.get("kernel") != "linear_rows_bias_bf16_checked":

@@ -60,6 +60,96 @@ int ck_kv_cache_seed_checked_f32(
     return 0;
 }
 
+#include <stdatomic.h>
+#if defined(__ELF__) && __has_include("checked_parallel.h")
+#include "checked_parallel.h"
+#define CK_DECODE_POOL
+#pragma weak ck_get_num_threads
+#pragma weak ck_threadpool_global
+#pragma weak ck_threadpool_in_dispatch
+#pragma weak ck_threadpool_n_threads
+#pragma weak ck_threadpool_parallel_for_n
+#endif
+
+struct decode_work {
+    const float *q, *k_new, *v_new, *k_cache, *v_cache;
+    float *scores, *staged_output;
+    size_t group_size, cache_capacity, head_dim, position;
+    atomic_int failed;
+};
+
+static int decode_heads(size_t begin, size_t end, const struct decode_work *work)
+{
+    const float *q = work->q, *k_new = work->k_new, *v_new = work->v_new;
+    const float *k_cache = work->k_cache, *v_cache = work->v_cache;
+    float *scores = work->scores, *staged_output = work->staged_output;
+    size_t group_size = work->group_size, position = work->position;
+    size_t cache_capacity = work->cache_capacity, head_dim = work->head_dim;
+    size_t cache_head = cache_capacity * head_dim;
+    const double scale = 1.0 / sqrt((double)head_dim);
+
+    for (size_t head = begin; head < end; ++head) {
+        size_t kv_head = head / group_size;
+        /* Each group validates its own cache once, before publication. */
+        if (head % group_size == 0) {
+            size_t base = kv_head * cache_head;
+            for (size_t i = 0; i < position * head_dim; ++i)
+                if (!isfinite(k_cache[base+i]) || !isfinite(v_cache[base+i])) return -2;
+        }
+        float maximum = -INFINITY;
+        for (size_t token = 0; token <= position; ++token) {
+            const float *key = token == position ?
+                k_new + kv_head * head_dim :
+                k_cache + kv_head * cache_head + token * head_dim;
+            double dot = 0.0;
+            for (size_t d = 0; d < head_dim; ++d)
+                dot += (double)q[head * head_dim + d] * (double)key[d];
+            float score = (float)(dot * scale);
+            if (!isfinite(score)) return -2;
+            scores[head * cache_capacity + token] = score;
+            if (score > maximum) maximum = score;
+        }
+        double denominator = 0.0;
+        for (size_t token = 0; token <= position; ++token)
+            denominator += exp((double)scores[head * cache_capacity + token] -
+                               (double)maximum);
+        if (!(denominator > 0.0) || !isfinite(denominator)) return -2;
+        /* Share a single probability across independent value lanes.
+         * The FP64 token reduction order stays unchanged for every lane. */
+        enum { lanes = 256 };
+        for (size_t first = 0; first < head_dim; ) {
+            size_t count = head_dim - first < lanes ? head_dim - first : lanes;
+            double sums[lanes] = {0};
+            for (size_t token = 0; token <= position; ++token) {
+                const float *value = token == position ?
+                    v_new + kv_head * head_dim :
+                    v_cache + kv_head * cache_head + token * head_dim;
+                double probability = exp(
+                    (double)scores[head * cache_capacity + token] -
+                    (double)maximum) / denominator;
+                for (size_t d = 0; d < count; ++d)
+                    sums[d] += probability * (double)value[first+d];
+            }
+            for (size_t d = 0; d < count; ++d) {
+                float result = (float)sums[d];
+                if (!isfinite(result)) return -2;
+                staged_output[head * head_dim + first+d] = result;
+            }
+            first += count;
+        }
+    }
+    return 0;
+}
+
+#ifdef CK_DECODE_POOL
+static void decode_range(size_t begin, size_t end, void *data)
+{
+    struct decode_work *work = data;
+    if (decode_heads(begin, end, work))
+        atomic_store_explicit(&work->failed, 1, memory_order_relaxed);
+}
+#endif
+
 int ck_attention_decode_append_checked_f32(
     const float *q, size_t q_elements,
     const float *k_new, size_t k_new_elements,
@@ -105,52 +195,21 @@ int ck_attention_decode_append_checked_f32(
         if (!isfinite(q[i])) return -2;
     for (size_t i = 0; i < new_need; ++i)
         if (!isfinite(k_new[i]) || !isfinite(v_new[i])) return -2;
-    for (size_t head = 0; head < kv_heads; ++head)
-        for (size_t token = 0; token < position; ++token)
-            for (size_t d = 0; d < head_dim; ++d) {
-                size_t index = head * cache_head + token * head_dim + d;
-                if (!isfinite(k_cache[index]) || !isfinite(v_cache[index]))
-                    return -2;
-            }
+    struct decode_work work = {
+        .q=q, .k_new=k_new, .v_new=v_new, .k_cache=k_cache, .v_cache=v_cache,
+        .scores=scores, .staged_output=staged_output, .group_size=heads / kv_heads,
+        .cache_capacity=cache_capacity, .head_dim=head_dim, .position=position,
+    };
+#ifdef CK_DECODE_POOL
+    if (position >= 32 && heads > 1 && ck_get_num_threads && ck_threadpool_global &&
+        ck_threadpool_in_dispatch && ck_threadpool_n_threads && ck_threadpool_parallel_for_n) {
+        atomic_init(&work.failed, 0);
+        ck_checked_parallel_for(heads, 1, decode_range, &work);
+        if (atomic_load_explicit(&work.failed, memory_order_relaxed)) return -2;
+    } else
+#endif
+    if (decode_heads(0, heads, &work)) return -2;
 
-    const double scale = 1.0 / sqrt((double)head_dim);
-    const size_t group_size = heads / kv_heads;
-    for (size_t head = 0; head < heads; ++head) {
-        size_t kv_head = head / group_size;
-        float maximum = -INFINITY;
-        for (size_t token = 0; token <= position; ++token) {
-            const float *key = token == position ?
-                k_new + kv_head * head_dim :
-                k_cache + kv_head * cache_head + token * head_dim;
-            double dot = 0.0;
-            for (size_t d = 0; d < head_dim; ++d)
-                dot += (double)q[head * head_dim + d] * (double)key[d];
-            float score = (float)(dot * scale);
-            if (!isfinite(score)) return -2;
-            scores[head * cache_capacity + token] = score;
-            if (score > maximum) maximum = score;
-        }
-        double denominator = 0.0;
-        for (size_t token = 0; token <= position; ++token)
-            denominator += exp((double)scores[head * cache_capacity + token] -
-                               (double)maximum);
-        if (!(denominator > 0.0) || !isfinite(denominator)) return -2;
-        for (size_t d = 0; d < head_dim; ++d) {
-            double numerator = 0.0;
-            for (size_t token = 0; token <= position; ++token) {
-                const float *value = token == position ?
-                    v_new + kv_head * head_dim :
-                    v_cache + kv_head * cache_head + token * head_dim;
-                double probability = exp(
-                    (double)scores[head * cache_capacity + token] -
-                    (double)maximum) / denominator;
-                numerator += probability * (double)value[d];
-            }
-            float result = (float)numerator;
-            if (!isfinite(result)) return -2;
-            staged_output[head * head_dim + d] = result;
-        }
-    }
     for (size_t head = 0; head < kv_heads; ++head) {
         memcpy(k_cache + head * cache_head + position * head_dim,
                k_new + head * head_dim, head_dim * sizeof(float));

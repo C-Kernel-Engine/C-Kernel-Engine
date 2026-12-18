@@ -716,7 +716,8 @@ void gelu_pytorch_erf_sleef_bf16_storage(float *data, size_t n)
     const __m512 alpha = _mm512_set1_ps(0.70710678118654752440f);
     const __m512 half = _mm512_set1_ps(0.5f);
     const __m512 one = _mm512_set1_ps(1.0f);
-    const __m512 neg_zero = _mm512_set1_ps(-0.0f);
+    /* Keep sign-bit operations within AVX-512F, without requiring DQ. */
+    const __m512i sign_bit = _mm512_castps_si512(_mm512_set1_ps(-0.0f));
     const __m512 p = _mm512_set1_ps(0.3275911f);
     const __m512 p1 = _mm512_set1_ps(0.254829592f);
     const __m512 p2 = _mm512_set1_ps(-0.284496736f);
@@ -727,7 +728,7 @@ void gelu_pytorch_erf_sleef_bf16_storage(float *data, size_t n)
     for (; i + 16 <= n; i += 16) {
         __m512 x = _mm512_loadu_ps(data + i);
         __m512 erf_arg = _mm512_mul_ps(x, alpha);
-        __m512 sign = _mm512_and_ps(neg_zero, erf_arg);
+        __m512i sign = _mm512_and_si512(sign_bit, _mm512_castps_si512(erf_arg));
         __m512 abs_arg = _mm512_abs_ps(erf_arg);
         __m512 t = _mm512_div_ps(one, _mm512_fmadd_ps(p, abs_arg, one));
         __m512 r = _mm512_fmadd_ps(p5, t, p4);
@@ -735,9 +736,11 @@ void gelu_pytorch_erf_sleef_bf16_storage(float *data, size_t n)
         r = _mm512_fmadd_ps(r, t, p2);
         r = _mm512_fmadd_ps(r, t, p1);
         __m512 arg_sq = _mm512_mul_ps(erf_arg, erf_arg);
-        __m512 exp_neg_sq = ck_pytorch_sleef_expf16(_mm512_xor_ps(neg_zero, arg_sq));
-        __m512 neg_exp_t = _mm512_mul_ps(_mm512_xor_ps(neg_zero, exp_neg_sq), t);
-        __m512 erf_x = _mm512_xor_ps(sign, _mm512_fmadd_ps(neg_exp_t, r, one));
+        __m512 neg_sq = _mm512_castsi512_ps(_mm512_xor_si512(sign_bit, _mm512_castps_si512(arg_sq)));
+        __m512 exp_neg_sq = ck_pytorch_sleef_expf16(neg_sq);
+        __m512 neg_exp = _mm512_castsi512_ps(_mm512_xor_si512(sign_bit, _mm512_castps_si512(exp_neg_sq)));
+        __m512 magnitude = _mm512_fmadd_ps(_mm512_mul_ps(neg_exp, t), r, one);
+        __m512 erf_x = _mm512_castsi512_ps(_mm512_xor_si512(sign, _mm512_castps_si512(magnitude)));
         __m512 y = _mm512_mul_ps(_mm512_mul_ps(x, half), _mm512_add_ps(one, erf_x));
         float lanes[16];
         _mm512_storeu_ps(lanes, y);

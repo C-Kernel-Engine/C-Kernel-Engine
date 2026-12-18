@@ -292,6 +292,10 @@ OP_DATAFLOW = {
         "inputs": {"values": "external:values", "history": "external:history"},
         "outputs": {"output": {"slot": "adjusted_logits", "dtype": "fp32"}},
     },
+    "calibrated_prefix_softmax_rows_checked": {
+        "inputs": {"logits": "external:logits", "counts": "external:counts", "temperatures": "external:temperatures"},
+        "outputs": {"output": {"slot": "calibrated_probabilities", "dtype": "fp32"}},
+    },
     "prefix_softmax_rows_checked": {
         "inputs": {"logits": "external:logits", "counts": "external:counts"},
         "outputs": {"output": {"slot": "prefix_probabilities", "dtype": "fp32"}},

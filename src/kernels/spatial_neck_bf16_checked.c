@@ -19,7 +19,7 @@ int ck_spatial_im2rows_bf16_checked(const uint16_t *input, uint16_t *rows,
     size_t input_elements, size_t row_elements, size_t height, size_t width,
     size_t channels, size_t kernel, size_t stride, size_t pad)
 {
-    if (!height || height > 64 || !width || width > 64 || !channels || channels > 1024 ||
+    if (!height || height > 128 || !width || width > 128 || !channels || channels > 1024 ||
         !kernel || kernel > 3 || !stride || stride > 2 || pad > 1 ||
         height + 2*pad < kernel || width + 2*pad < kernel)
         return -2;
@@ -55,7 +55,7 @@ int ck_layernorm_rows_step_bf16_checked(const uint16_t *input, const uint16_t *g
     const uint16_t *beta, uint16_t *output, uint16_t *stage,
     size_t rows, size_t channels, size_t elements, float epsilon)
 {
-    if (!rows || rows > 4356 || !channels || channels > 1024 ||
+    if (!rows || rows > 128 * 128 || !channels || channels > 1024 ||
         elements != rows*channels || !isfinite(epsilon) || epsilon <= 0.0f)
         return -2;
     const uint16_t *read[] = {input,gamma,beta};

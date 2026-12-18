@@ -8,7 +8,7 @@ uses a bidirectional Ministral 3 backbone. It returns probabilities without
 decoding any text tokens.</p>
 <h2>Offline invoice replay</h2>
 <p>Start from the repository root in a CKE Python environment with Python 3.11+
-and an AVX2 Linux host, a C compiler and an LP64 BLAS library exporting
+and an AVX2 Linux host with a C compiler. Only the FP64 comparison and mixed-weight replay require an LP64 BLAS library exporting
 <code>dgemm_</code>. Use a trusted library path. Allow 17 GB for the model and at
 least another 19 GB for temporary arena storage. A 64 GB host is recommended.
 This example uses the MKL runtime on the test host. Adjust its path locally.</p>
@@ -38,8 +38,7 @@ No checkpoint Python modules are executed during CKE inference. Each question
 gets its own copy of the state. Positions restart and half-open attention
 ranges isolate reads in one graph. All 34 layers execute through the checked
 C compiler, including grouped-query attention, YaRN rotary embeddings,
-SwiGLU and the final masked-row readout. The CKE projection provider uses
-BF16 storage and double precision BLAS accumulation. Python applies softmax
+SwiGLU and the final masked-row readout. The default BF16 replay uses FP32 tree reductions for projections and attention. Python applies softmax
 and formats choice, boolean (<code>noul</code>) and ordered score results.</p>
 <p>The current limit is 512 total input tokens including repeated state. Longer
 requests, supplied media and reserved control tokens fail closed. Shared-state
@@ -62,17 +61,12 @@ a workload.</p>
 <p>The invoice went to billing (0.999245). The probability of a duplicate
 charge was 0.998935. The most likely urgency was level 1, requiring
 follow-up, with an expected score of 0.999139 out of 2.</p>
-<p><strong>Exact BF16 score verification fails.</strong> The reference in <code>scores.json</code>
-comes from the pinned NVIDIA model's <code>decide</code> with Transformers 5.25.1,
-CPU BF16, eager attention, optional kernels disabled and separate reads.
-All four choice and boolean scores matched exactly. For urgency the
-reference returned [7.0625, 13.5, 6.28125] and CKE returned
-[7.09375, 13.5625, 6.28125]. The exact asset assertion remains active.</p>
-<p>Replaying urgency alone gave the same CKE scores. All 606,208 values
-matched after the first normalization. The first query projection differed
-in 21 values, with maximum absolute difference 0.015625. Later block
-outputs diverged further. This establishes an early rounding difference
-and leaves the downstream error attribution open.</p>
+<p><strong>The updated BF16 runner reproduced all seven invoice scores on P3.</strong>
+The pinned NVIDIA reference in <code>scores.json</code> uses Transformers 5.25.1,
+CPU BF16, eager attention and separate reads. The original FP64 replay matched
+five scores. Its urgency values [7.09375, 13.5625, 6.28125] changed to
+[7.0625, 13.5, 6.28125] with the paired projection and attention reduction.
+The exact assertion remains active. This verifies one invoice on one CPU.</p>
 <h2>Native token scoring</h2>
 <p>Use a trusted package built on the target machine. The native host needs
 libmicrohttpd, json-c and OpenSSL development files. The offline packager
@@ -90,8 +84,10 @@ build/ck-host-v8 --decision build/invoice-package &lt;build/invoice-package/read
 build/ck-host-v8 --decision build/invoice-package --server --port 19288
 </code></pre>
 <h3>Score new text without Python</h3>
-<p>When the example state is a string, packaging compiles a C text adapter
-for its questions and labels. On Linux with kernel SHA-256 (AF_ALG) and
+<p>For a string state, the packager embeds the tokenizer and fixed questions
+in <code>ck-text</code> and writes the same data to <code>text.bin</code> for the host.
+Rebuild older string packages that shipped <code>text.so</code>. Token-array packages
+still work without a text plan. On Linux with kernel SHA-256 (AF_ALG) and
 /proc available, run the following inside the trusted package directory.
 The standalone binary needs only the system C runtime and the generated
 model uses system math functions. It verifies the model library and arena
@@ -106,8 +102,10 @@ The first two rows each have two valid candidates and the last has three.
 Shorter states leave isolated, unused rows. Longer states exceeding the
 compiled row count require a larger package. The absolute limit is 512
 rows. To change the questions or labels, rebuild the package.</p>
-<p>From another shell, use the existing HTTP host with the same compiled
-adapter. The host retains its HTTP, JSON and crypto dependencies.</p>
+<p>From another shell, send a state to the running HTTP host. At startup
+the host checks the SHA-256 digest of <code>text.bin</code> and validates the model
+identity, vocabulary size, row count and question layout. Both programs use
+the same C tokenizer and generated model loader.</p>
 <pre><code class="language-sh">curl -fsS -H 'Content-Type: application/json' -d '{"state":"The customer reports two charges for the same invoice."}' http://127.0.0.1:19288/v1/decisions</code></pre>
 <p>Alternatively, from the repository root, send the original token arrays.</p>
 <pre><code class="language-sh">curl -fsS -H 'Content-Type: application/json' --data-binary @build/invoice-package/reads.json \
@@ -154,9 +152,16 @@ example. No held-out quality, LoRA or full-backbone training claim follows.
 Both the text runner and the package builder accept <code>--readout</code>, validating
 row shape and label IDs before rounding the trained rows back to BF16.</p>
 <h2>Reduction diagnostic</h2>
-<p>Use <code>--tree64</code> on the text runner to test the checked 64-lane FP32
-projection. This matched the first 909,312 query, key and value elements
-on the isolated urgency read. It matched three of seven invoice logits
-exactly, compared with five of seven for the default FP64 accumulation.
-The default remains unchanged. The strict score regression remains open.</p>
+<p>The BF16 runner and package builder default to 64-lane FP32 projections
+and grouped-query attention with the same dot-product order. Each packed
+read starts its own softmax and value reduction at logical index zero.
+The previous projection-only experiment matched the first 909,312 query,
+key and value elements on the isolated urgency read, but the attention
+output still differed in 74 places. The updated kernel matched all 606,208
+attention output values for that read.</p>
+<p>Use <code>--fp64</code> to retain the original projection and attention
+providers. The text runner uses LP64 BLAS in this mode and the native
+package uses the ordered C implementation. The expanded ModelOpt replay
+keeps its previous FP64 default. Use <code>--tree64</code> to explicitly
+select the alternative on the text runner.</p>
 </div>

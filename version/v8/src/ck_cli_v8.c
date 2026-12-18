@@ -49,7 +49,7 @@
 #include "ck_token_decoder_v8.h"
 #include "ck_sampler_v8.h"
 #include "ck_session_v8.h"
-#ifdef CK_NATIVE_HTTP
+#if defined(CK_NATIVE_HTTP) || defined(CK_NATIVE_DECISION)
 #include "ck_http_v8.h"
 #endif
 #include "ck_session_batch_ticket_v8.h"
@@ -5414,6 +5414,7 @@ static void print_help(const char *prog) {
     fprintf(stderr, "  --prefix-f32 PATH       Float32 prefix embeddings file for ck_model_forward_mixed\n");
     fprintf(stderr, "  --bridge-report PATH    Replay multimodal bridge_report.json through native C CLI\n");
     fprintf(stderr, "  --audio PATH            Run a WAV encoder and this decoder through the generated ABI\n");
+    fprintf(stderr, "  --reader DIR [--image FILE.ppm | --server [--port PORT]]  Trusted package, default PPM REPL\n");
     fprintf(stderr, "  --image-tensor-f32 PATH Run a normalized planar FP32 image tensor through the generated ABI\n");
     fprintf(stderr, "  --encoder-lib PATH      Generated audio/vision encoder shared object\n");
     fprintf(stderr, "  --encoder-weights PATH  Encoder weights.bump\n");
@@ -7275,6 +7276,70 @@ const char *ck_session_v8_last_error(const CKSessionV8 *session) {
 
 #ifndef CK_CLI_V8_NO_MAIN
 
+/* Packages are trusted native code. Both entry points use one resident provider. */
+static int reader_package(const char *dir, const char *file, int port) {
+    char path[4096];
+    if (!*dir || snprintf(path,sizeof(path),"%s/reader.so",dir)>=(int)sizeof(path)) return 1;
+    void *lib=open_generated_library(path);
+    if (!lib) return 1;
+    void *(*open_reader)(const char *, void *(*)(const char *),
+                         bool (*)(void *,const char *,void **,bool))=NULL;
+    void (*close_reader)(void *)=NULL;
+    int (*read_image)(void *, const uint8_t *, size_t, char **)=NULL;
+    if (!resolve_symbol(lib,"ck_reader_open",(void **)&open_reader,true) ||
+        !resolve_symbol(lib,"ck_reader_close",(void **)&close_reader,true) ||
+        !resolve_symbol(lib,"ck_reader_image",(void **)&read_image,true)) {
+        dlclose(lib);
+        return 1;
+    }
+    void *reader=open_reader(dir,open_generated_library,resolve_symbol);
+    int rc=1;
+    if (!reader) { fprintf(stderr,"Cannot load image reader package\n"); goto done; }
+    if (port) {
+#ifdef CK_NATIVE_HTTP
+        rc=ck_http_reader_v8(reader,read_image,port);
+#else
+        fprintf(stderr,"Build ck-host-v8 for HTTP\n");
+#endif
+    } else {
+        const size_t max=8u*1024*1024;
+        uint8_t *buf=malloc(max+1);
+        if (!buf) goto done;
+        rc=0;
+        do {
+            if (!file) {
+                fprintf(stderr,"ppm> ");
+                if (!fgets(path,sizeof(path),stdin)) break;
+                if (!strchr(path,'\n') && !feof(stdin)) {
+                    int ch;
+                    while ((ch=getchar())!='\n' && ch!=EOF) {}
+                    fprintf(stderr,"Path too long\n");
+                    continue;
+                }
+                path[strcspn(path,"\r\n")]=0;
+                if (!strcmp(path,"/quit") || !strcmp(path,"/exit")) break;
+                if (!*path) continue;
+            }
+            FILE *f=fopen(file?file:path,"rb");
+            char *json=NULL;
+            int status=400;
+            if (f) {
+                size_t n=fread(buf,1,max+1,f);
+                if (!ferror(f) && n && n<=max) status=read_image(reader,buf,n,&json);
+                fclose(f);
+            }
+            if (status==200 && json) { puts(json); fflush(stdout); }
+            else { fprintf(stderr,"Image request failed (%d)\n",status); if (file) rc=1; }
+            free(json);
+        } while (!file);
+        free(buf);
+    }
+done:
+    if (reader) close_reader(reader);
+    dlclose(lib);
+    return rc;
+}
+
 static int print_ir_report(const char *dir) {
     char path[4096], buf[16384];
     if (snprintf(path, sizeof(path), "%s/ir_report.html", dir) >= (int)sizeof(path)) return 1;
@@ -7392,11 +7457,13 @@ int main(int argc, char **argv) {
     }
 #endif
     const bool speech = argc >= 2 && !strcmp(argv[1], "--tts");
-    const bool audio_server = argc >= 4 && !strcmp(argv[3], "--server") &&
-        (speech || !strcmp(argv[1], "--asr"));
+    if (argc == 2 && !strcmp(argv[1], "--reader")) return 1;
+    const bool reader = argc >= 3 && !strcmp(argv[1], "--reader");
+    const bool media_server = argc >= 4 && !strcmp(argv[3], "--server") &&
+        (reader || speech || !strcmp(argv[1], "--asr"));
     int port = 0;
-    if (audio_server || (argc >= 2 && !strcmp(argv[1], "--server"))) {
-        int start = audio_server ? 4 : 3;
+    if (media_server || (argc >= 2 && !strcmp(argv[1], "--server"))) {
+        int start = media_server ? 4 : 3;
         port = 8080;
         if (argc == start + 2 && !strcmp(argv[start], "--port")) {
             char *end;
@@ -7404,7 +7471,11 @@ int main(int argc, char **argv) {
             if (*end || value < 1 || value > 65535) return 1;
             port = (int)value;
         } else if (argc != start) return 1;
-        if (audio_server) argc = 3;
+        if (media_server) argc = 3;
+    }
+    if (reader) {
+        if (argc != 3 && (argc != 5 || strcmp(argv[3], "--image"))) return 1;
+        return reader_package(argv[2], argc == 5 ? argv[4] : NULL, port);
     }
 #ifdef CK_NATIVE_SPEECH
     if (speech && argc >= 3) {

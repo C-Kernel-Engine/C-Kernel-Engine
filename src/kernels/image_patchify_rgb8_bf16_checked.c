@@ -4,7 +4,7 @@ int ck_image_patchify_rgb8_bf16_checked(const uint8_t *rgb, uint16_t *patches,
                                         size_t rgb_elements, size_t patch_elements,
                                         size_t height, size_t width, size_t patch)
 {
-    if (!height || height > 1024 || !width || width > 1024 ||
+    if (!height || height > 2048 || !width || width > 2048 ||
         !patch || patch > 32 || height % patch || width % patch)
         return -2;
     const size_t elements = height * width * 3;

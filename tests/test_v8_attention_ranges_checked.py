@@ -17,11 +17,14 @@ def runtime(tmp_path_factory):
 
 
 def build_runtime(folder, queries, memory, *, heads=4, kv_heads=2, head_dim=3,
-                  scale=0.5, bf16=False, relative_rows=None, math_attention=False, score_rows=1, pv_fp32=False, lanes_and_pairs=False):
+                  scale=0.5, bf16=False, relative_rows=None, math_attention=False, score_rows=1, pv_fp32=False, lanes_and_pairs=False, tree64=False):
     q_width, kv_width = heads * head_dim, kv_heads * head_dim
     q_elements, kv_elements = queries * q_width, memory * kv_width
     scratch = q_elements + score_rows * memory
     provider = "attention_ranges_checked_bf16" if bf16 else "attention_ranges_checked_f32"
+    if tree64:
+        assert bf16 and not (math_attention or pv_fp32 or lanes_and_pairs)
+        provider = "attention_ranges_checked_bf16_tree64"
     if math_attention:
         assert bf16
         provider = "attention_ranges_checked_bf16_math"
@@ -465,3 +468,35 @@ def test_bf16_logical_pair_order_with_left_padding(tmp_path):
         arrays["ranges"][:] = [start, start+4, start+4, start+4]
         assert invoke(arena, len(arena)) == 0
         assert not arrays["output"].any()
+
+
+def test_tree64_packed_decision_reads(tmp_path):
+    """Compare each packed read independently, including a nonzero start and scalar tails."""
+    torch = pytest.importorskip("torch")
+    lengths, dim = (133, 139, 148), 128
+    rows = sum(lengths)
+    arena, arrays, invoke = put_request(
+        build_runtime(tmp_path, rows, rows, head_dim=dim, scale=dim**-0.5,
+                      bf16=True, tree64=True), bf16=True)
+    rng = torch.Generator().manual_seed(6115)
+    for name in ("query", "key", "value"):
+        arrays[name][:] = torch.randn(arrays[name].shape, generator=rng).bfloat16().view(torch.uint16).numpy()
+    start = 0
+    expected = []
+    for length in lengths:
+        end = start + length
+        arrays["ranges"][start:end] = (start, end, end, end)
+        q, k, v = [torch.from_numpy(arrays[name][start:end].copy()).view(torch.bfloat16)
+                   .reshape(length, -1, dim).transpose(0, 1) for name in ("query", "key", "value")]
+        k, v = (x.repeat_interleave(2, dim=0) for x in (k, v))
+        scores = (q @ k.transpose(-1, -2)) * (dim**-0.5)
+        context = scores.float().softmax(-1).bfloat16() @ v
+        expected.append(context.transpose(0, 1).reshape(length, -1))
+        start = end
+    assert invoke(arena, len(arena)) == 0
+    np.testing.assert_array_equal(arrays["output"], torch.cat(expected).view(torch.uint16).numpy())
+    first = arrays["output"][:lengths[0]].copy()
+    arrays["value"][lengths[0]:] = 0
+    assert invoke(arena, len(arena)) == 0
+    np.testing.assert_array_equal(arrays["output"][:lengths[0]], first)
+    assert not arrays["output"][lengths[0]:].any()
