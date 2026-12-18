@@ -3764,15 +3764,16 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno"> 1323</span>            <span class="keyword">const</span> <span class="keywordtype">size_t</span> twiddle =</div>
 <div class="line"><span class="lineno"> 1324</span>                (size_t)frequency * <a class="code hl_define" href="ckernel__audio_8h.html#a8104385637cb3f91a6e39939e0db5761">CK_AUDIO_WHISPER_N_FFT</a> + p;</div>
 <div class="line"><span class="lineno"> 1325</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> c = cos_table[twiddle];</div>
-<div class="line"><span class="lineno"> 1326</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> s = sin_table[twiddle];</div>
-<div class="line"><span class="lineno"> 1327</span>            real = fmaf(a, c, fmaf(-b, s, real));</div>
-<div class="line"><span class="lineno"> 1328</span>            imag = fmaf(a, s, fmaf(b, c, imag));</div>
+<div class="line"><span class="lineno"> 1326</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a> = sin_table[twiddle];</div>
+<div class="line"><span class="lineno"> 1327</span>            real = fmaf(a, c, fmaf(-b, <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>, real));</div>
+<div class="line"><span class="lineno"> 1328</span>            imag = fmaf(a, <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>, fmaf(b, c, imag));</div>
 <div class="line"><span class="lineno"> 1329</span>        }</div>
 <div class="line"><span class="lineno"> 1330</span>        power[frequency] = fmaf(real, real, imag * imag);</div>
 <div class="line"><span class="lineno"> 1331</span>    }</div>
 <div class="line"><span class="lineno"> 1332</span>}</div>
+<div class="ttc" id="arank__bpe_8c_html_ab51cd24d34f6509eafb5e059f4c7d10e"><div class="ttname"><a href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a></div><div class="ttdeci">char * s</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00013">rank_bpe.c:13</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="ckernel__audio_8h_source.html#l00013">CK_AUDIO_WHISPER_HOP_LENGTH</a>, <a class="el" href="ckernel__audio_8h_source.html#l00012">CK_AUDIO_WHISPER_N_FFT</a>, <a class="el" href="ckernel__audio_8h_source.html#l00014">CK_AUDIO_WHISPER_POWER_BINS</a>, and <a class="el" href="audio__kernels_8c_source.html#l00080">reflect_index()</a>.</p>
+<p class="reference">References <a class="el" href="ckernel__audio_8h_source.html#l00013">CK_AUDIO_WHISPER_HOP_LENGTH</a>, <a class="el" href="ckernel__audio_8h_source.html#l00012">CK_AUDIO_WHISPER_N_FFT</a>, <a class="el" href="ckernel__audio_8h_source.html#l00014">CK_AUDIO_WHISPER_POWER_BINS</a>, <a class="el" href="audio__kernels_8c_source.html#l00080">reflect_index()</a>, and <a class="el" href="rank__bpe_8c_source.html#l00013">s</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="audio__kernels_8c_source.html#l01246">audio_stft_power_fft400_f32()</a>, and <a class="el" href="audio__kernels_8c_source.html#l01334">audio_whisper_log_mel_window_wav_pcm16_f32()</a>.</p>
 
@@ -5344,12 +5345,13 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno"> 2236</span>        (<span class="keyword">const</span> ck_audio_glu_split_f32_args_t *)opaque;</div>
 <div class="line"><span class="lineno"> 2237</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> index = begin; index &lt; <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>; ++index) {</div>
 <div class="line"><span class="lineno"> 2238</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> gate = args-&gt;gate[index];</div>
-<div class="line"><span class="lineno"> 2239</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> sigmoid = 1.0f / (1.0f + expf(-gate));</div>
-<div class="line"><span class="lineno"> 2240</span>        args-&gt;output[index] = args-&gt;value[index] * sigmoid;</div>
+<div class="line"><span class="lineno"> 2239</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> <a class="code hl_function" href="wide__decoder__kernels_8c.html#a1d6c3b760cc362b62007ec74dfcf223e">sigmoid</a> = 1.0f / (1.0f + expf(-gate));</div>
+<div class="line"><span class="lineno"> 2240</span>        args-&gt;output[index] = args-&gt;value[index] * <a class="code hl_function" href="wide__decoder__kernels_8c.html#a1d6c3b760cc362b62007ec74dfcf223e">sigmoid</a>;</div>
 <div class="line"><span class="lineno"> 2241</span>    }</div>
 <div class="line"><span class="lineno"> 2242</span>}</div>
+<div class="ttc" id="awide__decoder__kernels_8c_html_a1d6c3b760cc362b62007ec74dfcf223e"><div class="ttname"><a href="wide__decoder__kernels_8c.html#a1d6c3b760cc362b62007ec74dfcf223e">sigmoid</a></div><div class="ttdeci">static float sigmoid(float x)</div><div class="ttdef"><b>Definition</b> <a href="wide__decoder__kernels_8c_source.html#l00037">wide_decoder_kernels.c:37</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="utf8_8c_source.html#l00215">end</a>.</p>
+<p class="reference">References <a class="el" href="utf8_8c_source.html#l00215">end</a>, and <a class="el" href="wide__decoder__kernels_8c_source.html#l00037">sigmoid()</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="audio__kernels_8c_source.html#l02244">audio_glu_split_channel_major_f32()</a>.</p>
 

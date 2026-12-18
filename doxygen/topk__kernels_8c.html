@@ -141,7 +141,7 @@ $(function(){initNavTree('topk__kernels_8c.html','',''); });
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
-<tr class="memitem:a937e3e93bca34034eec6882c2fa536af" id="r_a937e3e93bca34034eec6882c2fa536af"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a937e3e93bca34034eec6882c2fa536af">argmax_f32</a> (const float *scores, int n)</td></tr>
+<tr class="memitem:a937e3e93bca34034eec6882c2fa536af" id="r_a937e3e93bca34034eec6882c2fa536af"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a937e3e93bca34034eec6882c2fa536af">argmax_f32</a> (const float *scores, int <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>)</td></tr>
 <tr class="memdesc:a937e3e93bca34034eec6882c2fa536af"><td class="mdescLeft">&#160;</td><td class="mdescRight">Find index of maximum value.  <br /></td></tr>
 <tr class="memitem:a8f02c6bc26ffec1216c99bc1287ca92a" id="r_a8f02c6bc26ffec1216c99bc1287ca92a"><td class="memItemLeft" align="right" valign="top">static double&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8f02c6bc26ffec1216c99bc1287ca92a">ck_moe_llama_softmax_row</a> (float *probabilities, const float *logits, int n_experts, float max_value)</td></tr>
 <tr class="memitem:a9dc5d560c77f2007215b056557df5b1c" id="r_a9dc5d560c77f2007215b056557df5b1c"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9dc5d560c77f2007215b056557df5b1c">ck_topk_insert_desc</a> (int idx, float val, int *indices, float *values, int k)</td></tr>
@@ -163,11 +163,11 @@ Functions</h2></td></tr>
 <tr class="memitem:a559424098821dde264a3eadf38ee2fce" id="r_a559424098821dde264a3eadf38ee2fce"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a559424098821dde264a3eadf38ee2fce">swap_route</a> (int *a, int *b)</td></tr>
 <tr class="memitem:a3ced6292072f7fb17630a298120e04d2" id="r_a3ced6292072f7fb17630a298120e04d2"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3ced6292072f7fb17630a298120e04d2">topk_batched_f32</a> (const float *scores, int num_tokens, int n_experts, int k, int *indices, float *weights)</td></tr>
 <tr class="memdesc:a3ced6292072f7fb17630a298120e04d2"><td class="mdescLeft">&#160;</td><td class="mdescRight">Batched top-K selection for multiple tokens.  <br /></td></tr>
-<tr class="memitem:adcd797bc726d0f95fd659787fad1db52" id="r_adcd797bc726d0f95fd659787fad1db52"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#adcd797bc726d0f95fd659787fad1db52">topk_f32</a> (const float *scores, int n, int k, int *indices, float *values)</td></tr>
+<tr class="memitem:adcd797bc726d0f95fd659787fad1db52" id="r_adcd797bc726d0f95fd659787fad1db52"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#adcd797bc726d0f95fd659787fad1db52">topk_f32</a> (const float *scores, int <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, int k, int *indices, float *values)</td></tr>
 <tr class="memdesc:adcd797bc726d0f95fd659787fad1db52"><td class="mdescLeft">&#160;</td><td class="mdescRight">Find top-K indices and values from a score vector.  <br /></td></tr>
 <tr class="memitem:a4882861ab445aaffa944b4b8ce3c633d" id="r_a4882861ab445aaffa944b4b8ce3c633d"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a4882861ab445aaffa944b4b8ce3c633d">topk_softmax_backward_f32</a> (const int *indices, const float *weights, const float *d_weights, float *d_scores, int num_tokens, int n_experts_or_keys, int k)</td></tr>
 <tr class="memdesc:a4882861ab445aaffa944b4b8ce3c633d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Backward for hard top-k followed by softmax over selected values.  <br /></td></tr>
-<tr class="memitem:ae80a999dd7d7242eda4ef1e50e1aa09c" id="r_ae80a999dd7d7242eda4ef1e50e1aa09c"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae80a999dd7d7242eda4ef1e50e1aa09c">topk_softmax_f32</a> (const float *scores, int n, int k, int *indices, float *weights)</td></tr>
+<tr class="memitem:ae80a999dd7d7242eda4ef1e50e1aa09c" id="r_ae80a999dd7d7242eda4ef1e50e1aa09c"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae80a999dd7d7242eda4ef1e50e1aa09c">topk_softmax_f32</a> (const float *scores, int <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, int k, int *indices, float *weights)</td></tr>
 <tr class="memdesc:ae80a999dd7d7242eda4ef1e50e1aa09c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Find top-K indices with softmax-normalized weights.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
@@ -220,7 +220,7 @@ CK-ENGINE KERNEL RULES:</h1>
 
 <p class="definition">Definition at line <a class="el" href="topk__kernels_8c_source.html#l00502">502</a> of file <a class="el" href="topk__kernels_8c_source.html">topk_kernels.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">  503</span>{</div>
-<div class="line"><span class="lineno">  504</span>    <span class="keywordflow">if</span> (!scores || n &lt;= 0) {</div>
+<div class="line"><span class="lineno">  504</span>    <span class="keywordflow">if</span> (!scores || <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt;= 0) {</div>
 <div class="line"><span class="lineno">  505</span>        <span class="keywordflow">return</span> -1;</div>
 <div class="line"><span class="lineno">  506</span>    }</div>
 <div class="line"><span class="lineno">  507</span> </div>
@@ -229,13 +229,13 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  510</span> </div>
 <div class="line"><span class="lineno">  511</span><span class="preprocessor">#ifdef __AVX512F__</span></div>
 <div class="line"><span class="lineno">  512</span>    <span class="comment">/* AVX-512 vectorized argmax for large arrays */</span></div>
-<div class="line"><span class="lineno">  513</span>    <span class="keywordflow">if</span> (n &gt;= 16) {</div>
+<div class="line"><span class="lineno">  513</span>    <span class="keywordflow">if</span> (<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &gt;= 16) {</div>
 <div class="line"><span class="lineno">  514</span>        __m512 vmax = _mm512_set1_ps(-FLT_MAX);</div>
 <div class="line"><span class="lineno">  515</span>        __m512i vidx = _mm512_setzero_si512();</div>
 <div class="line"><span class="lineno">  516</span>        __m512i vcur_max_idx = _mm512_setzero_si512();</div>
 <div class="line"><span class="lineno">  517</span> </div>
 <div class="line"><span class="lineno">  518</span>        <span class="keywordtype">int</span> i = 0;</div>
-<div class="line"><span class="lineno">  519</span>        <span class="keywordflow">for</span> (; i + 16 &lt;= n; i += 16) {</div>
+<div class="line"><span class="lineno">  519</span>        <span class="keywordflow">for</span> (; i + 16 &lt;= <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; i += 16) {</div>
 <div class="line"><span class="lineno">  520</span>            __m512 v = _mm512_loadu_ps(&amp;scores[i]);</div>
 <div class="line"><span class="lineno">  521</span>            __m512i cur_idx = _mm512_add_epi32(</div>
 <div class="line"><span class="lineno">  522</span>                _mm512_set1_epi32(i),</div>
@@ -263,7 +263,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  544</span>        }</div>
 <div class="line"><span class="lineno">  545</span> </div>
 <div class="line"><span class="lineno">  546</span>        <span class="comment">/* Handle remainder */</span></div>
-<div class="line"><span class="lineno">  547</span>        <span class="keywordflow">for</span> (; i &lt; n; i++) {</div>
+<div class="line"><span class="lineno">  547</span>        <span class="keywordflow">for</span> (; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; i++) {</div>
 <div class="line"><span class="lineno">  548</span>            <span class="keywordflow">if</span> (scores[i] &gt; max_val) {</div>
 <div class="line"><span class="lineno">  549</span>                max_val = scores[i];</div>
 <div class="line"><span class="lineno">  550</span>                max_idx = i;</div>
@@ -275,7 +275,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  556</span><span class="preprocessor">#endif</span></div>
 <div class="line"><span class="lineno">  557</span> </div>
 <div class="line"><span class="lineno">  558</span>    <span class="comment">/* Scalar fallback */</span></div>
-<div class="line"><span class="lineno">  559</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 1; i &lt; n; i++) {</div>
+<div class="line"><span class="lineno">  559</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 1; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; i++) {</div>
 <div class="line"><span class="lineno">  560</span>        <span class="keywordflow">if</span> (scores[i] &gt; max_val) {</div>
 <div class="line"><span class="lineno">  561</span>            max_val = scores[i];</div>
 <div class="line"><span class="lineno">  562</span>            max_idx = i;</div>
@@ -284,8 +284,11 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  565</span> </div>
 <div class="line"><span class="lineno">  566</span>    <span class="keywordflow">return</span> max_idx;</div>
 <div class="line"><span class="lineno">  567</span>}</div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="topk__kernels_8c_source.html#l00587">speculative_verify_greedy_f32()</a>.</p>
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
+
+<p class="reference">Referenced by <a class="el" href="checked__text__session_8c_source.html#l00091">generate()</a>, <a class="el" href="topk__kernels_8c_source.html#l00587">speculative_verify_greedy_f32()</a>, and <a class="el" href="checked__text__session_8c_source.html#l00146">worker()</a>.</p>
 
 </div>
 </div>
@@ -1245,7 +1248,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <p class="definition">Definition at line <a class="el" href="topk__kernels_8c_source.html#l00896">896</a> of file <a class="el" href="topk__kernels_8c_source.html">topk_kernels.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">  897</span>{</div>
 <div class="line"><span class="lineno">  898</span>    <span class="keywordtype">int</span> first = 0, <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a> = <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>, budget = 0;</div>
-<div class="line"><span class="lineno">  899</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> n = <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; n &gt; 1; n /= 2)</div>
+<div class="line"><span class="lineno">  899</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &gt; 1; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> /= 2)</div>
 <div class="line"><span class="lineno">  900</span>        budget += 2;</div>
 <div class="line"><span class="lineno">  901</span>    <span class="keywordflow">while</span> (<a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a> - first &gt; 3 &amp;&amp; budget-- &gt; 0) {</div>
 <div class="line"><span class="lineno">  902</span>        <span class="keyword">const</span> <span class="keywordtype">int</span> a = first + 1, b = first + (<a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a> - first) / 2, c = <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a> - 1;</div>
@@ -1282,7 +1285,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="ttc" id="atrue__bpe_8h_html_afb60251d57a9ee3324fbc011e4be71e9"><div class="ttname"><a href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a></div><div class="ttdeci">const char const char * right</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00146">true_bpe.h:146</a></div></div>
 <div class="ttc" id="autf8_8c_html_a204a3f4fa39b9c007f9784d3e4af4667"><div class="ttname"><a href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a></div><div class="ttdeci">uint32_t end</div><div class="ttdef"><b>Definition</b> <a href="utf8_8c_source.html#l00215">utf8.c:215</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00216">count</a>, <a class="el" href="utf8_8c_source.html#l00215">end</a>, <a class="el" href="true__bpe_8h_source.html#l00145">left</a>, <a class="el" href="true__bpe_8h_source.html#l00146">right</a>, <a class="el" href="topk__kernels_8c_source.html#l00880">sort_routes()</a>, and <a class="el" href="topk__kernels_8c_source.html#l00873">swap_route()</a>.</p>
+<p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00216">count</a>, <a class="el" href="utf8_8c_source.html#l00215">end</a>, <a class="el" href="true__bpe_8h_source.html#l00145">left</a>, <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>, <a class="el" href="true__bpe_8h_source.html#l00146">right</a>, <a class="el" href="topk__kernels_8c_source.html#l00880">sort_routes()</a>, and <a class="el" href="topk__kernels_8c_source.html#l00873">swap_route()</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="topk__kernels_8c_source.html#l00930">moe_softmax_topk_router_partition_f32_workspace()</a>.</p>
 
@@ -1577,6 +1580,8 @@ CK-ENGINE KERNEL RULES:</h1>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="topk__kernels_8c_source.html#l00502">argmax_f32()</a>, and <a class="el" href="true__bpe_8h_source.html#l00204">vocab_size</a>.</p>
 
+<p class="reference">Referenced by <a class="el" href="checked__text__session_8c_source.html#l00091">generate()</a>.</p>
+
 </div>
 </div>
 <a id="a559424098821dde264a3eadf38ee2fce" name="a559424098821dde264a3eadf38ee2fce"></a>
@@ -1741,13 +1746,13 @@ CK-ENGINE KERNEL RULES:</h1>
 
 <p class="definition">Definition at line <a class="el" href="topk__kernels_8c_source.html#l00053">53</a> of file <a class="el" href="topk__kernels_8c_source.html">topk_kernels.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">   58</span>{</div>
-<div class="line"><span class="lineno">   59</span>    <span class="keywordflow">if</span> (!scores || !indices || n &lt;= 0 || k &lt;= 0) {</div>
+<div class="line"><span class="lineno">   59</span>    <span class="keywordflow">if</span> (!scores || !indices || <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt;= 0 || k &lt;= 0) {</div>
 <div class="line"><span class="lineno">   60</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno">   61</span>    }</div>
 <div class="line"><span class="lineno">   62</span> </div>
 <div class="line"><span class="lineno">   63</span>    <span class="comment">/* Clamp k to n */</span></div>
-<div class="line"><span class="lineno">   64</span>    <span class="keywordflow">if</span> (k &gt; n) {</div>
-<div class="line"><span class="lineno">   65</span>        k = n;</div>
+<div class="line"><span class="lineno">   64</span>    <span class="keywordflow">if</span> (k &gt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>) {</div>
+<div class="line"><span class="lineno">   65</span>        k = <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>;</div>
 <div class="line"><span class="lineno">   66</span>    }</div>
 <div class="line"><span class="lineno">   67</span> </div>
 <div class="line"><span class="lineno">   68</span>    <span class="comment">/* Initialize with first k elements */</span></div>
@@ -1766,7 +1771,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">   81</span>    }</div>
 <div class="line"><span class="lineno">   82</span> </div>
 <div class="line"><span class="lineno">   83</span>    <span class="comment">/* Scan remaining elements */</span></div>
-<div class="line"><span class="lineno">   84</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = k; i &lt; n; i++) {</div>
+<div class="line"><span class="lineno">   84</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = k; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; i++) {</div>
 <div class="line"><span class="lineno">   85</span>        <span class="keywordflow">if</span> (scores[i] &gt; local_values[min_idx]) {</div>
 <div class="line"><span class="lineno">   86</span>            <span class="comment">/* Replace the minimum */</span></div>
 <div class="line"><span class="lineno">   87</span>            indices[min_idx] = i;</div>
@@ -1804,6 +1809,8 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  119</span>    }</div>
 <div class="line"><span class="lineno">  120</span>}</div>
 </div><!-- fragment -->
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
+
 <p class="reference">Referenced by <a class="el" href="topk__kernels_8c_source.html#l00318">moe_softmax_topk_router_llama_f32_workspace()</a>, <a class="el" href="topk__kernels_8c_source.html#l00467">topk_batched_f32()</a>, and <a class="el" href="topk__kernels_8c_source.html#l00138">topk_softmax_f32()</a>.</p>
 
 </div>
@@ -1946,17 +1953,17 @@ CK-ENGINE KERNEL RULES:</h1>
 
 <p class="definition">Definition at line <a class="el" href="topk__kernels_8c_source.html#l00138">138</a> of file <a class="el" href="topk__kernels_8c_source.html">topk_kernels.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">  143</span>{</div>
-<div class="line"><span class="lineno">  144</span>    <span class="keywordflow">if</span> (!scores || !indices || !weights || n &lt;= 0 || k &lt;= 0) {</div>
+<div class="line"><span class="lineno">  144</span>    <span class="keywordflow">if</span> (!scores || !indices || !weights || <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt;= 0 || k &lt;= 0) {</div>
 <div class="line"><span class="lineno">  145</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno">  146</span>    }</div>
 <div class="line"><span class="lineno">  147</span> </div>
-<div class="line"><span class="lineno">  148</span>    <span class="keywordflow">if</span> (k &gt; n) {</div>
-<div class="line"><span class="lineno">  149</span>        k = n;</div>
+<div class="line"><span class="lineno">  148</span>    <span class="keywordflow">if</span> (k &gt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>) {</div>
+<div class="line"><span class="lineno">  149</span>        k = <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>;</div>
 <div class="line"><span class="lineno">  150</span>    }</div>
 <div class="line"><span class="lineno">  151</span> </div>
 <div class="line"><span class="lineno">  152</span>    <span class="comment">/* First get top-K indices and values */</span></div>
 <div class="line"><span class="lineno">  153</span>    <span class="keywordtype">float</span> values[k];</div>
-<div class="line"><span class="lineno">  154</span>    <a class="code hl_function" href="#adcd797bc726d0f95fd659787fad1db52">topk_f32</a>(scores, n, k, indices, values);</div>
+<div class="line"><span class="lineno">  154</span>    <a class="code hl_function" href="#adcd797bc726d0f95fd659787fad1db52">topk_f32</a>(scores, <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, k, indices, values);</div>
 <div class="line"><span class="lineno">  155</span> </div>
 <div class="line"><span class="lineno">  156</span>    <span class="comment">/* Compute softmax over the selected values */</span></div>
 <div class="line"><span class="lineno">  157</span>    <span class="comment">/* Find max for numerical stability */</span></div>
@@ -1981,7 +1988,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  176</span>    }</div>
 <div class="line"><span class="lineno">  177</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="topk__kernels_8c_source.html#l00053">topk_f32()</a>.</p>
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>, and <a class="el" href="topk__kernels_8c_source.html#l00053">topk_f32()</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="topk__kernels_8c_source.html#l00467">topk_batched_f32()</a>.</p>
 

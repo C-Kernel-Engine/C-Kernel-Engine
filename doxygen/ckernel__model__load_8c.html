@@ -402,22 +402,23 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="ckernel__model__load_8c_source.html#l00008">8</a> of file <a class="el" href="ckernel__model__load_8c_source.html">ckernel_model_load.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">    9</span>{</div>
-<div class="line"><span class="lineno">   10</span>    <span class="keywordtype">size_t</span> n = fread(dst, <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>), <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>, f);</div>
-<div class="line"><span class="lineno">   11</span>    <span class="keywordflow">if</span> (n != <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>) {</div>
+<div class="line"><span class="lineno">   10</span>    <span class="keywordtype">size_t</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = fread(dst, <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>), <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>, f);</div>
+<div class="line"><span class="lineno">   11</span>    <span class="keywordflow">if</span> (<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> != <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>) {</div>
 <div class="line"><span class="lineno">   12</span>        <span class="keywordflow">if</span> (ferror(f)) {</div>
 <div class="line"><span class="lineno">   13</span>            fprintf(stderr, <span class="stringliteral">&quot;ck_model_load_weights_flat: fread error: %s\n&quot;</span>,</div>
 <div class="line"><span class="lineno">   14</span>                    strerror(errno));</div>
 <div class="line"><span class="lineno">   15</span>        } <span class="keywordflow">else</span> {</div>
 <div class="line"><span class="lineno">   16</span>            fprintf(stderr, <span class="stringliteral">&quot;ck_model_load_weights_flat: unexpected EOF (wanted %zu floats, got %zu)\n&quot;</span>,</div>
-<div class="line"><span class="lineno">   17</span>                    <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>, n);</div>
+<div class="line"><span class="lineno">   17</span>                    <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>, <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>);</div>
 <div class="line"><span class="lineno">   18</span>        }</div>
 <div class="line"><span class="lineno">   19</span>        <span class="keywordflow">return</span> -1;</div>
 <div class="line"><span class="lineno">   20</span>    }</div>
 <div class="line"><span class="lineno">   21</span>    <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno">   22</span>}</div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
 <div class="ttc" id="atrue__bpe_8h_html_a285d5f1034d0ed4a1f78c79ebaecee31"><div class="ttname"><a href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00216">true_bpe.h:216</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00216">count</a>.</p>
+<p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00216">count</a>, and <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="ckernel__model__load_8c_source.html#l00024">ck_model_load_weights_flat()</a>.</p>
 

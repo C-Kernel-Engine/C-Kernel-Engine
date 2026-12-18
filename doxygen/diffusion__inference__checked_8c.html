@@ -150,7 +150,7 @@ Functions</h2></td></tr>
 <tr class="memitem:a9e65d0f9ab506d919eb77460bbd875da" id="r_a9e65d0f9ab506d919eb77460bbd875da"><td class="memItemLeft" align="right" valign="top">static float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9e65d0f9ab506d919eb77460bbd875da">guidance_f32_value</a> (float cond, float uncond, float scale)</td></tr>
 <tr class="memitem:ab47fb9789e73f3d212018206dbfe0618" id="r_ab47fb9789e73f3d212018206dbfe0618"><td class="memItemLeft" align="right" valign="top">static float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab47fb9789e73f3d212018206dbfe0618">guidance_value</a> (float conditional, float unconditional, float scale)</td></tr>
 <tr class="memitem:a29c9f9f0a27f93876f56960140124945" id="r_a29c9f9f0a27f93876f56960140124945"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a29c9f9f0a27f93876f56960140124945">overlap</a> (tensor_span a, tensor_span b)</td></tr>
-<tr class="memitem:afc0af512e19904347226767b17bddb8a" id="r_afc0af512e19904347226767b17bddb8a"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#afc0af512e19904347226767b17bddb8a">valid_span</a> (tensor_span s)</td></tr>
+<tr class="memitem:afc0af512e19904347226767b17bddb8a" id="r_afc0af512e19904347226767b17bddb8a"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#afc0af512e19904347226767b17bddb8a">valid_span</a> (tensor_span <a class="el" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>)</td></tr>
 </table>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
 <a id="a124e42efc84598873cba548cf409c972" name="a124e42efc84598873cba548cf409c972"></a>
@@ -1004,10 +1004,13 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="diffusion__inference__checked_8c_source.html#l00014">14</a> of file <a class="el" href="diffusion__inference__checked_8c_source.html">diffusion_inference_checked.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">   15</span>{</div>
-<div class="line"><span class="lineno">   16</span>    <span class="keywordflow">return</span> s.ptr &amp;&amp; (uintptr_t)s.ptr % s.width == 0 &amp;&amp;</div>
-<div class="line"><span class="lineno">   17</span>           s.elements &lt;= (UINTPTR_MAX - (uintptr_t)s.ptr) / s.width;</div>
+<div class="line"><span class="lineno">   16</span>    <span class="keywordflow">return</span> <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>.ptr &amp;&amp; (uintptr_t)<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>.ptr % <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>.width == 0 &amp;&amp;</div>
+<div class="line"><span class="lineno">   17</span>           <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>.elements &lt;= (UINTPTR_MAX - (uintptr_t)<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>.ptr) / <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>.width;</div>
 <div class="line"><span class="lineno">   18</span>}</div>
+<div class="ttc" id="arank__bpe_8c_html_ab51cd24d34f6509eafb5e059f4c7d10e"><div class="ttname"><a href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a></div><div class="ttdeci">char * s</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00013">rank_bpe.c:13</a></div></div>
 </div><!-- fragment -->
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00013">s</a>.</p>
+
 <p class="reference">Referenced by <a class="el" href="diffusion__inference__checked_8c_source.html#l00026">checked_spans()</a>.</p>
 
 </div>

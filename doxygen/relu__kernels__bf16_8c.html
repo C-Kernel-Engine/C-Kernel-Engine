@@ -138,9 +138,9 @@ $(function(){initNavTree('relu__kernels__bf16_8c.html','',''); });
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
-<tr class="memitem:af64829ad63a9c81784d64d4f447ee39a" id="r_af64829ad63a9c81784d64d4f447ee39a"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af64829ad63a9c81784d64d4f447ee39a">relu_backward_bf16</a> (const uint16_t *input, const uint16_t *d_output, uint16_t *d_input, size_t n)</td></tr>
-<tr class="memitem:a842c2002210a04d9dc4d9bdabed4fcc2" id="r_a842c2002210a04d9dc4d9bdabed4fcc2"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a842c2002210a04d9dc4d9bdabed4fcc2">relu_forward_bf16</a> (const uint16_t *input, uint16_t *output, size_t n)</td></tr>
-<tr class="memitem:a55d24741c224580192c6104c2eb4525a" id="r_a55d24741c224580192c6104c2eb4525a"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a55d24741c224580192c6104c2eb4525a">relu_forward_inplace_bf16</a> (uint16_t *data, size_t n)</td></tr>
+<tr class="memitem:af64829ad63a9c81784d64d4f447ee39a" id="r_af64829ad63a9c81784d64d4f447ee39a"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af64829ad63a9c81784d64d4f447ee39a">relu_backward_bf16</a> (const uint16_t *input, const uint16_t *d_output, uint16_t *d_input, size_t <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>)</td></tr>
+<tr class="memitem:a842c2002210a04d9dc4d9bdabed4fcc2" id="r_a842c2002210a04d9dc4d9bdabed4fcc2"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a842c2002210a04d9dc4d9bdabed4fcc2">relu_forward_bf16</a> (const uint16_t *input, uint16_t *output, size_t <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>)</td></tr>
+<tr class="memitem:a55d24741c224580192c6104c2eb4525a" id="r_a55d24741c224580192c6104c2eb4525a"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a55d24741c224580192c6104c2eb4525a">relu_forward_inplace_bf16</a> (uint16_t *data, size_t <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>)</td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>ReLU activation kernels for BF16 tensors. </p>
@@ -195,7 +195,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">   78</span>    <span class="keywordtype">size_t</span> i = 0;</div>
 <div class="line"><span class="lineno">   79</span><span class="preprocessor">#if defined(__AVX2__)</span></div>
 <div class="line"><span class="lineno">   80</span>    <span class="keyword">const</span> __m256i zero = _mm256_setzero_si256();</div>
-<div class="line"><span class="lineno">   81</span>    <span class="keywordflow">for</span> (; i + 16 &lt;= n; i += 16) {</div>
+<div class="line"><span class="lineno">   81</span>    <span class="keywordflow">for</span> (; i + 16 &lt;= <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; i += 16) {</div>
 <div class="line"><span class="lineno">   82</span>        <span class="keyword">const</span> __m256i x = _mm256_loadu_si256((<span class="keyword">const</span> __m256i *)(input + i));</div>
 <div class="line"><span class="lineno">   83</span>        <span class="keyword">const</span> __m256i dy = _mm256_loadu_si256((<span class="keyword">const</span> __m256i *)(d_output + i));</div>
 <div class="line"><span class="lineno">   84</span>        <span class="keyword">const</span> __m256i <a class="code hl_variable" href="tokenizer_8h.html#a03e2f161893f8f58a0999812d5274d2f">mask</a> = _mm256_cmpgt_epi16(x, zero);</div>
@@ -203,13 +203,14 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">   86</span>        _mm256_storeu_si256((__m256i *)(d_input + i), dx);</div>
 <div class="line"><span class="lineno">   87</span>    }</div>
 <div class="line"><span class="lineno">   88</span><span class="preprocessor">#endif</span></div>
-<div class="line"><span class="lineno">   89</span>    <span class="keywordflow">for</span> (; i &lt; n; ++i) {</div>
+<div class="line"><span class="lineno">   89</span>    <span class="keywordflow">for</span> (; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; ++i) {</div>
 <div class="line"><span class="lineno">   90</span>        d_input[i] = ((input[i] &amp; 0x8000u) == 0u &amp;&amp; (input[i] &amp; 0x7fffu) != 0u) ? d_output[i] : 0u;</div>
 <div class="line"><span class="lineno">   91</span>    }</div>
 <div class="line"><span class="lineno">   92</span>}</div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
 <div class="ttc" id="atokenizer_8h_html_a03e2f161893f8f58a0999812d5274d2f"><div class="ttname"><a href="tokenizer_8h.html#a03e2f161893f8f58a0999812d5274d2f">mask</a></div><div class="ttdeci">int32_t int32_t int32_t int32_t int32_t mask</div><div class="ttdef"><b>Definition</b> <a href="tokenizer_8h_source.html#l00238">tokenizer.h:238</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="tokenizer_8h_source.html#l00238">mask</a>.</p>
+<p class="reference">References <a class="el" href="tokenizer_8h_source.html#l00238">mask</a>, and <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
 
 </div>
 </div>
@@ -246,19 +247,19 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">   33</span>    <span class="keywordtype">size_t</span> i = 0;</div>
 <div class="line"><span class="lineno">   34</span><span class="preprocessor">#if defined(__AVX2__)</span></div>
 <div class="line"><span class="lineno">   35</span>    <span class="keyword">const</span> __m256i zero = _mm256_setzero_si256();</div>
-<div class="line"><span class="lineno">   36</span>    <span class="keywordflow">for</span> (; i + 16 &lt;= n; i += 16) {</div>
+<div class="line"><span class="lineno">   36</span>    <span class="keywordflow">for</span> (; i + 16 &lt;= <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; i += 16) {</div>
 <div class="line"><span class="lineno">   37</span>        <span class="keyword">const</span> __m256i x = _mm256_loadu_si256((<span class="keyword">const</span> __m256i *)(input + i));</div>
 <div class="line"><span class="lineno">   38</span>        <span class="keyword">const</span> __m256i <a class="code hl_variable" href="tokenizer_8h.html#a03e2f161893f8f58a0999812d5274d2f">mask</a> = _mm256_cmpgt_epi16(x, zero);</div>
 <div class="line"><span class="lineno">   39</span>        <span class="keyword">const</span> __m256i y = _mm256_and_si256(x, <a class="code hl_variable" href="tokenizer_8h.html#a03e2f161893f8f58a0999812d5274d2f">mask</a>);</div>
 <div class="line"><span class="lineno">   40</span>        _mm256_storeu_si256((__m256i *)(output + i), y);</div>
 <div class="line"><span class="lineno">   41</span>    }</div>
 <div class="line"><span class="lineno">   42</span><span class="preprocessor">#endif</span></div>
-<div class="line"><span class="lineno">   43</span>    <span class="keywordflow">for</span> (; i &lt; n; ++i) {</div>
+<div class="line"><span class="lineno">   43</span>    <span class="keywordflow">for</span> (; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; ++i) {</div>
 <div class="line"><span class="lineno">   44</span>        output[i] = (input[i] &amp; 0x8000u) ? 0u : input[i];</div>
 <div class="line"><span class="lineno">   45</span>    }</div>
 <div class="line"><span class="lineno">   46</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="tokenizer_8h_source.html#l00238">mask</a>.</p>
+<p class="reference">References <a class="el" href="tokenizer_8h_source.html#l00238">mask</a>, and <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
 
 </div>
 </div>
@@ -290,19 +291,19 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">   54</span>    <span class="keywordtype">size_t</span> i = 0;</div>
 <div class="line"><span class="lineno">   55</span><span class="preprocessor">#if defined(__AVX2__)</span></div>
 <div class="line"><span class="lineno">   56</span>    <span class="keyword">const</span> __m256i zero = _mm256_setzero_si256();</div>
-<div class="line"><span class="lineno">   57</span>    <span class="keywordflow">for</span> (; i + 16 &lt;= n; i += 16) {</div>
+<div class="line"><span class="lineno">   57</span>    <span class="keywordflow">for</span> (; i + 16 &lt;= <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; i += 16) {</div>
 <div class="line"><span class="lineno">   58</span>        <span class="keyword">const</span> __m256i x = _mm256_loadu_si256((<span class="keyword">const</span> __m256i *)(data + i));</div>
 <div class="line"><span class="lineno">   59</span>        <span class="keyword">const</span> __m256i <a class="code hl_variable" href="tokenizer_8h.html#a03e2f161893f8f58a0999812d5274d2f">mask</a> = _mm256_cmpgt_epi16(x, zero);</div>
 <div class="line"><span class="lineno">   60</span>        <span class="keyword">const</span> __m256i y = _mm256_and_si256(x, <a class="code hl_variable" href="tokenizer_8h.html#a03e2f161893f8f58a0999812d5274d2f">mask</a>);</div>
 <div class="line"><span class="lineno">   61</span>        _mm256_storeu_si256((__m256i *)(data + i), y);</div>
 <div class="line"><span class="lineno">   62</span>    }</div>
 <div class="line"><span class="lineno">   63</span><span class="preprocessor">#endif</span></div>
-<div class="line"><span class="lineno">   64</span>    <span class="keywordflow">for</span> (; i &lt; n; ++i) {</div>
+<div class="line"><span class="lineno">   64</span>    <span class="keywordflow">for</span> (; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; ++i) {</div>
 <div class="line"><span class="lineno">   65</span>        data[i] = (data[i] &amp; 0x8000u) ? 0u : data[i];</div>
 <div class="line"><span class="lineno">   66</span>    }</div>
 <div class="line"><span class="lineno">   67</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="tokenizer_8h_source.html#l00238">mask</a>.</p>
+<p class="reference">References <a class="el" href="tokenizer_8h_source.html#l00238">mask</a>, and <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
 
 </div>
 </div>

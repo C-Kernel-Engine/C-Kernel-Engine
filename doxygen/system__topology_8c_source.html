@@ -202,9 +202,9 @@ $(function(){initNavTree('system__topology_8c_source.html','',''); });
 <div class="line"><a id="l00065" name="l00065"></a><span class="lineno">   65</span> </div>
 <div class="line"><a id="l00066" name="l00066"></a><span class="lineno">   66</span>    <span class="keywordtype">size_t</span> total = 0;</div>
 <div class="line"><a id="l00067" name="l00067"></a><span class="lineno">   67</span>    <span class="keywordflow">while</span> (total &lt; output_size - 1) {</div>
-<div class="line"><a id="l00068" name="l00068"></a><span class="lineno">   68</span>        <span class="keywordtype">size_t</span> n = fread(output + total, 1, output_size - 1 - total, fp);</div>
-<div class="line"><a id="l00069" name="l00069"></a><span class="lineno">   69</span>        <span class="keywordflow">if</span> (n == 0) <span class="keywordflow">break</span>;</div>
-<div class="line"><a id="l00070" name="l00070"></a><span class="lineno">   70</span>        total += n;</div>
+<div class="line"><a id="l00068" name="l00068"></a><span class="lineno">   68</span>        <span class="keywordtype">size_t</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = fread(output + total, 1, output_size - 1 - total, fp);</div>
+<div class="line"><a id="l00069" name="l00069"></a><span class="lineno">   69</span>        <span class="keywordflow">if</span> (<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> == 0) <span class="keywordflow">break</span>;</div>
+<div class="line"><a id="l00070" name="l00070"></a><span class="lineno">   70</span>        total += <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>;</div>
 <div class="line"><a id="l00071" name="l00071"></a><span class="lineno">   71</span>    }</div>
 <div class="line"><a id="l00072" name="l00072"></a><span class="lineno">   72</span>    output[total] = <span class="charliteral">&#39;\0&#39;</span>;</div>
 <div class="line"><a id="l00073" name="l00073"></a><span class="lineno">   73</span>    <span class="keywordtype">int</span> status = pclose(fp);</div>
@@ -581,8 +581,8 @@ $(function(){initNavTree('system__topology_8c_source.html','',''); });
 <div class="foldopen" id="foldopen00427" data-start="{" data-end="}">
 <div class="line"><a id="l00427" name="l00427"></a><span class="lineno"><a class="line" href="system__topology_8c.html#a7e083b9d0fb7a63db6e505f64a3237ce">  427</a></span><span class="keywordtype">float</span> <a class="code hl_function" href="system__topology_8c.html#a7e083b9d0fb7a63db6e505f64a3237ce">topology_measure_memory_bandwidth_ex</a>(<span class="keywordtype">int</span> *numa_node_out, <span class="keywordtype">int</span> *num_threads_out) {</div>
 <div class="line"><a id="l00428" name="l00428"></a><span class="lineno">  428</span>    <span class="comment">// Use 256 MB buffer - large enough to exceed L3 cache</span></div>
-<div class="line"><a id="l00429" name="l00429"></a><span class="lineno">  429</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> SIZE = 256 * 1024 * 1024;</div>
-<div class="line"><a id="l00430" name="l00430"></a><span class="lineno">  430</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> COUNT = SIZE / <span class="keyword">sizeof</span>(double);</div>
+<div class="line"><a id="l00429" name="l00429"></a><span class="lineno">  429</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> <a class="code hl_enumvalue" href="rank__bpe_8c.html#a97c2a9d3692e6af0cbb2301044fbbcc0a4aa71180778b711338785695df5d7c52">SIZE</a> = 256 * 1024 * 1024;</div>
+<div class="line"><a id="l00430" name="l00430"></a><span class="lineno">  430</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> COUNT = <a class="code hl_enumvalue" href="rank__bpe_8c.html#a97c2a9d3692e6af0cbb2301044fbbcc0a4aa71180778b711338785695df5d7c52">SIZE</a> / <span class="keyword">sizeof</span>(double);</div>
 <div class="line"><a id="l00431" name="l00431"></a><span class="lineno">  431</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> ITERATIONS = 3;</div>
 <div class="line"><a id="l00432" name="l00432"></a><span class="lineno">  432</span> </div>
 <div class="line"><a id="l00433" name="l00433"></a><span class="lineno">  433</span>    <span class="comment">// Detect which NUMA node we&#39;re on</span></div>
@@ -605,9 +605,9 @@ $(function(){initNavTree('system__topology_8c_source.html','',''); });
 <div class="line"><a id="l00450" name="l00450"></a><span class="lineno">  450</span> </div>
 <div class="line"><a id="l00451" name="l00451"></a><span class="lineno">  451</span>    <span class="comment">// Allocate aligned buffers</span></div>
 <div class="line"><a id="l00452" name="l00452"></a><span class="lineno">  452</span>    <span class="keywordtype">double</span> *a = NULL, *b = NULL, *c = NULL;</div>
-<div class="line"><a id="l00453" name="l00453"></a><span class="lineno">  453</span>    <span class="keywordflow">if</span> (posix_memalign((<span class="keywordtype">void</span>**)&amp;a, 64, SIZE) != 0 ||</div>
-<div class="line"><a id="l00454" name="l00454"></a><span class="lineno">  454</span>        posix_memalign((<span class="keywordtype">void</span>**)&amp;b, 64, SIZE) != 0 ||</div>
-<div class="line"><a id="l00455" name="l00455"></a><span class="lineno">  455</span>        posix_memalign((<span class="keywordtype">void</span>**)&amp;c, 64, SIZE) != 0) {</div>
+<div class="line"><a id="l00453" name="l00453"></a><span class="lineno">  453</span>    <span class="keywordflow">if</span> (posix_memalign((<span class="keywordtype">void</span>**)&amp;a, 64, <a class="code hl_enumvalue" href="rank__bpe_8c.html#a97c2a9d3692e6af0cbb2301044fbbcc0a4aa71180778b711338785695df5d7c52">SIZE</a>) != 0 ||</div>
+<div class="line"><a id="l00454" name="l00454"></a><span class="lineno">  454</span>        posix_memalign((<span class="keywordtype">void</span>**)&amp;b, 64, <a class="code hl_enumvalue" href="rank__bpe_8c.html#a97c2a9d3692e6af0cbb2301044fbbcc0a4aa71180778b711338785695df5d7c52">SIZE</a>) != 0 ||</div>
+<div class="line"><a id="l00455" name="l00455"></a><span class="lineno">  455</span>        posix_memalign((<span class="keywordtype">void</span>**)&amp;c, 64, <a class="code hl_enumvalue" href="rank__bpe_8c.html#a97c2a9d3692e6af0cbb2301044fbbcc0a4aa71180778b711338785695df5d7c52">SIZE</a>) != 0) {</div>
 <div class="line"><a id="l00456" name="l00456"></a><span class="lineno">  456</span>        <span class="keywordflow">if</span> (a) free(a);</div>
 <div class="line"><a id="l00457" name="l00457"></a><span class="lineno">  457</span>        <span class="keywordflow">if</span> (b) free(b);</div>
 <div class="line"><a id="l00458" name="l00458"></a><span class="lineno">  458</span>        <span class="keywordflow">if</span> (c) free(c);</div>
@@ -662,7 +662,7 @@ $(function(){initNavTree('system__topology_8c_source.html','',''); });
 <div class="line"><a id="l00507" name="l00507"></a><span class="lineno">  507</span>                         (<a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>.tv_nsec - <a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a>.tv_nsec) / 1e9;</div>
 <div class="line"><a id="l00508" name="l00508"></a><span class="lineno">  508</span> </div>
 <div class="line"><a id="l00509" name="l00509"></a><span class="lineno">  509</span>    <span class="comment">// Triad: 2 reads + 1 write = 3 arrays × size</span></div>
-<div class="line"><a id="l00510" name="l00510"></a><span class="lineno">  510</span>    <span class="keywordtype">double</span> total_bytes = (double)SIZE * 3.0 * ITERATIONS;</div>
+<div class="line"><a id="l00510" name="l00510"></a><span class="lineno">  510</span>    <span class="keywordtype">double</span> total_bytes = (double)<a class="code hl_enumvalue" href="rank__bpe_8c.html#a97c2a9d3692e6af0cbb2301044fbbcc0a4aa71180778b711338785695df5d7c52">SIZE</a> * 3.0 * ITERATIONS;</div>
 <div class="line"><a id="l00511" name="l00511"></a><span class="lineno">  511</span>    <span class="keywordtype">double</span> bandwidth_gbs = (total_bytes / elapsed_sec) / (1024.0 * 1024.0 * 1024.0);</div>
 <div class="line"><a id="l00512" name="l00512"></a><span class="lineno">  512</span> </div>
 <div class="line"><a id="l00513" name="l00513"></a><span class="lineno">  513</span>    <span class="keywordflow">return</span> (<span class="keywordtype">float</span>)bandwidth_gbs;</div>
@@ -1305,6 +1305,8 @@ $(function(){initNavTree('system__topology_8c_source.html','',''); });
 <div class="line"><a id="l01128" name="l01128"></a><span class="lineno"> 1128</span>}</div>
 </div>
 <div class="ttc" id="ack__topology_8c_html_a7023dafec31a13cec407029237a50e27"><div class="ttname"><a href="ck__topology_8c.html#a7023dafec31a13cec407029237a50e27">topology_discover</a></div><div class="ttdeci">static void topology_discover(void)</div><div class="ttdef"><b>Definition</b> <a href="ck__topology_8c_source.html#l00079">ck_topology.c:79</a></div></div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
+<div class="ttc" id="arank__bpe_8c_html_a97c2a9d3692e6af0cbb2301044fbbcc0a4aa71180778b711338785695df5d7c52"><div class="ttname"><a href="rank__bpe_8c.html#a97c2a9d3692e6af0cbb2301044fbbcc0a4aa71180778b711338785695df5d7c52">SIZE</a></div><div class="ttdeci">@ SIZE</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00010">rank_bpe.c:10</a></div></div>
 <div class="ttc" id="astructAffinityInfo_html"><div class="ttname"><a href="structAffinityInfo.html">AffinityInfo</a></div><div class="ttdef"><b>Definition</b> <a href="system__topology_8h_source.html#l00231">system_topology.h:231</a></div></div>
 <div class="ttc" id="astructAffinityInfo_html_a335a14b8b3b93f722ef8e2b6455122f5"><div class="ttname"><a href="structAffinityInfo.html#a335a14b8b3b93f722ef8e2b6455122f5">AffinityInfo::omp_num_threads</a></div><div class="ttdeci">int omp_num_threads</div><div class="ttdef"><b>Definition</b> <a href="system__topology_8h_source.html#l00232">system_topology.h:232</a></div></div>
 <div class="ttc" id="astructAffinityInfo_html_a905e3d4bab481748227b9b65665a82fa"><div class="ttname"><a href="structAffinityInfo.html#a905e3d4bab481748227b9b65665a82fa">AffinityInfo::affinity_cpus</a></div><div class="ttdeci">int affinity_cpus[256]</div><div class="ttdef"><b>Definition</b> <a href="system__topology_8h_source.html#l00238">system_topology.h:238</a></div></div>

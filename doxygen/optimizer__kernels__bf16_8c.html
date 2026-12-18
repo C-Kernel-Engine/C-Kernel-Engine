@@ -506,24 +506,25 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  236</span>    <span class="keywordtype">size_t</span> i = 0;</div>
 <div class="line"><span class="lineno">  237</span>    <span class="keywordflow">for</span> (; i + 16 &lt;= numel; i += 16) {</div>
 <div class="line"><span class="lineno">  238</span>        __m512 d = bf16_loadu_cvt_fp32(&amp;dst[i]);</div>
-<div class="line"><span class="lineno">  239</span>        __m512 s = bf16_loadu_cvt_fp32(&amp;src[i]);</div>
-<div class="line"><span class="lineno">  240</span>        fp32_cvt_storeu_bf16(&amp;dst[i], _mm512_add_ps(d, s));</div>
+<div class="line"><span class="lineno">  239</span>        __m512 <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a> = bf16_loadu_cvt_fp32(&amp;src[i]);</div>
+<div class="line"><span class="lineno">  240</span>        fp32_cvt_storeu_bf16(&amp;dst[i], _mm512_add_ps(d, <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>));</div>
 <div class="line"><span class="lineno">  241</span>    }</div>
 <div class="line"><span class="lineno">  242</span>    <span class="keywordflow">for</span> (; i &lt; numel; ++i) {</div>
 <div class="line"><span class="lineno">  243</span>        <span class="keywordtype">float</span> d = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(dst[i]);</div>
-<div class="line"><span class="lineno">  244</span>        <span class="keywordtype">float</span> s = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(src[i]);</div>
-<div class="line"><span class="lineno">  245</span>        dst[i] = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(d + s);</div>
+<div class="line"><span class="lineno">  244</span>        <span class="keywordtype">float</span> <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a> = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(src[i]);</div>
+<div class="line"><span class="lineno">  245</span>        dst[i] = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(d + <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>);</div>
 <div class="line"><span class="lineno">  246</span>    }</div>
 <div class="line"><span class="lineno">  247</span><span class="preprocessor">#else</span></div>
 <div class="line"><span class="lineno">  248</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; numel; ++i) {</div>
 <div class="line"><span class="lineno">  249</span>        <span class="keywordtype">float</span> d = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(dst[i]);</div>
-<div class="line"><span class="lineno">  250</span>        <span class="keywordtype">float</span> s = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(src[i]);</div>
-<div class="line"><span class="lineno">  251</span>        dst[i] = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(d + s);</div>
+<div class="line"><span class="lineno">  250</span>        <span class="keywordtype">float</span> <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a> = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(src[i]);</div>
+<div class="line"><span class="lineno">  251</span>        dst[i] = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(d + <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>);</div>
 <div class="line"><span class="lineno">  252</span>    }</div>
 <div class="line"><span class="lineno">  253</span><span class="preprocessor">#endif</span></div>
 <div class="line"><span class="lineno">  254</span>}</div>
+<div class="ttc" id="arank__bpe_8c_html_ab51cd24d34f6509eafb5e059f4c7d10e"><div class="ttname"><a href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a></div><div class="ttdeci">char * s</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00013">rank_bpe.c:13</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, and <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>.</p>
+<p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>, and <a class="el" href="rank__bpe_8c_source.html#l00013">s</a>.</p>
 
 </div>
 </div>

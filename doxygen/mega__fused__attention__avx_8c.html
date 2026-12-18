@@ -1064,9 +1064,9 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  364</span>            <span class="keywordtype">float</span> q0 = q_h[i];</div>
 <div class="line"><span class="lineno">  365</span>            <span class="keywordtype">float</span> q1 = q_h[i + half];</div>
 <div class="line"><span class="lineno">  366</span>            <span class="keywordtype">float</span> c = cos_ptr[i];</div>
-<div class="line"><span class="lineno">  367</span>            <span class="keywordtype">float</span> s = sin_ptr[i];</div>
-<div class="line"><span class="lineno">  368</span>            q_h[i] = q0 * c - q1 * s;</div>
-<div class="line"><span class="lineno">  369</span>            q_h[i + half] = q0 * s + q1 * c;</div>
+<div class="line"><span class="lineno">  367</span>            <span class="keywordtype">float</span> <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a> = sin_ptr[i];</div>
+<div class="line"><span class="lineno">  368</span>            q_h[i] = q0 * c - q1 * <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>;</div>
+<div class="line"><span class="lineno">  369</span>            q_h[i + half] = q0 * <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a> + q1 * c;</div>
 <div class="line"><span class="lineno">  370</span>        }</div>
 <div class="line"><span class="lineno">  371</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> d = head_dim; d &lt; aligned_head_dim; ++d) {</div>
 <div class="line"><span class="lineno">  372</span>            q_h[d] = 0.0f;</div>
@@ -1107,16 +1107,19 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  407</span>            <span class="keywordtype">float</span> k0 = k_h[i];</div>
 <div class="line"><span class="lineno">  408</span>            <span class="keywordtype">float</span> k1 = k_h[i + half];</div>
 <div class="line"><span class="lineno">  409</span>            <span class="keywordtype">float</span> c = cos_ptr[i];</div>
-<div class="line"><span class="lineno">  410</span>            <span class="keywordtype">float</span> s = sin_ptr[i];</div>
-<div class="line"><span class="lineno">  411</span>            k_h[i] = k0 * c - k1 * s;</div>
-<div class="line"><span class="lineno">  412</span>            k_h[i + half] = k0 * s + k1 * c;</div>
+<div class="line"><span class="lineno">  410</span>            <span class="keywordtype">float</span> <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a> = sin_ptr[i];</div>
+<div class="line"><span class="lineno">  411</span>            k_h[i] = k0 * c - k1 * <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>;</div>
+<div class="line"><span class="lineno">  412</span>            k_h[i + half] = k0 * <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a> + k1 * c;</div>
 <div class="line"><span class="lineno">  413</span>        }</div>
 <div class="line"><span class="lineno">  414</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> d = head_dim; d &lt; aligned_head_dim; ++d) {</div>
 <div class="line"><span class="lineno">  415</span>            k_h[d] = 0.0f;</div>
 <div class="line"><span class="lineno">  416</span>        }</div>
 <div class="line"><span class="lineno">  417</span>    }</div>
 <div class="line"><span class="lineno">  418</span>}</div>
+<div class="ttc" id="arank__bpe_8c_html_ab51cd24d34f6509eafb5e059f4c7d10e"><div class="ttname"><a href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a></div><div class="ttdeci">char * s</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00013">rank_bpe.c:13</a></div></div>
 </div><!-- fragment -->
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00013">s</a>.</p>
+
 <p class="reference">Referenced by <a class="el" href="mega__fused__attention__avx_8c_source.html#l00589">mega_fused_attention_decode_workspace()</a>.</p>
 
 </div>

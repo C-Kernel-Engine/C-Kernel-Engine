@@ -138,7 +138,7 @@ Macros</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
-<tr class="memitem:a19108c1ddea653d46840daefcf542bb5" id="r_a19108c1ddea653d46840daefcf542bb5"><td class="memItemLeft" align="right" valign="top">static size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a19108c1ddea653d46840daefcf542bb5">align_up_bytes</a> (size_t n, size_t align)</td></tr>
+<tr class="memitem:a19108c1ddea653d46840daefcf542bb5" id="r_a19108c1ddea653d46840daefcf542bb5"><td class="memItemLeft" align="right" valign="top">static size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a19108c1ddea653d46840daefcf542bb5">align_up_bytes</a> (size_t <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, size_t align)</td></tr>
 <tr class="memitem:a1b626cc9eda38d35b5e64d1885783452" id="r_a1b626cc9eda38d35b5e64d1885783452"><td class="memItemLeft" align="right" valign="top">static size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a1b626cc9eda38d35b5e64d1885783452">bump_bytes</a> (size_t *off, size_t bytes, size_t align)</td></tr>
 <tr class="memitem:a0c71a82f45792351885418444cbfd5cd" id="r_a0c71a82f45792351885418444cbfd5cd"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a0c71a82f45792351885418444cbfd5cd">layout_transformer_from_ir</a> (<a class="el" href="structTransformerModel.html">TransformerModel</a> *m, const <a class="el" href="structCKIRGraph.html">CKIRGraph</a> *ir)</td></tr>
 </table>
@@ -191,10 +191,13 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="ckernel__model__layout_8c_source.html#l00008">8</a> of file <a class="el" href="ckernel__model__layout_8c_source.html">ckernel_model_layout.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">    9</span>{</div>
-<div class="line"><span class="lineno">   10</span>    <span class="keywordflow">if</span> (align == 0) <span class="keywordflow">return</span> n;</div>
-<div class="line"><span class="lineno">   11</span>    <span class="keywordflow">return</span> (n + align - 1) &amp; ~(align - 1);</div>
+<div class="line"><span class="lineno">   10</span>    <span class="keywordflow">if</span> (align == 0) <span class="keywordflow">return</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>;</div>
+<div class="line"><span class="lineno">   11</span>    <span class="keywordflow">return</span> (<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + align - 1) &amp; ~(align - 1);</div>
 <div class="line"><span class="lineno">   12</span>}</div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
 </div><!-- fragment -->
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
+
 <p class="reference">Referenced by <a class="el" href="ckernel__model__layout_8c_source.html#l00014">bump_bytes()</a>, and <a class="el" href="ckernel__model__layout_8c_source.html#l00021">layout_transformer_from_ir()</a>.</p>
 
 </div>

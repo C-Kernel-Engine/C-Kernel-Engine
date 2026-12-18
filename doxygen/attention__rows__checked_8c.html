@@ -306,13 +306,14 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   54</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(input, elements) || !<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(gate, elements)) <span class="keywordflow">return</span> -3;</div>
 <div class="line"><span class="lineno">   55</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; elements; ++i) {</div>
 <div class="line"><span class="lineno">   56</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> ex = expf(-fabsf(gate[i]));</div>
-<div class="line"><span class="lineno">   57</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> sigmoid = (gate[i] &lt; 0.0f ? ex : 1.0f) / (1.0f + ex);</div>
-<div class="line"><span class="lineno">   58</span>        output[i] = input[i] * sigmoid;</div>
+<div class="line"><span class="lineno">   57</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> <a class="code hl_function" href="wide__decoder__kernels_8c.html#a1d6c3b760cc362b62007ec74dfcf223e">sigmoid</a> = (gate[i] &lt; 0.0f ? ex : 1.0f) / (1.0f + ex);</div>
+<div class="line"><span class="lineno">   58</span>        output[i] = input[i] * <a class="code hl_function" href="wide__decoder__kernels_8c.html#a1d6c3b760cc362b62007ec74dfcf223e">sigmoid</a>;</div>
 <div class="line"><span class="lineno">   59</span>    }</div>
 <div class="line"><span class="lineno">   60</span>    <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno">   61</span>}</div>
+<div class="ttc" id="awide__decoder__kernels_8c_html_a1d6c3b760cc362b62007ec74dfcf223e"><div class="ttname"><a href="wide__decoder__kernels_8c.html#a1d6c3b760cc362b62007ec74dfcf223e">sigmoid</a></div><div class="ttdeci">static float sigmoid(float x)</div><div class="ttdef"><b>Definition</b> <a href="wide__decoder__kernels_8c_source.html#l00037">wide_decoder_kernels.c:37</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="checked__float__buffer_8h_source.html#l00019">ck_checked_finite()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00015">ck_checked_overlap()</a>, and <a class="el" href="checked__float__buffer_8h_source.html#l00011">ck_checked_region()</a>.</p>
+<p class="reference">References <a class="el" href="checked__float__buffer_8h_source.html#l00019">ck_checked_finite()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00015">ck_checked_overlap()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00011">ck_checked_region()</a>, and <a class="el" href="wide__decoder__kernels_8c_source.html#l00037">sigmoid()</a>.</p>
 
 </div>
 </div>

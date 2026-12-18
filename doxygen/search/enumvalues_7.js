@@ -1,4 +1,4 @@
 var searchData=
 [
-  ['low_0',['LOW',['../true__bpe_8c.html#a82020a9c01db379c54e10ff6444f3190a6a226f4143ca3b18999551694cdb72a8',1,'true_bpe.c']]]
+  ['low_0',['LOW',['../case__spans_8h.html#a84007ff7d456b61774eedfdbdf2a7035a6a226f4143ca3b18999551694cdb72a8',1,'case_spans.h']]]
 ];

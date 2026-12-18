@@ -136,7 +136,7 @@ $(function(){initNavTree('decoder__features__sequence_8c.html','',''); });
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
 <tr class="memitem:ad4503996c4fa9fb51331326d30f311a3" id="r_ad4503996c4fa9fb51331326d30f311a3"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad4503996c4fa9fb51331326d30f311a3">decoder_features_sequence_checked_f32</a> (const void *opaque, size_t context_bytes, const int32_t *<a class="el" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, size_t id_elements, size_t tokens, size_t channels, float *output, size_t output_elements, float *scratch, size_t scratch_elements)</td></tr>
-<tr class="memitem:a86ed0ded046c522cd0b6403a07f576f9" id="r_a86ed0ded046c522cd0b6403a07f576f9"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a86ed0ded046c522cd0b6403a07f576f9">span</a> (const void *p, size_t n, uintptr_t *lo, uintptr_t *hi)</td></tr>
+<tr class="memitem:a86ed0ded046c522cd0b6403a07f576f9" id="r_a86ed0ded046c522cd0b6403a07f576f9"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a86ed0ded046c522cd0b6403a07f576f9">span</a> (const void *p, size_t <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, uintptr_t *lo, uintptr_t *hi)</td></tr>
 </table>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
 <a id="ad4503996c4fa9fb51331326d30f311a3" name="ad4503996c4fa9fb51331326d30f311a3"></a>
@@ -319,13 +319,16 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="decoder__features__sequence_8c_source.html#l00006">6</a> of file <a class="el" href="decoder__features__sequence_8c_source.html">decoder_features_sequence.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">    6</span>                                                                       {</div>
-<div class="line"><span class="lineno">    7</span>    <span class="keywordflow">if</span> (!p || !n) <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">    7</span>    <span class="keywordflow">if</span> (!p || !<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>) <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno">    8</span>    *lo = (uintptr_t)p;</div>
-<div class="line"><span class="lineno">    9</span>    <span class="keywordflow">if</span> (n &gt; UINTPTR_MAX - *lo) <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">   10</span>    *hi = *lo + n;</div>
+<div class="line"><span class="lineno">    9</span>    <span class="keywordflow">if</span> (<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &gt; UINTPTR_MAX - *lo) <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">   10</span>    *hi = *lo + <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>;</div>
 <div class="line"><span class="lineno">   11</span>    <span class="keywordflow">return</span> 1;</div>
 <div class="line"><span class="lineno">   12</span>}</div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
 </div><!-- fragment -->
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
+
 <p class="reference">Referenced by <a class="el" href="decoder__features__sequence_8c_source.html#l00014">decoder_features_sequence_checked_f32()</a>.</p>
 
 </div>

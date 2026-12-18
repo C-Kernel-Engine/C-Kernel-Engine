@@ -143,9 +143,9 @@ Functions</h2></td></tr>
 <tr class="memitem:a726705c9f285a21d33b9e18c957d9516" id="r_a726705c9f285a21d33b9e18c957d9516"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a726705c9f285a21d33b9e18c957d9516">get_optimal_decode_threads</a> (void)</td></tr>
 <tr class="memitem:aa78ce263422f798344e9c31abf038551" id="r_aa78ce263422f798344e9c31abf038551"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa78ce263422f798344e9c31abf038551">mlp_parallel</a> (const void *ln2_q8, const void *W_gate, const void *W_up, const void *W_down, float *gate_buf, float *up_buf, float *swiglu_buf, void *down_q8, float *mlp_out, int intermediate, int embed_dim, int num_threads)</td></tr>
 <tr class="memitem:a7f5812fb7208036fa848aaae284168f7" id="r_a7f5812fb7208036fa848aaae284168f7"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a7f5812fb7208036fa848aaae284168f7">qkv_projection_parallel</a> (const void *ln1_q8, const void *WQ, const void *WK, const void *WV, float *q_out, float *k_out, float *v_out, int H, int H_kv, int head_dim, int embed_dim, int num_threads)</td></tr>
-<tr class="memitem:a85445a786f077a766e57196679bbafac" id="r_a85445a786f077a766e57196679bbafac"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a85445a786f077a766e57196679bbafac">residual_add_parallel</a> (const float *a, const float *b, float *out, int n, int ith, int nth)</td></tr>
-<tr class="memitem:a16e02661985307528fd35a40fa83135f" id="r_a16e02661985307528fd35a40fa83135f"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a16e02661985307528fd35a40fa83135f">vec_scale_parallel</a> (float *y, float scale, int n, int ith, int nth)</td></tr>
-<tr class="memitem:a049cc63ce5dd8458256cf3e21a343163" id="r_a049cc63ce5dd8458256cf3e21a343163"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a049cc63ce5dd8458256cf3e21a343163">vec_zero_parallel</a> (float *y, int n, int ith, int nth)</td></tr>
+<tr class="memitem:a85445a786f077a766e57196679bbafac" id="r_a85445a786f077a766e57196679bbafac"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a85445a786f077a766e57196679bbafac">residual_add_parallel</a> (const float *a, const float *b, float *out, int <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, int ith, int nth)</td></tr>
+<tr class="memitem:a16e02661985307528fd35a40fa83135f" id="r_a16e02661985307528fd35a40fa83135f"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a16e02661985307528fd35a40fa83135f">vec_scale_parallel</a> (float *y, float scale, int <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, int ith, int nth)</td></tr>
+<tr class="memitem:a049cc63ce5dd8458256cf3e21a343163" id="r_a049cc63ce5dd8458256cf3e21a343163"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a049cc63ce5dd8458256cf3e21a343163">vec_zero_parallel</a> (float *y, int <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, int ith, int nth)</td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>[LEGACY] Parallel decode orchestration prototype — NOT USED by v6.6 </p>
@@ -771,17 +771,20 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="parallel__orchestration_8c_source.html#l00063">63</a> of file <a class="el" href="parallel__orchestration_8c_source.html">parallel_orchestration.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">   66</span>{</div>
-<div class="line"><span class="lineno">   67</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> dr = (n + nth - 1) / nth;</div>
+<div class="line"><span class="lineno">   67</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> dr = (<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + nth - 1) / nth;</div>
 <div class="line"><span class="lineno">   68</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> r0 = dr * ith;</div>
-<div class="line"><span class="lineno">   69</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> r1 = (r0 + dr &lt; n) ? (r0 + dr) : n;</div>
+<div class="line"><span class="lineno">   69</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> r1 = (r0 + dr &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>) ? (r0 + dr) : <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>;</div>
 <div class="line"><span class="lineno">   70</span> </div>
-<div class="line"><span class="lineno">   71</span>    <span class="keywordflow">if</span> (r0 &gt;= n) <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">   71</span>    <span class="keywordflow">if</span> (r0 &gt;= <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>) <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno">   72</span> </div>
 <div class="line"><span class="lineno">   73</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = r0; i &lt; r1; i++) {</div>
 <div class="line"><span class="lineno">   74</span>        out[i] = a[i] + b[i];</div>
 <div class="line"><span class="lineno">   75</span>    }</div>
 <div class="line"><span class="lineno">   76</span>}</div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
 </div><!-- fragment -->
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
+
 <p class="reference">Referenced by <a class="el" href="parallel__orchestration_8c_source.html#l00254">decode_layer_parallel()</a>.</p>
 
 </div>
@@ -830,17 +833,19 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="parallel__orchestration_8c_source.html#l00079">79</a> of file <a class="el" href="parallel__orchestration_8c_source.html">parallel_orchestration.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">   81</span>{</div>
-<div class="line"><span class="lineno">   82</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> dr = (n + nth - 1) / nth;</div>
+<div class="line"><span class="lineno">   82</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> dr = (<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + nth - 1) / nth;</div>
 <div class="line"><span class="lineno">   83</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> r0 = dr * ith;</div>
-<div class="line"><span class="lineno">   84</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> r1 = (r0 + dr &lt; n) ? (r0 + dr) : n;</div>
+<div class="line"><span class="lineno">   84</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> r1 = (r0 + dr &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>) ? (r0 + dr) : <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>;</div>
 <div class="line"><span class="lineno">   85</span> </div>
-<div class="line"><span class="lineno">   86</span>    <span class="keywordflow">if</span> (r0 &gt;= n) <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">   86</span>    <span class="keywordflow">if</span> (r0 &gt;= <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>) <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno">   87</span> </div>
 <div class="line"><span class="lineno">   88</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = r0; i &lt; r1; i++) {</div>
 <div class="line"><span class="lineno">   89</span>        y[i] *= scale;</div>
 <div class="line"><span class="lineno">   90</span>    }</div>
 <div class="line"><span class="lineno">   91</span>}</div>
 </div><!-- fragment -->
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
+
 </div>
 </div>
 <a id="a049cc63ce5dd8458256cf3e21a343163" name="a049cc63ce5dd8458256cf3e21a343163"></a>
@@ -882,15 +887,17 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="parallel__orchestration_8c_source.html#l00094">94</a> of file <a class="el" href="parallel__orchestration_8c_source.html">parallel_orchestration.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">   95</span>{</div>
-<div class="line"><span class="lineno">   96</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> dr = (n + nth - 1) / nth;</div>
+<div class="line"><span class="lineno">   96</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> dr = (<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + nth - 1) / nth;</div>
 <div class="line"><span class="lineno">   97</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> r0 = dr * ith;</div>
-<div class="line"><span class="lineno">   98</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> r1 = (r0 + dr &lt; n) ? (r0 + dr) : n;</div>
+<div class="line"><span class="lineno">   98</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> r1 = (r0 + dr &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>) ? (r0 + dr) : <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>;</div>
 <div class="line"><span class="lineno">   99</span> </div>
-<div class="line"><span class="lineno">  100</span>    <span class="keywordflow">if</span> (r0 &gt;= n) <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">  100</span>    <span class="keywordflow">if</span> (r0 &gt;= <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>) <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno">  101</span> </div>
 <div class="line"><span class="lineno">  102</span>    memset(y + r0, 0, (r1 - r0) * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
 <div class="line"><span class="lineno">  103</span>}</div>
 </div><!-- fragment -->
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
+
 </div>
 </div>
 </div><!-- contents -->

@@ -304,7 +304,7 @@ $(function(){initNavTree('utf8_8c_source.html','',''); });
 </div>
 <div class="line"><a id="l00165" name="l00165"></a><span class="lineno">  165</span> </div>
 <div class="foldopen" id="foldopen00166" data-start="{" data-end="}">
-<div class="line"><a id="l00166" name="l00166"></a><span class="lineno"><a class="line" href="utf8_8h.html#a77837f31824e662ea801692c952185fa">  166</a></span><span class="keywordtype">size_t</span> <a class="code hl_function" href="utf8_8c.html#a77837f31824e662ea801692c952185fa">ck_utf8_offset_to_byte</a>(<span class="keyword">const</span> <span class="keywordtype">char</span> *str, <span class="keywordtype">size_t</span> len, <span class="keywordtype">size_t</span> n) {</div>
+<div class="line"><a id="l00166" name="l00166"></a><span class="lineno"><a class="line" href="utf8_8h.html#a77837f31824e662ea801692c952185fa">  166</a></span><span class="keywordtype">size_t</span> <a class="code hl_function" href="utf8_8c.html#a77837f31824e662ea801692c952185fa">ck_utf8_offset_to_byte</a>(<span class="keyword">const</span> <span class="keywordtype">char</span> *str, <span class="keywordtype">size_t</span> len, <span class="keywordtype">size_t</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>) {</div>
 <div class="line"><a id="l00167" name="l00167"></a><span class="lineno">  167</span>    <span class="keywordflow">if</span> (len == (<span class="keywordtype">size_t</span>)-1) {</div>
 <div class="line"><a id="l00168" name="l00168"></a><span class="lineno">  168</span>        len = strlen(str);</div>
 <div class="line"><a id="l00169" name="l00169"></a><span class="lineno">  169</span>    }</div>
@@ -312,7 +312,7 @@ $(function(){initNavTree('utf8_8c_source.html','',''); });
 <div class="line"><a id="l00171" name="l00171"></a><span class="lineno">  171</span>    <span class="keywordtype">size_t</span> byte_offset = 0;</div>
 <div class="line"><a id="l00172" name="l00172"></a><span class="lineno">  172</span>    <span class="keywordtype">size_t</span> char_idx = 0;</div>
 <div class="line"><a id="l00173" name="l00173"></a><span class="lineno">  173</span> </div>
-<div class="line"><a id="l00174" name="l00174"></a><span class="lineno">  174</span>    <span class="keywordflow">while</span> (byte_offset &lt; len &amp;&amp; char_idx &lt; n) {</div>
+<div class="line"><a id="l00174" name="l00174"></a><span class="lineno">  174</span>    <span class="keywordflow">while</span> (byte_offset &lt; len &amp;&amp; char_idx &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>) {</div>
 <div class="line"><a id="l00175" name="l00175"></a><span class="lineno">  175</span>        <span class="keywordtype">int</span> char_len = <a class="code hl_function" href="utf8_8c.html#af9a7083888b25eb10b5233e287ac674a">ck_utf8_char_length</a>((<span class="keywordtype">unsigned</span> <span class="keywordtype">char</span>)str[byte_offset]);</div>
 <div class="line"><a id="l00176" name="l00176"></a><span class="lineno">  176</span>        <span class="keywordflow">if</span> (char_len == 0) {</div>
 <div class="line"><a id="l00177" name="l00177"></a><span class="lineno">  177</span>            byte_offset++;</div>
@@ -402,6 +402,7 @@ $(function(){initNavTree('utf8_8c_source.html','',''); });
 <div class="line"><a id="l00255" name="l00255"></a><span class="lineno">  255</span>    <span class="keywordflow">return</span> to_copy;</div>
 <div class="line"><a id="l00256" name="l00256"></a><span class="lineno">  256</span>}</div>
 </div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
 <div class="ttc" id="atokenizer_8h_html_afcd8f560b02b3c7a2bc2b3effa325fcf"><div class="ttname"><a href="tokenizer_8h.html#afcd8f560b02b3c7a2bc2b3effa325fcf">out_len</a></div><div class="ttdeci">const int32_t int int * out_len</div><div class="ttdef"><b>Definition</b> <a href="tokenizer_8h_source.html#l00452">tokenizer.h:452</a></div></div>
 <div class="ttc" id="atrue__bpe_8h_html_a285d5f1034d0ed4a1f78c79ebaecee31"><div class="ttname"><a href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00216">true_bpe.h:216</a></div></div>
 <div class="ttc" id="autf8_8c_html_a1ad41b291650446986e5de149105626f"><div class="ttname"><a href="utf8_8c.html#a1ad41b291650446986e5de149105626f">ck_utf8_is_whitespace</a></div><div class="ttdeci">bool ck_utf8_is_whitespace(uint32_t cp)</div><div class="ttdef"><b>Definition</b> <a href="#l00229">utf8.c:229</a></div></div>

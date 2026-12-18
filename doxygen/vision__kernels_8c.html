@@ -144,7 +144,7 @@ Macros</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
-<tr class="memitem:ae079db374514c445ebcfdd317dd3c15e" id="r_ae079db374514c445ebcfdd317dd3c15e"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae079db374514c445ebcfdd317dd3c15e">add_stream_inplace</a> (float *a, const float *b, size_t n)</td></tr>
+<tr class="memitem:ae079db374514c445ebcfdd317dd3c15e" id="r_ae079db374514c445ebcfdd317dd3c15e"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae079db374514c445ebcfdd317dd3c15e">add_stream_inplace</a> (float *a, const float *b, size_t <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>)</td></tr>
 <tr class="memitem:a013a2d1a5679f2c8151fa7a4d87cc9ae" id="r_a013a2d1a5679f2c8151fa7a4d87cc9ae"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a013a2d1a5679f2c8151fa7a4d87cc9ae">add_stream_reorder_2d</a> (float *main_inout, float *aux_scratch, int grid_h, int grid_w, int embed_dim, int merge_size)</td></tr>
 <tr class="memitem:ac3987d3d95a62a769029100abbbf852a" id="r_ac3987d3d95a62a769029100abbbf852a"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac3987d3d95a62a769029100abbbf852a">feature_concat</a> (const float *main_input, const float *branch_input, float *output, int rows, int main_dim, int branch_slice_dim, int num_branch_slices)</td></tr>
 <tr class="memitem:a9af0dbbeb1b7fd100f99d796eaf0623f" id="r_a9af0dbbeb1b7fd100f99d796eaf0623f"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9af0dbbeb1b7fd100f99d796eaf0623f">feature_concat_2way</a> (const float *main_input, const float *branch_input, float *output, int rows, int main_dim, int branch_slice_dim, int num_branch_slices)</td></tr>
@@ -227,15 +227,18 @@ CK-ENGINE KERNEL RULES:</h1>
 
 <p class="definition">Definition at line <a class="el" href="vision__kernels_8c_source.html#l00730">730</a> of file <a class="el" href="vision__kernels_8c_source.html">vision_kernels.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">  733</span>{</div>
-<div class="line"><span class="lineno">  734</span>    <span class="keywordflow">if</span> (!a || !b || n == 0) {</div>
+<div class="line"><span class="lineno">  734</span>    <span class="keywordflow">if</span> (!a || !b || <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> == 0) {</div>
 <div class="line"><span class="lineno">  735</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno">  736</span>    }</div>
 <div class="line"><span class="lineno">  737</span> </div>
-<div class="line"><span class="lineno">  738</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; n; ++i) {</div>
+<div class="line"><span class="lineno">  738</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; ++i) {</div>
 <div class="line"><span class="lineno">  739</span>        a[i] += b[i];</div>
 <div class="line"><span class="lineno">  740</span>    }</div>
 <div class="line"><span class="lineno">  741</span>}</div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
 </div><!-- fragment -->
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
+
 </div>
 </div>
 <a id="a013a2d1a5679f2c8151fa7a4d87cc9ae" name="a013a2d1a5679f2c8151fa7a4d87cc9ae"></a>

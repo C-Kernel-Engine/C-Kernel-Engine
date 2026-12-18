@@ -231,5 +231,6 @@ var dir_40856f0cdd4bcafd28810d9265a200f7 =
     [ "video_rows_checked.c", "video__rows__checked_8c.html", "video__rows__checked_8c" ],
     [ "vision_kernels.c", "vision__kernels_8c.html", "vision__kernels_8c" ],
     [ "vision_kernels_bf16.c", "vision__kernels__bf16_8c.html", "vision__kernels__bf16_8c" ],
+    [ "wide_decoder_kernels.c", "wide__decoder__kernels_8c.html", "wide__decoder__kernels_8c" ],
     [ "window_qkv_split_checked.c", "window__qkv__split__checked_8c.html", "window__qkv__split__checked_8c" ]
 ];

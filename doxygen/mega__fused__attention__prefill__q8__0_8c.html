@@ -668,9 +668,9 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">   63</span> </div>
 <div class="line"><span class="lineno">   64</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> t = 0; t &lt; tokens; ++t) {</div>
 <div class="line"><span class="lineno">   65</span>        <span class="keywordtype">float</span> *out_row = output + (size_t)t * (<span class="keywordtype">size_t</span>)aligned_embed_dim;</div>
-<div class="line"><span class="lineno">   66</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> n = 0; n &lt; aligned_embed_dim; ++n) {</div>
-<div class="line"><span class="lineno">   67</span>            <span class="keywordtype">float</span> sum = bias ? bias[n] : 0.0f;</div>
-<div class="line"><span class="lineno">   68</span>            <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q8__0.html">block_q8_0</a> *w_row = weights + (size_t)n * (<span class="keywordtype">size_t</span>)blocks_per_row;</div>
+<div class="line"><span class="lineno">   66</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = 0; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt; aligned_embed_dim; ++<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>) {</div>
+<div class="line"><span class="lineno">   67</span>            <span class="keywordtype">float</span> sum = bias ? bias[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>] : 0.0f;</div>
+<div class="line"><span class="lineno">   68</span>            <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q8__0.html">block_q8_0</a> *w_row = weights + (size_t)<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * (<span class="keywordtype">size_t</span>)blocks_per_row;</div>
 <div class="line"><span class="lineno">   69</span> </div>
 <div class="line"><span class="lineno">   70</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> h = 0; h &lt; num_heads; ++h) {</div>
 <div class="line"><span class="lineno">   71</span>                <span class="keyword">const</span> uint8_t *a_row = attn_q8 +</div>
@@ -681,15 +681,16 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">   76</span>                <a class="code hl_function" href="ckernel__quant_8h.html#aea5f7a52ed3f21e0c6795766cfb28751">vec_dot_q8_0_q8_0</a>(aligned_head_dim, &amp;partial, w_head, a_row);</div>
 <div class="line"><span class="lineno">   77</span>                sum += partial;</div>
 <div class="line"><span class="lineno">   78</span>            }</div>
-<div class="line"><span class="lineno">   79</span>            out_row[n] = sum;</div>
+<div class="line"><span class="lineno">   79</span>            out_row[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>] = sum;</div>
 <div class="line"><span class="lineno">   80</span>        }</div>
 <div class="line"><span class="lineno">   81</span>    }</div>
 <div class="line"><span class="lineno">   82</span>}</div>
 <div class="ttc" id="ackernel__dtype_8h_html_afb7fc50f1a3ed20ee55989027c744c8f"><div class="ttname"><a href="ckernel__dtype_8h.html#afb7fc50f1a3ed20ee55989027c744c8f">ck_dtype_row_bytes</a></div><div class="ttdeci">static size_t ck_dtype_row_bytes(CKDataType dt, size_t n_elements)</div><div class="ttdoc">Calculate total bytes for n_elements of given dtype.</div><div class="ttdef"><b>Definition</b> <a href="ckernel__dtype_8h_source.html#l00145">ckernel_dtype.h:145</a></div></div>
 <div class="ttc" id="ackernel__quant_8h_html_aea5f7a52ed3f21e0c6795766cfb28751"><div class="ttname"><a href="ckernel__quant_8h.html#aea5f7a52ed3f21e0c6795766cfb28751">vec_dot_q8_0_q8_0</a></div><div class="ttdeci">void vec_dot_q8_0_q8_0(int n, float *s, const void *vx, const void *vy)</div><div class="ttdoc">Auto-dispatch quantized dot product Q8_0 x Q8_0.</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q8__0_8c_source.html#l01370">gemm_kernels_q8_0.c:1370</a></div></div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
 <div class="ttc" id="astructblock__q8__0_html"><div class="ttname"><a href="structblock__q8__0.html">block_q8_0</a></div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00104">ckernel_quant.h:104</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="ckernel__dtype_8h_source.html#l00043">CK_DT_Q8_0</a>, <a class="el" href="ckernel__dtype_8h_source.html#l00145">ck_dtype_row_bytes()</a>, <a class="el" href="ckernel__quant_8h_source.html#l00102">QK8_0</a>, and <a class="el" href="gemm__kernels__q8__0_8c_source.html#l01370">vec_dot_q8_0_q8_0()</a>.</p>
+<p class="reference">References <a class="el" href="ckernel__dtype_8h_source.html#l00043">CK_DT_Q8_0</a>, <a class="el" href="ckernel__dtype_8h_source.html#l00145">ck_dtype_row_bytes()</a>, <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>, <a class="el" href="ckernel__quant_8h_source.html#l00102">QK8_0</a>, and <a class="el" href="gemm__kernels__q8__0_8c_source.html#l01370">vec_dot_q8_0_q8_0()</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="mega__fused__attention__prefill__q8__0_8c_source.html#l00105">mega_fused_attention_prefill_q8_0()</a>.</p>
 

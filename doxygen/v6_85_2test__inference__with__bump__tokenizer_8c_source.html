@@ -237,31 +237,31 @@ $(function(){initNavTree('v6_85_2test__inference__with__bump__tokenizer_8c_sourc
 <div class="line"><a id="l00104" name="l00104"></a><span class="lineno">  104</span>    printf(<span class="stringliteral">&quot;\n&quot;</span>);</div>
 <div class="line"><a id="l00105" name="l00105"></a><span class="lineno">  105</span> </div>
 <div class="line"><a id="l00106" name="l00106"></a><span class="lineno">  106</span>    <span class="comment">/* Open BUMP file and read tokenizer data */</span></div>
-<div class="line"><a id="l00107" name="l00107"></a><span class="lineno">  107</span>    FILE *bf = fopen(bump_path, <span class="stringliteral">&quot;rb&quot;</span>);</div>
-<div class="line"><a id="l00108" name="l00108"></a><span class="lineno">  108</span>    <span class="keywordflow">if</span> (!bf) {</div>
+<div class="line"><a id="l00107" name="l00107"></a><span class="lineno">  107</span>    FILE *<a class="code hl_function" href="wide__decoder__kernels_8c.html#ae89afa5cf2af120b63db34940301671b">bf</a> = fopen(bump_path, <span class="stringliteral">&quot;rb&quot;</span>);</div>
+<div class="line"><a id="l00108" name="l00108"></a><span class="lineno">  108</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="wide__decoder__kernels_8c.html#ae89afa5cf2af120b63db34940301671b">bf</a>) {</div>
 <div class="line"><a id="l00109" name="l00109"></a><span class="lineno">  109</span>        fprintf(stderr, <span class="stringliteral">&quot;Cannot open BUMP: %s\n&quot;</span>, bump_path);</div>
 <div class="line"><a id="l00110" name="l00110"></a><span class="lineno">  110</span>        <span class="keywordflow">return</span> 1;</div>
 <div class="line"><a id="l00111" name="l00111"></a><span class="lineno">  111</span>    }</div>
 <div class="line"><a id="l00112" name="l00112"></a><span class="lineno">  112</span> </div>
 <div class="line"><a id="l00113" name="l00113"></a><span class="lineno">  113</span>    <span class="comment">/* Read vocab offsets */</span></div>
 <div class="line"><a id="l00114" name="l00114"></a><span class="lineno">  114</span>    int32_t *vocab_offsets = malloc(vocab_off_size);</div>
-<div class="line"><a id="l00115" name="l00115"></a><span class="lineno">  115</span>    fseek(bf, vocab_off_offset, SEEK_SET);</div>
-<div class="line"><a id="l00116" name="l00116"></a><span class="lineno">  116</span>    fread(vocab_offsets, 1, vocab_off_size, bf);</div>
+<div class="line"><a id="l00115" name="l00115"></a><span class="lineno">  115</span>    fseek(<a class="code hl_function" href="wide__decoder__kernels_8c.html#ae89afa5cf2af120b63db34940301671b">bf</a>, vocab_off_offset, SEEK_SET);</div>
+<div class="line"><a id="l00116" name="l00116"></a><span class="lineno">  116</span>    fread(vocab_offsets, 1, vocab_off_size, <a class="code hl_function" href="wide__decoder__kernels_8c.html#ae89afa5cf2af120b63db34940301671b">bf</a>);</div>
 <div class="line"><a id="l00117" name="l00117"></a><span class="lineno">  117</span> </div>
 <div class="line"><a id="l00118" name="l00118"></a><span class="lineno">  118</span>    <span class="comment">/* Read vocab strings */</span></div>
 <div class="line"><a id="l00119" name="l00119"></a><span class="lineno">  119</span>    <span class="keywordtype">char</span> *vocab_strings = malloc(vocab_str_size);</div>
-<div class="line"><a id="l00120" name="l00120"></a><span class="lineno">  120</span>    fseek(bf, vocab_str_offset, SEEK_SET);</div>
-<div class="line"><a id="l00121" name="l00121"></a><span class="lineno">  121</span>    fread(vocab_strings, 1, vocab_str_size, bf);</div>
+<div class="line"><a id="l00120" name="l00120"></a><span class="lineno">  120</span>    fseek(<a class="code hl_function" href="wide__decoder__kernels_8c.html#ae89afa5cf2af120b63db34940301671b">bf</a>, vocab_str_offset, SEEK_SET);</div>
+<div class="line"><a id="l00121" name="l00121"></a><span class="lineno">  121</span>    fread(vocab_strings, 1, vocab_str_size, <a class="code hl_function" href="wide__decoder__kernels_8c.html#ae89afa5cf2af120b63db34940301671b">bf</a>);</div>
 <div class="line"><a id="l00122" name="l00122"></a><span class="lineno">  122</span> </div>
 <div class="line"><a id="l00123" name="l00123"></a><span class="lineno">  123</span>    <span class="comment">/* Read merges */</span></div>
 <div class="line"><a id="l00124" name="l00124"></a><span class="lineno">  124</span>    int32_t *vocab_merges = NULL;</div>
 <div class="line"><a id="l00125" name="l00125"></a><span class="lineno">  125</span>    <span class="keywordflow">if</span> (<a class="code hl_variable" href="true__bpe_8h.html#a23e4d8a6c1c7c5660fd950589c26c9ca">num_merges</a> &gt; 0) {</div>
 <div class="line"><a id="l00126" name="l00126"></a><span class="lineno">  126</span>        vocab_merges = malloc(vocab_merge_size);</div>
-<div class="line"><a id="l00127" name="l00127"></a><span class="lineno">  127</span>        fseek(bf, vocab_merge_offset, SEEK_SET);</div>
-<div class="line"><a id="l00128" name="l00128"></a><span class="lineno">  128</span>        fread(vocab_merges, 1, vocab_merge_size, bf);</div>
+<div class="line"><a id="l00127" name="l00127"></a><span class="lineno">  127</span>        fseek(<a class="code hl_function" href="wide__decoder__kernels_8c.html#ae89afa5cf2af120b63db34940301671b">bf</a>, vocab_merge_offset, SEEK_SET);</div>
+<div class="line"><a id="l00128" name="l00128"></a><span class="lineno">  128</span>        fread(vocab_merges, 1, vocab_merge_size, <a class="code hl_function" href="wide__decoder__kernels_8c.html#ae89afa5cf2af120b63db34940301671b">bf</a>);</div>
 <div class="line"><a id="l00129" name="l00129"></a><span class="lineno">  129</span>    }</div>
 <div class="line"><a id="l00130" name="l00130"></a><span class="lineno">  130</span> </div>
-<div class="line"><a id="l00131" name="l00131"></a><span class="lineno">  131</span>    fclose(bf);</div>
+<div class="line"><a id="l00131" name="l00131"></a><span class="lineno">  131</span>    fclose(<a class="code hl_function" href="wide__decoder__kernels_8c.html#ae89afa5cf2af120b63db34940301671b">bf</a>);</div>
 <div class="line"><a id="l00132" name="l00132"></a><span class="lineno">  132</span> </div>
 <div class="line"><a id="l00133" name="l00133"></a><span class="lineno">  133</span>    <span class="comment">/* Initialize tokenizer */</span></div>
 <div class="line"><a id="l00134" name="l00134"></a><span class="lineno">  134</span>    CKTrueBPE *tokenizer = <a class="code hl_function" href="true__bpe_8c.html#a75be7d530bd4384a5e8f4c2f5d0b6118">ck_true_bpe_create</a>();</div>
@@ -327,7 +327,7 @@ $(function(){initNavTree('v6_85_2test__inference__with__bump__tokenizer_8c_sourc
 <div class="line"><a id="l00194" name="l00194"></a><span class="lineno">  194</span>    <span class="keywordflow">return</span> 0;</div>
 <div class="line"><a id="l00195" name="l00195"></a><span class="lineno">  195</span>}</div>
 </div>
-<div class="ttc" id="atrue__bpe_8c_html_a2575ccc3febd74fd764ead2153ac9c11"><div class="ttname"><a href="true__bpe_8c.html#a2575ccc3febd74fd764ead2153ac9c11">ck_true_bpe_encode</a></div><div class="ttdeci">int ck_true_bpe_encode(CKTrueBPE *bpe, const char *text, int text_len, int32_t *ids, int max_ids)</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8c_source.html#l01621">true_bpe.c:1621</a></div></div>
+<div class="ttc" id="atrue__bpe_8c_html_a2575ccc3febd74fd764ead2153ac9c11"><div class="ttname"><a href="true__bpe_8c.html#a2575ccc3febd74fd764ead2153ac9c11">ck_true_bpe_encode</a></div><div class="ttdeci">int ck_true_bpe_encode(CKTrueBPE *bpe, const char *text, int text_len, int32_t *ids, int max_ids)</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8c_source.html#l01542">true_bpe.c:1542</a></div></div>
 <div class="ttc" id="atrue__bpe_8c_html_a595b35162c872e368792875138226c51"><div class="ttname"><a href="true__bpe_8c.html#a595b35162c872e368792875138226c51">ck_true_bpe_free</a></div><div class="ttdeci">void ck_true_bpe_free(CKTrueBPE *bpe)</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8c_source.html#l00339">true_bpe.c:339</a></div></div>
 <div class="ttc" id="atrue__bpe_8c_html_a75be7d530bd4384a5e8f4c2f5d0b6118"><div class="ttname"><a href="true__bpe_8c.html#a75be7d530bd4384a5e8f4c2f5d0b6118">ck_true_bpe_create</a></div><div class="ttdeci">CKTrueBPE * ck_true_bpe_create(void)</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8c_source.html#l00278">true_bpe.c:278</a></div></div>
 <div class="ttc" id="atrue__bpe_8c_html_aa159885f672f877a611dd6ef903021b4"><div class="ttname"><a href="true__bpe_8c.html#aa159885f672f877a611dd6ef903021b4">ck_true_bpe_id_to_token</a></div><div class="ttdeci">const char * ck_true_bpe_id_to_token(const CKTrueBPE *bpe, int32_t id)</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8c_source.html#l00634">true_bpe.c:634</a></div></div>
@@ -338,6 +338,7 @@ $(function(){initNavTree('v6_85_2test__inference__with__bump__tokenizer_8c_sourc
 <div class="ttc" id="av6_85_2test__inference__with__bump__tokenizer_8c_html_a151fdeae40e6fbb0db0a7e940f7dfbc7"><div class="ttname"><a href="v6_85_2test__inference__with__bump__tokenizer_8c.html#a151fdeae40e6fbb0db0a7e940f7dfbc7">parse_manifest_int</a></div><div class="ttdeci">static int parse_manifest_int(const char *json, const char *key)</div><div class="ttdef"><b>Definition</b> <a href="#l00036">v6.5/test_inference_with_bump_tokenizer.c:36</a></div></div>
 <div class="ttc" id="av6_85_2test__inference__with__bump__tokenizer_8c_html_a39def78fc7ac19a8efed088d278bc3c7"><div class="ttname"><a href="v6_85_2test__inference__with__bump__tokenizer_8c.html#a39def78fc7ac19a8efed088d278bc3c7">parse_manifest_entry</a></div><div class="ttdeci">static bool parse_manifest_entry(const char *json, const char *name, size_t *offset, size_t *size)</div><div class="ttdef"><b>Definition</b> <a href="#l00017">v6.5/test_inference_with_bump_tokenizer.c:17</a></div></div>
 <div class="ttc" id="av6_85_2test__inference__with__bump__tokenizer_8c_html_a3c04138a5bfe5d72780bb7e82a18e627"><div class="ttname"><a href="v6_85_2test__inference__with__bump__tokenizer_8c.html#a3c04138a5bfe5d72780bb7e82a18e627">main</a></div><div class="ttdeci">int main(int argc, char **argv)</div><div class="ttdef"><b>Definition</b> <a href="#l00044">v6.5/test_inference_with_bump_tokenizer.c:44</a></div></div>
+<div class="ttc" id="awide__decoder__kernels_8c_html_ae89afa5cf2af120b63db34940301671b"><div class="ttname"><a href="wide__decoder__kernels_8c.html#ae89afa5cf2af120b63db34940301671b">bf</a></div><div class="ttdeci">static float bf(uint16_t v)</div><div class="ttdef"><b>Definition</b> <a href="wide__decoder__kernels_8c_source.html#l00026">wide_decoder_kernels.c:26</a></div></div>
 </div><!-- fragment --></div><!-- contents -->
 </div><!-- doc-content -->
 </div><!-- container -->

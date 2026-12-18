@@ -134,7 +134,7 @@ $(function(){initNavTree('memory__pool_8c.html','',''); });
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
-<tr class="memitem:a11253de42680a321ded636e9e3e0bb2c" id="r_a11253de42680a321ded636e9e3e0bb2c"><td class="memItemLeft" align="right" valign="top">static size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a11253de42680a321ded636e9e3e0bb2c">align_up</a> (size_t n, size_t align)</td></tr>
+<tr class="memitem:a11253de42680a321ded636e9e3e0bb2c" id="r_a11253de42680a321ded636e9e3e0bb2c"><td class="memItemLeft" align="right" valign="top">static size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a11253de42680a321ded636e9e3e0bb2c">align_up</a> (size_t <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, size_t align)</td></tr>
 <tr class="memitem:ad6214a9d8e0abc784c34a8598d886b55" id="r_ad6214a9d8e0abc784c34a8598d886b55"><td class="memItemLeft" align="right" valign="top">void *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad6214a9d8e0abc784c34a8598d886b55">ck_tokenizer_mempool_alloc</a> (<a class="el" href="structCKTokenizerMemPool.html">CKTokenizerMemPool</a> *pool, size_t size)</td></tr>
 <tr class="memitem:a63d36091faee64dbc51d665974939724" id="r_a63d36091faee64dbc51d665974939724"><td class="memItemLeft" align="right" valign="top">void *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a63d36091faee64dbc51d665974939724">ck_tokenizer_mempool_alloc_aligned</a> (<a class="el" href="structCKTokenizerMemPool.html">CKTokenizerMemPool</a> *pool, size_t size, size_t align)</td></tr>
 <tr class="memitem:a8235172a28dfe58996c66c23d36bc8cb" id="r_a8235172a28dfe58996c66c23d36bc8cb"><td class="memItemLeft" align="right" valign="top">size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8235172a28dfe58996c66c23d36bc8cb">ck_tokenizer_mempool_available</a> (<a class="el" href="structCKTokenizerMemPool.html">CKTokenizerMemPool</a> *pool)</td></tr>
@@ -175,9 +175,12 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="memory__pool_8c_source.html#l00037">37</a> of file <a class="el" href="memory__pool_8c_source.html">memory_pool.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">   37</span>                                               {</div>
-<div class="line"><span class="lineno">   38</span>    <span class="keywordflow">return</span> (n + align - 1) &amp; ~(align - 1);</div>
+<div class="line"><span class="lineno">   38</span>    <span class="keywordflow">return</span> (<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + align - 1) &amp; ~(align - 1);</div>
 <div class="line"><span class="lineno">   39</span>}</div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
 </div><!-- fragment -->
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
+
 <p class="reference">Referenced by <a class="el" href="memory__pool_8c_source.html#l00041">ck_tokenizer_mempool_alloc()</a>, and <a class="el" href="memory__pool_8c_source.html#l00058">ck_tokenizer_mempool_alloc_aligned()</a>.</p>
 
 </div>

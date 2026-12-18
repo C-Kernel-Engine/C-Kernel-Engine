@@ -176,7 +176,7 @@ Functions</h2></td></tr>
 <tr class="memitem:ab18b368ff8a584e1d9b98d2835819a1b" id="r_ab18b368ff8a584e1d9b98d2835819a1b"><td class="memItemLeft" align="right" valign="top">static <a class="el" href="#a27864a89a83d33a52b1cdb6d9b26dc78">ck_f16_ggml_mul_mat_fn</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab18b368ff8a584e1d9b98d2835819a1b">ck_f16_resolve_ggml_mul_mat</a> (void)</td></tr>
 <tr class="memitem:ac00f956897729e7310917063ae070fbc" id="r_ac00f956897729e7310917063ae070fbc"><td class="memItemLeft" align="right" valign="top">static <a class="el" href="#a0aee398bdf2bd588b1ef3113c0ae3d71">ck_f16_ggml_new_graph_fn</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac00f956897729e7310917063ae070fbc">ck_f16_resolve_ggml_new_graph</a> (void)</td></tr>
 <tr class="memitem:ab08de23de9e774e0a37acf25c13f8f73" id="r_ab08de23de9e774e0a37acf25c13f8f73"><td class="memItemLeft" align="right" valign="top">static <a class="el" href="#aa60afe7cf8782f139254aed8f421c0e7">ck_f16_ggml_new_tensor_2d_fn</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab08de23de9e774e0a37acf25c13f8f73">ck_f16_resolve_ggml_new_tensor_2d</a> (void)</td></tr>
-<tr class="memitem:ac7eda74f9d497908dbabc7a5199b504d" id="r_ac7eda74f9d497908dbabc7a5199b504d"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac7eda74f9d497908dbabc7a5199b504d">ck_f32_to_f16_row_local</a> (uint16_t *dst, const float *src, int n)</td></tr>
+<tr class="memitem:ac7eda74f9d497908dbabc7a5199b504d" id="r_ac7eda74f9d497908dbabc7a5199b504d"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac7eda74f9d497908dbabc7a5199b504d">ck_f32_to_f16_row_local</a> (uint16_t *dst, const float *src, int <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>)</td></tr>
 <tr class="memitem:aa2629275daf9039538cad58cd5bfdb7c" id="r_aa2629275daf9039538cad58cd5bfdb7c"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa2629275daf9039538cad58cd5bfdb7c">ck_gemm_f16_input_fp16_work</a> (int ith, int nth, void *opaque)</td></tr>
 <tr class="memitem:a58884c9c5419ccbc6acc0affb35a64ab" id="r_a58884c9c5419ccbc6acc0affb35a64ab"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a58884c9c5419ccbc6acc0affb35a64ab">ck_gemm_f16_pick_active_threads</a> (const ck_threadpool_t *pool, int M, int N, int K)</td></tr>
 <tr class="memitem:afc56e2a287d43968dfd65cd0af95fa75" id="r_afc56e2a287d43968dfd65cd0af95fa75"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#afc56e2a287d43968dfd65cd0af95fa75">ck_gemm_f16_threadpool_enabled</a> (int M, int N, int K)</td></tr>
@@ -1086,34 +1086,35 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="fragment"><div class="line"><span class="lineno">  293</span>{</div>
 <div class="line"><span class="lineno">  294</span><span class="preprocessor">#ifdef __AVX512F__</span></div>
 <div class="line"><span class="lineno">  295</span>    <span class="keywordtype">int</span> i = 0;</div>
-<div class="line"><span class="lineno">  296</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> n16 = (n / 16) * 16;</div>
+<div class="line"><span class="lineno">  296</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> n16 = (<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> / 16) * 16;</div>
 <div class="line"><span class="lineno">  297</span>    <span class="keywordflow">for</span> (; i &lt; n16; i += 16) {</div>
 <div class="line"><span class="lineno">  298</span>        <span class="keyword">const</span> __m512 v = _mm512_loadu_ps(src + i);</div>
 <div class="line"><span class="lineno">  299</span>        <span class="keyword">const</span> __m256i h = _mm512_cvtps_ph(v, 0);</div>
 <div class="line"><span class="lineno">  300</span>        _mm256_storeu_si256((__m256i *)(dst + i), h);</div>
 <div class="line"><span class="lineno">  301</span>    }</div>
-<div class="line"><span class="lineno">  302</span>    <span class="keywordflow">for</span> (; i &lt; n; ++i) {</div>
+<div class="line"><span class="lineno">  302</span>    <span class="keywordflow">for</span> (; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; ++i) {</div>
 <div class="line"><span class="lineno">  303</span>        dst[i] = <a class="code hl_define" href="#ae9f44b9540b2b8d83760c1941ce8ccd2">fp32_to_fp16</a>(src[i]);</div>
 <div class="line"><span class="lineno">  304</span>    }</div>
 <div class="line"><span class="lineno">  305</span><span class="preprocessor">#elif defined(__F16C__) &amp;&amp; defined(__AVX__)</span></div>
 <div class="line"><span class="lineno">  306</span>    <span class="keywordtype">int</span> i = 0;</div>
-<div class="line"><span class="lineno">  307</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> n8 = (n / 8) * 8;</div>
+<div class="line"><span class="lineno">  307</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> n8 = (<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> / 8) * 8;</div>
 <div class="line"><span class="lineno">  308</span>    <span class="keywordflow">for</span> (; i &lt; n8; i += 8) {</div>
 <div class="line"><span class="lineno">  309</span>        <span class="keyword">const</span> __m256 v = _mm256_loadu_ps(src + i);</div>
 <div class="line"><span class="lineno">  310</span>        <span class="keyword">const</span> __m128i h = _mm256_cvtps_ph(v, 0);</div>
 <div class="line"><span class="lineno">  311</span>        _mm_storeu_si128((__m128i *)(dst + i), h);</div>
 <div class="line"><span class="lineno">  312</span>    }</div>
-<div class="line"><span class="lineno">  313</span>    <span class="keywordflow">for</span> (; i &lt; n; ++i) {</div>
+<div class="line"><span class="lineno">  313</span>    <span class="keywordflow">for</span> (; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; ++i) {</div>
 <div class="line"><span class="lineno">  314</span>        dst[i] = <a class="code hl_define" href="#ae9f44b9540b2b8d83760c1941ce8ccd2">fp32_to_fp16</a>(src[i]);</div>
 <div class="line"><span class="lineno">  315</span>    }</div>
 <div class="line"><span class="lineno">  316</span><span class="preprocessor">#else</span></div>
-<div class="line"><span class="lineno">  317</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; n; ++i) {</div>
+<div class="line"><span class="lineno">  317</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; ++i) {</div>
 <div class="line"><span class="lineno">  318</span>        dst[i] = <a class="code hl_define" href="#ae9f44b9540b2b8d83760c1941ce8ccd2">fp32_to_fp16</a>(src[i]);</div>
 <div class="line"><span class="lineno">  319</span>    }</div>
 <div class="line"><span class="lineno">  320</span><span class="preprocessor">#endif</span></div>
 <div class="line"><span class="lineno">  321</span>}</div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="gemm__kernels__f16_8c_source.html#l00280">fp32_to_fp16</a>.</p>
+<p class="reference">References <a class="el" href="gemm__kernels__f16_8c_source.html#l00280">fp32_to_fp16</a>, and <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="gemm__kernels__f16_8c_source.html#l00836">ck_gemm_f16_input_fp16_work()</a>, and <a class="el" href="gemm__kernels__f16_8c_source.html#l00782">gemm_f16_input_fp16_ref()</a>.</p>
 
@@ -1201,8 +1202,8 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  883</span>            <span class="keywordflow">continue</span>;</div>
 <div class="line"><span class="lineno">  884</span>        }</div>
 <div class="line"><span class="lineno">  885</span><span class="preprocessor">#endif</span></div>
-<div class="line"><span class="lineno">  886</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> n = n0; n &lt; n0 + token_count; ++n) {</div>
-<div class="line"><span class="lineno">  887</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *x_row = args-&gt;X + (size_t)n * (<span class="keywordtype">size_t</span>)K;</div>
+<div class="line"><span class="lineno">  886</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = n0; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt; n0 + token_count; ++<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>) {</div>
+<div class="line"><span class="lineno">  887</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *x_row = args-&gt;X + (size_t)<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * (<span class="keywordtype">size_t</span>)K;</div>
 <div class="line"><span class="lineno">  888</span>        uint16_t x_f16[K];</div>
 <div class="line"><span class="lineno">  889</span> </div>
 <div class="line"><span class="lineno">  890</span>        <a class="code hl_function" href="#ac7eda74f9d497908dbabc7a5199b504d">ck_f32_to_f16_row_local</a>(x_f16, x_row, K);</div>
@@ -1213,26 +1214,26 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  895</span>            <span class="keywordtype">float</span> sums[4];</div>
 <div class="line"><span class="lineno">  896</span>            ck_dot_f16_f16_avx512_4(</div>
 <div class="line"><span class="lineno">  897</span>                args-&gt;W + (<span class="keywordtype">size_t</span>)row * (<span class="keywordtype">size_t</span>)K, x_f16, K, sums);</div>
-<div class="line"><span class="lineno">  898</span>            args-&gt;Y[(size_t)n * (<span class="keywordtype">size_t</span>)M + (size_t)row] = sums[0];</div>
-<div class="line"><span class="lineno">  899</span>            args-&gt;Y[(size_t)n * (<span class="keywordtype">size_t</span>)M + (size_t)row + 1] = sums[1];</div>
-<div class="line"><span class="lineno">  900</span>            args-&gt;Y[(size_t)n * (<span class="keywordtype">size_t</span>)M + (size_t)row + 2] = sums[2];</div>
-<div class="line"><span class="lineno">  901</span>            args-&gt;Y[(size_t)n * (<span class="keywordtype">size_t</span>)M + (size_t)row + 3] = sums[3];</div>
+<div class="line"><span class="lineno">  898</span>            args-&gt;Y[(size_t)<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * (<span class="keywordtype">size_t</span>)M + (size_t)row] = sums[0];</div>
+<div class="line"><span class="lineno">  899</span>            args-&gt;Y[(size_t)<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * (<span class="keywordtype">size_t</span>)M + (size_t)row + 1] = sums[1];</div>
+<div class="line"><span class="lineno">  900</span>            args-&gt;Y[(size_t)<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * (<span class="keywordtype">size_t</span>)M + (size_t)row + 2] = sums[2];</div>
+<div class="line"><span class="lineno">  901</span>            args-&gt;Y[(size_t)<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * (<span class="keywordtype">size_t</span>)M + (size_t)row + 3] = sums[3];</div>
 <div class="line"><span class="lineno">  902</span>        }</div>
 <div class="line"><span class="lineno">  903</span><span class="preprocessor">#elif defined(__F16C__) &amp;&amp; defined(__AVX__)</span></div>
 <div class="line"><span class="lineno">  904</span>        <span class="keywordflow">for</span> (; row + 3 &lt; M; row += 4) {</div>
 <div class="line"><span class="lineno">  905</span>            <span class="keywordtype">float</span> sums[4];</div>
 <div class="line"><span class="lineno">  906</span>            ck_dot_f16_f16_avx4(</div>
 <div class="line"><span class="lineno">  907</span>                args-&gt;W + (<span class="keywordtype">size_t</span>)row * (<span class="keywordtype">size_t</span>)K, x_f16, K, sums);</div>
-<div class="line"><span class="lineno">  908</span>            args-&gt;Y[(size_t)n * (<span class="keywordtype">size_t</span>)M + (size_t)row] = sums[0];</div>
-<div class="line"><span class="lineno">  909</span>            args-&gt;Y[(size_t)n * (<span class="keywordtype">size_t</span>)M + (size_t)row + 1] = sums[1];</div>
-<div class="line"><span class="lineno">  910</span>            args-&gt;Y[(size_t)n * (<span class="keywordtype">size_t</span>)M + (size_t)row + 2] = sums[2];</div>
-<div class="line"><span class="lineno">  911</span>            args-&gt;Y[(size_t)n * (<span class="keywordtype">size_t</span>)M + (size_t)row + 3] = sums[3];</div>
+<div class="line"><span class="lineno">  908</span>            args-&gt;Y[(size_t)<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * (<span class="keywordtype">size_t</span>)M + (size_t)row] = sums[0];</div>
+<div class="line"><span class="lineno">  909</span>            args-&gt;Y[(size_t)<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * (<span class="keywordtype">size_t</span>)M + (size_t)row + 1] = sums[1];</div>
+<div class="line"><span class="lineno">  910</span>            args-&gt;Y[(size_t)<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * (<span class="keywordtype">size_t</span>)M + (size_t)row + 2] = sums[2];</div>
+<div class="line"><span class="lineno">  911</span>            args-&gt;Y[(size_t)<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * (<span class="keywordtype">size_t</span>)M + (size_t)row + 3] = sums[3];</div>
 <div class="line"><span class="lineno">  912</span>        }</div>
 <div class="line"><span class="lineno">  913</span><span class="preprocessor">#endif</span></div>
 <div class="line"><span class="lineno">  914</span>        <span class="keywordflow">for</span> (; row &lt; M; ++row) {</div>
 <div class="line"><span class="lineno">  915</span>            <span class="keyword">const</span> uint16_t *w_row = args-&gt;W + (size_t)row * (<span class="keywordtype">size_t</span>)K;</div>
 <div class="line"><span class="lineno">  916</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> sum = <a class="code hl_function" href="#a2311f035a807c2c3377f8ccea8cb246e">ck_dot_f16_f16_local</a>(w_row, x_f16, K);</div>
-<div class="line"><span class="lineno">  917</span>            args-&gt;Y[(size_t)n * (<span class="keywordtype">size_t</span>)M + (size_t)row] = sum;</div>
+<div class="line"><span class="lineno">  917</span>            args-&gt;Y[(size_t)<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * (<span class="keywordtype">size_t</span>)M + (size_t)row] = sum;</div>
 <div class="line"><span class="lineno">  918</span>        }</div>
 <div class="line"><span class="lineno">  919</span>        }</div>
 <div class="line"><span class="lineno">  920</span>    }</div>
@@ -1241,7 +1242,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="ttc" id="agemm__kernels__f16_8c_html_a26af1320a349370cf24a9c1fcdd17661"><div class="ttname"><a href="#a26af1320a349370cf24a9c1fcdd17661">gemm_f16</a></div><div class="ttdeci">void gemm_f16(float *Y, const uint16_t *W, const float *X, int M, int N, int K)</div><div class="ttdoc">Auto-dispatch GEMM based on available SIMD.</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__f16_8c_source.html#l00752">gemm_kernels_f16.c:752</a></div></div>
 <div class="ttc" id="agemm__kernels__f16_8c_html_ac7eda74f9d497908dbabc7a5199b504d"><div class="ttname"><a href="#ac7eda74f9d497908dbabc7a5199b504d">ck_f32_to_f16_row_local</a></div><div class="ttdeci">static void ck_f32_to_f16_row_local(uint16_t *dst, const float *src, int n)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__f16_8c_source.html#l00292">gemm_kernels_f16.c:292</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="gemm__kernels__f16_8c_source.html#l00568">ck_dot_f16_f16_local()</a>, <a class="el" href="gemm__kernels__f16_8c_source.html#l00292">ck_f32_to_f16_row_local()</a>, <a class="el" href="utf8_8c_source.html#l00215">end</a>, and <a class="el" href="gemm__kernels__f16_8c_source.html#l00752">gemm_f16()</a>.</p>
+<p class="reference">References <a class="el" href="gemm__kernels__f16_8c_source.html#l00568">ck_dot_f16_f16_local()</a>, <a class="el" href="gemm__kernels__f16_8c_source.html#l00292">ck_f32_to_f16_row_local()</a>, <a class="el" href="utf8_8c_source.html#l00215">end</a>, <a class="el" href="gemm__kernels__f16_8c_source.html#l00752">gemm_f16()</a>, and <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="gemm__kernels__f16_8c_source.html#l00956">gemm_f16_input_fp16_threadpool()</a>.</p>
 
@@ -1622,8 +1623,8 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  760</span>    <span class="comment">// Match the pinned mixed-input dot. Each lane keeps its own sum until</span></div>
 <div class="line"><span class="lineno">  761</span>    <span class="comment">// the final AVX reduction. Scalar accumulation changes the rounding.</span></div>
 <div class="line"><span class="lineno">  762</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> k8 = K / 8 * 8;</div>
-<div class="line"><span class="lineno">  763</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> n = 0; n &lt; N; ++n) {</div>
-<div class="line"><span class="lineno">  764</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *x = X + (size_t)n * K;</div>
+<div class="line"><span class="lineno">  763</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = 0; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt; N; ++<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>) {</div>
+<div class="line"><span class="lineno">  764</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *x = X + (size_t)<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * K;</div>
 <div class="line"><span class="lineno">  765</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; M; ++row) {</div>
 <div class="line"><span class="lineno">  766</span>            <span class="keyword">const</span> uint16_t *w = W + (size_t)row * K;</div>
 <div class="line"><span class="lineno">  767</span>            __m256 acc = _mm256_setzero_ps();</div>
@@ -1633,7 +1634,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  771</span>            }</div>
 <div class="line"><span class="lineno">  772</span>            <span class="keywordtype">float</span> sum = ck_hsum256_ps(acc);</div>
 <div class="line"><span class="lineno">  773</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> k = k8; k &lt; K; ++k) sum += <a class="code hl_define" href="#a5f379940f9b0147bf4f339d732f3341d">fp16_to_fp32</a>(w[k]) * x[k];</div>
-<div class="line"><span class="lineno">  774</span>            Y[(size_t)n * M + row] = sum;</div>
+<div class="line"><span class="lineno">  774</span>            Y[(size_t)<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * M + row] = sum;</div>
 <div class="line"><span class="lineno">  775</span>        }</div>
 <div class="line"><span class="lineno">  776</span>    }</div>
 <div class="line"><span class="lineno">  777</span><span class="preprocessor">#else</span></div>
@@ -1642,7 +1643,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  780</span>}</div>
 <div class="ttc" id="agemm__kernels__f16_8c_html_a0989256b6558ca88475731f3fd05d699"><div class="ttname"><a href="#a0989256b6558ca88475731f3fd05d699">gemm_f16_ref</a></div><div class="ttdeci">void gemm_f16_ref(float *Y, const uint16_t *W, const float *X, int M, int N, int K)</div><div class="ttdoc">Matrix-matrix multiply with FP16 weights (scalar reference).</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__f16_8c_source.html#l00699">gemm_kernels_f16.c:699</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="gemm__kernels__f16_8c_source.html#l00279">fp16_to_fp32</a>, and <a class="el" href="gemm__kernels__f16_8c_source.html#l00699">gemm_f16_ref()</a>.</p>
+<p class="reference">References <a class="el" href="gemm__kernels__f16_8c_source.html#l00279">fp16_to_fp32</a>, <a class="el" href="gemm__kernels__f16_8c_source.html#l00699">gemm_f16_ref()</a>, and <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="gemm__kernels__f16_8c_source.html#l00836">ck_gemm_f16_input_fp16_work()</a>, and <a class="el" href="gemm__kernels__f16_8c_source.html#l00996">gemm_nt_f16()</a>.</p>
 
@@ -1691,13 +1692,13 @@ CK-ENGINE KERNEL RULES:</h1>
 
 <p class="definition">Definition at line <a class="el" href="gemm__kernels__f16_8c_source.html#l01325">1325</a> of file <a class="el" href="gemm__kernels__f16_8c_source.html">gemm_kernels_f16.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno"> 1329</span>{</div>
-<div class="line"><span class="lineno"> 1330</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> n = 0; n &lt; N; n++) {</div>
-<div class="line"><span class="lineno"> 1331</span>        <a class="code hl_function" href="#ab64031adeb76f584f88d8b4f29c37466">gemv_f16_backward</a>(&amp;dX[n * K], W, &amp;dY[n * M], M, K);</div>
+<div class="line"><span class="lineno"> 1330</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = 0; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt; N; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>++) {</div>
+<div class="line"><span class="lineno"> 1331</span>        <a class="code hl_function" href="#ab64031adeb76f584f88d8b4f29c37466">gemv_f16_backward</a>(&amp;dX[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * K], W, &amp;dY[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * M], M, K);</div>
 <div class="line"><span class="lineno"> 1332</span>    }</div>
 <div class="line"><span class="lineno"> 1333</span>}</div>
 <div class="ttc" id="agemm__kernels__f16_8c_html_ab64031adeb76f584f88d8b4f29c37466"><div class="ttname"><a href="#ab64031adeb76f584f88d8b4f29c37466">gemv_f16_backward</a></div><div class="ttdeci">void gemv_f16_backward(float *dX, const uint16_t *W, const float *dY, int M, int K)</div><div class="ttdoc">Auto-dispatch backward.</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__f16_8c_source.html#l01310">gemm_kernels_f16.c:1310</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="gemm__kernels__f16_8c_source.html#l01310">gemv_f16_backward()</a>.</p>
+<p class="reference">References <a class="el" href="gemm__kernels__f16_8c_source.html#l01310">gemv_f16_backward()</a>, and <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
 
 </div>
 </div>
@@ -1751,8 +1752,8 @@ CK-ENGINE KERNEL RULES:</h1>
 <p class="definition">Definition at line <a class="el" href="gemm__kernels__f16_8c_source.html#l00782">782</a> of file <a class="el" href="gemm__kernels__f16_8c_source.html">gemm_kernels_f16.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">  786</span>{</div>
 <div class="line"><span class="lineno">  787</span><span class="preprocessor">#pragma omp parallel for schedule(static) if(N &gt; 1)</span></div>
-<div class="line"><span class="lineno">  788</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> n = 0; n &lt; N; ++n) {</div>
-<div class="line"><span class="lineno">  789</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *x_row = &amp;X[(size_t)n * (<span class="keywordtype">size_t</span>)K];</div>
+<div class="line"><span class="lineno">  788</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = 0; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt; N; ++<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>) {</div>
+<div class="line"><span class="lineno">  789</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *x_row = &amp;X[(size_t)<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * (<span class="keywordtype">size_t</span>)K];</div>
 <div class="line"><span class="lineno">  790</span>        uint16_t x_f16[K];</div>
 <div class="line"><span class="lineno">  791</span> </div>
 <div class="line"><span class="lineno">  792</span>        <a class="code hl_function" href="#ac7eda74f9d497908dbabc7a5199b504d">ck_f32_to_f16_row_local</a>(x_f16, x_row, K);</div>
@@ -1763,30 +1764,30 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  797</span>            <span class="keywordtype">float</span> sums[4];</div>
 <div class="line"><span class="lineno">  798</span>            ck_dot_f16_f16_avx512_4(</div>
 <div class="line"><span class="lineno">  799</span>                &amp;W[(<span class="keywordtype">size_t</span>)row * (<span class="keywordtype">size_t</span>)K], x_f16, K, sums);</div>
-<div class="line"><span class="lineno">  800</span>            Y[(size_t)n * (<span class="keywordtype">size_t</span>)M + (size_t)row] = sums[0];</div>
-<div class="line"><span class="lineno">  801</span>            Y[(size_t)n * (<span class="keywordtype">size_t</span>)M + (size_t)row + 1] = sums[1];</div>
-<div class="line"><span class="lineno">  802</span>            Y[(size_t)n * (<span class="keywordtype">size_t</span>)M + (size_t)row + 2] = sums[2];</div>
-<div class="line"><span class="lineno">  803</span>            Y[(size_t)n * (<span class="keywordtype">size_t</span>)M + (size_t)row + 3] = sums[3];</div>
+<div class="line"><span class="lineno">  800</span>            Y[(size_t)<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * (<span class="keywordtype">size_t</span>)M + (size_t)row] = sums[0];</div>
+<div class="line"><span class="lineno">  801</span>            Y[(size_t)<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * (<span class="keywordtype">size_t</span>)M + (size_t)row + 1] = sums[1];</div>
+<div class="line"><span class="lineno">  802</span>            Y[(size_t)<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * (<span class="keywordtype">size_t</span>)M + (size_t)row + 2] = sums[2];</div>
+<div class="line"><span class="lineno">  803</span>            Y[(size_t)<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * (<span class="keywordtype">size_t</span>)M + (size_t)row + 3] = sums[3];</div>
 <div class="line"><span class="lineno">  804</span>        }</div>
 <div class="line"><span class="lineno">  805</span><span class="preprocessor">#elif defined(__F16C__) &amp;&amp; defined(__AVX__)</span></div>
 <div class="line"><span class="lineno">  806</span>        <span class="keywordflow">for</span> (; row + 3 &lt; M; row += 4) {</div>
 <div class="line"><span class="lineno">  807</span>            <span class="keywordtype">float</span> sums[4];</div>
 <div class="line"><span class="lineno">  808</span>            ck_dot_f16_f16_avx4(&amp;W[(<span class="keywordtype">size_t</span>)row * (<span class="keywordtype">size_t</span>)K], x_f16, K, sums);</div>
-<div class="line"><span class="lineno">  809</span>            Y[(size_t)n * (<span class="keywordtype">size_t</span>)M + (size_t)row] = sums[0];</div>
-<div class="line"><span class="lineno">  810</span>            Y[(size_t)n * (<span class="keywordtype">size_t</span>)M + (size_t)row + 1] = sums[1];</div>
-<div class="line"><span class="lineno">  811</span>            Y[(size_t)n * (<span class="keywordtype">size_t</span>)M + (size_t)row + 2] = sums[2];</div>
-<div class="line"><span class="lineno">  812</span>            Y[(size_t)n * (<span class="keywordtype">size_t</span>)M + (size_t)row + 3] = sums[3];</div>
+<div class="line"><span class="lineno">  809</span>            Y[(size_t)<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * (<span class="keywordtype">size_t</span>)M + (size_t)row] = sums[0];</div>
+<div class="line"><span class="lineno">  810</span>            Y[(size_t)<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * (<span class="keywordtype">size_t</span>)M + (size_t)row + 1] = sums[1];</div>
+<div class="line"><span class="lineno">  811</span>            Y[(size_t)<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * (<span class="keywordtype">size_t</span>)M + (size_t)row + 2] = sums[2];</div>
+<div class="line"><span class="lineno">  812</span>            Y[(size_t)<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * (<span class="keywordtype">size_t</span>)M + (size_t)row + 3] = sums[3];</div>
 <div class="line"><span class="lineno">  813</span>        }</div>
 <div class="line"><span class="lineno">  814</span><span class="preprocessor">#endif</span></div>
 <div class="line"><span class="lineno">  815</span>        <span class="keywordflow">for</span> (; row &lt; M; ++row) {</div>
 <div class="line"><span class="lineno">  816</span>            <span class="keyword">const</span> uint16_t *w_row = &amp;W[(size_t)row * (<span class="keywordtype">size_t</span>)K];</div>
 <div class="line"><span class="lineno">  817</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> sum = <a class="code hl_function" href="#a2311f035a807c2c3377f8ccea8cb246e">ck_dot_f16_f16_local</a>(w_row, x_f16, K);</div>
-<div class="line"><span class="lineno">  818</span>            Y[(size_t)n * (<span class="keywordtype">size_t</span>)M + (size_t)row] = sum;</div>
+<div class="line"><span class="lineno">  818</span>            Y[(size_t)<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * (<span class="keywordtype">size_t</span>)M + (size_t)row] = sum;</div>
 <div class="line"><span class="lineno">  819</span>        }</div>
 <div class="line"><span class="lineno">  820</span>    }</div>
 <div class="line"><span class="lineno">  821</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="gemm__kernels__f16_8c_source.html#l00568">ck_dot_f16_f16_local()</a>, and <a class="el" href="gemm__kernels__f16_8c_source.html#l00292">ck_f32_to_f16_row_local()</a>.</p>
+<p class="reference">References <a class="el" href="gemm__kernels__f16_8c_source.html#l00568">ck_dot_f16_f16_local()</a>, <a class="el" href="gemm__kernels__f16_8c_source.html#l00292">ck_f32_to_f16_row_local()</a>, and <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="gemm__kernels__f16_8c_source.html#l00996">gemm_nt_f16()</a>.</p>
 
@@ -1928,13 +1929,13 @@ CK-ENGINE KERNEL RULES:</h1>
 
 <p class="definition">Definition at line <a class="el" href="gemm__kernels__f16_8c_source.html#l00699">699</a> of file <a class="el" href="gemm__kernels__f16_8c_source.html">gemm_kernels_f16.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">  703</span>{</div>
-<div class="line"><span class="lineno">  704</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> n = 0; n &lt; N; n++) {</div>
-<div class="line"><span class="lineno">  705</span>        <a class="code hl_function" href="#ad6d51484dcc39875b14497382eebf7f4">gemv_f16_ref</a>(&amp;Y[n * M], W, &amp;X[n * K], M, K);</div>
+<div class="line"><span class="lineno">  704</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = 0; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt; N; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>++) {</div>
+<div class="line"><span class="lineno">  705</span>        <a class="code hl_function" href="#ad6d51484dcc39875b14497382eebf7f4">gemv_f16_ref</a>(&amp;Y[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * M], W, &amp;X[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * K], M, K);</div>
 <div class="line"><span class="lineno">  706</span>    }</div>
 <div class="line"><span class="lineno">  707</span>}</div>
 <div class="ttc" id="agemm__kernels__f16_8c_html_ad6d51484dcc39875b14497382eebf7f4"><div class="ttname"><a href="#ad6d51484dcc39875b14497382eebf7f4">gemv_f16_ref</a></div><div class="ttdeci">void gemv_f16_ref(float *y, const uint16_t *W, const float *x, int M, int K)</div><div class="ttdoc">Matrix-vector multiply with FP16 weights (scalar reference).</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__f16_8c_source.html#l00607">gemm_kernels_f16.c:607</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="gemm__kernels__f16_8c_source.html#l00607">gemv_f16_ref()</a>.</p>
+<p class="reference">References <a class="el" href="gemm__kernels__f16_8c_source.html#l00607">gemv_f16_ref()</a>, and <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="gemm__kernels__f16_8c_source.html#l00752">gemm_f16()</a>.</p>
 
@@ -2108,20 +2109,20 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno"> 1054</span>        }</div>
 <div class="line"><span class="lineno"> 1055</span> </div>
 <div class="line"><span class="lineno"> 1056</span>        <span class="keywordtype">float</span> *c_row = <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a> + (size_t)m * (<span class="keywordtype">size_t</span>)N;</div>
-<div class="line"><span class="lineno"> 1057</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> n = 0; n &lt; N; ++n) {</div>
-<div class="line"><span class="lineno"> 1058</span>            <span class="keyword">const</span> uint16_t *w_row = W + (size_t)n * (<span class="keywordtype">size_t</span>)K;</div>
-<div class="line"><span class="lineno"> 1059</span>            <span class="keywordtype">float</span> sum = bias ? bias[n] : 0.0f;</div>
+<div class="line"><span class="lineno"> 1057</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = 0; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt; N; ++<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>) {</div>
+<div class="line"><span class="lineno"> 1058</span>            <span class="keyword">const</span> uint16_t *w_row = W + (size_t)<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * (<span class="keywordtype">size_t</span>)K;</div>
+<div class="line"><span class="lineno"> 1059</span>            <span class="keywordtype">float</span> sum = bias ? bias[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>] : 0.0f;</div>
 <div class="line"><span class="lineno"> 1060</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> k = 0; k &lt; K; ++k) {</div>
 <div class="line"><span class="lineno"> 1061</span>                sum += <a class="code hl_define" href="#a5f379940f9b0147bf4f339d732f3341d">fp16_to_fp32</a>(w_row[k]) * <a class="code hl_define" href="#a5f379940f9b0147bf4f339d732f3341d">fp16_to_fp32</a>(a_f16[k]);</div>
 <div class="line"><span class="lineno"> 1062</span>            }</div>
 <div class="line"><span class="lineno"> 1063</span>            <span class="keywordflow">if</span> (sum &lt; out_min) sum = out_min;</div>
 <div class="line"><span class="lineno"> 1064</span>            <span class="keywordflow">if</span> (sum &gt; out_max) sum = out_max;</div>
-<div class="line"><span class="lineno"> 1065</span>            c_row[n] = sum;</div>
+<div class="line"><span class="lineno"> 1065</span>            c_row[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>] = sum;</div>
 <div class="line"><span class="lineno"> 1066</span>        }</div>
 <div class="line"><span class="lineno"> 1067</span>    }</div>
 <div class="line"><span class="lineno"> 1068</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="show__config_8c_source.html#l00039">C</a>, <a class="el" href="gemm__kernels__f16_8c_source.html#l00279">fp16_to_fp32</a>, and <a class="el" href="gemm__kernels__f16_8c_source.html#l00280">fp32_to_fp16</a>.</p>
+<p class="reference">References <a class="el" href="show__config_8c_source.html#l00039">C</a>, <a class="el" href="gemm__kernels__f16_8c_source.html#l00279">fp16_to_fp32</a>, <a class="el" href="gemm__kernels__f16_8c_source.html#l00280">fp32_to_fp16</a>, and <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
 
 </div>
 </div>
@@ -2362,8 +2363,8 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  247</span>                   src + (<span class="keywordtype">size_t</span>) m * (<span class="keywordtype">size_t</span>) N,</div>
 <div class="line"><span class="lineno">  248</span>                   (<span class="keywordtype">size_t</span>) N * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
 <div class="line"><span class="lineno">  249</span>            <span class="keywordflow">if</span> (bias) {</div>
-<div class="line"><span class="lineno">  250</span>                <span class="keywordflow">for</span> (<span class="keywordtype">int</span> n = 0; n &lt; N; ++n) {</div>
-<div class="line"><span class="lineno">  251</span>                    <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>[(size_t) m * (<span class="keywordtype">size_t</span>) N + (size_t) n] += bias[n];</div>
+<div class="line"><span class="lineno">  250</span>                <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = 0; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt; N; ++<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>) {</div>
+<div class="line"><span class="lineno">  251</span>                    <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>[(size_t) m * (<span class="keywordtype">size_t</span>) N + (size_t) <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>] += bias[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>];</div>
 <div class="line"><span class="lineno">  252</span>                }</div>
 <div class="line"><span class="lineno">  253</span>            }</div>
 <div class="line"><span class="lineno">  254</span>        }</div>
@@ -2389,7 +2390,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="ttc" id="astructggml__init__params_html"><div class="ttname"><a href="structggml__init__params.html">ggml_init_params</a></div><div class="ttdef"><b>Definition</b> <a href="ggml__runtime__compat_8h_source.html#l00014">ggml_runtime_compat.h:14</a></div></div>
 <div class="ttc" id="astructggml__init__params_html_a5ede508e399874a98eeca731d71a7e0b"><div class="ttname"><a href="structggml__init__params.html#a5ede508e399874a98eeca731d71a7e0b">ggml_init_params::mem_size</a></div><div class="ttdeci">size_t mem_size</div><div class="ttdef"><b>Definition</b> <a href="ggml__runtime__compat_8h_source.html#l00015">ggml_runtime_compat.h:15</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="show__config_8c_source.html#l00039">C</a>, <a class="el" href="gemm__kernels__f16_8c_source.html#l00108">ck_f16_resolve_ggml_build_forward_expand()</a>, <a class="el" href="gemm__kernels__f16_8c_source.html#l00130">ck_f16_resolve_ggml_cpu_init()</a>, <a class="el" href="gemm__kernels__f16_8c_source.html#l00064">ck_f16_resolve_ggml_free()</a>, <a class="el" href="gemm__kernels__f16_8c_source.html#l00141">ck_f16_resolve_ggml_get_data()</a>, <a class="el" href="gemm__kernels__f16_8c_source.html#l00152">ck_f16_resolve_ggml_get_data_f32()</a>, <a class="el" href="gemm__kernels__f16_8c_source.html#l00119">ck_f16_resolve_ggml_graph_compute_with_ctx()</a>, <a class="el" href="gemm__kernels__f16_8c_source.html#l00053">ck_f16_resolve_ggml_init()</a>, <a class="el" href="gemm__kernels__f16_8c_source.html#l00086">ck_f16_resolve_ggml_mul_mat()</a>, <a class="el" href="gemm__kernels__f16_8c_source.html#l00097">ck_f16_resolve_ggml_new_graph()</a>, <a class="el" href="gemm__kernels__f16_8c_source.html#l00075">ck_f16_resolve_ggml_new_tensor_2d()</a>, <a class="el" href="ggml__runtime__compat_8h_source.html#l00030">GGML_STATUS_SUCCESS</a>, <a class="el" href="ggml__runtime__compat_8h_source.html#l00022">GGML_TYPE_F16</a>, <a class="el" href="ggml__runtime__compat_8h_source.html#l00021">GGML_TYPE_F32</a>, and <a class="el" href="ggml__runtime__compat_8h_source.html#l00015">ggml_init_params::mem_size</a>.</p>
+<p class="reference">References <a class="el" href="show__config_8c_source.html#l00039">C</a>, <a class="el" href="gemm__kernels__f16_8c_source.html#l00108">ck_f16_resolve_ggml_build_forward_expand()</a>, <a class="el" href="gemm__kernels__f16_8c_source.html#l00130">ck_f16_resolve_ggml_cpu_init()</a>, <a class="el" href="gemm__kernels__f16_8c_source.html#l00064">ck_f16_resolve_ggml_free()</a>, <a class="el" href="gemm__kernels__f16_8c_source.html#l00141">ck_f16_resolve_ggml_get_data()</a>, <a class="el" href="gemm__kernels__f16_8c_source.html#l00152">ck_f16_resolve_ggml_get_data_f32()</a>, <a class="el" href="gemm__kernels__f16_8c_source.html#l00119">ck_f16_resolve_ggml_graph_compute_with_ctx()</a>, <a class="el" href="gemm__kernels__f16_8c_source.html#l00053">ck_f16_resolve_ggml_init()</a>, <a class="el" href="gemm__kernels__f16_8c_source.html#l00086">ck_f16_resolve_ggml_mul_mat()</a>, <a class="el" href="gemm__kernels__f16_8c_source.html#l00097">ck_f16_resolve_ggml_new_graph()</a>, <a class="el" href="gemm__kernels__f16_8c_source.html#l00075">ck_f16_resolve_ggml_new_tensor_2d()</a>, <a class="el" href="ggml__runtime__compat_8h_source.html#l00030">GGML_STATUS_SUCCESS</a>, <a class="el" href="ggml__runtime__compat_8h_source.html#l00022">GGML_TYPE_F16</a>, <a class="el" href="ggml__runtime__compat_8h_source.html#l00021">GGML_TYPE_F32</a>, <a class="el" href="ggml__runtime__compat_8h_source.html#l00015">ggml_init_params::mem_size</a>, and <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="gemm__kernels__f16_8c_source.html#l00262">ck_gemm_nt_f16_ggml_oracle()</a>, and <a class="el" href="gemm__kernels__f16_8c_source.html#l00996">gemm_nt_f16()</a>.</p>
 

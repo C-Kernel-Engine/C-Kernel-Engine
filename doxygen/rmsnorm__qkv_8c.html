@@ -139,7 +139,7 @@ $(function(){initNavTree('rmsnorm__qkv_8c.html','',''); });
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
-<tr class="memitem:a2906e6ea2b3e02de749db253bf46d337" id="r_a2906e6ea2b3e02de749db253bf46d337"><td class="memItemLeft" align="right" valign="top">static float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a2906e6ea2b3e02de749db253bf46d337">compute_rms_scale</a> (const float *x, int n, float eps)</td></tr>
+<tr class="memitem:a2906e6ea2b3e02de749db253bf46d337" id="r_a2906e6ea2b3e02de749db253bf46d337"><td class="memItemLeft" align="right" valign="top">static float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a2906e6ea2b3e02de749db253bf46d337">compute_rms_scale</a> (const float *x, int <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, float eps)</td></tr>
 <tr class="memitem:a9a068ed02d809a81a23f09e61b820baf" id="r_a9a068ed02d809a81a23f09e61b820baf"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9a068ed02d809a81a23f09e61b820baf">rmsnorm_forward</a> (const float *input, const float *gamma, float *output, float *rstd_cache, int tokens, int d_model, int aligned_embed_dim, float eps)</td></tr>
 <tr class="memitem:a8566c7b232739c7dac0a3ea3d5666e99" id="r_a8566c7b232739c7dac0a3ea3d5666e99"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8566c7b232739c7dac0a3ea3d5666e99">rmsnorm_qkv_fp32_fused</a> (const float *x, const float *rms_weight, const float *wq, const float *wk, const float *wv, float *q_out, float *k_out, float *v_out, int embed_dim, int q_dim, int kv_dim, float eps)</td></tr>
 <tr class="memitem:a4db47e25b31ee405e47bd65bbfb04d64" id="r_a4db47e25b31ee405e47bd65bbfb04d64"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a4db47e25b31ee405e47bd65bbfb04d64">rmsnorm_qkv_fp32_fused_v2</a> (const float *x, const float *rms_weight, const float *wq, const float *wk, const float *wv, float *q_out, float *k_out, float *v_out, int embed_dim, int q_dim, int kv_dim, float eps)</td></tr>
@@ -204,7 +204,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">   57</span><span class="preprocessor">#ifdef __AVX2__</span></div>
 <div class="line"><span class="lineno">   58</span>    __m256 vsum = _mm256_setzero_ps();</div>
 <div class="line"><span class="lineno">   59</span>    <span class="keywordtype">int</span> i = 0;</div>
-<div class="line"><span class="lineno">   60</span>    <span class="keywordflow">for</span> (; i + 7 &lt; n; i += 8) {</div>
+<div class="line"><span class="lineno">   60</span>    <span class="keywordflow">for</span> (; i + 7 &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; i += 8) {</div>
 <div class="line"><span class="lineno">   61</span>        __m256 vx = _mm256_loadu_ps(x + i);</div>
 <div class="line"><span class="lineno">   62</span>        vsum = _mm256_fmadd_ps(vx, vx, vsum);</div>
 <div class="line"><span class="lineno">   63</span>    }</div>
@@ -216,19 +216,23 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">   69</span>    vlow = _mm_hadd_ps(vlow, vlow);</div>
 <div class="line"><span class="lineno">   70</span>    sum_sq = _mm_cvtss_f32(vlow);</div>
 <div class="line"><span class="lineno">   71</span>    <span class="comment">// Remainder</span></div>
-<div class="line"><span class="lineno">   72</span>    <span class="keywordflow">for</span> (; i &lt; n; i++) {</div>
+<div class="line"><span class="lineno">   72</span>    <span class="keywordflow">for</span> (; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; i++) {</div>
 <div class="line"><span class="lineno">   73</span>        sum_sq += x[i] * x[i];</div>
 <div class="line"><span class="lineno">   74</span>    }</div>
 <div class="line"><span class="lineno">   75</span><span class="preprocessor">#else</span></div>
-<div class="line"><span class="lineno">   76</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; n; i++) {</div>
+<div class="line"><span class="lineno">   76</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; i++) {</div>
 <div class="line"><span class="lineno">   77</span>        sum_sq += x[i] * x[i];</div>
 <div class="line"><span class="lineno">   78</span>    }</div>
 <div class="line"><span class="lineno">   79</span><span class="preprocessor">#endif</span></div>
 <div class="line"><span class="lineno">   80</span> </div>
-<div class="line"><span class="lineno">   81</span>    <span class="keywordtype">float</span> rms = sqrtf(sum_sq / (<span class="keywordtype">float</span>)n + eps);</div>
-<div class="line"><span class="lineno">   82</span>    <span class="keywordflow">return</span> 1.0f / rms;</div>
+<div class="line"><span class="lineno">   81</span>    <span class="keywordtype">float</span> <a class="code hl_function" href="wide__decoder__kernels_8c.html#a4cc5aa9e4af49beacd23d0311d154cdb">rms</a> = sqrtf(sum_sq / (<span class="keywordtype">float</span>)<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + eps);</div>
+<div class="line"><span class="lineno">   82</span>    <span class="keywordflow">return</span> 1.0f / <a class="code hl_function" href="wide__decoder__kernels_8c.html#a4cc5aa9e4af49beacd23d0311d154cdb">rms</a>;</div>
 <div class="line"><span class="lineno">   83</span>}</div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
+<div class="ttc" id="awide__decoder__kernels_8c_html_a4cc5aa9e4af49beacd23d0311d154cdb"><div class="ttname"><a href="wide__decoder__kernels_8c.html#a4cc5aa9e4af49beacd23d0311d154cdb">rms</a></div><div class="ttdeci">static void rms(const float *x, const uint16_t *g, float *y, size_t n)</div><div class="ttdef"><b>Definition</b> <a href="wide__decoder__kernels_8c_source.html#l00048">wide_decoder_kernels.c:48</a></div></div>
 </div><!-- fragment -->
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>, and <a class="el" href="wide__decoder__kernels_8c_source.html#l00048">rms()</a>.</p>
+
 <p class="reference">Referenced by <a class="el" href="rmsnorm__qkv_8c_source.html#l00089">rmsnorm_qkv_fp32_fused()</a>, <a class="el" href="rmsnorm__qkv_8c_source.html#l00316">rmsnorm_qkv_fp32_fused_v2()</a>, <a class="el" href="rmsnorm__qkv_8c_source.html#l00586">rmsnorm_qkv_fp32_fused_v3()</a>, and <a class="el" href="rmsnorm__qkv_8c_source.html#l00707">rmsnorm_qkv_separate_fp32()</a>.</p>
 
 </div>

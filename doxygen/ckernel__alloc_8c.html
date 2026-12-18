@@ -148,7 +148,7 @@ Macros</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
-<tr class="memitem:a19108c1ddea653d46840daefcf542bb5" id="r_a19108c1ddea653d46840daefcf542bb5"><td class="memItemLeft" align="right" valign="top">static size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a19108c1ddea653d46840daefcf542bb5">align_up_bytes</a> (size_t n, size_t align)</td></tr>
+<tr class="memitem:a19108c1ddea653d46840daefcf542bb5" id="r_a19108c1ddea653d46840daefcf542bb5"><td class="memItemLeft" align="right" valign="top">static size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a19108c1ddea653d46840daefcf542bb5">align_up_bytes</a> (size_t <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, size_t align)</td></tr>
 <tr class="memitem:a061d0a5618d0d2b70adb0b6df132b30d" id="r_a061d0a5618d0d2b70adb0b6df132b30d"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a061d0a5618d0d2b70adb0b6df132b30d">ck_bump_alloc_free</a> (<a class="el" href="structck__bump__alloc__t.html">ck_bump_alloc_t</a> *alloc)</td></tr>
 <tr class="memitem:a08198388fe890bfe4b28ab6edbb9fea0" id="r_a08198388fe890bfe4b28ab6edbb9fea0"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a08198388fe890bfe4b28ab6edbb9fea0">ck_bump_alloc_init</a> (<a class="el" href="structck__bump__alloc__t.html">ck_bump_alloc_t</a> *alloc, const char *weights_path, size_t total_size, size_t weights_base, size_t activations_base)</td></tr>
 <tr class="memitem:afdf45ab35654e7a2a7e52a624a4b737b" id="r_afdf45ab35654e7a2a7e52a624a4b737b"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#afdf45ab35654e7a2a7e52a624a4b737b">ck_bump_alloc_needs_weight_materialization</a> (const <a class="el" href="structck__bump__alloc__t.html">ck_bump_alloc_t</a> *alloc)</td></tr>
@@ -229,10 +229,13 @@ Variables</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="ckernel__alloc_8c_source.html#l00031">31</a> of file <a class="el" href="ckernel__alloc_8c_source.html">ckernel_alloc.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">   32</span>{</div>
-<div class="line"><span class="lineno">   33</span>    <span class="keywordflow">if</span> (align == 0) <span class="keywordflow">return</span> n;</div>
-<div class="line"><span class="lineno">   34</span>    <span class="keywordflow">return</span> (n + align - 1) &amp; ~(align - 1);</div>
+<div class="line"><span class="lineno">   33</span>    <span class="keywordflow">if</span> (align == 0) <span class="keywordflow">return</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>;</div>
+<div class="line"><span class="lineno">   34</span>    <span class="keywordflow">return</span> (<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + align - 1) &amp; ~(align - 1);</div>
 <div class="line"><span class="lineno">   35</span>}</div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
 </div><!-- fragment -->
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
+
 <p class="reference">Referenced by <a class="el" href="ckernel__alloc_8c_source.html#l00286">ck_bump_alloc_init()</a>, and <a class="el" href="ckernel__alloc_8c_source.html#l00070">ck_huge_alloc()</a>.</p>
 
 </div>

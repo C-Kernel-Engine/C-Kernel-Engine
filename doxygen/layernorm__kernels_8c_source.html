@@ -445,8 +445,8 @@ $(function(){initNavTree('layernorm__kernels_8c_source.html','',''); });
 <div class="line"><a id="l00311" name="l00311"></a><span class="lineno">  311</span>            __m512 g = _mm512_load_ps(gamma + j);</div>
 <div class="line"><a id="l00312" name="l00312"></a><span class="lineno">  312</span>            __m512 b = _mm512_load_ps(beta + j);</div>
 <div class="line"><a id="l00313" name="l00313"></a><span class="lineno">  313</span> </div>
-<div class="line"><a id="l00314" name="l00314"></a><span class="lineno">  314</span>            __m512 n = _mm512_mul_ps(_mm512_sub_ps(v, mean_vec), inv_std_vec);</div>
-<div class="line"><a id="l00315" name="l00315"></a><span class="lineno">  315</span>            __m512 o = _mm512_fmadd_ps(n, g, b);</div>
+<div class="line"><a id="l00314" name="l00314"></a><span class="lineno">  314</span>            __m512 <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = _mm512_mul_ps(_mm512_sub_ps(v, mean_vec), inv_std_vec);</div>
+<div class="line"><a id="l00315" name="l00315"></a><span class="lineno">  315</span>            __m512 o = _mm512_fmadd_ps(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, g, b);</div>
 <div class="line"><a id="l00316" name="l00316"></a><span class="lineno">  316</span> </div>
 <div class="line"><a id="l00317" name="l00317"></a><span class="lineno">  317</span>            _mm512_store_ps(out_ptr_token + j, o);</div>
 <div class="line"><a id="l00318" name="l00318"></a><span class="lineno">  318</span>        }</div>
@@ -531,11 +531,11 @@ $(function(){initNavTree('layernorm__kernels_8c_source.html','',''); });
 <div class="line"><a id="l00397" name="l00397"></a><span class="lineno">  397</span>            __m256 g = _mm256_load_ps(gamma + j);</div>
 <div class="line"><a id="l00398" name="l00398"></a><span class="lineno">  398</span>            __m256 b = _mm256_load_ps(beta + j);</div>
 <div class="line"><a id="l00399" name="l00399"></a><span class="lineno">  399</span> </div>
-<div class="line"><a id="l00400" name="l00400"></a><span class="lineno">  400</span>            __m256 n = _mm256_mul_ps(_mm256_sub_ps(v, mean_vec), inv_std_vec);</div>
+<div class="line"><a id="l00400" name="l00400"></a><span class="lineno">  400</span>            __m256 <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = _mm256_mul_ps(_mm256_sub_ps(v, mean_vec), inv_std_vec);</div>
 <div class="line"><a id="l00401" name="l00401"></a><span class="lineno">  401</span><span class="preprocessor">#if defined(__FMA__)</span></div>
-<div class="line"><a id="l00402" name="l00402"></a><span class="lineno">  402</span>            __m256 o = _mm256_fmadd_ps(n, g, b);</div>
+<div class="line"><a id="l00402" name="l00402"></a><span class="lineno">  402</span>            __m256 o = _mm256_fmadd_ps(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, g, b);</div>
 <div class="line"><a id="l00403" name="l00403"></a><span class="lineno">  403</span><span class="preprocessor">#else</span></div>
-<div class="line"><a id="l00404" name="l00404"></a><span class="lineno">  404</span>            __m256 o = _mm256_add_ps(_mm256_mul_ps(n, g), b);</div>
+<div class="line"><a id="l00404" name="l00404"></a><span class="lineno">  404</span>            __m256 o = _mm256_add_ps(_mm256_mul_ps(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, g), b);</div>
 <div class="line"><a id="l00405" name="l00405"></a><span class="lineno">  405</span><span class="preprocessor">#endif</span></div>
 <div class="line"><a id="l00406" name="l00406"></a><span class="lineno">  406</span> </div>
 <div class="line"><a id="l00407" name="l00407"></a><span class="lineno">  407</span>            _mm256_store_ps(out_ptr_token + j, o);</div>
@@ -991,8 +991,8 @@ $(function(){initNavTree('layernorm__kernels_8c_source.html','',''); });
 <div class="line"><a id="l00845" name="l00845"></a><span class="lineno">  845</span>    __m256 *m1,</div>
 <div class="line"><a id="l00846" name="l00846"></a><span class="lineno">  846</span>    __m256 *m2)</div>
 <div class="line"><a id="l00847" name="l00847"></a><span class="lineno">  847</span>{</div>
-<div class="line"><a id="l00848" name="l00848"></a><span class="lineno">  848</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> n = *m0 + m0_add;</div>
-<div class="line"><a id="l00849" name="l00849"></a><span class="lineno">  849</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> c = n == 0 ? 0.0f : (float)m0_add / (<span class="keywordtype">float</span>)n;</div>
+<div class="line"><a id="l00848" name="l00848"></a><span class="lineno">  848</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = *m0 + m0_add;</div>
+<div class="line"><a id="l00849" name="l00849"></a><span class="lineno">  849</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> c = <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> == 0 ? 0.0f : (float)m0_add / (<span class="keywordtype">float</span>)<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>;</div>
 <div class="line"><a id="l00850" name="l00850"></a><span class="lineno">  850</span>    <span class="keyword">const</span> __m256 delta = _mm256_sub_ps(m1_add, *m1);</div>
 <div class="line"><a id="l00851" name="l00851"></a><span class="lineno">  851</span>    <span class="keyword">const</span> __m256 c_vec = _mm256_set1_ps(c);</div>
 <div class="line"><a id="l00852" name="l00852"></a><span class="lineno">  852</span>    <span class="keyword">const</span> __m256 m2_tmp = _mm256_add_ps(*m2, m2_add);</div>
@@ -1001,7 +1001,7 @@ $(function(){initNavTree('layernorm__kernels_8c_source.html','',''); });
 <div class="line"><a id="l00855" name="l00855"></a><span class="lineno">  855</span>        delta, _mm256_set1_ps((<span class="keywordtype">float</span>)*m0));</div>
 <div class="line"><a id="l00856" name="l00856"></a><span class="lineno">  856</span>    *m1 = _mm256_add_ps(*m1, c_delta);</div>
 <div class="line"><a id="l00857" name="l00857"></a><span class="lineno">  857</span>    *m2 = _mm256_fmadd_ps(m0_delta, c_delta, m2_tmp);</div>
-<div class="line"><a id="l00858" name="l00858"></a><span class="lineno">  858</span>    *m0 = n;</div>
+<div class="line"><a id="l00858" name="l00858"></a><span class="lineno">  858</span>    *m0 = <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>;</div>
 <div class="line"><a id="l00859" name="l00859"></a><span class="lineno">  859</span>}</div>
 <div class="line"><a id="l00860" name="l00860"></a><span class="lineno">  860</span> </div>
 <div class="line"><a id="l00861" name="l00861"></a><span class="lineno">  861</span><span class="keyword">static</span> <span class="keyword">inline</span> <span class="keywordtype">void</span> layernorm_pytorch_add_moments_scalar(</div>
@@ -1012,13 +1012,13 @@ $(function(){initNavTree('layernorm__kernels_8c_source.html','',''); });
 <div class="line"><a id="l00866" name="l00866"></a><span class="lineno">  866</span>    <span class="keywordtype">float</span> *m1,</div>
 <div class="line"><a id="l00867" name="l00867"></a><span class="lineno">  867</span>    <span class="keywordtype">float</span> *m2)</div>
 <div class="line"><a id="l00868" name="l00868"></a><span class="lineno">  868</span>{</div>
-<div class="line"><a id="l00869" name="l00869"></a><span class="lineno">  869</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> n = *m0 + m0_add;</div>
-<div class="line"><a id="l00870" name="l00870"></a><span class="lineno">  870</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> c = n == 0 ? 0.0f : (float)m0_add / (<span class="keywordtype">float</span>)n;</div>
+<div class="line"><a id="l00869" name="l00869"></a><span class="lineno">  869</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = *m0 + m0_add;</div>
+<div class="line"><a id="l00870" name="l00870"></a><span class="lineno">  870</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> c = <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> == 0 ? 0.0f : (float)m0_add / (<span class="keywordtype">float</span>)<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>;</div>
 <div class="line"><a id="l00871" name="l00871"></a><span class="lineno">  871</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> delta = m1_add - *m1;</div>
 <div class="line"><a id="l00872" name="l00872"></a><span class="lineno">  872</span>    *m1 = fmaf(c, delta, *m1);</div>
 <div class="line"><a id="l00873" name="l00873"></a><span class="lineno">  873</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> delta_term = (delta * delta) * c;</div>
 <div class="line"><a id="l00874" name="l00874"></a><span class="lineno">  874</span>    *m2 += fmaf(delta_term, (<span class="keywordtype">float</span>)*m0, m2_add);</div>
-<div class="line"><a id="l00875" name="l00875"></a><span class="lineno">  875</span>    *m0 = n;</div>
+<div class="line"><a id="l00875" name="l00875"></a><span class="lineno">  875</span>    *m0 = <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>;</div>
 <div class="line"><a id="l00876" name="l00876"></a><span class="lineno">  876</span>}</div>
 <div class="line"><a id="l00877" name="l00877"></a><span class="lineno">  877</span> </div>
 <div class="line"><a id="l00878" name="l00878"></a><span class="lineno">  878</span><span class="comment">/*</span></div>
@@ -1272,6 +1272,7 @@ $(function(){initNavTree('layernorm__kernels_8c_source.html','',''); });
 <div class="ttc" id="alayernorm__kernels_8c_html_ab7eb718238b03c5464550303af26bbad"><div class="ttname"><a href="layernorm__kernels_8c.html#ab7eb718238b03c5464550303af26bbad">layernorm_forward_ggml_exact</a></div><div class="ttdeci">static void layernorm_forward_ggml_exact(const float *input, const float *gamma, const float *beta, float *output, float *mean_cache, float *rstd_cache, int tokens, int d_model, int input_stride, int output_stride, int aligned_embed_dim, float eps, int fixed_chunk4)</div><div class="ttdef"><b>Definition</b> <a href="#l00047">layernorm_kernels.c:47</a></div></div>
 <div class="ttc" id="alayernorm__kernels_8c_html_ace47573bf5278260d2652f4fb069bb9e"><div class="ttname"><a href="layernorm__kernels_8c.html#ace47573bf5278260d2652f4fb069bb9e">layernorm_forward_rolled_slice</a></div><div class="ttdeci">void layernorm_forward_rolled_slice(const float *__restrict input_slice_base, const float *__restrict gamma, const float *__restrict beta, float *__restrict output_slice_base, float *__restrict mean_cache_slice, float *__restrict rstd_cache_slice, int num_tokens_in_slice, int d_model, int aligned_embed_dim, float eps)</div><div class="ttdef"><b>Definition</b> <a href="#l00421">layernorm_kernels.c:421</a></div></div>
 <div class="ttc" id="alayernorm__kernels_8c_html_afd2e784d7b2b3ac7eb93e6f87c091fae"><div class="ttname"><a href="layernorm__kernels_8c.html#afd2e784d7b2b3ac7eb93e6f87c091fae">layernorm_forward_unrolled_slice</a></div><div class="ttdeci">void layernorm_forward_unrolled_slice(const float *__restrict input_slice_base, const float *__restrict gamma, const float *__restrict beta, float *__restrict output_slice_base, float *__restrict mean_cache_slice, float *__restrict rstd_cache_slice, int num_tokens_in_slice, int d_model, float eps)</div><div class="ttdef"><b>Definition</b> <a href="#l00753">layernorm_kernels.c:753</a></div></div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
 <div class="ttc" id="atokenizer_8h_html_a03e2f161893f8f58a0999812d5274d2f"><div class="ttname"><a href="tokenizer_8h.html#a03e2f161893f8f58a0999812d5274d2f">mask</a></div><div class="ttdeci">int32_t int32_t int32_t int32_t int32_t mask</div><div class="ttdef"><b>Definition</b> <a href="tokenizer_8h_source.html#l00238">tokenizer.h:238</a></div></div>
 <div class="ttc" id="atrue__bpe_8h_html_a285d5f1034d0ed4a1f78c79ebaecee31"><div class="ttname"><a href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00216">true_bpe.h:216</a></div></div>
 </div><!-- fragment --></div><!-- contents -->

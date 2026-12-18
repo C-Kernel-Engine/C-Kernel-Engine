@@ -394,13 +394,13 @@ $(function(){initNavTree('tokenizer__spm_8c_source.html','',''); });
 <div class="line"><a id="l00246" name="l00246"></a><span class="lineno">  246</span>    <span class="keywordtype">int</span> prev;</div>
 <div class="line"><a id="l00247" name="l00247"></a><span class="lineno">  247</span>    <span class="keywordtype">int</span> next;</div>
 <div class="line"><a id="l00248" name="l00248"></a><span class="lineno">  248</span>    <span class="keyword">const</span> <span class="keywordtype">char</span> *<a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>;</div>
-<div class="line"><a id="l00249" name="l00249"></a><span class="lineno">  249</span>    <span class="keywordtype">int</span> n;</div>
+<div class="line"><a id="l00249" name="l00249"></a><span class="lineno">  249</span>    <span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>;</div>
 <div class="line"><a id="l00250" name="l00250"></a><span class="lineno">  250</span>    <span class="keywordtype">int</span> node_id;</div>
 <div class="line"><a id="l00251" name="l00251"></a><span class="lineno">  251</span>} SpmLlamaSymbol;</div>
 <div class="line"><a id="l00252" name="l00252"></a><span class="lineno">  252</span> </div>
 <div class="line"><a id="l00253" name="l00253"></a><span class="lineno">  253</span><span class="keyword">typedef</span> <span class="keyword">struct </span>{</div>
 <div class="line"><a id="l00254" name="l00254"></a><span class="lineno">  254</span>    <span class="keyword">const</span> <span class="keywordtype">char</span> *<a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>;</div>
-<div class="line"><a id="l00255" name="l00255"></a><span class="lineno">  255</span>    <span class="keywordtype">int</span> n;</div>
+<div class="line"><a id="l00255" name="l00255"></a><span class="lineno">  255</span>    <span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>;</div>
 <div class="line"><a id="l00256" name="l00256"></a><span class="lineno">  256</span>    <span class="keywordtype">int</span> <a class="code hl_variable" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a>;</div>
 <div class="line"><a id="l00257" name="l00257"></a><span class="lineno">  257</span>    <span class="keywordtype">int</span> <a class="code hl_variable" href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a>;</div>
 <div class="line"><a id="l00258" name="l00258"></a><span class="lineno">  258</span>} SpmLlamaNode;</div>
@@ -668,12 +668,12 @@ $(function(){initNavTree('tokenizer__spm_8c_source.html','',''); });
 <div class="line"><a id="l00513" name="l00513"></a><span class="lineno">  513</span>    }</div>
 <div class="line"><a id="l00514" name="l00514"></a><span class="lineno">  514</span> </div>
 <div class="line"><a id="l00515" name="l00515"></a><span class="lineno">  515</span>    <span class="comment">/* DP arrays - use malloc for large inputs */</span></div>
-<div class="line"><a id="l00516" name="l00516"></a><span class="lineno">  516</span>    <span class="keywordtype">size_t</span> n = (size_t)pp_len + 1;</div>
-<div class="line"><a id="l00517" name="l00517"></a><span class="lineno">  517</span>    <span class="keywordtype">float</span> *best_score = (<span class="keywordtype">float</span> *)malloc(n * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
-<div class="line"><a id="l00518" name="l00518"></a><span class="lineno">  518</span>    int32_t *best_prev = (int32_t *)malloc(n * <span class="keyword">sizeof</span>(int32_t));</div>
-<div class="line"><a id="l00519" name="l00519"></a><span class="lineno">  519</span>    int32_t *best_token = (int32_t *)malloc(n * <span class="keyword">sizeof</span>(int32_t));</div>
+<div class="line"><a id="l00516" name="l00516"></a><span class="lineno">  516</span>    <span class="keywordtype">size_t</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = (size_t)pp_len + 1;</div>
+<div class="line"><a id="l00517" name="l00517"></a><span class="lineno">  517</span>    <span class="keywordtype">float</span> *best_score = (<span class="keywordtype">float</span> *)malloc(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
+<div class="line"><a id="l00518" name="l00518"></a><span class="lineno">  518</span>    int32_t *best_prev = (int32_t *)malloc(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * <span class="keyword">sizeof</span>(int32_t));</div>
+<div class="line"><a id="l00519" name="l00519"></a><span class="lineno">  519</span>    int32_t *best_token = (int32_t *)malloc(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * <span class="keyword">sizeof</span>(int32_t));</div>
 <div class="line"><a id="l00520" name="l00520"></a><span class="lineno">  520</span>    <span class="keywordflow">if</span> (dbg) {</div>
-<div class="line"><a id="l00521" name="l00521"></a><span class="lineno">  521</span>        fprintf(stderr, <span class="stringliteral">&quot;[SPM] DP alloc n=%zu\n&quot;</span>, n);</div>
+<div class="line"><a id="l00521" name="l00521"></a><span class="lineno">  521</span>        fprintf(stderr, <span class="stringliteral">&quot;[SPM] DP alloc n=%zu\n&quot;</span>, <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>);</div>
 <div class="line"><a id="l00522" name="l00522"></a><span class="lineno">  522</span>    }</div>
 <div class="line"><a id="l00523" name="l00523"></a><span class="lineno">  523</span> </div>
 <div class="line"><a id="l00524" name="l00524"></a><span class="lineno">  524</span>    <span class="keywordflow">if</span> (!best_score || !best_prev || !best_token) {</div>
@@ -687,7 +687,7 @@ $(function(){initNavTree('tokenizer__spm_8c_source.html','',''); });
 <div class="line"><a id="l00532" name="l00532"></a><span class="lineno">  532</span>    <span class="comment">/* Initialize DP */</span></div>
 <div class="line"><a id="l00533" name="l00533"></a><span class="lineno">  533</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> neg_inf = -1e30f;</div>
 <div class="line"><a id="l00534" name="l00534"></a><span class="lineno">  534</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> unknown_penalty = -10.0f;  <span class="comment">/* SentencePiece-style UNK penalty */</span></div>
-<div class="line"><a id="l00535" name="l00535"></a><span class="lineno">  535</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; n; i++) {</div>
+<div class="line"><a id="l00535" name="l00535"></a><span class="lineno">  535</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; i++) {</div>
 <div class="line"><a id="l00536" name="l00536"></a><span class="lineno">  536</span>        best_score[i] = neg_inf;</div>
 <div class="line"><a id="l00537" name="l00537"></a><span class="lineno">  537</span>        best_prev[i] = -1;</div>
 <div class="line"><a id="l00538" name="l00538"></a><span class="lineno">  538</span>        best_token[i] = -1;</div>
@@ -695,7 +695,7 @@ $(function(){initNavTree('tokenizer__spm_8c_source.html','',''); });
 <div class="line"><a id="l00540" name="l00540"></a><span class="lineno">  540</span>    best_score[0] = 0.0f;</div>
 <div class="line"><a id="l00541" name="l00541"></a><span class="lineno">  541</span> </div>
 <div class="line"><a id="l00542" name="l00542"></a><span class="lineno">  542</span>    <span class="comment">/* DP: for each position, find best way to reach it */</span></div>
-<div class="line"><a id="l00543" name="l00543"></a><span class="lineno">  543</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> pos = 0; pos &lt; n; pos++) {</div>
+<div class="line"><a id="l00543" name="l00543"></a><span class="lineno">  543</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> pos = 0; pos &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; pos++) {</div>
 <div class="line"><a id="l00544" name="l00544"></a><span class="lineno">  544</span>        <span class="keywordflow">if</span> (best_score[pos] == neg_inf) <span class="keywordflow">continue</span>;</div>
 <div class="line"><a id="l00545" name="l00545"></a><span class="lineno">  545</span> </div>
 <div class="line"><a id="l00546" name="l00546"></a><span class="lineno">  546</span>        <span class="comment">/* Find all tokens that match at this position */</span></div>
@@ -728,7 +728,7 @@ $(function(){initNavTree('tokenizer__spm_8c_source.html','',''); });
 <div class="line"><a id="l00573" name="l00573"></a><span class="lineno">  573</span> </div>
 <div class="line"><a id="l00574" name="l00574"></a><span class="lineno">  574</span>            <span class="keywordtype">size_t</span> next_pos = pos + token_len;</div>
 <div class="line"><a id="l00575" name="l00575"></a><span class="lineno">  575</span> </div>
-<div class="line"><a id="l00576" name="l00576"></a><span class="lineno">  576</span>            <span class="keywordflow">if</span> (next_pos &gt;= n) <span class="keywordflow">continue</span>;</div>
+<div class="line"><a id="l00576" name="l00576"></a><span class="lineno">  576</span>            <span class="keywordflow">if</span> (next_pos &gt;= <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>) <span class="keywordflow">continue</span>;</div>
 <div class="line"><a id="l00577" name="l00577"></a><span class="lineno">  577</span> </div>
 <div class="line"><a id="l00578" name="l00578"></a><span class="lineno">  578</span>            <span class="comment">/* Get token score for Viterbi */</span></div>
 <div class="line"><a id="l00579" name="l00579"></a><span class="lineno">  579</span>            <span class="keywordtype">float</span> token_score = 0.0f;</div>
@@ -769,7 +769,7 @@ $(function(){initNavTree('tokenizer__spm_8c_source.html','',''); });
 <div class="line"><a id="l00614" name="l00614"></a><span class="lineno">  614</span>    }</div>
 <div class="line"><a id="l00615" name="l00615"></a><span class="lineno">  615</span> </div>
 <div class="line"><a id="l00616" name="l00616"></a><span class="lineno">  616</span>    <span class="keywordtype">int</span> num_tokens = 0;</div>
-<div class="line"><a id="l00617" name="l00617"></a><span class="lineno">  617</span>    int32_t curr = (int32_t)(n - 1);</div>
+<div class="line"><a id="l00617" name="l00617"></a><span class="lineno">  617</span>    int32_t curr = (int32_t)(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> - 1);</div>
 <div class="line"><a id="l00618" name="l00618"></a><span class="lineno">  618</span> </div>
 <div class="line"><a id="l00619" name="l00619"></a><span class="lineno">  619</span>    <span class="comment">/* Handle trailingUNK by finding valid end */</span></div>
 <div class="line"><a id="l00620" name="l00620"></a><span class="lineno">  620</span>    <span class="keywordflow">while</span> (curr &gt; 0 &amp;&amp; best_token[curr] &lt; 0) {</div>
@@ -998,24 +998,24 @@ $(function(){initNavTree('tokenizer__spm_8c_source.html','',''); });
 <div class="line"><a id="l00833" name="l00833"></a><span class="lineno">  833</span>        }</div>
 <div class="line"><a id="l00834" name="l00834"></a><span class="lineno">  834</span> </div>
 <div class="line"><a id="l00835" name="l00835"></a><span class="lineno">  835</span>        <span class="keywordflow">if</span> (segment_start &lt; pos) {</div>
-<div class="line"><a id="l00836" name="l00836"></a><span class="lineno">  836</span>            <span class="keywordtype">int</span> n = <a class="code hl_function" href="tokenizer__spm_8c.html#afc37812bf36acd7173b795e36065841b">ck_tokenizer_encode_spm_plain_segment</a>(</div>
+<div class="line"><a id="l00836" name="l00836"></a><span class="lineno">  836</span>            <span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = <a class="code hl_function" href="tokenizer__spm_8c.html#afc37812bf36acd7173b795e36065841b">ck_tokenizer_encode_spm_plain_segment</a>(</div>
 <div class="line"><a id="l00837" name="l00837"></a><span class="lineno">  837</span>                tok,</div>
 <div class="line"><a id="l00838" name="l00838"></a><span class="lineno">  838</span>                <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a> + segment_start,</div>
 <div class="line"><a id="l00839" name="l00839"></a><span class="lineno">  839</span>                pos - segment_start,</div>
 <div class="line"><a id="l00840" name="l00840"></a><span class="lineno">  840</span>                <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a> + out_idx,</div>
 <div class="line"><a id="l00841" name="l00841"></a><span class="lineno">  841</span>                <a class="code hl_variable" href="true__bpe_8h.html#af38a13771322b9d2789f65e76800d12a">max_ids</a> - out_idx</div>
 <div class="line"><a id="l00842" name="l00842"></a><span class="lineno">  842</span>            );</div>
-<div class="line"><a id="l00843" name="l00843"></a><span class="lineno">  843</span>            <span class="keywordflow">if</span> (n &lt;= 0) <span class="keywordflow">return</span> n;</div>
-<div class="line"><a id="l00844" name="l00844"></a><span class="lineno">  844</span>            out_idx += n;</div>
+<div class="line"><a id="l00843" name="l00843"></a><span class="lineno">  843</span>            <span class="keywordflow">if</span> (<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt;= 0) <span class="keywordflow">return</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>;</div>
+<div class="line"><a id="l00844" name="l00844"></a><span class="lineno">  844</span>            out_idx += <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>;</div>
 <div class="line"><a id="l00845" name="l00845"></a><span class="lineno">  845</span>            <span class="keywordflow">if</span> (out_idx &gt;= <a class="code hl_variable" href="true__bpe_8h.html#af38a13771322b9d2789f65e76800d12a">max_ids</a>) <span class="keywordflow">break</span>;</div>
 <div class="line"><a id="l00846" name="l00846"></a><span class="lineno">  846</span>        }</div>
 <div class="line"><a id="l00847" name="l00847"></a><span class="lineno">  847</span> </div>
 <div class="line"><a id="l00848" name="l00848"></a><span class="lineno">  848</span>        <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>[out_idx++] = special_id;</div>
 <div class="line"><a id="l00849" name="l00849"></a><span class="lineno">  849</span>        pos += (int)special_len;</div>
 <div class="line"><a id="l00850" name="l00850"></a><span class="lineno">  850</span>        <span class="keywordflow">if</span> (tok-&gt;<a class="code hl_variable" href="structCKTokenizer.html#af4f71161bc02ee3187cf167196902cc8">rstrip_special_tokens</a>) {</div>
-<div class="line"><a id="l00851" name="l00851"></a><span class="lineno">  851</span>            <span class="keyword">const</span> <span class="keywordtype">char</span> *piece = <a class="code hl_function" href="ck__tokenizer_8h.html#aea40301f8452f2b4cc6ed912d0b724b1">ck_tokenizer_id_to_token</a>(tok, special_id);</div>
-<div class="line"><a id="l00852" name="l00852"></a><span class="lineno">  852</span>            <span class="keywordflow">for</span> (<span class="keyword">const</span> <span class="keywordtype">char</span> *<span class="keyword">const</span> *marker = tok-&gt;<a class="code hl_variable" href="structCKTokenizer.html#af4f71161bc02ee3187cf167196902cc8">rstrip_special_tokens</a>; piece &amp;&amp; *marker; ++marker) {</div>
-<div class="line"><a id="l00853" name="l00853"></a><span class="lineno">  853</span>                <span class="keywordflow">if</span> (strcmp(piece, *marker) != 0) <span class="keywordflow">continue</span>;</div>
+<div class="line"><a id="l00851" name="l00851"></a><span class="lineno">  851</span>            <span class="keyword">const</span> <span class="keywordtype">char</span> *<a class="code hl_function" href="rank__bpe_8c.html#afc22b1371025ed58dcf17d2d8435e56b">piece</a> = <a class="code hl_function" href="ck__tokenizer_8h.html#aea40301f8452f2b4cc6ed912d0b724b1">ck_tokenizer_id_to_token</a>(tok, special_id);</div>
+<div class="line"><a id="l00852" name="l00852"></a><span class="lineno">  852</span>            <span class="keywordflow">for</span> (<span class="keyword">const</span> <span class="keywordtype">char</span> *<span class="keyword">const</span> *marker = tok-&gt;<a class="code hl_variable" href="structCKTokenizer.html#af4f71161bc02ee3187cf167196902cc8">rstrip_special_tokens</a>; <a class="code hl_function" href="rank__bpe_8c.html#afc22b1371025ed58dcf17d2d8435e56b">piece</a> &amp;&amp; *marker; ++marker) {</div>
+<div class="line"><a id="l00853" name="l00853"></a><span class="lineno">  853</span>                <span class="keywordflow">if</span> (strcmp(<a class="code hl_function" href="rank__bpe_8c.html#afc22b1371025ed58dcf17d2d8435e56b">piece</a>, *marker) != 0) <span class="keywordflow">continue</span>;</div>
 <div class="line"><a id="l00854" name="l00854"></a><span class="lineno">  854</span>                <span class="keywordflow">while</span> (pos &lt; <a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a> &amp;&amp; <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>[pos] &amp;&amp; strchr(<span class="stringliteral">&quot; \t\r\n\v\f&quot;</span>, <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>[pos])) ++pos;</div>
 <div class="line"><a id="l00855" name="l00855"></a><span class="lineno">  855</span>                <span class="keywordflow">break</span>;</div>
 <div class="line"><a id="l00856" name="l00856"></a><span class="lineno">  856</span>            }</div>
@@ -1024,15 +1024,15 @@ $(function(){initNavTree('tokenizer__spm_8c_source.html','',''); });
 <div class="line"><a id="l00859" name="l00859"></a><span class="lineno">  859</span>    }</div>
 <div class="line"><a id="l00860" name="l00860"></a><span class="lineno">  860</span> </div>
 <div class="line"><a id="l00861" name="l00861"></a><span class="lineno">  861</span>    <span class="keywordflow">if</span> (segment_start &lt; <a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a> &amp;&amp; out_idx &lt; <a class="code hl_variable" href="true__bpe_8h.html#af38a13771322b9d2789f65e76800d12a">max_ids</a>) {</div>
-<div class="line"><a id="l00862" name="l00862"></a><span class="lineno">  862</span>        <span class="keywordtype">int</span> n = <a class="code hl_function" href="tokenizer__spm_8c.html#afc37812bf36acd7173b795e36065841b">ck_tokenizer_encode_spm_plain_segment</a>(</div>
+<div class="line"><a id="l00862" name="l00862"></a><span class="lineno">  862</span>        <span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = <a class="code hl_function" href="tokenizer__spm_8c.html#afc37812bf36acd7173b795e36065841b">ck_tokenizer_encode_spm_plain_segment</a>(</div>
 <div class="line"><a id="l00863" name="l00863"></a><span class="lineno">  863</span>            tok,</div>
 <div class="line"><a id="l00864" name="l00864"></a><span class="lineno">  864</span>            <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a> + segment_start,</div>
 <div class="line"><a id="l00865" name="l00865"></a><span class="lineno">  865</span>            <a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a> - segment_start,</div>
 <div class="line"><a id="l00866" name="l00866"></a><span class="lineno">  866</span>            <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a> + out_idx,</div>
 <div class="line"><a id="l00867" name="l00867"></a><span class="lineno">  867</span>            <a class="code hl_variable" href="true__bpe_8h.html#af38a13771322b9d2789f65e76800d12a">max_ids</a> - out_idx</div>
 <div class="line"><a id="l00868" name="l00868"></a><span class="lineno">  868</span>        );</div>
-<div class="line"><a id="l00869" name="l00869"></a><span class="lineno">  869</span>        <span class="keywordflow">if</span> (n &lt;= 0) <span class="keywordflow">return</span> n;</div>
-<div class="line"><a id="l00870" name="l00870"></a><span class="lineno">  870</span>        out_idx += n;</div>
+<div class="line"><a id="l00869" name="l00869"></a><span class="lineno">  869</span>        <span class="keywordflow">if</span> (<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt;= 0) <span class="keywordflow">return</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>;</div>
+<div class="line"><a id="l00870" name="l00870"></a><span class="lineno">  870</span>        out_idx += <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>;</div>
 <div class="line"><a id="l00871" name="l00871"></a><span class="lineno">  871</span>    }</div>
 <div class="line"><a id="l00872" name="l00872"></a><span class="lineno">  872</span> </div>
 <div class="line"><a id="l00873" name="l00873"></a><span class="lineno">  873</span>    <span class="keywordflow">if</span> (tok-&gt;<a class="code hl_variable" href="structCKTokenizer.html#ae31c798891c023a15b286fb5c6432fd1">config</a>.<a class="code hl_variable" href="structCKTokenizerConfig.html#adf662a4222984144966097373043a51f">add_eos</a> &amp;&amp; tok-&gt;<a class="code hl_variable" href="structCKTokenizer.html#a70622f7babd13c77a93825497fdf2c5f">eos_id</a> &gt;= 0 &amp;&amp; out_idx &lt; <a class="code hl_variable" href="true__bpe_8h.html#af38a13771322b9d2789f65e76800d12a">max_ids</a>) {</div>
@@ -1130,6 +1130,8 @@ $(function(){initNavTree('tokenizer__spm_8c_source.html','',''); });
 <div class="ttc" id="ack__tokenizer_8h_html_aea40301f8452f2b4cc6ed912d0b724b1"><div class="ttname"><a href="ck__tokenizer_8h.html#aea40301f8452f2b4cc6ed912d0b724b1">ck_tokenizer_id_to_token</a></div><div class="ttdeci">const char * ck_tokenizer_id_to_token(const CKTokenizer *tok, int32_t id)</div><div class="ttdef"><b>Definition</b> <a href="ck__tokenizer_8c_source.html#l00239">ck_tokenizer.c:239</a></div></div>
 <div class="ttc" id="ahash__table_8h_html"><div class="ttname"><a href="hash__table_8h.html">hash_table.h</a></div></div>
 <div class="ttc" id="ahash__table_8h_html_af81905a0c1fc31346ff3b77c555453f3"><div class="ttname"><a href="hash__table_8h.html#af81905a0c1fc31346ff3b77c555453f3">ck_tokenizer_hash_table_lookup</a></div><div class="ttdeci">void * ck_tokenizer_hash_table_lookup(CKTokenizerHashTable *table, const char *key)</div><div class="ttdef"><b>Definition</b> <a href="hash__table_8c_source.html#l00202">hash_table.c:202</a></div></div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
+<div class="ttc" id="arank__bpe_8c_html_afc22b1371025ed58dcf17d2d8435e56b"><div class="ttname"><a href="rank__bpe_8c.html#afc22b1371025ed58dcf17d2d8435e56b">piece</a></div><div class="ttdeci">static int piece(const char *s, int n, int *out, int cap)</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00056">rank_bpe.c:56</a></div></div>
 <div class="ttc" id="astructCKTokenizerConfig_html_a1c6c52e64b87d70be97a2e9547f950e5"><div class="ttname"><a href="structCKTokenizerConfig.html#a1c6c52e64b87d70be97a2e9547f950e5">CKTokenizerConfig::add_bos</a></div><div class="ttdeci">bool add_bos</div><div class="ttdef"><b>Definition</b> <a href="tokenizer_8h_source.html#l00077">tokenizer.h:77</a></div></div>
 <div class="ttc" id="astructCKTokenizerConfig_html_a6318844b8b3efb4e6e5e352f1967c4a9"><div class="ttname"><a href="structCKTokenizerConfig.html#a6318844b8b3efb4e6e5e352f1967c4a9">CKTokenizerConfig::add_space_prefix</a></div><div class="ttdeci">bool add_space_prefix</div><div class="ttdef"><b>Definition</b> <a href="tokenizer_8h_source.html#l00079">tokenizer.h:79</a></div></div>
 <div class="ttc" id="astructCKTokenizerConfig_html_adf662a4222984144966097373043a51f"><div class="ttname"><a href="structCKTokenizerConfig.html#adf662a4222984144966097373043a51f">CKTokenizerConfig::add_eos</a></div><div class="ttdeci">bool add_eos</div><div class="ttdef"><b>Definition</b> <a href="tokenizer_8h_source.html#l00078">tokenizer.h:78</a></div></div>

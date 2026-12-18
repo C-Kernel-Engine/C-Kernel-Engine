@@ -138,7 +138,7 @@ $(function(){initNavTree('mamba2__kernels_8c.html','',''); });
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
 <tr class="memitem:a73440260d7247f5020584eb8e44def9f" id="r_a73440260d7247f5020584eb8e44def9f"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a73440260d7247f5020584eb8e44def9f">ck_mamba_debug_enabled</a> (void)</td></tr>
-<tr class="memitem:a9526ae3518c04ebb33cea92cd1ca902d" id="r_a9526ae3518c04ebb33cea92cd1ca902d"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9526ae3518c04ebb33cea92cd1ca902d">ck_mamba_debug_finite</a> (const char *name, const float *x, size_t n)</td></tr>
+<tr class="memitem:a9526ae3518c04ebb33cea92cd1ca902d" id="r_a9526ae3518c04ebb33cea92cd1ca902d"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9526ae3518c04ebb33cea92cd1ca902d">ck_mamba_debug_finite</a> (const char *name, const float *x, size_t <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>)</td></tr>
 <tr class="memitem:a388f6dcc232eaf8cb29adb76dad67d43" id="r_a388f6dcc232eaf8cb29adb76dad67d43"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a388f6dcc232eaf8cb29adb76dad67d43">mamba2_buffers_disjoint</a> (const float *a, size_t a_bytes, const float *b, size_t b_bytes)</td></tr>
 <tr class="memitem:afd5742d4ec25f1a8f130323a1f4c85a6" id="r_afd5742d4ec25f1a8f130323a1f4c85a6"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#afd5742d4ec25f1a8f130323a1f4c85a6">mamba2_conv1d_decode_f32</a> (const float *state_in, const float *x, const float *weight, const float *bias, float *conv_out, float *state_out, int rows, int conv_dim, int kernel_size)</td></tr>
 <tr class="memitem:a7e5c12854921c85d05a2d9678680ba79" id="r_a7e5c12854921c85d05a2d9678680ba79"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a7e5c12854921c85d05a2d9678680ba79">mamba2_conv1d_f32_channel_range</a> (const float *state_in, const float *x, const float *weight, const float *bias, float *conv_out, float *state_out, int rows, int conv_dim, int kernel_size, int channel_begin, int channel_end)</td></tr>
@@ -225,12 +225,12 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="mamba2__kernels_8c_source.html#l00019">19</a> of file <a class="el" href="mamba2__kernels_8c_source.html">mamba2_kernels.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">   19</span>                                                                              {</div>
-<div class="line"><span class="lineno">   20</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="#a73440260d7247f5020584eb8e44def9f">ck_mamba_debug_enabled</a>() || !x || n == 0) {</div>
+<div class="line"><span class="lineno">   20</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="#a73440260d7247f5020584eb8e44def9f">ck_mamba_debug_enabled</a>() || !x || <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> == 0) {</div>
 <div class="line"><span class="lineno">   21</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno">   22</span>    }</div>
 <div class="line"><span class="lineno">   23</span>    <span class="keywordtype">size_t</span> finite = 0, nan = 0, inf = 0;</div>
 <div class="line"><span class="lineno">   24</span>    <span class="keywordtype">float</span> min_v = 0.0f, max_v = 0.0f;</div>
-<div class="line"><span class="lineno">   25</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; n; ++i) {</div>
+<div class="line"><span class="lineno">   25</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; ++i) {</div>
 <div class="line"><span class="lineno">   26</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> v = x[i];</div>
 <div class="line"><span class="lineno">   27</span>        <span class="keywordflow">if</span> (isnan(v)) {</div>
 <div class="line"><span class="lineno">   28</span>            ++nan;</div>
@@ -243,11 +243,12 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   35</span>        }</div>
 <div class="line"><span class="lineno">   36</span>    }</div>
 <div class="line"><span class="lineno">   37</span>    fprintf(stderr, <span class="stringliteral">&quot;[CK_DEBUG_MAMBA] %s finite=%zu/%zu nan=%zu inf=%zu min=%g max=%g\n&quot;</span>,</div>
-<div class="line"><span class="lineno">   38</span>            name, finite, n, nan, inf, finite ? (<span class="keywordtype">double</span>)min_v : 0.0, finite ? (<span class="keywordtype">double</span>)max_v : 0.0);</div>
+<div class="line"><span class="lineno">   38</span>            name, finite, <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, nan, inf, finite ? (<span class="keywordtype">double</span>)min_v : 0.0, finite ? (<span class="keywordtype">double</span>)max_v : 0.0);</div>
 <div class="line"><span class="lineno">   39</span>}</div>
 <div class="ttc" id="amamba2__kernels_8c_html_a73440260d7247f5020584eb8e44def9f"><div class="ttname"><a href="#a73440260d7247f5020584eb8e44def9f">ck_mamba_debug_enabled</a></div><div class="ttdeci">static int ck_mamba_debug_enabled(void)</div><div class="ttdef"><b>Definition</b> <a href="mamba2__kernels_8c_source.html#l00010">mamba2_kernels.c:10</a></div></div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="mamba2__kernels_8c_source.html#l00010">ck_mamba_debug_enabled()</a>.</p>
+<p class="reference">References <a class="el" href="mamba2__kernels_8c_source.html#l00010">ck_mamba_debug_enabled()</a>, and <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="mamba2__kernels_8c_source.html#l00149">mamba2_conv1d_decode_f32()</a>, <a class="el" href="mamba2__kernels_8c_source.html#l00172">mamba2_dt_softplus_f32()</a>, <a class="el" href="mamba2__kernels_8c_source.html#l00066">mamba2_in_proj_split_f32()</a>, <a class="el" href="mamba2__kernels_8c_source.html#l00425">mamba2_rmsnorm_gate_f32()</a>, and <a class="el" href="mamba2__kernels_8c_source.html#l00340">mamba2_selective_scan_f32()</a>.</p>
 
@@ -1200,18 +1201,21 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  249</span>                    (((size_t)row * (size_t)num_heads + (size_t)h) * (size_t)head_dim + (size_t)hd) *</div>
 <div class="line"><span class="lineno">  250</span>                    (<span class="keywordtype">size_t</span>)state_dim;</div>
 <div class="line"><span class="lineno">  251</span>                <span class="keywordtype">float</span> acc = 0.0f;</div>
-<div class="line"><span class="lineno">  252</span>                <span class="keywordflow">for</span> (<span class="keywordtype">int</span> s = 0; s &lt; state_dim; ++s) {</div>
-<div class="line"><span class="lineno">  253</span>                    <span class="keyword">const</span> <span class="keywordtype">size_t</span> si = state_base + (size_t)s;</div>
-<div class="line"><span class="lineno">  254</span>                    <span class="keyword">const</span> <span class="keywordtype">float</span> new_state = state_in[si] * d_a + dt_h * b_row[s] * x_val;</div>
+<div class="line"><span class="lineno">  252</span>                <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a> = 0; <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a> &lt; state_dim; ++<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>) {</div>
+<div class="line"><span class="lineno">  253</span>                    <span class="keyword">const</span> <span class="keywordtype">size_t</span> si = state_base + (size_t)<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>;</div>
+<div class="line"><span class="lineno">  254</span>                    <span class="keyword">const</span> <span class="keywordtype">float</span> new_state = state_in[si] * d_a + dt_h * b_row[<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>] * x_val;</div>
 <div class="line"><span class="lineno">  255</span>                    state_out[si] = new_state;</div>
-<div class="line"><span class="lineno">  256</span>                    acc += new_state * c_row[s];</div>
+<div class="line"><span class="lineno">  256</span>                    acc += new_state * c_row[<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>];</div>
 <div class="line"><span class="lineno">  257</span>                }</div>
 <div class="line"><span class="lineno">  258</span>                y[x_idx] = acc + d_h * x_val;</div>
 <div class="line"><span class="lineno">  259</span>            }</div>
 <div class="line"><span class="lineno">  260</span>        }</div>
 <div class="line"><span class="lineno">  261</span>    }</div>
 <div class="line"><span class="lineno">  262</span>}</div>
+<div class="ttc" id="arank__bpe_8c_html_ab51cd24d34f6509eafb5e059f4c7d10e"><div class="ttname"><a href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a></div><div class="ttdeci">char * s</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00013">rank_bpe.c:13</a></div></div>
 </div><!-- fragment -->
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00013">s</a>.</p>
+
 <p class="reference">Referenced by <a class="el" href="mamba2__step__checked_8c_source.html#l00011">ck_mamba2_step_checked_f32()</a>.</p>
 
 </div>

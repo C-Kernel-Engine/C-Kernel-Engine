@@ -143,7 +143,7 @@ $(function(){initNavTree('murmurhash3_8c_source.html','',''); });
 <div class="line"><a id="l00014" name="l00014"></a><span class="lineno">   14</span>    <span class="keyword">const</span> uint32_t r1 = 15;</div>
 <div class="line"><a id="l00015" name="l00015"></a><span class="lineno">   15</span>    <span class="keyword">const</span> uint32_t r2 = 13;</div>
 <div class="line"><a id="l00016" name="l00016"></a><span class="lineno">   16</span>    <span class="keyword">const</span> uint32_t m = 5;</div>
-<div class="line"><a id="l00017" name="l00017"></a><span class="lineno">   17</span>    <span class="keyword">const</span> uint32_t n = 0xe6546b64;</div>
+<div class="line"><a id="l00017" name="l00017"></a><span class="lineno">   17</span>    <span class="keyword">const</span> uint32_t <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = 0xe6546b64;</div>
 <div class="line"><a id="l00018" name="l00018"></a><span class="lineno">   18</span> </div>
 <div class="line"><a id="l00019" name="l00019"></a><span class="lineno">   19</span>    uint32_t hash = seed;</div>
 <div class="line"><a id="l00020" name="l00020"></a><span class="lineno">   20</span> </div>
@@ -159,7 +159,7 @@ $(function(){initNavTree('murmurhash3_8c_source.html','',''); });
 <div class="line"><a id="l00030" name="l00030"></a><span class="lineno">   30</span> </div>
 <div class="line"><a id="l00031" name="l00031"></a><span class="lineno">   31</span>        hash ^= k;</div>
 <div class="line"><a id="l00032" name="l00032"></a><span class="lineno">   32</span>        hash = (hash &lt;&lt; r2) | (hash &gt;&gt; (32 - r2));</div>
-<div class="line"><a id="l00033" name="l00033"></a><span class="lineno">   33</span>        hash = hash * m + n;</div>
+<div class="line"><a id="l00033" name="l00033"></a><span class="lineno">   33</span>        hash = hash * m + <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>;</div>
 <div class="line"><a id="l00034" name="l00034"></a><span class="lineno">   34</span>    }</div>
 <div class="line"><a id="l00035" name="l00035"></a><span class="lineno">   35</span> </div>
 <div class="line"><a id="l00036" name="l00036"></a><span class="lineno">   36</span>    <span class="keyword">const</span> uint8_t *tail = (<span class="keyword">const</span> uint8_t *)(key + nblocks * 4);</div>
@@ -205,6 +205,7 @@ $(function(){initNavTree('murmurhash3_8c_source.html','',''); });
 <div class="ttc" id="amurmurhash3_8c_html_a5a3e48b90a419b3f7e1d1338a4283ac7"><div class="ttname"><a href="murmurhash3_8c.html#a5a3e48b90a419b3f7e1d1338a4283ac7">ck_murmurhash3_str</a></div><div class="ttdeci">static uint32_t ck_murmurhash3_str(const char *key, uint32_t seed)</div><div class="ttdef"><b>Definition</b> <a href="#l00063">murmurhash3.c:63</a></div></div>
 <div class="ttc" id="amurmurhash3_8c_html_a85422d9b050958858d7d0dcbdaeba4a4"><div class="ttname"><a href="murmurhash3_8c.html#a85422d9b050958858d7d0dcbdaeba4a4">ck_murmurhash3_32</a></div><div class="ttdeci">uint32_t ck_murmurhash3_32(const void *key, size_t len, uint32_t seed)</div><div class="ttdef"><b>Definition</b> <a href="#l00068">murmurhash3.c:68</a></div></div>
 <div class="ttc" id="amurmurhash3_8c_html_ade6144552507c82df209f93a2543f85e"><div class="ttname"><a href="murmurhash3_8c.html#ade6144552507c82df209f93a2543f85e">ck_murmurhash3</a></div><div class="ttdeci">uint32_t ck_murmurhash3(const char *key, uint32_t len, uint32_t seed)</div><div class="ttdef"><b>Definition</b> <a href="#l00011">murmurhash3.c:11</a></div></div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
 </div><!-- fragment --></div><!-- contents -->
 </div><!-- doc-content -->
 </div><!-- container -->

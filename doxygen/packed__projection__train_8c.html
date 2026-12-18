@@ -136,7 +136,7 @@ $(function(){initNavTree('packed__projection__train_8c.html','',''); });
 Functions</h2></td></tr>
 <tr class="memitem:a5a9a492857c1f0ec8613f4937778346d" id="r_a5a9a492857c1f0ec8613f4937778346d"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a5a9a492857c1f0ec8613f4937778346d">ck_packed_projection_backward</a> (const float *d_output, const int32_t *packed, float *d_input, size_t rows, size_t width, size_t channels, size_t words, int format)</td></tr>
 <tr class="memitem:ade1079e80b174fe5b26ef452ce759498" id="r_ade1079e80b174fe5b26ef452ce759498"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ade1079e80b174fe5b26ef452ce759498">ck_packed_projection_forward</a> (const float *input, const int32_t *packed, float *output, size_t rows, size_t width, size_t channels, size_t words, int format)</td></tr>
-<tr class="memitem:aa427eae2778b79acfeaf5e728b46976b" id="r_aa427eae2778b79acfeaf5e728b46976b"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa427eae2778b79acfeaf5e728b46976b">finite_array</a> (const float *x, size_t n)</td></tr>
+<tr class="memitem:aa427eae2778b79acfeaf5e728b46976b" id="r_aa427eae2778b79acfeaf5e728b46976b"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa427eae2778b79acfeaf5e728b46976b">finite_array</a> (const float *x, size_t <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>)</td></tr>
 <tr class="memitem:a840ba981d55ee374f5f46714e3ab64e5" id="r_a840ba981d55ee374f5f46714e3ab64e5"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a840ba981d55ee374f5f46714e3ab64e5">project</a> (const float *src, const int32_t *packed, float *dst, size_t rows, size_t width, size_t channels, size_t words, int format, int backward)</td></tr>
 </table>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
@@ -286,14 +286,17 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="packed__projection__train_8c_source.html#l00008">8</a> of file <a class="el" href="packed__projection__train_8c_source.html">packed_projection_train.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">    9</span>{</div>
-<div class="line"><span class="lineno">   10</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; n; ++i) {</div>
+<div class="line"><span class="lineno">   10</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; ++i) {</div>
 <div class="line"><span class="lineno">   11</span>        uint32_t bits;</div>
 <div class="line"><span class="lineno">   12</span>        memcpy(&amp;bits, x + i, <span class="keyword">sizeof</span>(bits));</div>
 <div class="line"><span class="lineno">   13</span>        <span class="keywordflow">if</span> ((bits &amp; 0x7f800000u) == 0x7f800000u) <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno">   14</span>    }</div>
 <div class="line"><span class="lineno">   15</span>    <span class="keywordflow">return</span> 1;</div>
 <div class="line"><span class="lineno">   16</span>}</div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
 </div><!-- fragment -->
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
+
 <p class="reference">Referenced by <a class="el" href="packed__projection__train_8c_source.html#l00018">project()</a>.</p>
 
 </div>

@@ -1,6 +1,6 @@
 var searchData=
 [
-  ['s_0',['s',['../structCKMetric.html#a040a7d8ed259051d66391388ba7f3d56',1,'CKMetric']]],
+  ['s_0',['s',['../structCKMetric.html#a040a7d8ed259051d66391388ba7f3d56',1,'CKMetric::s'],['../rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e',1,'s:&#160;rank_bpe.c']]],
   ['sample_5frate_1',['sample_rate',['../structCKAudioWavInfo.html#a056e487f230f8cd625dec984e79711dd',1,'CKAudioWavInfo']]],
   ['samples_5fper_5fcode_5fframe_2',['samples_per_code_frame',['../structck__checked__frame__codec__prefix.html#a0997294a8100424e872a676170318e90',1,'ck_checked_frame_codec_prefix']]],
   ['scale_3',['scale',['../structck__bf16__projection.html#a98e32bf69c21ccc836a8e8fcaf0e205e',1,'ck_bf16_projection']]],

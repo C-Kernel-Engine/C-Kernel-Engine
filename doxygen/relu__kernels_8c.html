@@ -138,12 +138,12 @@ $(function(){initNavTree('relu__kernels_8c.html','',''); });
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
-<tr class="memitem:a7987de4b09bfb9f8d04405a6d9d2c4c5" id="r_a7987de4b09bfb9f8d04405a6d9d2c4c5"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a7987de4b09bfb9f8d04405a6d9d2c4c5">relu2_backward</a> (const float *input, const float *d_output, float *d_input, size_t n)</td></tr>
-<tr class="memitem:ab7af1607007954a2841bad370c7f9e35" id="r_ab7af1607007954a2841bad370c7f9e35"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab7af1607007954a2841bad370c7f9e35">relu2_forward</a> (const float *input, float *output, size_t n)</td></tr>
+<tr class="memitem:a7987de4b09bfb9f8d04405a6d9d2c4c5" id="r_a7987de4b09bfb9f8d04405a6d9d2c4c5"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a7987de4b09bfb9f8d04405a6d9d2c4c5">relu2_backward</a> (const float *input, const float *d_output, float *d_input, size_t <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>)</td></tr>
+<tr class="memitem:ab7af1607007954a2841bad370c7f9e35" id="r_ab7af1607007954a2841bad370c7f9e35"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab7af1607007954a2841bad370c7f9e35">relu2_forward</a> (const float *input, float *output, size_t <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>)</td></tr>
 <tr class="memitem:a4a2ddff59576511f2c4359e20d79a04e" id="r_a4a2ddff59576511f2c4359e20d79a04e"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a4a2ddff59576511f2c4359e20d79a04e">relu2_rows_checked_f32</a> (const float *input, size_t input_elements, float *output, size_t output_elements, size_t rows, size_t width)</td></tr>
-<tr class="memitem:a434da7f0647cdada09cd6ad435560467" id="r_a434da7f0647cdada09cd6ad435560467"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a434da7f0647cdada09cd6ad435560467">relu_backward</a> (const float *input, const float *d_output, float *d_input, size_t n)</td></tr>
-<tr class="memitem:a856216dca72f3534c079f429d1d58d48" id="r_a856216dca72f3534c079f429d1d58d48"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a856216dca72f3534c079f429d1d58d48">relu_forward</a> (const float *input, float *output, size_t n)</td></tr>
-<tr class="memitem:abbc4f192b13bed9ed1614c99cee2db91" id="r_abbc4f192b13bed9ed1614c99cee2db91"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#abbc4f192b13bed9ed1614c99cee2db91">relu_forward_inplace</a> (float *data, size_t n)</td></tr>
+<tr class="memitem:a434da7f0647cdada09cd6ad435560467" id="r_a434da7f0647cdada09cd6ad435560467"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a434da7f0647cdada09cd6ad435560467">relu_backward</a> (const float *input, const float *d_output, float *d_input, size_t <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>)</td></tr>
+<tr class="memitem:a856216dca72f3534c079f429d1d58d48" id="r_a856216dca72f3534c079f429d1d58d48"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a856216dca72f3534c079f429d1d58d48">relu_forward</a> (const float *input, float *output, size_t <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>)</td></tr>
+<tr class="memitem:abbc4f192b13bed9ed1614c99cee2db91" id="r_abbc4f192b13bed9ed1614c99cee2db91"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#abbc4f192b13bed9ed1614c99cee2db91">relu_forward_inplace</a> (float *data, size_t <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>)</td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>ReLU activation kernels with SIMD (SSE/AVX/AVX512). </p>
@@ -196,7 +196,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  169</span><span class="preprocessor">#if defined(__AVX512F__)</span></div>
 <div class="line"><span class="lineno">  170</span>    <span class="keyword">const</span> __m512 vzero = _mm512_setzero_ps();</div>
 <div class="line"><span class="lineno">  171</span>    <span class="keyword">const</span> __m512 vtwo = _mm512_set1_ps(2.0f);</div>
-<div class="line"><span class="lineno">  172</span>    <span class="keywordflow">for</span> (; i + 15 &lt; n; i += 16) {</div>
+<div class="line"><span class="lineno">  172</span>    <span class="keywordflow">for</span> (; i + 15 &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; i += 16) {</div>
 <div class="line"><span class="lineno">  173</span>        <span class="keyword">const</span> __m512 vx = _mm512_loadu_ps(input + i);</div>
 <div class="line"><span class="lineno">  174</span>        <span class="keyword">const</span> __m512 vdy = _mm512_loadu_ps(d_output + i);</div>
 <div class="line"><span class="lineno">  175</span>        <span class="keyword">const</span> __mmask16 <a class="code hl_variable" href="tokenizer_8h.html#a03e2f161893f8f58a0999812d5274d2f">mask</a> = _mm512_cmp_ps_mask(vx, vzero, _CMP_GT_OQ);</div>
@@ -206,7 +206,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  179</span><span class="preprocessor">#elif defined(__AVX2__) || defined(__AVX__)</span></div>
 <div class="line"><span class="lineno">  180</span>    <span class="keyword">const</span> __m256 vzero = _mm256_setzero_ps();</div>
 <div class="line"><span class="lineno">  181</span>    <span class="keyword">const</span> __m256 vtwo = _mm256_set1_ps(2.0f);</div>
-<div class="line"><span class="lineno">  182</span>    <span class="keywordflow">for</span> (; i + 7 &lt; n; i += 8) {</div>
+<div class="line"><span class="lineno">  182</span>    <span class="keywordflow">for</span> (; i + 7 &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; i += 8) {</div>
 <div class="line"><span class="lineno">  183</span>        <span class="keyword">const</span> __m256 vx = _mm256_loadu_ps(input + i);</div>
 <div class="line"><span class="lineno">  184</span>        <span class="keyword">const</span> __m256 vdy = _mm256_loadu_ps(d_output + i);</div>
 <div class="line"><span class="lineno">  185</span>        <span class="keyword">const</span> __m256 <a class="code hl_variable" href="tokenizer_8h.html#a03e2f161893f8f58a0999812d5274d2f">mask</a> = _mm256_cmp_ps(vx, vzero, _CMP_GT_OQ);</div>
@@ -215,14 +215,15 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  188</span>    }</div>
 <div class="line"><span class="lineno">  189</span><span class="preprocessor">#endif</span></div>
 <div class="line"><span class="lineno">  190</span> </div>
-<div class="line"><span class="lineno">  191</span>    <span class="keywordflow">for</span> (; i &lt; n; ++i) {</div>
+<div class="line"><span class="lineno">  191</span>    <span class="keywordflow">for</span> (; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; ++i) {</div>
 <div class="line"><span class="lineno">  192</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> x = input[i];</div>
 <div class="line"><span class="lineno">  193</span>        d_input[i] = (x &gt; 0.0f) ? d_output[i] * 2.0f * x : 0.0f;</div>
 <div class="line"><span class="lineno">  194</span>    }</div>
 <div class="line"><span class="lineno">  195</span>}</div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
 <div class="ttc" id="atokenizer_8h_html_a03e2f161893f8f58a0999812d5274d2f"><div class="ttname"><a href="tokenizer_8h.html#a03e2f161893f8f58a0999812d5274d2f">mask</a></div><div class="ttdeci">int32_t int32_t int32_t int32_t int32_t mask</div><div class="ttdef"><b>Definition</b> <a href="tokenizer_8h_source.html#l00238">tokenizer.h:238</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="tokenizer_8h_source.html#l00238">mask</a>.</p>
+<p class="reference">References <a class="el" href="tokenizer_8h_source.html#l00238">mask</a>, and <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
 
 </div>
 </div>
@@ -256,26 +257,28 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  124</span> </div>
 <div class="line"><span class="lineno">  125</span><span class="preprocessor">#if defined(__AVX512F__)</span></div>
 <div class="line"><span class="lineno">  126</span>    <span class="keyword">const</span> __m512 vzero = _mm512_setzero_ps();</div>
-<div class="line"><span class="lineno">  127</span>    <span class="keywordflow">for</span> (; i + 15 &lt; n; i += 16) {</div>
+<div class="line"><span class="lineno">  127</span>    <span class="keywordflow">for</span> (; i + 15 &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; i += 16) {</div>
 <div class="line"><span class="lineno">  128</span>        <span class="keyword">const</span> __m512 vx = _mm512_loadu_ps(input + i);</div>
 <div class="line"><span class="lineno">  129</span>        <span class="keyword">const</span> __m512 vr = _mm512_max_ps(vx, vzero);</div>
 <div class="line"><span class="lineno">  130</span>        _mm512_storeu_ps(output + i, _mm512_mul_ps(vr, vr));</div>
 <div class="line"><span class="lineno">  131</span>    }</div>
 <div class="line"><span class="lineno">  132</span><span class="preprocessor">#elif defined(__AVX2__) || defined(__AVX__)</span></div>
 <div class="line"><span class="lineno">  133</span>    <span class="keyword">const</span> __m256 vzero = _mm256_setzero_ps();</div>
-<div class="line"><span class="lineno">  134</span>    <span class="keywordflow">for</span> (; i + 7 &lt; n; i += 8) {</div>
+<div class="line"><span class="lineno">  134</span>    <span class="keywordflow">for</span> (; i + 7 &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; i += 8) {</div>
 <div class="line"><span class="lineno">  135</span>        <span class="keyword">const</span> __m256 vx = _mm256_loadu_ps(input + i);</div>
 <div class="line"><span class="lineno">  136</span>        <span class="keyword">const</span> __m256 vr = _mm256_max_ps(vx, vzero);</div>
 <div class="line"><span class="lineno">  137</span>        _mm256_storeu_ps(output + i, _mm256_mul_ps(vr, vr));</div>
 <div class="line"><span class="lineno">  138</span>    }</div>
 <div class="line"><span class="lineno">  139</span><span class="preprocessor">#endif</span></div>
 <div class="line"><span class="lineno">  140</span> </div>
-<div class="line"><span class="lineno">  141</span>    <span class="keywordflow">for</span> (; i &lt; n; ++i) {</div>
+<div class="line"><span class="lineno">  141</span>    <span class="keywordflow">for</span> (; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; ++i) {</div>
 <div class="line"><span class="lineno">  142</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> x = input[i];</div>
 <div class="line"><span class="lineno">  143</span>        output[i] = (x &gt; 0.0f) ? x * x : 0.0f;</div>
 <div class="line"><span class="lineno">  144</span>    }</div>
 <div class="line"><span class="lineno">  145</span>}</div>
 </div><!-- fragment -->
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
+
 <p class="reference">Referenced by <a class="el" href="relu__kernels_8c_source.html#l00147">relu2_rows_checked_f32()</a>.</p>
 
 </div>
@@ -375,7 +378,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">   91</span> </div>
 <div class="line"><span class="lineno">   92</span><span class="preprocessor">#if defined(__AVX512F__)</span></div>
 <div class="line"><span class="lineno">   93</span>    __m512 vzero = _mm512_setzero_ps();</div>
-<div class="line"><span class="lineno">   94</span>    <span class="keywordflow">for</span> (; i + 15 &lt; n; i += 16) {</div>
+<div class="line"><span class="lineno">   94</span>    <span class="keywordflow">for</span> (; i + 15 &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; i += 16) {</div>
 <div class="line"><span class="lineno">   95</span>        __m512 vx = _mm512_loadu_ps(input + i);</div>
 <div class="line"><span class="lineno">   96</span>        __m512 vdy = _mm512_loadu_ps(d_output + i);</div>
 <div class="line"><span class="lineno">   97</span>        __mmask16 <a class="code hl_variable" href="tokenizer_8h.html#a03e2f161893f8f58a0999812d5274d2f">mask</a> = _mm512_cmp_ps_mask(vx, vzero, _CMP_GT_OQ);</div>
@@ -384,7 +387,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  100</span>    }</div>
 <div class="line"><span class="lineno">  101</span><span class="preprocessor">#elif defined(__AVX2__) || defined(__AVX__)</span></div>
 <div class="line"><span class="lineno">  102</span>    __m256 vzero = _mm256_setzero_ps();</div>
-<div class="line"><span class="lineno">  103</span>    <span class="keywordflow">for</span> (; i + 7 &lt; n; i += 8) {</div>
+<div class="line"><span class="lineno">  103</span>    <span class="keywordflow">for</span> (; i + 7 &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; i += 8) {</div>
 <div class="line"><span class="lineno">  104</span>        __m256 vx = _mm256_loadu_ps(input + i);</div>
 <div class="line"><span class="lineno">  105</span>        __m256 vdy = _mm256_loadu_ps(d_output + i);</div>
 <div class="line"><span class="lineno">  106</span>        <span class="comment">// Result is all 1s (0xFFFFFFFF) if true, 0 if false.</span></div>
@@ -395,12 +398,12 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  111</span><span class="preprocessor">#endif</span></div>
 <div class="line"><span class="lineno">  112</span> </div>
 <div class="line"><span class="lineno">  113</span>    <span class="comment">// Scalar fallback</span></div>
-<div class="line"><span class="lineno">  114</span>    <span class="keywordflow">for</span> (; i &lt; n; ++i) {</div>
+<div class="line"><span class="lineno">  114</span>    <span class="keywordflow">for</span> (; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; ++i) {</div>
 <div class="line"><span class="lineno">  115</span>        d_input[i] = (input[i] &gt; 0.0f) ? d_output[i] : 0.0f;</div>
 <div class="line"><span class="lineno">  116</span>    }</div>
 <div class="line"><span class="lineno">  117</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="tokenizer_8h_source.html#l00238">mask</a>.</p>
+<p class="reference">References <a class="el" href="tokenizer_8h_source.html#l00238">mask</a>, and <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
 
 </div>
 </div>
@@ -434,14 +437,14 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">   30</span> </div>
 <div class="line"><span class="lineno">   31</span><span class="preprocessor">#if defined(__AVX512F__)</span></div>
 <div class="line"><span class="lineno">   32</span>    __m512 vzero = _mm512_setzero_ps();</div>
-<div class="line"><span class="lineno">   33</span>    <span class="keywordflow">for</span> (; i + 15 &lt; n; i += 16) {</div>
+<div class="line"><span class="lineno">   33</span>    <span class="keywordflow">for</span> (; i + 15 &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; i += 16) {</div>
 <div class="line"><span class="lineno">   34</span>        __m512 vx = _mm512_loadu_ps(input + i);</div>
 <div class="line"><span class="lineno">   35</span>        __m512 vy = _mm512_max_ps(vx, vzero);</div>
 <div class="line"><span class="lineno">   36</span>        _mm512_storeu_ps(output + i, vy);</div>
 <div class="line"><span class="lineno">   37</span>    }</div>
 <div class="line"><span class="lineno">   38</span><span class="preprocessor">#elif defined(__AVX2__) || defined(__AVX__)</span></div>
 <div class="line"><span class="lineno">   39</span>    __m256 vzero = _mm256_setzero_ps();</div>
-<div class="line"><span class="lineno">   40</span>    <span class="keywordflow">for</span> (; i + 7 &lt; n; i += 8) {</div>
+<div class="line"><span class="lineno">   40</span>    <span class="keywordflow">for</span> (; i + 7 &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; i += 8) {</div>
 <div class="line"><span class="lineno">   41</span>        __m256 vx = _mm256_loadu_ps(input + i);</div>
 <div class="line"><span class="lineno">   42</span>        __m256 vy = _mm256_max_ps(vx, vzero);</div>
 <div class="line"><span class="lineno">   43</span>        _mm256_storeu_ps(output + i, vy);</div>
@@ -449,12 +452,14 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">   45</span><span class="preprocessor">#endif</span></div>
 <div class="line"><span class="lineno">   46</span> </div>
 <div class="line"><span class="lineno">   47</span>    <span class="comment">// Scalar fallback</span></div>
-<div class="line"><span class="lineno">   48</span>    <span class="keywordflow">for</span> (; i &lt; n; ++i) {</div>
+<div class="line"><span class="lineno">   48</span>    <span class="keywordflow">for</span> (; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; ++i) {</div>
 <div class="line"><span class="lineno">   49</span>        <span class="keywordtype">float</span> x = input[i];</div>
 <div class="line"><span class="lineno">   50</span>        output[i] = (x &gt; 0.0f) ? x : 0.0f;</div>
 <div class="line"><span class="lineno">   51</span>    }</div>
 <div class="line"><span class="lineno">   52</span>}</div>
 </div><!-- fragment -->
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
+
 </div>
 </div>
 <a id="abbc4f192b13bed9ed1614c99cee2db91" name="abbc4f192b13bed9ed1614c99cee2db91"></a>
@@ -482,14 +487,14 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">   58</span> </div>
 <div class="line"><span class="lineno">   59</span><span class="preprocessor">#if defined(__AVX512F__)</span></div>
 <div class="line"><span class="lineno">   60</span>    __m512 vzero = _mm512_setzero_ps();</div>
-<div class="line"><span class="lineno">   61</span>    <span class="keywordflow">for</span> (; i + 15 &lt; n; i += 16) {</div>
+<div class="line"><span class="lineno">   61</span>    <span class="keywordflow">for</span> (; i + 15 &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; i += 16) {</div>
 <div class="line"><span class="lineno">   62</span>        __m512 vx = _mm512_loadu_ps(data + i);</div>
 <div class="line"><span class="lineno">   63</span>        __m512 vy = _mm512_max_ps(vx, vzero);</div>
 <div class="line"><span class="lineno">   64</span>        _mm512_storeu_ps(data + i, vy);</div>
 <div class="line"><span class="lineno">   65</span>    }</div>
 <div class="line"><span class="lineno">   66</span><span class="preprocessor">#elif defined(__AVX2__) || defined(__AVX__)</span></div>
 <div class="line"><span class="lineno">   67</span>    __m256 vzero = _mm256_setzero_ps();</div>
-<div class="line"><span class="lineno">   68</span>    <span class="keywordflow">for</span> (; i + 7 &lt; n; i += 8) {</div>
+<div class="line"><span class="lineno">   68</span>    <span class="keywordflow">for</span> (; i + 7 &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; i += 8) {</div>
 <div class="line"><span class="lineno">   69</span>        __m256 vx = _mm256_loadu_ps(data + i);</div>
 <div class="line"><span class="lineno">   70</span>        __m256 vy = _mm256_max_ps(vx, vzero);</div>
 <div class="line"><span class="lineno">   71</span>        _mm256_storeu_ps(data + i, vy);</div>
@@ -497,7 +502,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">   73</span><span class="preprocessor">#endif</span></div>
 <div class="line"><span class="lineno">   74</span> </div>
 <div class="line"><span class="lineno">   75</span>    <span class="comment">// Scalar fallback</span></div>
-<div class="line"><span class="lineno">   76</span>    <span class="keywordflow">for</span> (; i &lt; n; ++i) {</div>
+<div class="line"><span class="lineno">   76</span>    <span class="keywordflow">for</span> (; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; ++i) {</div>
 <div class="line"><span class="lineno">   77</span>        <span class="keywordtype">float</span> x = data[i];</div>
 <div class="line"><span class="lineno">   78</span>        <span class="keywordflow">if</span> (x &lt; 0.0f) {</div>
 <div class="line"><span class="lineno">   79</span>            data[i] = 0.0f;</div>
@@ -505,6 +510,8 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">   81</span>    }</div>
 <div class="line"><span class="lineno">   82</span>}</div>
 </div><!-- fragment -->
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
+
 </div>
 </div>
 </div><!-- contents -->

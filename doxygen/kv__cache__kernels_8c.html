@@ -138,8 +138,8 @@ $(function(){initNavTree('kv__cache__kernels_8c.html','',''); });
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
-<tr class="memitem:a56088b793cb6f2b6dd453f32172abfb8" id="r_a56088b793cb6f2b6dd453f32172abfb8"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a56088b793cb6f2b6dd453f32172abfb8">ck_local_fp32_to_bf16_row</a> (const float *src, uint16_t *dst, int n)</td></tr>
-<tr class="memitem:aefe7591c26721dd0a0d5f44ce26620ab" id="r_aefe7591c26721dd0a0d5f44ce26620ab"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aefe7591c26721dd0a0d5f44ce26620ab">ck_local_fp32_to_fp16_row</a> (const float *src, uint16_t *dst, int n)</td></tr>
+<tr class="memitem:a56088b793cb6f2b6dd453f32172abfb8" id="r_a56088b793cb6f2b6dd453f32172abfb8"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a56088b793cb6f2b6dd453f32172abfb8">ck_local_fp32_to_bf16_row</a> (const float *src, uint16_t *dst, int <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>)</td></tr>
+<tr class="memitem:aefe7591c26721dd0a0d5f44ce26620ab" id="r_aefe7591c26721dd0a0d5f44ce26620ab"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aefe7591c26721dd0a0d5f44ce26620ab">ck_local_fp32_to_fp16_row</a> (const float *src, uint16_t *dst, int <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>)</td></tr>
 <tr class="memitem:a377bab84fd3d4ba79cf92024615c240a" id="r_a377bab84fd3d4ba79cf92024615c240a"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a377bab84fd3d4ba79cf92024615c240a">kv_cache_repack_head_major_inplace</a> (float *buf, int num_heads, int tokens, int cache_capacity, int aligned_head_dim)</td></tr>
 <tr class="memitem:ae9fc8e88b12cec4fcfbdb30b602bf7ef" id="r_ae9fc8e88b12cec4fcfbdb30b602bf7ef"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae9fc8e88b12cec4fcfbdb30b602bf7ef">kv_cache_store</a> (float *__restrict kv_cache_k, float *__restrict kv_cache_v, const float *__restrict k, const float *__restrict v, int layer, int pos, int num_kv_heads, int head_dim, int max_seq_len)</td></tr>
 <tr class="memitem:a7a9a469a61f3fd75a4d60bef404efc82" id="r_a7a9a469a61f3fd75a4d60bef404efc82"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a7a9a469a61f3fd75a4d60bef404efc82">kv_cache_store_batch_bf16</a> (uint16_t *__restrict kv_cache_k, uint16_t *__restrict kv_cache_v, const float *__restrict k, const float *__restrict v, int start_pos, int num_tokens, int num_kv_heads, int head_dim, int max_seq_len)</td></tr>
@@ -202,16 +202,17 @@ CK-ENGINE KERNEL RULES:</h1>
 
 <p class="definition">Definition at line <a class="el" href="kv__cache__kernels_8c_source.html#l00039">39</a> of file <a class="el" href="kv__cache__kernels_8c_source.html">kv_cache_kernels.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">   40</span>{</div>
-<div class="line"><span class="lineno">   41</span>    <span class="keywordflow">if</span> (!src || !dst || n &lt;= 0) {</div>
+<div class="line"><span class="lineno">   41</span>    <span class="keywordflow">if</span> (!src || !dst || <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt;= 0) {</div>
 <div class="line"><span class="lineno">   42</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno">   43</span>    }</div>
-<div class="line"><span class="lineno">   44</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; n; ++i) {</div>
+<div class="line"><span class="lineno">   44</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; ++i) {</div>
 <div class="line"><span class="lineno">   45</span>        dst[i] = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(src[i]);</div>
 <div class="line"><span class="lineno">   46</span>    }</div>
 <div class="line"><span class="lineno">   47</span>}</div>
 <div class="ttc" id="abf16__utils_8h_html_a174b16a92b3a5972230d7519fc0c5aa3"><div class="ttname"><a href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a></div><div class="ttdeci">static uint16_t float_to_bf16(float f)</div><div class="ttdef"><b>Definition</b> <a href="bf16__utils_8h_source.html#l00090">bf16_utils.h:90</a></div></div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>.</p>
+<p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>, and <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="kv__cache__kernels_8c_source.html#l00291">kv_cache_store_batch_bf16()</a>, and <a class="el" href="kv__cache__kernels_8c_source.html#l00195">kv_cache_store_bf16()</a>.</p>
 
@@ -251,16 +252,16 @@ CK-ENGINE KERNEL RULES:</h1>
 
 <p class="definition">Definition at line <a class="el" href="kv__cache__kernels_8c_source.html#l00029">29</a> of file <a class="el" href="kv__cache__kernels_8c_source.html">kv_cache_kernels.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">   30</span>{</div>
-<div class="line"><span class="lineno">   31</span>    <span class="keywordflow">if</span> (!src || !dst || n &lt;= 0) {</div>
+<div class="line"><span class="lineno">   31</span>    <span class="keywordflow">if</span> (!src || !dst || <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt;= 0) {</div>
 <div class="line"><span class="lineno">   32</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno">   33</span>    }</div>
-<div class="line"><span class="lineno">   34</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; n; ++i) {</div>
+<div class="line"><span class="lineno">   34</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; ++i) {</div>
 <div class="line"><span class="lineno">   35</span>        dst[i] = <a class="code hl_define" href="ckernel__quant_8h.html#aa217c07d43400999fb76ccfcdda2a47d">CK_FP32_TO_FP16</a>(src[i]);</div>
 <div class="line"><span class="lineno">   36</span>    }</div>
 <div class="line"><span class="lineno">   37</span>}</div>
 <div class="ttc" id="ackernel__quant_8h_html_aa217c07d43400999fb76ccfcdda2a47d"><div class="ttname"><a href="ckernel__quant_8h.html#aa217c07d43400999fb76ccfcdda2a47d">CK_FP32_TO_FP16</a></div><div class="ttdeci">#define CK_FP32_TO_FP16(x)</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00475">ckernel_quant.h:475</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="ckernel__quant_8h_source.html#l00475">CK_FP32_TO_FP16</a>.</p>
+<p class="reference">References <a class="el" href="ckernel__quant_8h_source.html#l00475">CK_FP32_TO_FP16</a>, and <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="kv__cache__kernels_8c_source.html#l00255">kv_cache_store_batch_f16()</a>, and <a class="el" href="kv__cache__kernels_8c_source.html#l00161">kv_cache_store_f16()</a>.</p>
 

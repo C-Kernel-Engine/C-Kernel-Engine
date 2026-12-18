@@ -309,8 +309,8 @@ PROBLEM THIS SOLVES:</h1>
 <div class="line"><span class="lineno">  335</span>    <span class="keywordflow">if</span> (bias) {</div>
 <div class="line"><span class="lineno">  336</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> t = 0; t &lt; tokens; t++) {</div>
 <div class="line"><span class="lineno">  337</span>            <span class="keywordtype">float</span> *out_row = output + (size_t)t * embed_dim;</div>
-<div class="line"><span class="lineno">  338</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> n = 0; n &lt; embed_dim; n++) {</div>
-<div class="line"><span class="lineno">  339</span>                out_row[n] = bias[n];</div>
+<div class="line"><span class="lineno">  338</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = 0; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt; embed_dim; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>++) {</div>
+<div class="line"><span class="lineno">  339</span>                out_row[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>] = bias[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>];</div>
 <div class="line"><span class="lineno">  340</span>            }</div>
 <div class="line"><span class="lineno">  341</span>        }</div>
 <div class="line"><span class="lineno">  342</span>    } <span class="keywordflow">else</span> {</div>
@@ -323,8 +323,8 @@ PROBLEM THIS SOLVES:</h1>
 <div class="line"><span class="lineno">  349</span>        <span class="keyword">const</span> <span class="keywordtype">int</span> head_offset = h * blocks_per_head;</div>
 <div class="line"><span class="lineno">  350</span> </div>
 <div class="line"><span class="lineno">  351</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> n_block = 0; n_block &lt; blocks_per_head; n_block++) {</div>
-<div class="line"><span class="lineno">  352</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> n = 0; n &lt; embed_dim; n++) {</div>
-<div class="line"><span class="lineno">  353</span>                <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q8__0.html">block_q8_0</a> *w_row = weights + (size_t)n * blocks_per_row + head_offset + n_block;</div>
+<div class="line"><span class="lineno">  352</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = 0; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt; embed_dim; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>++) {</div>
+<div class="line"><span class="lineno">  353</span>                <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q8__0.html">block_q8_0</a> *w_row = weights + (size_t)<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * blocks_per_row + head_offset + n_block;</div>
 <div class="line"><span class="lineno">  354</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> d = <a class="code hl_define" href="ckernel__quant_8h.html#a7edd411b02255eed928c775b91396c2a">CK_FP16_TO_FP32</a>(w_row-&gt;<a class="code hl_variable" href="structblock__q8__0.html#a0bc77a0a0101bc89b05749157bf1514e">d</a>);</div>
 <div class="line"><span class="lineno">  355</span> </div>
 <div class="line"><span class="lineno">  356</span>                <span class="keywordflow">for</span> (<span class="keywordtype">int</span> t = 0; t &lt; tokens; t++) {</div>
@@ -335,7 +335,7 @@ PROBLEM THIS SOLVES:</h1>
 <div class="line"><span class="lineno">  361</span>                        sum += d * (float)w_row-&gt;<a class="code hl_variable" href="structblock__q8__0.html#ac6f2ca6c9108456b6630b7f1bf874488">qs</a>[j] * token_vec[j];</div>
 <div class="line"><span class="lineno">  362</span>                    }</div>
 <div class="line"><span class="lineno">  363</span> </div>
-<div class="line"><span class="lineno">  364</span>                    output[(size_t)t * embed_dim + n] += sum;</div>
+<div class="line"><span class="lineno">  364</span>                    output[(size_t)t * embed_dim + <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>] += sum;</div>
 <div class="line"><span class="lineno">  365</span>                }</div>
 <div class="line"><span class="lineno">  366</span>            }</div>
 <div class="line"><span class="lineno">  367</span>        }</div>
@@ -343,11 +343,12 @@ PROBLEM THIS SOLVES:</h1>
 <div class="line"><span class="lineno">  369</span>}</div>
 <div class="ttc" id="ackernel__quant_8h_html_a7edd411b02255eed928c775b91396c2a"><div class="ttname"><a href="ckernel__quant_8h.html#a7edd411b02255eed928c775b91396c2a">CK_FP16_TO_FP32</a></div><div class="ttdeci">#define CK_FP16_TO_FP32(x)</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00474">ckernel_quant.h:474</a></div></div>
 <div class="ttc" id="ackernel__quant_8h_html_af13e8b7fd92d0f48c1cfca7161552d4a"><div class="ttname"><a href="ckernel__quant_8h.html#af13e8b7fd92d0f48c1cfca7161552d4a">QK8_0</a></div><div class="ttdeci">#define QK8_0</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00102">ckernel_quant.h:102</a></div></div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
 <div class="ttc" id="astructblock__q8__0_html"><div class="ttname"><a href="structblock__q8__0.html">block_q8_0</a></div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00104">ckernel_quant.h:104</a></div></div>
 <div class="ttc" id="astructblock__q8__0_html_a0bc77a0a0101bc89b05749157bf1514e"><div class="ttname"><a href="structblock__q8__0.html#a0bc77a0a0101bc89b05749157bf1514e">block_q8_0::d</a></div><div class="ttdeci">ck_half d</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00105">ckernel_quant.h:105</a></div></div>
 <div class="ttc" id="astructblock__q8__0_html_ac6f2ca6c9108456b6630b7f1bf874488"><div class="ttname"><a href="structblock__q8__0.html#ac6f2ca6c9108456b6630b7f1bf874488">block_q8_0::qs</a></div><div class="ttdeci">int8_t qs[32]</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00106">ckernel_quant.h:106</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="ckernel__quant_8h_source.html#l00474">CK_FP16_TO_FP32</a>, <a class="el" href="ckernel__quant_8h_source.html#l00105">block_q8_0::d</a>, <a class="el" href="ckernel__quant_8h_source.html#l00102">QK8_0</a>, and <a class="el" href="ckernel__quant_8h_source.html#l00106">block_q8_0::qs</a>.</p>
+<p class="reference">References <a class="el" href="ckernel__quant_8h_source.html#l00474">CK_FP16_TO_FP32</a>, <a class="el" href="ckernel__quant_8h_source.html#l00105">block_q8_0::d</a>, <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>, <a class="el" href="ckernel__quant_8h_source.html#l00102">QK8_0</a>, and <a class="el" href="ckernel__quant_8h_source.html#l00106">block_q8_0::qs</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="mega__fused__attention__prefill_8c_source.html#l00160">mega_fused_attention_prefill()</a>.</p>
 
@@ -541,8 +542,8 @@ PROBLEM THIS SOLVES:</h1>
 <div class="line"><span class="lineno">   84</span>    <span class="keywordflow">if</span> (bias) {</div>
 <div class="line"><span class="lineno">   85</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> t = 0; t &lt; tokens; t++) {</div>
 <div class="line"><span class="lineno">   86</span>            <span class="keywordtype">float</span> *out_row = output + (size_t)t * embed_dim;</div>
-<div class="line"><span class="lineno">   87</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> n = 0; n &lt; embed_dim; n++) {</div>
-<div class="line"><span class="lineno">   88</span>                out_row[n] = bias[n];</div>
+<div class="line"><span class="lineno">   87</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = 0; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt; embed_dim; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>++) {</div>
+<div class="line"><span class="lineno">   88</span>                out_row[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>] = bias[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>];</div>
 <div class="line"><span class="lineno">   89</span>            }</div>
 <div class="line"><span class="lineno">   90</span>        }</div>
 <div class="line"><span class="lineno">   91</span>    } <span class="keywordflow">else</span> {</div>
@@ -557,8 +558,8 @@ PROBLEM THIS SOLVES:</h1>
 <div class="line"><span class="lineno">  100</span>        <span class="keyword">const</span> <span class="keywordtype">int</span> head_offset = h * blocks_per_head;</div>
 <div class="line"><span class="lineno">  101</span> </div>
 <div class="line"><span class="lineno">  102</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> n_block = 0; n_block &lt; blocks_per_head; n_block++) {</div>
-<div class="line"><span class="lineno">  103</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> n = 0; n &lt; embed_dim; n++) {</div>
-<div class="line"><span class="lineno">  104</span>                <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q5__0.html">block_q5_0</a> *w_row = weights + (size_t)n * blocks_per_row + head_offset + n_block;</div>
+<div class="line"><span class="lineno">  103</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = 0; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt; embed_dim; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>++) {</div>
+<div class="line"><span class="lineno">  104</span>                <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q5__0.html">block_q5_0</a> *w_row = weights + (size_t)<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * blocks_per_row + head_offset + n_block;</div>
 <div class="line"><span class="lineno">  105</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> d = <a class="code hl_define" href="ckernel__quant_8h.html#a7edd411b02255eed928c775b91396c2a">CK_FP16_TO_FP32</a>(w_row-&gt;<a class="code hl_variable" href="structblock__q5__0.html#a4c5238d5b9b5e8406ca30b40302a15ce">d</a>);</div>
 <div class="line"><span class="lineno">  106</span> </div>
 <div class="line"><span class="lineno">  107</span>                <span class="comment">/* Get high bits */</span></div>
@@ -584,14 +585,14 @@ PROBLEM THIS SOLVES:</h1>
 <div class="line"><span class="lineno">  127</span>                        sum += d * (float)q1 * token_vec[j + 16];</div>
 <div class="line"><span class="lineno">  128</span>                    }</div>
 <div class="line"><span class="lineno">  129</span> </div>
-<div class="line"><span class="lineno">  130</span>                    output[(size_t)t * embed_dim + n] += sum;</div>
+<div class="line"><span class="lineno">  130</span>                    output[(size_t)t * embed_dim + <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>] += sum;</div>
 <div class="line"><span class="lineno">  131</span>                }</div>
 <div class="line"><span class="lineno">  132</span>            }</div>
 <div class="line"><span class="lineno">  133</span>        }</div>
 <div class="line"><span class="lineno">  134</span>    }</div>
 <div class="line"><span class="lineno">  135</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="ckernel__quant_8h_source.html#l00474">CK_FP16_TO_FP32</a>, <a class="el" href="ckernel__quant_8h_source.html#l00071">block_q5_0::d</a>, <a class="el" href="ckernel__quant_8h_source.html#l00072">block_q5_0::qh</a>, <a class="el" href="ckernel__quant_8h_source.html#l00068">QK5_0</a>, and <a class="el" href="ckernel__quant_8h_source.html#l00073">block_q5_0::qs</a>.</p>
+<p class="reference">References <a class="el" href="ckernel__quant_8h_source.html#l00474">CK_FP16_TO_FP32</a>, <a class="el" href="ckernel__quant_8h_source.html#l00071">block_q5_0::d</a>, <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>, <a class="el" href="ckernel__quant_8h_source.html#l00072">block_q5_0::qh</a>, <a class="el" href="ckernel__quant_8h_source.html#l00068">QK5_0</a>, and <a class="el" href="ckernel__quant_8h_source.html#l00073">block_q5_0::qs</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="gemm__head__major__output_8c_source.html#l00290">ck_gemm_nt_head_major_q5_0()</a>.</p>
 

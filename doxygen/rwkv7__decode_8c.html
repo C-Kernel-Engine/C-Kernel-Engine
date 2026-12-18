@@ -2551,13 +2551,13 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  887</span>    }</div>
 <div class="line"><span class="lineno">  888</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> j = 0; j &lt; 23; ++j) {</div>
 <div class="line"><span class="lineno">  889</span>        <span class="keywordflow">if</span> (!ro_inputs[j] || ro_lens[j] == 0) <span class="keywordflow">continue</span>;</div>
-<div class="line"><span class="lineno">  890</span>        <span class="keywordtype">size_t</span> n = ro_lens[j];</div>
-<div class="line"><span class="lineno">  891</span>        <span class="keywordflow">if</span> (<a class="code hl_function" href="#a123d0108a84d9bfbe954606dcb79b5d4">overlaps</a>(y_preproj, vec_bytes, ro_inputs[j], n * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>))) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  892</span>        <span class="keywordflow">if</span> (<a class="code hl_function" href="#a123d0108a84d9bfbe954606dcb79b5d4">overlaps</a>(v_first_out, vec_bytes, ro_inputs[j], n * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>))) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  890</span>        <span class="keywordtype">size_t</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = ro_lens[j];</div>
+<div class="line"><span class="lineno">  891</span>        <span class="keywordflow">if</span> (<a class="code hl_function" href="#a123d0108a84d9bfbe954606dcb79b5d4">overlaps</a>(y_preproj, vec_bytes, ro_inputs[j], <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>))) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  892</span>        <span class="keywordflow">if</span> (<a class="code hl_function" href="#a123d0108a84d9bfbe954606dcb79b5d4">overlaps</a>(v_first_out, vec_bytes, ro_inputs[j], <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>))) <span class="keywordflow">return</span> -1;</div>
 <div class="line"><span class="lineno">  893</span>        <span class="comment">/* state_out has no self-match in ro_inputs (state_in is not listed),</span></div>
 <div class="line"><span class="lineno">  894</span><span class="comment">         * so the check always applies; exact state_out==state_in aliasing is</span></div>
 <div class="line"><span class="lineno">  895</span><span class="comment">         * handled by the dedicated state_in comparison below. */</span></div>
-<div class="line"><span class="lineno">  896</span>        <span class="keywordflow">if</span> (<a class="code hl_function" href="#a123d0108a84d9bfbe954606dcb79b5d4">overlaps</a>(state_out, state_bytes, ro_inputs[j], n * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>))) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  896</span>        <span class="keywordflow">if</span> (<a class="code hl_function" href="#a123d0108a84d9bfbe954606dcb79b5d4">overlaps</a>(state_out, state_bytes, ro_inputs[j], <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>))) <span class="keywordflow">return</span> -1;</div>
 <div class="line"><span class="lineno">  897</span>    }</div>
 <div class="line"><span class="lineno">  898</span>    <span class="comment">/* y/v_first outputs must also be disjoint from the state and v_first</span></div>
 <div class="line"><span class="lineno">  899</span><span class="comment">     * input streams (ro_inputs above covers r..ln_b only). y has no allowed</span></div>
@@ -2619,6 +2619,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  955</span>    }</div>
 <div class="line"><span class="lineno">  956</span>    <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno">  957</span>}</div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
 <div class="ttc" id="arwkv7__decode_8c_html_a06cd318c6cd148188cafec9975688063"><div class="ttname"><a href="#a06cd318c6cd148188cafec9975688063">ck_rwkv7_lora_gates</a></div><div class="ttdeci">int ck_rwkv7_lora_gates(const float *xw, const float *xa, const float *xg, const float *w1, const float *w2, const float *w0, const float *a1, const float *a2, const float *a0, const float *g1, const float *g2, int dim, int rank_w, int rank_a, int rank_g, float *w_log, float *a_out, float *g_out)</div><div class="ttdef"><b>Definition</b> <a href="rwkv7__decode_8c_source.html#l00283">rwkv7_decode.c:283</a></div></div>
 <div class="ttc" id="arwkv7__decode_8c_html_a11b2eaaf160fb24734d3b5374a55496c"><div class="ttname"><a href="#a11b2eaaf160fb24734d3b5374a55496c">ck_rwkv7_apply_kk_factor</a></div><div class="ttdeci">int ck_rwkv7_apply_kk_factor(const float *k, const float *k_k, float *kk_raw, int dim)</div><div class="ttdef"><b>Definition</b> <a href="rwkv7__decode_8c_source.html#l00143">rwkv7_decode.c:143</a></div></div>
 <div class="ttc" id="arwkv7__decode_8c_html_a1dff0f15378b76335795df47c4e89b1b"><div class="ttname"><a href="#a1dff0f15378b76335795df47c4e89b1b">ck_rwkv7_vgate_vmix</a></div><div class="ttdeci">int ck_rwkv7_vgate_vmix(const float *v_in, const float *v_first, const float *xv, const float *v1, const float *v2, const float *v0, int dim, int rank_v, float *v_out, float *v_first_out, float *v_gate)</div><div class="ttdef"><b>Definition</b> <a href="rwkv7__decode_8c_source.html#l00374">rwkv7_decode.c:374</a></div></div>
@@ -3095,12 +3096,12 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  527</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *vh = v + (size_t)h * (<span class="keywordtype">size_t</span>)head_dim;</div>
 <div class="line"><span class="lineno">  528</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *rkh = rk + (size_t)h * (<span class="keywordtype">size_t</span>)head_dim;</div>
 <div class="line"><span class="lineno">  529</span>        <span class="keywordtype">float</span> *yh = y_out + (size_t)h * (<span class="keywordtype">size_t</span>)head_dim;</div>
-<div class="line"><span class="lineno">  530</span>        <span class="keywordtype">float</span> s = 0.0f;</div>
+<div class="line"><span class="lineno">  530</span>        <span class="keywordtype">float</span> <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a> = 0.0f;</div>
 <div class="line"><span class="lineno">  531</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; head_dim; ++i) {</div>
-<div class="line"><span class="lineno">  532</span>            s += rh[i] * kh[i] * rkh[i];</div>
+<div class="line"><span class="lineno">  532</span>            <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a> += rh[i] * kh[i] * rkh[i];</div>
 <div class="line"><span class="lineno">  533</span>        }</div>
 <div class="line"><span class="lineno">  534</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; head_dim; ++i) {</div>
-<div class="line"><span class="lineno">  535</span>            yh[i] += s * vh[i];</div>
+<div class="line"><span class="lineno">  535</span>            yh[i] += <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a> * vh[i];</div>
 <div class="line"><span class="lineno">  536</span>        }</div>
 <div class="line"><span class="lineno">  537</span>    }</div>
 <div class="line"><span class="lineno">  538</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; dim; ++i) {</div>
@@ -3108,10 +3109,11 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  540</span>    }</div>
 <div class="line"><span class="lineno">  541</span>    <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno">  542</span>}</div>
+<div class="ttc" id="arank__bpe_8c_html_ab51cd24d34f6509eafb5e059f4c7d10e"><div class="ttname"><a href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a></div><div class="ttdeci">char * s</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00013">rank_bpe.c:13</a></div></div>
 <div class="ttc" id="arwkv7__decode_8c_html_a8b4df991b381820a28ce0359f5f992a1"><div class="ttname"><a href="#a8b4df991b381820a28ce0359f5f992a1">ck_rwkv7_state_readout</a></div><div class="ttdeci">int ck_rwkv7_state_readout(const float *state, const float *r, float *y, int head_dim)</div><div class="ttdef"><b>Definition</b> <a href="rwkv7__decode_8c_source.html#l00438">rwkv7_decode.c:438</a></div></div>
 <div class="ttc" id="arwkv7__decode_8c_html_accc63d21caf6b535bf363db46ba463bb"><div class="ttname"><a href="#accc63d21caf6b535bf363db46ba463bb">ck_rwkv7_state_step</a></div><div class="ttdeci">int ck_rwkv7_state_step(const float *w_log, const float *k, const float *v, const float *kk, const float *a, const float *state_in, float *state_out, int head_dim)</div><div class="ttdef"><b>Definition</b> <a href="rwkv7__decode_8c_source.html#l00406">rwkv7_decode.c:406</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="rwkv7__decode_8c_source.html#l00438">ck_rwkv7_state_readout()</a>, and <a class="el" href="rwkv7__decode_8c_source.html#l00406">ck_rwkv7_state_step()</a>.</p>
+<p class="reference">References <a class="el" href="rwkv7__decode_8c_source.html#l00438">ck_rwkv7_state_readout()</a>, <a class="el" href="rwkv7__decode_8c_source.html#l00406">ck_rwkv7_state_step()</a>, and <a class="el" href="rank__bpe_8c_source.html#l00013">s</a>.</p>
 
 </div>
 </div>

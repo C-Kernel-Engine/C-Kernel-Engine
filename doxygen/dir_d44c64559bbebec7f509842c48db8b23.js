@@ -17,6 +17,7 @@ var dir_d44c64559bbebec7f509842c48db8b23 =
     [ "ck_mtp_decode.h", "ck__mtp__decode_8h.html", "ck__mtp__decode_8h" ],
     [ "ck_mtp_session.h", "ck__mtp__session_8h.html", "ck__mtp__session_8h" ],
     [ "ck_parity_api.h", "ck__parity__api_8h.html", "ck__parity__api_8h" ],
+    [ "ck_rank_bpe.h", "ck__rank__bpe_8h.html", "ck__rank__bpe_8h" ],
     [ "ck_sampler_v8.h", "ck__sampler__v8_8h.html", "ck__sampler__v8_8h" ],
     [ "ck_session_v8.h", "ck__session__v8_8h.html", "ck__session__v8_8h" ],
     [ "ck_speed_profiles.h", "ck__speed__profiles_8h.html", "ck__speed__profiles_8h" ],

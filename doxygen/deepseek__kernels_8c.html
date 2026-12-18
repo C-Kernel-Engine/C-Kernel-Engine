@@ -167,7 +167,7 @@ Functions</h2></td></tr>
 <tr class="memitem:a0682ad34fba6fad7f8d57eb75e7be390" id="r_a0682ad34fba6fad7f8d57eb75e7be390"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a0682ad34fba6fad7f8d57eb75e7be390">deepseek_mla_partial_rope_concat_f32</a> (const float *q_nope, const float *q_pe, const float *k_nope, const float *k_pe, const float *cos, const float *sin, float *query, float *key, int tokens, int heads, int qk_nope_dim, int qk_rope_dim)</td></tr>
 <tr class="memitem:af52344a3c0bc29040c11c6c0a2b8fbcc" id="r_af52344a3c0bc29040c11c6c0a2b8fbcc"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af52344a3c0bc29040c11c6c0a2b8fbcc">deepseek_mla_partial_rope_concat_packed_bf16_storage</a> (const float *q_packed, const float *k_nope, const float *kv_a_packed, const float *cos, const float *sin, float *query, float *key, int tokens, int heads, int kv_lora_rank, int qk_nope_dim, int qk_rope_dim)</td></tr>
 <tr class="memitem:acc09ddbe71dd245541cf5b6dd50daf6f" id="r_acc09ddbe71dd245541cf5b6dd50daf6f"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#acc09ddbe71dd245541cf5b6dd50daf6f">deepseek_mla_partial_rope_concat_packed_f32</a> (const float *q_packed, const float *k_nope, const float *kv_a_packed, const float *cos, const float *sin, float *query, float *key, int tokens, int heads, int kv_lora_rank, int qk_nope_dim, int qk_rope_dim)</td></tr>
-<tr class="memitem:a42069d74cf9da1df1e67b745cc299e11" id="r_a42069d74cf9da1df1e67b745cc299e11"><td class="memItemLeft" align="right" valign="top">static size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a42069d74cf9da1df1e67b745cc299e11">ds_mhc_idx</a> (int t, int s, int d, int n_streams, int dim)</td></tr>
+<tr class="memitem:a42069d74cf9da1df1e67b745cc299e11" id="r_a42069d74cf9da1df1e67b745cc299e11"><td class="memItemLeft" align="right" valign="top">static size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a42069d74cf9da1df1e67b745cc299e11">ds_mhc_idx</a> (int t, int <a class="el" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>, int d, int n_streams, int dim)</td></tr>
 <tr class="memitem:a055589c2ea54c496e37add9646657afc" id="r_a055589c2ea54c496e37add9646657afc"><td class="memItemLeft" align="right" valign="top">static size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a055589c2ea54c496e37add9646657afc">ds_mix_idx</a> (int t, int out_s, int in_s, int n_streams)</td></tr>
 <tr class="memitem:afde5ed3a0c7b1d8fc34069038c6f482f" id="r_afde5ed3a0c7b1d8fc34069038c6f482f"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#afde5ed3a0c7b1d8fc34069038c6f482f">ds_mla_apply_kimi_rope</a> (const float *src, float *dst, const float *cos_row, const float *sin_row, int dim)</td></tr>
 <tr class="memitem:a435b225c9743498f15d7383701d379c5" id="r_a435b225c9743498f15d7383701d379c5"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a435b225c9743498f15d7383701d379c5">ds_mla_attention_decode_workspace</a> (const float *q, const float *k_cache, const float *v_cache, float *output, int num_heads, int num_kv_heads, int cache_len, int qk_head_dim, int v_head_dim, int max_seq_len, int cache_stride, float scale, float *scores, size_t scores_bytes, int bf16_phases)</td></tr>
@@ -180,7 +180,7 @@ Functions</h2></td></tr>
 <tr class="memitem:a72c3e7c08b9cfa387d3b6b74837b8e22" id="r_a72c3e7c08b9cfa387d3b6b74837b8e22"><td class="memItemLeft" align="right" valign="top">static size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a72c3e7c08b9cfa387d3b6b74837b8e22">ds_mla_thd_idx</a> (int t, int h, int d, int heads, int dim)</td></tr>
 <tr class="memitem:ab32260869448d2c6a9ec267b7b56e447" id="r_ab32260869448d2c6a9ec267b7b56e447"><td class="memItemLeft" align="right" valign="top">static size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab32260869448d2c6a9ec267b7b56e447">ds_mla_tok_idx</a> (int t, int d, int dim)</td></tr>
 <tr class="memitem:a715106bc2b7b505a7b03a77a53f4485c" id="r_a715106bc2b7b505a7b03a77a53f4485c"><td class="memItemLeft" align="right" valign="top">static size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a715106bc2b7b505a7b03a77a53f4485c">ds_qkv_idx</a> (int <a class="el" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>, int head, int d, int heads, int dim)</td></tr>
-<tr class="memitem:ab29890e7b4d9fa96c07ae46d8b0c96f6" id="r_ab29890e7b4d9fa96c07ae46d8b0c96f6"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab29890e7b4d9fa96c07ae46d8b0c96f6">ds_softmax</a> (float *x, int n)</td></tr>
+<tr class="memitem:ab29890e7b4d9fa96c07ae46d8b0c96f6" id="r_ab29890e7b4d9fa96c07ae46d8b0c96f6"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab29890e7b4d9fa96c07ae46d8b0c96f6">ds_softmax</a> (float *x, int <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>)</td></tr>
 <tr class="memitem:a4882861ab445aaffa944b4b8ce3c633d" id="r_a4882861ab445aaffa944b4b8ce3c633d"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a4882861ab445aaffa944b4b8ce3c633d">topk_softmax_backward_f32</a> (const int *indices, const float *weights, const float *d_weights, float *d_scores, int num_tokens, int n_experts_or_keys, int k)</td></tr>
 <tr class="memdesc:a4882861ab445aaffa944b4b8ce3c633d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Backward for hard top-k followed by softmax over selected values.  <br /></td></tr>
 </table>
@@ -2284,16 +2284,16 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  518</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> k_first = <a class="code hl_function" href="#a66957d98f0155057099dfe060c13c55f">ds_mla_bf16_round</a>(kp[2 * i]);</div>
 <div class="line"><span class="lineno">  519</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> k_second = <a class="code hl_function" href="#a66957d98f0155057099dfe060c13c55f">ds_mla_bf16_round</a>(kp[2 * i + 1]);</div>
 <div class="line"><span class="lineno">  520</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> c = <a class="code hl_function" href="#a66957d98f0155057099dfe060c13c55f">ds_mla_bf16_round</a>(cos_row[i]);</div>
-<div class="line"><span class="lineno">  521</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> s = <a class="code hl_function" href="#a66957d98f0155057099dfe060c13c55f">ds_mla_bf16_round</a>(sin_row[i]);</div>
+<div class="line"><span class="lineno">  521</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a> = <a class="code hl_function" href="#a66957d98f0155057099dfe060c13c55f">ds_mla_bf16_round</a>(sin_row[i]);</div>
 <div class="line"><span class="lineno">  522</span> </div>
 <div class="line"><span class="lineno">  523</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> q_first_cos = <a class="code hl_function" href="#a66957d98f0155057099dfe060c13c55f">ds_mla_bf16_round</a>(q_first * c);</div>
-<div class="line"><span class="lineno">  524</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> q_second_sin = <a class="code hl_function" href="#a66957d98f0155057099dfe060c13c55f">ds_mla_bf16_round</a>(q_second * s);</div>
+<div class="line"><span class="lineno">  524</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> q_second_sin = <a class="code hl_function" href="#a66957d98f0155057099dfe060c13c55f">ds_mla_bf16_round</a>(q_second * <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>);</div>
 <div class="line"><span class="lineno">  525</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> q_second_cos = <a class="code hl_function" href="#a66957d98f0155057099dfe060c13c55f">ds_mla_bf16_round</a>(q_second * c);</div>
-<div class="line"><span class="lineno">  526</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> q_first_sin = <a class="code hl_function" href="#a66957d98f0155057099dfe060c13c55f">ds_mla_bf16_round</a>(q_first * s);</div>
+<div class="line"><span class="lineno">  526</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> q_first_sin = <a class="code hl_function" href="#a66957d98f0155057099dfe060c13c55f">ds_mla_bf16_round</a>(q_first * <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>);</div>
 <div class="line"><span class="lineno">  527</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> k_first_cos = <a class="code hl_function" href="#a66957d98f0155057099dfe060c13c55f">ds_mla_bf16_round</a>(k_first * c);</div>
-<div class="line"><span class="lineno">  528</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> k_second_sin = <a class="code hl_function" href="#a66957d98f0155057099dfe060c13c55f">ds_mla_bf16_round</a>(k_second * s);</div>
+<div class="line"><span class="lineno">  528</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> k_second_sin = <a class="code hl_function" href="#a66957d98f0155057099dfe060c13c55f">ds_mla_bf16_round</a>(k_second * <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>);</div>
 <div class="line"><span class="lineno">  529</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> k_second_cos = <a class="code hl_function" href="#a66957d98f0155057099dfe060c13c55f">ds_mla_bf16_round</a>(k_second * c);</div>
-<div class="line"><span class="lineno">  530</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> k_first_sin = <a class="code hl_function" href="#a66957d98f0155057099dfe060c13c55f">ds_mla_bf16_round</a>(k_first * s);</div>
+<div class="line"><span class="lineno">  530</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> k_first_sin = <a class="code hl_function" href="#a66957d98f0155057099dfe060c13c55f">ds_mla_bf16_round</a>(k_first * <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>);</div>
 <div class="line"><span class="lineno">  531</span> </div>
 <div class="line"><span class="lineno">  532</span>                q_out[qk_nope_dim + i] = <a class="code hl_function" href="#a66957d98f0155057099dfe060c13c55f">ds_mla_bf16_round</a>(q_first_cos - q_second_sin);</div>
 <div class="line"><span class="lineno">  533</span>                q_out[qk_nope_dim + half + i] = <a class="code hl_function" href="#a66957d98f0155057099dfe060c13c55f">ds_mla_bf16_round</a>(q_second_cos + q_first_sin);</div>
@@ -2304,8 +2304,9 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  538</span>    }</div>
 <div class="line"><span class="lineno">  539</span>}</div>
 <div class="ttc" id="adeepseek__kernels_8c_html_a66957d98f0155057099dfe060c13c55f"><div class="ttname"><a href="#a66957d98f0155057099dfe060c13c55f">ds_mla_bf16_round</a></div><div class="ttdeci">static float ds_mla_bf16_round(float value)</div><div class="ttdef"><b>Definition</b> <a href="deepseek__kernels_8c_source.html#l00468">deepseek_kernels.c:468</a></div></div>
+<div class="ttc" id="arank__bpe_8c_html_ab51cd24d34f6509eafb5e059f4c7d10e"><div class="ttname"><a href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a></div><div class="ttdeci">char * s</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00013">rank_bpe.c:13</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="deepseek__kernels_8c_source.html#l00468">ds_mla_bf16_round()</a>, and <a class="el" href="deepseek__kernels_8c_source.html#l00180">ds_mla_thd_idx()</a>.</p>
+<p class="reference">References <a class="el" href="deepseek__kernels_8c_source.html#l00468">ds_mla_bf16_round()</a>, <a class="el" href="deepseek__kernels_8c_source.html#l00180">ds_mla_thd_idx()</a>, and <a class="el" href="rank__bpe_8c_source.html#l00013">s</a>.</p>
 
 </div>
 </div>
@@ -2477,9 +2478,11 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="deepseek__kernels_8c_source.html#l00020">20</a> of file <a class="el" href="deepseek__kernels_8c_source.html">deepseek_kernels.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">   21</span>{</div>
-<div class="line"><span class="lineno">   22</span>    <span class="keywordflow">return</span> ((<span class="keywordtype">size_t</span>)t * (<span class="keywordtype">size_t</span>)n_streams + (<span class="keywordtype">size_t</span>)s) * (size_t)dim + (<span class="keywordtype">size_t</span>)d;</div>
+<div class="line"><span class="lineno">   22</span>    <span class="keywordflow">return</span> ((<span class="keywordtype">size_t</span>)t * (<span class="keywordtype">size_t</span>)n_streams + (<span class="keywordtype">size_t</span>)<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>) * (size_t)dim + (<span class="keywordtype">size_t</span>)d;</div>
 <div class="line"><span class="lineno">   23</span>}</div>
 </div><!-- fragment -->
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00013">s</a>.</p>
+
 <p class="reference">Referenced by <a class="el" href="deepseek__kernels_8c_source.html#l00053">deepseek_mhc_mix_backward_f32()</a>, and <a class="el" href="deepseek__kernels_8c_source.html#l00030">deepseek_mhc_mix_f32()</a>.</p>
 
 </div>
@@ -2579,12 +2582,14 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  358</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> x_first = src[2 * i];</div>
 <div class="line"><span class="lineno">  359</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> x_second = src[2 * i + 1];</div>
 <div class="line"><span class="lineno">  360</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> c = cos_row[i];</div>
-<div class="line"><span class="lineno">  361</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> s = sin_row[i];</div>
-<div class="line"><span class="lineno">  362</span>        dst[i] = x_first * c - x_second * s;</div>
-<div class="line"><span class="lineno">  363</span>        dst[half + i] = x_second * c + x_first * s;</div>
+<div class="line"><span class="lineno">  361</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a> = sin_row[i];</div>
+<div class="line"><span class="lineno">  362</span>        dst[i] = x_first * c - x_second * <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>;</div>
+<div class="line"><span class="lineno">  363</span>        dst[half + i] = x_second * c + x_first * <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>;</div>
 <div class="line"><span class="lineno">  364</span>    }</div>
 <div class="line"><span class="lineno">  365</span>}</div>
 </div><!-- fragment -->
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00013">s</a>.</p>
+
 <p class="reference">Referenced by <a class="el" href="deepseek__kernels_8c_source.html#l00367">deepseek_mla_partial_rope_concat_f32()</a>.</p>
 
 </div>
@@ -3462,20 +3467,23 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="deepseek__kernels_8c_source.html#l00546">546</a> of file <a class="el" href="deepseek__kernels_8c_source.html">deepseek_kernels.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">  547</span>{</div>
-<div class="line"><span class="lineno">  548</span>    <span class="keywordflow">if</span> (n &lt;= 0) <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">  548</span>    <span class="keywordflow">if</span> (<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt;= 0) <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno">  549</span>    <span class="keywordtype">float</span> max_v = x[0];</div>
-<div class="line"><span class="lineno">  550</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 1; i &lt; n; ++i) <span class="keywordflow">if</span> (x[i] &gt; max_v) max_v = x[i];</div>
+<div class="line"><span class="lineno">  550</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 1; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; ++i) <span class="keywordflow">if</span> (x[i] &gt; max_v) max_v = x[i];</div>
 <div class="line"><span class="lineno">  551</span>    <span class="keywordtype">float</span> sum = 0.0f;</div>
-<div class="line"><span class="lineno">  552</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; n; ++i) {</div>
+<div class="line"><span class="lineno">  552</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; ++i) {</div>
 <div class="line"><span class="lineno">  553</span>        x[i] = expf(x[i] - max_v);</div>
 <div class="line"><span class="lineno">  554</span>        sum += x[i];</div>
 <div class="line"><span class="lineno">  555</span>    }</div>
 <div class="line"><span class="lineno">  556</span>    <span class="keywordflow">if</span> (sum &gt; 0.0f) {</div>
 <div class="line"><span class="lineno">  557</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> inv = 1.0f / sum;</div>
-<div class="line"><span class="lineno">  558</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; n; ++i) x[i] *= inv;</div>
+<div class="line"><span class="lineno">  558</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; ++i) x[i] *= inv;</div>
 <div class="line"><span class="lineno">  559</span>    }</div>
 <div class="line"><span class="lineno">  560</span>}</div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
 </div><!-- fragment -->
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
+
 <p class="reference">Referenced by <a class="el" href="deepseek__kernels_8c_source.html#l00562">deepseek_csa_attention_f32()</a>.</p>
 
 </div>

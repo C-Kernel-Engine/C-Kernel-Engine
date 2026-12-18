@@ -976,6 +976,79 @@ rm /srv/cke/nightly-state/PAUSE</pre>
     </p>
 </div>
 
+<div class="card card-blue" id="model-bringup">
+    <h3>Model bring-up checklist for agents</h3>
+    <h4>Run the checklist</h4>
+    <pre>make bringup-checklist ACTION=inventory MODEL=all
+make bringup-checklist MODEL=gemma
+make bringup-checklist MODEL=nemochonk_nano BRINGUP_ARGS=--generate
+python version/v8/scripts/bringup_checklist_v8.py verify --model gemma4</pre>
+    <p>Inventory lists the built-in circuits and the Nano component without requiring model files. Inspect <code>build/bringup-report.json</code> for missing edges, reductions and production provider failures. The Gemma group includes assistant, pair and vision circuits. Inventory is informational. Verification runs shared ABI, mutation and sanitizer tests and fails on missing required evidence.</p>
+    <p>Only run on trusted artifacts. The verifier compiles and executes the supplied C. The Nano generator expands the base and one-step draft under <code>build/bringup/nemochonk_nano</code>. Other families require an existing checked entry. Unsupported entry formats stay blocked. Arithmetic coverage applies to declared requirements and does not guarantee coverage of every kernel or quantization.</p>
+    <p>Provision X-Ray captures under <code>build/bringup/MODEL/ORACLE/TOKEN_COUNT/</code>. Each directory needs <code>subject.json</code> and <code>oracle.json</code> checkpoint manifests, a <code>profile.json</code> parity profile and <code>tokens.json</code> with matching integer arrays named <code>subject</code> and <code>oracle</code>. Use absolute tensor paths. The command compares saved captures. It does not launch external servers. Capture producers must ensure that token lists and checkpoint provenance match the runs.</p>
+    <p>To collect live decoder evidence, run <code>make bringup-checklist MODEL=qwen2 BRINGUP_ARGS=--capture-pytorch</code>. Provide <code>build/bringup/qwen2/capture.json</code> with <code>runtime</code> and <code>checkpoint</code> directory paths and a <code>tokens</code> array of integer IDs. Use trusted local checkpoints and runtime libraries only. Each supported length uses a prefix of this array. Short inputs and insufficient runtime capacity block the longer checks. The report records top-token agreement separately from layer differences. Other backends require saved captures.</p>
+    <p>The matrix covers llama.cpp, pytorch, vllm and sglang at 1024, 2048, 4096, 8192, 10240, 32768 and 65536 tokens. Inspect first non-exact and first out-of-tolerance checkpoints separately. Each length needs at least one passing comparison and no failed or unresolved captures. Short-context and non-text models will remain incomplete under this text profile.</p>
+    <h4>Nano preview experiment</h4>
+    <pre>python -m version.v8.scripts.build_nano_v8 /path/to/pinned-checkpoint build/nano-session
+python -m tests.replay_nano_session build/nano-session --replay
+python -m tests.replay_nano_session build/nano-session
+cd build/nano-session
+./nano --tokens 8 "Hello"
+./nano --mtp --harness --tokens 4 "Hello"
+./nano --rgb input.rgb --tokens 4 "Describe this image"
+./nano</pre>
+    <p>Use the four safetensors shards and tekken.json at the revision in <code>version/v8/circuits/components/nemochonk_nano.json</code>. Allow at least 70 GB of additional disk space. Keep the executable, tokens.bin and three arena files together. Run in the bundle directory. Omit the prompt for independent input lines, with <code>/exit</code> to quit. The harness emits JSON token IDs. The optional image is exactly 28 by 28 interleaved RGB bytes.</p>
+    <h4>Local tool session and OpenCode acceptance</h4>
+    <p>Run these commands from the repository root using a trusted bundle built with this revision. The native CLI changes into the selected directory and executes its <code>ck-chat</code> program. The original <code>nano</code> name remains available. Rebuild older bundles for the worker protocol. The builder now defaults to 2048 positions. Input and generated tokens share the budget. UTF-8 prompt arguments can include newlines. The interactive CLI still treats each line as a separate request.</p>
+    <pre>make ck-cli-v8
+build/ck-cli-v8 --checked-session build/nano-session --tokens 8 "Bonjour, 世界"
+python -m tests.replay_nano_session build/nano-session --worker
+python -m server.checked_chat build/nano-session --port 8080</pre>
+    <p>In a second terminal with OpenCode on PATH, run the following acceptance test. Allow time for CPU prefill. The client uses an isolated configuration and a temporary project. It can replace one expression and run a fixed test. The harness requires a failing baseline, a recorded edit, a passing tool result, a final status and an independent passing rerun. It rejects a success message without a verified file change. The same test can target another local compatible endpoint by changing the model name and context limits.</p>
+    <pre>python -m server.opencode_acceptance --model nano --port 8080 --context 2048 --output 256</pre>
+    <p>The Python standard library handles loopback HTTP and message formatting. Native C handles tokenization, model evaluation and greedy selection. The server accepts a single client at a time via <code>/v1/chat/completions</code> and lists the model via <code>/v1/models</code>. It sends empty streaming keepalives during slow prefill and buffers the answer before emitting validated tool calls or text as JSON or SSE. It does not execute tools itself. Only a complete call to an advertised tool can reach the client. The test limits tools because a full agent prompt may exhaust the context. This is a local test service without authentication, concurrent scheduling or HTTP MTP.</p>
+    <p>Dense selection is bounded at 2048. It uses BF16 projections, FP32 state and packed MXFP4 experts. The draft is evaluated serially for acceptance measurements. Full dynamic MXFP8, long-context indexing, complete tokenizer parity, accelerated block verification and publisher end-to-end parity remain open. Same-input replay compares each operation against PyTorch on the generated operands and cannot certify the whole sequence.</p>
+    <p>Copy the boxes into the PR. Record checkpoint revision, circuit, phase, dtype, shapes, CPU, command, result and artifact path for every claim. Use <strong>pass</strong>, <strong>fail</strong>, <strong>blocked</strong> or <strong>unverified</strong>. Stop promotion at the first missing proof. Keep partial work in draft and name the missing operation or test. A child circuit only earns coverage for that child.</p>
+    <h4>Before changing code</h4>
+    <ul>
+        <li><label><input type="checkbox"> Check open PRs and current main for the family, shared operations and related fixes. Pin the publisher config, weight index, tokenizer, preprocessing and independent oracle. Inventory shapes, packing, variants, state, modalities and optional draft heads.</label></li>
+        <li><label><input type="checkbox"> Write a small failing test first. Specify which incorrect result it must reject. Record elapsed time per stage separately from checkpoint transfer.</label></li>
+    </ul>
+    <h4>1. Circuit and providers</h4>
+    <ul>
+        <li><label><input type="checkbox"> Declare operation order, dependencies, input and output ports, repeats, state transitions, weight transforms and position initialization. Cover prefill, decode, verification and training where claimed. Describe dtype, reduction axis, accumulation, rounding, ordering, epsilon and tie handling as applicable. Map each sensitive site to a registered contract and a named X-Ray checkpoint.</label></li>
+        <li><label><input type="checkbox"> Run circuit preflight in production mode. Test missing, ambiguous and incompatible declarations. Require a unique compatible resolution before performance selection. Keep legitimate alternative reductions available. Never use a provider pin to resolve a numerical ambiguity.</label></li>
+        <li><label><input type="checkbox"> Inventory every required operation against its kernel maps. For gaps, test the kernel independently, then declare ABI, layout, scalar units, pointer roles, status, arithmetic capabilities and evidence. Keep model math in registered C operations. Add negative range and stride tests. Regenerate inventories after changing maps and stage the intended generated files.</label></li>
+    </ul>
+    <pre>make v8-regenerate-provider-inventories
+make v8-validate-contracts v8-provider-generated v8-provider-ownership
+python version/v8/scripts/audit_kernel_map_interfaces_v8.py --check
+make test-v8-circuit-replay test-numerical-contracts</pre>
+    <h4>2. Generated C and memory</h4>
+    <ul>
+        <li><label><input type="checkbox"> Generate and compile the complete claimed path through CKE. Preserve original circuit, layout, emitted source, selected contracts and build identity. Compare the original circuit against actual compiled calls. Reject missing, extra, reordered or substituted dependent operations. Require explicit equivalence rules and tests for fusion, tiling or independent reordering.</label></li>
+        <li><label><input type="checkbox"> Independently recompute byte spans and verify input ownership, producer before consumer, shape, strides, alignment, lifetimes, alias permissions, bounds, scalar arguments and failure propagation. Mutate one valid pointer to another valid buffer. Sanitizers alone can miss this case.</label></li>
+        <li><label><input type="checkbox"> Exercise real generated C and providers with Clang ASan and UBSan. Compare synthetic outputs, test short arenas and boundary lengths, then test cache transitions, reset and rollback where applicable.</label></li>
+    </ul>
+    <p>For trusted straight-line checked prefill entries with contiguous disjoint buffers, use the following commands. The verifier compiles and executes supplied C with GCC recording functions and reads the Clang AST. Use the original graph saved before lowering. Keep the JSON and open the HTML to inspect buffer owners and ordered accesses.</p>
+    <pre>python -m pytest -q tests/test_v8_translation_validation.py
+python version/v8/scripts/validate_generated_entry_v8.py "$original_graph" "$bundle" \
+    --html "$bundle/verification.html" &gt; "$bundle/verification.json"</pre>
+    <p>The standalone command checks the call boundary. The pytest fixture separately links real router kernels under sanitizers. Add that fixture for each new entry. Loops, dynamic aliasing, optimized equivalences, packed views and stateful schedules require additional proof. Mark unsupported cases blocked. A passing trace cannot prove arbitrary C safe.</p>
+    <h4>3. Numerical and release evidence</h4>
+    <ul>
+        <li><label><input type="checkbox"> Compare X-Ray checkpoints in producer order with an independent oracle on identical inputs and weights. Confirm matched layout, arithmetic semantics and state first. Preserve first divergence, tolerances, maximum errors and input seed. Corrupt a saved activation and require localization. Run a real checkpoint through the full path before claiming model parity.</label></li>
+        <li><label><input type="checkbox"> Test CKE tokenizer and preprocessing through CLI, REPL, server and harness. Check streaming, EOS, tool boundaries, cancellation and independent static deployment outside the checkout. For speculation compare committed tokens and cache state against ordinary decoding.</label></li>
+        <li><label><input type="checkbox"> Measure matched latency, throughput, peak memory and acceptance on each claimed ISA. Register offline mutations and synthetic cases in nightly, then add provisioned real-weight cases separately. Run PR gates and document skips, unsupported shapes and reproduction commands.</label></li>
+    </ul>
+    <h4>Worked example — Mistral 5 Nano preview</h4>
+    <p>The <a href="https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/tree/734979ee6f2e51b194a223139ce58b00f7a6dde2">publisher checkpoint</a> and <a href="https://github.com/mistral/Mistral5-NemoChonk-Preview/blob/16916ca8d880553d3fa46e40715654c1b6d2f2c3/vllm/models/mistral/mistral_large5/nvidia/moe.py#L154-L195">routing reference</a> define this test. The optional download retrieves metadata and hashed router slices. Omit the flag to replay offline. Install NumPy and PyTorch for the oracle and provide GCC with LTO, Clang and its sanitizer runtime.</p>
+    <pre>python -m tests.replay_nemochonk_nano build/nano --download
+python -m tests.replay_nemochonk_nano build/nano</pre>
+    <p>Inspect <code>build/nano/router-report.json</code> and <code>build/nano/rows-8/verification.html</code>. The test widens BF16 gates to FP32 and uses synthetic normalized rows. It covers projection, biased expert selection and normalized unbiased weights for 28 backbone routers and one MTP router at one and eight rows. The offline mutation suite runs under <code>test-numerical-contracts</code>. The checkpoint replay is opt-in.</p>
+    <p>The isolated router replay and the bounded session experiment above have different scopes. Only claim the stages with recorded evidence.</p>
+</div>
+
 <div class="card card-blue">
     <h3>Numerical contract regression</h3>
     <p>Before submitting a circuit, run <code>python -m pytest -q tests/test_v8_reduction_preflight.py</code>.

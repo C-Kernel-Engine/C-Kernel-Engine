@@ -318,62 +318,65 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="ck__cli__v5_8c_source.html#l00053">53</a> of file <a class="el" href="ck__cli__v5_8c_source.html">ck_cli_v5.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">   53</span>                                    {</div>
-<div class="line"><span class="lineno">   54</span>    SharedState *s = (SharedState *)arg;</div>
+<div class="line"><span class="lineno">   54</span>    SharedState *<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a> = (SharedState *)arg;</div>
 <div class="line"><span class="lineno">   55</span>    </div>
 <div class="line"><span class="lineno">   56</span>    printf(<span class="stringliteral">&quot;[Engine] Thread started. Initializing model...\n&quot;</span>);</div>
-<div class="line"><span class="lineno">   57</span>    <span class="keywordflow">if</span> (s-&gt;init(s-&gt;weights_path) != 0) {</div>
+<div class="line"><span class="lineno">   57</span>    <span class="keywordflow">if</span> (<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>-&gt;init(<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>-&gt;weights_path) != 0) {</div>
 <div class="line"><span class="lineno">   58</span>        fprintf(stderr, <span class="stringliteral">&quot;[Engine] Failed to init model\n&quot;</span>);</div>
 <div class="line"><span class="lineno">   59</span>        <span class="keywordflow">return</span> NULL;</div>
 <div class="line"><span class="lineno">   60</span>    }</div>
-<div class="line"><span class="lineno">   61</span>    s-&gt;kv_enable(s-&gt;get_context());</div>
+<div class="line"><span class="lineno">   61</span>    <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>-&gt;kv_enable(<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>-&gt;get_context());</div>
 <div class="line"><span class="lineno">   62</span> </div>
 <div class="line"><span class="lineno">   63</span>    <span class="keywordflow">while</span> (1) {</div>
-<div class="line"><span class="lineno">   64</span>        pthread_mutex_lock(&amp;s-&gt;mutex);</div>
-<div class="line"><span class="lineno">   65</span>        <span class="keywordflow">while</span> (!s-&gt;task_ready &amp;&amp; !s-&gt;quit) {</div>
-<div class="line"><span class="lineno">   66</span>            pthread_cond_wait(&amp;s-&gt;cond_task, &amp;s-&gt;mutex);</div>
+<div class="line"><span class="lineno">   64</span>        pthread_mutex_lock(&amp;<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>-&gt;mutex);</div>
+<div class="line"><span class="lineno">   65</span>        <span class="keywordflow">while</span> (!<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>-&gt;task_ready &amp;&amp; !<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>-&gt;quit) {</div>
+<div class="line"><span class="lineno">   66</span>            pthread_cond_wait(&amp;<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>-&gt;cond_task, &amp;<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>-&gt;mutex);</div>
 <div class="line"><span class="lineno">   67</span>        }</div>
-<div class="line"><span class="lineno">   68</span>        <span class="keywordflow">if</span> (s-&gt;quit) {</div>
-<div class="line"><span class="lineno">   69</span>            pthread_mutex_unlock(&amp;s-&gt;mutex);</div>
+<div class="line"><span class="lineno">   68</span>        <span class="keywordflow">if</span> (<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>-&gt;quit) {</div>
+<div class="line"><span class="lineno">   69</span>            pthread_mutex_unlock(&amp;<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>-&gt;mutex);</div>
 <div class="line"><span class="lineno">   70</span>            <span class="keywordflow">break</span>;</div>
 <div class="line"><span class="lineno">   71</span>        }</div>
 <div class="line"><span class="lineno">   72</span>        </div>
 <div class="line"><span class="lineno">   73</span>        <span class="comment">// Start Task</span></div>
-<div class="line"><span class="lineno">   74</span>        <span class="keywordtype">int</span> n_prompt = s-&gt;n_prompt;</div>
+<div class="line"><span class="lineno">   74</span>        <span class="keywordtype">int</span> n_prompt = <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>-&gt;n_prompt;</div>
 <div class="line"><span class="lineno">   75</span>        int32_t prompt[1024];</div>
-<div class="line"><span class="lineno">   76</span>        memcpy(prompt, s-&gt;prompt_tokens, n_prompt * <span class="keyword">sizeof</span>(int32_t));</div>
-<div class="line"><span class="lineno">   77</span>        <span class="keywordtype">int</span> max_gen = s-&gt;max_gen;</div>
-<div class="line"><span class="lineno">   78</span>        s-&gt;task_ready = <span class="keyword">false</span>;</div>
-<div class="line"><span class="lineno">   79</span>        pthread_mutex_unlock(&amp;s-&gt;mutex);</div>
+<div class="line"><span class="lineno">   76</span>        memcpy(prompt, <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>-&gt;prompt_tokens, n_prompt * <span class="keyword">sizeof</span>(int32_t));</div>
+<div class="line"><span class="lineno">   77</span>        <span class="keywordtype">int</span> max_gen = <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>-&gt;max_gen;</div>
+<div class="line"><span class="lineno">   78</span>        <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>-&gt;task_ready = <span class="keyword">false</span>;</div>
+<div class="line"><span class="lineno">   79</span>        pthread_mutex_unlock(&amp;<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>-&gt;mutex);</div>
 <div class="line"><span class="lineno">   80</span> </div>
 <div class="line"><span class="lineno">   81</span>        <span class="comment">// 1. Prefill</span></div>
-<div class="line"><span class="lineno">   82</span>        s-&gt;embed(prompt, n_prompt);</div>
-<div class="line"><span class="lineno">   83</span>        s-&gt;forward(NULL);</div>
-<div class="line"><span class="lineno">   84</span>        int32_t next_token = s-&gt;sample();</div>
+<div class="line"><span class="lineno">   82</span>        <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>-&gt;embed(prompt, n_prompt);</div>
+<div class="line"><span class="lineno">   83</span>        <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>-&gt;forward(NULL);</div>
+<div class="line"><span class="lineno">   84</span>        int32_t next_token = <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>-&gt;sample();</div>
 <div class="line"><span class="lineno">   85</span> </div>
 <div class="line"><span class="lineno">   86</span>        <span class="comment">// 2. Feedback first token</span></div>
-<div class="line"><span class="lineno">   87</span>        pthread_mutex_lock(&amp;s-&gt;mutex);</div>
-<div class="line"><span class="lineno">   88</span>        s-&gt;last_token = next_token;</div>
-<div class="line"><span class="lineno">   89</span>        s-&gt;token_ready = <span class="keyword">true</span>;</div>
-<div class="line"><span class="lineno">   90</span>        pthread_cond_signal(&amp;s-&gt;cond_done);</div>
-<div class="line"><span class="lineno">   91</span>        pthread_mutex_unlock(&amp;s-&gt;mutex);</div>
+<div class="line"><span class="lineno">   87</span>        pthread_mutex_lock(&amp;<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>-&gt;mutex);</div>
+<div class="line"><span class="lineno">   88</span>        <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>-&gt;last_token = next_token;</div>
+<div class="line"><span class="lineno">   89</span>        <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>-&gt;token_ready = <span class="keyword">true</span>;</div>
+<div class="line"><span class="lineno">   90</span>        pthread_cond_signal(&amp;<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>-&gt;cond_done);</div>
+<div class="line"><span class="lineno">   91</span>        pthread_mutex_unlock(&amp;<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>-&gt;mutex);</div>
 <div class="line"><span class="lineno">   92</span> </div>
 <div class="line"><span class="lineno">   93</span>        <span class="comment">// 3. Decode Loop</span></div>
 <div class="line"><span class="lineno">   94</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; max_gen; i++) {</div>
-<div class="line"><span class="lineno">   95</span>            <span class="keywordflow">if</span> (s-&gt;decode(next_token, NULL) != 0) <span class="keywordflow">break</span>;</div>
-<div class="line"><span class="lineno">   96</span>            next_token = s-&gt;sample();</div>
+<div class="line"><span class="lineno">   95</span>            <span class="keywordflow">if</span> (<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>-&gt;decode(next_token, NULL) != 0) <span class="keywordflow">break</span>;</div>
+<div class="line"><span class="lineno">   96</span>            next_token = <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>-&gt;sample();</div>
 <div class="line"><span class="lineno">   97</span> </div>
-<div class="line"><span class="lineno">   98</span>            pthread_mutex_lock(&amp;s-&gt;mutex);</div>
-<div class="line"><span class="lineno">   99</span>            s-&gt;last_token = next_token;</div>
-<div class="line"><span class="lineno">  100</span>            s-&gt;token_ready = <span class="keyword">true</span>;</div>
-<div class="line"><span class="lineno">  101</span>            pthread_cond_signal(&amp;s-&gt;cond_done);</div>
-<div class="line"><span class="lineno">  102</span>            pthread_mutex_unlock(&amp;s-&gt;mutex);</div>
+<div class="line"><span class="lineno">   98</span>            pthread_mutex_lock(&amp;<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>-&gt;mutex);</div>
+<div class="line"><span class="lineno">   99</span>            <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>-&gt;last_token = next_token;</div>
+<div class="line"><span class="lineno">  100</span>            <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>-&gt;token_ready = <span class="keyword">true</span>;</div>
+<div class="line"><span class="lineno">  101</span>            pthread_cond_signal(&amp;<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>-&gt;cond_done);</div>
+<div class="line"><span class="lineno">  102</span>            pthread_mutex_unlock(&amp;<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>-&gt;mutex);</div>
 <div class="line"><span class="lineno">  103</span> </div>
 <div class="line"><span class="lineno">  104</span>            <span class="keywordflow">if</span> (next_token == 151643 || next_token == 151645) <span class="keywordflow">break</span>; </div>
 <div class="line"><span class="lineno">  105</span>        }</div>
 <div class="line"><span class="lineno">  106</span>    }</div>
 <div class="line"><span class="lineno">  107</span>    <span class="keywordflow">return</span> NULL;</div>
 <div class="line"><span class="lineno">  108</span>}</div>
+<div class="ttc" id="arank__bpe_8c_html_ab51cd24d34f6509eafb5e059f4c7d10e"><div class="ttname"><a href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a></div><div class="ttdeci">char * s</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00013">rank_bpe.c:13</a></div></div>
 </div><!-- fragment -->
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00013">s</a>.</p>
+
 <p class="reference">Referenced by <a class="el" href="ck__cli__v5_8c_source.html#l00110">main()</a>.</p>
 
 </div>
@@ -444,12 +447,12 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  153</span> </div>
 <div class="line"><span class="lineno">  154</span>        <span class="comment">// Tokenize</span></div>
 <div class="line"><span class="lineno">  155</span>        int32_t <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>[1024];</div>
-<div class="line"><span class="lineno">  156</span>        <span class="keywordtype">int</span> n = <a class="code hl_function" href="ck__tokenizer_8h.html#aad7d008ac73952c45a288cbb69806835">ck_tokenizer_encode</a>(tokenizer, input, -1, <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, 1024);</div>
+<div class="line"><span class="lineno">  156</span>        <span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = <a class="code hl_function" href="ck__tokenizer_8h.html#aad7d008ac73952c45a288cbb69806835">ck_tokenizer_encode</a>(tokenizer, input, -1, <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, 1024);</div>
 <div class="line"><span class="lineno">  157</span> </div>
 <div class="line"><span class="lineno">  158</span>        <span class="comment">// Submit Task</span></div>
 <div class="line"><span class="lineno">  159</span>        pthread_mutex_lock(&amp;state.mutex);</div>
-<div class="line"><span class="lineno">  160</span>        memcpy(state.prompt_tokens, <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, n * <span class="keyword">sizeof</span>(int32_t));</div>
-<div class="line"><span class="lineno">  161</span>        state.n_prompt = n;</div>
+<div class="line"><span class="lineno">  160</span>        memcpy(state.prompt_tokens, <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * <span class="keyword">sizeof</span>(int32_t));</div>
+<div class="line"><span class="lineno">  161</span>        state.n_prompt = <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>;</div>
 <div class="line"><span class="lineno">  162</span>        state.max_gen = 100;</div>
 <div class="line"><span class="lineno">  163</span>        state.task_ready = <span class="keyword">true</span>;</div>
 <div class="line"><span class="lineno">  164</span>        state.token_ready = <span class="keyword">false</span>;</div>
@@ -497,13 +500,14 @@ Functions</h2></td></tr>
 <div class="ttc" id="ack__cli__v5_8c_html_afc72cc80be78368af715686669663668"><div class="ttname"><a href="#afc72cc80be78368af715686669663668">get_ptr_t</a></div><div class="ttdeci">void *(* get_ptr_t)(void)</div><div class="ttdef"><b>Definition</b> <a href="ck__cli__v5_8c_source.html#l00020">ck_cli_v5.c:20</a></div></div>
 <div class="ttc" id="ack__tokenizer_8h_html_aad7d008ac73952c45a288cbb69806835"><div class="ttname"><a href="ck__tokenizer_8h.html#aad7d008ac73952c45a288cbb69806835">ck_tokenizer_encode</a></div><div class="ttdeci">int ck_tokenizer_encode(const CKTokenizer *tok, const char *text, int text_len, int32_t *ids, int max_ids)</div><div class="ttdef"><b>Definition</b> <a href="ck__tokenizer_8c_source.html#l00635">ck_tokenizer.c:635</a></div></div>
 <div class="ttc" id="ack__tokenizer_8h_html_aea40301f8452f2b4cc6ed912d0b724b1"><div class="ttname"><a href="ck__tokenizer_8h.html#aea40301f8452f2b4cc6ed912d0b724b1">ck_tokenizer_id_to_token</a></div><div class="ttdeci">const char * ck_tokenizer_id_to_token(const CKTokenizer *tok, int32_t id)</div><div class="ttdef"><b>Definition</b> <a href="ck__tokenizer_8c_source.html#l00239">ck_tokenizer.c:239</a></div></div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
 <div class="ttc" id="astructCKTokenizer_html"><div class="ttname"><a href="structCKTokenizer.html">CKTokenizer</a></div><div class="ttdef"><b>Definition</b> <a href="ck__tokenizer_8h_source.html#l00076">ck_tokenizer.h:76</a></div></div>
 <div class="ttc" id="atokenizer_8c_html_a79f2004663c9c2d056c7acd92c23ebd7"><div class="ttname"><a href="tokenizer_8c.html#a79f2004663c9c2d056c7acd92c23ebd7">ck_tokenizer_create</a></div><div class="ttdeci">CKTokenizer * ck_tokenizer_create(CKTokenizerType type)</div><div class="ttdef"><b>Definition</b> <a href="tokenizer_8c_source.html#l00039">tokenizer.c:39</a></div></div>
 <div class="ttc" id="atokenizer_8h_html_a115bba665e9d8c38fea5507a93c4749c"><div class="ttname"><a href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a></div><div class="ttdeci">const int32_t * ids</div><div class="ttdef"><b>Definition</b> <a href="tokenizer_8h_source.html#l00450">tokenizer.h:450</a></div></div>
 <div class="ttc" id="atokenizer_8h_html_a2fed9709848fc75201063ec8f8f99baaaacc79f950f4619c0f760920d41453dc0"><div class="ttname"><a href="tokenizer_8h.html#a2fed9709848fc75201063ec8f8f99baaaacc79f950f4619c0f760920d41453dc0">CK_TOKENIZER_BPE</a></div><div class="ttdeci">@ CK_TOKENIZER_BPE</div><div class="ttdef"><b>Definition</b> <a href="tokenizer_8h_source.html#l00054">tokenizer.h:54</a></div></div>
 <div class="ttc" id="atokenizer_8h_html_a4de5533c0e1c9f89bfb77bee05cf97fd"><div class="ttname"><a href="tokenizer_8h.html#a4de5533c0e1c9f89bfb77bee05cf97fd">ck_tokenizer_load_binary</a></div><div class="ttdeci">int ck_tokenizer_load_binary(CKTokenizer *tok, int vocab_size, const int32_t *offsets, const char *strings, int num_merges, const int32_t *merges)</div><div class="ttdef"><b>Definition</b> <a href="ck__tokenizer__v2_8c_source.html#l00018">ck_tokenizer_v2.c:18</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="tokenizer_8h_source.html#l00054">CK_TOKENIZER_BPE</a>, <a class="el" href="tokenizer_8c_source.html#l00039">ck_tokenizer_create()</a>, <a class="el" href="ck__tokenizer_8c_source.html#l00635">ck_tokenizer_encode()</a>, <a class="el" href="ck__tokenizer_8c_source.html#l00239">ck_tokenizer_id_to_token()</a>, <a class="el" href="ck__tokenizer__v2_8c_source.html#l00018">ck_tokenizer_load_binary()</a>, <a class="el" href="ck__cli__v5_8c_source.html#l00053">engine_thread_func()</a>, and <a class="el" href="tokenizer_8h_source.html#l00450">ids</a>.</p>
+<p class="reference">References <a class="el" href="tokenizer_8h_source.html#l00054">CK_TOKENIZER_BPE</a>, <a class="el" href="tokenizer_8c_source.html#l00039">ck_tokenizer_create()</a>, <a class="el" href="ck__tokenizer_8c_source.html#l00635">ck_tokenizer_encode()</a>, <a class="el" href="ck__tokenizer_8c_source.html#l00239">ck_tokenizer_id_to_token()</a>, <a class="el" href="ck__tokenizer__v2_8c_source.html#l00018">ck_tokenizer_load_binary()</a>, <a class="el" href="ck__cli__v5_8c_source.html#l00053">engine_thread_func()</a>, <a class="el" href="tokenizer_8h_source.html#l00450">ids</a>, and <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="axpy__kernels_8c_source.html#l03945">farskip_swiglu_shared_combine_bf16_row_range()</a>, and <a class="el" href="axpy__kernels_8c_source.html#l04020">farskip_swiglu_shared_combine_pytorch_bf16_storage_row_range()</a>.</p>
 

@@ -234,10 +234,10 @@ $(function(){initNavTree('mlp__fused__decode_8c_source.html','',''); });
 <div class="line"><a id="l00106" name="l00106"></a><span class="lineno">  106</span> </div>
 <div class="line"><a id="l00107" name="l00107"></a><span class="lineno">  107</span>    <span class="comment">// sigmoid = 1 / (1 + exp(-x))</span></div>
 <div class="line"><a id="l00108" name="l00108"></a><span class="lineno">  108</span>    __m512 one = _mm512_set1_ps(1.0f);</div>
-<div class="line"><a id="l00109" name="l00109"></a><span class="lineno">  109</span>    __m512 sigmoid = _mm512_div_ps(one, _mm512_add_ps(one, exp_neg_x));</div>
+<div class="line"><a id="l00109" name="l00109"></a><span class="lineno">  109</span>    __m512 <a class="code hl_function" href="wide__decoder__kernels_8c.html#a1d6c3b760cc362b62007ec74dfcf223e">sigmoid</a> = _mm512_div_ps(one, _mm512_add_ps(one, exp_neg_x));</div>
 <div class="line"><a id="l00110" name="l00110"></a><span class="lineno">  110</span> </div>
 <div class="line"><a id="l00111" name="l00111"></a><span class="lineno">  111</span>    <span class="comment">// silu = x * sigmoid(x)</span></div>
-<div class="line"><a id="l00112" name="l00112"></a><span class="lineno">  112</span>    <span class="keywordflow">return</span> _mm512_mul_ps(x, sigmoid);</div>
+<div class="line"><a id="l00112" name="l00112"></a><span class="lineno">  112</span>    <span class="keywordflow">return</span> _mm512_mul_ps(x, <a class="code hl_function" href="wide__decoder__kernels_8c.html#a1d6c3b760cc362b62007ec74dfcf223e">sigmoid</a>);</div>
 <div class="line"><a id="l00113" name="l00113"></a><span class="lineno">  113</span>}</div>
 <div class="line"><a id="l00114" name="l00114"></a><span class="lineno">  114</span> </div>
 <div class="line"><a id="l00115" name="l00115"></a><span class="lineno">  115</span><span class="comment">// Horizontal sum of __m512 (AVX-512F only, no DQ required)</span></div>
@@ -690,6 +690,7 @@ $(function(){initNavTree('mlp__fused__decode_8c_source.html','',''); });
 <div class="ttc" id="amlp__fused__decode_8c_html_ac7e379fa8eb4c8b963e70daf7e761277"><div class="ttname"><a href="mlp__fused__decode_8c.html#ac7e379fa8eb4c8b963e70daf7e761277">fused_mlp_swiglu_decode_v2</a></div><div class="ttdeci">void fused_mlp_swiglu_decode_v2(const float *x, const float *W_gate, const float *W_up, const float *W_down, const float *b_gate, const float *b_up, const float *b_down, float *output, int D, int Hff)</div><div class="ttdef"><b>Definition</b> <a href="#l00318">mlp_fused_decode.c:318</a></div></div>
 <div class="ttc" id="amlp__fused__decode_8c_html_af121c16885cb3138dea592522e77e592"><div class="ttname"><a href="mlp__fused__decode_8c.html#af121c16885cb3138dea592522e77e592">MAX_SWIGLU_STACK</a></div><div class="ttdeci">#define MAX_SWIGLU_STACK</div><div class="ttdef"><b>Definition</b> <a href="#l00316">mlp_fused_decode.c:316</a></div></div>
 <div class="ttc" id="atokenizer_8h_html_a42cef42021e2391865cfbed2c2ee5278"><div class="ttname"><a href="tokenizer_8h.html#a42cef42021e2391865cfbed2c2ee5278">__attribute__</a></div><div class="ttdeci">__attribute__((visibility(&quot;default&quot;))) CKTokenizer *ck_tokenizer_create(CKTokenizerType type)</div></div>
+<div class="ttc" id="awide__decoder__kernels_8c_html_a1d6c3b760cc362b62007ec74dfcf223e"><div class="ttname"><a href="wide__decoder__kernels_8c.html#a1d6c3b760cc362b62007ec74dfcf223e">sigmoid</a></div><div class="ttdeci">static float sigmoid(float x)</div><div class="ttdef"><b>Definition</b> <a href="wide__decoder__kernels_8c_source.html#l00037">wide_decoder_kernels.c:37</a></div></div>
 </div><!-- fragment --></div><!-- contents -->
 </div><!-- doc-content -->
 </div><!-- container -->

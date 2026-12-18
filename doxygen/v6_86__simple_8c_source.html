@@ -190,19 +190,19 @@ $(function(){initNavTree('v6_86__simple_8c_source.html','',''); });
 <div class="line"><a id="l00060" name="l00060"></a><span class="lineno">   60</span> </div>
 <div class="line"><a id="l00061" name="l00061"></a><span class="lineno">   61</span><span class="comment">/* Simple softmax */</span></div>
 <div class="foldopen" id="foldopen00062" data-start="{" data-end="}">
-<div class="line"><a id="l00062" name="l00062"></a><span class="lineno"><a class="line" href="v6_86__simple_8c.html#aa820558d47a4c27917aabef138ff1a0f">   62</a></span><span class="keyword">static</span> <span class="keywordtype">void</span> <a class="code hl_function" href="v6_86__simple_8c.html#aa820558d47a4c27917aabef138ff1a0f">softmax</a>(<span class="keywordtype">float</span> *x, <span class="keywordtype">int</span> n) {</div>
+<div class="line"><a id="l00062" name="l00062"></a><span class="lineno"><a class="line" href="v6_86__simple_8c.html#aa820558d47a4c27917aabef138ff1a0f">   62</a></span><span class="keyword">static</span> <span class="keywordtype">void</span> <a class="code hl_function" href="v6_86__simple_8c.html#aa820558d47a4c27917aabef138ff1a0f">softmax</a>(<span class="keywordtype">float</span> *x, <span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>) {</div>
 <div class="line"><a id="l00063" name="l00063"></a><span class="lineno">   63</span>    <span class="keywordtype">float</span> max_val = x[0];</div>
-<div class="line"><a id="l00064" name="l00064"></a><span class="lineno">   64</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 1; i &lt; n; i++) {</div>
+<div class="line"><a id="l00064" name="l00064"></a><span class="lineno">   64</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 1; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; i++) {</div>
 <div class="line"><a id="l00065" name="l00065"></a><span class="lineno">   65</span>        <span class="keywordflow">if</span> (x[i] &gt; max_val) max_val = x[i];</div>
 <div class="line"><a id="l00066" name="l00066"></a><span class="lineno">   66</span>    }</div>
 <div class="line"><a id="l00067" name="l00067"></a><span class="lineno">   67</span> </div>
 <div class="line"><a id="l00068" name="l00068"></a><span class="lineno">   68</span>    <span class="keywordtype">float</span> sum = 0.0f;</div>
-<div class="line"><a id="l00069" name="l00069"></a><span class="lineno">   69</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; n; i++) {</div>
+<div class="line"><a id="l00069" name="l00069"></a><span class="lineno">   69</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; i++) {</div>
 <div class="line"><a id="l00070" name="l00070"></a><span class="lineno">   70</span>        x[i] = expf(x[i] - max_val);</div>
 <div class="line"><a id="l00071" name="l00071"></a><span class="lineno">   71</span>        sum += x[i];</div>
 <div class="line"><a id="l00072" name="l00072"></a><span class="lineno">   72</span>    }</div>
 <div class="line"><a id="l00073" name="l00073"></a><span class="lineno">   73</span> </div>
-<div class="line"><a id="l00074" name="l00074"></a><span class="lineno">   74</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; n; i++) {</div>
+<div class="line"><a id="l00074" name="l00074"></a><span class="lineno">   74</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; i++) {</div>
 <div class="line"><a id="l00075" name="l00075"></a><span class="lineno">   75</span>        x[i] /= sum;</div>
 <div class="line"><a id="l00076" name="l00076"></a><span class="lineno">   76</span>    }</div>
 <div class="line"><a id="l00077" name="l00077"></a><span class="lineno">   77</span>}</div>
@@ -295,8 +295,8 @@ $(function(){initNavTree('v6_86__simple_8c_source.html','',''); });
 <div class="line"><a id="l00157" name="l00157"></a><span class="lineno">  157</span> </div>
 <div class="line"><a id="l00158" name="l00158"></a><span class="lineno">  158</span><span class="comment">/* Simple SiLU activation */</span></div>
 <div class="foldopen" id="foldopen00159" data-start="{" data-end="}">
-<div class="line"><a id="l00159" name="l00159"></a><span class="lineno"><a class="line" href="v6_86__simple_8c.html#a49cac1d218fc2817ed1f679a37f25f41">  159</a></span><span class="keyword">static</span> <span class="keywordtype">void</span> <a class="code hl_function" href="v6_86__simple_8c.html#a49cac1d218fc2817ed1f679a37f25f41">silu</a>(<span class="keywordtype">float</span> *x, <span class="keywordtype">int</span> n) {</div>
-<div class="line"><a id="l00160" name="l00160"></a><span class="lineno">  160</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; n; i++) {</div>
+<div class="line"><a id="l00159" name="l00159"></a><span class="lineno"><a class="line" href="v6_86__simple_8c.html#a49cac1d218fc2817ed1f679a37f25f41">  159</a></span><span class="keyword">static</span> <span class="keywordtype">void</span> <a class="code hl_function" href="v6_86__simple_8c.html#a49cac1d218fc2817ed1f679a37f25f41">silu</a>(<span class="keywordtype">float</span> *x, <span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>) {</div>
+<div class="line"><a id="l00160" name="l00160"></a><span class="lineno">  160</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; i++) {</div>
 <div class="line"><a id="l00161" name="l00161"></a><span class="lineno">  161</span>        x[i] = x[i] / (1.0f + expf(-x[i]));</div>
 <div class="line"><a id="l00162" name="l00162"></a><span class="lineno">  162</span>    }</div>
 <div class="line"><a id="l00163" name="l00163"></a><span class="lineno">  163</span>}</div>
@@ -304,8 +304,8 @@ $(function(){initNavTree('v6_86__simple_8c_source.html','',''); });
 <div class="line"><a id="l00164" name="l00164"></a><span class="lineno">  164</span> </div>
 <div class="line"><a id="l00165" name="l00165"></a><span class="lineno">  165</span><span class="comment">/* Simple residual add */</span></div>
 <div class="foldopen" id="foldopen00166" data-start="{" data-end="}">
-<div class="line"><a id="l00166" name="l00166"></a><span class="lineno"><a class="line" href="v6_86__simple_8c.html#a1b868b60c170bf93a7bf4ed82f8a9720">  166</a></span><span class="keyword">static</span> <span class="keywordtype">void</span> <a class="code hl_function" href="v6_86__simple_8c.html#a1b868b60c170bf93a7bf4ed82f8a9720">residual_add</a>(<span class="keywordtype">float</span> *residual, <span class="keywordtype">float</span> *addend, <span class="keywordtype">int</span> n) {</div>
-<div class="line"><a id="l00167" name="l00167"></a><span class="lineno">  167</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; n; i++) {</div>
+<div class="line"><a id="l00166" name="l00166"></a><span class="lineno"><a class="line" href="v6_86__simple_8c.html#a1b868b60c170bf93a7bf4ed82f8a9720">  166</a></span><span class="keyword">static</span> <span class="keywordtype">void</span> <a class="code hl_function" href="v6_86__simple_8c.html#a1b868b60c170bf93a7bf4ed82f8a9720">residual_add</a>(<span class="keywordtype">float</span> *residual, <span class="keywordtype">float</span> *addend, <span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>) {</div>
+<div class="line"><a id="l00167" name="l00167"></a><span class="lineno">  167</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; i++) {</div>
 <div class="line"><a id="l00168" name="l00168"></a><span class="lineno">  168</span>        residual[i] += addend[i];</div>
 <div class="line"><a id="l00169" name="l00169"></a><span class="lineno">  169</span>    }</div>
 <div class="line"><a id="l00170" name="l00170"></a><span class="lineno">  170</span>}</div>
@@ -481,6 +481,7 @@ $(function(){initNavTree('v6_86__simple_8c_source.html','',''); });
 <div class="line"><a id="l00334" name="l00334"></a><span class="lineno">  334</span>}</div>
 </div>
 <div class="ttc" id="ackernel__engine_8h_html"><div class="ttname"><a href="ckernel__engine_8h.html">ckernel_engine.h</a></div></div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
 <div class="ttc" id="atokenizer_8h_html_a86dbad16ac00b8aa3c450398e4f8b741"><div class="ttname"><a href="tokenizer_8h.html#a86dbad16ac00b8aa3c450398e4f8b741">score</a></div><div class="ttdeci">int32_t float * score</div><div class="ttdef"><b>Definition</b> <a href="tokenizer_8h_source.html#l00332">tokenizer.h:332</a></div></div>
 <div class="ttc" id="atrue__bpe_8h_html_aa47c8f70dd1f7e8ed4d6c282015f9697"><div class="ttname"><a href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a></div><div class="ttdeci">int vocab_size</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00204">true_bpe.h:204</a></div></div>
 <div class="ttc" id="av6_85__simple_8c_html_a1c6f619b51fb89a5803d277c8316a3a1"><div class="ttname"><a href="v6_85__simple_8c.html#a1c6f619b51fb89a5803d277c8316a3a1">MODEL_VOCAB_SIZE</a></div><div class="ttdeci">#define MODEL_VOCAB_SIZE</div><div class="ttdef"><b>Definition</b> <a href="v6_85__simple_8c_source.html#l00030">v6.5_simple.c:30</a></div></div>

@@ -9,7 +9,7 @@ var searchData=
   ['unk_5fscore_6',['unk_score',['../structCKTokenizerConfig.html#a25de8175fe44fc209d958136ce3c669e',1,'CKTokenizerConfig']]],
   ['unpack_5fq4_5fk_5fscales_7',['unpack_q4_k_scales',['../ckernel__quant_8h.html#adc037213865781c5c1ea63708ef94307',1,'ckernel_quant.h']]],
   ['unpack_5fq5_5fk_5fscales_8',['unpack_q5_k_scales',['../gemm__kernels__q5__k_8c.html#acbf9397ded137f5585b51b93c94522ef',1,'gemm_kernels_q5_k.c']]],
-  ['up_9',['UP',['../true__bpe_8c.html#a82020a9c01db379c54e10ff6444f3190aba595d8bca8bc5e67c37c0a9d89becfa',1,'true_bpe.c']]],
+  ['up_9',['UP',['../case__spans_8h.html#a84007ff7d456b61774eedfdbdf2a7035aba595d8bca8bc5e67c37c0a9d89becfa',1,'case_spans.h']]],
   ['update_10',['update',['../structck__guided__flow__request.html#ab87a838f96088eecec5f428d3bb79e65',1,'ck_guided_flow_request']]],
   ['use_5fcolors_11',['use_colors',['../show__config_8c.html#a7d98e2dd1964a2c9cdb897cc63f23d0b',1,'show_config.c']]],
   ['use_5ftrie_12',['use_trie',['../structCKTokenizerConfig.html#a6a4c7a490b1e83f6dfc73b351b3826ec',1,'CKTokenizerConfig::use_trie'],['../tokenizer_8h.html#abba2eff6b3bd59ba528a2828b636dc15',1,'use_trie:&#160;tokenizer.h']]],

@@ -459,13 +459,13 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  241</span>        k_new_elements != 2*kn || v_new_elements != 2*kn) <span class="keywordflow">return</span> -1;</div>
 <div class="line"><span class="lineno">  242</span> </div>
 <div class="line"><span class="lineno">  243</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> *reads[] = {q, k_new, v_new};</div>
-<div class="line"><span class="lineno">  244</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> rn[] = {q_elements, k_new_elements, v_new_elements};</div>
+<div class="line"><span class="lineno">  244</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> <a class="code hl_function" href="wide__decoder__kernels_8c.html#a03c83581f787c73b39cfe993776dc22b">rn</a>[] = {q_elements, k_new_elements, v_new_elements};</div>
 <div class="line"><span class="lineno">  245</span>    <span class="keywordtype">float</span> *writes[] = {k_cache, v_cache, scores, staged_output, output};</div>
 <div class="line"><span class="lineno">  246</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> wn[] = {k_cache_elements, v_cache_elements, score_elements,</div>
 <div class="line"><span class="lineno">  247</span>                         staged_output_elements, output_elements};</div>
 <div class="line"><span class="lineno">  248</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; 5; ++i) {</div>
 <div class="line"><span class="lineno">  249</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> j = 0; j &lt; 3; ++j)</div>
-<div class="line"><span class="lineno">  250</span>            <span class="keywordflow">if</span> (!<a class="code hl_function" href="#a537d8eec176393d05d0a209e72fdc988">ck_disjoint</a>(reads[j], rn[j], writes[i], wn[i])) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  250</span>            <span class="keywordflow">if</span> (!<a class="code hl_function" href="#a537d8eec176393d05d0a209e72fdc988">ck_disjoint</a>(reads[j], <a class="code hl_function" href="wide__decoder__kernels_8c.html#a03c83581f787c73b39cfe993776dc22b">rn</a>[j], writes[i], wn[i])) <span class="keywordflow">return</span> -1;</div>
 <div class="line"><span class="lineno">  251</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> j = 0; j &lt; i; ++j)</div>
 <div class="line"><span class="lineno">  252</span>            <span class="keywordflow">if</span> (!<a class="code hl_function" href="#a537d8eec176393d05d0a209e72fdc988">ck_disjoint</a>(writes[j], wn[j], writes[i], wn[i])) <span class="keywordflow">return</span> -1;</div>
 <div class="line"><span class="lineno">  253</span>    }</div>
@@ -479,8 +479,9 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  261</span>    <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno">  262</span>}</div>
 <div class="ttc" id="aattention__decode__append__checked_8c_html_adefd4067595fa5c5a4a3d63497d7f041"><div class="ttname"><a href="#adefd4067595fa5c5a4a3d63497d7f041">ck_attention_decode_append_checked_f32</a></div><div class="ttdeci">int ck_attention_decode_append_checked_f32(const float *q, size_t q_elements, const float *k_new, size_t k_new_elements, const float *v_new, size_t v_new_elements, float *k_cache, size_t k_cache_elements, float *v_cache, size_t v_cache_elements, float *scores, size_t score_elements, float *staged_output, size_t staged_output_elements, float *output, size_t output_elements, size_t heads, size_t kv_heads, size_t cache_capacity, size_t head_dim, size_t position)</div><div class="ttdef"><b>Definition</b> <a href="attention__decode__append__checked_8c_source.html#l00153">attention_decode_append_checked.c:153</a></div></div>
+<div class="ttc" id="awide__decoder__kernels_8c_html_a03c83581f787c73b39cfe993776dc22b"><div class="ttname"><a href="wide__decoder__kernels_8c.html#a03c83581f787c73b39cfe993776dc22b">rn</a></div><div class="ttdeci">static float rn(float x)</div><div class="ttdef"><b>Definition</b> <a href="wide__decoder__kernels_8c_source.html#l00032">wide_decoder_kernels.c:32</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="attention__decode__append__checked_8c_source.html#l00153">ck_attention_decode_append_checked_f32()</a>, <a class="el" href="attention__decode__append__checked_8c_source.html#l00025">ck_disjoint()</a>, and <a class="el" href="attention__decode__append__checked_8c_source.html#l00009">ck_mul_size()</a>.</p>
+<p class="reference">References <a class="el" href="attention__decode__append__checked_8c_source.html#l00153">ck_attention_decode_append_checked_f32()</a>, <a class="el" href="attention__decode__append__checked_8c_source.html#l00025">ck_disjoint()</a>, <a class="el" href="attention__decode__append__checked_8c_source.html#l00009">ck_mul_size()</a>, and <a class="el" href="wide__decoder__kernels_8c_source.html#l00032">rn()</a>.</p>
 
 </div>
 </div>

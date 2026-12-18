@@ -146,7 +146,7 @@ Functions</h2></td></tr>
 <tr class="memitem:af79b1b84091bf82916b5d3a7d4184f71" id="r_af79b1b84091bf82916b5d3a7d4184f71"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af79b1b84091bf82916b5d3a7d4184f71">lookup</a> (void *context, size_t pos, int32_t <a class="el" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>, const float *previous, int32_t *next, const float **feedback)</td></tr>
 <tr class="memitem:a3c04138a5bfe5d72780bb7e82a18e627" id="r_a3c04138a5bfe5d72780bb7e82a18e627"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3c04138a5bfe5d72780bb7e82a18e627">main</a> (int argc, char **argv)</td></tr>
 <tr class="memitem:ad2051dac1aed7c8e7ab5d47fc8cb7775" id="r_ad2051dac1aed7c8e7ab5d47fc8cb7775"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad2051dac1aed7c8e7ab5d47fc8cb7775">open_model</a> (model *m, const char *dir, const model *target)</td></tr>
-<tr class="memitem:ae113a3d410fe320f362fae4c0f100bb6" id="r_ae113a3d410fe320f362fae4c0f100bb6"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae113a3d410fe320f362fae4c0f100bb6">parse</a> (const char *s)</td></tr>
+<tr class="memitem:ae113a3d410fe320f362fae4c0f100bb6" id="r_ae113a3d410fe320f362fae4c0f100bb6"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae113a3d410fe320f362fae4c0f100bb6">parse</a> (const char *<a class="el" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>)</td></tr>
 <tr class="memitem:a047bd19d7eaa6d54856e38a79657bc44" id="r_a047bd19d7eaa6d54856e38a79657bc44"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a047bd19d7eaa6d54856e38a79657bc44">step</a> (void *context, size_t pos, int32_t <a class="el" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>, const float *previous, int32_t *next, const float **feedback)</td></tr>
 </table>
 <a name="doc-define-members" id="doc-define-members"></a><h2 id="header-doc-define-members" class="groupheader">Macro Definition Documentation</h2>
@@ -418,13 +418,16 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="checked__mtp__external_8c_source.html#l00093">93</a> of file <a class="el" href="checked__mtp__external_8c_source.html">checked_mtp_external.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">   94</span>{</div>
-<div class="line"><span class="lineno">   95</span>    <span class="keywordflow">if</span> (!*s || strspn(s, <span class="stringliteral">&quot;0123456789&quot;</span>) != strlen(s))</div>
+<div class="line"><span class="lineno">   95</span>    <span class="keywordflow">if</span> (!*<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a> || strspn(<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>, <span class="stringliteral">&quot;0123456789&quot;</span>) != strlen(<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>))</div>
 <div class="line"><span class="lineno">   96</span>        <span class="keywordflow">return</span> -1;</div>
 <div class="line"><span class="lineno">   97</span>    errno = 0;</div>
-<div class="line"><span class="lineno">   98</span>    <span class="keywordtype">long</span> value = strtol(s, NULL, 10);</div>
+<div class="line"><span class="lineno">   98</span>    <span class="keywordtype">long</span> value = strtol(<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>, NULL, 10);</div>
 <div class="line"><span class="lineno">   99</span>    <span class="keywordflow">return</span> errno || value &gt; INT_MAX ? -1 : (int)value;</div>
 <div class="line"><span class="lineno">  100</span>}</div>
+<div class="ttc" id="arank__bpe_8c_html_ab51cd24d34f6509eafb5e059f4c7d10e"><div class="ttname"><a href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a></div><div class="ttdeci">char * s</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00013">rank_bpe.c:13</a></div></div>
 </div><!-- fragment -->
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00013">s</a>.</p>
+
 <p class="reference">Referenced by <a class="el" href="checked__mtp__external_8c_source.html#l00102">main()</a>.</p>
 
 </div>
@@ -483,10 +486,10 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   44</span>        <span class="keywordflow">return</span> -1;</div>
 <div class="line"><span class="lineno">   45</span>    <span class="comment">/* A legacy decoder may expose only reset, not a KV rewind operation.</span></div>
 <div class="line"><span class="lineno">   46</span><span class="comment">     * Replay the authoritative prefix on a rejected speculative suffix. */</span></div>
-<div class="line"><span class="lineno">   47</span>    <span class="keywordtype">int</span> n = m-&gt;api.<a class="code hl_variable" href="structCKTokenDecoderV8.html#aff9e9844ab3a53751c4079c5b6fec45b">position</a>();</div>
-<div class="line"><span class="lineno">   48</span>    <span class="keywordflow">if</span> (n &lt; 0 || pos &gt; (<span class="keywordtype">size_t</span>)n)</div>
+<div class="line"><span class="lineno">   47</span>    <span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = m-&gt;api.<a class="code hl_variable" href="structCKTokenDecoderV8.html#aff9e9844ab3a53751c4079c5b6fec45b">position</a>();</div>
+<div class="line"><span class="lineno">   48</span>    <span class="keywordflow">if</span> (<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n &lt; 0 || pos &gt;</a> (<span class="keywordtype">size_t</span>)<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>)</div>
 <div class="line"><span class="lineno">   49</span>        <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">   50</span>    <span class="keywordflow">if</span> (pos &lt; (<span class="keywordtype">size_t</span>)n) {</div>
+<div class="line"><span class="lineno">   50</span>    <span class="keywordflow">if</span> (pos &lt; (<span class="keywordtype">size_t</span>)<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>) {</div>
 <div class="line"><span class="lineno">   51</span>        m-&gt;api.<a class="code hl_variable" href="structCKTokenDecoderV8.html#a29601fd9e5317a2e9b3230cfe0581dea">reset</a>();</div>
 <div class="line"><span class="lineno">   52</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; pos; ++i)</div>
 <div class="line"><span class="lineno">   53</span>            <span class="keywordflow">if</span> (m-&gt;api.<a class="code hl_variable" href="structCKTokenDecoderV8.html#a2a7ca3603de237cbf7817359ad653f30">decode</a>(m-&gt;history[i], NULL))</div>
@@ -508,11 +511,12 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   69</span>    *feedback = scores; <span class="comment">/* Unused for an independent draft. */</span></div>
 <div class="line"><span class="lineno">   70</span>    <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno">   71</span>}</div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
 <div class="ttc" id="astructCKTokenDecoderV8_html_a2a7ca3603de237cbf7817359ad653f30"><div class="ttname"><a href="structCKTokenDecoderV8.html#a2a7ca3603de237cbf7817359ad653f30">CKTokenDecoderV8::decode</a></div><div class="ttdeci">int(* decode)(int32_t, float *)</div><div class="ttdef"><b>Definition</b> <a href="ck__token__decoder__v8_8h_source.html#l00011">ck_token_decoder_v8.h:11</a></div></div>
 <div class="ttc" id="astructCKTokenDecoderV8_html_ac4a1d03d7e1a382288641868216da2cc"><div class="ttname"><a href="structCKTokenDecoderV8.html#ac4a1d03d7e1a382288641868216da2cc">CKTokenDecoderV8::logits</a></div><div class="ttdeci">float *(* logits)(void)</div><div class="ttdef"><b>Definition</b> <a href="ck__token__decoder__v8_8h_source.html#l00014">ck_token_decoder_v8.h:14</a></div></div>
 <div class="ttc" id="astructCKTokenDecoderV8_html_aff9e9844ab3a53751c4079c5b6fec45b"><div class="ttname"><a href="structCKTokenDecoderV8.html#aff9e9844ab3a53751c4079c5b6fec45b">CKTokenDecoderV8::position</a></div><div class="ttdeci">int(* position)(void)</div><div class="ttdef"><b>Definition</b> <a href="ck__token__decoder__v8_8h_source.html#l00015">ck_token_decoder_v8.h:15</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="ck__token__decoder__v8_8h_source.html#l00019">CKTokenDecoderV8::capacity</a>, <a class="el" href="ck__token__decoder__v8_8h_source.html#l00011">CKTokenDecoderV8::decode</a>, <a class="el" href="ck__token__decoder__v8_8h_source.html#l00014">CKTokenDecoderV8::logits</a>, <a class="el" href="ck__token__decoder__v8_8h_source.html#l00015">CKTokenDecoderV8::position</a>, <a class="el" href="ck__token__decoder__v8_8h_source.html#l00012">CKTokenDecoderV8::reset</a>, <a class="el" href="tokenizer_8h_source.html#l00311">token</a>, and <a class="el" href="ck__token__decoder__v8_8h_source.html#l00019">CKTokenDecoderV8::vocab</a>.</p>
+<p class="reference">References <a class="el" href="ck__token__decoder__v8_8h_source.html#l00019">CKTokenDecoderV8::capacity</a>, <a class="el" href="ck__token__decoder__v8_8h_source.html#l00011">CKTokenDecoderV8::decode</a>, <a class="el" href="ck__token__decoder__v8_8h_source.html#l00014">CKTokenDecoderV8::logits</a>, <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>, <a class="el" href="ck__token__decoder__v8_8h_source.html#l00015">CKTokenDecoderV8::position</a>, <a class="el" href="ck__token__decoder__v8_8h_source.html#l00012">CKTokenDecoderV8::reset</a>, <a class="el" href="tokenizer_8h_source.html#l00311">token</a>, and <a class="el" href="ck__token__decoder__v8_8h_source.html#l00019">CKTokenDecoderV8::vocab</a>.</p>
 
 </div>
 </div>

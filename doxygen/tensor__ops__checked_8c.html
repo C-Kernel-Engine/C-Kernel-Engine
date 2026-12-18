@@ -643,14 +643,14 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  280</span>          iw + 2 * px &gt;= kw);</div>
 <div class="line"><span class="lineno">  281</span>  <span class="keywordtype">size_t</span> oh = (ih + 2 * py - kh) / sy + 1, ow = (iw + 2 * px - kw) / sx + 1;</div>
 <div class="line"><span class="lineno">  282</span>  <a class="code hl_define" href="#ae323078af8b5a4808c4bafee4e2bee0d">REQUIRE</a>(<a class="code hl_define" href="#a9135b1fb2044123b30c5a0389130526b">SHAPE</a>(output_n, batch, oc, oh, ow));</div>
-<div class="line"><span class="lineno">  283</span>  <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> n = 0; n &lt; batch; n++)</div>
+<div class="line"><span class="lineno">  283</span>  <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = 0; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt; batch; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>++)</div>
 <div class="line"><span class="lineno">  284</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> o = 0; o &lt; oc; o++) {</div>
-<div class="line"><span class="lineno">  285</span>      <span class="keywordtype">float</span> *dst = output + (n * oc + o) * oh * ow;</div>
+<div class="line"><span class="lineno">  285</span>      <span class="keywordtype">float</span> *dst = output + (<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * oc + o) * oh * ow;</div>
 <div class="line"><span class="lineno">  286</span>      <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> t = 0; t &lt; oh * ow; t++)</div>
 <div class="line"><span class="lineno">  287</span>        dst[t] = c[o];</div>
 <div class="line"><span class="lineno">  288</span>      <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> k = 0; k &lt; ic / groups; k++) {</div>
 <div class="line"><span class="lineno">  289</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *plane =</div>
-<div class="line"><span class="lineno">  290</span>            a + ((n * ic + (o / (oc / groups)) * (ic / groups) + k) * ih) * iw;</div>
+<div class="line"><span class="lineno">  290</span>            a + ((<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * ic + (o / (oc / groups)) * (ic / groups) + k) * ih) * iw;</div>
 <div class="line"><span class="lineno">  291</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *filter = b + (o * (ic / groups) + k) * kh * kw;</div>
 <div class="line"><span class="lineno">  292</span>        <span class="keywordflow">if</span> (kh == 1 &amp;&amp; kw == 1 &amp;&amp; sx == 1 &amp;&amp; sy == 1) {</div>
 <div class="line"><span class="lineno">  293</span>          <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> t = 0; t &lt; oh * ow; t++)</div>
@@ -675,8 +675,9 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  312</span>    }</div>
 <div class="line"><span class="lineno">  313</span>  <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno">  314</span>}</div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="tensor__ops__checked_8c_source.html#l00006">REQUIRE</a>, <a class="el" href="tensor__ops__checked_8c_source.html#l00020">SHAPE</a>, and <a class="el" href="tensor__ops__checked_8c_source.html#l00011">VALID</a>.</p>
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>, <a class="el" href="tensor__ops__checked_8c_source.html#l00006">REQUIRE</a>, <a class="el" href="tensor__ops__checked_8c_source.html#l00020">SHAPE</a>, and <a class="el" href="tensor__ops__checked_8c_source.html#l00011">VALID</a>.</p>
 
 </div>
 </div>
@@ -782,20 +783,20 @@ Functions</h2></td></tr>
 <p class="definition">Definition at line <a class="el" href="tensor__ops__checked_8c_source.html#l00031">31</a> of file <a class="el" href="tensor__ops__checked_8c_source.html">tensor_ops_checked.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">   35</span>                                                                          {</div>
 <div class="line"><span class="lineno">   36</span>  <a class="code hl_define" href="#ae323078af8b5a4808c4bafee4e2bee0d">REQUIRE</a>(<a class="code hl_define" href="#acf0b5d42071f59d494a00500551cb855">VALID</a>(a) &amp;&amp; <a class="code hl_define" href="#acf0b5d42071f59d494a00500551cb855">VALID</a>(output) &amp;&amp; rank &amp;&amp; rank &lt;= 6 &amp;&amp; offset &lt; a_n);</div>
-<div class="line"><span class="lineno">   37</span>  <span class="keyword">const</span> <span class="keywordtype">size_t</span> n[] = {n0, n1, n2, n3, n4, n5}, s[] = {s0, s1, s2, s3, s4, s5};</div>
-<div class="line"><span class="lineno">   38</span>  <a class="code hl_define" href="#ae323078af8b5a4808c4bafee4e2bee0d">REQUIRE</a>(<a class="code hl_function" href="#a15598208e9fbfa18213533a4bc2e9066">dimensions</a>(output_n, n, rank));</div>
+<div class="line"><span class="lineno">   37</span>  <span class="keyword">const</span> <span class="keywordtype">size_t</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>[] = {n0, n1, n2, n3, n4, n5}, <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>[] = {s0, s1, s2, s3, s4, s5};</div>
+<div class="line"><span class="lineno">   38</span>  <a class="code hl_define" href="#ae323078af8b5a4808c4bafee4e2bee0d">REQUIRE</a>(<a class="code hl_function" href="#a15598208e9fbfa18213533a4bc2e9066">dimensions</a>(output_n, <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, rank));</div>
 <div class="line"><span class="lineno">   39</span>  <span class="keywordtype">size_t</span> <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a> = offset;</div>
 <div class="line"><span class="lineno">   40</span>  <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; rank; i++) {</div>
-<div class="line"><span class="lineno">   41</span>    <span class="keywordflow">if</span> (n[i] &gt; 1)</div>
-<div class="line"><span class="lineno">   42</span>      <a class="code hl_define" href="#ae323078af8b5a4808c4bafee4e2bee0d">REQUIRE</a>(s[i] &lt;= (a_n - 1 - <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>) / (n[i] - 1));</div>
-<div class="line"><span class="lineno">   43</span>    <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a> += (n[i] - 1) * s[i];</div>
+<div class="line"><span class="lineno">   41</span>    <span class="keywordflow">if</span> (<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>[i] &gt; 1)</div>
+<div class="line"><span class="lineno">   42</span>      <a class="code hl_define" href="#ae323078af8b5a4808c4bafee4e2bee0d">REQUIRE</a>(<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>[i] &lt;= (a_n - 1 - <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>) / (<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>[i] - 1));</div>
+<div class="line"><span class="lineno">   43</span>    <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a> += (<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>[i] - 1) * <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>[i];</div>
 <div class="line"><span class="lineno">   44</span>  }</div>
-<div class="line"><span class="lineno">   45</span>  <span class="keyword">const</span> <span class="keywordtype">size_t</span> <a class="code hl_function" href="checked__mtp__decode_8c.html#af1ee017bfef7b8ee700d378512278f45">run</a> = n[rank - 1], <a class="code hl_function" href="checked__mtp__cli_8c.html#acaa91cb6ac137be6d75e9d0d35a5832c">step</a> = s[rank - 1];</div>
+<div class="line"><span class="lineno">   45</span>  <span class="keyword">const</span> <span class="keywordtype">size_t</span> <a class="code hl_function" href="checked__mtp__decode_8c.html#af1ee017bfef7b8ee700d378512278f45">run</a> = <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>[rank - 1], <a class="code hl_function" href="checked__mtp__cli_8c.html#acaa91cb6ac137be6d75e9d0d35a5832c">step</a> = <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>[rank - 1];</div>
 <div class="line"><span class="lineno">   46</span>  <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; output_n; i += <a class="code hl_function" href="checked__mtp__decode_8c.html#af1ee017bfef7b8ee700d378512278f45">run</a>) {</div>
 <div class="line"><span class="lineno">   47</span>    <span class="keywordtype">size_t</span> src = offset, q = i / <a class="code hl_function" href="checked__mtp__decode_8c.html#af1ee017bfef7b8ee700d378512278f45">run</a>;</div>
 <div class="line"><span class="lineno">   48</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> j = rank - 1; j &gt; 0; j--) {</div>
-<div class="line"><span class="lineno">   49</span>      src += (q % n[j - 1]) * s[j - 1];</div>
-<div class="line"><span class="lineno">   50</span>      q /= n[j - 1];</div>
+<div class="line"><span class="lineno">   49</span>      src += (q % <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>[j - 1]) * <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>[j - 1];</div>
+<div class="line"><span class="lineno">   50</span>      q /= <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>[j - 1];</div>
 <div class="line"><span class="lineno">   51</span>    }</div>
 <div class="line"><span class="lineno">   52</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> j = 0; j &lt; <a class="code hl_function" href="checked__mtp__decode_8c.html#af1ee017bfef7b8ee700d378512278f45">run</a>; j++)</div>
 <div class="line"><span class="lineno">   53</span>      output[i + j] = a[src + j * <a class="code hl_function" href="checked__mtp__cli_8c.html#acaa91cb6ac137be6d75e9d0d35a5832c">step</a>];</div>
@@ -804,9 +805,10 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   56</span>}</div>
 <div class="ttc" id="achecked__mtp__cli_8c_html_acaa91cb6ac137be6d75e9d0d35a5832c"><div class="ttname"><a href="checked__mtp__cli_8c.html#acaa91cb6ac137be6d75e9d0d35a5832c">step</a></div><div class="ttdeci">static int step(void *opaque, size_t position, int32_t token, const float *previous, int32_t *next, const float **hidden)</div><div class="ttdef"><b>Definition</b> <a href="checked__mtp__cli_8c_source.html#l00072">checked_mtp_cli.c:72</a></div></div>
 <div class="ttc" id="achecked__mtp__decode_8c_html_af1ee017bfef7b8ee700d378512278f45"><div class="ttname"><a href="checked__mtp__decode_8c.html#af1ee017bfef7b8ee700d378512278f45">run</a></div><div class="ttdeci">static int run(const ck_mtp_decoder *d, size_t pos, int32_t token, const float *previous, int32_t *next, const float **feedback)</div><div class="ttdef"><b>Definition</b> <a href="checked__mtp__decode_8c_source.html#l00004">checked_mtp_decode.c:4</a></div></div>
+<div class="ttc" id="arank__bpe_8c_html_ab51cd24d34f6509eafb5e059f4c7d10e"><div class="ttname"><a href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a></div><div class="ttdeci">char * s</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00013">rank_bpe.c:13</a></div></div>
 <div class="ttc" id="autf8_8c_html_a204a3f4fa39b9c007f9784d3e4af4667"><div class="ttname"><a href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a></div><div class="ttdeci">uint32_t end</div><div class="ttdef"><b>Definition</b> <a href="utf8_8c_source.html#l00215">utf8.c:215</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="tensor__ops__checked_8c_source.html#l00012">dimensions()</a>, <a class="el" href="utf8_8c_source.html#l00215">end</a>, <a class="el" href="tensor__ops__checked_8c_source.html#l00006">REQUIRE</a>, <a class="el" href="checked__mtp__decode_8c_source.html#l00004">run()</a>, <a class="el" href="checked__mtp__cli_8c_source.html#l00072">step()</a>, and <a class="el" href="tensor__ops__checked_8c_source.html#l00011">VALID</a>.</p>
+<p class="reference">References <a class="el" href="tensor__ops__checked_8c_source.html#l00012">dimensions()</a>, <a class="el" href="utf8_8c_source.html#l00215">end</a>, <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>, <a class="el" href="tensor__ops__checked_8c_source.html#l00006">REQUIRE</a>, <a class="el" href="checked__mtp__decode_8c_source.html#l00004">run()</a>, <a class="el" href="rank__bpe_8c_source.html#l00013">s</a>, <a class="el" href="checked__mtp__cli_8c_source.html#l00072">step()</a>, and <a class="el" href="tensor__ops__checked_8c_source.html#l00011">VALID</a>.</p>
 
 </div>
 </div>

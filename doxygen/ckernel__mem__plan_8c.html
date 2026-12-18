@@ -135,7 +135,7 @@ $(function(){initNavTree('ckernel__mem__plan_8c.html','',''); });
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
-<tr class="memitem:a19108c1ddea653d46840daefcf542bb5" id="r_a19108c1ddea653d46840daefcf542bb5"><td class="memItemLeft" align="right" valign="top">static size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a19108c1ddea653d46840daefcf542bb5">align_up_bytes</a> (size_t n, size_t align)</td></tr>
+<tr class="memitem:a19108c1ddea653d46840daefcf542bb5" id="r_a19108c1ddea653d46840daefcf542bb5"><td class="memItemLeft" align="right" valign="top">static size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a19108c1ddea653d46840daefcf542bb5">align_up_bytes</a> (size_t <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, size_t align)</td></tr>
 <tr class="memitem:a1a43f9f3bcd4506c4f8c237af70f0a04" id="r_a1a43f9f3bcd4506c4f8c237af70f0a04"><td class="memItemLeft" align="right" valign="top">static size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a1a43f9f3bcd4506c4f8c237af70f0a04">align_up_elems</a> (size_t elems, size_t elem_bytes, size_t align_bytes)</td></tr>
 <tr class="memitem:a648ff92cf8d5c0cc9cd28c3b4567a6a6" id="r_a648ff92cf8d5c0cc9cd28c3b4567a6a6"><td class="memItemLeft" align="right" valign="top">static <a class="el" href="ckernel__mem__plan_8h.html#a7593aeefed160055e5352bda2cb27873">CKMemArenaKind</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a648ff92cf8d5c0cc9cd28c3b4567a6a6">arena_for_role</a> (<a class="el" href="ckernel__kernel__specs_8h.html#a1c2c408a04c891ae526f5d909d0c8401">CKBufferRole</a> role)</td></tr>
 <tr class="memitem:abb79ec65608b1997ebc6ee5983c24504" id="r_abb79ec65608b1997ebc6ee5983c24504"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#abb79ec65608b1997ebc6ee5983c24504">buffer_enabled</a> (const <a class="el" href="structCKIRV2Graph.html">CKIRV2Graph</a> *graph, const <a class="el" href="structCKIRV2Buffer.html">CKIRV2Buffer</a> *buf, int training_enabled)</td></tr>
@@ -179,10 +179,13 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="ckernel__mem__plan_8c_source.html#l00015">15</a> of file <a class="el" href="ckernel__mem__plan_8c_source.html">ckernel_mem_plan.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">   16</span>{</div>
-<div class="line"><span class="lineno">   17</span>    <span class="keywordflow">if</span> (align == 0) <span class="keywordflow">return</span> n;</div>
-<div class="line"><span class="lineno">   18</span>    <span class="keywordflow">return</span> (n + align - 1) &amp; ~(align - 1);</div>
+<div class="line"><span class="lineno">   17</span>    <span class="keywordflow">if</span> (align == 0) <span class="keywordflow">return</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>;</div>
+<div class="line"><span class="lineno">   18</span>    <span class="keywordflow">return</span> (<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + align - 1) &amp; ~(align - 1);</div>
 <div class="line"><span class="lineno">   19</span>}</div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
 </div><!-- fragment -->
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
+
 <p class="reference">Referenced by <a class="el" href="ckernel__mem__plan_8c_source.html#l00021">align_up_elems()</a>, and <a class="el" href="ckernel__mem__plan_8c_source.html#l00146">build_plan()</a>.</p>
 
 </div>

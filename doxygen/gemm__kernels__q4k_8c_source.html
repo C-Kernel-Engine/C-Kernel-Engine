@@ -480,8 +480,8 @@ $(function(){initNavTree('gemm__kernels__q4k_8c_source.html','',''); });
 <div class="line"><a id="l00345" name="l00345"></a><span class="lineno">  345</span>{</div>
 <div class="line"><a id="l00346" name="l00346"></a><span class="lineno">  346</span>    <span class="comment">/* For each column in batch, use the dispatching gemv_q4_k</span></div>
 <div class="line"><a id="l00347" name="l00347"></a><span class="lineno">  347</span><span class="comment">     * which automatically selects AVX/AVX-512/scalar based on CPU */</span></div>
-<div class="line"><a id="l00348" name="l00348"></a><span class="lineno">  348</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> n = 0; n &lt; N; n++) {</div>
-<div class="line"><a id="l00349" name="l00349"></a><span class="lineno">  349</span>        <a class="code hl_function" href="gemm__kernels__q4k_8c.html#a9beb124343d26ac4870d92b2f047d643">gemv_q4_k</a>(&amp;Y[n * M], W, &amp;X[n * K], M, K);</div>
+<div class="line"><a id="l00348" name="l00348"></a><span class="lineno">  348</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = 0; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt; N; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>++) {</div>
+<div class="line"><a id="l00349" name="l00349"></a><span class="lineno">  349</span>        <a class="code hl_function" href="gemm__kernels__q4k_8c.html#a9beb124343d26ac4870d92b2f047d643">gemv_q4_k</a>(&amp;Y[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * M], W, &amp;X[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * K], M, K);</div>
 <div class="line"><a id="l00350" name="l00350"></a><span class="lineno">  350</span>    }</div>
 <div class="line"><a id="l00351" name="l00351"></a><span class="lineno">  351</span>}</div>
 </div>
@@ -505,7 +505,7 @@ $(function(){initNavTree('gemm__kernels__q4k_8c_source.html','',''); });
 <div class="line"><a id="l00369" name="l00369"></a><span class="lineno">  369</span> </div>
 <div class="line"><a id="l00370" name="l00370"></a><span class="lineno">  370</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; M; row++) {</div>
 <div class="line"><a id="l00371" name="l00371"></a><span class="lineno">  371</span>        <span class="comment">/* Batch of 4 */</span></div>
-<div class="line"><a id="l00372" name="l00372"></a><span class="lineno">  372</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> n = 0; n &lt; N4; n += 4) {</div>
+<div class="line"><a id="l00372" name="l00372"></a><span class="lineno">  372</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = 0; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt; N4; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> += 4) {</div>
 <div class="line"><a id="l00373" name="l00373"></a><span class="lineno">  373</span>            __m512 acc0 = _mm512_setzero_ps();</div>
 <div class="line"><a id="l00374" name="l00374"></a><span class="lineno">  374</span>            __m512 acc1 = _mm512_setzero_ps();</div>
 <div class="line"><a id="l00375" name="l00375"></a><span class="lineno">  375</span>            __m512 acc2 = _mm512_setzero_ps();</div>
@@ -543,7 +543,7 @@ $(function(){initNavTree('gemm__kernels__q4k_8c_source.html','',''); });
 <div class="line"><a id="l00407" name="l00407"></a><span class="lineno">  407</span>                    <span class="comment">/* Load inputs for 4 batch elements and accumulate */</span></div>
 <div class="line"><a id="l00408" name="l00408"></a><span class="lineno">  408</span>                    <span class="comment">/* (simplified - full impl would handle interleaving) */</span></div>
 <div class="line"><a id="l00409" name="l00409"></a><span class="lineno">  409</span>                    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> bn = 0; bn &lt; 4; bn++) {</div>
-<div class="line"><a id="l00410" name="l00410"></a><span class="lineno">  410</span>                        <span class="keyword">const</span> <span class="keywordtype">float</span> *xp = &amp;X[(n + bn) * K + x_offset];</div>
+<div class="line"><a id="l00410" name="l00410"></a><span class="lineno">  410</span>                        <span class="keyword">const</span> <span class="keywordtype">float</span> *xp = &amp;X[(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + bn) * K + x_offset];</div>
 <div class="line"><a id="l00411" name="l00411"></a><span class="lineno">  411</span> </div>
 <div class="line"><a id="l00412" name="l00412"></a><span class="lineno">  412</span>                        __m512 x_even = _mm512_set_ps(</div>
 <div class="line"><a id="l00413" name="l00413"></a><span class="lineno">  413</span>                            xp[30], xp[28], xp[26], xp[24], xp[22], xp[20], xp[18], xp[16],</div>
@@ -560,14 +560,14 @@ $(function(){initNavTree('gemm__kernels__q4k_8c_source.html','',''); });
 <div class="line"><a id="l00424" name="l00424"></a><span class="lineno">  424</span>                }</div>
 <div class="line"><a id="l00425" name="l00425"></a><span class="lineno">  425</span>            }</div>
 <div class="line"><a id="l00426" name="l00426"></a><span class="lineno">  426</span> </div>
-<div class="line"><a id="l00427" name="l00427"></a><span class="lineno">  427</span>            Y[(n + 0) * M + row] = _mm512_reduce_add_ps(acc0);</div>
-<div class="line"><a id="l00428" name="l00428"></a><span class="lineno">  428</span>            Y[(n + 1) * M + row] = _mm512_reduce_add_ps(acc1);</div>
-<div class="line"><a id="l00429" name="l00429"></a><span class="lineno">  429</span>            Y[(n + 2) * M + row] = _mm512_reduce_add_ps(acc2);</div>
-<div class="line"><a id="l00430" name="l00430"></a><span class="lineno">  430</span>            Y[(n + 3) * M + row] = _mm512_reduce_add_ps(acc3);</div>
+<div class="line"><a id="l00427" name="l00427"></a><span class="lineno">  427</span>            Y[(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + 0) * M + row] = _mm512_reduce_add_ps(acc0);</div>
+<div class="line"><a id="l00428" name="l00428"></a><span class="lineno">  428</span>            Y[(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + 1) * M + row] = _mm512_reduce_add_ps(acc1);</div>
+<div class="line"><a id="l00429" name="l00429"></a><span class="lineno">  429</span>            Y[(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + 2) * M + row] = _mm512_reduce_add_ps(acc2);</div>
+<div class="line"><a id="l00430" name="l00430"></a><span class="lineno">  430</span>            Y[(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + 3) * M + row] = _mm512_reduce_add_ps(acc3);</div>
 <div class="line"><a id="l00431" name="l00431"></a><span class="lineno">  431</span>        }</div>
 <div class="line"><a id="l00432" name="l00432"></a><span class="lineno">  432</span> </div>
 <div class="line"><a id="l00433" name="l00433"></a><span class="lineno">  433</span>        <span class="comment">/* Remainder */</span></div>
-<div class="line"><a id="l00434" name="l00434"></a><span class="lineno">  434</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> n = N4; n &lt; N; n++) {</div>
+<div class="line"><a id="l00434" name="l00434"></a><span class="lineno">  434</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = N4; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt; N; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>++) {</div>
 <div class="line"><a id="l00435" name="l00435"></a><span class="lineno">  435</span>            __m512 acc = _mm512_setzero_ps();</div>
 <div class="line"><a id="l00436" name="l00436"></a><span class="lineno">  436</span> </div>
 <div class="line"><a id="l00437" name="l00437"></a><span class="lineno">  437</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> b = 0; b &lt; blocks_per_row; b++) {</div>
@@ -587,7 +587,7 @@ $(function(){initNavTree('gemm__kernels__q4k_8c_source.html','',''); });
 <div class="line"><a id="l00451" name="l00451"></a><span class="lineno">  451</span>                    <span class="keyword">const</span> __m512i mask_lo = _mm512_set1_epi32(0x0F);</div>
 <div class="line"><a id="l00452" name="l00452"></a><span class="lineno">  452</span> </div>
 <div class="line"><a id="l00453" name="l00453"></a><span class="lineno">  453</span>                    <span class="keyword">const</span> uint8_t *qs = &amp;block-&gt;<a class="code hl_variable" href="structblock__q4__K.html#a74d5a6318849909fb1c19248961d7ac9">qs</a>[sub * 16];</div>
-<div class="line"><a id="l00454" name="l00454"></a><span class="lineno">  454</span>                    <span class="keyword">const</span> <span class="keywordtype">float</span> *xp = &amp;X[n * K + b * <a class="code hl_define" href="ckernel__quant_8h.html#afd2f43dcca46f268b2008cb200198e50">QK_K</a> + sub * 32];</div>
+<div class="line"><a id="l00454" name="l00454"></a><span class="lineno">  454</span>                    <span class="keyword">const</span> <span class="keywordtype">float</span> *xp = &amp;X[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * K + b * <a class="code hl_define" href="ckernel__quant_8h.html#afd2f43dcca46f268b2008cb200198e50">QK_K</a> + sub * 32];</div>
 <div class="line"><a id="l00455" name="l00455"></a><span class="lineno">  455</span> </div>
 <div class="line"><a id="l00456" name="l00456"></a><span class="lineno">  456</span>                    __m128i packed = _mm_loadu_si128((<span class="keyword">const</span> __m128i *)qs);</div>
 <div class="line"><a id="l00457" name="l00457"></a><span class="lineno">  457</span>                    __m512i bytes = _mm512_cvtepu8_epi32(packed);</div>
@@ -610,7 +610,7 @@ $(function(){initNavTree('gemm__kernels__q4k_8c_source.html','',''); });
 <div class="line"><a id="l00474" name="l00474"></a><span class="lineno">  474</span>                }</div>
 <div class="line"><a id="l00475" name="l00475"></a><span class="lineno">  475</span>            }</div>
 <div class="line"><a id="l00476" name="l00476"></a><span class="lineno">  476</span> </div>
-<div class="line"><a id="l00477" name="l00477"></a><span class="lineno">  477</span>            Y[n * M + row] = _mm512_reduce_add_ps(acc);</div>
+<div class="line"><a id="l00477" name="l00477"></a><span class="lineno">  477</span>            Y[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * M + row] = _mm512_reduce_add_ps(acc);</div>
 <div class="line"><a id="l00478" name="l00478"></a><span class="lineno">  478</span>        }</div>
 <div class="line"><a id="l00479" name="l00479"></a><span class="lineno">  479</span>    }</div>
 <div class="line"><a id="l00480" name="l00480"></a><span class="lineno">  480</span>}</div>
@@ -828,8 +828,8 @@ $(function(){initNavTree('gemm__kernels__q4k_8c_source.html','',''); });
 <div class="line"><a id="l00683" name="l00683"></a><span class="lineno">  683</span>                        <span class="keyword">const</span> <span class="keywordtype">float</span> *dY,</div>
 <div class="line"><a id="l00684" name="l00684"></a><span class="lineno">  684</span>                        <span class="keywordtype">int</span> M, <span class="keywordtype">int</span> N, <span class="keywordtype">int</span> K)</div>
 <div class="line"><a id="l00685" name="l00685"></a><span class="lineno">  685</span>{</div>
-<div class="line"><a id="l00686" name="l00686"></a><span class="lineno">  686</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> n = 0; n &lt; N; n++) {</div>
-<div class="line"><a id="l00687" name="l00687"></a><span class="lineno">  687</span>        <a class="code hl_function" href="gemm__kernels__q4k_8c.html#a46e8ba6be5972385ee543a75f00ef7a0">gemv_q4_k_backward</a>(&amp;dX[n * K], W, &amp;dY[n * M], M, K);</div>
+<div class="line"><a id="l00686" name="l00686"></a><span class="lineno">  686</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = 0; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt; N; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>++) {</div>
+<div class="line"><a id="l00687" name="l00687"></a><span class="lineno">  687</span>        <a class="code hl_function" href="gemm__kernels__q4k_8c.html#a46e8ba6be5972385ee543a75f00ef7a0">gemv_q4_k_backward</a>(&amp;dX[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * K], W, &amp;dY[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * M], M, K);</div>
 <div class="line"><a id="l00688" name="l00688"></a><span class="lineno">  688</span>    }</div>
 <div class="line"><a id="l00689" name="l00689"></a><span class="lineno">  689</span>}</div>
 </div>
@@ -900,6 +900,7 @@ $(function(){initNavTree('gemm__kernels__q4k_8c_source.html','',''); });
 <div class="ttc" id="agemm__kernels__q4k_8c_html_abd2ce09c06d448b502b30fac01bc1d30"><div class="ttname"><a href="gemm__kernels__q4k_8c.html#abd2ce09c06d448b502b30fac01bc1d30">gemv_q4_k_q8_k</a></div><div class="ttdeci">void gemv_q4_k_q8_k(float *y, const void *W, const void *x_q8, int M, int K)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q4k__q8k_8c_source.html#l00514">gemm_kernels_q4k_q8k.c:514</a></div></div>
 <div class="ttc" id="agemm__kernels__q4k_8c_html_ac277a5257dc44a48af4ebaa8691806cf"><div class="ttname"><a href="gemm__kernels__q4k_8c.html#ac277a5257dc44a48af4ebaa8691806cf">gemm_q4_k</a></div><div class="ttdeci">void gemm_q4_k(float *Y, const void *W, const float *X, int M, int N, int K)</div><div class="ttdoc">Auto-dispatch GEMM based on available SIMD.</div><div class="ttdef"><b>Definition</b> <a href="#l00486">gemm_kernels_q4k.c:486</a></div></div>
 <div class="ttc" id="agemm__kernels__q4k_8c_html_ae58d283a48844d06148ea54d020e9b84"><div class="ttname"><a href="gemm__kernels__q4k_8c.html#ae58d283a48844d06148ea54d020e9b84">ck_q4k_debug_q8_contract</a></div><div class="ttdeci">static int ck_q4k_debug_q8_contract(void)</div><div class="ttdef"><b>Definition</b> <a href="#l00043">gemm_kernels_q4k.c:43</a></div></div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
 <div class="ttc" id="ashow__config_8c_html_a3d5cffd490a70d568b820514b5a0f937"><div class="ttname"><a href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a></div><div class="ttdeci">#define C(color)</div><div class="ttdef"><b>Definition</b> <a href="show__config_8c_source.html#l00039">show_config.c:39</a></div></div>
 <div class="ttc" id="astructblock__q4__K_html"><div class="ttname"><a href="structblock__q4__K.html">block_q4_K</a></div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00191">ckernel_quant.h:191</a></div></div>
 <div class="ttc" id="astructblock__q4__K_html_a37fe013be58ed82df03c3362450590d3"><div class="ttname"><a href="structblock__q4__K.html#a37fe013be58ed82df03c3362450590d3">block_q4_K::d</a></div><div class="ttdeci">ck_half d</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00192">ckernel_quant.h:192</a></div></div>

@@ -213,10 +213,10 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  132</span>            __m512 b = bf16_loadu_cvt_fp32(&amp;row[D + d]);     <span class="comment">// value</span></div>
 <div class="line"><span class="lineno">  133</span>            __m512 dy = bf16_loadu_cvt_fp32(&amp;dy_row[d]);</div>
 <div class="line"><span class="lineno">  134</span> </div>
-<div class="line"><span class="lineno">  135</span>            __m512 s = sigmoid512_fast_bf16(a);             <span class="comment">// sigmoid(a)</span></div>
-<div class="line"><span class="lineno">  136</span>            __m512 <a class="code hl_function" href="v6_85__simple_8c.html#a49cac1d218fc2817ed1f679a37f25f41">silu</a> = _mm512_mul_ps(a, s);              <span class="comment">// silu(a) = a * s</span></div>
-<div class="line"><span class="lineno">  137</span>            __m512 s_prime = _mm512_mul_ps(s, _mm512_sub_ps(one, s)); <span class="comment">// s * (1 - s)</span></div>
-<div class="line"><span class="lineno">  138</span>            __m512 silu_prime = _mm512_fmadd_ps(a, s_prime, s);       <span class="comment">// s + a * s_prime</span></div>
+<div class="line"><span class="lineno">  135</span>            __m512 <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a> = sigmoid512_fast_bf16(a);             <span class="comment">// sigmoid(a)</span></div>
+<div class="line"><span class="lineno">  136</span>            __m512 <a class="code hl_function" href="v6_85__simple_8c.html#a49cac1d218fc2817ed1f679a37f25f41">silu</a> = _mm512_mul_ps(a, <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>);              <span class="comment">// silu(a) = a * s</span></div>
+<div class="line"><span class="lineno">  137</span>            __m512 s_prime = _mm512_mul_ps(<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>, _mm512_sub_ps(one, <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>)); <span class="comment">// s * (1 - s)</span></div>
+<div class="line"><span class="lineno">  138</span>            __m512 silu_prime = _mm512_fmadd_ps(a, s_prime, <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>);       <span class="comment">// s + a * s_prime</span></div>
 <div class="line"><span class="lineno">  139</span> </div>
 <div class="line"><span class="lineno">  140</span>            <span class="comment">// dA = dy * b * silu_prime</span></div>
 <div class="line"><span class="lineno">  141</span>            __m512 dA = _mm512_mul_ps(dy, _mm512_mul_ps(b, silu_prime));</div>
@@ -234,10 +234,10 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  153</span>            <span class="keywordtype">float</span> b = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(row[D + d]);</div>
 <div class="line"><span class="lineno">  154</span>            <span class="keywordtype">float</span> dy = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(dy_row[d]);</div>
 <div class="line"><span class="lineno">  155</span> </div>
-<div class="line"><span class="lineno">  156</span>            <span class="keywordtype">float</span> s = <a class="code hl_function" href="ckernel__engine_8h.html#aaa76ef661048368434b452a237bc3669">sigmoid_scalar</a>(a);</div>
-<div class="line"><span class="lineno">  157</span>            <span class="keywordtype">float</span> <a class="code hl_function" href="v6_85__simple_8c.html#a49cac1d218fc2817ed1f679a37f25f41">silu</a> = a * s;</div>
-<div class="line"><span class="lineno">  158</span>            <span class="keywordtype">float</span> s_prime = s * (1.0f - s);</div>
-<div class="line"><span class="lineno">  159</span>            <span class="keywordtype">float</span> silu_prime = s + a * s_prime;</div>
+<div class="line"><span class="lineno">  156</span>            <span class="keywordtype">float</span> <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a> = <a class="code hl_function" href="ckernel__engine_8h.html#aaa76ef661048368434b452a237bc3669">sigmoid_scalar</a>(a);</div>
+<div class="line"><span class="lineno">  157</span>            <span class="keywordtype">float</span> <a class="code hl_function" href="v6_85__simple_8c.html#a49cac1d218fc2817ed1f679a37f25f41">silu</a> = a * <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>;</div>
+<div class="line"><span class="lineno">  158</span>            <span class="keywordtype">float</span> s_prime = <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a> * (1.0f - <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>);</div>
+<div class="line"><span class="lineno">  159</span>            <span class="keywordtype">float</span> silu_prime = <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a> + a * s_prime;</div>
 <div class="line"><span class="lineno">  160</span> </div>
 <div class="line"><span class="lineno">  161</span>            <span class="keywordtype">float</span> dA = dy * b * silu_prime;</div>
 <div class="line"><span class="lineno">  162</span>            <span class="keywordtype">float</span> dB = dy * <a class="code hl_function" href="v6_85__simple_8c.html#a49cac1d218fc2817ed1f679a37f25f41">silu</a>;</div>
@@ -250,9 +250,10 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="ttc" id="abf16__utils_8h_html_a174b16a92b3a5972230d7519fc0c5aa3"><div class="ttname"><a href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a></div><div class="ttdeci">static uint16_t float_to_bf16(float f)</div><div class="ttdef"><b>Definition</b> <a href="bf16__utils_8h_source.html#l00090">bf16_utils.h:90</a></div></div>
 <div class="ttc" id="abf16__utils_8h_html_a314c3970fd5e2770d19b1bb49aefcf94"><div class="ttname"><a href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a></div><div class="ttdeci">static float bf16_to_float(uint16_t v)</div><div class="ttdef"><b>Definition</b> <a href="bf16__utils_8h_source.html#l00038">bf16_utils.h:38</a></div></div>
 <div class="ttc" id="ackernel__engine_8h_html_aaa76ef661048368434b452a237bc3669"><div class="ttname"><a href="ckernel__engine_8h.html#aaa76ef661048368434b452a237bc3669">sigmoid_scalar</a></div><div class="ttdeci">float sigmoid_scalar(float x)</div><div class="ttdef"><b>Definition</b> <a href="sigmoid__kernels_8c_source.html#l00026">sigmoid_kernels.c:26</a></div></div>
+<div class="ttc" id="arank__bpe_8c_html_ab51cd24d34f6509eafb5e059f4c7d10e"><div class="ttname"><a href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a></div><div class="ttdeci">char * s</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00013">rank_bpe.c:13</a></div></div>
 <div class="ttc" id="av6_85__simple_8c_html_a49cac1d218fc2817ed1f679a37f25f41"><div class="ttname"><a href="v6_85__simple_8c.html#a49cac1d218fc2817ed1f679a37f25f41">silu</a></div><div class="ttdeci">static void silu(float *x, int n)</div><div class="ttdef"><b>Definition</b> <a href="v6_85__simple_8c_source.html#l00159">v6.5_simple.c:159</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>, <a class="el" href="sigmoid__kernels_8c_source.html#l00026">sigmoid_scalar()</a>, and <a class="el" href="v6_85__simple_8c_source.html#l00159">silu()</a>.</p>
+<p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>, <a class="el" href="rank__bpe_8c_source.html#l00013">s</a>, <a class="el" href="sigmoid__kernels_8c_source.html#l00026">sigmoid_scalar()</a>, and <a class="el" href="v6_85__simple_8c_source.html#l00159">silu()</a>.</p>
 
 </div>
 </div>
@@ -305,8 +306,8 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">   86</span>            __m512 a = bf16_loadu_cvt_fp32(&amp;row[d]);         <span class="comment">// gate</span></div>
 <div class="line"><span class="lineno">   87</span>            __m512 b = bf16_loadu_cvt_fp32(&amp;row[D + d]);     <span class="comment">// value</span></div>
 <div class="line"><span class="lineno">   88</span> </div>
-<div class="line"><span class="lineno">   89</span>            __m512 s = sigmoid512_fast_bf16(a);             <span class="comment">// sigmoid(a)</span></div>
-<div class="line"><span class="lineno">   90</span>            __m512 <a class="code hl_function" href="v6_85__simple_8c.html#a49cac1d218fc2817ed1f679a37f25f41">silu</a> = _mm512_mul_ps(a, s);              <span class="comment">// silu(a) = a * sigmoid(a)</span></div>
+<div class="line"><span class="lineno">   89</span>            __m512 <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a> = sigmoid512_fast_bf16(a);             <span class="comment">// sigmoid(a)</span></div>
+<div class="line"><span class="lineno">   90</span>            __m512 <a class="code hl_function" href="v6_85__simple_8c.html#a49cac1d218fc2817ed1f679a37f25f41">silu</a> = _mm512_mul_ps(a, <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>);              <span class="comment">// silu(a) = a * sigmoid(a)</span></div>
 <div class="line"><span class="lineno">   91</span>            __m512 y = _mm512_mul_ps(<a class="code hl_function" href="v6_85__simple_8c.html#a49cac1d218fc2817ed1f679a37f25f41">silu</a>, b);              <span class="comment">// y = silu(a) * b</span></div>
 <div class="line"><span class="lineno">   92</span> </div>
 <div class="line"><span class="lineno">   93</span>            fp32_cvt_storeu_bf16(&amp;out_row[d], y);</div>
@@ -317,14 +318,14 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">   98</span>        <span class="keywordflow">for</span> (; d &lt; D; ++d) {</div>
 <div class="line"><span class="lineno">   99</span>            <span class="keywordtype">float</span> a = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(row[d]);</div>
 <div class="line"><span class="lineno">  100</span>            <span class="keywordtype">float</span> b = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(row[D + d]);</div>
-<div class="line"><span class="lineno">  101</span>            <span class="keywordtype">float</span> s = <a class="code hl_function" href="ckernel__engine_8h.html#aaa76ef661048368434b452a237bc3669">sigmoid_scalar</a>(a);</div>
-<div class="line"><span class="lineno">  102</span>            <span class="keywordtype">float</span> <a class="code hl_function" href="v6_85__simple_8c.html#a49cac1d218fc2817ed1f679a37f25f41">silu</a> = a * s;</div>
+<div class="line"><span class="lineno">  101</span>            <span class="keywordtype">float</span> <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a> = <a class="code hl_function" href="ckernel__engine_8h.html#aaa76ef661048368434b452a237bc3669">sigmoid_scalar</a>(a);</div>
+<div class="line"><span class="lineno">  102</span>            <span class="keywordtype">float</span> <a class="code hl_function" href="v6_85__simple_8c.html#a49cac1d218fc2817ed1f679a37f25f41">silu</a> = a * <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>;</div>
 <div class="line"><span class="lineno">  103</span>            out_row[d] = <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(<a class="code hl_function" href="v6_85__simple_8c.html#a49cac1d218fc2817ed1f679a37f25f41">silu</a> * b);</div>
 <div class="line"><span class="lineno">  104</span>        }</div>
 <div class="line"><span class="lineno">  105</span>    }</div>
 <div class="line"><span class="lineno">  106</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>, <a class="el" href="sigmoid__kernels_8c_source.html#l00026">sigmoid_scalar()</a>, and <a class="el" href="v6_85__simple_8c_source.html#l00159">silu()</a>.</p>
+<p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>, <a class="el" href="rank__bpe_8c_source.html#l00013">s</a>, <a class="el" href="sigmoid__kernels_8c_source.html#l00026">sigmoid_scalar()</a>, and <a class="el" href="v6_85__simple_8c_source.html#l00159">silu()</a>.</p>
 
 </div>
 </div>

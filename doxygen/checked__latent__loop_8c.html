@@ -135,9 +135,9 @@ $(function(){initNavTree('checked__latent__loop_8c.html','',''); });
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
 <tr class="memitem:a145307f540e473967f61ce408b912929" id="r_a145307f540e473967f61ce408b912929"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a145307f540e473967f61ce408b912929">ck_run_checked_latent_loop</a> (const <a class="el" href="structck__checked__latent__loop.html">ck_checked_latent_loop</a> *r)</td></tr>
-<tr class="memitem:ac5f70d2d3518286ac13b02e32fe43718" id="r_ac5f70d2d3518286ac13b02e32fe43718"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac5f70d2d3518286ac13b02e32fe43718">finite_values</a> (const float *p, size_t n)</td></tr>
+<tr class="memitem:ac5f70d2d3518286ac13b02e32fe43718" id="r_ac5f70d2d3518286ac13b02e32fe43718"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac5f70d2d3518286ac13b02e32fe43718">finite_values</a> (const float *p, size_t <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>)</td></tr>
 <tr class="memitem:ad0ca7af6378bfbcaebb5c33dc2b4f0ab" id="r_ad0ca7af6378bfbcaebb5c33dc2b4f0ab"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad0ca7af6378bfbcaebb5c33dc2b4f0ab">overlap</a> (const void *a, size_t na, const void *b, size_t nb)</td></tr>
-<tr class="memitem:aa84ee96a688360db8ff90147bab32031" id="r_aa84ee96a688360db8ff90147bab32031"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa84ee96a688360db8ff90147bab32031">region</a> (const void *p, size_t n, size_t align)</td></tr>
+<tr class="memitem:aa84ee96a688360db8ff90147bab32031" id="r_aa84ee96a688360db8ff90147bab32031"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa84ee96a688360db8ff90147bab32031">region</a> (const void *p, size_t <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, size_t align)</td></tr>
 <tr class="memitem:a006ce900287bec0faa69135e2d2e94ae" id="r_a006ce900287bec0faa69135e2d2e94ae"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a006ce900287bec0faa69135e2d2e94ae">slices</a> (size_t bytes, const size_t *off, const size_t *len, size_t <a class="el" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>)</td></tr>
 </table>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
@@ -329,10 +329,13 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="checked__latent__loop_8c_source.html#l00017">17</a> of file <a class="el" href="checked__latent__loop_8c_source.html">checked_latent_loop.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">   17</span>                                                  {</div>
-<div class="line"><span class="lineno">   18</span>    <span class="keywordflow">for</span>(<span class="keywordtype">size_t</span> i=0;i&lt;n;++i) <span class="keywordflow">if</span>(!isfinite(p[i])) <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">   18</span>    <span class="keywordflow">for</span>(<span class="keywordtype">size_t</span> i=0;i&lt;<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>;++i) <span class="keywordflow">if</span>(!isfinite(p[i])) <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno">   19</span>    <span class="keywordflow">return</span> 1;</div>
 <div class="line"><span class="lineno">   20</span>}</div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
 </div><!-- fragment -->
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
+
 <p class="reference">Referenced by <a class="el" href="checked__latent__loop_8c_source.html#l00021">ck_run_checked_latent_loop()</a>.</p>
 
 </div>
@@ -417,9 +420,11 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="checked__latent__loop_8c_source.html#l00004">4</a> of file <a class="el" href="checked__latent__loop_8c_source.html">checked_latent_loop.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">    4</span>                                                       {</div>
-<div class="line"><span class="lineno">    5</span>    <span class="keywordflow">return</span> p &amp;&amp; n &amp;&amp; (uintptr_t)p%align==0 &amp;&amp; (uintptr_t)p&lt;=UINTPTR_MAX-n;</div>
+<div class="line"><span class="lineno">    5</span>    <span class="keywordflow">return</span> p &amp;&amp; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &amp;&amp; (uintptr_t)p%align==0 &amp;&amp; (uintptr_t)p&lt;=UINTPTR_MAX-<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>;</div>
 <div class="line"><span class="lineno">    6</span>}</div>
 </div><!-- fragment -->
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
+
 <p class="reference">Referenced by <a class="el" href="checked__latent__loop_8c_source.html#l00021">ck_run_checked_latent_loop()</a>.</p>
 
 </div>

@@ -143,13 +143,13 @@ Functions</h2></td></tr>
 <tr class="memitem:aeeb8f434948326e377de2dd44a475d17" id="r_aeeb8f434948326e377de2dd44a475d17"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aeeb8f434948326e377de2dd44a475d17">attention_mlp_fused_fp32</a> (const float *q, const float *k_cache, const float *v_cache, int seq_len, int num_heads, int num_kv_heads, int head_dim, float attn_scale, const float *wo, const float *residual_1, const float *rms_weight, float eps, const float *w_gate, const float *w_up, const float *w_down, int embed_dim, int intermediate_dim, float *hidden_out)</td></tr>
 <tr class="memitem:a684e0eedb579b346dd86dee6d6daf296" id="r_a684e0eedb579b346dd86dee6d6daf296"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a684e0eedb579b346dd86dee6d6daf296">attention_mlp_fused_q4k</a> (const float *q, const float *k_cache, const float *v_cache, int seq_len, int num_heads, int num_kv_heads, int head_dim, float attn_scale, const void *wo, const float *residual_1, const float *rms_weight, float eps, const void *w_gate, const void *w_up, const void *w_down, int embed_dim, int intermediate_dim, float *hidden_out)</td></tr>
 <tr class="memitem:ad57a2d71c577a30039c4faa735b89c03" id="r_ad57a2d71c577a30039c4faa735b89c03"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad57a2d71c577a30039c4faa735b89c03">attention_mlp_separate_fp32</a> (const float *q, const float *k_cache, const float *v_cache, int seq_len, int num_heads, int num_kv_heads, int head_dim, float attn_scale, const float *wo, const float *residual_1, const float *rms_weight, float eps, const float *w_gate, const float *w_up, const float *w_down, int embed_dim, int intermediate_dim, float *attn_out_buf, float *hidden_after_attn_buf, float *normed_buf, float *gate_buf, float *up_buf, float *mlp_out_buf, float *hidden_out)</td></tr>
-<tr class="memitem:aac3e5e26bcc266ae17babf0a4cb5872c" id="r_aac3e5e26bcc266ae17babf0a4cb5872c"><td class="memItemLeft" align="right" valign="top">static float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aac3e5e26bcc266ae17babf0a4cb5872c">compute_rms_scale_internal</a> (const float *x, int n, float eps)</td></tr>
+<tr class="memitem:aac3e5e26bcc266ae17babf0a4cb5872c" id="r_aac3e5e26bcc266ae17babf0a4cb5872c"><td class="memItemLeft" align="right" valign="top">static float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aac3e5e26bcc266ae17babf0a4cb5872c">compute_rms_scale_internal</a> (const float *x, int <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, float eps)</td></tr>
 <tr class="memitem:ac555d261967abbda155996bf0e4273d2" id="r_ac555d261967abbda155996bf0e4273d2"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac555d261967abbda155996bf0e4273d2">layer_fused_attn_mlp_qkv_q4k</a> (const float *q, const float *k_cache, const float *v_cache, int seq_len, float attn_scale, const void *wo, const float *rms_weight_mlp, const void *w_gate, const void *w_up, const void *w_down, const float *rms_weight_attn, const void *wq_next, const void *wk_next, const void *wv_next, const float *residual_in, int embed_dim, int intermediate_dim, int num_heads, int num_kv_heads, int head_dim, float eps, float *q_next, float *k_next, float *v_next, float *hidden_out)</td></tr>
 <tr class="memitem:a708f5a1cb6341f2eca6909575b523d8a" id="r_a708f5a1cb6341f2eca6909575b523d8a"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a708f5a1cb6341f2eca6909575b523d8a">mlp_fused_fp32_v2</a> (const float *hidden_in, const float *rms_weight, float eps, const float *w_gate, const float *w_up, const float *w_down, int embed_dim, int intermediate_dim, float *hidden_out)</td></tr>
 <tr class="memitem:ab56fd2086695bc129c88032d5f89d7c5" id="r_ab56fd2086695bc129c88032d5f89d7c5"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab56fd2086695bc129c88032d5f89d7c5">mlp_fused_fp32_v3</a> (const float *hidden_in, const float *rms_weight, float eps, const float *w_gate, const float *w_up, const float *w_down, int embed_dim, int intermediate_dim, float *hidden_out)</td></tr>
 <tr class="memitem:a8edb4101a541b49bbcd05c5856ae817e" id="r_a8edb4101a541b49bbcd05c5856ae817e"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8edb4101a541b49bbcd05c5856ae817e">mlp_separate_fp32</a> (const float *hidden_in, const float *rms_weight, float eps, const float *w_gate, const float *w_up, const float *w_down, float *normed_buf, float *gate_buf, float *up_buf, int embed_dim, int intermediate_dim, float *hidden_out)</td></tr>
 <tr class="memitem:a7e1099a11aedb31545ad636aeb9d97ed" id="r_a7e1099a11aedb31545ad636aeb9d97ed"><td class="memItemLeft" align="right" valign="top">static float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a7e1099a11aedb31545ad636aeb9d97ed">silu_scalar</a> (float x)</td></tr>
-<tr class="memitem:abed6b72ead18c700ac28270c3ff03c83" id="r_abed6b72ead18c700ac28270c3ff03c83"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#abed6b72ead18c700ac28270c3ff03c83">softmax_inplace</a> (float *x, int n)</td></tr>
+<tr class="memitem:abed6b72ead18c700ac28270c3ff03c83" id="r_abed6b72ead18c700ac28270c3ff03c83"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#abed6b72ead18c700ac28270c3ff03c83">softmax_inplace</a> (float *x, int <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>)</td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Mega-Fused Attention + MLP Block. </p>
@@ -938,7 +938,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">   79</span><span class="preprocessor">#ifdef __AVX2__</span></div>
 <div class="line"><span class="lineno">   80</span>    __m256 vsum = _mm256_setzero_ps();</div>
 <div class="line"><span class="lineno">   81</span>    <span class="keywordtype">int</span> i = 0;</div>
-<div class="line"><span class="lineno">   82</span>    <span class="keywordflow">for</span> (; i + 7 &lt; n; i += 8) {</div>
+<div class="line"><span class="lineno">   82</span>    <span class="keywordflow">for</span> (; i + 7 &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; i += 8) {</div>
 <div class="line"><span class="lineno">   83</span>        __m256 vx = _mm256_loadu_ps(x + i);</div>
 <div class="line"><span class="lineno">   84</span>        vsum = _mm256_fmadd_ps(vx, vx, vsum);</div>
 <div class="line"><span class="lineno">   85</span>    }</div>
@@ -948,19 +948,23 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">   89</span>    vlow = _mm_hadd_ps(vlow, vlow);</div>
 <div class="line"><span class="lineno">   90</span>    vlow = _mm_hadd_ps(vlow, vlow);</div>
 <div class="line"><span class="lineno">   91</span>    sum_sq = _mm_cvtss_f32(vlow);</div>
-<div class="line"><span class="lineno">   92</span>    <span class="keywordflow">for</span> (; i &lt; n; i++) {</div>
+<div class="line"><span class="lineno">   92</span>    <span class="keywordflow">for</span> (; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; i++) {</div>
 <div class="line"><span class="lineno">   93</span>        sum_sq += x[i] * x[i];</div>
 <div class="line"><span class="lineno">   94</span>    }</div>
 <div class="line"><span class="lineno">   95</span><span class="preprocessor">#else</span></div>
-<div class="line"><span class="lineno">   96</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; n; i++) {</div>
+<div class="line"><span class="lineno">   96</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; i++) {</div>
 <div class="line"><span class="lineno">   97</span>        sum_sq += x[i] * x[i];</div>
 <div class="line"><span class="lineno">   98</span>    }</div>
 <div class="line"><span class="lineno">   99</span><span class="preprocessor">#endif</span></div>
 <div class="line"><span class="lineno">  100</span> </div>
-<div class="line"><span class="lineno">  101</span>    <span class="keywordtype">float</span> rms = sqrtf(sum_sq / (<span class="keywordtype">float</span>)n + eps);</div>
-<div class="line"><span class="lineno">  102</span>    <span class="keywordflow">return</span> 1.0f / rms;</div>
+<div class="line"><span class="lineno">  101</span>    <span class="keywordtype">float</span> <a class="code hl_function" href="wide__decoder__kernels_8c.html#a4cc5aa9e4af49beacd23d0311d154cdb">rms</a> = sqrtf(sum_sq / (<span class="keywordtype">float</span>)<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + eps);</div>
+<div class="line"><span class="lineno">  102</span>    <span class="keywordflow">return</span> 1.0f / <a class="code hl_function" href="wide__decoder__kernels_8c.html#a4cc5aa9e4af49beacd23d0311d154cdb">rms</a>;</div>
 <div class="line"><span class="lineno">  103</span>}</div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
+<div class="ttc" id="awide__decoder__kernels_8c_html_a4cc5aa9e4af49beacd23d0311d154cdb"><div class="ttname"><a href="wide__decoder__kernels_8c.html#a4cc5aa9e4af49beacd23d0311d154cdb">rms</a></div><div class="ttdeci">static void rms(const float *x, const uint16_t *g, float *y, size_t n)</div><div class="ttdef"><b>Definition</b> <a href="wide__decoder__kernels_8c_source.html#l00048">wide_decoder_kernels.c:48</a></div></div>
 </div><!-- fragment -->
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>, and <a class="el" href="wide__decoder__kernels_8c_source.html#l00048">rms()</a>.</p>
+
 <p class="reference">Referenced by <a class="el" href="attention__mlp__fused_8c_source.html#l00153">attention_mlp_fused_fp32()</a>, <a class="el" href="attention__mlp__fused_8c_source.html#l00720">attention_mlp_fused_q4k()</a>, <a class="el" href="attention__mlp__fused_8c_source.html#l01062">attention_mlp_separate_fp32()</a>, <a class="el" href="attention__mlp__fused_8c_source.html#l00385">mlp_fused_fp32_v2()</a>, <a class="el" href="attention__mlp__fused_8c_source.html#l00542">mlp_fused_fp32_v3()</a>, and <a class="el" href="attention__mlp__fused_8c_source.html#l00657">mlp_separate_fp32()</a>.</p>
 
 </div>
@@ -1764,22 +1768,24 @@ CK-ENGINE KERNEL RULES:</h1>
 <p class="definition">Definition at line <a class="el" href="attention__mlp__fused_8c_source.html#l00128">128</a> of file <a class="el" href="attention__mlp__fused_8c_source.html">attention_mlp_fused.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">  128</span>                                             {</div>
 <div class="line"><span class="lineno">  129</span>    <span class="keywordtype">float</span> max_val = x[0];</div>
-<div class="line"><span class="lineno">  130</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 1; i &lt; n; i++) {</div>
+<div class="line"><span class="lineno">  130</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 1; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; i++) {</div>
 <div class="line"><span class="lineno">  131</span>        <span class="keywordflow">if</span> (x[i] &gt; max_val) max_val = x[i];</div>
 <div class="line"><span class="lineno">  132</span>    }</div>
 <div class="line"><span class="lineno">  133</span> </div>
 <div class="line"><span class="lineno">  134</span>    <span class="keywordtype">float</span> sum = 0.0f;</div>
-<div class="line"><span class="lineno">  135</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; n; i++) {</div>
+<div class="line"><span class="lineno">  135</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; i++) {</div>
 <div class="line"><span class="lineno">  136</span>        x[i] = expf(x[i] - max_val);</div>
 <div class="line"><span class="lineno">  137</span>        sum += x[i];</div>
 <div class="line"><span class="lineno">  138</span>    }</div>
 <div class="line"><span class="lineno">  139</span> </div>
 <div class="line"><span class="lineno">  140</span>    <span class="keywordtype">float</span> inv_sum = 1.0f / sum;</div>
-<div class="line"><span class="lineno">  141</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; n; i++) {</div>
+<div class="line"><span class="lineno">  141</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; i++) {</div>
 <div class="line"><span class="lineno">  142</span>        x[i] *= inv_sum;</div>
 <div class="line"><span class="lineno">  143</span>    }</div>
 <div class="line"><span class="lineno">  144</span>}</div>
 </div><!-- fragment -->
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
+
 <p class="reference">Referenced by <a class="el" href="attention__mlp__fused_8c_source.html#l00153">attention_mlp_fused_fp32()</a>, <a class="el" href="attention__mlp__fused_8c_source.html#l00720">attention_mlp_fused_q4k()</a>, and <a class="el" href="attention__mlp__fused_8c_source.html#l01062">attention_mlp_separate_fp32()</a>.</p>
 
 </div>

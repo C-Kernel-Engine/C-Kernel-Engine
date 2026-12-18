@@ -135,7 +135,7 @@ $(function(){initNavTree('frame__token__grid__bf16__checked_8c.html','',''); });
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
 <tr class="memitem:a16233f8a7003884b7a573c0dfdcf02c7" id="r_a16233f8a7003884b7a573c0dfdcf02c7"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a16233f8a7003884b7a573c0dfdcf02c7">ck_frame_token_grid_bf16_checked</a> (const uint16_t *grid, const uint16_t *newline, const uint16_t *separator, uint16_t *out, size_t input_elements, size_t output_elements, size_t height, size_t width, size_t channels)</td></tr>
-<tr class="memitem:a2a3f50c8c825b9c4e86fd375a6b6cfaf" id="r_a2a3f50c8c825b9c4e86fd375a6b6cfaf"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a2a3f50c8c825b9c4e86fd375a6b6cfaf">overlaps</a> (const uint16_t *a, size_t n, const uint16_t *b, size_t m)</td></tr>
+<tr class="memitem:a2a3f50c8c825b9c4e86fd375a6b6cfaf" id="r_a2a3f50c8c825b9c4e86fd375a6b6cfaf"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a2a3f50c8c825b9c4e86fd375a6b6cfaf">overlaps</a> (const uint16_t *a, size_t <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, const uint16_t *b, size_t m)</td></tr>
 <tr class="memitem:ab5c868b9fefd382281122f16b33d0429" id="r_ab5c868b9fefd382281122f16b33d0429"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab5c868b9fefd382281122f16b33d0429">valid</a> (const uint16_t *p, size_t elements)</td></tr>
 </table>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
@@ -257,9 +257,12 @@ Functions</h2></td></tr>
 <p class="definition">Definition at line <a class="el" href="frame__token__grid__bf16__checked_8c_source.html#l00011">11</a> of file <a class="el" href="frame__token__grid__bf16__checked_8c_source.html">frame_token_grid_bf16_checked.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">   12</span>{</div>
 <div class="line"><span class="lineno">   13</span>    <span class="keywordflow">return</span> (uintptr_t)a &lt; (uintptr_t)b+m*<span class="keyword">sizeof</span>(*b) &amp;&amp;</div>
-<div class="line"><span class="lineno">   14</span>           (uintptr_t)b &lt; (uintptr_t)a+n*<span class="keyword">sizeof</span>(*a);</div>
+<div class="line"><span class="lineno">   14</span>           (uintptr_t)b &lt; (uintptr_t)a+<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>*<span class="keyword">sizeof</span>(*a);</div>
 <div class="line"><span class="lineno">   15</span>}</div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
 </div><!-- fragment -->
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
+
 <p class="reference">Referenced by <a class="el" href="frame__token__grid__bf16__checked_8c_source.html#l00017">ck_frame_token_grid_bf16_checked()</a>.</p>
 
 </div>

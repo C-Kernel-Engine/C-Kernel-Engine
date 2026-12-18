@@ -133,10 +133,10 @@ $(function(){initNavTree('relative__position__terms__bf16__checked_8c.html','','
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
 <tr class="memitem:ae9671a38878a47b68a0718d5643e0330" id="r_ae9671a38878a47b68a0718d5643e0330"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae9671a38878a47b68a0718d5643e0330">ck_relative_position_terms_bf16_checked</a> (const uint16_t *query, const uint16_t *height_table, const uint16_t *width_table, uint16_t *terms, size_t query_elements, size_t height_elements, size_t width_elements, size_t term_elements, size_t planes, size_t height, size_t width, size_t channels)</td></tr>
-<tr class="memitem:a5cea808466229652b3472bd520de7bae" id="r_a5cea808466229652b3472bd520de7bae"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a5cea808466229652b3472bd520de7bae">finite_bf16</a> (const uint16_t *p, size_t n)</td></tr>
+<tr class="memitem:a5cea808466229652b3472bd520de7bae" id="r_a5cea808466229652b3472bd520de7bae"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a5cea808466229652b3472bd520de7bae">finite_bf16</a> (const uint16_t *p, size_t <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>)</td></tr>
 <tr class="memitem:acc57e12ba85b9d0ef6f26f5d3a64d5da" id="r_acc57e12ba85b9d0ef6f26f5d3a64d5da"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#acc57e12ba85b9d0ef6f26f5d3a64d5da">overlaps</a> (const uint16_t *a, size_t na, const uint16_t *b, size_t nb)</td></tr>
-<tr class="memitem:ab66c9aa4b5585e3cb7db603cb9ec78f5" id="r_ab66c9aa4b5585e3cb7db603cb9ec78f5"><td class="memItemLeft" align="right" valign="top">static uint16_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab66c9aa4b5585e3cb7db603cb9ec78f5">relative_dot</a> (const uint16_t *q, const uint16_t *table, size_t channels)</td></tr>
-<tr class="memitem:a5040ad11a3388bd0365a45a75721617b" id="r_a5040ad11a3388bd0365a45a75721617b"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a5040ad11a3388bd0365a45a75721617b">valid</a> (const uint16_t *p, size_t n)</td></tr>
+<tr class="memitem:ab66c9aa4b5585e3cb7db603cb9ec78f5" id="r_ab66c9aa4b5585e3cb7db603cb9ec78f5"><td class="memItemLeft" align="right" valign="top">static uint16_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab66c9aa4b5585e3cb7db603cb9ec78f5">relative_dot</a> (const uint16_t *q, const uint16_t *<a class="el" href="rank__bpe_8c.html#a9958d3f946cb4d274f9996bfafff555c">table</a>, size_t channels)</td></tr>
+<tr class="memitem:a5040ad11a3388bd0365a45a75721617b" id="r_a5040ad11a3388bd0365a45a75721617b"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a5040ad11a3388bd0365a45a75721617b">valid</a> (const uint16_t *p, size_t <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>)</td></tr>
 </table>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
 <a id="ae9671a38878a47b68a0718d5643e0330" name="ae9671a38878a47b68a0718d5643e0330"></a>
@@ -278,12 +278,15 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="relative__position__terms__bf16__checked_8c_source.html#l00015">15</a> of file <a class="el" href="relative__position__terms__bf16__checked_8c_source.html">relative_position_terms_bf16_checked.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">   16</span>{</div>
-<div class="line"><span class="lineno">   17</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; n; ++i)</div>
+<div class="line"><span class="lineno">   17</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; ++i)</div>
 <div class="line"><span class="lineno">   18</span>        <span class="keywordflow">if</span> ((p[i] &amp; 0x7f80u) == 0x7f80u)</div>
 <div class="line"><span class="lineno">   19</span>            <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno">   20</span>    <span class="keywordflow">return</span> 1;</div>
 <div class="line"><span class="lineno">   21</span>}</div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
 </div><!-- fragment -->
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
+
 <p class="reference">Referenced by <a class="el" href="linear__rows__bias__bf16__avx2__panel__checked_8c_source.html#l00091">ck_linear_rows_bias_bf16_avx2_panel_checked()</a>, and <a class="el" href="relative__position__terms__bf16__checked_8c_source.html#l00031">ck_relative_position_terms_bf16_checked()</a>.</p>
 
 </div>
@@ -371,13 +374,14 @@ Functions</h2></td></tr>
 <div class="fragment"><div class="line"><span class="lineno">   24</span>{</div>
 <div class="line"><span class="lineno">   25</span>    <span class="keywordtype">double</span> sum = 0.0;</div>
 <div class="line"><span class="lineno">   26</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> c = 0; c &lt; channels; ++c)</div>
-<div class="line"><span class="lineno">   27</span>        sum += (<span class="keywordtype">double</span>)<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(q[c]) * (double)<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(table[c]);</div>
+<div class="line"><span class="lineno">   27</span>        sum += (<span class="keywordtype">double</span>)<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(q[c]) * (double)<a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_variable" href="rank__bpe_8c.html#a9958d3f946cb4d274f9996bfafff555c">table</a>[c]);</div>
 <div class="line"><span class="lineno">   28</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>((<span class="keywordtype">float</span>)sum);</div>
 <div class="line"><span class="lineno">   29</span>}</div>
 <div class="ttc" id="abf16__utils_8h_html_a174b16a92b3a5972230d7519fc0c5aa3"><div class="ttname"><a href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a></div><div class="ttdeci">static uint16_t float_to_bf16(float f)</div><div class="ttdef"><b>Definition</b> <a href="bf16__utils_8h_source.html#l00090">bf16_utils.h:90</a></div></div>
 <div class="ttc" id="abf16__utils_8h_html_a314c3970fd5e2770d19b1bb49aefcf94"><div class="ttname"><a href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a></div><div class="ttdeci">static float bf16_to_float(uint16_t v)</div><div class="ttdef"><b>Definition</b> <a href="bf16__utils_8h_source.html#l00038">bf16_utils.h:38</a></div></div>
+<div class="ttc" id="arank__bpe_8c_html_a9958d3f946cb4d274f9996bfafff555c"><div class="ttname"><a href="rank__bpe_8c.html#a9958d3f946cb4d274f9996bfafff555c">table</a></div><div class="ttdeci">static int table[SIZE]</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00011">rank_bpe.c:11</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, and <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>.</p>
+<p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>, and <a class="el" href="rank__bpe_8c_source.html#l00011">table</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="relative__position__terms__bf16__checked_8c_source.html#l00031">ck_relative_position_terms_bf16_checked()</a>.</p>
 
@@ -413,9 +417,11 @@ Functions</h2></td></tr>
 <p class="definition">Definition at line <a class="el" href="relative__position__terms__bf16__checked_8c_source.html#l00003">3</a> of file <a class="el" href="relative__position__terms__bf16__checked_8c_source.html">relative_position_terms_bf16_checked.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">    4</span>{</div>
 <div class="line"><span class="lineno">    5</span>    <span class="keywordflow">return</span> p &amp;&amp; (uintptr_t)p % <span class="keyword">sizeof</span>(*p) == 0 &amp;&amp;</div>
-<div class="line"><span class="lineno">    6</span>           (uintptr_t)p &lt;= UINTPTR_MAX - n * <span class="keyword">sizeof</span>(*p);</div>
+<div class="line"><span class="lineno">    6</span>           (uintptr_t)p &lt;= UINTPTR_MAX - <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * <span class="keyword">sizeof</span>(*p);</div>
 <div class="line"><span class="lineno">    7</span>}</div>
 </div><!-- fragment -->
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
+
 <p class="reference">Referenced by <a class="el" href="relative__position__terms__bf16__checked_8c_source.html#l00031">ck_relative_position_terms_bf16_checked()</a>.</p>
 
 </div>

@@ -441,16 +441,16 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  528</span>        <a class="code hl_function" href="#a7ff85d5a61b1d0ef0cb1419fdacce64f">quantize_row_q8_1</a>(&amp;A[m * K], a_q8, K);</div>
 <div class="line"><span class="lineno">  529</span>        <span class="keywordtype">float</span> *c_row = &amp;<a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>[(size_t)m * (<span class="keywordtype">size_t</span>)N];</div>
 <div class="line"><span class="lineno">  530</span> </div>
-<div class="line"><span class="lineno">  531</span>        <span class="keywordtype">int</span> n = 0;</div>
-<div class="line"><span class="lineno">  532</span>        <span class="keywordflow">for</span> (; n + 7 &lt; N; n += 8) {</div>
-<div class="line"><span class="lineno">  533</span>            <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q5__1.html">block_q5_1</a> *w0 = &amp;W[(size_t)(n + 0) * (size_t)blocks_per_row];</div>
-<div class="line"><span class="lineno">  534</span>            <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q5__1.html">block_q5_1</a> *w1 = &amp;W[(size_t)(n + 1) * (size_t)blocks_per_row];</div>
-<div class="line"><span class="lineno">  535</span>            <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q5__1.html">block_q5_1</a> *w2 = &amp;W[(size_t)(n + 2) * (size_t)blocks_per_row];</div>
-<div class="line"><span class="lineno">  536</span>            <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q5__1.html">block_q5_1</a> *w3 = &amp;W[(size_t)(n + 3) * (size_t)blocks_per_row];</div>
-<div class="line"><span class="lineno">  537</span>            <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q5__1.html">block_q5_1</a> *w4 = &amp;W[(size_t)(n + 4) * (size_t)blocks_per_row];</div>
-<div class="line"><span class="lineno">  538</span>            <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q5__1.html">block_q5_1</a> *w5 = &amp;W[(size_t)(n + 5) * (size_t)blocks_per_row];</div>
-<div class="line"><span class="lineno">  539</span>            <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q5__1.html">block_q5_1</a> *w6 = &amp;W[(size_t)(n + 6) * (size_t)blocks_per_row];</div>
-<div class="line"><span class="lineno">  540</span>            <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q5__1.html">block_q5_1</a> *w7 = &amp;W[(size_t)(n + 7) * (size_t)blocks_per_row];</div>
+<div class="line"><span class="lineno">  531</span>        <span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = 0;</div>
+<div class="line"><span class="lineno">  532</span>        <span class="keywordflow">for</span> (; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + 7 &lt; N; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> += 8) {</div>
+<div class="line"><span class="lineno">  533</span>            <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q5__1.html">block_q5_1</a> *w0 = &amp;W[(size_t)(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + 0) * (size_t)blocks_per_row];</div>
+<div class="line"><span class="lineno">  534</span>            <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q5__1.html">block_q5_1</a> *w1 = &amp;W[(size_t)(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + 1) * (size_t)blocks_per_row];</div>
+<div class="line"><span class="lineno">  535</span>            <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q5__1.html">block_q5_1</a> *w2 = &amp;W[(size_t)(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + 2) * (size_t)blocks_per_row];</div>
+<div class="line"><span class="lineno">  536</span>            <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q5__1.html">block_q5_1</a> *w3 = &amp;W[(size_t)(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + 3) * (size_t)blocks_per_row];</div>
+<div class="line"><span class="lineno">  537</span>            <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q5__1.html">block_q5_1</a> *w4 = &amp;W[(size_t)(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + 4) * (size_t)blocks_per_row];</div>
+<div class="line"><span class="lineno">  538</span>            <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q5__1.html">block_q5_1</a> *w5 = &amp;W[(size_t)(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + 5) * (size_t)blocks_per_row];</div>
+<div class="line"><span class="lineno">  539</span>            <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q5__1.html">block_q5_1</a> *w6 = &amp;W[(size_t)(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + 6) * (size_t)blocks_per_row];</div>
+<div class="line"><span class="lineno">  540</span>            <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q5__1.html">block_q5_1</a> *w7 = &amp;W[(size_t)(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + 7) * (size_t)blocks_per_row];</div>
 <div class="line"><span class="lineno">  541</span>            <span class="keywordtype">float</span> s0 = 0.0f;</div>
 <div class="line"><span class="lineno">  542</span>            <span class="keywordtype">float</span> s1 = 0.0f;</div>
 <div class="line"><span class="lineno">  543</span>            <span class="keywordtype">float</span> s2 = 0.0f;</div>
@@ -472,33 +472,34 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  559</span>                s7 += <a class="code hl_function" href="#af38ec26b97b6fcf2813351abcbf4fa0a">dot_q5_1_q8_1_block</a>(&amp;w7[b], x);</div>
 <div class="line"><span class="lineno">  560</span>            }</div>
 <div class="line"><span class="lineno">  561</span> </div>
-<div class="line"><span class="lineno">  562</span>            c_row[n + 0] = s0 + (bias ? bias[n + 0] : 0.0f);</div>
-<div class="line"><span class="lineno">  563</span>            c_row[n + 1] = s1 + (bias ? bias[n + 1] : 0.0f);</div>
-<div class="line"><span class="lineno">  564</span>            c_row[n + 2] = s2 + (bias ? bias[n + 2] : 0.0f);</div>
-<div class="line"><span class="lineno">  565</span>            c_row[n + 3] = s3 + (bias ? bias[n + 3] : 0.0f);</div>
-<div class="line"><span class="lineno">  566</span>            c_row[n + 4] = s4 + (bias ? bias[n + 4] : 0.0f);</div>
-<div class="line"><span class="lineno">  567</span>            c_row[n + 5] = s5 + (bias ? bias[n + 5] : 0.0f);</div>
-<div class="line"><span class="lineno">  568</span>            c_row[n + 6] = s6 + (bias ? bias[n + 6] : 0.0f);</div>
-<div class="line"><span class="lineno">  569</span>            c_row[n + 7] = s7 + (bias ? bias[n + 7] : 0.0f);</div>
+<div class="line"><span class="lineno">  562</span>            c_row[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + 0] = s0 + (bias ? bias[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + 0] : 0.0f);</div>
+<div class="line"><span class="lineno">  563</span>            c_row[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + 1] = s1 + (bias ? bias[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + 1] : 0.0f);</div>
+<div class="line"><span class="lineno">  564</span>            c_row[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + 2] = s2 + (bias ? bias[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + 2] : 0.0f);</div>
+<div class="line"><span class="lineno">  565</span>            c_row[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + 3] = s3 + (bias ? bias[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + 3] : 0.0f);</div>
+<div class="line"><span class="lineno">  566</span>            c_row[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + 4] = s4 + (bias ? bias[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + 4] : 0.0f);</div>
+<div class="line"><span class="lineno">  567</span>            c_row[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + 5] = s5 + (bias ? bias[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + 5] : 0.0f);</div>
+<div class="line"><span class="lineno">  568</span>            c_row[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + 6] = s6 + (bias ? bias[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + 6] : 0.0f);</div>
+<div class="line"><span class="lineno">  569</span>            c_row[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + 7] = s7 + (bias ? bias[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + 7] : 0.0f);</div>
 <div class="line"><span class="lineno">  570</span>        }</div>
 <div class="line"><span class="lineno">  571</span> </div>
-<div class="line"><span class="lineno">  572</span>        <span class="keywordflow">for</span> (; n &lt; N; ++n) {</div>
-<div class="line"><span class="lineno">  573</span>            <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q5__1.html">block_q5_1</a> *w_row = &amp;W[(size_t)n * (<span class="keywordtype">size_t</span>)blocks_per_row];</div>
+<div class="line"><span class="lineno">  572</span>        <span class="keywordflow">for</span> (; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt; N; ++<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>) {</div>
+<div class="line"><span class="lineno">  573</span>            <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q5__1.html">block_q5_1</a> *w_row = &amp;W[(size_t)<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * (<span class="keywordtype">size_t</span>)blocks_per_row];</div>
 <div class="line"><span class="lineno">  574</span>            <span class="keywordtype">float</span> sum = 0.0f;</div>
 <div class="line"><span class="lineno">  575</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> b = 0; b &lt; blocks_per_row; ++b) {</div>
 <div class="line"><span class="lineno">  576</span>                sum += <a class="code hl_function" href="#af38ec26b97b6fcf2813351abcbf4fa0a">dot_q5_1_q8_1_block</a>(&amp;w_row[b], &amp;a_q8[b]);</div>
 <div class="line"><span class="lineno">  577</span>            }</div>
-<div class="line"><span class="lineno">  578</span>            c_row[n] = sum + (bias ? bias[n] : 0.0f);</div>
+<div class="line"><span class="lineno">  578</span>            c_row[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>] = sum + (bias ? bias[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>] : 0.0f);</div>
 <div class="line"><span class="lineno">  579</span>        }</div>
 <div class="line"><span class="lineno">  580</span>    }</div>
 <div class="line"><span class="lineno">  581</span>}</div>
 <div class="ttc" id="agemm__kernels__q5__1__q8__1_8c_html_a7ff85d5a61b1d0ef0cb1419fdacce64f"><div class="ttname"><a href="#a7ff85d5a61b1d0ef0cb1419fdacce64f">quantize_row_q8_1</a></div><div class="ttdeci">void quantize_row_q8_1(const float *x, void *vy, int k)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q5__1__q8__1_8c_source.html#l00188">gemm_kernels_q5_1_q8_1.c:188</a></div></div>
 <div class="ttc" id="agemm__kernels__q5__1__q8__1_8c_html_ac4283ad44999c29ed0867b234557a697"><div class="ttname"><a href="#ac4283ad44999c29ed0867b234557a697">CK_Q51_STACK_Q8_BLOCKS</a></div><div class="ttdeci">#define CK_Q51_STACK_Q8_BLOCKS</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q5__1__q8__1_8c_source.html#l00020">gemm_kernels_q5_1_q8_1.c:20</a></div></div>
 <div class="ttc" id="agemm__kernels__q5__1__q8__1_8c_html_af38ec26b97b6fcf2813351abcbf4fa0a"><div class="ttname"><a href="#af38ec26b97b6fcf2813351abcbf4fa0a">dot_q5_1_q8_1_block</a></div><div class="ttdeci">static float dot_q5_1_q8_1_block(const block_q5_1 *w, const block_q8_1 *x)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q5__1__q8__1_8c_source.html#l00402">gemm_kernels_q5_1_q8_1.c:402</a></div></div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
 <div class="ttc" id="ashow__config_8c_html_a3d5cffd490a70d568b820514b5a0f937"><div class="ttname"><a href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a></div><div class="ttdeci">#define C(color)</div><div class="ttdef"><b>Definition</b> <a href="show__config_8c_source.html#l00039">show_config.c:39</a></div></div>
 <div class="ttc" id="astructblock__q5__1_html"><div class="ttname"><a href="structblock__q5__1.html">block_q5_1</a></div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00087">ckernel_quant.h:87</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="show__config_8c_source.html#l00039">C</a>, <a class="el" href="gemm__kernels__q5__1__q8__1_8c_source.html#l00020">CK_Q51_STACK_Q8_BLOCKS</a>, <a class="el" href="gemm__kernels__q5__1__q8__1_8c_source.html#l00402">dot_q5_1_q8_1_block()</a>, <a class="el" href="ckernel__quant_8h_source.html#l00085">QK5_1</a>, and <a class="el" href="gemm__kernels__q5__1__q8__1_8c_source.html#l00188">quantize_row_q8_1()</a>.</p>
+<p class="reference">References <a class="el" href="show__config_8c_source.html#l00039">C</a>, <a class="el" href="gemm__kernels__q5__1__q8__1_8c_source.html#l00020">CK_Q51_STACK_Q8_BLOCKS</a>, <a class="el" href="gemm__kernels__q5__1__q8__1_8c_source.html#l00402">dot_q5_1_q8_1_block()</a>, <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>, <a class="el" href="ckernel__quant_8h_source.html#l00085">QK5_1</a>, and <a class="el" href="gemm__kernels__q5__1__q8__1_8c_source.html#l00188">quantize_row_q8_1()</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="gemm__kernels__q5__1__q8__1_8c_source.html#l00614">gemm_nt_q5_1_q8_1_m4()</a>.</p>
 
@@ -558,8 +559,8 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  591</span>    <a class="code hl_function" href="#a7ff85d5a61b1d0ef0cb1419fdacce64f">quantize_row_q8_1</a>(A, x[0], K);</div>
 <div class="line"><span class="lineno">  592</span>    <a class="code hl_function" href="#a7ff85d5a61b1d0ef0cb1419fdacce64f">quantize_row_q8_1</a>(A + K, x[1], K);</div>
 <div class="line"><span class="lineno">  593</span>    <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q5__1.html">block_q5_1</a> *weights = (<span class="keyword">const</span> <a class="code hl_struct" href="structblock__q5__1.html">block_q5_1</a> *)B;</div>
-<div class="line"><span class="lineno">  594</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> n = 0; n &lt; N; ++n) {</div>
-<div class="line"><span class="lineno">  595</span>        <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q5__1.html">block_q5_1</a> *w = weights + (size_t)n * (<span class="keywordtype">size_t</span>)blocks_per_row;</div>
+<div class="line"><span class="lineno">  594</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = 0; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt; N; ++<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>) {</div>
+<div class="line"><span class="lineno">  595</span>        <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q5__1.html">block_q5_1</a> *w = weights + (size_t)<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * (<span class="keywordtype">size_t</span>)blocks_per_row;</div>
 <div class="line"><span class="lineno">  596</span>        <span class="keywordtype">float</span> sums[2] = {0.0f, 0.0f};</div>
 <div class="line"><span class="lineno">  597</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> b = 0; b &lt; blocks_per_row; ++b) {</div>
 <div class="line"><span class="lineno">  598</span><span class="preprocessor">#if defined(__AVX2__)</span></div>
@@ -572,13 +573,13 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  605</span>            sums[1] += <a class="code hl_function" href="#af38ec26b97b6fcf2813351abcbf4fa0a">dot_q5_1_q8_1_block</a>(w + b, x[1] + b);</div>
 <div class="line"><span class="lineno">  606</span><span class="preprocessor">#endif</span></div>
 <div class="line"><span class="lineno">  607</span>        }</div>
-<div class="line"><span class="lineno">  608</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> add = bias ? bias[n] : 0.0f;</div>
-<div class="line"><span class="lineno">  609</span>        <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>[n] = sums[0] + add;</div>
-<div class="line"><span class="lineno">  610</span>        <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>[(size_t)N + n] = sums[1] + add;</div>
+<div class="line"><span class="lineno">  608</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> add = bias ? bias[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>] : 0.0f;</div>
+<div class="line"><span class="lineno">  609</span>        <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>] = sums[0] + add;</div>
+<div class="line"><span class="lineno">  610</span>        <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>[(size_t)N + <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>] = sums[1] + add;</div>
 <div class="line"><span class="lineno">  611</span>    }</div>
 <div class="line"><span class="lineno">  612</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="show__config_8c_source.html#l00039">C</a>, <a class="el" href="gemm__kernels__q5__1__q8__1_8c_source.html#l00020">CK_Q51_STACK_Q8_BLOCKS</a>, <a class="el" href="gemm__kernels__q5__1__q8__1_8c_source.html#l00402">dot_q5_1_q8_1_block()</a>, <a class="el" href="ckernel__quant_8h_source.html#l00085">QK5_1</a>, and <a class="el" href="gemm__kernels__q5__1__q8__1_8c_source.html#l00188">quantize_row_q8_1()</a>.</p>
+<p class="reference">References <a class="el" href="show__config_8c_source.html#l00039">C</a>, <a class="el" href="gemm__kernels__q5__1__q8__1_8c_source.html#l00020">CK_Q51_STACK_Q8_BLOCKS</a>, <a class="el" href="gemm__kernels__q5__1__q8__1_8c_source.html#l00402">dot_q5_1_q8_1_block()</a>, <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>, <a class="el" href="ckernel__quant_8h_source.html#l00085">QK5_1</a>, and <a class="el" href="gemm__kernels__q5__1__q8__1_8c_source.html#l00188">quantize_row_q8_1()</a>.</p>
 
 </div>
 </div>
@@ -648,9 +649,9 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  639</span>                &amp;A[(<span class="keywordtype">size_t</span>)(m + row) * (<span class="keywordtype">size_t</span>)K], activation_q8[row], K);</div>
 <div class="line"><span class="lineno">  640</span>        }</div>
 <div class="line"><span class="lineno">  641</span> </div>
-<div class="line"><span class="lineno">  642</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> n = 0; n &lt; N; ++n) {</div>
+<div class="line"><span class="lineno">  642</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = 0; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt; N; ++<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>) {</div>
 <div class="line"><span class="lineno">  643</span>            <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q5__1.html">block_q5_1</a> *weight_row =</div>
-<div class="line"><span class="lineno">  644</span>                &amp;weights[(size_t)n * (<span class="keywordtype">size_t</span>)blocks_per_row];</div>
+<div class="line"><span class="lineno">  644</span>                &amp;weights[(size_t)<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * (<span class="keywordtype">size_t</span>)blocks_per_row];</div>
 <div class="line"><span class="lineno">  645</span>            <span class="keywordtype">float</span> sums[4] = {0.0f, 0.0f, 0.0f, 0.0f};</div>
 <div class="line"><span class="lineno">  646</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> block = 0; block &lt; blocks_per_row; ++block) {</div>
 <div class="line"><span class="lineno">  647</span>                <span class="keywordtype">float</span> partial[4];</div>
@@ -663,11 +664,11 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  654</span>                sums[2] += partial[2];</div>
 <div class="line"><span class="lineno">  655</span>                sums[3] += partial[3];</div>
 <div class="line"><span class="lineno">  656</span>            }</div>
-<div class="line"><span class="lineno">  657</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> add = bias ? bias[n] : 0.0f;</div>
-<div class="line"><span class="lineno">  658</span>            <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>[(size_t)(m + 0) * (size_t)N + n] = sums[0] + add;</div>
-<div class="line"><span class="lineno">  659</span>            <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>[(size_t)(m + 1) * (size_t)N + n] = sums[1] + add;</div>
-<div class="line"><span class="lineno">  660</span>            <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>[(size_t)(m + 2) * (size_t)N + n] = sums[2] + add;</div>
-<div class="line"><span class="lineno">  661</span>            <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>[(size_t)(m + 3) * (size_t)N + n] = sums[3] + add;</div>
+<div class="line"><span class="lineno">  657</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> add = bias ? bias[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>] : 0.0f;</div>
+<div class="line"><span class="lineno">  658</span>            <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>[(size_t)(m + 0) * (size_t)N + <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>] = sums[0] + add;</div>
+<div class="line"><span class="lineno">  659</span>            <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>[(size_t)(m + 1) * (size_t)N + <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>] = sums[1] + add;</div>
+<div class="line"><span class="lineno">  660</span>            <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>[(size_t)(m + 2) * (size_t)N + <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>] = sums[2] + add;</div>
+<div class="line"><span class="lineno">  661</span>            <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>[(size_t)(m + 3) * (size_t)N + <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>] = sums[3] + add;</div>
 <div class="line"><span class="lineno">  662</span>        }</div>
 <div class="line"><span class="lineno">  663</span>    }</div>
 <div class="line"><span class="lineno">  664</span> </div>
@@ -682,7 +683,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  673</span>}</div>
 <div class="ttc" id="agemm__kernels__q5__1__q8__1_8c_html_a60cd30d33fd29a3727b6299f0ac2e3d2"><div class="ttname"><a href="#a60cd30d33fd29a3727b6299f0ac2e3d2">gemm_nt_q5_1_q8_1</a></div><div class="ttdeci">void gemm_nt_q5_1_q8_1(const float *A, const void *B, const float *bias, float *C, int M, int N, int K)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q5__1__q8__1_8c_source.html#l00507">gemm_kernels_q5_1_q8_1.c:507</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="show__config_8c_source.html#l00039">C</a>, <a class="el" href="gemm__kernels__q5__1__q8__1_8c_source.html#l00020">CK_Q51_STACK_Q8_BLOCKS</a>, <a class="el" href="gemm__kernels__q5__1__q8__1_8c_source.html#l00507">gemm_nt_q5_1_q8_1()</a>, <a class="el" href="ckernel__quant_8h_source.html#l00085">QK5_1</a>, and <a class="el" href="gemm__kernels__q5__1__q8__1_8c_source.html#l00188">quantize_row_q8_1()</a>.</p>
+<p class="reference">References <a class="el" href="show__config_8c_source.html#l00039">C</a>, <a class="el" href="gemm__kernels__q5__1__q8__1_8c_source.html#l00020">CK_Q51_STACK_Q8_BLOCKS</a>, <a class="el" href="gemm__kernels__q5__1__q8__1_8c_source.html#l00507">gemm_nt_q5_1_q8_1()</a>, <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>, <a class="el" href="ckernel__quant_8h_source.html#l00085">QK5_1</a>, and <a class="el" href="gemm__kernels__q5__1__q8__1_8c_source.html#l00188">quantize_row_q8_1()</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="gemm__kernels__q5__1__q8__1_8c_source.html#l00675">gemm_nt_q5_1_q8_1_m8()</a>.</p>
 
@@ -754,9 +755,9 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  700</span>                &amp;A[(<span class="keywordtype">size_t</span>)(m + row) * (<span class="keywordtype">size_t</span>)K], activation_q8[row], K);</div>
 <div class="line"><span class="lineno">  701</span>        }</div>
 <div class="line"><span class="lineno">  702</span> </div>
-<div class="line"><span class="lineno">  703</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> n = 0; n &lt; N; ++n) {</div>
+<div class="line"><span class="lineno">  703</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = 0; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt; N; ++<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>) {</div>
 <div class="line"><span class="lineno">  704</span>            <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q5__1.html">block_q5_1</a> *weight_row =</div>
-<div class="line"><span class="lineno">  705</span>                &amp;weights[(size_t)n * (<span class="keywordtype">size_t</span>)blocks_per_row];</div>
+<div class="line"><span class="lineno">  705</span>                &amp;weights[(size_t)<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * (<span class="keywordtype">size_t</span>)blocks_per_row];</div>
 <div class="line"><span class="lineno">  706</span>            <span class="keywordtype">float</span> sums[8] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};</div>
 <div class="line"><span class="lineno">  707</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> block = 0; block &lt; blocks_per_row; ++block) {</div>
 <div class="line"><span class="lineno">  708</span>                <span class="keyword">const</span> block_q8_1 *rows[8] = {</div>
@@ -771,9 +772,9 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  717</span>                    sums[row] += partial[row];</div>
 <div class="line"><span class="lineno">  718</span>                }</div>
 <div class="line"><span class="lineno">  719</span>            }</div>
-<div class="line"><span class="lineno">  720</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> add = bias ? bias[n] : 0.0f;</div>
+<div class="line"><span class="lineno">  720</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> add = bias ? bias[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>] : 0.0f;</div>
 <div class="line"><span class="lineno">  721</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; 8; ++row) {</div>
-<div class="line"><span class="lineno">  722</span>                <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>[(size_t)(m + row) * (size_t)N + n] = sums[row] + add;</div>
+<div class="line"><span class="lineno">  722</span>                <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>[(size_t)(m + row) * (size_t)N + <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>] = sums[row] + add;</div>
 <div class="line"><span class="lineno">  723</span>            }</div>
 <div class="line"><span class="lineno">  724</span>        }</div>
 <div class="line"><span class="lineno">  725</span>    }</div>
@@ -789,7 +790,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  735</span>}</div>
 <div class="ttc" id="agemm__kernels__q5__1__q8__1_8c_html_a1d3670e896643990ead0e61558e3a17b"><div class="ttname"><a href="#a1d3670e896643990ead0e61558e3a17b">gemm_nt_q5_1_q8_1_m4</a></div><div class="ttdeci">void gemm_nt_q5_1_q8_1_m4(const float *A, const void *B, const float *bias, float *C, int M, int N, int K)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q5__1__q8__1_8c_source.html#l00614">gemm_kernels_q5_1_q8_1.c:614</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="show__config_8c_source.html#l00039">C</a>, <a class="el" href="gemm__kernels__q5__1__q8__1_8c_source.html#l00020">CK_Q51_STACK_Q8_BLOCKS</a>, <a class="el" href="gemm__kernels__q5__1__q8__1_8c_source.html#l00614">gemm_nt_q5_1_q8_1_m4()</a>, <a class="el" href="ckernel__quant_8h_source.html#l00085">QK5_1</a>, and <a class="el" href="gemm__kernels__q5__1__q8__1_8c_source.html#l00188">quantize_row_q8_1()</a>.</p>
+<p class="reference">References <a class="el" href="show__config_8c_source.html#l00039">C</a>, <a class="el" href="gemm__kernels__q5__1__q8__1_8c_source.html#l00020">CK_Q51_STACK_Q8_BLOCKS</a>, <a class="el" href="gemm__kernels__q5__1__q8__1_8c_source.html#l00614">gemm_nt_q5_1_q8_1_m4()</a>, <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>, <a class="el" href="ckernel__quant_8h_source.html#l00085">QK5_1</a>, and <a class="el" href="gemm__kernels__q5__1__q8__1_8c_source.html#l00188">quantize_row_q8_1()</a>.</p>
 
 </div>
 </div>
@@ -849,18 +850,18 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  473</span> </div>
 <div class="line"><span class="lineno">  474</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> m = 0; m &lt; M; ++m) {</div>
 <div class="line"><span class="lineno">  475</span>        <span class="keyword">const</span> block_q8_1 *a_row = &amp;A[m * blocks_per_row];</div>
-<div class="line"><span class="lineno">  476</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> n = 0; n &lt; N; ++n) {</div>
-<div class="line"><span class="lineno">  477</span>            <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q5__1.html">block_q5_1</a> *w_row = &amp;W[n * blocks_per_row];</div>
+<div class="line"><span class="lineno">  476</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = 0; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt; N; ++<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>) {</div>
+<div class="line"><span class="lineno">  477</span>            <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q5__1.html">block_q5_1</a> *w_row = &amp;W[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * blocks_per_row];</div>
 <div class="line"><span class="lineno">  478</span>            <span class="keywordtype">float</span> sum = 0.0f;</div>
 <div class="line"><span class="lineno">  479</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> b = 0; b &lt; blocks_per_row; ++b) {</div>
 <div class="line"><span class="lineno">  480</span>                sum += <a class="code hl_function" href="#af38ec26b97b6fcf2813351abcbf4fa0a">dot_q5_1_q8_1_block</a>(&amp;w_row[b], &amp;a_row[b]);</div>
 <div class="line"><span class="lineno">  481</span>            }</div>
-<div class="line"><span class="lineno">  482</span>            <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>[m * N + n] = sum + (bias ? bias[n] : 0.0f);</div>
+<div class="line"><span class="lineno">  482</span>            <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>[m * N + <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>] = sum + (bias ? bias[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>] : 0.0f);</div>
 <div class="line"><span class="lineno">  483</span>        }</div>
 <div class="line"><span class="lineno">  484</span>    }</div>
 <div class="line"><span class="lineno">  485</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="show__config_8c_source.html#l00039">C</a>, <a class="el" href="gemm__kernels__q5__1__q8__1_8c_source.html#l00402">dot_q5_1_q8_1_block()</a>, and <a class="el" href="ckernel__quant_8h_source.html#l00085">QK5_1</a>.</p>
+<p class="reference">References <a class="el" href="show__config_8c_source.html#l00039">C</a>, <a class="el" href="gemm__kernels__q5__1__q8__1_8c_source.html#l00402">dot_q5_1_q8_1_block()</a>, <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>, and <a class="el" href="ckernel__quant_8h_source.html#l00085">QK5_1</a>.</p>
 
 </div>
 </div>

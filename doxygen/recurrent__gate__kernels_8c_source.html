@@ -553,12 +553,12 @@ $(function(){initNavTree('recurrent__gate__kernels_8c_source.html','',''); });
 <div class="line"><a id="l00401" name="l00401"></a><span class="lineno">  401</span><span class="keyword">static</span> <span class="keyword">inline</span> __m512 recurrent_ggml_expf_avx512(__m512 x) {</div>
 <div class="line"><a id="l00402" name="l00402"></a><span class="lineno">  402</span>    <span class="keyword">const</span> __m512 r = _mm512_set1_ps(0x1.8p23f);</div>
 <div class="line"><a id="l00403" name="l00403"></a><span class="lineno">  403</span>    <span class="keyword">const</span> __m512 z = _mm512_fmadd_ps(x, _mm512_set1_ps(0x1.715476p+0f), r);</div>
-<div class="line"><a id="l00404" name="l00404"></a><span class="lineno">  404</span>    <span class="keyword">const</span> __m512 n = _mm512_sub_ps(z, r);</div>
+<div class="line"><a id="l00404" name="l00404"></a><span class="lineno">  404</span>    <span class="keyword">const</span> __m512 <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = _mm512_sub_ps(z, r);</div>
 <div class="line"><a id="l00405" name="l00405"></a><span class="lineno">  405</span>    <span class="keyword">const</span> __m512 b = _mm512_fnmadd_ps(</div>
-<div class="line"><a id="l00406" name="l00406"></a><span class="lineno">  406</span>        n, _mm512_set1_ps(0x1.7f7d1cp-20f),</div>
-<div class="line"><a id="l00407" name="l00407"></a><span class="lineno">  407</span>        _mm512_fnmadd_ps(n, _mm512_set1_ps(0x1.62e4p-1f), x));</div>
+<div class="line"><a id="l00406" name="l00406"></a><span class="lineno">  406</span>        <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, _mm512_set1_ps(0x1.7f7d1cp-20f),</div>
+<div class="line"><a id="l00407" name="l00407"></a><span class="lineno">  407</span>        _mm512_fnmadd_ps(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, _mm512_set1_ps(0x1.62e4p-1f), x));</div>
 <div class="line"><a id="l00408" name="l00408"></a><span class="lineno">  408</span>    <span class="keyword">const</span> __mmask16 d = _mm512_cmp_ps_mask(</div>
-<div class="line"><a id="l00409" name="l00409"></a><span class="lineno">  409</span>        _mm512_abs_ps(n), _mm512_set1_ps(192.0f), _CMP_GT_OQ);</div>
+<div class="line"><a id="l00409" name="l00409"></a><span class="lineno">  409</span>        _mm512_abs_ps(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>), _mm512_set1_ps(192.0f), _CMP_GT_OQ);</div>
 <div class="line"><a id="l00410" name="l00410"></a><span class="lineno">  410</span>    <span class="keyword">const</span> __m512 u = _mm512_mul_ps(b, b);</div>
 <div class="line"><a id="l00411" name="l00411"></a><span class="lineno">  411</span>    <span class="keyword">const</span> __m512 j = _mm512_fmadd_ps(</div>
 <div class="line"><a id="l00412" name="l00412"></a><span class="lineno">  412</span>        _mm512_fmadd_ps(</div>
@@ -573,13 +573,13 @@ $(function(){initNavTree('recurrent__gate__kernels_8c_source.html','',''); });
 <div class="line"><a id="l00421" name="l00421"></a><span class="lineno">  421</span>        _mm512_fmadd_ps(</div>
 <div class="line"><a id="l00422" name="l00422"></a><span class="lineno">  422</span>            _mm512_set1_ps(0x1.ffffecp-1f), b,</div>
 <div class="line"><a id="l00423" name="l00423"></a><span class="lineno">  423</span>            _mm512_set1_ps(1.0f)));</div>
-<div class="line"><a id="l00424" name="l00424"></a><span class="lineno">  424</span>    <span class="keyword">const</span> __m512 res = _mm512_scalef_ps(j, n);</div>
+<div class="line"><a id="l00424" name="l00424"></a><span class="lineno">  424</span>    <span class="keyword">const</span> __m512 res = _mm512_scalef_ps(j, <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>);</div>
 <div class="line"><a id="l00425" name="l00425"></a><span class="lineno">  425</span>    <span class="keywordflow">if</span> (_mm512_kortestz(d, d)) {</div>
 <div class="line"><a id="l00426" name="l00426"></a><span class="lineno">  426</span>        <span class="keywordflow">return</span> res;</div>
 <div class="line"><a id="l00427" name="l00427"></a><span class="lineno">  427</span>    }</div>
 <div class="line"><a id="l00428" name="l00428"></a><span class="lineno">  428</span>    <span class="keyword">const</span> __m512 zero = _mm512_setzero_ps();</div>
 <div class="line"><a id="l00429" name="l00429"></a><span class="lineno">  429</span>    <span class="keyword">const</span> __m512 alt = _mm512_mask_blend_ps(</div>
-<div class="line"><a id="l00430" name="l00430"></a><span class="lineno">  430</span>        _mm512_cmp_ps_mask(n, zero, _CMP_LE_OQ),</div>
+<div class="line"><a id="l00430" name="l00430"></a><span class="lineno">  430</span>        _mm512_cmp_ps_mask(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, zero, _CMP_LE_OQ),</div>
 <div class="line"><a id="l00431" name="l00431"></a><span class="lineno">  431</span>        _mm512_set1_ps(INFINITY),</div>
 <div class="line"><a id="l00432" name="l00432"></a><span class="lineno">  432</span>        zero);</div>
 <div class="line"><a id="l00433" name="l00433"></a><span class="lineno">  433</span>    <span class="keywordflow">return</span> _mm512_mask_blend_ps(d, res, alt);</div>
@@ -591,15 +591,15 @@ $(function(){initNavTree('recurrent__gate__kernels_8c_source.html','',''); });
 <div class="line"><a id="l00439" name="l00439"></a><span class="lineno">  439</span><span class="keyword">static</span> <span class="keyword">inline</span> __m256 recurrent_ggml_expf_avx2(__m256 x) {</div>
 <div class="line"><a id="l00440" name="l00440"></a><span class="lineno">  440</span>    <span class="keyword">const</span> __m256 r = _mm256_set1_ps(0x1.8p23f);</div>
 <div class="line"><a id="l00441" name="l00441"></a><span class="lineno">  441</span>    <span class="keyword">const</span> __m256 z = _mm256_fmadd_ps(x, _mm256_set1_ps(0x1.715476p+0f), r);</div>
-<div class="line"><a id="l00442" name="l00442"></a><span class="lineno">  442</span>    <span class="keyword">const</span> __m256 n = _mm256_sub_ps(z, r);</div>
+<div class="line"><a id="l00442" name="l00442"></a><span class="lineno">  442</span>    <span class="keyword">const</span> __m256 <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = _mm256_sub_ps(z, r);</div>
 <div class="line"><a id="l00443" name="l00443"></a><span class="lineno">  443</span>    <span class="keyword">const</span> __m256 b = _mm256_fnmadd_ps(</div>
-<div class="line"><a id="l00444" name="l00444"></a><span class="lineno">  444</span>        n, _mm256_set1_ps(0x1.7f7d1cp-20f),</div>
-<div class="line"><a id="l00445" name="l00445"></a><span class="lineno">  445</span>        _mm256_fnmadd_ps(n, _mm256_set1_ps(0x1.62e4p-1f), x));</div>
+<div class="line"><a id="l00444" name="l00444"></a><span class="lineno">  444</span>        <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, _mm256_set1_ps(0x1.7f7d1cp-20f),</div>
+<div class="line"><a id="l00445" name="l00445"></a><span class="lineno">  445</span>        _mm256_fnmadd_ps(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, _mm256_set1_ps(0x1.62e4p-1f), x));</div>
 <div class="line"><a id="l00446" name="l00446"></a><span class="lineno">  446</span>    <span class="keyword">const</span> __m256i e = _mm256_slli_epi32(_mm256_castps_si256(z), 23);</div>
 <div class="line"><a id="l00447" name="l00447"></a><span class="lineno">  447</span>    <span class="keyword">const</span> __m256 k = _mm256_castsi256_ps(</div>
 <div class="line"><a id="l00448" name="l00448"></a><span class="lineno">  448</span>        _mm256_add_epi32(e, _mm256_castps_si256(_mm256_set1_ps(1.0f))));</div>
 <div class="line"><a id="l00449" name="l00449"></a><span class="lineno">  449</span>    <span class="keyword">const</span> __m256i c = _mm256_castps_si256(</div>
-<div class="line"><a id="l00450" name="l00450"></a><span class="lineno">  450</span>        _mm256_cmp_ps(_mm256_andnot_ps(_mm256_set1_ps(-0.0f), n),</div>
+<div class="line"><a id="l00450" name="l00450"></a><span class="lineno">  450</span>        _mm256_cmp_ps(_mm256_andnot_ps(_mm256_set1_ps(-0.0f), <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>),</div>
 <div class="line"><a id="l00451" name="l00451"></a><span class="lineno">  451</span>                      _mm256_set1_ps(126.0f), _CMP_GT_OQ));</div>
 <div class="line"><a id="l00452" name="l00452"></a><span class="lineno">  452</span>    <span class="keyword">const</span> __m256 u = _mm256_mul_ps(b, b);</div>
 <div class="line"><a id="l00453" name="l00453"></a><span class="lineno">  453</span>    <span class="keyword">const</span> __m256 j = _mm256_fmadd_ps(</div>
@@ -614,13 +614,13 @@ $(function(){initNavTree('recurrent__gate__kernels_8c_source.html','',''); });
 <div class="line"><a id="l00462" name="l00462"></a><span class="lineno">  462</span>        <span class="keywordflow">return</span> _mm256_fmadd_ps(j, k, k);</div>
 <div class="line"><a id="l00463" name="l00463"></a><span class="lineno">  463</span>    }</div>
 <div class="line"><a id="l00464" name="l00464"></a><span class="lineno">  464</span>    <span class="keyword">const</span> __m256i g = _mm256_and_si256(</div>
-<div class="line"><a id="l00465" name="l00465"></a><span class="lineno">  465</span>        _mm256_castps_si256(_mm256_cmp_ps(n, _mm256_setzero_ps(), _CMP_LE_OQ)),</div>
+<div class="line"><a id="l00465" name="l00465"></a><span class="lineno">  465</span>        _mm256_castps_si256(_mm256_cmp_ps(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, _mm256_setzero_ps(), _CMP_LE_OQ)),</div>
 <div class="line"><a id="l00466" name="l00466"></a><span class="lineno">  466</span>        _mm256_set1_epi32((<span class="keywordtype">int</span>) 0x82000000u));</div>
 <div class="line"><a id="l00467" name="l00467"></a><span class="lineno">  467</span>    <span class="keyword">const</span> __m256 s1 = _mm256_castsi256_ps(</div>
 <div class="line"><a id="l00468" name="l00468"></a><span class="lineno">  468</span>        _mm256_add_epi32(g, _mm256_set1_epi32(0x7f000000)));</div>
 <div class="line"><a id="l00469" name="l00469"></a><span class="lineno">  469</span>    <span class="keyword">const</span> __m256 s2 = _mm256_castsi256_ps(_mm256_sub_epi32(e, g));</div>
 <div class="line"><a id="l00470" name="l00470"></a><span class="lineno">  470</span>    <span class="keyword">const</span> __m256i d = _mm256_castps_si256(</div>
-<div class="line"><a id="l00471" name="l00471"></a><span class="lineno">  471</span>        _mm256_cmp_ps(_mm256_andnot_ps(_mm256_set1_ps(-0.0f), n),</div>
+<div class="line"><a id="l00471" name="l00471"></a><span class="lineno">  471</span>        _mm256_cmp_ps(_mm256_andnot_ps(_mm256_set1_ps(-0.0f), <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>),</div>
 <div class="line"><a id="l00472" name="l00472"></a><span class="lineno">  472</span>                      _mm256_set1_ps(192.0f), _CMP_GT_OQ));</div>
 <div class="line"><a id="l00473" name="l00473"></a><span class="lineno">  473</span>    <span class="keywordflow">return</span> _mm256_or_ps(</div>
 <div class="line"><a id="l00474" name="l00474"></a><span class="lineno">  474</span>        _mm256_and_ps(_mm256_castsi256_ps(d), _mm256_mul_ps(s1, s1)),</div>
@@ -757,6 +757,7 @@ $(function(){initNavTree('recurrent__gate__kernels_8c_source.html','',''); });
 <div class="ttc" id="ack__threadpool_8h_html_ada9a2b22c2eb79fe8834b026a3c7d8b4"><div class="ttname"><a href="ck__threadpool_8h.html#ada9a2b22c2eb79fe8834b026a3c7d8b4">ck_threadpool_thread_id</a></div><div class="ttdeci">int ck_threadpool_thread_id(const ck_threadpool_t *pool)</div><div class="ttdef"><b>Definition</b> <a href="ck__threadpool_8c_source.html#l00652">ck_threadpool.c:652</a></div></div>
 <div class="ttc" id="ack__threadpool_8h_html_aef9103ab0a271feb7fdc74c915a78d10"><div class="ttname"><a href="ck__threadpool_8h.html#aef9103ab0a271feb7fdc74c915a78d10">ck_threadpool_n_threads</a></div><div class="ttdeci">int ck_threadpool_n_threads(const ck_threadpool_t *pool)</div><div class="ttdef"><b>Definition</b> <a href="ck__threadpool_8c_source.html#l00637">ck_threadpool.c:637</a></div></div>
 <div class="ttc" id="ackernel__engine_8h_html"><div class="ttname"><a href="ckernel__engine_8h.html">ckernel_engine.h</a></div></div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
 <div class="ttc" id="arecurrent__gate__kernels_8c_html_a20197e2fe5e187e14f575b9a1b24af3c"><div class="ttname"><a href="recurrent__gate__kernels_8c.html#a20197e2fe5e187e14f575b9a1b24af3c">recurrent_dt_gate_decision_f32</a></div><div class="ttdeci">int recurrent_dt_gate_decision_f32(const float *alpha, const float *dt_bias, const float *a, float *gate, int rows, int num_heads, int state_dim)</div><div class="ttdef"><b>Definition</b> <a href="#l00181">recurrent_gate_kernels.c:181</a></div></div>
 <div class="ttc" id="arecurrent__gate__kernels_8c_html_a29f48b99af73f1ef9c48b8a9ce53397d"><div class="ttname"><a href="recurrent__gate__kernels_8c.html#a29f48b99af73f1ef9c48b8a9ce53397d">ck_recurrent_libm_f32_fn</a></div><div class="ttdeci">float(* ck_recurrent_libm_f32_fn)(float)</div><div class="ttdef"><b>Definition</b> <a href="#l00018">recurrent_gate_kernels.c:18</a></div></div>
 <div class="ttc" id="arecurrent__gate__kernels_8c_html_a33632320e455741062d562d8aca62627"><div class="ttname"><a href="recurrent__gate__kernels_8c.html#a33632320e455741062d562d8aca62627">recurrent_sigmoid_forward_ggml</a></div><div class="ttdeci">void recurrent_sigmoid_forward_ggml(const float *x, float *out, int rows, int dim)</div><div class="ttdef"><b>Definition</b> <a href="#l00560">recurrent_gate_kernels.c:560</a></div></div>

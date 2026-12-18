@@ -571,23 +571,24 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   93</span>    }</div>
 <div class="line"><span class="lineno">   94</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> inner_dim = num_heads * head_dim;</div>
 <div class="line"><span class="lineno">   95</span>    <span class="keywordtype">float</span> normalized[4096];</div>
-<div class="line"><span class="lineno">   96</span>    <span class="keywordtype">float</span> sigmoid[4096];</div>
+<div class="line"><span class="lineno">   96</span>    <span class="keywordtype">float</span> <a class="code hl_function" href="wide__decoder__kernels_8c.html#a1d6c3b760cc362b62007ec74dfcf223e">sigmoid</a>[4096];</div>
 <div class="line"><span class="lineno">   97</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; rows; ++row) {</div>
 <div class="line"><span class="lineno">   98</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> head = 0; head &lt; num_heads; ++head) {</div>
 <div class="line"><span class="lineno">   99</span>            <span class="keyword">const</span> <span class="keywordtype">size_t</span> offset = (size_t) row * (<span class="keywordtype">size_t</span>) inner_dim</div>
 <div class="line"><span class="lineno">  100</span>                                + (size_t) head * (<span class="keywordtype">size_t</span>) head_dim;</div>
 <div class="line"><span class="lineno">  101</span>            <a class="code hl_function" href="ckernel__engine_8h.html#a21313e5d9f149097d8059085232aabe9">rmsnorm_forward_llama_production</a>(</div>
 <div class="line"><span class="lineno">  102</span>                x + offset, weight, normalized, NULL, 1, head_dim, head_dim, eps);</div>
-<div class="line"><span class="lineno">  103</span>            <a class="code hl_function" href="ckernel__engine_8h.html#a33632320e455741062d562d8aca62627">recurrent_sigmoid_forward_ggml</a>(gate + offset, sigmoid, 1, head_dim);</div>
+<div class="line"><span class="lineno">  103</span>            <a class="code hl_function" href="ckernel__engine_8h.html#a33632320e455741062d562d8aca62627">recurrent_sigmoid_forward_ggml</a>(gate + offset, <a class="code hl_function" href="wide__decoder__kernels_8c.html#a1d6c3b760cc362b62007ec74dfcf223e">sigmoid</a>, 1, head_dim);</div>
 <div class="line"><span class="lineno">  104</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> col = 0; col &lt; head_dim; ++col) {</div>
-<div class="line"><span class="lineno">  105</span>                out[offset + (size_t) col] = normalized[col] * sigmoid[col];</div>
+<div class="line"><span class="lineno">  105</span>                out[offset + (size_t) col] = normalized[col] * <a class="code hl_function" href="wide__decoder__kernels_8c.html#a1d6c3b760cc362b62007ec74dfcf223e">sigmoid</a>[col];</div>
 <div class="line"><span class="lineno">  106</span>            }</div>
 <div class="line"><span class="lineno">  107</span>        }</div>
 <div class="line"><span class="lineno">  108</span>    }</div>
 <div class="line"><span class="lineno">  109</span>}</div>
 <div class="ttc" id="ackernel__engine_8h_html_a33632320e455741062d562d8aca62627"><div class="ttname"><a href="ckernel__engine_8h.html#a33632320e455741062d562d8aca62627">recurrent_sigmoid_forward_ggml</a></div><div class="ttdeci">void recurrent_sigmoid_forward_ggml(const float *x, float *out, int rows, int dim)</div><div class="ttdef"><b>Definition</b> <a href="recurrent__gate__kernels_8c_source.html#l00560">recurrent_gate_kernels.c:560</a></div></div>
+<div class="ttc" id="awide__decoder__kernels_8c_html_a1d6c3b760cc362b62007ec74dfcf223e"><div class="ttname"><a href="wide__decoder__kernels_8c.html#a1d6c3b760cc362b62007ec74dfcf223e">sigmoid</a></div><div class="ttdeci">static float sigmoid(float x)</div><div class="ttdef"><b>Definition</b> <a href="wide__decoder__kernels_8c_source.html#l00037">wide_decoder_kernels.c:37</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="recurrent__gate__kernels_8c_source.html#l00560">recurrent_sigmoid_forward_ggml()</a>, and <a class="el" href="rmsnorm__kernels_8c_source.html#l00267">rmsnorm_forward_llama_production()</a>.</p>
+<p class="reference">References <a class="el" href="recurrent__gate__kernels_8c_source.html#l00560">recurrent_sigmoid_forward_ggml()</a>, <a class="el" href="rmsnorm__kernels_8c_source.html#l00267">rmsnorm_forward_llama_production()</a>, and <a class="el" href="wide__decoder__kernels_8c_source.html#l00037">sigmoid()</a>.</p>
 
 </div>
 </div>
@@ -648,7 +649,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  161</span>    }</div>
 <div class="line"><span class="lineno">  162</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> inner_dim = num_heads * head_dim;</div>
 <div class="line"><span class="lineno">  163</span>    <span class="keywordtype">float</span> normalized[4096];</div>
-<div class="line"><span class="lineno">  164</span>    <span class="keywordtype">float</span> sigmoid[4096];</div>
+<div class="line"><span class="lineno">  164</span>    <span class="keywordtype">float</span> <a class="code hl_function" href="wide__decoder__kernels_8c.html#a1d6c3b760cc362b62007ec74dfcf223e">sigmoid</a>[4096];</div>
 <div class="line"><span class="lineno">  165</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; rows; ++row) {</div>
 <div class="line"><span class="lineno">  166</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> head = 0; head &lt; num_heads; ++head) {</div>
 <div class="line"><span class="lineno">  167</span>            <span class="keyword">const</span> <span class="keywordtype">size_t</span> offset = (size_t)row * (<span class="keywordtype">size_t</span>)inner_dim +</div>
@@ -657,17 +658,17 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  170</span>                x + offset, weight, normalized, NULL,</div>
 <div class="line"><span class="lineno">  171</span>                1, head_dim, head_dim, eps);</div>
 <div class="line"><span class="lineno">  172</span>            <a class="code hl_function" href="ckernel__engine_8h.html#a66184da8c8aaf47ea6f4c1ddb6fb1e7d">recurrent_sigmoid_forward_pytorch_bf16_input_fp32_output</a>(</div>
-<div class="line"><span class="lineno">  173</span>                gate + offset, sigmoid, 1, head_dim);</div>
+<div class="line"><span class="lineno">  173</span>                gate + offset, <a class="code hl_function" href="wide__decoder__kernels_8c.html#a1d6c3b760cc362b62007ec74dfcf223e">sigmoid</a>, 1, head_dim);</div>
 <div class="line"><span class="lineno">  174</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> col = 0; col &lt; head_dim; ++col) {</div>
 <div class="line"><span class="lineno">  175</span>                out[offset + (size_t)col] = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(</div>
-<div class="line"><span class="lineno">  176</span>                    normalized[col] * sigmoid[col]));</div>
+<div class="line"><span class="lineno">  176</span>                    normalized[col] * <a class="code hl_function" href="wide__decoder__kernels_8c.html#a1d6c3b760cc362b62007ec74dfcf223e">sigmoid</a>[col]));</div>
 <div class="line"><span class="lineno">  177</span>            }</div>
 <div class="line"><span class="lineno">  178</span>        }</div>
 <div class="line"><span class="lineno">  179</span>    }</div>
 <div class="line"><span class="lineno">  180</span>}</div>
 <div class="ttc" id="ackernel__engine_8h_html_a66184da8c8aaf47ea6f4c1ddb6fb1e7d"><div class="ttname"><a href="ckernel__engine_8h.html#a66184da8c8aaf47ea6f4c1ddb6fb1e7d">recurrent_sigmoid_forward_pytorch_bf16_input_fp32_output</a></div><div class="ttdeci">void recurrent_sigmoid_forward_pytorch_bf16_input_fp32_output(const float *x, float *out, int rows, int dim)</div><div class="ttdef"><b>Definition</b> <a href="recurrent__gate__kernels_8c_source.html#l00357">recurrent_gate_kernels.c:357</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>, <a class="el" href="recurrent__gate__kernels_8c_source.html#l00357">recurrent_sigmoid_forward_pytorch_bf16_input_fp32_output()</a>, and <a class="el" href="rmsnorm__kernels_8c_source.html#l00474">rmsnorm_forward_pytorch_bf16_storage()</a>.</p>
+<p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>, <a class="el" href="recurrent__gate__kernels_8c_source.html#l00357">recurrent_sigmoid_forward_pytorch_bf16_input_fp32_output()</a>, <a class="el" href="rmsnorm__kernels_8c_source.html#l00474">rmsnorm_forward_pytorch_bf16_storage()</a>, and <a class="el" href="wide__decoder__kernels_8c_source.html#l00037">sigmoid()</a>.</p>
 
 </div>
 </div>

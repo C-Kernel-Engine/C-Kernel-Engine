@@ -146,7 +146,7 @@ Macros</h2></td></tr>
 Functions</h2></td></tr>
 <tr class="memitem:a93be87f3d867edd2bfecc967ef7d677f" id="r_a93be87f3d867edd2bfecc967ef7d677f"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a93be87f3d867edd2bfecc967ef7d677f">assistant_layer_scale_forward</a> (float *hidden, const float *scale, int tokens, int embed_dim)</td></tr>
 <tr class="memitem:a86d5ed3bc2576b6c5b7c824aa1d6ef8e" id="r_a86d5ed3bc2576b6c5b7c824aa1d6ef8e"><td class="memItemLeft" align="right" valign="top">static float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a86d5ed3bc2576b6c5b7c824aa1d6ef8e">ck_bf16_to_f32</a> (uint16_t v)</td></tr>
-<tr class="memitem:a97d42409795897cef50e90f5fadb95e2" id="r_a97d42409795897cef50e90f5fadb95e2"><td class="memItemLeft" align="right" valign="top">static float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a97d42409795897cef50e90f5fadb95e2">ck_gemma4_bf16_dot</a> (const uint16_t *x, const uint16_t *y, int n)</td></tr>
+<tr class="memitem:a97d42409795897cef50e90f5fadb95e2" id="r_a97d42409795897cef50e90f5fadb95e2"><td class="memItemLeft" align="right" valign="top">static float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a97d42409795897cef50e90f5fadb95e2">ck_gemma4_bf16_dot</a> (const uint16_t *x, const uint16_t *y, int <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>)</td></tr>
 <tr class="memitem:a2aa87174026cb74a26c93cba1b96ba10" id="r_a2aa87174026cb74a26c93cba1b96ba10"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a2aa87174026cb74a26c93cba1b96ba10">ck_gemma4_dequant_q5_k_block</a> (const ck_gemma4_block_q5_K *block, float *out)</td></tr>
 <tr class="memitem:a526a613d35ec2249eccff5cacfdb3c73" id="r_a526a613d35ec2249eccff5cacfdb3c73"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a526a613d35ec2249eccff5cacfdb3c73">ck_gemma4_dequant_q5_slice</a> (const void *src, float *dst)</td></tr>
 <tr class="memitem:a9e4416fa435b5ab10dcb7ec5b60eeb46" id="r_a9e4416fa435b5ab10dcb7ec5b60eeb46"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9e4416fa435b5ab10dcb7ec5b60eeb46">ck_gemma4_dequant_q6_slice</a> (const void *src, float *dst)</td></tr>
@@ -155,7 +155,7 @@ Functions</h2></td></tr>
 <tr class="memitem:a30422424fed31c45296604972fcf124e" id="r_a30422424fed31c45296604972fcf124e"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a30422424fed31c45296604972fcf124e">ck_gemma4_embed_row_group</a> (const ck_gemma4_embed_args_t *args, int <a class="el" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>, int tokens)</td></tr>
 <tr class="memitem:a8df789062851b1738820b4eeecd5fded" id="r_a8df789062851b1738820b4eeecd5fded"><td class="memItemLeft" align="right" valign="top">static float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8df789062851b1738820b4eeecd5fded">ck_gemma4_gelu</a> (float x)</td></tr>
 <tr class="memitem:aa2ceae6e66aad8127a5f680b2bf70fd1" id="r_aa2ceae6e66aad8127a5f680b2bf70fd1"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa2ceae6e66aad8127a5f680b2bf70fd1">ck_gemma4_prepare_bf16_range</a> (int begin, int <a class="el" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>, void *opaque)</td></tr>
-<tr class="memitem:a366a3269b17fe454744ebd3f335bb8cc" id="r_a366a3269b17fe454744ebd3f335bb8cc"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a366a3269b17fe454744ebd3f335bb8cc">ck_gemma4_prepare_packed</a> (float *per_layer_input, const float *hidden, const int32_t *token_ids, const void *per_layer_token_emb, const uint16_t *per_layer_model_proj, const float *per_layer_proj_norm, int tokens, int num_layers, int embed_dim, int per_layer_dim, int <a class="el" href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a>, float eps, <a class="el" href="ck__threadpool_8h.html#a8b5fae6d22aa166a212e80d6069c185b">ck_range_fn_t</a> worker)</td></tr>
+<tr class="memitem:a366a3269b17fe454744ebd3f335bb8cc" id="r_a366a3269b17fe454744ebd3f335bb8cc"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a366a3269b17fe454744ebd3f335bb8cc">ck_gemma4_prepare_packed</a> (float *per_layer_input, const float *hidden, const int32_t *token_ids, const void *per_layer_token_emb, const uint16_t *per_layer_model_proj, const float *per_layer_proj_norm, int tokens, int num_layers, int embed_dim, int per_layer_dim, int <a class="el" href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a>, float eps, <a class="el" href="ck__threadpool_8h.html#a8b5fae6d22aa166a212e80d6069c185b">ck_range_fn_t</a> <a class="el" href="checked__text__session_8c.html#a73924e8af3f05f1b23c0ea9c95bd7179">worker</a>)</td></tr>
 <tr class="memitem:afd2cc39f798f71c65fc41e3d7d642f5b" id="r_afd2cc39f798f71c65fc41e3d7d642f5b"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#afd2cc39f798f71c65fc41e3d7d642f5b">ck_gemma4_prepare_packed_range</a> (int begin, int <a class="el" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>, void *opaque, size_t slice_bytes, void(*dequant_slice)(const void *, float *))</td></tr>
 <tr class="memitem:a3bd934b2994fd4fd15d2819330100b04" id="r_a3bd934b2994fd4fd15d2819330100b04"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3bd934b2994fd4fd15d2819330100b04">ck_gemma4_prepare_parallel</a> (int tokens, <a class="el" href="ck__threadpool_8h.html#a8b5fae6d22aa166a212e80d6069c185b">ck_range_fn_t</a> fn, ck_gemma4_prepare_args_t *args)</td></tr>
 <tr class="memitem:ac7a692b609a8048ad70863e7aec40ac2" id="r_ac7a692b609a8048ad70863e7aec40ac2"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac7a692b609a8048ad70863e7aec40ac2">ck_gemma4_prepare_q5_range</a> (int begin, int <a class="el" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>, void *opaque)</td></tr>
@@ -163,7 +163,7 @@ Functions</h2></td></tr>
 <tr class="memitem:a24f3486d9b94d24936ace7c78bc02a80" id="r_a24f3486d9b94d24936ace7c78bc02a80"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a24f3486d9b94d24936ace7c78bc02a80">ck_gemma4_prepare_q8_range</a> (int begin, int <a class="el" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>, void *opaque)</td></tr>
 <tr class="memitem:a2ccfd9ef2d621e944c206120692d8299" id="r_a2ccfd9ef2d621e944c206120692d8299"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a2ccfd9ef2d621e944c206120692d8299">ck_gemma4_projection_scales</a> (const ck_gemma4_prepare_args_t *args, float *gamma, float *token_scale, float *model_scale, float *mix_scale, float *eps)</td></tr>
 <tr class="memitem:ae099e36bff3b434c5da1eb299ef80646" id="r_ae099e36bff3b434c5da1eb299ef80646"><td class="memItemLeft" align="right" valign="top">static uint8_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae099e36bff3b434c5da1eb299ef80646">ck_gemma4_q5_k_value</a> (const ck_gemma4_block_q5_K *block, int subblock, int i)</td></tr>
-<tr class="memitem:ae09646e3100c56024ea482a3125a6fc6" id="r_ae09646e3100c56024ea482a3125a6fc6"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae09646e3100c56024ea482a3125a6fc6">ck_gemma4_rmsnorm_tmp</a> (const float *x, const float *gamma, float *out, int n, float eps)</td></tr>
+<tr class="memitem:ae09646e3100c56024ea482a3125a6fc6" id="r_ae09646e3100c56024ea482a3125a6fc6"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae09646e3100c56024ea482a3125a6fc6">ck_gemma4_rmsnorm_tmp</a> (const float *x, const float *gamma, float *out, int <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, float eps)</td></tr>
 <tr class="memitem:a327edb72784cd87df4f59509fe097860" id="r_a327edb72784cd87df4f59509fe097860"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a327edb72784cd87df4f59509fe097860">ck_gemma4_softcap_values</a> (const ck_gemma4_softcap_args_t *args, size_t begin, size_t <a class="el" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>)</td></tr>
 <tr class="memitem:ad2f1d1f68272472d30b83422ea61ebc6" id="r_ad2f1d1f68272472d30b83422ea61ebc6"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad2f1d1f68272472d30b83422ea61ebc6">ck_gemma4_softcap_worker</a> (int ith, int nth, void *opaque)</td></tr>
 <tr class="memitem:a562d10af21415229ce39871223295450" id="r_a562d10af21415229ce39871223295450"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a562d10af21415229ce39871223295450">ck_gemma4_unpack_q5_k_scales</a> (const uint8_t *scales, uint8_t *sc, uint8_t *m)</td></tr>
@@ -231,13 +231,17 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  601</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno">  602</span>    }</div>
 <div class="line"><span class="lineno">  603</span> </div>
-<div class="line"><span class="lineno">  604</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> s = scale[0];</div>
-<div class="line"><span class="lineno">  605</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> n = (size_t)tokens * (<span class="keywordtype">size_t</span>)embed_dim;</div>
-<div class="line"><span class="lineno">  606</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; n; ++i) {</div>
-<div class="line"><span class="lineno">  607</span>        hidden[i] *= s;</div>
+<div class="line"><span class="lineno">  604</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a> = scale[0];</div>
+<div class="line"><span class="lineno">  605</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = (size_t)tokens * (<span class="keywordtype">size_t</span>)embed_dim;</div>
+<div class="line"><span class="lineno">  606</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; ++i) {</div>
+<div class="line"><span class="lineno">  607</span>        hidden[i] *= <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>;</div>
 <div class="line"><span class="lineno">  608</span>    }</div>
 <div class="line"><span class="lineno">  609</span>}</div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
+<div class="ttc" id="arank__bpe_8c_html_ab51cd24d34f6509eafb5e059f4c7d10e"><div class="ttname"><a href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a></div><div class="ttdeci">char * s</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00013">rank_bpe.c:13</a></div></div>
 </div><!-- fragment -->
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>, and <a class="el" href="rank__bpe_8c_source.html#l00013">s</a>.</p>
+
 </div>
 </div>
 <a id="a86d5ed3bc2576b6c5b7c824aa1d6ef8e" name="a86d5ed3bc2576b6c5b7c824aa1d6ef8e"></a>
@@ -319,7 +323,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   49</span>    __m256 c4 = _mm256_setzero_ps();</div>
 <div class="line"><span class="lineno">   50</span><span class="preprocessor">#define CK_GEMMA4_LOAD_BF16(p) _mm256_castsi256_ps(_mm256_slli_epi32( \</span></div>
 <div class="line"><span class="lineno">   51</span><span class="preprocessor">    _mm256_cvtepu16_epi32(_mm_loadu_si128((const __m128i *)(p))), 16))</span></div>
-<div class="line"><span class="lineno">   52</span>    <span class="keywordflow">for</span> (; i + 32 &lt;= n; i += 32) {</div>
+<div class="line"><span class="lineno">   52</span>    <span class="keywordflow">for</span> (; i + 32 &lt;= <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; i += 32) {</div>
 <div class="line"><span class="lineno">   53</span>        c1 = _mm256_add_ps(_mm256_mul_ps(CK_GEMMA4_LOAD_BF16(x + i),</div>
 <div class="line"><span class="lineno">   54</span>                                         CK_GEMMA4_LOAD_BF16(y + i)), c1);</div>
 <div class="line"><span class="lineno">   55</span>        c2 = _mm256_add_ps(_mm256_mul_ps(CK_GEMMA4_LOAD_BF16(x + i + 8),</div>
@@ -336,14 +340,14 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   66</span>    g = _mm_add_ss(g, _mm_movehdup_ps(g));</div>
 <div class="line"><span class="lineno">   67</span>    sum = (double)_mm_cvtss_f32(g);</div>
 <div class="line"><span class="lineno">   68</span><span class="preprocessor">#endif</span></div>
-<div class="line"><span class="lineno">   69</span>    <span class="keywordflow">for</span> (; i &lt; n; ++i) {</div>
+<div class="line"><span class="lineno">   69</span>    <span class="keywordflow">for</span> (; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; ++i) {</div>
 <div class="line"><span class="lineno">   70</span>        sum += (double)(<a class="code hl_function" href="#a86d5ed3bc2576b6c5b7c824aa1d6ef8e">ck_bf16_to_f32</a>(x[i]) * <a class="code hl_function" href="#a86d5ed3bc2576b6c5b7c824aa1d6ef8e">ck_bf16_to_f32</a>(y[i]));</div>
 <div class="line"><span class="lineno">   71</span>    }</div>
 <div class="line"><span class="lineno">   72</span>    <span class="keywordflow">return</span> (<span class="keywordtype">float</span>)sum;</div>
 <div class="line"><span class="lineno">   73</span>}</div>
 <div class="ttc" id="agemma4__per__layer__embed_8c_html_a86d5ed3bc2576b6c5b7c824aa1d6ef8e"><div class="ttname"><a href="#a86d5ed3bc2576b6c5b7c824aa1d6ef8e">ck_bf16_to_f32</a></div><div class="ttdeci">static float ck_bf16_to_f32(uint16_t v)</div><div class="ttdef"><b>Definition</b> <a href="gemma4__per__layer__embed_8c_source.html#l00032">gemma4_per_layer_embed.c:32</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00032">ck_bf16_to_f32()</a>.</p>
+<p class="reference">References <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00032">ck_bf16_to_f32()</a>, and <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00275">ck_gemma4_prepare_bf16_range()</a>, and <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00207">ck_gemma4_prepare_packed_range()</a>.</p>
 
@@ -383,11 +387,11 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  121</span>    <a class="code hl_function" href="#a562d10af21415229ce39871223295450">ck_gemma4_unpack_q5_k_scales</a>(block-&gt;scales, sc, m);</div>
 <div class="line"><span class="lineno">  122</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> d = <a class="code hl_define" href="ckernel__quant_8h.html#a7edd411b02255eed928c775b91396c2a">CK_FP16_TO_FP32</a>(block-&gt;d);</div>
 <div class="line"><span class="lineno">  123</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> dmin = <a class="code hl_define" href="ckernel__quant_8h.html#a7edd411b02255eed928c775b91396c2a">CK_FP16_TO_FP32</a>(block-&gt;dmin);</div>
-<div class="line"><span class="lineno">  124</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> s = 0; s &lt; 8; ++s) {</div>
-<div class="line"><span class="lineno">  125</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> scale = d * (float)sc[s];</div>
-<div class="line"><span class="lineno">  126</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> minv = dmin * (float)m[s];</div>
+<div class="line"><span class="lineno">  124</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a> = 0; <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a> &lt; 8; ++<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>) {</div>
+<div class="line"><span class="lineno">  125</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> scale = d * (float)sc[<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>];</div>
+<div class="line"><span class="lineno">  126</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> minv = dmin * (float)m[<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>];</div>
 <div class="line"><span class="lineno">  127</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; 32; ++i) {</div>
-<div class="line"><span class="lineno">  128</span>            out[s * 32 + i] = scale * (float)<a class="code hl_function" href="#ae099e36bff3b434c5da1eb299ef80646">ck_gemma4_q5_k_value</a>(block, s, i) - minv;</div>
+<div class="line"><span class="lineno">  128</span>            out[<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a> * 32 + i] = scale * (float)<a class="code hl_function" href="#ae099e36bff3b434c5da1eb299ef80646">ck_gemma4_q5_k_value</a>(block, <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>, i) - minv;</div>
 <div class="line"><span class="lineno">  129</span>        }</div>
 <div class="line"><span class="lineno">  130</span>    }</div>
 <div class="line"><span class="lineno">  131</span>}</div>
@@ -395,7 +399,7 @@ Functions</h2></td></tr>
 <div class="ttc" id="agemma4__per__layer__embed_8c_html_a562d10af21415229ce39871223295450"><div class="ttname"><a href="#a562d10af21415229ce39871223295450">ck_gemma4_unpack_q5_k_scales</a></div><div class="ttdeci">static void ck_gemma4_unpack_q5_k_scales(const uint8_t *scales, uint8_t *sc, uint8_t *m)</div><div class="ttdef"><b>Definition</b> <a href="gemma4__per__layer__embed_8c_source.html#l00086">gemma4_per_layer_embed.c:86</a></div></div>
 <div class="ttc" id="agemma4__per__layer__embed_8c_html_ae099e36bff3b434c5da1eb299ef80646"><div class="ttname"><a href="#ae099e36bff3b434c5da1eb299ef80646">ck_gemma4_q5_k_value</a></div><div class="ttdeci">static uint8_t ck_gemma4_q5_k_value(const ck_gemma4_block_q5_K *block, int subblock, int i)</div><div class="ttdef"><b>Definition</b> <a href="gemma4__per__layer__embed_8c_source.html#l00109">gemma4_per_layer_embed.c:109</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="ckernel__quant_8h_source.html#l00474">CK_FP16_TO_FP32</a>, <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00109">ck_gemma4_q5_k_value()</a>, and <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00086">ck_gemma4_unpack_q5_k_scales()</a>.</p>
+<p class="reference">References <a class="el" href="ckernel__quant_8h_source.html#l00474">CK_FP16_TO_FP32</a>, <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00109">ck_gemma4_q5_k_value()</a>, <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00086">ck_gemma4_unpack_q5_k_scales()</a>, and <a class="el" href="rank__bpe_8c_source.html#l00013">s</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00163">ck_gemma4_dequant_q5_slice()</a>.</p>
 
@@ -899,13 +903,14 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  366</span>        .vocab_size = <a class="code hl_variable" href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a>,</div>
 <div class="line"><span class="lineno">  367</span>        .eps = eps,</div>
 <div class="line"><span class="lineno">  368</span>    };</div>
-<div class="line"><span class="lineno">  369</span>    <a class="code hl_function" href="#a3bd934b2994fd4fd15d2819330100b04">ck_gemma4_prepare_parallel</a>(tokens, worker, &amp;args);</div>
+<div class="line"><span class="lineno">  369</span>    <a class="code hl_function" href="#a3bd934b2994fd4fd15d2819330100b04">ck_gemma4_prepare_parallel</a>(tokens, <a class="code hl_function" href="checked__text__session_8c.html#a73924e8af3f05f1b23c0ea9c95bd7179">worker</a>, &amp;args);</div>
 <div class="line"><span class="lineno">  370</span>}</div>
+<div class="ttc" id="achecked__text__session_8c_html_a73924e8af3f05f1b23c0ea9c95bd7179"><div class="ttname"><a href="checked__text__session_8c.html#a73924e8af3f05f1b23c0ea9c95bd7179">worker</a></div><div class="ttdeci">static void worker(void)</div><div class="ttdef"><b>Definition</b> <a href="checked__text__session_8c_source.html#l00146">checked_text_session.c:146</a></div></div>
 <div class="ttc" id="agemma4__per__layer__embed_8c_html_a0f2251e860e038855b37b4f6cb135cce"><div class="ttname"><a href="#a0f2251e860e038855b37b4f6cb135cce">CK_GEMMA4_MAX_EMBED_DIM</a></div><div class="ttdeci">#define CK_GEMMA4_MAX_EMBED_DIM</div><div class="ttdef"><b>Definition</b> <a href="gemma4__per__layer__embed_8c_source.html#l00030">gemma4_per_layer_embed.c:30</a></div></div>
 <div class="ttc" id="agemma4__per__layer__embed_8c_html_a3bd934b2994fd4fd15d2819330100b04"><div class="ttname"><a href="#a3bd934b2994fd4fd15d2819330100b04">ck_gemma4_prepare_parallel</a></div><div class="ttdeci">static void ck_gemma4_prepare_parallel(int tokens, ck_range_fn_t fn, ck_gemma4_prepare_args_t *args)</div><div class="ttdef"><b>Definition</b> <a href="gemma4__per__layer__embed_8c_source.html#l00325">gemma4_per_layer_embed.c:325</a></div></div>
 <div class="ttc" id="atrue__bpe_8h_html_aa47c8f70dd1f7e8ed4d6c282015f9697"><div class="ttname"><a href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a></div><div class="ttdeci">int vocab_size</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00204">true_bpe.h:204</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00030">CK_GEMMA4_MAX_EMBED_DIM</a>, <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00325">ck_gemma4_prepare_parallel()</a>, <a class="el" href="ckernel__quant_8h_source.html#l00164">QK_K</a>, and <a class="el" href="true__bpe_8h_source.html#l00204">vocab_size</a>.</p>
+<p class="reference">References <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00030">CK_GEMMA4_MAX_EMBED_DIM</a>, <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00325">ck_gemma4_prepare_parallel()</a>, <a class="el" href="ckernel__quant_8h_source.html#l00164">QK_K</a>, <a class="el" href="true__bpe_8h_source.html#l00204">vocab_size</a>, and <a class="el" href="checked__text__session_8c_source.html#l00146">worker()</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00372">gemma4_per_layer_prepare_forward()</a>, <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00391">gemma4_per_layer_prepare_q6_k_forward()</a>, and <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00410">gemma4_per_layer_prepare_q8_0_forward()</a>.</p>
 
@@ -1352,19 +1357,21 @@ Functions</h2></td></tr>
 <p class="definition">Definition at line <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00133">133</a> of file <a class="el" href="gemma4__per__layer__embed_8c_source.html">gemma4_per_layer_embed.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">  134</span>{</div>
 <div class="line"><span class="lineno">  135</span>    <span class="keywordtype">double</span> ss = 0.0;</div>
-<div class="line"><span class="lineno">  136</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; n; ++i) {</div>
+<div class="line"><span class="lineno">  136</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; ++i) {</div>
 <div class="line"><span class="lineno">  137</span><span class="preprocessor">#ifdef CK_F16_FP32_INPUT</span></div>
 <div class="line"><span class="lineno">  138</span>        ss += (double)(x[i] * x[i]);</div>
 <div class="line"><span class="lineno">  139</span><span class="preprocessor">#else</span></div>
 <div class="line"><span class="lineno">  140</span>        ss += (double)x[i] * (<span class="keywordtype">double</span>)x[i];</div>
 <div class="line"><span class="lineno">  141</span><span class="preprocessor">#endif</span></div>
 <div class="line"><span class="lineno">  142</span>    }</div>
-<div class="line"><span class="lineno">  143</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> scale = 1.0f / sqrtf((<span class="keywordtype">float</span>)(ss / (<span class="keywordtype">double</span>)n) + eps);</div>
-<div class="line"><span class="lineno">  144</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; n; ++i) {</div>
+<div class="line"><span class="lineno">  143</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> scale = 1.0f / sqrtf((<span class="keywordtype">float</span>)(ss / (<span class="keywordtype">double</span>)<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>) + eps);</div>
+<div class="line"><span class="lineno">  144</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; ++i) {</div>
 <div class="line"><span class="lineno">  145</span>        out[i] = x[i] * scale * gamma[i];</div>
 <div class="line"><span class="lineno">  146</span>    }</div>
 <div class="line"><span class="lineno">  147</span>}</div>
 </div><!-- fragment -->
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
+
 <p class="reference">Referenced by <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00275">ck_gemma4_prepare_bf16_range()</a>, and <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00207">ck_gemma4_prepare_packed_range()</a>.</p>
 
 </div>
@@ -1451,14 +1458,14 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  628</span>    <span class="keyword">const</span> ck_gemma4_softcap_args_t *args = opaque;</div>
 <div class="line"><span class="lineno">  629</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> span = args-&gt;count / (size_t)nth;</div>
 <div class="line"><span class="lineno">  630</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> extra = args-&gt;count % (size_t)nth;</div>
-<div class="line"><span class="lineno">  631</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> worker = (size_t)ith;</div>
-<div class="line"><span class="lineno">  632</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> begin = worker * span + (worker &lt; extra ? worker : extra);</div>
-<div class="line"><span class="lineno">  633</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a> = begin + span + (worker &lt; extra);</div>
+<div class="line"><span class="lineno">  631</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> <a class="code hl_function" href="checked__text__session_8c.html#a73924e8af3f05f1b23c0ea9c95bd7179">worker</a> = (size_t)ith;</div>
+<div class="line"><span class="lineno">  632</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> begin = <a class="code hl_function" href="checked__text__session_8c.html#a73924e8af3f05f1b23c0ea9c95bd7179">worker</a> * span + (<a class="code hl_function" href="checked__text__session_8c.html#a73924e8af3f05f1b23c0ea9c95bd7179">worker</a> &lt; extra ? <a class="code hl_function" href="checked__text__session_8c.html#a73924e8af3f05f1b23c0ea9c95bd7179">worker</a> : extra);</div>
+<div class="line"><span class="lineno">  633</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a> = begin + span + (<a class="code hl_function" href="checked__text__session_8c.html#a73924e8af3f05f1b23c0ea9c95bd7179">worker</a> &lt; extra);</div>
 <div class="line"><span class="lineno">  634</span>    <a class="code hl_function" href="#a327edb72784cd87df4f59509fe097860">ck_gemma4_softcap_values</a>(args, begin, <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>);</div>
 <div class="line"><span class="lineno">  635</span>}</div>
 <div class="ttc" id="agemma4__per__layer__embed_8c_html_a327edb72784cd87df4f59509fe097860"><div class="ttname"><a href="#a327edb72784cd87df4f59509fe097860">ck_gemma4_softcap_values</a></div><div class="ttdeci">static void ck_gemma4_softcap_values(const ck_gemma4_softcap_args_t *args, size_t begin, size_t end)</div><div class="ttdef"><b>Definition</b> <a href="gemma4__per__layer__embed_8c_source.html#l00618">gemma4_per_layer_embed.c:618</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00618">ck_gemma4_softcap_values()</a>, and <a class="el" href="utf8_8c_source.html#l00215">end</a>.</p>
+<p class="reference">References <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00618">ck_gemma4_softcap_values()</a>, <a class="el" href="utf8_8c_source.html#l00215">end</a>, and <a class="el" href="checked__text__session_8c_source.html#l00146">worker()</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="gemma4__per__layer__embed_8c_source.html#l00637">gemma4_final_logit_softcap_forward()</a>.</p>
 
@@ -1600,15 +1607,15 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno"> 1277</span>            <span class="keywordtype">int</span> rows = (output_end - index) / N;</div>
 <div class="line"><span class="lineno"> 1278</span>            <span class="keywordflow">if</span> (rows &gt; 32) rows = 32;</div>
 <div class="line"><span class="lineno"> 1279</span>            rows -= rows % 3;</div>
-<div class="line"><span class="lineno"> 1280</span>            <span class="keywordtype">int</span> n = 0;</div>
-<div class="line"><span class="lineno"> 1281</span>            <span class="keywordflow">for</span> (; n + 4 &lt;= N; n += 4)</div>
+<div class="line"><span class="lineno"> 1280</span>            <span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = 0;</div>
+<div class="line"><span class="lineno"> 1281</span>            <span class="keywordflow">for</span> (; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + 4 &lt;= N; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> += 4)</div>
 <div class="line"><span class="lineno"> 1282</span>                <span class="keywordflow">for</span> (<span class="keywordtype">int</span> r = 0; r &lt; rows; r += 3)</div>
 <div class="line"><span class="lineno"> 1283</span>                    ck_gemm_nt_f32_llama_production_m3n4_avx2(</div>
-<div class="line"><span class="lineno"> 1284</span>                        A, B, bias, <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>, N, K, row + r, n);</div>
-<div class="line"><span class="lineno"> 1285</span>            <span class="keywordflow">for</span> (; n &lt; N; ++n)</div>
+<div class="line"><span class="lineno"> 1284</span>                        A, B, bias, <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>, N, K, row + r, <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>);</div>
+<div class="line"><span class="lineno"> 1285</span>            <span class="keywordflow">for</span> (; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt; N; ++<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>)</div>
 <div class="line"><span class="lineno"> 1286</span>                <span class="keywordflow">for</span> (<span class="keywordtype">int</span> r = 0; r &lt; rows; ++r)</div>
 <div class="line"><span class="lineno"> 1287</span>                    <a class="code hl_function" href="gemm__kernels_8c.html#a5b6e336e88f6e42a743eaea511bb59f3">ck_gemm_nt_f32_llama_production_output</a>(</div>
-<div class="line"><span class="lineno"> 1288</span>                        A, B, bias, <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>, M, N, K, (row + r) * N + n);</div>
+<div class="line"><span class="lineno"> 1288</span>                        A, B, bias, <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>, M, N, K, (row + r) * N + <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>);</div>
 <div class="line"><span class="lineno"> 1289</span>            index += rows * N;</div>
 <div class="line"><span class="lineno"> 1290</span>            <span class="keywordflow">continue</span>;</div>
 <div class="line"><span class="lineno"> 1291</span>        }</div>
@@ -1620,14 +1627,14 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno"> 1297</span>            <span class="keywordtype">int</span> rows = (output_end - index) / N;</div>
 <div class="line"><span class="lineno"> 1298</span>            <span class="keywordflow">if</span> (rows &gt; 32) rows = 32;</div>
 <div class="line"><span class="lineno"> 1299</span>            rows -= rows % 4;</div>
-<div class="line"><span class="lineno"> 1300</span>            <span class="keywordtype">int</span> n = 0;</div>
-<div class="line"><span class="lineno"> 1301</span>            <span class="keywordflow">for</span> (; n + 1 &lt; N; n += 2)</div>
+<div class="line"><span class="lineno"> 1300</span>            <span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = 0;</div>
+<div class="line"><span class="lineno"> 1301</span>            <span class="keywordflow">for</span> (; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> + 1 &lt; N; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> += 2)</div>
 <div class="line"><span class="lineno"> 1302</span>                <span class="keywordflow">for</span> (<span class="keywordtype">int</span> r = 0; r &lt; rows; r += 4)</div>
-<div class="line"><span class="lineno"> 1303</span>                    ck_gemm_nt_f32_llama_production_m4n2_avx2(A, B, bias, <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>, N, K, row + r, n);</div>
-<div class="line"><span class="lineno"> 1304</span>            <span class="keywordflow">if</span> (n &lt; N) {</div>
+<div class="line"><span class="lineno"> 1303</span>                    ck_gemm_nt_f32_llama_production_m4n2_avx2(A, B, bias, <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>, N, K, row + r, <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>);</div>
+<div class="line"><span class="lineno"> 1304</span>            <span class="keywordflow">if</span> (<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt; N) {</div>
 <div class="line"><span class="lineno"> 1305</span>                <span class="keywordflow">for</span> (<span class="keywordtype">int</span> r = 0; r &lt; rows; ++r)</div>
 <div class="line"><span class="lineno"> 1306</span>                    <a class="code hl_function" href="gemm__kernels_8c.html#a5b6e336e88f6e42a743eaea511bb59f3">ck_gemm_nt_f32_llama_production_output</a>(</div>
-<div class="line"><span class="lineno"> 1307</span>                        A, B, bias, <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>, M, N, K, (row + r) * N + n);</div>
+<div class="line"><span class="lineno"> 1307</span>                        A, B, bias, <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>, M, N, K, (row + r) * N + <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>);</div>
 <div class="line"><span class="lineno"> 1308</span>            }</div>
 <div class="line"><span class="lineno"> 1309</span>            index += rows * N;</div>
 <div class="line"><span class="lineno"> 1310</span>            <span class="keywordflow">continue</span>;</div>

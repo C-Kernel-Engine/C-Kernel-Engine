@@ -138,7 +138,7 @@ $(function(){initNavTree('ck__tokenizer__v2_8c.html','',''); });
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
 <tr class="memitem:a4de5533c0e1c9f89bfb77bee05cf97fd" id="r_a4de5533c0e1c9f89bfb77bee05cf97fd"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a4de5533c0e1c9f89bfb77bee05cf97fd">ck_tokenizer_load_binary</a> (<a class="el" href="structCKTokenizer.html">CKTokenizer</a> *tok, int <a class="el" href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a>, const int32_t *<a class="el" href="true__bpe_8h.html#ab366d3078c02b7305089770c9de837b9">offsets</a>, const char *<a class="el" href="true__bpe_8h.html#a24d810ef07e5196cf41374aba53c3021">strings</a>, int <a class="el" href="true__bpe_8h.html#a23e4d8a6c1c7c5660fd950589c26c9ca">num_merges</a>, const int32_t *<a class="el" href="true__bpe_8h.html#a2b7dde9ca7f0e8b68ba08a1a72af47a0">merges</a>)</td></tr>
-<tr class="memitem:a6f11f138126f83f02adef65dc6ceef4b" id="r_a6f11f138126f83f02adef65dc6ceef4b"><td class="memItemLeft" align="right" valign="top">static uint32_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a6f11f138126f83f02adef65dc6ceef4b">hash_string</a> (const char *s, int len)</td></tr>
+<tr class="memitem:a6f11f138126f83f02adef65dc6ceef4b" id="r_a6f11f138126f83f02adef65dc6ceef4b"><td class="memItemLeft" align="right" valign="top">static uint32_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a6f11f138126f83f02adef65dc6ceef4b">hash_string</a> (const char *<a class="el" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>, int len)</td></tr>
 </table>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
 <a id="a4de5533c0e1c9f89bfb77bee05cf97fd" name="a4de5533c0e1c9f89bfb77bee05cf97fd"></a>
@@ -283,12 +283,15 @@ Functions</h2></td></tr>
 <div class="fragment"><div class="line"><span class="lineno">    9</span>                                                    {</div>
 <div class="line"><span class="lineno">   10</span>    uint32_t hash = 2166136261u;</div>
 <div class="line"><span class="lineno">   11</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; len; i++) {</div>
-<div class="line"><span class="lineno">   12</span>        hash ^= (uint8_t)s[i];</div>
+<div class="line"><span class="lineno">   12</span>        hash ^= (uint8_t)<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>[i];</div>
 <div class="line"><span class="lineno">   13</span>        hash *= 16777619u;</div>
 <div class="line"><span class="lineno">   14</span>    }</div>
 <div class="line"><span class="lineno">   15</span>    <span class="keywordflow">return</span> hash;</div>
 <div class="line"><span class="lineno">   16</span>}</div>
+<div class="ttc" id="arank__bpe_8c_html_ab51cd24d34f6509eafb5e059f4c7d10e"><div class="ttname"><a href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a></div><div class="ttdeci">char * s</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00013">rank_bpe.c:13</a></div></div>
 </div><!-- fragment -->
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00013">s</a>.</p>
+
 <p class="reference">Referenced by <a class="el" href="ck__tokenizer__v2_8c_source.html#l00018">ck_tokenizer_load_binary()</a>.</p>
 
 </div>

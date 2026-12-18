@@ -249,8 +249,8 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  101</span> </div>
 <div class="line"><span class="lineno">  102</span>        <span class="keywordflow">while</span> (remaining &gt; 0) {</div>
 <div class="line"><span class="lineno">  103</span>            <span class="keywordtype">size_t</span> take = remaining &gt; <a class="code hl_define" href="ckernel__model__load__v4_8c.html#a67e84fc401bf37b246b7e4a1501ccdf6">COPY_CHUNK</a> ? <a class="code hl_define" href="ckernel__model__load__v4_8c.html#a67e84fc401bf37b246b7e4a1501ccdf6">COPY_CHUNK</a> : (size_t)remaining;</div>
-<div class="line"><span class="lineno">  104</span>            <span class="keywordtype">size_t</span> n = fread(buf, 1, take, wf);</div>
-<div class="line"><span class="lineno">  105</span>            <span class="keywordflow">if</span> (n != take) {</div>
+<div class="line"><span class="lineno">  104</span>            <span class="keywordtype">size_t</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = fread(buf, 1, take, wf);</div>
+<div class="line"><span class="lineno">  105</span>            <span class="keywordflow">if</span> (<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> != take) {</div>
 <div class="line"><span class="lineno">  106</span>                fprintf(stderr, <span class="stringliteral">&quot;ck_load_weights_manifest_v4: short read\n&quot;</span>);</div>
 <div class="line"><span class="lineno">  107</span>                free(buf);</div>
 <div class="line"><span class="lineno">  108</span>                fclose(mf);</div>
@@ -271,8 +271,9 @@ Functions</h2></td></tr>
 <div class="ttc" id="ackernel__model__load__v4_8c_html_a44cc26d37aa57ab8f15f876824ae2f09"><div class="ttname"><a href="ckernel__model__load__v4_8c.html#a44cc26d37aa57ab8f15f876824ae2f09">parse_u64</a></div><div class="ttdeci">static unsigned long long parse_u64(const char *s)</div><div class="ttdef"><b>Definition</b> <a href="ckernel__model__load__v4_8c_source.html#l00019">ckernel_model_load_v4.c:19</a></div></div>
 <div class="ttc" id="ackernel__model__load__v4_8c_html_a67e84fc401bf37b246b7e4a1501ccdf6"><div class="ttname"><a href="ckernel__model__load__v4_8c.html#a67e84fc401bf37b246b7e4a1501ccdf6">COPY_CHUNK</a></div><div class="ttdeci">#define COPY_CHUNK</div><div class="ttdef"><b>Definition</b> <a href="ckernel__model__load__v4_8c_source.html#l00013">ckernel_model_load_v4.c:13</a></div></div>
 <div class="ttc" id="ackernel__model__load__v4_8c_html_aff189f41b88c0561326386ce8f84c57d"><div class="ttname"><a href="ckernel__model__load__v4_8c.html#aff189f41b88c0561326386ce8f84c57d">MANIFEST_LINE_MAX</a></div><div class="ttdeci">#define MANIFEST_LINE_MAX</div><div class="ttdef"><b>Definition</b> <a href="ckernel__model__load__v4_8c_source.html#l00012">ckernel_model_load_v4.c:12</a></div></div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="ckernel__model__load__v4_8c_source.html#l00013">COPY_CHUNK</a>, <a class="el" href="ckernel__model__load__v4_8c_source.html#l00012">MANIFEST_LINE_MAX</a>, and <a class="el" href="ckernel__model__load__v4_8c_source.html#l00019">parse_u64()</a>.</p>
+<p class="reference">References <a class="el" href="ckernel__model__load__v4_8c_source.html#l00013">COPY_CHUNK</a>, <a class="el" href="ckernel__model__load__v4_8c_source.html#l00012">MANIFEST_LINE_MAX</a>, <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>, and <a class="el" href="ckernel__model__load__v4_8c_source.html#l00019">parse_u64()</a>.</p>
 
 </div>
 </div>

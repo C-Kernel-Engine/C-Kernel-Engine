@@ -142,9 +142,9 @@ Functions</h2></td></tr>
 <tr class="memitem:ac1eb7292fe2a8641b5ccfea67f400c40" id="r_ac1eb7292fe2a8641b5ccfea67f400c40"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac1eb7292fe2a8641b5ccfea67f400c40">ck_token_span_mean_backward_f32</a> (const float *d_output, size_t d_output_elements, size_t d_output_stride, const int32_t *spans, size_t span_elements, size_t span_count, float *d_input, size_t d_input_elements, size_t d_input_stride, float *scratch, size_t scratch_elements, size_t token_capacity, size_t valid_tokens, size_t channels)</td></tr>
 <tr class="memitem:a0390d5e67a121240f392bad4bc4e0a73" id="r_a0390d5e67a121240f392bad4bc4e0a73"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a0390d5e67a121240f392bad4bc4e0a73">finite_rows</a> (const float *p, size_t rows, size_t cols, size_t stride)</td></tr>
 <tr class="memitem:ae6a8e3a1b9707894c2f132dbaf465a99" id="r_ae6a8e3a1b9707894c2f132dbaf465a99"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae6a8e3a1b9707894c2f132dbaf465a99">mul</a> (size_t a, size_t b, size_t *out)</td></tr>
-<tr class="memitem:ac509acc22171a5c63f95d786fc23ed57" id="r_ac509acc22171a5c63f95d786fc23ed57"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac509acc22171a5c63f95d786fc23ed57">overlaps</a> (const void *a, size_t n, const void *b, size_t m)</td></tr>
+<tr class="memitem:ac509acc22171a5c63f95d786fc23ed57" id="r_ac509acc22171a5c63f95d786fc23ed57"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac509acc22171a5c63f95d786fc23ed57">overlaps</a> (const void *a, size_t <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, const void *b, size_t m)</td></tr>
 <tr class="memitem:a46108ba5cf1a108c352d0a8c93401c66" id="r_a46108ba5cf1a108c352d0a8c93401c66"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a46108ba5cf1a108c352d0a8c93401c66">publish</a> (float *dest, size_t stride, const float *src, size_t rows, size_t cols)</td></tr>
-<tr class="memitem:a958ae5ec70dedb28b7f30716bd875a9e" id="r_a958ae5ec70dedb28b7f30716bd875a9e"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a958ae5ec70dedb28b7f30716bd875a9e">region</a> (const void *p, size_t n)</td></tr>
+<tr class="memitem:a958ae5ec70dedb28b7f30716bd875a9e" id="r_a958ae5ec70dedb28b7f30716bd875a9e"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a958ae5ec70dedb28b7f30716bd875a9e">region</a> (const void *p, size_t <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>)</td></tr>
 <tr class="memitem:a41e4893704ee738b286ee68e99ce9c31" id="r_a41e4893704ee738b286ee68e99ce9c31"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a41e4893704ee738b286ee68e99ce9c31">span</a> (size_t rows, size_t cols, size_t stride, size_t elements)</td></tr>
 <tr class="memitem:a17365fd3d8b89e2135abbd6fa0689ed9" id="r_a17365fd3d8b89e2135abbd6fa0689ed9"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a17365fd3d8b89e2135abbd6fa0689ed9">store</a> (float *p, double x)</td></tr>
 </table>
@@ -589,21 +589,22 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   53</span>    <span class="keyword">const</span> <span class="keywordtype">void</span> *ptrs[]={d_output,spans,d_input,scratch};</div>
 <div class="line"><span class="lineno">   54</span>    <span class="keywordtype">size_t</span> sizes[]={d_output_elements,span_elements,d_input_elements,scratch_elements};</div>
 <div class="line"><span class="lineno">   55</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="#a8da80aba57abf082e0fd2a59f5b25cd7">check_regions</a>(ptrs,sizes,4,2) || !<a class="code hl_function" href="#a0390d5e67a121240f392bad4bc4e0a73">finite_rows</a>(d_output,span_count,channels,d_output_stride)) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">   56</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> s=0; s&lt;span_count; ++s)</div>
-<div class="line"><span class="lineno">   57</span>        <span class="keywordflow">if</span> (spans[2*s]&lt;0 || spans[2*s+1]&lt;=spans[2*s] || (<span class="keywordtype">size_t</span>)spans[2*s+1]&gt;valid_tokens) <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">   56</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>=0; <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>&lt;span_count; ++<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>)</div>
+<div class="line"><span class="lineno">   57</span>        <span class="keywordflow">if</span> (spans[2*<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>]&lt;0 || spans[2*<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>+1]&lt;=spans[2*<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>] || (<span class="keywordtype">size_t</span>)spans[2*<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>+1]&gt;valid_tokens) <span class="keywordflow">return</span> -2;</div>
 <div class="line"><span class="lineno">   58</span>    <span class="comment">/* Ascending span order; one rounded sum per token/channel. Unreferenced</span></div>
 <div class="line"><span class="lineno">   59</span><span class="comment">       valid tokens receive zero. Inactive capacity and row padding stay intact. */</span></div>
 <div class="line"><span class="lineno">   60</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> t=0; t&lt;valid_tokens; ++t) <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> c=0; c&lt;channels; ++c) {</div>
 <div class="line"><span class="lineno">   61</span>        <span class="keywordtype">double</span> sum=0;</div>
-<div class="line"><span class="lineno">   62</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> s=0; s&lt;span_count; ++s)</div>
-<div class="line"><span class="lineno">   63</span>            <span class="keywordflow">if</span> ((<span class="keywordtype">size_t</span>)spans[2*s]&lt;=t &amp;&amp; t&lt;(<span class="keywordtype">size_t</span>)spans[2*s+1])</div>
-<div class="line"><span class="lineno">   64</span>                sum+=(double)d_output[s*d_output_stride+c]/(<span class="keywordtype">double</span>)(spans[2*s+1]-spans[2*s]);</div>
+<div class="line"><span class="lineno">   62</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>=0; <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>&lt;span_count; ++<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>)</div>
+<div class="line"><span class="lineno">   63</span>            <span class="keywordflow">if</span> ((<span class="keywordtype">size_t</span>)spans[2*<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>]&lt;=t &amp;&amp; t&lt;(<span class="keywordtype">size_t</span>)spans[2*<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>+1])</div>
+<div class="line"><span class="lineno">   64</span>                sum+=(double)d_output[<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>*d_output_stride+c]/(<span class="keywordtype">double</span>)(spans[2*<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>+1]-spans[2*<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>]);</div>
 <div class="line"><span class="lineno">   65</span>        <span class="keywordflow">if</span> (!<a class="code hl_function" href="#a17365fd3d8b89e2135abbd6fa0689ed9">store</a>(scratch+t*channels+c,sum)) <span class="keywordflow">return</span> -1;</div>
 <div class="line"><span class="lineno">   66</span>    }</div>
 <div class="line"><span class="lineno">   67</span>    <a class="code hl_function" href="#a46108ba5cf1a108c352d0a8c93401c66">publish</a>(d_input,d_input_stride,scratch,valid_tokens,channels); <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno">   68</span>}</div>
+<div class="ttc" id="arank__bpe_8c_html_ab51cd24d34f6509eafb5e059f4c7d10e"><div class="ttname"><a href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a></div><div class="ttdeci">char * s</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00013">rank_bpe.c:13</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="head__backward_8c_source.html#l00023">check_regions()</a>, <a class="el" href="head__backward_8c_source.html#l00030">finite_rows()</a>, <a class="el" href="head__backward_8c_source.html#l00007">mul()</a>, <a class="el" href="head__backward_8c_source.html#l00039">publish()</a>, <a class="el" href="head__backward_8c_source.html#l00011">span()</a>, and <a class="el" href="head__backward_8c_source.html#l00035">store()</a>.</p>
+<p class="reference">References <a class="el" href="head__backward_8c_source.html#l00023">check_regions()</a>, <a class="el" href="head__backward_8c_source.html#l00030">finite_rows()</a>, <a class="el" href="head__backward_8c_source.html#l00007">mul()</a>, <a class="el" href="head__backward_8c_source.html#l00039">publish()</a>, <a class="el" href="rank__bpe_8c_source.html#l00013">s</a>, <a class="el" href="head__backward_8c_source.html#l00011">span()</a>, and <a class="el" href="head__backward_8c_source.html#l00035">store()</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="head__backward__bf16_8c_source.html#l00048">ck_token_span_mean_backward_bf16()</a>.</p>
 
@@ -738,9 +739,12 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="head__backward_8c_source.html#l00020">20</a> of file <a class="el" href="head__backward_8c_source.html">head_backward.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">   20</span>                                                                      {</div>
-<div class="line"><span class="lineno">   21</span>    <span class="keywordflow">return</span> (uintptr_t)a &lt; (uintptr_t)b + 4 * m &amp;&amp; (uintptr_t)b &lt; (uintptr_t)a + 4 * n;</div>
+<div class="line"><span class="lineno">   21</span>    <span class="keywordflow">return</span> (uintptr_t)a &lt; (uintptr_t)b + 4 * m &amp;&amp; (uintptr_t)b &lt; (uintptr_t)a + 4 * <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>;</div>
 <div class="line"><span class="lineno">   22</span>}</div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
 </div><!-- fragment -->
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
+
 <p class="reference">Referenced by <a class="el" href="head__backward_8c_source.html#l00023">check_regions()</a>.</p>
 
 </div>
@@ -825,10 +829,12 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="head__backward_8c_source.html#l00016">16</a> of file <a class="el" href="head__backward_8c_source.html">head_backward.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">   16</span>                                           {</div>
-<div class="line"><span class="lineno">   17</span>    <span class="keywordflow">return</span> p &amp;&amp; n &amp;&amp; (uintptr_t)p % 4 == 0 &amp;&amp; n &lt;= SIZE_MAX / 4 &amp;&amp;</div>
-<div class="line"><span class="lineno">   18</span>        (uintptr_t)p &lt;= UINTPTR_MAX - 4 * n;</div>
+<div class="line"><span class="lineno">   17</span>    <span class="keywordflow">return</span> p &amp;&amp; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &amp;&amp; (uintptr_t)p % 4 == 0 &amp;&amp; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt;= SIZE_MAX / 4 &amp;&amp;</div>
+<div class="line"><span class="lineno">   18</span>        (uintptr_t)p &lt;= UINTPTR_MAX - 4 * <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>;</div>
 <div class="line"><span class="lineno">   19</span>}</div>
 </div><!-- fragment -->
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
+
 <p class="reference">Referenced by <a class="el" href="head__backward_8c_source.html#l00023">check_regions()</a>.</p>
 
 </div>

@@ -213,10 +213,10 @@ Functions</h2></td></tr>
 <tr class="memitem:a92b59a0fe356901c8aaabfe548a4add6" id="r_a92b59a0fe356901c8aaabfe548a4add6"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a92b59a0fe356901c8aaabfe548a4add6">rmsnorm_q8_k_fused</a> (const float *input, const float *gamma, void *vy, int tokens, int d_model, int aligned_embed_dim, float eps)</td></tr>
 <tr class="memitem:adc037213865781c5c1ea63708ef94307" id="r_adc037213865781c5c1ea63708ef94307"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#adc037213865781c5c1ea63708ef94307">unpack_q4_k_scales</a> (const uint8_t *scales, uint8_t *sc, uint8_t *m)</td></tr>
 <tr class="memdesc:adc037213865781c5c1ea63708ef94307"><td class="mdescLeft">&#160;</td><td class="mdescRight">Unpack Q4_K sub-block scales and mins.  <br /></td></tr>
-<tr class="memitem:aedc9eb1ae7fe9c543d0aa2d8860c5255" id="r_aedc9eb1ae7fe9c543d0aa2d8860c5255"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aedc9eb1ae7fe9c543d0aa2d8860c5255">vec_dot_nvfp4_q8_0</a> (int n, float *output, const void *weights, const void *activations, float weight_scale)</td></tr>
-<tr class="memitem:a6c551d0a5eae42038317fc836d78aa60" id="r_a6c551d0a5eae42038317fc836d78aa60"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a6c551d0a5eae42038317fc836d78aa60">vec_dot_nvfp4_q8_0_ref</a> (int n, float *output, const void *weights, const void *activations, float weight_scale)</td></tr>
-<tr class="memitem:a8744a3b1e4d1dc928fce050f111414a6" id="r_a8744a3b1e4d1dc928fce050f111414a6"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8744a3b1e4d1dc928fce050f111414a6">vec_dot_q5_0_q8_0</a> (int n, float *s, const void *vx, const void *vy)</td></tr>
-<tr class="memitem:aea5f7a52ed3f21e0c6795766cfb28751" id="r_aea5f7a52ed3f21e0c6795766cfb28751"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aea5f7a52ed3f21e0c6795766cfb28751">vec_dot_q8_0_q8_0</a> (int n, float *s, const void *vx, const void *vy)</td></tr>
+<tr class="memitem:aedc9eb1ae7fe9c543d0aa2d8860c5255" id="r_aedc9eb1ae7fe9c543d0aa2d8860c5255"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aedc9eb1ae7fe9c543d0aa2d8860c5255">vec_dot_nvfp4_q8_0</a> (int <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, float *output, const void *weights, const void *activations, float weight_scale)</td></tr>
+<tr class="memitem:a6c551d0a5eae42038317fc836d78aa60" id="r_a6c551d0a5eae42038317fc836d78aa60"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a6c551d0a5eae42038317fc836d78aa60">vec_dot_nvfp4_q8_0_ref</a> (int <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, float *output, const void *weights, const void *activations, float weight_scale)</td></tr>
+<tr class="memitem:a8744a3b1e4d1dc928fce050f111414a6" id="r_a8744a3b1e4d1dc928fce050f111414a6"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8744a3b1e4d1dc928fce050f111414a6">vec_dot_q5_0_q8_0</a> (int <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, float *<a class="el" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>, const void *vx, const void *vy)</td></tr>
+<tr class="memitem:aea5f7a52ed3f21e0c6795766cfb28751" id="r_aea5f7a52ed3f21e0c6795766cfb28751"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aea5f7a52ed3f21e0c6795766cfb28751">vec_dot_q8_0_q8_0</a> (int <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, float *<a class="el" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>, const void *vx, const void *vy)</td></tr>
 <tr class="memdesc:aea5f7a52ed3f21e0c6795766cfb28751"><td class="mdescLeft">&#160;</td><td class="mdescRight">Auto-dispatch quantized dot product Q8_0 x Q8_0.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
@@ -1192,23 +1192,24 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno"> 1957</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> m = 0; m &lt; M; m++) {</div>
 <div class="line"><span class="lineno"> 1958</span>        <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q8__0.html">block_q8_0</a> *input_row = &amp;inputs[m * blocks_per_row];</div>
 <div class="line"><span class="lineno"> 1959</span> </div>
-<div class="line"><span class="lineno"> 1960</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> n = 0; n &lt; N; n++) {</div>
-<div class="line"><span class="lineno"> 1961</span>            <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q5__0.html">block_q5_0</a> *weight_row = &amp;weights[n * blocks_per_row];</div>
-<div class="line"><span class="lineno"> 1962</span>            <span class="keywordtype">float</span> *out = &amp;<a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>[m * N + n];</div>
+<div class="line"><span class="lineno"> 1960</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = 0; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt; N; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>++) {</div>
+<div class="line"><span class="lineno"> 1961</span>            <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q5__0.html">block_q5_0</a> *weight_row = &amp;weights[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * blocks_per_row];</div>
+<div class="line"><span class="lineno"> 1962</span>            <span class="keywordtype">float</span> *out = &amp;<a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>[m * N + <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>];</div>
 <div class="line"><span class="lineno"> 1963</span> </div>
 <div class="line"><span class="lineno"> 1964</span>            <span class="comment">/* Dispatches to vec_dot_q5_0_q8_0_avx (2x block unrolled) on AVX */</span></div>
 <div class="line"><span class="lineno"> 1965</span>            <a class="code hl_function" href="gemm__kernels__q5__0_8c.html#a8744a3b1e4d1dc928fce050f111414a6">vec_dot_q5_0_q8_0</a>(K, out, weight_row, input_row);</div>
 <div class="line"><span class="lineno"> 1966</span> </div>
 <div class="line"><span class="lineno"> 1967</span>            <span class="keywordflow">if</span> (bias) {</div>
-<div class="line"><span class="lineno"> 1968</span>                *out += bias[n];</div>
+<div class="line"><span class="lineno"> 1968</span>                *out += bias[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>];</div>
 <div class="line"><span class="lineno"> 1969</span>            }</div>
 <div class="line"><span class="lineno"> 1970</span>        }</div>
 <div class="line"><span class="lineno"> 1971</span>    }</div>
 <div class="line"><span class="lineno"> 1972</span>}</div>
 <div class="ttc" id="agemm__kernels__q5__0_8c_html_a8744a3b1e4d1dc928fce050f111414a6"><div class="ttname"><a href="gemm__kernels__q5__0_8c.html#a8744a3b1e4d1dc928fce050f111414a6">vec_dot_q5_0_q8_0</a></div><div class="ttdeci">void vec_dot_q5_0_q8_0(int n, float *s, const void *vx, const void *vy)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q5__0_8c_source.html#l01738">gemm_kernels_q5_0.c:1738</a></div></div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
 <div class="ttc" id="ashow__config_8c_html_a3d5cffd490a70d568b820514b5a0f937"><div class="ttname"><a href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a></div><div class="ttdeci">#define C(color)</div><div class="ttdef"><b>Definition</b> <a href="show__config_8c_source.html#l00039">show_config.c:39</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="show__config_8c_source.html#l00039">C</a>, <a class="el" href="ckernel__quant_8h_source.html#l00068">QK5_0</a>, and <a class="el" href="gemm__kernels__q5__0_8c_source.html#l01738">vec_dot_q5_0_q8_0()</a>.</p>
+<p class="reference">References <a class="el" href="show__config_8c_source.html#l00039">C</a>, <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>, <a class="el" href="ckernel__quant_8h_source.html#l00068">QK5_0</a>, and <a class="el" href="gemm__kernels__q5__0_8c_source.html#l01738">vec_dot_q5_0_q8_0()</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="prefill__fused__gemm_8c_source.html#l00177">gemm_nt_q8_0_dispatch()</a>, and <a class="el" href="prefill__fused__gemm_8c_source.html#l00916">gemm_nt_q8_0_mlp_dispatch()</a>.</p>
 
@@ -1258,7 +1259,7 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="reference">References <a class="el" href="show__config_8c_source.html#l00039">C</a>.</p>
+<p class="reference">References <a class="el" href="show__config_8c_source.html#l00039">C</a>, <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>, and <a class="el" href="rank__bpe_8c_source.html#l00013">s</a>.</p>
 
 </div>
 </div>
@@ -1322,9 +1323,9 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   94</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> m = 0; m &lt; M; m++) {</div>
 <div class="line"><span class="lineno">   95</span>        <a class="code hl_function" href="gemm__kernels__q5__0__sse__v2_8c.html#a64b28ca8a25883986a0d22e39a574a32">quantize_row_q8_k</a>(&amp;A[m * K], A_q8, K);</div>
 <div class="line"><span class="lineno">   96</span> </div>
-<div class="line"><span class="lineno">   97</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> n = 0; n &lt; N; n++) {</div>
+<div class="line"><span class="lineno">   97</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = 0; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt; N; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>++) {</div>
 <div class="line"><span class="lineno">   98</span>            <span class="keywordtype">float</span> sumf = 0.0f;</div>
-<div class="line"><span class="lineno">   99</span>            <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q5__0.html">block_q5_0</a> *w_row = weights + n * blocks_per_row;</div>
+<div class="line"><span class="lineno">   99</span>            <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q5__0.html">block_q5_0</a> *w_row = weights + <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * blocks_per_row;</div>
 <div class="line"><span class="lineno">  100</span> </div>
 <div class="line"><span class="lineno">  101</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> b = 0; b &lt; blocks_per_row; b++) {</div>
 <div class="line"><span class="lineno">  102</span>                <span class="keywordtype">int</span> q8_block_idx = (b * 32) / <a class="code hl_define" href="#afd2f43dcca46f268b2008cb200198e50">QK_K</a>;</div>
@@ -1332,7 +1333,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  104</span>                sumf += <a class="code hl_function" href="gemm__kernels__q5__0__sse__v2_8c.html#afb621aff9a12017b33347eb42473baf7">dot_q5_0_q8_k_32_sse</a>(&amp;w_row[b], &amp;A_q8[q8_block_idx], q8_offset);</div>
 <div class="line"><span class="lineno">  105</span>            }</div>
 <div class="line"><span class="lineno">  106</span> </div>
-<div class="line"><span class="lineno">  107</span>            <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>[m * N + n] = sumf + (bias ? bias[n] : 0.0f);</div>
+<div class="line"><span class="lineno">  107</span>            <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>[m * N + <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>] = sumf + (bias ? bias[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>] : 0.0f);</div>
 <div class="line"><span class="lineno">  108</span>        }</div>
 <div class="line"><span class="lineno">  109</span>    }</div>
 <div class="line"><span class="lineno">  110</span>}</div>
@@ -1340,7 +1341,7 @@ Functions</h2></td></tr>
 <div class="ttc" id="agemm__kernels__q5__0__sse__v2_8c_html_aa25694bd7b677f5b945be6f5dbdaa9c9"><div class="ttname"><a href="gemm__kernels__q5__0__sse__v2_8c.html#aa25694bd7b677f5b945be6f5dbdaa9c9">gemm_nt_q5_0_ref</a></div><div class="ttdeci">void gemm_nt_q5_0_ref(const float *A, const void *B, const float *bias, float *C, int M, int N, int K)</div><div class="ttdoc">GEMM with transposed Q5_0 weights: C = A @ B^T.</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q5__0_8c_source.html#l00804">gemm_kernels_q5_0.c:804</a></div></div>
 <div class="ttc" id="agemm__kernels__q5__0__sse__v2_8c_html_afb621aff9a12017b33347eb42473baf7"><div class="ttname"><a href="gemm__kernels__q5__0__sse__v2_8c.html#afb621aff9a12017b33347eb42473baf7">dot_q5_0_q8_k_32_sse</a></div><div class="ttdeci">static float dot_q5_0_q8_k_32_sse(const block_q5_0 *bw, const block_q8_K *ba, int q8_offset)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q5__0__sse__v2_8c_source.html#l00025">gemm_kernels_q5_0_sse_v2.c:25</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="show__config_8c_source.html#l00039">C</a>, <a class="el" href="gemm__kernels__q5__0__sse__v2_8c_source.html#l00025">dot_q5_0_q8_k_32_sse()</a>, <a class="el" href="gemm__kernels__q5__0_8c_source.html#l00804">gemm_nt_q5_0_ref()</a>, <a class="el" href="ckernel__quant_8h_source.html#l00164">QK_K</a>, and <a class="el" href="gemm__kernels__q4k__q8k_8c_source.html#l00234">quantize_row_q8_k()</a>.</p>
+<p class="reference">References <a class="el" href="show__config_8c_source.html#l00039">C</a>, <a class="el" href="gemm__kernels__q5__0__sse__v2_8c_source.html#l00025">dot_q5_0_q8_k_32_sse()</a>, <a class="el" href="gemm__kernels__q5__0_8c_source.html#l00804">gemm_nt_q5_0_ref()</a>, <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>, <a class="el" href="ckernel__quant_8h_source.html#l00164">QK_K</a>, and <a class="el" href="gemm__kernels__q4k__q8k_8c_source.html#l00234">quantize_row_q8_k()</a>.</p>
 
 </div>
 </div>
@@ -1460,15 +1461,15 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   83</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> m = 0; m &lt; M; m++) {</div>
 <div class="line"><span class="lineno">   84</span>        <a class="code hl_function" href="gemm__kernels__q6k__sse_8c.html#a64b28ca8a25883986a0d22e39a574a32">quantize_row_q8_k</a>(&amp;A[m * K], A_q8, K);</div>
 <div class="line"><span class="lineno">   85</span> </div>
-<div class="line"><span class="lineno">   86</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> n = 0; n &lt; N; n++) {</div>
+<div class="line"><span class="lineno">   86</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = 0; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt; N; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>++) {</div>
 <div class="line"><span class="lineno">   87</span>            <span class="keywordtype">float</span> sumf = 0.0f;</div>
-<div class="line"><span class="lineno">   88</span>            <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q6__K.html">block_q6_K</a> *w_row = weights + n * blocks_per_row;</div>
+<div class="line"><span class="lineno">   88</span>            <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q6__K.html">block_q6_K</a> *w_row = weights + <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * blocks_per_row;</div>
 <div class="line"><span class="lineno">   89</span> </div>
 <div class="line"><span class="lineno">   90</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> b = 0; b &lt; blocks_per_row; b++) {</div>
 <div class="line"><span class="lineno">   91</span>                sumf += <a class="code hl_function" href="gemm__kernels__q6k__sse_8c.html#a1e388b3b2a1595ca6abbc8e922e1be67">dot_q6_k_q8_k_256_sse</a>(&amp;w_row[b], &amp;A_q8[b]);</div>
 <div class="line"><span class="lineno">   92</span>            }</div>
 <div class="line"><span class="lineno">   93</span> </div>
-<div class="line"><span class="lineno">   94</span>            <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>[m * N + n] = sumf + (bias ? bias[n] : 0.0f);</div>
+<div class="line"><span class="lineno">   94</span>            <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>[m * N + <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>] = sumf + (bias ? bias[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>] : 0.0f);</div>
 <div class="line"><span class="lineno">   95</span>        }</div>
 <div class="line"><span class="lineno">   96</span>    }</div>
 <div class="line"><span class="lineno">   97</span>}</div>
@@ -1476,7 +1477,7 @@ Functions</h2></td></tr>
 <div class="ttc" id="agemm__kernels__q6k__sse_8c_html_a1e388b3b2a1595ca6abbc8e922e1be67"><div class="ttname"><a href="gemm__kernels__q6k__sse_8c.html#a1e388b3b2a1595ca6abbc8e922e1be67">dot_q6_k_q8_k_256_sse</a></div><div class="ttdeci">static float dot_q6_k_q8_k_256_sse(const block_q6_K *bw, const block_q8_K *ba)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q6k__sse_8c_source.html#l00033">gemm_kernels_q6k_sse.c:33</a></div></div>
 <div class="ttc" id="agemm__kernels__q6k__sse_8c_html_a64b28ca8a25883986a0d22e39a574a32"><div class="ttname"><a href="gemm__kernels__q6k__sse_8c.html#a64b28ca8a25883986a0d22e39a574a32">quantize_row_q8_k</a></div><div class="ttdeci">void quantize_row_q8_k(const float *x, void *vy, int k)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q4k__q8k_8c_source.html#l00234">gemm_kernels_q4k_q8k.c:234</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="show__config_8c_source.html#l00039">C</a>, <a class="el" href="gemm__kernels__q6k__sse_8c_source.html#l00033">dot_q6_k_q8_k_256_sse()</a>, <a class="el" href="gemm__kernels__q6k_8c_source.html#l00243">gemm_nt_q6_k_ref()</a>, <a class="el" href="ckernel__quant_8h_source.html#l00164">QK_K</a>, and <a class="el" href="gemm__kernels__q4k__q8k_8c_source.html#l00234">quantize_row_q8_k()</a>.</p>
+<p class="reference">References <a class="el" href="show__config_8c_source.html#l00039">C</a>, <a class="el" href="gemm__kernels__q6k__sse_8c_source.html#l00033">dot_q6_k_q8_k_256_sse()</a>, <a class="el" href="gemm__kernels__q6k_8c_source.html#l00243">gemm_nt_q6_k_ref()</a>, <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>, <a class="el" href="ckernel__quant_8h_source.html#l00164">QK_K</a>, and <a class="el" href="gemm__kernels__q4k__q8k_8c_source.html#l00234">quantize_row_q8_k()</a>.</p>
 
 </div>
 </div>
@@ -2560,10 +2561,10 @@ Functions</h2></td></tr>
 <p class="definition">Definition at line <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00165">165</a> of file <a class="el" href="gemm__kernels__nvfp4_8c_source.html">gemm_kernels_nvfp4.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">  167</span>{</div>
 <div class="line"><span class="lineno">  168</span><span class="preprocessor">#if defined(__AVX2__)</span></div>
-<div class="line"><span class="lineno">  169</span>    assert(n &gt;= 0 &amp;&amp; n % <a class="code hl_define" href="#a62339fb546a354a753c7ed8f1151e526">QK_NVFP4</a> == 0);</div>
+<div class="line"><span class="lineno">  169</span>    assert(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &gt;= 0 &amp;&amp; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> % <a class="code hl_define" href="#a62339fb546a354a753c7ed8f1151e526">QK_NVFP4</a> == 0);</div>
 <div class="line"><span class="lineno">  170</span>    <span class="keyword">const</span> <a class="code hl_struct" href="structblock__nvfp4.html">block_nvfp4</a> *w = (<span class="keyword">const</span> <a class="code hl_struct" href="structblock__nvfp4.html">block_nvfp4</a> *)weights;</div>
 <div class="line"><span class="lineno">  171</span>    <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q8__0.html">block_q8_0</a> *x = (<span class="keyword">const</span> <a class="code hl_struct" href="structblock__q8__0.html">block_q8_0</a> *)activations;</div>
-<div class="line"><span class="lineno">  172</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> block_count = n / <a class="code hl_define" href="#a62339fb546a354a753c7ed8f1151e526">QK_NVFP4</a>;</div>
+<div class="line"><span class="lineno">  172</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> block_count = <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> / <a class="code hl_define" href="#a62339fb546a354a753c7ed8f1151e526">QK_NVFP4</a>;</div>
 <div class="line"><span class="lineno">  173</span>    __m256 accumulated = _mm256_setzero_ps();</div>
 <div class="line"><span class="lineno">  174</span> </div>
 <div class="line"><span class="lineno">  175</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> block = 0; block &lt; block_count; ++block) {</div>
@@ -2576,12 +2577,12 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  182</span>    }</div>
 <div class="line"><span class="lineno">  183</span>    *output = ck_nvfp4_finish(accumulated, weight_scale);</div>
 <div class="line"><span class="lineno">  184</span><span class="preprocessor">#else</span></div>
-<div class="line"><span class="lineno">  185</span>    <a class="code hl_function" href="gemm__kernels__nvfp4_8c.html#a6c551d0a5eae42038317fc836d78aa60">vec_dot_nvfp4_q8_0_ref</a>(n, output, weights, activations, weight_scale);</div>
+<div class="line"><span class="lineno">  185</span>    <a class="code hl_function" href="gemm__kernels__nvfp4_8c.html#a6c551d0a5eae42038317fc836d78aa60">vec_dot_nvfp4_q8_0_ref</a>(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, output, weights, activations, weight_scale);</div>
 <div class="line"><span class="lineno">  186</span><span class="preprocessor">#endif</span></div>
 <div class="line"><span class="lineno">  187</span>}</div>
 <div class="ttc" id="agemm__kernels__nvfp4_8c_html_a6c551d0a5eae42038317fc836d78aa60"><div class="ttname"><a href="gemm__kernels__nvfp4_8c.html#a6c551d0a5eae42038317fc836d78aa60">vec_dot_nvfp4_q8_0_ref</a></div><div class="ttdeci">void vec_dot_nvfp4_q8_0_ref(int n, float *output, const void *weights, const void *activations, float weight_scale)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__nvfp4_8c_source.html#l00081">gemm_kernels_nvfp4.c:81</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="ckernel__quant_8h_source.html#l00474">CK_FP16_TO_FP32</a>, <a class="el" href="ckernel__quant_8h_source.html#l00124">QK_NVFP4</a>, and <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00081">vec_dot_nvfp4_q8_0_ref()</a>.</p>
+<p class="reference">References <a class="el" href="ckernel__quant_8h_source.html#l00474">CK_FP16_TO_FP32</a>, <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>, <a class="el" href="ckernel__quant_8h_source.html#l00124">QK_NVFP4</a>, and <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00081">vec_dot_nvfp4_q8_0_ref()</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00245">ck_nvfp4_gemv_rows()</a>, and <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00189">gemv_nvfp4_q8_0()</a>.</p>
 
@@ -2623,10 +2624,10 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00081">81</a> of file <a class="el" href="gemm__kernels__nvfp4_8c_source.html">gemm_kernels_nvfp4.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">   83</span>{</div>
-<div class="line"><span class="lineno">   84</span>    assert(n &gt;= 0 &amp;&amp; n % <a class="code hl_define" href="#a62339fb546a354a753c7ed8f1151e526">QK_NVFP4</a> == 0);</div>
+<div class="line"><span class="lineno">   84</span>    assert(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &gt;= 0 &amp;&amp; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> % <a class="code hl_define" href="#a62339fb546a354a753c7ed8f1151e526">QK_NVFP4</a> == 0);</div>
 <div class="line"><span class="lineno">   85</span>    <span class="keyword">const</span> <a class="code hl_struct" href="structblock__nvfp4.html">block_nvfp4</a> *w = (<span class="keyword">const</span> <a class="code hl_struct" href="structblock__nvfp4.html">block_nvfp4</a> *)weights;</div>
 <div class="line"><span class="lineno">   86</span>    <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q8__0.html">block_q8_0</a> *x = (<span class="keyword">const</span> <a class="code hl_struct" href="structblock__q8__0.html">block_q8_0</a> *)activations;</div>
-<div class="line"><span class="lineno">   87</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> block_count = n / <a class="code hl_define" href="#a62339fb546a354a753c7ed8f1151e526">QK_NVFP4</a>;</div>
+<div class="line"><span class="lineno">   87</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> block_count = <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> / <a class="code hl_define" href="#a62339fb546a354a753c7ed8f1151e526">QK_NVFP4</a>;</div>
 <div class="line"><span class="lineno">   88</span>    <span class="keywordtype">float</span> sum = 0.0f;</div>
 <div class="line"><span class="lineno">   89</span> </div>
 <div class="line"><span class="lineno">   90</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> block_index = 0; block_index &lt; block_count; ++block_index) {</div>
@@ -2653,7 +2654,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  111</span>    *output = sum;</div>
 <div class="line"><span class="lineno">  112</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="ckernel__quant_8h_source.html#l00474">CK_FP16_TO_FP32</a>, <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00024">ck_nvfp4_e2m1_x2</a>, <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00048">ck_ue4m3_to_fp32_inline()</a>, <a class="el" href="ckernel__quant_8h_source.html#l00124">QK_NVFP4</a>, <a class="el" href="ckernel__quant_8h_source.html#l00125">QK_NVFP4_SUB</a>, <a class="el" href="ckernel__quant_8h_source.html#l00129">block_nvfp4::qs</a>, and <a class="el" href="ckernel__quant_8h_source.html#l00106">block_q8_0::qs</a>.</p>
+<p class="reference">References <a class="el" href="ckernel__quant_8h_source.html#l00474">CK_FP16_TO_FP32</a>, <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00024">ck_nvfp4_e2m1_x2</a>, <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00048">ck_ue4m3_to_fp32_inline()</a>, <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>, <a class="el" href="ckernel__quant_8h_source.html#l00124">QK_NVFP4</a>, <a class="el" href="ckernel__quant_8h_source.html#l00125">QK_NVFP4_SUB</a>, <a class="el" href="ckernel__quant_8h_source.html#l00129">block_nvfp4::qs</a>, and <a class="el" href="ckernel__quant_8h_source.html#l00106">block_q8_0::qs</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00165">vec_dot_nvfp4_q8_0()</a>.</p>
 
@@ -2691,16 +2692,16 @@ Functions</h2></td></tr>
 <p class="definition">Definition at line <a class="el" href="gemm__kernels__q5__0_8c_source.html#l01738">1738</a> of file <a class="el" href="gemm__kernels__q5__0_8c_source.html">gemm_kernels_q5_0.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno"> 1739</span>{</div>
 <div class="line"><span class="lineno"> 1740</span>    <span class="keywordflow">if</span> (<a class="code hl_function" href="gemm__kernels__q5__0_8c.html#a59efd99d9223b8153b44b2a8962a4283">ck_q5_0_q8_0_force_ref</a>()) {</div>
-<div class="line"><span class="lineno"> 1741</span>        <a class="code hl_function" href="gemm__kernels__q5__0_8c.html#a5703f283c14a34f7546cd236acd4ef80">vec_dot_q5_0_q8_0_ref</a>(n, s, vx, vy);</div>
+<div class="line"><span class="lineno"> 1741</span>        <a class="code hl_function" href="gemm__kernels__q5__0_8c.html#a5703f283c14a34f7546cd236acd4ef80">vec_dot_q5_0_q8_0_ref</a>(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>, vx, vy);</div>
 <div class="line"><span class="lineno"> 1742</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno"> 1743</span>    }</div>
 <div class="line"><span class="lineno"> 1744</span><span class="preprocessor">#if defined(__AVX2__)</span></div>
 <div class="line"><span class="lineno"> 1745</span>    <span class="comment">/* llama.cpp uses the packed AVX2 dot on AVX-512 hosts as well. It keeps</span></div>
 <div class="line"><span class="lineno"> 1746</span><span class="comment">     * Q5/Q8 data in byte lanes and avoids the per-block 32-bit lane expansion</span></div>
 <div class="line"><span class="lineno"> 1747</span><span class="comment">     * overhead of the baseline AVX-512 path. */</span></div>
-<div class="line"><span class="lineno"> 1748</span>    vec_dot_q5_0_q8_0_avx2(n, s, vx, vy);</div>
+<div class="line"><span class="lineno"> 1748</span>    vec_dot_q5_0_q8_0_avx2(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>, vx, vy);</div>
 <div class="line"><span class="lineno"> 1749</span><span class="preprocessor">#elif defined(__AVX512F__)</span></div>
-<div class="line"><span class="lineno"> 1750</span>    vec_dot_q5_0_q8_0_avx512(n, s, vx, vy);</div>
+<div class="line"><span class="lineno"> 1750</span>    vec_dot_q5_0_q8_0_avx512(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>, vx, vy);</div>
 <div class="line"><span class="lineno"> 1751</span><span class="preprocessor">#elif defined(__ARM_FEATURE_DOTPROD)</span></div>
 <div class="line"><span class="lineno"> 1752</span>    <span class="comment">/* SDOT NEON is integer-exact against the scalar reference (identical</span></div>
 <div class="line"><span class="lineno"> 1753</span><span class="comment">     * block arithmetic and FP32 epilogue); CK_DEBUG_Q5_0_Q8_0_REF=1 still</span></div>
@@ -2708,21 +2709,22 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno"> 1755</span><span class="comment">     * extension) keep the scalar reference: the plain-NEON kernel measured</span></div>
 <div class="line"><span class="lineno"> 1756</span><span class="comment">     * 2.5-3.3x slower than gcc&#39;s autovectorized ref on Cortex-X925 (DGX</span></div>
 <div class="line"><span class="lineno"> 1757</span><span class="comment">     * Spark), so it is not dispatched (same finding as Q4_K). */</span></div>
-<div class="line"><span class="lineno"> 1758</span>    vec_dot_q5_0_q8_0_neon_sdot(n, s, vx, vy);</div>
+<div class="line"><span class="lineno"> 1758</span>    vec_dot_q5_0_q8_0_neon_sdot(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>, vx, vy);</div>
 <div class="line"><span class="lineno"> 1759</span><span class="preprocessor">#elif defined(__AVX__)</span></div>
 <div class="line"><span class="lineno"> 1760</span>    <span class="comment">/* AVX for 256-bit float ops (works on Ivy Bridge and newer) */</span></div>
-<div class="line"><span class="lineno"> 1761</span>    vec_dot_q5_0_q8_0_avx(n, s, vx, vy);</div>
+<div class="line"><span class="lineno"> 1761</span>    vec_dot_q5_0_q8_0_avx(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>, vx, vy);</div>
 <div class="line"><span class="lineno"> 1762</span><span class="preprocessor">#elif defined(__SSSE3__)</span></div>
 <div class="line"><span class="lineno"> 1763</span>    <span class="comment">/* SSSE3 - most efficient on older CPUs */</span></div>
-<div class="line"><span class="lineno"> 1764</span>    vec_dot_q5_0_q8_0_sse(n, s, vx, vy);</div>
+<div class="line"><span class="lineno"> 1764</span>    vec_dot_q5_0_q8_0_sse(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>, vx, vy);</div>
 <div class="line"><span class="lineno"> 1765</span><span class="preprocessor">#else</span></div>
-<div class="line"><span class="lineno"> 1766</span>    <a class="code hl_function" href="gemm__kernels__q5__0_8c.html#a5703f283c14a34f7546cd236acd4ef80">vec_dot_q5_0_q8_0_ref</a>(n, s, vx, vy);</div>
+<div class="line"><span class="lineno"> 1766</span>    <a class="code hl_function" href="gemm__kernels__q5__0_8c.html#a5703f283c14a34f7546cd236acd4ef80">vec_dot_q5_0_q8_0_ref</a>(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>, vx, vy);</div>
 <div class="line"><span class="lineno"> 1767</span><span class="preprocessor">#endif</span></div>
 <div class="line"><span class="lineno"> 1768</span>}</div>
 <div class="ttc" id="agemm__kernels__q5__0_8c_html_a5703f283c14a34f7546cd236acd4ef80"><div class="ttname"><a href="gemm__kernels__q5__0_8c.html#a5703f283c14a34f7546cd236acd4ef80">vec_dot_q5_0_q8_0_ref</a></div><div class="ttdeci">void vec_dot_q5_0_q8_0_ref(int n, float *s, const void *vx, const void *vy)</div><div class="ttdoc">Quantized dot product: Q5_0 weights x Q8_0 input (scalar reference).</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q5__0_8c_source.html#l00915">gemm_kernels_q5_0.c:915</a></div></div>
 <div class="ttc" id="agemm__kernels__q5__0_8c_html_a59efd99d9223b8153b44b2a8962a4283"><div class="ttname"><a href="gemm__kernels__q5__0_8c.html#a59efd99d9223b8153b44b2a8962a4283">ck_q5_0_q8_0_force_ref</a></div><div class="ttdeci">static int ck_q5_0_q8_0_force_ref(void)</div><div class="ttdoc">Auto-dispatch quantized dot product Q5_0 x Q8_0.</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q5__0_8c_source.html#l01723">gemm_kernels_q5_0.c:1723</a></div></div>
+<div class="ttc" id="arank__bpe_8c_html_ab51cd24d34f6509eafb5e059f4c7d10e"><div class="ttname"><a href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a></div><div class="ttdeci">char * s</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00013">rank_bpe.c:13</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="gemm__kernels__q5__0_8c_source.html#l01723">ck_q5_0_q8_0_force_ref()</a>, and <a class="el" href="gemm__kernels__q5__0_8c_source.html#l00915">vec_dot_q5_0_q8_0_ref()</a>.</p>
+<p class="reference">References <a class="el" href="gemm__kernels__q5__0_8c_source.html#l01723">ck_q5_0_q8_0_force_ref()</a>, <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>, <a class="el" href="rank__bpe_8c_source.html#l00013">s</a>, and <a class="el" href="gemm__kernels__q5__0_8c_source.html#l00915">vec_dot_q5_0_q8_0_ref()</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="mega__fused__attention__prefill_8c_source.html#l00104">out_proj_head_major_q5_0_q8_0()</a>, and <a class="el" href="mega__fused__outproj__mlp__prefill_8c_source.html#l00057">out_proj_head_major_q5_0_q8_0()</a>.</p>
 
@@ -2762,27 +2764,27 @@ Functions</h2></td></tr>
 <p class="definition">Definition at line <a class="el" href="gemm__kernels__q8__0_8c_source.html#l01370">1370</a> of file <a class="el" href="gemm__kernels__q8__0_8c_source.html">gemm_kernels_q8_0.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno"> 1371</span>{</div>
 <div class="line"><span class="lineno"> 1372</span>    <span class="keywordflow">if</span> (<a class="code hl_function" href="gemm__kernels__q8__0_8c.html#a514b2b0a5fbb2074b724caa367c4403d">ck_q8_0_q8_0_debug_ref</a>()) {</div>
-<div class="line"><span class="lineno"> 1373</span>        <a class="code hl_function" href="gemm__kernels__q8__0_8c.html#a7522a539e09d34bc1298e9d5a3d09692">vec_dot_q8_0_q8_0_ref</a>(n, s, vx, vy);</div>
+<div class="line"><span class="lineno"> 1373</span>        <a class="code hl_function" href="gemm__kernels__q8__0_8c.html#a7522a539e09d34bc1298e9d5a3d09692">vec_dot_q8_0_q8_0_ref</a>(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>, vx, vy);</div>
 <div class="line"><span class="lineno"> 1374</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno"> 1375</span>    }</div>
 <div class="line"><span class="lineno"> 1376</span><span class="preprocessor">#ifdef __AVX512F__</span></div>
-<div class="line"><span class="lineno"> 1377</span>    vec_dot_q8_0_q8_0_avx512(n, s, vx, vy);</div>
+<div class="line"><span class="lineno"> 1377</span>    vec_dot_q8_0_q8_0_avx512(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>, vx, vy);</div>
 <div class="line"><span class="lineno"> 1378</span><span class="preprocessor">#elif defined(__AVX2__)</span></div>
-<div class="line"><span class="lineno"> 1379</span>    vec_dot_q8_0_q8_0_avx2(n, s, vx, vy);</div>
+<div class="line"><span class="lineno"> 1379</span>    vec_dot_q8_0_q8_0_avx2(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>, vx, vy);</div>
 <div class="line"><span class="lineno"> 1380</span><span class="preprocessor">#elif defined(__ARM_NEON) || defined(__aarch64__)</span></div>
-<div class="line"><span class="lineno"> 1381</span>    vec_dot_q8_0_q8_0_neon(n, s, vx, vy);</div>
+<div class="line"><span class="lineno"> 1381</span>    vec_dot_q8_0_q8_0_neon(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>, vx, vy);</div>
 <div class="line"><span class="lineno"> 1382</span><span class="preprocessor">#elif defined(__AVX__)</span></div>
-<div class="line"><span class="lineno"> 1383</span>    vec_dot_q8_0_q8_0_avx(n, s, vx, vy);</div>
+<div class="line"><span class="lineno"> 1383</span>    vec_dot_q8_0_q8_0_avx(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>, vx, vy);</div>
 <div class="line"><span class="lineno"> 1384</span><span class="preprocessor">#elif defined(__SSE4_1__)</span></div>
-<div class="line"><span class="lineno"> 1385</span>    vec_dot_q8_0_q8_0_sse(n, s, vx, vy);</div>
+<div class="line"><span class="lineno"> 1385</span>    vec_dot_q8_0_q8_0_sse(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>, vx, vy);</div>
 <div class="line"><span class="lineno"> 1386</span><span class="preprocessor">#else</span></div>
-<div class="line"><span class="lineno"> 1387</span>    <a class="code hl_function" href="gemm__kernels__q8__0_8c.html#a7522a539e09d34bc1298e9d5a3d09692">vec_dot_q8_0_q8_0_ref</a>(n, s, vx, vy);</div>
+<div class="line"><span class="lineno"> 1387</span>    <a class="code hl_function" href="gemm__kernels__q8__0_8c.html#a7522a539e09d34bc1298e9d5a3d09692">vec_dot_q8_0_q8_0_ref</a>(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>, vx, vy);</div>
 <div class="line"><span class="lineno"> 1388</span><span class="preprocessor">#endif</span></div>
 <div class="line"><span class="lineno"> 1389</span>}</div>
 <div class="ttc" id="agemm__kernels__q8__0_8c_html_a514b2b0a5fbb2074b724caa367c4403d"><div class="ttname"><a href="gemm__kernels__q8__0_8c.html#a514b2b0a5fbb2074b724caa367c4403d">ck_q8_0_q8_0_debug_ref</a></div><div class="ttdeci">static int ck_q8_0_q8_0_debug_ref(void)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q8__0_8c_source.html#l00056">gemm_kernels_q8_0.c:56</a></div></div>
 <div class="ttc" id="agemm__kernels__q8__0_8c_html_a7522a539e09d34bc1298e9d5a3d09692"><div class="ttname"><a href="gemm__kernels__q8__0_8c.html#a7522a539e09d34bc1298e9d5a3d09692">vec_dot_q8_0_q8_0_ref</a></div><div class="ttdeci">void vec_dot_q8_0_q8_0_ref(int n, float *s, const void *vx, const void *vy)</div><div class="ttdoc">Quantized dot product: Q8_0 weights x Q8_0 input (scalar reference).</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q8__0_8c_source.html#l01142">gemm_kernels_q8_0.c:1142</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="gemm__kernels__q8__0_8c_source.html#l00056">ck_q8_0_q8_0_debug_ref()</a>, and <a class="el" href="gemm__kernels__q8__0_8c_source.html#l01142">vec_dot_q8_0_q8_0_ref()</a>.</p>
+<p class="reference">References <a class="el" href="gemm__kernels__q8__0_8c_source.html#l00056">ck_q8_0_q8_0_debug_ref()</a>, <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>, <a class="el" href="rank__bpe_8c_source.html#l00013">s</a>, and <a class="el" href="gemm__kernels__q8__0_8c_source.html#l01142">vec_dot_q8_0_q8_0_ref()</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="mega__fused__attention__prefill__q8__0_8c_source.html#l00049">out_proj_head_major_q8_0_q8_0()</a>, and <a class="el" href="mega__fused__outproj__mlp__prefill_8c_source.html#l00108">out_proj_head_major_q8_0_q8_0()</a>.</p>
 

@@ -143,7 +143,7 @@ Functions</h2></td></tr>
 <tr class="memitem:a5504eeab4452c111bce87f1dc78356e6" id="r_a5504eeab4452c111bce87f1dc78356e6"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a5504eeab4452c111bce87f1dc78356e6">ck_attention_spatial_terms_bf16_checked</a> (const uint16_t *query, const uint16_t *key, const uint16_t *value, const uint16_t *terms, uint16_t *output, float *scores, uint16_t *staged, size_t qkv_elements, size_t term_elements, size_t score_elements, size_t planes, size_t height, size_t width, size_t channels)</td></tr>
 <tr class="memitem:ac6c4b9c046bedd1b7964a4ed00bf0023" id="r_ac6c4b9c046bedd1b7964a4ed00bf0023"><td class="memItemLeft" align="right" valign="top">static double&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac6c4b9c046bedd1b7964a4ed00bf0023">dot</a> (const uint16_t *q, const uint16_t *k, size_t channels)</td></tr>
 <tr class="memitem:a10e8af97ef9ae75191f8a20a21acac7e" id="r_a10e8af97ef9ae75191f8a20a21acac7e"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a10e8af97ef9ae75191f8a20a21acac7e">overlaps</a> (const void *a, size_t na, const void *b, size_t nb)</td></tr>
-<tr class="memitem:acf8f9294222b05aac55dad308bde2d8d" id="r_acf8f9294222b05aac55dad308bde2d8d"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#acf8f9294222b05aac55dad308bde2d8d">valid_region</a> (const void *p, size_t n, size_t width)</td></tr>
+<tr class="memitem:acf8f9294222b05aac55dad308bde2d8d" id="r_acf8f9294222b05aac55dad308bde2d8d"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#acf8f9294222b05aac55dad308bde2d8d">valid_region</a> (const void *p, size_t <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, size_t width)</td></tr>
 </table>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
 <a id="aac79ea388ef11c780cfc5777ad51ff26" name="aac79ea388ef11c780cfc5777ad51ff26"></a>
@@ -584,9 +584,12 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="attention__spatial__terms__checked_8c_source.html#l00010">10</a> of file <a class="el" href="attention__spatial__terms__checked_8c_source.html">attention_spatial_terms_checked.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">   11</span>{</div>
-<div class="line"><span class="lineno">   12</span>    <span class="keywordflow">return</span> p &amp;&amp; (uintptr_t)p % width == 0 &amp;&amp; (uintptr_t)p &lt;= UINTPTR_MAX - n * width;</div>
+<div class="line"><span class="lineno">   12</span>    <span class="keywordflow">return</span> p &amp;&amp; (uintptr_t)p % width == 0 &amp;&amp; (uintptr_t)p &lt;= UINTPTR_MAX - <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> * width;</div>
 <div class="line"><span class="lineno">   13</span>}</div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
 </div><!-- fragment -->
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
+
 <p class="reference">Referenced by <a class="el" href="attention__spatial__terms__checked_8c_source.html#l00125">ck_attention_spatial_terms_bf16_checked()</a>.</p>
 
 </div>

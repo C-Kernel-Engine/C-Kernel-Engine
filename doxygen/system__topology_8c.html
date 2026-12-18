@@ -613,15 +613,18 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   65</span> </div>
 <div class="line"><span class="lineno">   66</span>    <span class="keywordtype">size_t</span> total = 0;</div>
 <div class="line"><span class="lineno">   67</span>    <span class="keywordflow">while</span> (total &lt; output_size - 1) {</div>
-<div class="line"><span class="lineno">   68</span>        <span class="keywordtype">size_t</span> n = fread(output + total, 1, output_size - 1 - total, fp);</div>
-<div class="line"><span class="lineno">   69</span>        <span class="keywordflow">if</span> (n == 0) <span class="keywordflow">break</span>;</div>
-<div class="line"><span class="lineno">   70</span>        total += n;</div>
+<div class="line"><span class="lineno">   68</span>        <span class="keywordtype">size_t</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = fread(output + total, 1, output_size - 1 - total, fp);</div>
+<div class="line"><span class="lineno">   69</span>        <span class="keywordflow">if</span> (<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> == 0) <span class="keywordflow">break</span>;</div>
+<div class="line"><span class="lineno">   70</span>        total += <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>;</div>
 <div class="line"><span class="lineno">   71</span>    }</div>
 <div class="line"><span class="lineno">   72</span>    output[total] = <span class="charliteral">&#39;\0&#39;</span>;</div>
 <div class="line"><span class="lineno">   73</span>    <span class="keywordtype">int</span> status = pclose(fp);</div>
 <div class="line"><span class="lineno">   74</span>    <span class="keywordflow">return</span> WEXITSTATUS(status);</div>
 <div class="line"><span class="lineno">   75</span>}</div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
 </div><!-- fragment -->
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
+
 <p class="reference">Referenced by <a class="el" href="system__topology_8c_source.html#l00553">topology_discover_memory()</a>, and <a class="el" href="system__topology_8c_source.html#l00730">topology_discover_pcie()</a>.</p>
 
 </div>
@@ -1927,8 +1930,8 @@ Functions</h2></td></tr>
 <p class="definition">Definition at line <a class="el" href="system__topology_8c_source.html#l00427">427</a> of file <a class="el" href="system__topology_8c_source.html">system_topology.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">  427</span>                                                                                     {</div>
 <div class="line"><span class="lineno">  428</span>    <span class="comment">// Use 256 MB buffer - large enough to exceed L3 cache</span></div>
-<div class="line"><span class="lineno">  429</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> SIZE = 256 * 1024 * 1024;</div>
-<div class="line"><span class="lineno">  430</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> COUNT = SIZE / <span class="keyword">sizeof</span>(double);</div>
+<div class="line"><span class="lineno">  429</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> <a class="code hl_enumvalue" href="rank__bpe_8c.html#a97c2a9d3692e6af0cbb2301044fbbcc0a4aa71180778b711338785695df5d7c52">SIZE</a> = 256 * 1024 * 1024;</div>
+<div class="line"><span class="lineno">  430</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> COUNT = <a class="code hl_enumvalue" href="rank__bpe_8c.html#a97c2a9d3692e6af0cbb2301044fbbcc0a4aa71180778b711338785695df5d7c52">SIZE</a> / <span class="keyword">sizeof</span>(double);</div>
 <div class="line"><span class="lineno">  431</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> ITERATIONS = 3;</div>
 <div class="line"><span class="lineno">  432</span> </div>
 <div class="line"><span class="lineno">  433</span>    <span class="comment">// Detect which NUMA node we&#39;re on</span></div>
@@ -1951,9 +1954,9 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  450</span> </div>
 <div class="line"><span class="lineno">  451</span>    <span class="comment">// Allocate aligned buffers</span></div>
 <div class="line"><span class="lineno">  452</span>    <span class="keywordtype">double</span> *a = NULL, *b = NULL, *c = NULL;</div>
-<div class="line"><span class="lineno">  453</span>    <span class="keywordflow">if</span> (posix_memalign((<span class="keywordtype">void</span>**)&amp;a, 64, SIZE) != 0 ||</div>
-<div class="line"><span class="lineno">  454</span>        posix_memalign((<span class="keywordtype">void</span>**)&amp;b, 64, SIZE) != 0 ||</div>
-<div class="line"><span class="lineno">  455</span>        posix_memalign((<span class="keywordtype">void</span>**)&amp;c, 64, SIZE) != 0) {</div>
+<div class="line"><span class="lineno">  453</span>    <span class="keywordflow">if</span> (posix_memalign((<span class="keywordtype">void</span>**)&amp;a, 64, <a class="code hl_enumvalue" href="rank__bpe_8c.html#a97c2a9d3692e6af0cbb2301044fbbcc0a4aa71180778b711338785695df5d7c52">SIZE</a>) != 0 ||</div>
+<div class="line"><span class="lineno">  454</span>        posix_memalign((<span class="keywordtype">void</span>**)&amp;b, 64, <a class="code hl_enumvalue" href="rank__bpe_8c.html#a97c2a9d3692e6af0cbb2301044fbbcc0a4aa71180778b711338785695df5d7c52">SIZE</a>) != 0 ||</div>
+<div class="line"><span class="lineno">  455</span>        posix_memalign((<span class="keywordtype">void</span>**)&amp;c, 64, <a class="code hl_enumvalue" href="rank__bpe_8c.html#a97c2a9d3692e6af0cbb2301044fbbcc0a4aa71180778b711338785695df5d7c52">SIZE</a>) != 0) {</div>
 <div class="line"><span class="lineno">  456</span>        <span class="keywordflow">if</span> (a) free(a);</div>
 <div class="line"><span class="lineno">  457</span>        <span class="keywordflow">if</span> (b) free(b);</div>
 <div class="line"><span class="lineno">  458</span>        <span class="keywordflow">if</span> (c) free(c);</div>
@@ -2008,15 +2011,16 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  507</span>                         (<a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>.tv_nsec - <a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a>.tv_nsec) / 1e9;</div>
 <div class="line"><span class="lineno">  508</span> </div>
 <div class="line"><span class="lineno">  509</span>    <span class="comment">// Triad: 2 reads + 1 write = 3 arrays × size</span></div>
-<div class="line"><span class="lineno">  510</span>    <span class="keywordtype">double</span> total_bytes = (double)SIZE * 3.0 * ITERATIONS;</div>
+<div class="line"><span class="lineno">  510</span>    <span class="keywordtype">double</span> total_bytes = (double)<a class="code hl_enumvalue" href="rank__bpe_8c.html#a97c2a9d3692e6af0cbb2301044fbbcc0a4aa71180778b711338785695df5d7c52">SIZE</a> * 3.0 * ITERATIONS;</div>
 <div class="line"><span class="lineno">  511</span>    <span class="keywordtype">double</span> bandwidth_gbs = (total_bytes / elapsed_sec) / (1024.0 * 1024.0 * 1024.0);</div>
 <div class="line"><span class="lineno">  512</span> </div>
 <div class="line"><span class="lineno">  513</span>    <span class="keywordflow">return</span> (<span class="keywordtype">float</span>)bandwidth_gbs;</div>
 <div class="line"><span class="lineno">  514</span>}</div>
+<div class="ttc" id="arank__bpe_8c_html_a97c2a9d3692e6af0cbb2301044fbbcc0a4aa71180778b711338785695df5d7c52"><div class="ttname"><a href="rank__bpe_8c.html#a97c2a9d3692e6af0cbb2301044fbbcc0a4aa71180778b711338785695df5d7c52">SIZE</a></div><div class="ttdeci">@ SIZE</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00010">rank_bpe.c:10</a></div></div>
 <div class="ttc" id="asystem__topology_8c_html_a5c4ea4dba04078e4897ec47d6f4bc425"><div class="ttname"><a href="#a5c4ea4dba04078e4897ec47d6f4bc425">get_current_cpu</a></div><div class="ttdeci">static int get_current_cpu(void)</div><div class="ttdef"><b>Definition</b> <a href="system__topology_8c_source.html#l00414">system_topology.c:414</a></div></div>
 <div class="ttc" id="asystem__topology_8c_html_a6636cf43268c0d06f3ded702846014ec"><div class="ttname"><a href="#a6636cf43268c0d06f3ded702846014ec">get_numa_node_for_cpu</a></div><div class="ttdeci">static int get_numa_node_for_cpu(int cpu)</div><div class="ttdef"><b>Definition</b> <a href="system__topology_8c_source.html#l00399">system_topology.c:399</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="utf8_8c_source.html#l00215">end</a>, <a class="el" href="system__topology_8c_source.html#l00414">get_current_cpu()</a>, <a class="el" href="system__topology_8c_source.html#l00399">get_numa_node_for_cpu()</a>, and <a class="el" href="utf8_8c_source.html#l00214">start</a>.</p>
+<p class="reference">References <a class="el" href="utf8_8c_source.html#l00215">end</a>, <a class="el" href="system__topology_8c_source.html#l00414">get_current_cpu()</a>, <a class="el" href="system__topology_8c_source.html#l00399">get_numa_node_for_cpu()</a>, <a class="el" href="rank__bpe_8c_source.html#l00010">SIZE</a>, and <a class="el" href="utf8_8c_source.html#l00214">start</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="system__topology_8c_source.html#l00553">topology_discover_memory()</a>, and <a class="el" href="system__topology_8c_source.html#l00517">topology_measure_memory_bandwidth()</a>.</p>
 

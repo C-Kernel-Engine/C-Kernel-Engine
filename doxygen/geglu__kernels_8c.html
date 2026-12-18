@@ -150,7 +150,7 @@ Functions</h2></td></tr>
 <tr class="memitem:a80b1ec81e751b153977f05a3e44b4fda" id="r_a80b1ec81e751b153977f05a3e44b4fda"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a80b1ec81e751b153977f05a3e44b4fda">geglu_forward_fp32</a> (const float *x, float *out, int tokens, int dim)</td></tr>
 <tr class="memitem:ac64c09951a9619da235ba9cef4ae857b" id="r_ac64c09951a9619da235ba9cef4ae857b"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac64c09951a9619da235ba9cef4ae857b">geglu_forward_quick</a> (const float *x, float *out, int tokens, int dim)</td></tr>
 <tr class="memitem:a5c3f0e226acc65c4c53f1b047e796e9c" id="r_a5c3f0e226acc65c4c53f1b047e796e9c"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a5c3f0e226acc65c4c53f1b047e796e9c">geglu_forward_quick_fp16_table</a> (const float *x, float *out, int tokens, int dim)</td></tr>
-<tr class="memitem:abc5977fca1e95c2406a779657c4d2365" id="r_abc5977fca1e95c2406a779657c4d2365"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#abc5977fca1e95c2406a779657c4d2365">gelu_fast_inplace</a> (float *data, size_t n)</td></tr>
+<tr class="memitem:abc5977fca1e95c2406a779657c4d2365" id="r_abc5977fca1e95c2406a779657c4d2365"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#abc5977fca1e95c2406a779657c4d2365">gelu_fast_inplace</a> (float *data, size_t <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>)</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-var-members" class="groupheader"><a id="var-members" name="var-members"></a>
 Variables</h2></td></tr>
@@ -702,7 +702,7 @@ Variables</h2></td></tr>
 <div class="line"><span class="lineno">  187</span>    <span class="keyword">const</span> __m512 one_vec = _mm512_set1_ps(1.0f);</div>
 <div class="line"><span class="lineno">  188</span> </div>
 <div class="line"><span class="lineno">  189</span>    <span class="keywordtype">size_t</span> i = 0;</div>
-<div class="line"><span class="lineno">  190</span>    <span class="keywordflow">for</span> (; i + 16 &lt;= n; i += 16) {</div>
+<div class="line"><span class="lineno">  190</span>    <span class="keywordflow">for</span> (; i + 16 &lt;= <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; i += 16) {</div>
 <div class="line"><span class="lineno">  191</span>        __m512 x = _mm512_loadu_ps(&amp;data[i]);</div>
 <div class="line"><span class="lineno">  192</span>        __m512 x2 = _mm512_mul_ps(x, x);</div>
 <div class="line"><span class="lineno">  193</span>        __m512 x3 = _mm512_mul_ps(x2, x);</div>
@@ -719,7 +719,7 @@ Variables</h2></td></tr>
 <div class="line"><span class="lineno">  204</span>        _mm512_storeu_ps(&amp;data[i], result);</div>
 <div class="line"><span class="lineno">  205</span>    }</div>
 <div class="line"><span class="lineno">  206</span>    <span class="comment">// Handle remaining elements</span></div>
-<div class="line"><span class="lineno">  207</span>    <span class="keywordflow">for</span> (; i &lt; n; ++i) {</div>
+<div class="line"><span class="lineno">  207</span>    <span class="keywordflow">for</span> (; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; ++i) {</div>
 <div class="line"><span class="lineno">  208</span>        <span class="keywordtype">float</span> x = data[i];</div>
 <div class="line"><span class="lineno">  209</span>        <span class="keywordtype">float</span> x3 = x * x * x;</div>
 <div class="line"><span class="lineno">  210</span>        <span class="keywordtype">float</span> inner = sqrt_2_over_pi * (x + coeff * x3);</div>
@@ -733,7 +733,7 @@ Variables</h2></td></tr>
 <div class="line"><span class="lineno">  218</span>    <span class="keyword">const</span> __m256 one_vec = _mm256_set1_ps(1.0f);</div>
 <div class="line"><span class="lineno">  219</span> </div>
 <div class="line"><span class="lineno">  220</span>    <span class="keywordtype">size_t</span> i = 0;</div>
-<div class="line"><span class="lineno">  221</span>    <span class="keywordflow">for</span> (; i + 8 &lt;= n; i += 8) {</div>
+<div class="line"><span class="lineno">  221</span>    <span class="keywordflow">for</span> (; i + 8 &lt;= <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; i += 8) {</div>
 <div class="line"><span class="lineno">  222</span>        __m256 x = _mm256_loadu_ps(&amp;data[i]);</div>
 <div class="line"><span class="lineno">  223</span>        __m256 x2 = _mm256_mul_ps(x, x);</div>
 <div class="line"><span class="lineno">  224</span>        __m256 x3 = _mm256_mul_ps(x2, x);</div>
@@ -750,7 +750,7 @@ Variables</h2></td></tr>
 <div class="line"><span class="lineno">  235</span>        _mm256_storeu_ps(&amp;data[i], result);</div>
 <div class="line"><span class="lineno">  236</span>    }</div>
 <div class="line"><span class="lineno">  237</span>    <span class="comment">// Handle remaining elements</span></div>
-<div class="line"><span class="lineno">  238</span>    <span class="keywordflow">for</span> (; i &lt; n; ++i) {</div>
+<div class="line"><span class="lineno">  238</span>    <span class="keywordflow">for</span> (; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; ++i) {</div>
 <div class="line"><span class="lineno">  239</span>        <span class="keywordtype">float</span> x = data[i];</div>
 <div class="line"><span class="lineno">  240</span>        <span class="keywordtype">float</span> x3 = x * x * x;</div>
 <div class="line"><span class="lineno">  241</span>        <span class="keywordtype">float</span> inner = sqrt_2_over_pi * (x + coeff * x3);</div>
@@ -768,7 +768,7 @@ Variables</h2></td></tr>
 <div class="line"><span class="lineno">  253</span>    <span class="keywordtype">float</span> inner_arr[8] <a class="code hl_function" href="tokenizer_8h.html#a42cef42021e2391865cfbed2c2ee5278">__attribute__</a>((aligned(32)));</div>
 <div class="line"><span class="lineno">  254</span>    <span class="keywordtype">float</span> tanh_arr[8] <a class="code hl_function" href="tokenizer_8h.html#a42cef42021e2391865cfbed2c2ee5278">__attribute__</a>((aligned(32)));</div>
 <div class="line"><span class="lineno">  255</span> </div>
-<div class="line"><span class="lineno">  256</span>    <span class="keywordflow">for</span> (; i + 8 &lt;= n; i += 8) {</div>
+<div class="line"><span class="lineno">  256</span>    <span class="keywordflow">for</span> (; i + 8 &lt;= <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; i += 8) {</div>
 <div class="line"><span class="lineno">  257</span>        __m256 x = _mm256_loadu_ps(&amp;data[i]);</div>
 <div class="line"><span class="lineno">  258</span>        __m256 x2 = _mm256_mul_ps(x, x);</div>
 <div class="line"><span class="lineno">  259</span>        __m256 x3 = _mm256_mul_ps(x2, x);</div>
@@ -791,7 +791,7 @@ Variables</h2></td></tr>
 <div class="line"><span class="lineno">  276</span>        _mm256_storeu_ps(&amp;data[i], result);</div>
 <div class="line"><span class="lineno">  277</span>    }</div>
 <div class="line"><span class="lineno">  278</span>    <span class="comment">// Handle remaining elements</span></div>
-<div class="line"><span class="lineno">  279</span>    <span class="keywordflow">for</span> (; i &lt; n; ++i) {</div>
+<div class="line"><span class="lineno">  279</span>    <span class="keywordflow">for</span> (; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; ++i) {</div>
 <div class="line"><span class="lineno">  280</span>        <span class="keywordtype">float</span> x = data[i];</div>
 <div class="line"><span class="lineno">  281</span>        <span class="keywordtype">float</span> x3 = x * x * x;</div>
 <div class="line"><span class="lineno">  282</span>        <span class="keywordtype">float</span> inner = sqrt_2_over_pi * (x + coeff * x3);</div>
@@ -800,7 +800,7 @@ Variables</h2></td></tr>
 <div class="line"><span class="lineno">  285</span> </div>
 <div class="line"><span class="lineno">  286</span><span class="preprocessor">#else</span></div>
 <div class="line"><span class="lineno">  287</span>    <span class="comment">// Scalar fallback</span></div>
-<div class="line"><span class="lineno">  288</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; n; ++i) {</div>
+<div class="line"><span class="lineno">  288</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>; ++i) {</div>
 <div class="line"><span class="lineno">  289</span>        <span class="keywordtype">float</span> x = data[i];</div>
 <div class="line"><span class="lineno">  290</span>        <span class="keywordtype">float</span> x3 = x * x * x;</div>
 <div class="line"><span class="lineno">  291</span>        <span class="keywordtype">float</span> inner = sqrt_2_over_pi * (x + coeff * x3);</div>
@@ -808,6 +808,7 @@ Variables</h2></td></tr>
 <div class="line"><span class="lineno">  293</span>    }</div>
 <div class="line"><span class="lineno">  294</span><span class="preprocessor">#endif</span></div>
 <div class="line"><span class="lineno">  295</span>}</div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
 <div class="ttc" id="atokenizer_8h_html_a42cef42021e2391865cfbed2c2ee5278"><div class="ttname"><a href="tokenizer_8h.html#a42cef42021e2391865cfbed2c2ee5278">__attribute__</a></div><div class="ttdeci">__attribute__((visibility(&quot;default&quot;))) CKTokenizer *ck_tokenizer_create(CKTokenizerType type)</div></div>
 </div><!-- fragment -->
 <p class="reference">Referenced by <a class="el" href="geglu__kernels_8c_source.html#l00083">geglu_forward_fp32()</a>.</p>
