@@ -52,7 +52,7 @@ def text_assets(model, prefix, suffixes, manifest):
     return data
 
 
-def compile_text(tokenizer, output, *, plan=None):
+def compile_text(tokenizer, output, *, plan=None, static=False):
     data = tokenizer.read_bytes()
     if hashlib.sha256(data).hexdigest() != NEMOTRON_TOKENIZER_SHA256:
         raise ValueError("unverified tokenizer")
@@ -82,13 +82,30 @@ def compile_text(tokenizer, output, *, plan=None):
                 print(f'#define AT_{key} {int(manifest["offsets"][key])}ULL', file=f)
     src = ROOT / "version/v8/src"
     cc = ["cc", "-O2", "-I", str(ROOT/"include"), "-I", str(output.resolve())]
+    loader = []
     if plan:
         # Reuse the native host's verified-fd loader and discard unused CLI sections.
-        cc += ["-DCK_CLI_V8_NO_MAIN", "-DCK_NATIVE_DECISION", "-ffunction-sections",
+        loader = ["-DCK_CLI_V8_NO_MAIN", "-DCK_NATIVE_DECISION", "-ffunction-sections",
                "-fdata-sections", "-Wl,--gc-sections", src/"ck_cli_v8.c"]
     files = [ROOT/"src/tokenizer"/f"{s}.c" for s in ("true_bpe", "hash_table", "murmurhash3", "memory_pool")]
-    subprocess.run(cc + [src/"ck_text_main_v8.c", src/"ck_text_input_v8.c", *files,
-                         "-ldl", "-lm", "-o", output/"ck-text"], check=True)
+    sources = [src/"ck_text_main_v8.c", src/"ck_text_input_v8.c", *files]
+    subprocess.run(cc + loader + sources + ["-ldl", "-lm", "-o", output/"ck-text"], check=True)
+    if static:
+        extra = []
+        if plan:
+            record = json.loads((output/'build-identity.json').read_text())
+            obj = output/'generated.o'
+            if (record.get("embedded_runtime_build_identity") != "VERIFIED" or
+                    record.get("build_identity_sha256") != manifest["identity"] or
+                    record.get("object_sha256") != hashlib.sha256(obj.read_bytes()).hexdigest()):
+                raise ValueError("unverified model object")
+            extra = [obj]
+        from version.v8.scripts.certify_independent_deployment_v8 import STATIC_LINK_FLAGS, check_static
+        binary = output/'ck-text-static'
+        subprocess.run(cc + [*STATIC_LINK_FLAGS, '-DCK_STATIC_MODEL',
+                             *sources, *extra, '-pthread', '-lm',
+                             '-o', binary], check=True)
+        check_static(binary)
 
 
 if __name__ == '__main__':
@@ -96,5 +113,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('tokenizer', type=Path)
     parser.add_argument('output', type=Path)
+    parser.add_argument("--static", action="store_true")
     args = parser.parse_args()
-    compile_text(args.tokenizer, args.output)
+    compile_text(args.tokenizer, args.output, static=args.static)

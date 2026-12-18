@@ -6153,6 +6153,10 @@ kernel-coverage:
 kernel-coverage-md:
 	@$(PYTHON) scripts/kernel_coverage.py --markdown
 
+.PHONY: test-v8-independent-deployment
+test-v8-independent-deployment:
+	$(PYTHON) -m pytest -q tests/test_v8_independent_deployment.py
+
 .PHONY: test-gate-contracts
 test-gate-contracts:
 	@$(PYTHON) scripts/test_coverage.py --audit $(BUILD_DIR)/test-coverage.json $(if $(COVERAGE_BASE),--base $(COVERAGE_BASE))

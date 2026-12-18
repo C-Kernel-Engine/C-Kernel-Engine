@@ -13,6 +13,8 @@ class CheckedBundlePolicy(unittest.TestCase):
         source = {"template": {"native_entry": {"function": "checked_entry"}}}
         invalid = [
             {"openmp": 1},
+            {"emit_object": 1},
+            {"emit_object": True, "openmp": True},
             {"fp_contract": "unsafe"},
             {"provider_warnings": "ignore"},
             {"c_standard": "c++"},

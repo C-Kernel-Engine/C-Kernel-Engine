@@ -69,3 +69,89 @@ library and checks a rejected request followed by successful expansion. An
 injected family-dependent provider swap verifies the comparison can detect a
 real change in lowering. This covers the exercised fixture; model-specific
 host scheduling and unexercised compiler paths still require bring-up evidence.
+
+## Independent deployment
+
+Every model family must demonstrate independent deployment before claiming
+it for a checkpoint, precision and interface. Keep untested combinations
+unverified. A tokenizer test covers tokenization only. Test inference, MTP,
+audio, image, training or serving with the actual entry point being claimed.
+Keep numerical parity, memory planning and performance gates separate.
+
+1. Build once. Record the compiler revision, target ISA, checkpoint digest,
+   configuration and generated build identity. Reuse the selected providers
+   and precision settings. The checked compiler can emit a relocatable object
+   with `emit_object=True`. Use its recorded digest and embedded identity
+   when linking the frontend. Do not silently fall back to dynamic loading.
+2. Supply a trusted executable and only its data files. Keep the reference
+   input and exact expected stdout outside the package. Use a reviewed
+   reference from an independent oracle or a previously verified runtime.
+   Exercise real input through the claimed output. Do not derive expected
+   output from the binary being certified. For nondeterministic sampling,
+   certify a deterministic mode and record its scope.
+3. Run the gate below. It rejects dynamic ELF dependencies and starts two
+   clean processes with fresh namespaces and an empty environment. Only
+   declared files are mounted read-only under /bundle. The model has no
+   external network, repository, Python, loader, system libraries, /proc or
+   toolchain. The Linux kernel and matching CPU features are still required.
+   This is a dependency check for trusted packages, not a security sandbox.
+4. Save the JSON report and the fixture provenance with the release. Check
+   both exit status and exact output. Re-run when any packaged file changes.
+   A missing isolation tool, missing fixture or failed comparison blocks
+   certification. CI runs a small generated circuit and negative controls
+   with `make test-v8-independent-deployment` on PRs targeting main and nightly.
+
+### Linux release check
+
+The verifier needs Python 3.11+, binutils and bubblewrap with user namespaces.
+The builder needs the static C and math archives and a GNU-compatible linker.
+None of these tools ship in the deployment. Run from the repository root,
+using a new report path. Repeat `--asset` for each flat data file.
+
+```sh
+python -m version.v8.scripts.certify_independent_deployment_v8 \
+  build/package/run --asset build/package/weights.bin \
+  --input fixtures/stdin --expected fixtures/stdout --report deployment.json
+```
+
+Use `version/v8/scripts/cks-v8-run discover deployment --json` to enumerate
+targets across modalities without executing packages. The inventory combines
+reader-facing rows, execution ownership, checked circuits, regression IDs,
+model mappings, and candidate vision and MTP releases. Names can overlap.
+Grouped entries do not confer support on other members. Keep separate
+package and reference roots per checkpoint, precision, interface and mode.
+Use `--model ID --verify PACKAGES REFERENCES` to test an entry. The output
+records the current run only. Listing without evidence returns unverified.
+Use the discovery ID as the directory name for this command.
+
+The existing text interface sweep accepts `--deployment PACKAGES REFERENCES`.
+For each selected family ID it requires `PACKAGES/ID/run`, optional flat data
+files in `PACKAGES/ID/assets/`, and `REFERENCES/ID/{stdin,stdout}`. A failed
+deployment gate fails the sweep. Running the ordinary interface checks
+without these arguments gives no independent deployment certification.
+
+### Decision and Lightning
+
+Use a new output directory. With the pinned Decision checkpoint and a string
+state, prepare the fixed schema offline and deploy only `ck-text-static` and
+`arena.bin`. Run inside the package directory. The executable checks the
+embedded graph identity and verifies the arena using Linux AF_ALG SHA-256.
+A kernel without that support will reject loading. The HTTP host is separate.
+
+```sh
+make build/libckernel_tokenizer.so
+python -m tests.package_nemotron_decision "$CK_NEMOTRON_DECISION" \
+  tests/fixtures/nemotron_decision/request.json build/invoice --static
+(cd build/invoice && ./ck-text-static "The customer reports two charges for the same invoice.")
+```
+
+Lightning's standalone plain prompt encoder requires no separate data file.
+The following check uses two prompts from the independent token fixtures.
+
+```sh
+python -m version.v8.scripts.compile_native_bpe_v8 "$CKPT/tokenizer.json" build/lightning --static
+printf '2 + 2 =\nHello, how are you\n' >build/lightning.in
+printf '[1,1050,1867,1032,1050,1376]\n[1,22177,1044,2606,1584,1636]\n' >build/lightning.ref
+python -m version.v8.scripts.certify_independent_deployment_v8 build/lightning/ck-text-static \
+  --input build/lightning.in --expected build/lightning.ref --report build/lightning-report.json
+```
