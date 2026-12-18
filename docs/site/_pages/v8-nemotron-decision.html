@@ -84,8 +84,10 @@ build/ck-host-v8 --decision build/invoice-package &lt;build/invoice-package/read
 build/ck-host-v8 --decision build/invoice-package --server --port 19288
 </code></pre>
 <h3>Score new text without Python</h3>
-<p>When the example state is a string, packaging compiles a C text adapter
-for its questions and labels. On Linux with kernel SHA-256 (AF_ALG) and
+<p>For a string state, the packager embeds the tokenizer and fixed questions
+in <code>ck-text</code> and writes the same data to <code>text.bin</code> for the host.
+Rebuild older string packages that shipped <code>text.so</code>. Token-array packages
+still work without a text plan. On Linux with kernel SHA-256 (AF_ALG) and
 /proc available, run the following inside the trusted package directory.
 The standalone binary needs only the system C runtime and the generated
 model uses system math functions. It verifies the model library and arena
@@ -100,8 +102,10 @@ The first two rows each have two valid candidates and the last has three.
 Shorter states leave isolated, unused rows. Longer states exceeding the
 compiled row count require a larger package. The absolute limit is 512
 rows. To change the questions or labels, rebuild the package.</p>
-<p>From another shell, use the existing HTTP host with the same compiled
-adapter. The host retains its HTTP, JSON and crypto dependencies.</p>
+<p>From another shell, send a state to the running HTTP host. At startup
+the host checks the SHA-256 digest of <code>text.bin</code> and validates the model
+identity, vocabulary size, row count and question layout. Both programs use
+the same C tokenizer and generated model loader.</p>
 <pre><code class="language-sh">curl -fsS -H 'Content-Type: application/json' -d '{"state":"The customer reports two charges for the same invoice."}' http://127.0.0.1:19288/v1/decisions</code></pre>
 <p>Alternatively, from the repository root, send the original token arrays.</p>
 <pre><code class="language-sh">curl -fsS -H 'Content-Type: application/json' --data-binary @build/invoice-package/reads.json \

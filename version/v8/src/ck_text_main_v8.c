@@ -1,14 +1,14 @@
 /* One argument or line-oriented stdin. Run inside the trusted package directory. */
-#include "tokenizer/true_bpe.h"
+#include "ck_text_input_v8.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "text_data.h"
 
-CKTrueBPE *ck_text_open(void);
+static CKTextPlan plan;
 
 #ifdef DECISION
-#include <dlfcn.h>
+#include "ck_http_v8.h"
 #include <fcntl.h>
 #include <linux/if_alg.h>
 #include <math.h>
@@ -16,9 +16,6 @@ CKTrueBPE *ck_text_open(void);
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <unistd.h>
-
-int ck_text_prepare(CKTrueBPE *, const char *, size_t, const char *, int, int,
-                    int32_t *, int32_t *, int32_t *, int32_t *);
 
 /* Linux SHA-256 on the same file descriptor that is mapped or loaded. */
 static int verified(const char *name, const char *expected, size_t size) {
@@ -55,14 +52,10 @@ static int (*run)(uint8_t *, size_t);
 static int load_model(void) {
     int so = verified("generated.so",library_sha256,0);
     if (so < 0) return -1;
-    char path[64];
-    snprintf(path,sizeof(path),"/proc/self/fd/%d",so);
-    void *lib = dlopen(path,RTLD_NOW|RTLD_LOCAL);
+    const char *id = NULL;
+    void *lib = ck_load_decision_v8(so, &id, &run);
     close(so);
-    if (!lib) return -1;
-    const char *(*id)(void) = dlsym(lib,"ck_checked_bundle_build_identity");
-    run = dlsym(lib,"ck_packed_decision_backbone");
-    if (!id || !run || !id() || strcmp(id(),identity)) return -1;
+    if (!lib || strcmp(id, identity)) return -1;
     int fd = verified("arena.bin",arena_sha256,PLAN_arena_bytes);
     if (fd < 0) return -1;
     arena = mmap(NULL,PLAN_arena_bytes,PROT_READ|PROT_WRITE,MAP_PRIVATE,fd,0);
@@ -75,7 +68,7 @@ static int request(CKTrueBPE *b, const char *s, size_t len, int inspect) {
     if (memchr(s,0,len)) return -1;
 #ifdef DECISION
     int32_t tokens[512], positions[512], ranges[2048], answers[512];
-    int n = ck_text_prepare(b,s,len,identity,PLAN_rows,PLAN_questions,tokens,positions,ranges,answers);
+    int n = ck_text_prepare(&plan,s,len,tokens,positions,ranges,answers);
     if (n < 0) return -1;
     if (!inspect) {
         memcpy(arena+AT_token_rows,tokens,PLAN_rows*4);
@@ -129,8 +122,9 @@ int main(int argc, char **argv) {
         return 1;
     }
 #endif
-    CKTrueBPE *b = ck_text_open();
-    if (!b) return 1;
+    if (ck_text_open(&plan, text_data, sizeof(text_data)-1, identity,
+                     PLAN_rows, PLAN_questions, PLAN_vocab)) return 1;
+    CKTrueBPE *b = plan.bpe;
     int rc = 0;
     if (argc > first) rc = request(b,argv[first],strlen(argv[first]),inspect);
     else {
@@ -145,6 +139,6 @@ int main(int argc, char **argv) {
         free(line);
         if (ferror(stdin)) rc = 1;
     }
-    ck_true_bpe_free(b);
+    ck_text_close(&plan);
     return rc ? 1 : 0;
 }

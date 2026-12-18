@@ -49,7 +49,7 @@
 #include "ck_token_decoder_v8.h"
 #include "ck_sampler_v8.h"
 #include "ck_session_v8.h"
-#ifdef CK_NATIVE_HTTP
+#if defined(CK_NATIVE_HTTP) || defined(CK_NATIVE_DECISION)
 #include "ck_http_v8.h"
 #endif
 #include "ck_session_batch_ticket_v8.h"
