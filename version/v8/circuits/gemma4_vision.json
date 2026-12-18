@@ -1,5 +1,60 @@
 {
   "required_numerical_contracts": {
+    "vision.frontend.patch_projection.fp16": {
+      "op": "gemm",
+      "template_ops": [
+        "patch_proj"
+      ],
+      "selector": {
+        "config_equals": {
+          "layer_weight_dtypes.patch_emb": "fp16"
+        }
+      },
+      "phases": {
+        "prefill": {
+          "contract_id": "fp16_weight_fp16_input_llamafile_x86_native_fp32_output",
+          "validation": "validated",
+          "evidence": "tests/test_v8_gemma4_provider_contracts.py"
+        }
+      },
+      "checkpoint": {
+        "id": "vision.frontend.patch_projection.output",
+        "producer": "patch_proj",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      }
+    },
+    "vision.frontend.patch_projection.fp32": {
+      "op": "gemm",
+      "template_ops": [
+        "patch_proj"
+      ],
+      "selector": {
+        "config_equals": {
+          "layer_weight_dtypes.patch_emb": "fp32"
+        }
+      },
+      "phases": {
+        "prefill": {
+          "contract_id": "fp32_weight_fp32_input_llamafile_x86_native_fp32_output",
+          "validation": "validated",
+          "evidence": "tests/test_v8_gemma4_provider_contracts.py"
+        }
+      },
+      "checkpoint": {
+        "id": "vision.frontend.patch_projection.output",
+        "producer": "patch_proj",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "operation_interface": "gemm.fp32_activation.fp32_weight.fp32_output.v1"
+    },
     "vision.frontend.position": {
       "operation_interface": "position_embeddings.xy.inplace.fp32.v1",
       "op": "position_embeddings",

@@ -407,6 +407,10 @@ def _manifest_contract_config(manifest: Dict[str, Any]) -> Dict[str, Any]:
         for key in predicates if key.startswith("layer_weight_dtypes.")
     }
     for slot in slots:
+        # Header and footer weights can have a global storage declaration.
+        global_dtype = normalized_dtype(summary[slot]) if isinstance(summary.get(slot), str) else None
+        if global_dtype:
+            dtypes.setdefault(slot, set()).add(global_dtype)
         patterns = dict.fromkeys([f"layer.{{L}}.{slot}", *WEIGHT_PATTERNS.get(slot, ())])
         for pattern in patterns:
             match_name = re.compile(re.escape(pattern).replace(r"\{L\}", r"([0-9]+)")).fullmatch
@@ -417,6 +421,11 @@ def _manifest_contract_config(manifest: Dict[str, Any]) -> Dict[str, Any]:
                     dtype = normalized_dtype(entry.get("dtype"))
                     if match.groups():
                         verify_summary_dtype(name, dtype, match.group(1), slot)
+                    elif global_dtype and dtype != global_dtype:
+                        raise RuntimeError(
+                            f"Conflicting weight dtype for {name}: entry={dtype} "
+                            f"quant_summary.{slot}={global_dtype}"
+                        )
                     dtypes.setdefault(slot, set()).add(dtype)
     # Only uniform, manifest-proven storage types can select a global contract.
     config["layer_weight_dtypes"] = {

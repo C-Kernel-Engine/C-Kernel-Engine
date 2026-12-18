@@ -385,7 +385,7 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
             "Fix conversion or _hydrate_manifest_template; do not add model-specific recovery to the DSL."
         )
 
-    from .configuration import _expand_numerical_operations
+    from .configuration import _expand_numerical_operations, _manifest_contract_config
     from .reduction_preflight import check_circuit_reductions
 
     builtin = template.get("name") in {p.stem for p in (V8_ROOT / "circuits").glob("*.json")}
@@ -393,7 +393,7 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
         _expand_numerical_operations(template, config),
         registry["kernels"],
         phase=None if builtin else mode,
-        config=config,
+        config=_manifest_contract_config(manifest) if not builtin else config,
         embedded=(template.get("checked_native_entry") is True
                   and config.get("numerical_contract_mode") != "production"
                   and not builtin),
