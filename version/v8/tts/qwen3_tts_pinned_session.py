@@ -189,7 +189,7 @@ def _compile(folder: Path, graph: dict, shapes: dict):
         folder, source, graph,
         extra_exports=("ck_run_checked_frame_codec_prefix_control",
                        "audio_conv1d_checked_avx2_fma_available"),
-        runtime_sources=RUNTIME_SOURCES, openmp=True, fp_contract="off",
+        runtime_sources=RUNTIME_SOURCES, fp_contract="off",
         provider_warnings="report", c_standard="gnu11")
     acts = {entry["name"]: entry for entry in
             layout["memory"]["activations"]["buffers"]}

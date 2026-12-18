@@ -92,7 +92,7 @@ class Qwen3TTSLoopCodecTest(unittest.TestCase):
             acts, weights, layout, calls, library = compile_session(
                 Path(temp), graph, shapes)
             identity = json.loads((Path(temp) / "build-identity.json").read_text())
-            self.assertTrue(identity["build_policy"]["openmp"])
+            self.assertFalse(identity["build_policy"]["openmp"])
             self.assertEqual(identity["build_policy"]["fp_contract"], "off")
             self.assertNotIn("-w", identity["compile_command"])
             self.assertEqual(identity["library_sha256"],
