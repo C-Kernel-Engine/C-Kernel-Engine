@@ -12,11 +12,9 @@ and an AVX2 Linux host with a C compiler. Only the FP64 comparison and mixed-wei
 <code>dgemm_</code>. Use a trusted library path. Allow 17 GB for the model and at
 least another 19 GB for temporary arena storage. A 64 GB host is recommended.
 This example uses the MKL runtime on the test host. Adjust its path locally.</p>
-<p>The reader and package builder use the same pinned tokenizer. Python renders
-each read and applies the publisher’s Unicode split before CKE maps UTF-8
-bytes and merges the pieces in C. The 512-token cap covers the sum of all
+<p>The reader and package builder use the same pinned tokenizer. Python renders the offline reads. CKE splits Unicode, maps UTF-8 bytes and merges the pieces in C. The 512-token cap covers the sum of all
 reads, including repeated state. Check the token IDs independently of logits.</p>
-<pre><code class="language-sh">python -m pip install numpy regex jinja2 jsonschema huggingface_hub
+<pre><code class="language-sh">python -m pip install numpy jinja2 jsonschema huggingface_hub
 make build/libckernel_tokenizer.so
 export CK_NEMOTRON_DECISION=&quot;$PWD/checkpoints/nemotron-decision&quot;
 hf download nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16 \
@@ -85,11 +83,35 @@ build/ck-host-v8 --decision build/invoice-package --request &quot;$(cat build/in
 build/ck-host-v8 --decision build/invoice-package &lt;build/invoice-package/reads.json
 build/ck-host-v8 --decision build/invoice-package --server --port 19288
 </code></pre>
-<p>From another shell, send a POST to the local server.</p>
+<h3>Score new text without Python</h3>
+<p>For a string state, the packager embeds the tokenizer and fixed questions
+in <code>ck-text</code> and writes the same data to <code>text.bin</code> for the host.
+Rebuild older string packages that shipped <code>text.so</code>. Token-array packages
+still work without a text plan. On Linux with kernel SHA-256 (AF_ALG) and
+/proc available, run the following inside the trusted package directory.
+The standalone binary needs only the system C runtime and the generated
+model uses system math functions. It verifies the model library and arena
+before scoring. The first command prints the packed IDs without inference.</p>
+<pre><code class="language-sh">cd build/invoice-package
+./ck-text --ids "Überweisung nicht erhalten"
+./ck-text "The customer reports two charges for the same invoice."
+./ck-text  # one state per line on stdin, EOF to quit
+</code></pre>
+<p>Expect 408 IDs for the German state and three logit rows for the invoice.
+The first two rows each have two valid candidates and the last has three.
+Shorter states leave isolated, unused rows. Longer states exceeding the
+compiled row count require a larger package. The absolute limit is 512
+rows. To change the questions or labels, rebuild the package.</p>
+<p>From another shell, send a state to the running HTTP host. At startup
+the host checks the SHA-256 digest of <code>text.bin</code> and validates the model
+identity, vocabulary size, row count and question layout. Both programs use
+the same C tokenizer and generated model loader.</p>
+<pre><code class="language-sh">curl -fsS -H 'Content-Type: application/json' -d '{"state":"The customer reports two charges for the same invoice."}' http://127.0.0.1:19288/v1/decisions</code></pre>
+<p>Alternatively, from the repository root, send the original token arrays.</p>
 <pre><code class="language-sh">curl -fsS -H 'Content-Type: application/json' --data-binary @build/invoice-package/reads.json \
   http://127.0.0.1:19288/v1/decisions
 </code></pre>
-<p>Each request supplies a JSON object with a <code>reads</code> array of token ID arrays.
+<p>The token interface accepts a JSON object with a <code>reads</code> array of token ID arrays.
 The package fixes the number of questions, total token count and label
 columns. The last position of each read is the scoring position. The raw
 interface expects preformatted reads including the mask. Submit only reads

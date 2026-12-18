@@ -29,6 +29,25 @@ def package(root, request, output, readout=None, *, tree64=True):
         packed, None, None, labels, {"full"}, vocab, "model.embed_tokens.weight", 1., "scores",
         keep_arena=True, package=True, readout=load_readout(readout, labels, graph.width))
     write_manifest(output, packed, labels, vocab, offsets, library, size)
+    if isinstance(request.get("state"), str):
+        compile_state_input(root, output, packed)
+
+
+def compile_state_input(root, output, packed):
+    """Freeze question suffixes, leaving the UTF-8 state as a runtime input."""
+    from jinja2.sandbox import SandboxedEnvironment
+    from version.v8.scripts.compile_native_bpe_v8 import compile_text
+
+    template = SandboxedEnvironment().from_string((root / "decision_template.jinja").read_text())
+    prefix = template.render(decision_part="state", decision_content='{"state": "')
+    suffixes = []
+    for row in inputs(packed)["reads"]:
+        split = row.index(101)
+        suffixes.append(row[split:])
+    path = output / "decision.json"
+    manifest = json.loads(path.read_text())
+    compile_text(root / "tokenizer.json", output, plan=(prefix, suffixes, manifest))
+    path.write_text(json.dumps(manifest, indent=2))
 
 
 def write_manifest(output, packed, labels, vocab, offsets, library, size):
