@@ -1,0 +1,301 @@
+{
+  "wide_read_rms_checked": {
+    "op": "wide_read_rms_checked",
+    "operation_interface": "wide.read.rms.checked.v1",
+    "template_ops": [
+      "wide_read_rms_checked"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "wide_read_rms_ordered_fp32_v1",
+        "validation": "validated",
+        "evidence": "tests/test_v8_wide_decoder.py"
+      }
+    },
+    "checkpoint": {
+      "id": "decoder.wide_read_rms",
+      "producer": "wide_read_rms_checked",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  },
+  "wide_write_checked": {
+    "op": "wide_write_checked",
+    "operation_interface": "wide.write.checked.v1",
+    "template_ops": [
+      "wide_write_checked"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "wide_write_ordered_fp32_v1",
+        "validation": "validated",
+        "evidence": "tests/test_v8_wide_decoder.py"
+      }
+    },
+    "checkpoint": {
+      "id": "decoder.wide_write",
+      "producer": "wide_write_checked",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  },
+  "bf16_matvec_checked": {
+    "op": "bf16_matvec_checked",
+    "operation_interface": "bf16.matvec.checked.v1",
+    "template_ops": [
+      "bf16_matvec_checked"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "bf16_matvec_ordered_fp32_v1",
+        "validation": "validated",
+        "evidence": "tests/test_v8_wide_decoder.py"
+      }
+    },
+    "checkpoint": {
+      "id": "decoder.bf16_matvec",
+      "producer": "bf16_matvec_checked",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  },
+  "bf16_logits_checked": {
+    "op": "bf16_logits_checked",
+    "operation_interface": "bf16.logits.checked.v1",
+    "template_ops": [
+      "bf16_logits_checked"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "bf16_logits_ordered_fp32_v1",
+        "validation": "validated",
+        "evidence": "tests/test_v8_wide_decoder.py"
+      }
+    },
+    "checkpoint": {
+      "id": "decoder.bf16_logits",
+      "producer": "bf16_logits_checked",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  },
+  "clamped_relu2_checked": {
+    "op": "clamped_relu2_checked",
+    "operation_interface": "clamped.relu2.checked.v1",
+    "template_ops": [
+      "clamped_relu2_checked"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "clamped_relu2_ordered_fp32_v1",
+        "validation": "validated",
+        "evidence": "tests/test_v8_wide_decoder.py"
+      }
+    },
+    "checkpoint": {
+      "id": "decoder.clamped_relu2",
+      "producer": "clamped_relu2_checked",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  },
+  "causal_silu_step_checked": {
+    "op": "causal_silu_step_checked",
+    "operation_interface": "causal.silu.step.checked.v1",
+    "template_ops": [
+      "causal_silu_step_checked"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "causal_silu_step_ordered_fp32_v1",
+        "validation": "validated",
+        "evidence": "tests/test_v8_wide_decoder.py"
+      }
+    },
+    "checkpoint": {
+      "id": "decoder.causal_silu_step",
+      "producer": "causal_silu_step_checked",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  },
+  "multi_delta_step_checked": {
+    "op": "multi_delta_step_checked",
+    "operation_interface": "multi.delta.step.checked.v1",
+    "template_ops": [
+      "multi_delta_step_checked"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "multi_delta_step_ordered_fp32_v1",
+        "validation": "validated",
+        "evidence": "tests/test_v8_wide_decoder.py"
+      }
+    },
+    "checkpoint": {
+      "id": "decoder.multi_delta_step",
+      "producer": "multi_delta_step_checked",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  },
+  "causal_mqa_step_checked": {
+    "op": "causal_mqa_step_checked",
+    "operation_interface": "causal.mqa.step.checked.v1",
+    "template_ops": [
+      "causal_mqa_step_checked"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "causal_mqa_step_ordered_fp32_v1",
+        "validation": "validated",
+        "evidence": "tests/test_v8_wide_decoder.py"
+      }
+    },
+    "checkpoint": {
+      "id": "decoder.causal_mqa_step",
+      "producer": "causal_mqa_step_checked",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  },
+  "latent_mxfp4_checked": {
+    "op": "latent_mxfp4_checked",
+    "operation_interface": "latent.mxfp4.checked.v1",
+    "template_ops": [
+      "latent_mxfp4_checked"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "latent_mxfp4_ordered_fp32_v1",
+        "validation": "validated",
+        "evidence": "tests/test_v8_wide_decoder.py"
+      }
+    },
+    "checkpoint": {
+      "id": "decoder.latent_mxfp4",
+      "producer": "latent_mxfp4_checked",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  },
+  "residual_add_bf16_checked": {
+    "op": "residual_add_bf16_checked",
+    "operation_interface": "residual.add.bf16.checked.v1",
+    "template_ops": [
+      "residual_add_bf16_checked"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "residual_add_bf16_ordered_fp32_v1",
+        "validation": "validated",
+        "evidence": "tests/test_v8_wide_decoder.py"
+      }
+    },
+    "checkpoint": {
+      "id": "decoder.residual_add_bf16",
+      "producer": "residual_add_bf16_checked",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  },
+  "rms_bf16_weight_checked": {
+    "op": "rms_bf16_weight_checked",
+    "operation_interface": "rms.bf16.weight.checked.v1",
+    "template_ops": [
+      "rms_bf16_weight_checked"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "rms_bf16_weight_ordered_fp32_v1",
+        "validation": "validated",
+        "evidence": "tests/test_v8_wide_decoder.py"
+      }
+    },
+    "checkpoint": {
+      "id": "decoder.rms_bf16_weight",
+      "producer": "rms_bf16_weight_checked",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  },
+  "bf16_token_lookup_checked": {
+    "op": "bf16_token_lookup_checked",
+    "operation_interface": "bf16.token.lookup.checked.v1",
+    "template_ops": [
+      "bf16_token_lookup_checked"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "bf16_token_lookup_ordered_fp32_v1",
+        "validation": "validated",
+        "evidence": "tests/test_v8_wide_decoder.py"
+      }
+    },
+    "checkpoint": {
+      "id": "decoder.bf16_token_lookup",
+      "producer": "bf16_token_lookup_checked",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  },
+  "pair_concat_checked": {
+    "op": "pair_concat_checked",
+    "operation_interface": "pair.concat.checked.v1",
+    "template_ops": [
+      "pair_concat_checked"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "pair_concat_ordered_fp32_v1",
+        "validation": "validated",
+        "evidence": "tests/test_v8_wide_decoder.py"
+      }
+    },
+    "checkpoint": {
+      "id": "decoder.pair_concat",
+      "producer": "pair_concat_checked",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  }
+}

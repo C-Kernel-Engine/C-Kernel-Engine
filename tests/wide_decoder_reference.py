@@ -1,0 +1,122 @@
+"""Independent PyTorch operation replay on generated inputs, for fault localization only."""
+
+import numpy as np
+import torch
+from version.v8.scripts.xray_numerical_parity_v8 import _metrics
+
+
+def bf(x):
+    return x.bfloat16().float()
+
+
+def rms(x, g):
+    return bf(x * torch.rsqrt(x.square().mean(-1, True) + 1e-5) * g)
+
+
+def relu(x):
+    return bf(bf(16 * (x / 16).tanh()).relu().square())
+
+
+def unpack(w, s, r, c):
+    palette = torch.tensor([0, 0.5, 1, 1.5, 2, 3, 4, 6, -0.0, -0.5, -1, -1.5, -2, -3, -4, -6])
+    bits = torch.stack([w & 15, w >> 4], -1).long().reshape(-1, 32)
+    return (palette[bits] * torch.exp2(s.reshape(-1, 1).float() - 127)).reshape(r, c)
+
+
+def expected(op, x, w):
+    if op == "bf16_token_lookup":
+        return w[0][x[0].item()].float()
+    if op == "wide_read_rms":
+        return rms(w[0].sigmoid() @ x[0], w[1])
+    if op == "wide_write":
+        return x[0] * (1 - 0.1 * (-w[1]).sigmoid()[:, None]) + x[1] * 2 * w[0].sigmoid()[:, None]
+    if op == "bf16_matvec":
+        return bf(x[0] @ w[0].float().T)
+    if op == "bf16_logits":
+        # Bound temporary storage for the vocabulary projection.
+        return torch.cat([x[0] @ rows.float().T for rows in w[0].split(4096)], -1)
+    if op == "rms_bf16_weight":
+        return rms(x[0], w[0])
+    if op == "clamped_relu2":
+        return relu(x[0])
+    if op == "residual_add_bf16":
+        return bf(x[0] + x[1])
+    if op == "pair_concat":
+        return torch.cat(x, -1)
+    if op == "causal_silu_step":
+        buf = torch.cat((x[1], x[0].T), 1)
+        return bf(torch.nn.functional.silu((buf * w[0]).sum(-1))), buf[:, 1:]
+    if op == "multi_delta_step":
+        q, k, v, b, d, z, state = x
+        h = d.numel()
+        state = state.reshape(h, q.numel() // h, -1)
+        alpha = (-w[0].exp() * torch.nn.functional.softplus(d.flatten() + w[1])).exp()
+        state = state * alpha[:, None, None]
+        normalize = lambda y: y / (y.square().sum(-1, True) + 1e-6).sqrt()
+        k = normalize(k.reshape(h, b.numel() // h, -1))
+        v = v.reshape(h, b.numel() // h, -1)
+        for i, strength in enumerate(b.reshape(h, -1).sigmoid().T):
+            key = k[:, i]
+            residual = v[:, i] - torch.einsum("hk,hkv->hv", key, state)
+            state += torch.einsum("hk,hv,h->hkv", key, residual, strength)
+        out = torch.einsum("hk,hkv->hv", normalize(q.reshape(h, -1)), state) / state.shape[1] ** 0.5
+        return rms(bf(out) * torch.nn.functional.silu(z.view_as(out)), w[2].view_as(out)), state
+    if op == "causal_mqa_step":
+        q, k, v, cache, pos = x
+        t = pos.item()
+        cache = cache.clone()
+        cache[t] = torch.cat((k, v), 1)
+        keys, values = cache[: t + 1].chunk(2, 1)
+        a = (q.reshape(-1, k.numel()) @ keys.T / k.numel() ** 0.5).softmax(-1)
+        return bf(a @ values), cache
+    if op == "sigmoid_topk_router":
+        s = x[0].sigmoid()
+        ids = (s + w[0]).argsort(descending=True, stable=True)[:, : x[1]]
+        selected = s.gather(1, ids)
+        return ids, selected / selected.sum() * 3.16
+    if op == "latent_mxfp4":
+        latent, ids, weights = x
+        k = latent.numel()
+        inner = w[0].shape[1] * 2 // k
+        accum = torch.zeros_like(latent)
+        for e, scale in zip(ids.flatten(), weights.flatten()):
+            a, b, c, d = (t[e] for t in w)
+            hidden = relu(bf(latent @ unpack(a, b, inner, k).T))
+            accum += (hidden @ unpack(c, d, k, inner).T) * scale
+        return bf(accum)
+    raise ValueError(op)
+
+
+def compare(seq, memory, arena):
+    regions = {i["name"]: i for i in memory["activations"]["buffers"] + memory["weights"]["entries"]}
+
+    def get(name, shape):
+        item = regions[name]
+        dtype = {"bf16": "H", "i8": "B", "fp32": "f", "f32": "f", "i32": "i"}[item["dtype"].lower()]
+        x = torch.from_numpy(np.ndarray(shape, dtype, buffer=arena, offset=item["abs_offset"]))
+        return x.view(torch.bfloat16) if dtype == "H" else x
+
+    report = {}
+    for node in seq.graph.ops:
+        op = node["op"].removesuffix("_checked")
+
+        def activation(name):
+            key = name.removeprefix("external:")
+            return get(key, seq.graph.buffers[key]["shape"])
+
+        inputs = [activation(n) for n in node["graph_slots"]["inputs"].values()]
+        weights = [get(n, seq.graph.weights[n][0]) for n in node.get("weight_refs", {}).values()]
+        if op not in ("bf16_logits", "bf16_matvec", "bf16_token_lookup", "latent_mxfp4"):
+            weights = [t.float() for t in weights]
+        if op == "sigmoid_topk_router":
+            inputs.append(node["params"]["K"])
+        refs = expected(op, inputs, weights)
+        if not isinstance(refs, tuple):
+            refs = (refs,)
+        for name, ref in zip(node["graph_slots"]["outputs"].values(), refs, strict=True):
+            result = activation(name)
+            if op == "bf16_token_lookup":
+                ref = ref.expand_as(result)
+            ref = ref.reshape(result.shape)
+            report[name] = _metrics(ref.numpy(), result.numpy(), ["row", "channel"])
+    return report

@@ -1,0 +1,652 @@
+{
+  "name": "nemochonk_nano",
+  "capacity": 2048,
+  "pattern": "M-M-M*EMEMEM*EMEMEMEM*EMEMEMEM*EMEMEMEM*EMEMEMEM*EMEMEMEM*EMEMEM*EMEM-M-",
+  "dimensions": {
+    "width": 3072,
+    "streams": 3,
+    "vocab": 262144,
+    "delta_heads": 24,
+    "key_width": 128,
+    "value_width": 64,
+    "updates": 72,
+    "gate_width": 1536,
+    "state_rows": 3072,
+    "q_width": 3072,
+    "k_width": 9216,
+    "v_width": 4608,
+    "taps": 4,
+    "history": 3,
+    "heads": 16,
+    "head_width": 256,
+    "cache_width": 512,
+    "mix_width": 4096,
+    "latent": 768,
+    "experts": 512,
+    "top_k": 10,
+    "expert_bytes": 1572864,
+    "scale_bytes": 98304,
+    "dense_width": 12288,
+    "row": 1,
+    "pair_width": 6144,
+    "context": 128
+  },
+  "sections": {
+    "embedding": [
+      [
+        "streams",
+        "bf16_token_lookup",
+        "token",
+        "/tok_embeddings.weight",
+        {
+          "R": "row",
+          "N": "vocab",
+          "K": "width",
+          "S": "streams"
+        }
+      ]
+    ],
+    "attention_read": [
+      [
+        "x",
+        "wide_read_rms",
+        "streams",
+        "attention_connection.reader.read_logit attention_norm.weight",
+        {
+          "S": "streams",
+          "D": "width",
+          "R": "row"
+        }
+      ]
+    ],
+    "shortcut": [
+      [
+        "shortcut",
+        "wide_read_rms",
+        "streams",
+        "shortcut_moe_reader.read_logit shortcut_moe_pre_norm.weight",
+        {
+          "S": "streams",
+          "D": "width",
+          "R": "row"
+        }
+      ]
+    ],
+    "delta": [
+      [
+        "q0",
+        "bf16_matvec",
+        "x",
+        "attention.wq.weight",
+        {
+          "R": "row",
+          "K": "width",
+          "N": "q_width"
+        }
+      ],
+      [
+        "k0",
+        "bf16_matvec",
+        "x",
+        "attention.wk.weight",
+        {
+          "R": "row",
+          "K": "width",
+          "N": "k_width"
+        }
+      ],
+      [
+        "v0",
+        "bf16_matvec",
+        "x",
+        "attention.wv.weight",
+        {
+          "R": "row",
+          "K": "width",
+          "N": "v_width"
+        }
+      ],
+      [
+        "q +qh",
+        "causal_silu_step",
+        "q0 @qh",
+        "attention.q_conv1d.weight",
+        {
+          "R": "row",
+          "K": "q_width",
+          "T": "history",
+          "F": "taps"
+        }
+      ],
+      [
+        "k +kh",
+        "causal_silu_step",
+        "k0 @kh",
+        "attention.k_conv1d.weight",
+        {
+          "R": "row",
+          "K": "k_width",
+          "T": "history",
+          "F": "taps"
+        }
+      ],
+      [
+        "v +vh",
+        "causal_silu_step",
+        "v0 @vh",
+        "attention.v_conv1d.weight",
+        {
+          "R": "row",
+          "K": "v_width",
+          "T": "history",
+          "F": "taps"
+        }
+      ],
+      [
+        "beta",
+        "bf16_matvec",
+        "x",
+        "attention.w_beta.weight",
+        {
+          "R": "row",
+          "K": "width",
+          "N": "updates"
+        }
+      ],
+      [
+        "decay",
+        "bf16_matvec",
+        "x",
+        "attention.w_decay.weight",
+        {
+          "R": "row",
+          "K": "width",
+          "N": "delta_heads"
+        }
+      ],
+      [
+        "gate",
+        "bf16_matvec",
+        "x",
+        "attention.wo_gate.weight",
+        {
+          "R": "row",
+          "K": "width",
+          "N": "gate_width"
+        }
+      ],
+      [
+        "mix +state",
+        "multi_delta_step",
+        "q k v beta decay gate @state",
+        "attention.decay.A_log attention.decay.dt_bias attention.o_norm.weight",
+        {
+          "H": "delta_heads",
+          "K": "key_width",
+          "B": "updates",
+          "V": "value_width",
+          "R": "row",
+          "O": "gate_width",
+          "P": "state_rows"
+        }
+      ],
+      [
+        "update",
+        "bf16_matvec",
+        "mix",
+        "attention.wo.weight",
+        {
+          "R": "row",
+          "K": "gate_width",
+          "N": "width"
+        }
+      ]
+    ],
+    "mqa": [
+      [
+        "query",
+        "bf16_matvec",
+        "x",
+        "attention.wq.weight",
+        {
+          "R": "row",
+          "K": "width",
+          "N": "mix_width"
+        }
+      ],
+      [
+        "key",
+        "bf16_matvec",
+        "x",
+        "attention.wk.weight",
+        {
+          "R": "row",
+          "K": "width",
+          "N": "head_width"
+        }
+      ],
+      [
+        "value",
+        "bf16_matvec",
+        "x",
+        "attention.wv.weight",
+        {
+          "R": "row",
+          "K": "width",
+          "N": "head_width"
+        }
+      ],
+      [
+        "heads +kv",
+        "causal_mqa_step",
+        "query key value @kv position",
+        "",
+        {
+          "H": "heads",
+          "K": "head_width",
+          "R": "row",
+          "T": "context",
+          "C": "cache_width",
+          "O": "mix_width"
+        }
+      ],
+      [
+        "update",
+        "bf16_matvec",
+        "heads",
+        "attention.wo.weight",
+        {
+          "R": "row",
+          "K": "mix_width",
+          "N": "width"
+        }
+      ]
+    ],
+    "attention_write": [
+      [
+        "streams",
+        "wide_write",
+        "streams update",
+        "attention_connection.writer.write_logit attention_connection.writer.discount.retention_logit",
+        {
+          "S": "streams",
+          "D": "width",
+          "R": "row"
+        }
+      ]
+    ],
+    "ffn_read": [
+      [
+        "ffn",
+        "wide_read_rms",
+        "streams",
+        "ffn_connection.reader.read_logit ffn_norm.weight",
+        {
+          "S": "streams",
+          "D": "width",
+          "R": "row"
+        }
+      ]
+    ],
+    "dense": [
+      [
+        "inner",
+        "bf16_matvec",
+        "ffn",
+        "ffn.ffn.w1.weight",
+        {
+          "R": "row",
+          "K": "width",
+          "N": "dense_width"
+        }
+      ],
+      [
+        "relu",
+        "clamped_relu2",
+        "inner",
+        "",
+        {
+          "R": "row",
+          "K": "dense_width"
+        }
+      ],
+      [
+        "update",
+        "bf16_matvec",
+        "relu",
+        "ffn.ffn.w2.weight",
+        {
+          "R": "row",
+          "K": "dense_width",
+          "N": "width"
+        }
+      ]
+    ],
+    "moe": [
+      [
+        "scores",
+        "bf16_logits",
+        "shortcut",
+        "gate.weight",
+        {
+          "R": "row",
+          "K": "width",
+          "N": "experts"
+        }
+      ],
+      [
+        "ids routes",
+        "sigmoid_topk_router",
+        "scores",
+        "router_biases",
+        {
+          "R": "row",
+          "E": "experts",
+          "K": "top_k"
+        },
+        {
+          "route_scale": 3.16
+        }
+      ],
+      [
+        "latent",
+        "bf16_matvec",
+        "shortcut",
+        "routed_expert_down_proj.weight",
+        {
+          "R": "row",
+          "K": "width",
+          "N": "latent"
+        }
+      ],
+      [
+        "experts",
+        "latent_mxfp4",
+        "latent ids routes",
+        "experts.*.w1.weight experts.*.w1.weight_scale experts.*.w2.weight experts.*.w2.weight_scale",
+        {
+          "R": "row",
+          "K": "latent",
+          "A": "top_k",
+          "E": "experts",
+          "W": "expert_bytes",
+          "L": "scale_bytes"
+        }
+      ],
+      [
+        "normed",
+        "rms_bf16_weight",
+        "experts",
+        "routed_expert_norm.weight",
+        {
+          "R": "row",
+          "K": "latent"
+        }
+      ],
+      [
+        "routed",
+        "bf16_matvec",
+        "normed",
+        "routed_expert_up_proj.weight",
+        {
+          "R": "row",
+          "K": "latent",
+          "N": "width"
+        }
+      ],
+      [
+        "inner",
+        "bf16_matvec",
+        "ffn",
+        "shared_experts.w1.weight",
+        {
+          "R": "row",
+          "K": "width",
+          "N": "mix_width"
+        }
+      ],
+      [
+        "relu",
+        "clamped_relu2",
+        "inner",
+        "",
+        {
+          "R": "row",
+          "K": "mix_width"
+        }
+      ],
+      [
+        "shared",
+        "bf16_matvec",
+        "relu",
+        "shared_experts.w2.weight",
+        {
+          "R": "row",
+          "K": "mix_width",
+          "N": "width"
+        }
+      ],
+      [
+        "update",
+        "residual_add_bf16",
+        "routed shared",
+        "",
+        {
+          "R": "row",
+          "K": "width"
+        }
+      ]
+    ],
+    "ffn_write": [
+      [
+        "streams",
+        "wide_write",
+        "streams update",
+        "ffn_connection.writer.write_logit ffn_connection.writer.discount.retention_logit",
+        {
+          "S": "streams",
+          "D": "width",
+          "R": "row"
+        }
+      ]
+    ],
+    "readout": [
+      [
+        "hidden",
+        "wide_read_rms",
+        "streams",
+        "/wide_residual_readout.read_logit /norm.weight",
+        {
+          "S": "streams",
+          "D": "width",
+          "R": "row"
+        }
+      ]
+    ],
+    "logits": [
+      [
+        "predictions",
+        "bf16_logits",
+        "hidden",
+        "/output.weight",
+        {
+          "R": "row",
+          "K": "width",
+          "N": "vocab"
+        }
+      ]
+    ],
+    "draft_input": [
+      [
+        "embedding",
+        "bf16_token_lookup",
+        "token",
+        "/tok_embeddings.weight",
+        {
+          "R": "row",
+          "N": "vocab",
+          "K": "width",
+          "S": "row"
+        }
+      ],
+      [
+        "en",
+        "rms_bf16_weight",
+        "embedding",
+        "/mtp_norm_e.weight",
+        {
+          "R": "row",
+          "K": "width"
+        }
+      ],
+      [
+        "hn",
+        "rms_bf16_weight",
+        "previous",
+        "/mtp_norm_h.weight",
+        {
+          "R": "row",
+          "K": "width"
+        }
+      ],
+      [
+        "joined",
+        "pair_concat",
+        "en hn",
+        "",
+        {
+          "R": "row",
+          "K": "width",
+          "O": "pair_width"
+        }
+      ],
+      [
+        "residual",
+        "bf16_matvec",
+        "joined",
+        "/mtp_linear.weight",
+        {
+          "R": "row",
+          "K": "pair_width",
+          "N": "width"
+        }
+      ],
+      [
+        "x",
+        "rms_bf16_weight",
+        "residual",
+        "attention_norm.weight",
+        {
+          "R": "row",
+          "K": "width"
+        }
+      ],
+      [
+        "shortcut",
+        "rms_bf16_weight",
+        "residual",
+        "shortcut_moe_pre_norm.weight",
+        {
+          "R": "row",
+          "K": "width"
+        }
+      ]
+    ],
+    "draft_residual": [
+      [
+        "residual",
+        "residual_add_bf16",
+        "residual update",
+        "",
+        {
+          "R": "row",
+          "K": "width"
+        }
+      ],
+      [
+        "ffn",
+        "rms_bf16_weight",
+        "residual",
+        "ffn_norm.weight",
+        {
+          "R": "row",
+          "K": "width"
+        }
+      ]
+    ],
+    "draft_output": [
+      [
+        "residual",
+        "residual_add_bf16",
+        "residual update",
+        "",
+        {
+          "R": "row",
+          "K": "width"
+        }
+      ],
+      [
+        "hidden",
+        "rms_bf16_weight",
+        "residual",
+        "/mtp_norm.weight",
+        {
+          "R": "row",
+          "K": "width"
+        }
+      ]
+    ]
+  },
+  "draft": [
+    "draft_input",
+    "mqa",
+    "draft_residual",
+    "moe",
+    "draft_output",
+    "logits"
+  ],
+  "blocks": {
+    "M": [
+      "attention_read",
+      "delta",
+      "attention_write"
+    ],
+    "*": [
+      "attention_read",
+      "mqa",
+      "attention_write"
+    ],
+    "-": [
+      "ffn_read",
+      "dense",
+      "ffn_write"
+    ],
+    "E": [
+      "ffn_read",
+      "moe",
+      "ffn_write"
+    ]
+  },
+  "views": {
+    "delta": {
+      "multi_delta_step": [
+        "query",
+        "keys",
+        "values"
+      ]
+    },
+    "mqa": {
+      "causal_mqa_step": [
+        "query"
+      ]
+    }
+  },
+  "revision": "734979ee6f2e51b194a223139ce58b00f7a6dde2",
+  "artifacts": {
+    "consolidated-00001-of-00004.safetensors": "f7a6ffbcbe96242076b318ede8d13e9e38564722a32408d8518a8120ba25ba3e",
+    "consolidated-00002-of-00004.safetensors": "6b7d762f3d42c0814af95b8072eeb80cf6fdf84bce5a11872cc76d8d7b5f156e",
+    "consolidated-00003-of-00004.safetensors": "c223213ae9037270e62d21d140c9df7dea0811c7f7cd5586b2cb1eeb59e3e1c5",
+    "consolidated-00004-of-00004.safetensors": "259048d286b6ba23b26c9664336be73976a7d9f296ac975420152c9a26b5bf54",
+    "tekken.json": "27aeaa4a09f008272de4fb4636d39e11822ac0fe6b6c7431344a191d8f1bb70c"
+  }
+}

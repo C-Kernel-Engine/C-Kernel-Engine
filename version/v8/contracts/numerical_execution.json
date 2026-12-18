@@ -7345,6 +7345,487 @@
       },
       "position_transform": null,
       "description": "FP32 sigmoid using expf. Rank by score plus bias with ties by ascending expert ID. In selected order sum unbiased probabilities from 1e-20f, divide by this sum, then multiply by the routing scale."
+    },
+    "wide_read_rms_ordered_fp32_v1": {
+      "operator_family": "wide_read_rms",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "output": "fp32",
+        "weight": "bf16"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "wide_read_rms_stage_order"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "composite",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Read streams in ascending order with sigmoid factors then normalize by ordered FP32 RMS with epsilon 1e-5 and round to BF16."
+    },
+    "wide_write_ordered_fp32_v1": {
+      "operator_family": "wide_write",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "output": "fp32",
+        "weight": "bf16"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "wide_write_stage_order"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "composite",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Multiply each residual by 1 minus 0.1 times sigmoid of negative retention then add twice the update times sigmoid of write logit in FP32."
+    },
+    "bf16_matvec_ordered_fp32_v1": {
+      "operator_family": "gemm",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "output": "fp32",
+        "weight": "bf16"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "bf16_matvec_stage_order"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "composite",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "FP32 dot with eight ordered lanes and pairwise merge, rounded to BF16."
+    },
+    "bf16_logits_ordered_fp32_v1": {
+      "operator_family": "gemm",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "output": "fp32",
+        "weight": "bf16"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "bf16_logits_stage_order"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "composite",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "FP32 dot with eight ordered lanes and pairwise merge. Preserve FP32 logits."
+    },
+    "clamped_relu2_ordered_fp32_v1": {
+      "operator_family": "clamped_relu2",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "output": "fp32",
+        "weight": "none"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "clamped_relu2_stage_order"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "composite",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Apply 16*tanh(x/16), round to BF16, rectify, square and round to BF16."
+    },
+    "causal_silu_step_ordered_fp32_v1": {
+      "operator_family": "ssm_conv1d",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "output": "fp32",
+        "weight": "bf16"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "causal_silu_step_stage_order"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "composite",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Causal depthwise cross-correlation oldest tap first, SiLU then BF16 rounding."
+    },
+    "multi_delta_step_ordered_fp32_v1": {
+      "operator_family": "gated_deltanet",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "output": "fp32",
+        "weight": "bf16"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "multi_delta_step_stage_order"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "composite",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "One exponential decay per head, ordered normalized rank-one delta updates then scaled query read. SiLU gate and grouped RMS with epsilon 1e-5. FP32 state, BF16 output."
+    },
+    "causal_mqa_step_ordered_fp32_v1": {
+      "operator_family": "attention",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "output": "fp32",
+        "weight": "none"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "causal_mqa_step_stage_order"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "composite",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Append one key and value. Dense causal softmax over every valid slot in ascending order, FP32 accumulation and BF16 output. Valid for contexts no larger than the selection budget."
+    },
+    "latent_mxfp4_ordered_fp32_v1": {
+      "operator_family": "routed_relu2_experts_checked",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "output": "fp32",
+        "weight": "mxfp4"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "latent_mxfp4_stage_order"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "composite",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "E2M1 low nibble first, E8M0 per 32 values. Ordered block FP32 dots, BF16 clamped squared ReLU, ascending route-slot accumulation and BF16 output."
+    },
+    "residual_add_bf16_ordered_fp32_v1": {
+      "operator_family": "residual_add",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "output": "fp32",
+        "weight": "none"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "residual_add_bf16_stage_order"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "composite",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Pairwise FP32 addition followed by BF16 rounding."
+    },
+    "rms_bf16_weight_ordered_fp32_v1": {
+      "operator_family": "rmsnorm",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "output": "fp32",
+        "weight": "bf16"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "rms_bf16_weight_stage_order"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "composite",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Ordered FP32 RMS sum with epsilon 1e-5. Apply gamma before BF16 rounding."
+    },
+    "bf16_token_lookup_ordered_fp32_v1": {
+      "operator_family": "token_lookup",
+      "status": "validated",
+      "storage": {
+        "input": "int32",
+        "output": "fp32",
+        "weight": "bf16"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "bf16_token_lookup_stage_order"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "composite",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Gather one row from a BF16 embedding table and broadcast it across the requested residual streams."
+    },
+    "pair_concat_ordered_fp32_v1": {
+      "operator_family": "layout_transform",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "output": "fp32",
+        "weight": "none"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "pair_concat_stage_order"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "composite",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Copy equal length vectors in left then right order without rounding."
     }
   }
 }

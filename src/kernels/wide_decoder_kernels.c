@@ -1,0 +1,440 @@
+/* Single-row mixed-precision operations. All counts are in storage elements.
+ * The caller owns current and proposed state separately for commit/rollback. */
+#include <math.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
+typedef struct {
+    const void *ptr;
+    size_t bytes;
+} Span;
+static int valid_span(size_t n, size_t rows, size_t width, size_t bytes) {
+    return n && rows && width && rows <= SIZE_MAX / width && n == rows * width && n <= PTRDIFF_MAX / bytes;
+}
+static int disjoint(const Span *a, size_t n, size_t outputs) {
+    for (size_t i = 0; i < n; i++)
+        if ((uintptr_t)a[i].ptr > UINTPTR_MAX - a[i].bytes)
+            return 0;
+    for (size_t i = n - outputs; i < n; i++)
+        for (size_t j = 0; j < i; j++) {
+            uintptr_t p = (uintptr_t)a[i].ptr, q = (uintptr_t)a[j].ptr;
+            if (p < q + a[j].bytes && q < p + a[i].bytes)
+                return 0;
+        }
+    return 1;
+}
+static inline float bf(uint16_t v) {
+    uint32_t u = (uint32_t)v << 16;
+    float f;
+    memcpy(&f, &u, 4);
+    return f;
+}
+static inline float rn(float x) {
+    uint32_t u;
+    memcpy(&u, &x, 4);
+    return bf((uint16_t)((u + 32767 + ((u >> 16) & 1)) >> 16));
+}
+static float sigmoid(float x) { return 1.0f / (1.0f + expf(-x)); }
+static float relu2(float x) {
+    float z = rn(16 * tanhf(x / 16));
+    return z > 0 ? rn(z * z) : 0;
+}
+static float norm2(const float *x, size_t n) {
+    float s = 0;
+    for (size_t j = 0; j < n; j++)
+        s += x[j] * x[j];
+    return s;
+}
+static void rms(const float *x, const uint16_t *g, float *y, size_t n) {
+    float a = 1.0f / sqrtf(norm2(x, n) / n + 1e-5f);
+    for (size_t j = 0; j < n; j++)
+        y[j] = rn((x[j] * a) * bf(g[j]));
+}
+static float dot(const float *x, const uint16_t *w, size_t n) {
+    float s[8] = {0};
+    for (size_t j = 0; j < n; j += 8)
+        for (int i = 0; i < 8; i++)
+            s[i] += x[j + i] * bf(w[j + i]);
+    return ((s[0] + s[1]) + (s[2] + s[3])) + ((s[4] + s[5]) + (s[6] + s[7]));
+}
+int ck_bf16_token_lookup_checked(const int32_t *token, size_t token_elements, const uint16_t *table,
+                                 size_t table_elements, float *output, size_t output_elements, size_t r_dim,
+                                 size_t n_dim, size_t k_dim, size_t s_dim) {
+    if (!token || !valid_span(token_elements, r_dim, r_dim, 4) || !table ||
+        !valid_span(table_elements, n_dim, k_dim, 2) || !output ||
+        !valid_span(output_elements, s_dim, k_dim, 4))
+        return -1;
+    const Span spans[] = {
+        {token, token_elements * 4}, {table, table_elements * 2}, {output, output_elements * 4}};
+    if (!disjoint(spans, sizeof spans / sizeof spans[0], 1))
+        return -1;
+
+    if (r_dim != 1 || token[0] < 0 || (size_t)token[0] >= n_dim)
+        return -1;
+    for (size_t i = 0; i < s_dim; i++)
+        for (size_t j = 0; j < k_dim; j++)
+            output[i * k_dim + j] = bf(table[token[0] * k_dim + j]);
+    return 0;
+}
+int ck_wide_read_rms_checked(const float *streams, size_t streams_elements, const uint16_t *reader,
+                             size_t reader_elements, const uint16_t *gamma, size_t gamma_elements,
+                             float *output, size_t output_elements, size_t s_dim, size_t d_dim,
+                             size_t r_dim) {
+    if (!streams || !valid_span(streams_elements, s_dim, d_dim, 4) || !reader ||
+        !valid_span(reader_elements, 1, s_dim, 2) || !gamma || !valid_span(gamma_elements, 1, d_dim, 2) ||
+        !output || !valid_span(output_elements, r_dim, d_dim, 4))
+        return -1;
+    const Span spans[] = {{streams, streams_elements * 4},
+                          {reader, reader_elements * 2},
+                          {gamma, gamma_elements * 2},
+                          {output, output_elements * 4}};
+    if (!disjoint(spans, sizeof spans / sizeof spans[0], 1))
+        return -1;
+
+    if (r_dim != 1)
+        return -1;
+    memset(output, 0, d_dim * sizeof(float));
+    for (size_t i = 0; i < s_dim; i++) {
+        float factor = sigmoid(bf(reader[i]));
+        for (size_t j = 0; j < d_dim; j++)
+            output[j] += factor * streams[i * d_dim + j];
+    }
+    rms(output, gamma, output, d_dim);
+    return 0;
+}
+int ck_wide_write_checked(const float *streams, size_t streams_elements, const float *update,
+                          size_t update_elements, const uint16_t *writer, size_t writer_elements,
+                          const uint16_t *retention, size_t retention_elements, float *output,
+                          size_t output_elements, size_t s_dim, size_t d_dim, size_t r_dim) {
+    if (!streams || !valid_span(streams_elements, s_dim, d_dim, 4) || !update ||
+        !valid_span(update_elements, r_dim, d_dim, 4) || !writer ||
+        !valid_span(writer_elements, 1, s_dim, 2) || !retention ||
+        !valid_span(retention_elements, 1, s_dim, 2) || !output ||
+        !valid_span(output_elements, s_dim, d_dim, 4))
+        return -1;
+    const Span spans[] = {{streams, streams_elements * 4},
+                          {update, update_elements * 4},
+                          {writer, writer_elements * 2},
+                          {retention, retention_elements * 2},
+                          {output, output_elements * 4}};
+    if (!disjoint(spans, sizeof spans / sizeof spans[0], 1))
+        return -1;
+
+    if (r_dim != 1)
+        return -1;
+    for (size_t i = 0; i < s_dim; i++) {
+        float f = 1.0f - 0.1f * sigmoid(-bf(retention[i])), g = 2 * sigmoid(bf(writer[i]));
+        for (size_t j = 0; j < d_dim; j++)
+            output[i * d_dim + j] = f * streams[i * d_dim + j] + g * update[j];
+    }
+    return 0;
+}
+int ck_bf16_matvec_checked(const float *input, size_t input_elements, const uint16_t *matrix,
+                           size_t matrix_elements, float *output, size_t output_elements, size_t r_dim,
+                           size_t k_dim, size_t n_dim) {
+    if (!input || !valid_span(input_elements, r_dim, k_dim, 4) || !matrix ||
+        !valid_span(matrix_elements, n_dim, k_dim, 2) || !output ||
+        !valid_span(output_elements, r_dim, n_dim, 4))
+        return -1;
+    const Span spans[] = {
+        {input, input_elements * 4}, {matrix, matrix_elements * 2}, {output, output_elements * 4}};
+    if (!disjoint(spans, sizeof spans / sizeof spans[0], 1))
+        return -1;
+
+    if (r_dim != 1 || k_dim % 8)
+        return -1;
+    for (size_t i = 0; i < n_dim; i++)
+        output[i] = rn(dot(input, matrix + i * k_dim, k_dim));
+    return 0;
+}
+int ck_bf16_logits_checked(const float *input, size_t input_elements, const uint16_t *matrix,
+                           size_t matrix_elements, float *output, size_t output_elements, size_t r_dim,
+                           size_t k_dim, size_t n_dim) {
+    if (!input || !valid_span(input_elements, r_dim, k_dim, 4) || !matrix ||
+        !valid_span(matrix_elements, n_dim, k_dim, 2) || !output ||
+        !valid_span(output_elements, r_dim, n_dim, 4))
+        return -1;
+    const Span spans[] = {
+        {input, input_elements * 4}, {matrix, matrix_elements * 2}, {output, output_elements * 4}};
+    if (!disjoint(spans, sizeof spans / sizeof spans[0], 1))
+        return -1;
+
+    if (r_dim != 1 || k_dim % 8)
+        return -1;
+    for (size_t i = 0; i < n_dim; i++)
+        output[i] = dot(input, matrix + i * k_dim, k_dim);
+    return 0;
+}
+int ck_rms_bf16_weight_checked(const float *input, size_t input_elements, const uint16_t *gamma,
+                               size_t gamma_elements, float *output, size_t output_elements, size_t r_dim,
+                               size_t k_dim) {
+    if (!input || !valid_span(input_elements, r_dim, k_dim, 4) || !gamma ||
+        !valid_span(gamma_elements, 1, k_dim, 2) || !output || !valid_span(output_elements, r_dim, k_dim, 4))
+        return -1;
+    const Span spans[] = {
+        {input, input_elements * 4}, {gamma, gamma_elements * 2}, {output, output_elements * 4}};
+    if (!disjoint(spans, sizeof spans / sizeof spans[0], 1))
+        return -1;
+
+    if (r_dim != 1)
+        return -1;
+    rms(input, gamma, output, k_dim);
+    return 0;
+}
+int ck_clamped_relu2_checked(const float *input, size_t input_elements, float *output, size_t output_elements,
+                             size_t r_dim, size_t k_dim) {
+    if (!input || !valid_span(input_elements, r_dim, k_dim, 4) || !output ||
+        !valid_span(output_elements, r_dim, k_dim, 4))
+        return -1;
+    const Span spans[] = {{input, input_elements * 4}, {output, output_elements * 4}};
+    if (!disjoint(spans, sizeof spans / sizeof spans[0], 1))
+        return -1;
+
+    for (size_t i = 0; i < input_elements; i++)
+        output[i] = relu2(input[i]);
+    return 0;
+}
+int ck_residual_add_bf16_checked(const float *left, size_t left_elements, const float *right,
+                                 size_t right_elements, float *output, size_t output_elements, size_t r_dim,
+                                 size_t k_dim) {
+    if (!left || !valid_span(left_elements, r_dim, k_dim, 4) || !right ||
+        !valid_span(right_elements, r_dim, k_dim, 4) || !output ||
+        !valid_span(output_elements, r_dim, k_dim, 4))
+        return -1;
+    const Span spans[] = {
+        {left, left_elements * 4}, {right, right_elements * 4}, {output, output_elements * 4}};
+    if (!disjoint(spans, sizeof spans / sizeof spans[0], 1))
+        return -1;
+
+    for (size_t i = 0; i < output_elements; i++)
+        output[i] = rn(left[i] + right[i]);
+    return 0;
+}
+int ck_causal_silu_step_checked(const float *input, size_t input_elements, const float *history,
+                                size_t history_elements, const uint16_t *coeff, size_t coeff_elements,
+                                float *output, size_t output_elements, float *next_history,
+                                size_t next_history_elements, size_t r_dim, size_t k_dim, size_t t_dim,
+                                size_t f_dim) {
+    if (!input || !valid_span(input_elements, r_dim, k_dim, 4) || !history ||
+        !valid_span(history_elements, k_dim, t_dim, 4) || !coeff ||
+        !valid_span(coeff_elements, k_dim, f_dim, 2) || !output ||
+        !valid_span(output_elements, r_dim, k_dim, 4) || !next_history ||
+        !valid_span(next_history_elements, k_dim, t_dim, 4))
+        return -1;
+    const Span spans[] = {{input, input_elements * 4},
+                          {history, history_elements * 4},
+                          {coeff, coeff_elements * 2},
+                          {output, output_elements * 4},
+                          {next_history, next_history_elements * 4}};
+    if (!disjoint(spans, sizeof spans / sizeof spans[0], 2))
+        return -1;
+
+    if (r_dim != 1 || f_dim != t_dim + 1)
+        return -1;
+    for (size_t i = 0; i < k_dim; i++) {
+        float v = 0;
+        for (size_t j = 0; j < t_dim; j++) {
+            v += bf(coeff[i * f_dim + j]) * history[i * t_dim + j];
+            next_history[i * t_dim + j] = j + 1 < t_dim ? history[i * t_dim + j + 1] : input[i];
+        }
+        v += bf(coeff[i * f_dim + t_dim]) * input[i];
+        output[i] = rn(v * sigmoid(v));
+    }
+    return 0;
+}
+int ck_multi_delta_step_checked(const float *query, size_t query_elements, const float *keys,
+                                size_t keys_elements, const float *values, size_t values_elements,
+                                const float *beta, size_t beta_elements, const float *decay,
+                                size_t decay_elements, const float *gate, size_t gate_elements,
+                                const float *state, size_t state_elements, const uint16_t *a,
+                                size_t a_elements, const uint16_t *bias, size_t bias_elements,
+                                const uint16_t *gamma, size_t gamma_elements, float *output,
+                                size_t output_elements, float *next_state, size_t next_state_elements,
+                                size_t h_dim, size_t k_dim, size_t b_dim, size_t v_dim, size_t r_dim,
+                                size_t o_dim, size_t p_dim) {
+    if (!query || !valid_span(query_elements, h_dim, k_dim, 4) || !keys ||
+        !valid_span(keys_elements, b_dim, k_dim, 4) || !values ||
+        !valid_span(values_elements, b_dim, v_dim, 4) || !beta ||
+        !valid_span(beta_elements, r_dim, b_dim, 4) || !decay ||
+        !valid_span(decay_elements, r_dim, h_dim, 4) || !gate ||
+        !valid_span(gate_elements, r_dim, o_dim, 4) || !state ||
+        !valid_span(state_elements, p_dim, v_dim, 4) || !a || !valid_span(a_elements, 1, h_dim, 2) || !bias ||
+        !valid_span(bias_elements, 1, h_dim, 2) || !gamma || !valid_span(gamma_elements, 1, o_dim, 2) ||
+        !output || !valid_span(output_elements, r_dim, o_dim, 4) || !next_state ||
+        !valid_span(next_state_elements, p_dim, v_dim, 4))
+        return -1;
+    const Span spans[] = {
+        {query, query_elements * 4}, {keys, keys_elements * 4},     {values, values_elements * 4},
+        {beta, beta_elements * 4},   {decay, decay_elements * 4},   {gate, gate_elements * 4},
+        {state, state_elements * 4}, {a, a_elements * 2},           {bias, bias_elements * 2},
+        {gamma, gamma_elements * 2}, {output, output_elements * 4}, {next_state, next_state_elements * 4}};
+    if (!disjoint(spans, sizeof spans / sizeof spans[0], 2))
+        return -1;
+
+    if (r_dim != 1 || b_dim % h_dim || p_dim != h_dim * k_dim || o_dim != h_dim * v_dim || v_dim > 512)
+        return -1;
+    for (size_t h = 0; h < h_dim; h++) {
+        size_t base = h * v_dim;
+        float dt = decay[h] + bf(bias[h]);
+        float alpha = expf(-expf(bf(a[h])) * (fmaxf(dt, 0) + log1pf(expf(-fabsf(dt)))));
+        float *s = next_state + h * k_dim * v_dim;
+        for (size_t j = 0; j < k_dim * v_dim; j++)
+            s[j] = alpha * state[h * k_dim * v_dim + j];
+        float delta[512];
+        for (size_t b = h * (b_dim / h_dim); b < (h + 1) * (b_dim / h_dim); b++) {
+            const float *k = keys + b * k_dim;
+            float scale = 1.0f / sqrtf(norm2(k, k_dim) + 1e-6f);
+            memset(delta, 0, v_dim * sizeof(float));
+            for (size_t j = 0; j < k_dim; j++)
+                for (size_t l = 0; l < v_dim; l++)
+                    delta[l] += (k[j] * scale) * s[j * v_dim + l];
+            float strength = sigmoid(beta[b]);
+            for (size_t l = 0; l < v_dim; l++)
+                delta[l] = strength * (values[b * v_dim + l] - delta[l]);
+            for (size_t j = 0; j < k_dim; j++)
+                for (size_t l = 0; l < v_dim; l++)
+                    s[j * v_dim + l] += (k[j] * scale) * delta[l];
+        }
+        const float *q = query + h * k_dim;
+        float scale = 1.0f / sqrtf((norm2(q, k_dim) + 1e-6f) * k_dim);
+        float *o = output + base;
+        memset(o, 0, v_dim * sizeof(float));
+        for (size_t j = 0; j < k_dim; j++)
+            for (size_t l = 0; l < v_dim; l++)
+                o[l] += q[j] * scale * s[j * v_dim + l];
+        for (size_t l = 0; l < v_dim; l++)
+            o[l] = rn(o[l]) * (gate[base + l] * sigmoid(gate[base + l]));
+        rms(o, gamma + base, o, v_dim);
+    }
+    return 0;
+}
+int ck_causal_mqa_step_checked(const float *query, size_t query_elements, const float *key,
+                               size_t key_elements, const float *value, size_t value_elements,
+                               const float *cache, size_t cache_elements, const int32_t *position,
+                               size_t position_elements, float *output, size_t output_elements,
+                               float *next_cache, size_t next_cache_elements, size_t h_dim, size_t k_dim,
+                               size_t r_dim, size_t t_dim, size_t c_dim, size_t o_dim) {
+    if (!query || !valid_span(query_elements, h_dim, k_dim, 4) || !key ||
+        !valid_span(key_elements, r_dim, k_dim, 4) || !value ||
+        !valid_span(value_elements, r_dim, k_dim, 4) || !cache ||
+        !valid_span(cache_elements, t_dim, c_dim, 4) || !position ||
+        !valid_span(position_elements, r_dim, r_dim, 4) || !output ||
+        !valid_span(output_elements, r_dim, o_dim, 4) || !next_cache ||
+        !valid_span(next_cache_elements, t_dim, c_dim, 4))
+        return -1;
+    const Span spans[] = {{query, query_elements * 4},          {key, key_elements * 4},
+                          {value, value_elements * 4},          {cache, cache_elements * 4},
+                          {position, position_elements * 4},    {output, output_elements * 4},
+                          {next_cache, next_cache_elements * 4}};
+    if (!disjoint(spans, sizeof spans / sizeof spans[0], 2))
+        return -1;
+
+    if (r_dim != 1 || t_dim > 2048 || position[0] < 0 || (size_t)position[0] >= t_dim || c_dim != 2 * k_dim ||
+        o_dim != h_dim * k_dim)
+        return -1;
+    const size_t pos = (size_t)position[0];
+    memcpy(next_cache, cache, cache_elements * sizeof(float));
+    memcpy(next_cache + pos * c_dim, key, k_dim * sizeof(float));
+    memcpy(next_cache + pos * c_dim + k_dim, value, k_dim * sizeof(float));
+    float scores[2048];
+    for (size_t h = 0; h < h_dim; h++) {
+        float max = -INFINITY, sum = 0;
+        for (size_t i = 0; i <= pos; i++) {
+            float v = 0;
+            for (size_t j = 0; j < k_dim; j++)
+                v += query[h * k_dim + j] * next_cache[i * c_dim + j];
+            scores[i] = v / sqrtf((float)k_dim);
+            max = fmaxf(max, scores[i]);
+        }
+        for (size_t i = 0; i <= pos; i++) {
+            scores[i] = expf(scores[i] - max);
+            sum += scores[i];
+        }
+        float *o = output + h * k_dim;
+        memset(o, 0, k_dim * sizeof(float));
+        for (size_t i = 0; i <= pos; i++)
+            for (size_t j = 0; j < k_dim; j++)
+                o[j] += scores[i] * next_cache[i * c_dim + k_dim + j];
+        for (size_t j = 0; j < k_dim; j++)
+            o[j] = rn(o[j] / sum);
+    }
+    return 0;
+}
+/* MXFP4 stores two signed E2M1 numbers per byte. An E8M0 exponent
+ * scales each group of 32. Do not expand dormant experts. */
+static float mx_dot(const float *x, const uint8_t *w, const uint8_t *scale, size_t n) {
+    static const float code[16] = {0, 0.5f, 1, 1.5f, 2, 3, 4, 6, -0.0f, -0.5f, -1, -1.5f, -2, -3, -4, -6};
+    float sum = 0;
+    for (size_t j = 0; j < n; j += 32) {
+        float s = 0;
+        for (size_t i = 0; i < 32; i += 2) {
+            unsigned b = w[(j + i) / 2];
+            s += code[b & 15] * x[j + i];
+            s += code[b >> 4] * x[j + i + 1];
+        }
+        sum += ldexpf(s, (int)scale[j / 32] - 127);
+    }
+    return sum;
+}
+int ck_latent_mxfp4_checked(const float *input, size_t input_elements, const int32_t *indices,
+                            size_t indices_elements, const float *routes, size_t routes_elements,
+                            const void *up, size_t up_elements, const void *up_scale,
+                            size_t up_scale_elements, const void *down, size_t down_elements,
+                            const void *down_scale, size_t down_scale_elements, float *output,
+                            size_t output_elements, size_t r_dim, size_t k_dim, size_t a_dim, size_t e_dim,
+                            size_t w_dim, size_t l_dim) {
+    if (!input || !valid_span(input_elements, r_dim, k_dim, 4) || !indices ||
+        !valid_span(indices_elements, r_dim, a_dim, 4) || !routes ||
+        !valid_span(routes_elements, r_dim, a_dim, 4) || !up || !valid_span(up_elements, e_dim, w_dim, 1) ||
+        !up_scale || !valid_span(up_scale_elements, e_dim, l_dim, 1) || !down ||
+        !valid_span(down_elements, e_dim, w_dim, 1) || !down_scale ||
+        !valid_span(down_scale_elements, e_dim, l_dim, 1) || !output ||
+        !valid_span(output_elements, r_dim, k_dim, 4))
+        return -1;
+    const Span spans[] = {{input, input_elements * 4},           {indices, indices_elements * 4},
+                          {routes, routes_elements * 4},         {up, up_elements * 1},
+                          {up_scale, up_scale_elements * 1},     {down, down_elements * 1},
+                          {down_scale, down_scale_elements * 1}, {output, output_elements * 4}};
+    if (!disjoint(spans, sizeof spans / sizeof spans[0], 1))
+        return -1;
+
+    if (r_dim != 1 || k_dim % 32 || w_dim % 16 || l_dim != w_dim / 16 || 2 * w_dim % k_dim)
+        return -1;
+    size_t inner = 2 * w_dim / k_dim;
+    if (inner % 32 || inner > 8192)
+        return -1;
+    for (size_t i = 0; i < a_dim; i++)
+        if (indices[i] < 0 || (size_t)indices[i] >= e_dim || !isfinite(routes[i]))
+            return -1;
+    float buf[8192];
+    memset(output, 0, k_dim * sizeof(float));
+    for (size_t i = 0; i < a_dim; i++) {
+        size_t e = (size_t)indices[i];
+        const uint8_t *w1 = (const uint8_t *)up + e * w_dim, *s1 = (const uint8_t *)up_scale + e * l_dim;
+        const uint8_t *w2 = (const uint8_t *)down + e * w_dim, *s2 = (const uint8_t *)down_scale + e * l_dim;
+        for (size_t j = 0; j < inner; j++)
+            buf[j] = relu2(rn(mx_dot(input, w1 + j * (k_dim / 2), s1 + j * (k_dim / 32), k_dim)));
+        for (size_t j = 0; j < k_dim; j++)
+            output[j] += routes[i] * mx_dot(buf, w2 + j * (inner / 2), s2 + j * (inner / 32), inner);
+    }
+    for (size_t j = 0; j < k_dim; j++)
+        output[j] = rn(output[j]);
+    return 0;
+}
+int ck_pair_concat_checked(const float *left, size_t left_elements, const float *right, size_t right_elements,
+                           float *output, size_t output_elements, size_t r_dim, size_t k_dim, size_t o_dim) {
+    if (!left || !valid_span(left_elements, r_dim, k_dim, 4) || !right ||
+        !valid_span(right_elements, r_dim, k_dim, 4) || !output ||
+        !valid_span(output_elements, r_dim, o_dim, 4))
+        return -1;
+    const Span spans[] = {
+        {left, left_elements * 4}, {right, right_elements * 4}, {output, output_elements * 4}};
+    if (!disjoint(spans, sizeof spans / sizeof spans[0], 1))
+        return -1;
+
+    if (r_dim != 1 || o_dim != 2 * k_dim)
+        return -1;
+    memcpy(output, left, k_dim * sizeof(float));
+    memcpy(output + k_dim, right, k_dim * sizeof(float));
+    return 0;
+}

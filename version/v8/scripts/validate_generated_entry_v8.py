@@ -138,7 +138,7 @@ def structural_check(path, entry, expected):
 def verify_memory(graph, memory, expected):
     """Recompute dense spans from port dimensions, independently of assigned offsets."""
     arena = memory["arena"]["total_size"]
-    require(type(arena) is int and 0 < arena <= 2**30, "memory: unsupported arena extent")
+    require(type(arena) is int and 0 < arena <= 2**40, "memory: unsupported arena extent")
     regions = {}
     available = set()
     for group, items in [
@@ -173,13 +173,23 @@ def verify_memory(graph, memory, expected):
                 shape = [params[dim] for dim in port["shape"]]
                 require(all(type(d) is int and d > 0 for d in shape), f"memory: invalid shape {label}")
                 if role != "weight":
+                    physical_shape = graph["activation_buffers"][key[1]]["shape"]
+                    view = node.get("contiguous_views", {}).get(name)
+                    if view is not None:
+                        require(
+                            role == "input"
+                            and view == shape
+                            and math.prod(shape) == math.prod(physical_shape),
+                            f"memory: invalid contiguous view {label}",
+                        )
+                        shape = physical_shape
                     require(
-                        shape == graph["activation_buffers"][key[1]]["shape"],
+                        shape == physical_shape,
                         f"memory: circuit shape mismatch {label}",
                     )
                 region = regions[key]
                 dtype = port["dtype"]
-                size = {"fp32": 4, "i32": 4, "bf16": 2}.get(dtype)
+                size = {"fp32": 4, "i32": 4, "bf16": 2, "i8": 1}.get(dtype)
                 require(
                     size and region["dtype"].lower().replace("f32", "fp32") == dtype,
                     f"memory: dtype mismatch {label}",
@@ -228,6 +238,21 @@ def verify_memory(graph, memory, expected):
                 require(type(value) in (int, float) and math.isfinite(value), "argument: non-numeric scalar")
                 values.append(("scalar", value))
         arguments.append(values)
+    transitions = graph.get("state_transitions", {})
+    require(len(set(transitions.values())) == len(transitions), "state: shared proposed state")
+    for old, new in transitions.items():
+        src = ("activation", old)
+        dst = ("activation", new)
+        require(
+            src in spans and dst in available and src not in available,
+            f"state: invalid ownership {old} -> {new}",
+        )
+        require(
+            graph["activation_buffers"][old]["shape"] == graph["activation_buffers"][new]["shape"]
+            and regions[src]["dtype"] == regions[dst]["dtype"],
+            f"state: incompatible buffers {old} -> {new}",
+        )
+        require(access[src][0]["op"] == access[dst][0]["op"], f"state: wrong producer {old} -> {new}")
     ranges = sorted((start, end, key) for key, (start, end) in spans.items())
     for (_, end, a), (start, _, b) in zip(ranges, ranges[1:]):
         require(end <= start, f"memory: overlap {a} and {b}")
@@ -244,7 +269,8 @@ def probe(path, entry, arena, expected, arguments):
         "#include <stddef.h>",
         "#include <stdio.h>",
         "#include <stdlib.h>",
-        f"static _Alignas(64) uint8_t arena[{arena}];",
+        "#include <sys/mman.h>",
+        "static uint8_t *arena;",
         "static int step, fail;",
         f"int {entry}(uint8_t *,size_t);",
     ]
@@ -274,9 +300,11 @@ def probe(path, entry, arena, expected, arguments):
             ]
         )
     code.append(f"""int main(void) {{
+        arena=mmap(NULL,{arena}ULL,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANONYMOUS,-1,0);
+        if(arena==MAP_FAILED) return 5;
         for(fail=0;fail<={len(expected)};fail++) {{
             step=0;
-            int rc={entry}(arena,sizeof arena);
+            int rc={entry}(arena,{arena}ULL);
             if(rc!=(fail?-71:0)||step!=(fail?fail:{len(expected)})) {{
                 fprintf(stderr,"status: provider %d failed to propagate",fail);return 1;
             }}
@@ -290,7 +318,8 @@ def probe(path, entry, arena, expected, arguments):
         [
             "gcc",
             "-std=c11",
-            "-O2",
+            "-D_DEFAULT_SOURCE",
+            "-O0",
             "-flto",
             "-Werror=lto-type-mismatch",
             str(path),

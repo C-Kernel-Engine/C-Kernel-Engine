@@ -1243,6 +1243,58 @@ OP_DATAFLOW = {
         "inputs": {"input": "external:input", "gate": "external:gate"},
         "outputs": {"output": {"slot": "sigmoid_gated", "dtype": "fp32"}},
     },
+    "wide_read_rms_checked": {
+        "inputs": {"streams": "external:streams"},
+        "outputs": {"output": {"slot": "output", "dtype": "fp32"}},
+    },
+    "wide_write_checked": {
+        "inputs": {"streams": "external:streams", "update": "external:update"},
+        "outputs": {"output": {"slot": "output", "dtype": "fp32"}},
+    },
+    "bf16_matvec_checked": {
+        "inputs": {"input": "external:input"},
+        "outputs": {"output": {"slot": "output", "dtype": "fp32"}},
+    },
+    "bf16_logits_checked": {
+        "inputs": {"input": "external:input"},
+        "outputs": {"output": {"slot": "output", "dtype": "fp32"}},
+    },
+    "clamped_relu2_checked": {
+        "inputs": {"input": "external:input"},
+        "outputs": {"output": {"slot": "output", "dtype": "fp32"}},
+    },
+    "causal_silu_step_checked": {
+        "inputs": {"input": "external:input", "history": "external:history"},
+        "outputs": {"output": {"slot": "output", "dtype": "fp32"}, "next_history": {"slot": "next_history", "dtype": "fp32"}},
+    },
+    "multi_delta_step_checked": {
+        "inputs": {"query": "external:query", "keys": "external:keys", "values": "external:values", "beta": "external:beta", "decay": "external:decay", "gate": "external:gate", "state": "external:state"},
+        "outputs": {"output": {"slot": "output", "dtype": "fp32"}, "next_state": {"slot": "next_state", "dtype": "fp32"}},
+    },
+    "causal_mqa_step_checked": {
+        "inputs": {"query": "external:query", "key": "external:key", "value": "external:value", "cache": "external:cache", "position": "external:position"},
+        "outputs": {"output": {"slot": "output", "dtype": "fp32"}, "next_cache": {"slot": "next_cache", "dtype": "fp32"}},
+    },
+    "latent_mxfp4_checked": {
+        "inputs": {"input": "external:input", "indices": "external:indices", "routes": "external:routes"},
+        "outputs": {"output": {"slot": "output", "dtype": "fp32"}},
+    },
+    "residual_add_bf16_checked": {
+        "inputs": {"left": "external:left", "right": "external:right"},
+        "outputs": {"output": {"slot": "output", "dtype": "fp32"}},
+    },
+    "rms_bf16_weight_checked": {
+        "inputs": {"input": "external:input"},
+        "outputs": {"output": {"slot": "output", "dtype": "fp32"}},
+    },
+    "bf16_token_lookup_checked": {
+        "inputs": {"token": "external:token"},
+        "outputs": {"output": {"slot": "output", "dtype": "fp32"}},
+    },
+    "pair_concat_checked": {
+        "inputs": {"left": "external:left", "right": "external:right"},
+        "outputs": {"output": {"slot": "output", "dtype": "fp32"}},
+    },
     "sigmoid_topk_router_checked": {
         "inputs": {"logits": "external:logits", "bias": "external:bias"},
         "outputs": {"indices": {"slot": "indices", "dtype": "i32"},

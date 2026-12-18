@@ -1,4 +1,4 @@
-"""Mistral 5 Nano preview. Only the post-normalization router is implemented."""
+"""Mistral 5 Nano preview router, bounded decoder and one-step MTP draft circuits."""
 
 import json
 from pathlib import Path
@@ -18,3 +18,30 @@ def router(rows):
         del node["kernel"]
     config["numerical_contract_mode"] = "production"
     return graph, config, declarations
+
+
+def decoder(*, draft=False, context=128, template=None):
+    from version.v8.scripts.checked_sequence_v8 import Sequence, read, V8
+
+    root = V8 / "circuits"
+    if template is None:
+        template = read(root / "components/nemochonk_nano.json")
+    if type(context) != int or not 1 <= context <= template["capacity"]:
+        raise ValueError("context exceeds dense attention budget")
+    template["dimensions"]["context"] = context
+    contracts = {**read(root / "shared/wide_decoder.json"), **read(root / "shared/sigmoid_router.json")}
+    seq = Sequence(template["name"] + ("_draft" if draft else "_decode"), template, contracts)
+    if draft:
+        for part in template["draft"]:
+            seq.section(part, "mtp_layers.0.")
+    else:
+        seq.section("embedding")
+        pattern = template["pattern"]
+        for i, kind in enumerate(pattern):
+            prefix = f"layers.{i - (kind == 'E')}."
+            if pattern[i + 1 : i + 2] == "E":
+                seq.section("shortcut", prefix)
+            for part in template["blocks"][kind]:
+                seq.section(part, prefix)
+        seq.section("readout").section("logits")
+    return seq

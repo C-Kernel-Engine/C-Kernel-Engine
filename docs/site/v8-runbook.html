@@ -1997,6 +1997,26 @@ rm /srv/cke/nightly-state/PAUSE</pre>
 
 <div class="card card-blue" id="model-bringup">
     <h3>Model bring-up checklist for agents</h3>
+    <h4>Run the checklist</h4>
+    <pre>make bringup-checklist ACTION=inventory MODEL=all
+make bringup-checklist MODEL=gemma
+make bringup-checklist MODEL=nemochonk_nano BRINGUP_ARGS=--generate
+python version/v8/scripts/bringup_checklist_v8.py verify --model gemma4</pre>
+    <p>Inventory lists the built-in circuits and the Nano component without requiring model files. Inspect <code>build/bringup-report.json</code> for missing edges, reductions and production provider failures. The Gemma group includes assistant, pair and vision circuits. Inventory is informational. Verification runs shared ABI, mutation and sanitizer tests and fails on missing required evidence.</p>
+    <p>Only run on trusted artifacts. The verifier compiles and executes the supplied C. The Nano generator expands the base and one-step draft under <code>build/bringup/nemochonk_nano</code>. Other families require an existing checked entry. Unsupported entry formats stay blocked. Arithmetic coverage applies to declared requirements and does not guarantee coverage of every kernel or quantization.</p>
+    <p>Provision X-Ray captures under <code>build/bringup/MODEL/ORACLE/TOKEN_COUNT/</code>. Each directory needs <code>subject.json</code> and <code>oracle.json</code> checkpoint manifests, a <code>profile.json</code> parity profile and <code>tokens.json</code> with matching integer arrays named <code>subject</code> and <code>oracle</code>. Use absolute tensor paths. The command compares saved captures. It does not launch external servers. Capture producers must ensure that token lists and checkpoint provenance match the runs.</p>
+    <p>The matrix covers llama.cpp, pytorch, vllm and sglang at 1024, 2048, 4096, 8192, 10240, 32768 and 65536 tokens. Inspect first non-exact and first out-of-tolerance checkpoints separately. Each length needs at least one passing comparison and no failed or unresolved captures. Short-context and non-text models will remain incomplete under this text profile.</p>
+    <h4>Nano preview experiment</h4>
+    <pre>python -m version.v8.scripts.build_nano_v8 /path/to/pinned-checkpoint build/nano-session
+python -m tests.replay_nano_session build/nano-session --replay
+python -m tests.replay_nano_session build/nano-session
+cd build/nano-session
+./nano --tokens 8 "Hello"
+./nano --mtp --harness --tokens 4 "Hello"
+./nano --rgb input.rgb --tokens 4 "Describe this image"
+./nano</pre>
+    <p>Use the four safetensors shards and tekken.json at the revision in <code>version/v8/circuits/components/nemochonk_nano.json</code>. Allow at least 70 GB of additional disk space. Keep the executable, tokens.bin and three arena files together. Run in the bundle directory. Omit the prompt for independent input lines, with <code>/exit</code> to quit. The harness emits JSON token IDs. The optional image is exactly 28 by 28 interleaved RGB bytes.</p>
+    <p>This experimental path accepts single-line ASCII prompts and defaults to 128 positions. Dense selection is bounded at 2048. It uses BF16 projections, FP32 state and packed MXFP4 experts. The draft is evaluated serially for acceptance measurements. Full dynamic MXFP8, long-context indexing, complete tokenizer parity, accelerated block verification and publisher end-to-end parity remain open. Same-input replay compares each operation against PyTorch on the generated operands and cannot certify the whole sequence.</p>
     <p>Copy the boxes into the PR. Record checkpoint revision, circuit, phase, dtype, shapes, CPU, command, result and artifact path for every claim. Use <strong>pass</strong>, <strong>fail</strong>, <strong>blocked</strong> or <strong>unverified</strong>. Stop promotion at the first missing proof. Keep partial work in draft and name the missing operation or test. A child circuit only earns coverage for that child.</p>
     <h4>Before changing code</h4>
     <ul>
@@ -2035,7 +2055,7 @@ python version/v8/scripts/validate_generated_entry_v8.py "$original_graph" "$bun
     <pre>python -m tests.replay_nemochonk_nano build/nano --download
 python -m tests.replay_nemochonk_nano build/nano</pre>
     <p>Inspect <code>build/nano/router-report.json</code> and <code>build/nano/rows-8/verification.html</code>. The test widens BF16 gates to FP32 and uses synthetic normalized rows. It covers projection, biased expert selection and normalized unbiased weights for 28 backbone routers and one MTP router at one and eight rows. The offline mutation suite runs under <code>test-numerical-contracts</code>. The checkpoint replay is opt-in.</p>
-    <p><strong>Partial</strong>. Next verify the upstream shortcut and residual streams on real activations, then connect recurrent and sparse attention blocks, quantized experts, decoder and tokenizer. Vision, MTP decoding, full X-Ray, deployment and performance remain unverified.</p>
+    <p>The isolated router replay and the bounded session experiment above have different scopes. Only claim the stages with recorded evidence.</p>
 </div>
 
 <div class="card card-blue">

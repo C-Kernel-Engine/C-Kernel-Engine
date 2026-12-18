@@ -1,0 +1,215 @@
+{
+  "id": "bf16_token_lookup_checked",
+  "op": "bf16_token_lookup_checked",
+  "operation_interface": "bf16.token.lookup.checked.v1",
+  "variant": "serial",
+  "selection": {
+    "status": "candidate",
+    "priority": 90,
+    "phases": [
+      "prefill"
+    ],
+    "equivalence_group": "bf16.token.lookup.checked.v1"
+  },
+  "quant": {
+    "weight": "bf16",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "token",
+      "dtype": "i32",
+      "shape": [
+        "R",
+        "R"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "table",
+      "dtype": "bf16",
+      "shape": [
+        "N",
+        "K"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "S",
+        "K"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "R",
+    "N",
+    "K",
+    "S"
+  ],
+  "impl": {
+    "function": "ck_bf16_token_lookup_checked",
+    "c_declaration": "int ck_bf16_token_lookup_checked(const int32_t* token, size_t token_elements, const uint16_t* table, size_t table_elements, float* output, size_t output_elements, size_t r_dim, size_t n_dim, size_t k_dim, size_t s_dim);",
+    "sources": [
+      "src/kernels/wide_decoder_kernels.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "token",
+        "source": "activation:token",
+        "cast": "const int32_t*",
+        "ports": [
+          "input:token"
+        ]
+      },
+      {
+        "name": "token_elements",
+        "source": "runtime:token_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "table",
+        "source": "weight:table",
+        "cast": "const uint16_t*",
+        "ports": [
+          "weight:table"
+        ]
+      },
+      {
+        "name": "table_elements",
+        "source": "runtime:table_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "output_elements",
+        "source": "runtime:output_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "r_dim",
+        "source": "runtime:r_dim",
+        "value_type": "size_t"
+      },
+      {
+        "name": "n_dim",
+        "source": "runtime:n_dim",
+        "value_type": "size_t"
+      },
+      {
+        "name": "k_dim",
+        "source": "runtime:k_dim",
+        "value_type": "size_t"
+      },
+      {
+        "name": "s_dim",
+        "source": "runtime:s_dim",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "R": "r_dim",
+      "N": "n_dim",
+      "K": "k_dim",
+      "S": "s_dim"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "token",
+        "elements": "token_elements",
+        "rows": "r_dim",
+        "width": "r_dim",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "table",
+        "elements": "table_elements",
+        "rows": "n_dim",
+        "width": "k_dim",
+        "element_bytes": 2
+      },
+      {
+        "pointer": "output",
+        "elements": "output_elements",
+        "rows": "s_dim",
+        "width": "k_dim",
+        "element_bytes": 4
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_wide_decoder.py"
+    ]
+  },
+  "notes": "Gather one row from a BF16 embedding table and broadcast it across the requested residual streams.",
+  "numerical_capabilities": [
+    {
+      "contract_id": "bf16_token_lookup_ordered_fp32_v1",
+      "status": "validated",
+      "phases": [
+        "prefill"
+      ],
+      "function": "ck_bf16_token_lookup_checked",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "none"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "fp32",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "serial"
+      }
+    }
+  ]
+}
