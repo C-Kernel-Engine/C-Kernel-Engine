@@ -1,5 +1,6 @@
 """Nightly regression for exact arithmetic selection, including inherited circuits."""
 
+import json
 from pathlib import Path
 import sys
 import pytest
@@ -15,6 +16,16 @@ from dsl_compiler.configuration import _expand_numerical_operations, _resolve_ma
 @pytest.fixture(scope="module")
 def catalog():
     return resolver.load_json(resolver.DEFAULT_CONTRACTS), resolver.load_kernel_capabilities()
+
+
+@pytest.mark.parametrize("builder", ["build_kokoro_waveform_circuit", "build_kokoro_runtime_waveform_circuit"])
+def test_kokoro_authoring_bytes(builder, monkeypatch):
+    from importlib import import_module
+
+    monkeypatch.syspath_prepend(str(V8 / "tts"))
+    module = import_module(builder)
+    expected = (json.dumps(module.build_circuit(), indent=2) + "\n").encode()
+    assert module.OUTPUT.read_bytes() == expected
 
 
 @pytest.mark.parametrize("suffix", ["waveform_bounded", "runtime_waveform_bounded"])
