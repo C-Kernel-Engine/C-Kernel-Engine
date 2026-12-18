@@ -91,6 +91,17 @@ static Model {folder.name}={{.run={entry},.size={layout["arena"]["total_size"]},
 """
 
 
+def write_tokens(weights,dest):
+    tok = read(weights / "tekken.json")
+    with (dest / "tokens.bin").open("wb") as f:
+        for t in tok["special_tokens"]:
+            b=t["token_str"].encode()
+            f.write(struct.pack("<I",len(b))+b)
+        for t in tok["vocab"]:
+            b = base64.b64decode(t["token_bytes"], validate=True)
+            f.write(struct.pack("<I", len(b)) + b)
+
+
 def build(weights, dest, context):
     spec = read(V8 / "circuits/components/nemochonk_nano.json")
     tensors = index(weights, spec)
@@ -127,11 +138,7 @@ def build(weights, dest, context):
     objects.append(obj)
     header += vision
     (dest / "entries.h").write_text(header)
-    tok = read(weights / "tekken.json")
-    with (dest / "tokens.bin").open("wb") as f:
-        for t in tok["vocab"]:
-            b = base64.b64decode(t["token_bytes"], validate=True)
-            f.write(struct.pack("<I", len(b)) + b)
+    write_tokens(weights,dest)
     subprocess.run(
         [
             "gcc",

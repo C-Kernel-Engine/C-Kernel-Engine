@@ -63,6 +63,9 @@ def replay(folder):
                 raise ValueError(name)
             h = offsets[seq.values["hidden"]]
             previous = arena[h : h + 4 * seq.d["width"]]
+            propagated = compare(seq, memory, arena, propagate=True)
+            (root / "propagated.json").write_text(json.dumps(propagated,indent=2,allow_nan=False))
+            print(name, "propagated", propagated[seq.values["predictions"]],flush=True)
             report = compare(seq, memory, arena)
             (root / "same-input.json").write_text(json.dumps(report, indent=2, allow_nan=False))
             print(name, len(report), max((x["max_abs"], k) for k, x in report.items()), flush=True)

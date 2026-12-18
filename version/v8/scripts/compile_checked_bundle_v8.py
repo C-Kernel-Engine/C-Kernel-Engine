@@ -489,9 +489,12 @@ def dense_f32_loader(path, declarations, constants, sources):
             yield np.asarray(constants[name], dtype=np.float32)
             return
         offset, encoding, physical, axes = sources[name]
-        if encoding not in ("<f2", "<f4") or offset < 0:
+        if encoding not in ("<f2", "<f4", "BF16") or offset < 0:
             raise ValueError(f"invalid source format: {name}")
-        value = np.memmap(path, mode="r", offset=offset, dtype=encoding, shape=physical)
+        storage = "<u2" if encoding == "BF16" else encoding
+        value = np.memmap(path, mode="r", offset=offset, dtype=storage, shape=physical)
+        if encoding == "BF16":
+            value = (value.astype("<u4") << 16).view("<f4")
         if axes is not None:
             value = value.transpose(axes).reshape(shape)
         yield np.asarray(value, dtype=np.float32)

@@ -87,7 +87,9 @@ def trace(doc, bundle):
 def xray(folder, name, backend, length):
     directory = folder / backend / str(length)
     files = [directory / (k + ".json") for k in ("subject", "oracle", "profile", "tokens")]
-    if not all(f.is_file() for f in files):
+    if directory.exists() and not all(f.is_file() for f in files):
+        raise ValueError("incomplete capture: " + ", ".join(f.name for f in files if not f.is_file()))
+    if not directory.exists():
         return dict(status="blocked", reason="capture missing")
     subject, oracle, profile, tokens = map(load, files)
     if (
@@ -104,13 +106,105 @@ def xray(folder, name, backend, length):
     result = compare_manifests(subject, oracle, profile)
     if not result["comparisons"]:
         raise ValueError("no comparable checkpoints")
+
+    # X-Ray compares canonical values. Compare raw capture hashes separately so
+    # signed zero and different physical representations cannot appear bit exact.
+    def fingerprints(manifest):
+        return {
+            item["checkpoint_id"]: (item["sha256"], item["exported_dtype"], item["physical_shape"])
+            for item in manifest["checkpoints"]
+        }
+
+    a, b = fingerprints(subject), fingerprints(oracle)
+    first = next(
+        (
+            r["checkpoint_id"]
+            for r in result["comparisons"]
+            if a.get(r["checkpoint_id"]) != b.get(r["checkpoint_id"])
+        ),
+        None,
+    )
+    ranking_path = directory / "ranking.json"
+    ranking = load(ranking_path)["top1_match"] if ranking_path.exists() else None
     return dict(
-        status=result["status"],
+        ranking=ranking,
+        bit_exact=first is None and a == b and result["status"] == "pass",
+        first_storage_difference=first,
+        status="fail" if ranking is not None and ranking is not True else result["status"],
         checkpoints=len(result["comparisons"]),
         first_non_exact=result["first_non_exact_checkpoint"],
         first_divergence=result["first_divergence"],
         unresolved=result["unresolved_contract_checkpoints"],
     )
+
+
+def capture_pytorch(folder, name, length):
+    """Run the repository's decoder oracle on a trusted, provisioned prefix."""
+    from version.v8.scripts.xray_decoder_pytorch_v8 import profile
+
+    config = load(folder / "capture.json")
+    runtime = Path(config["runtime"]).resolve()
+    checkpoint = Path(config["checkpoint"]).resolve()
+    call = runtime / "lowered_prefill_call.json"
+    metadata = load(call)["config"]
+    if metadata["model"] != name:
+        raise ValueError("runtime model does not match requested circuit")
+    limit = min(metadata["context_length"], metadata["max_seq_len"])
+    if length > limit or length > len(config["tokens"]):
+        return dict(status="blocked", reason="insufficient runtime capacity or token prefix", capacity=limit)
+    tokens = config["tokens"][:length]
+    if any(type(t) != int or not 0 <= t < metadata["vocab_size"] for t in tokens):
+        raise ValueError("invalid capture token")
+    target = folder / "pytorch" / str(length)
+    target.mkdir(parents=True, exist_ok=True)
+    import tempfile
+
+    run = Path(tempfile.mkdtemp(dir=target, prefix="capture-")).resolve()
+    ids = run / "ids.json"
+    ids.write_text(json.dumps(tokens))
+    with (run / "capture.log").open("w") as log:
+        result = subprocess.run(
+            [
+                sys.executable,
+                str(V8 / "scripts/xray_decoder_pytorch_v8.py"),
+                "--model-name",
+                name,
+                "--checkpoint",
+                str(checkpoint),
+                "--runtime",
+                str(runtime),
+                "--call-ir",
+                str(call),
+                "--token-ids",
+                str(ids),
+                "--threads",
+                "4",
+                "--output-dir",
+                str(run),
+            ],
+            cwd=ROOT,
+            stdout=log,
+            stderr=subprocess.STDOUT,
+        )
+    if result.returncode:
+        raise ValueError(f"PyTorch capture failed, see {run / 'capture.log'}")
+    subject = load(run / "ck_all.checkpoints.json")
+    oracle = load(run / "pytorch_all.checkpoints.json")
+    count = load(runtime / "config.json")["num_hidden_layers"]
+    order = [f"decoder.layer.{i}.layer_out" for i in range(count)]
+    if any([x["checkpoint_id"] for x in m["checkpoints"]] != order for m in (subject, oracle)):
+        raise ValueError("incomplete layer output capture")
+    for key, data in (
+        ("subject", subject),
+        ("oracle", oracle),
+        ("profile", profile(order, {})),
+        ("tokens", dict(subject=tokens, oracle=tokens)),
+    ):
+        (target / (key + ".json")).write_text(json.dumps(data))
+    (target / "ranking.json").write_text(json.dumps(load(run / "ranking.json")))
+    row = xray(folder, name, "pytorch", length)
+    row["capture"] = str(run)
+    return row
 
 
 def attempt(fn, *args):
@@ -148,6 +242,9 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("action", choices=["verify", "inventory"])
     p.add_argument("--model", required=True)
+    p.add_argument(
+        "--capture-pytorch", action="store_true", help="execute trusted local decoder capture.json plans"
+    )
     p.add_argument("--artifacts", type=Path, default=ROOT / "build/bringup")
     p.add_argument("--generate", action="store_true", help="build supported checked entries")
     p.add_argument("--output", type=Path, default=ROOT / "build/bringup-report.json")
@@ -181,9 +278,22 @@ def main():
         row = {"checks": checks}
         if args.action == "verify":
             row["xray"] = {
-                b: {str(n): attempt(xray, args.artifacts / name, name, b, n) for n in CONTEXTS}
+                b: {
+                    str(n): (
+                        attempt(capture_pytorch, args.artifacts / name, name, n)
+                        if args.capture_pytorch
+                        and b == "pytorch"
+                        and (args.artifacts / name / "capture.json").is_file()
+                        else attempt(xray, args.artifacts / name, name, b, n)
+                    )
+                    for n in CONTEXTS
+                }
                 for b in ORACLES
             }
+            for backend, runs in row["xray"].items():
+                print(
+                    name, backend, " ".join(f"{length}={result['status']}" for length, result in runs.items())
+                )
         report["models"][name] = row
         print(
             name,

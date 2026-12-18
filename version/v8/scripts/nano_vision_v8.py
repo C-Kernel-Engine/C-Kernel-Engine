@@ -1,10 +1,10 @@
 """Bind one 2x2 patch group to the existing Pixtral encoder and projection."""
 
 import json, subprocess
-import numpy as np
+from math import prod
 from version.v8.scripts.checked_vision_circuit_v8 import image_graph
 from version.v8.scripts.vision_checkpoint_v8 import contract, _initializers
-from version.v8.scripts.compile_checked_bundle_v8 import compile_native_graph
+from version.v8.scripts.compile_checked_bundle_v8 import compile_native_graph, dense_f32_loader
 
 
 def vision(folder):
@@ -41,7 +41,7 @@ def vision(folder):
     offset = 4096
     for name, (shape, _) in graph.weights.items():
         offset = (offset + 63) & ~63
-        size = int(np.prod(shape)) * 4
+        size = prod(shape) * 4
         entries.append(dict(name=name, shape=shape, dtype="F32", size=size, file_offset=offset))
         offset += size
     cfg = dict(
@@ -73,7 +73,7 @@ def build_image(folder, tensors):
     spec = contract("pixtral")
     rgb = dict(image_mean=[0.48145466, 0.4578275, 0.40821073], image_std=[0.26862954, 0.26130258, 0.27577711])
     init, _ = _initializers(spec, rgb, {}, g, dict(W=2, T=4, D=128), 10000)
-    init["v.token_embd.img_break"] = np.zeros(3072)
+    init["v.token_embd.img_break"] = [0.0] * 3072
     aliases = {
         "v.patch_embd.weight": "vision_encoder.patch_conv.weight",
         "v.pre_ln.weight": "vision_encoder.ln_pre.weight",
@@ -103,18 +103,23 @@ def build_image(folder, tensors):
         out.truncate(layout["arena"]["total_size"])
         for item in layout["weights"]["entries"]:
             name = item["name"]
+            sources = {}
+            constants = {}
+            path = None
             if name in init:
-                a = np.asarray(init[name], dtype=np.float32)
+                constants[name] = init[name]
             else:
                 path, offset, size, shape, dtype = tensors[aliases[name]]
                 if dtype != "BF16" or size * 2 != item["size"]:
                     raise ValueError(name)
-                raw = np.memmap(path, mode="r", dtype="<u2", offset=offset, shape=tuple(shape))
-                a = (raw.astype("<u4") << 16).view("<f4")
+                axes = None
                 if name == "v.patch_embd.weight":
-                    a = a.transpose(0, 2, 3, 1)
+                    axes = (0, 2, 3, 1)
                 if name == "mm.patch_merger.weight":
-                    a = a.reshape(2048, 2, 1024, 4).transpose(0, 1, 3, 2)
+                    shape, axes = (2048, 2, 1024, 4), (0, 1, 3, 2)
+                sources[name] = offset, dtype, shape, axes
+            loader = dense_f32_loader(path, {name: g.weights[name]}, constants, sources)
+            (a,) = loader(name)
             if a.nbytes != item["size"]:
                 raise ValueError(name)
             out.seek(item["abs_offset"])

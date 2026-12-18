@@ -27,7 +27,7 @@ void ck_rank_load(const char *path) {
         perror(path);
         exit(2);
     }
-    for (int t = FIRST; t < END; t++) {
+    for (int t = 0; t < END; t++) {
         uint32_t n;
         if (fread(&n, 4, 1, f) != 1 || !n || n > 4096)
             exit(2);
@@ -35,6 +35,7 @@ void ck_rank_load(const char *path) {
         vocab[t].n = n;
         if (!vocab[t].s || fread(vocab[t].s, 1, n, f) != n)
             exit(2);
+        if (t < FIRST) continue;  // Control tokens are never merged from user text.
         unsigned j = slot(vocab[t].s, n);
         if (table[j])
             exit(2);
@@ -43,7 +44,7 @@ void ck_rank_load(const char *path) {
     fclose(f);
 }
 void ck_rank_print(int id) {
-    if (id >= FIRST && id < END)
+    if (id >= 0 && id < END)
         fwrite(vocab[id].s, 1, vocab[id].n, stdout);
     else
         printf("<%d>", id);

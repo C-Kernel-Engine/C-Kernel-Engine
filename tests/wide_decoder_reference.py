@@ -1,4 +1,4 @@
-"""Independent PyTorch operation replay on generated inputs, for fault localization only."""
+"""Independent PyTorch operation replay with recorded inputs or propagated activations."""
 
 import numpy as np
 import torch
@@ -87,7 +87,7 @@ def expected(op, x, w):
     raise ValueError(op)
 
 
-def compare(seq, memory, arena):
+def compare(seq, memory, arena, *, propagate=False):
     regions = {i["name"]: i for i in memory["activations"]["buffers"] + memory["weights"]["entries"]}
 
     def get(name, shape):
@@ -97,6 +97,7 @@ def compare(seq, memory, arena):
         return x.view(torch.bfloat16) if dtype == "H" else x
 
     report = {}
+    propagated = {}
     for node in seq.graph.ops:
         op = node["op"].removesuffix("_checked")
 
@@ -104,7 +105,7 @@ def compare(seq, memory, arena):
             key = name.removeprefix("external:")
             return get(key, seq.graph.buffers[key]["shape"])
 
-        inputs = [activation(n) for n in node["graph_slots"]["inputs"].values()]
+        inputs = [propagated[n] if n in propagated else activation(n) for n in node["graph_slots"]["inputs"].values()]
         weights = [get(n, seq.graph.weights[n][0]) for n in node.get("weight_refs", {}).values()]
         if op not in ("bf16_logits", "bf16_matvec", "bf16_token_lookup", "latent_mxfp4"):
             weights = [t.float() for t in weights]
@@ -118,5 +119,9 @@ def compare(seq, memory, arena):
             if op == "bf16_token_lookup":
                 ref = ref.expand_as(result)
             ref = ref.reshape(result.shape)
+            if propagate:
+                propagated[name] = ref
             report[name] = _metrics(ref.numpy(), result.numpy(), ["row", "channel"])
+            if name == seq.values["predictions"]:
+                report[name].update(reference_token=ref.argmax().item(),generated_token=result.argmax().item())
     return report
