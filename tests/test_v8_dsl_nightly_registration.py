@@ -45,6 +45,14 @@ class V8DSLNightlyRegistrationTests(unittest.TestCase):
         self.assertEqual(yarn_fp32.category, "kernels")
         self.assertEqual(yarn_bf16.category, "bf16")
 
+    def test_dense_vision_replays_run_in_demo_readiness(self) -> None:
+        key = "v8_dense_vision_contracts"
+        target = nightly.MAKE_TARGETS[key]["target"]
+        self.assertIn(key, nightly.NIGHTLY_PROFILES["demo-readiness"])
+        recipe = (ROOT / "Makefile").read_text().split("\n" + target + ":", 1)[1].split("\n\n", 1)[0]
+        for test in ("dense_contracts", "grid_encoder", "clip_grid"):
+            self.assertIn(f"tests/test_v8_{test}.py", recipe)
+
     def test_dense_qwen_metadata_has_a_separate_nightly_target(self) -> None:
         entry = nightly.MAKE_TARGETS["v8_qwen38_dense_contracts"]
         self.assertEqual(entry["category"], "inference")

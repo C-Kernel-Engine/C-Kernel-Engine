@@ -220,3 +220,33 @@ int ck_decision_slot_lm_bf16_f32(const float *features, const uint16_t *head,
         probabilities[i] /= sum;
     return 0;
 }
+
+/* Preserve the FP32 softmax boundary, including probabilities that rounded to zero. */
+int ck_calibrated_prefix_softmax_rows_f32(const float *logits, size_t logits_elements,
+    const int32_t *counts, size_t count_elements, const float *temperatures,
+    size_t temperature_elements, float *output, size_t output_elements,
+    size_t rows, size_t columns) {
+    if (temperature_elements < rows || !region(temperatures, temperature_elements) ||
+        !region(output, output_elements) ||
+        overlap(output, output_elements, temperatures, temperature_elements)) return -1;
+    for (size_t r = 0; r < rows; ++r)
+        if (!isfinite(temperatures[r]) || temperatures[r] <= 0) return -1;
+    if (ck_prefix_softmax_rows_f32(logits, logits_elements, counts, count_elements,
+                                    output, output_elements, rows, columns)) return -1;
+    for (size_t r = 0; r < rows; ++r) {
+        const double temperature = temperatures[r];
+        if (temperature == 1.0) continue;
+        float *p = output + r * columns;
+        const size_t n = (size_t)counts[r];
+        double peak = 0;
+        for (size_t j = 0; j < n; ++j)
+            if (p[j] > peak) peak = p[j];
+        const double offset = log(peak);
+        double total = 0;
+        for (size_t j = 0; j < n; ++j)
+            if (p[j]) total += exp((log(p[j]) - offset) / temperature);
+        for (size_t j = 0; j < n; ++j)
+            if (p[j]) p[j] = (float)(exp((log(p[j]) - offset) / temperature) / total);
+    }
+    return 0;
+}

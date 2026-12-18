@@ -1090,6 +1090,8 @@ def _gguf_pretokenizer_profile(meta: dict) -> Optional[str]:
     tag = str(meta.get(_GGUF_PRETOKENIZER_KEY) or "").strip().lower()
     # This GGUF tag declares the byte-level regex without GPT-2's newline
     # attachment. Keep the mapping at the tokenizer-asset boundary.
+    if tag == "llama-bpe":
+        return "digit_triples"
     if tag == "command-r":
         return "bytelevel_simple"
     return None
@@ -1607,6 +1609,42 @@ class TensorInfo:
     @property
     def ne1(self) -> int:
         return int(self.dims[1]) if len(self.dims) > 1 else 1
+
+
+def indexed_expert_bank(tensors, layer, contract, count, hidden, inner):
+    """Verify individually indexed SwiGLU projections before concatenating their rows."""
+    prefix = f"blk.{layer}."
+    router = tensors.get(prefix + contract["router"])
+    if (not router or router.dims != (hidden, count) or
+            router.ggml_type not in (GGML_TYPE_F16, GGML_TYPE_F32)):
+        raise GGUFError(f"layer {layer}: missing or invalid expert router")
+    bank = {"router": router}
+    for role in ("gate", "up", "down"):
+        dims = (inner, hidden) if role == "down" else (hidden, inner)
+        pattern = prefix + contract[role]
+        names = [pattern.format(expert=i) for i in range(count)]
+        left, right = pattern.split("{expert}")
+        actual = {k for k in tensors if k.startswith(left) and k.endswith(right)}
+        if set(names) != actual:
+            raise GGUFError(f"layer {layer}: incomplete or ambiguous {role} bank")
+        members = [tensors[k] for k in names]
+        if any(t.dims != dims or t.ggml_type != GGML_TYPE_Q4_K for t in members):
+            raise GGUFError(f"layer {layer}: invalid Q4_K expert {role} geometry or type")
+        bank[role] = members
+    return bank
+
+
+def split_projection_rows(packed: TensorInfo, width: int, rows: Sequence[int]) -> list[TensorInfo]:
+    """Create contiguous GGUF row views without requantizing packed projections."""
+    if packed.dims != (width, sum(rows)) or any(n <= 0 for n in rows):
+        raise GGUFError(f"invalid packed projection shape for {packed.name}: {packed.dims}")
+    stride = ggml_row_bytes(packed.ggml_type, width)
+    offset = packed.offset
+    views = []
+    for count in rows:
+        views.append(TensorInfo(packed.name, (width, count), packed.ggml_type, offset))
+        offset += count * stride
+    return views
 
 
 def _layer_tensor_suffixes(tensors: Dict[str, "TensorInfo"], layer: int) -> set[str]:
@@ -3265,6 +3303,30 @@ def copy_q8_0_to_f32_stream(
         remaining -= count
 
 
+def dense_storage_type(tensor: TensorInfo) -> int:
+    """The dense text ABI consumes widened FP16 matrices as FP32."""
+    return GGML_TYPE_F32 if tensor.ggml_type == GGML_TYPE_F16 else tensor.ggml_type
+
+
+def dense_storage_name(tensor: TensorInfo) -> str:
+    return get_quant_type_name(dense_storage_type(tensor))
+
+
+def copy_dense_matrix(src, base, tensor, dst, *, rows=None, stride=None):
+    """Write a matrix in its declared runtime encoding and return its byte count."""
+    source_stride = ggml_row_bytes(tensor.ggml_type, tensor.ne0)
+    rows = tensor.ne1 if rows is None else rows
+    width = ggml_row_bytes(dense_storage_type(tensor), tensor.ne0)
+    stride = width if stride is None else stride
+    if tensor.ggml_type == GGML_TYPE_F16:
+        if stride != width or rows != tensor.ne1:
+            raise GGUFError(f"{tensor.name}: padded FP16 projection is unsupported")
+        copy_f16_to_f32_stream(src, base + tensor.offset, tensor.ne0 * rows, dst)
+    else:
+        copy_ffn_rows(src, base + tensor.offset, dst, rows, source_stride, stride)
+    return rows * stride
+
+
 def copy_qk_head_packed(
     f_in: BinaryIO,
     data_base: int,
@@ -3276,6 +3338,7 @@ def copy_qk_head_packed(
     aligned_embed_dim: int,
 ) -> None:
     supported_types = (
+        GGML_TYPE_F16,
         GGML_TYPE_Q4_K, GGML_TYPE_Q5_K, GGML_TYPE_Q6_K, GGML_TYPE_F32, GGML_TYPE_BF16,
         GGML_TYPE_Q4_0, GGML_TYPE_Q4_1, GGML_TYPE_Q5_0, GGML_TYPE_Q5_1, GGML_TYPE_Q8_0
     )
@@ -3299,6 +3362,11 @@ def copy_qk_head_packed(
             f"{info.name}: expected out_dim={group_count * head_dim} (group_count*head_dim), got {out_dim}"
         )
 
+    if info.ggml_type == GGML_TYPE_F16:
+        if head_dim != aligned_head_dim or in_dim != aligned_embed_dim:
+            raise GGUFError(f"{info.name}: padded FP16 attention is unsupported")
+        copy_dense_matrix(f_in, data_base, info, w_out)
+        return
     row_bytes = ggml_row_bytes(info.ggml_type, in_dim)
     src = data_base + info.offset
     f_in.seek(src, os.SEEK_SET)
@@ -4257,6 +4325,13 @@ def main() -> None:
 
         arch = str(meta.get("general.architecture", "llama"))
         artifact_contract = gguf_ck_artifact_contract(arch, meta)
+        indexed = artifact_contract.get("indexed_experts")
+        if indexed:
+            if args.bump_version != BUMP_VERSION_V5:
+                raise GGUFError("indexed expert banks require BUMPWGT5")
+            expert_count, selected = meta[indexed["count_key"]], meta[indexed["selected_key"]]
+            if not 0 < selected <= expert_count:
+                raise GGUFError("invalid number of selected experts")
         conversion_blocker = gguf_ck_conversion_blocker(arch)
         if conversion_blocker and not (args.inspect or args.list):
             raise GGUFError(f"HARD MODEL CONTRACT FAULT: {conversion_blocker}")
@@ -5745,6 +5820,7 @@ def main() -> None:
             "llama.rope.scaling",
             "rope.scaling",
             "rope_scaling",
+            contract_key("rope_scaling_type"),
             "llama.rope.scaling.type",
             "rope.scaling.type",
             "rope_scaling_type",
@@ -5753,6 +5829,7 @@ def main() -> None:
                 _maybe_set_rope_scaling(meta[key])
 
         for key in [
+            contract_key("rope_scaling_factor"),
             "llama.rope.scaling.factor",
             "rope.scaling.factor",
             "rope_scaling_factor",
@@ -5774,6 +5851,7 @@ def main() -> None:
             "rope_layout",
         )
         rope_original_context_length_meta = meta_int(
+            contract_key("rope_original_context_length"),
             "llama.rope.scaling.original_max_length",
             "rope.scaling.original_max_length",
             "rope_original_context_length",
@@ -5781,11 +5859,13 @@ def main() -> None:
             "llama.rope.original_context_length",
         )
         rope_beta_fast_meta = meta_float(
+            contract_key("rope_beta_fast"),
             "llama.rope.scaling.beta_fast",
             "rope.scaling.beta_fast",
             "rope_beta_fast",
         )
         rope_beta_slow_meta = meta_float(
+            contract_key("rope_beta_slow"),
             "llama.rope.scaling.beta_slow",
             "rope.scaling.beta_slow",
             "rope_beta_slow",
@@ -5853,7 +5933,10 @@ def main() -> None:
         # Validate RoPE config (optional strict mode)
         rope_scaling_type = str(rope_scaling_type).lower() if isinstance(rope_scaling_type, str) else rope_scaling_type
         supported_scaling = {"none", "linear", "dynamic", "yarn"}
-        if args.strict_rope:
+        required_scaling = artifact_contract.get("required_rope_scaling")
+        if required_scaling and (rope_scaling_type != required_scaling or not rope_original_context_length_meta):
+            raise GGUFError(f"expected {required_scaling} scaling with original context length")
+        if args.strict_rope or required_scaling:
             if rope_scaling_type not in supported_scaling:
                 raise GGUFError(f"Unsupported rope_scaling_type '{rope_scaling_type}' (strict mode)")
             if rope_scaling_type != "none":
@@ -7736,13 +7819,26 @@ def main() -> None:
             wq = tensors.get(f"blk.{layer}.attn_q.weight")
             wk = tensors.get(f"blk.{layer}.attn_k.weight")
             wv = tensors.get(f"blk.{layer}.attn_v.weight")
+            if artifact_contract.get("fused_qkv"):
+                packed = tensors.get(f"blk.{layer}." + artifact_contract["fused_qkv"])
+                if packed is None or any(x is not None for x in (wq, wk, wv)):
+                    raise GGUFError(f"expected a single fused QKV tensor at layer {layer}")
+                wq, wk, wv = split_projection_rows(
+                    packed, embed_dim, (layer_q_dim, layer_k_dim, layer_v_dim))
             wo = tensors.get(f"blk.{layer}.attn_output.weight")
             gate = tensors.get(f"blk.{layer}.ffn_gate.weight")
             up = tensors.get(f"blk.{layer}.ffn_up.weight")
             down = tensors.get(f"blk.{layer}.ffn_down.weight")
+            bank = None
+            if indexed:
+                if any(t is not None for t in (gate, up, down)):
+                    raise GGUFError(f"layer {layer}: conflicting dense and expert projections")
+                bank = indexed_expert_bank(tensors, layer, indexed, expert_count, embed_dim, intermediate)
+                gate, up, down = (bank[key][0] for key in ("gate", "up", "down"))
             fused_gate_up = False
-            if arch == "glm4" and gate is None and up is not None:
-                # GLM4 GGUF stores the SwiGLU gate/up projection as a single
+            combined = arch == "glm4" or artifact_contract.get("fused_gate_up") == "ffn_up.weight"
+            if combined and gate is None and up is not None:
+                # Some GGUF exports store the SwiGLU gate/up projection as a single
                 # concatenated ffn_up tensor. CK's runtime contract is already
                 # w1 = gate || up, so preserve the tensor verbatim.
                 if up.ne0 == embed_dim and up.ne1 == 2 * intermediate:
@@ -7850,13 +7946,6 @@ def main() -> None:
                     f"{down.name}: expected dims [ne0={ff_width}, ne1={embed_dim}] for down, got {down.dims}"
                 )
 
-            for name, info in (("attn_q", wq), ("attn_k", wk), ("attn_v", wv), ("attn_output", wo),
-                               ("ffn_gate", gate), ("ffn_up", up), ("ffn_down", down)):
-                if info.ggml_type == GGML_TYPE_F16:
-                    raise GGUFError(
-                        f"{info.name}: FP16 weight matrices are not supported yet (only token_emb is upcast)."
-                    )
-
             wq_dt = weight_dtype(wq, "attn_q")
             wk_dt = weight_dtype(wk, "attn_k")
             wv_dt = weight_dtype(wv, "attn_v")
@@ -7894,11 +7983,11 @@ def main() -> None:
                 CK_DT_FP32,  # bv
                 wo_dt,
                 CK_DT_FP32,  # bo
-                gate_dt,
-                CK_DT_FP32,  # b1
-                down_dt,
-                CK_DT_FP32,  # b2
             ])
+            if indexed:
+                layer_dtypes.extend([CK_DT_FP32, gate_dt, up_dt, down_dt])
+            else:
+                layer_dtypes.extend([gate_dt, CK_DT_FP32, down_dt, CK_DT_FP32])
             if arch == "gemma4":
                 layer_dtypes.extend([
                     CK_DT_FP32,  # per_layer_inp_gate
@@ -7921,6 +8010,7 @@ def main() -> None:
                 "up": up,
                 "down": down,
                 "fused_gate_up": fused_gate_up,
+                "expert_bank": bank,
                 "bq": bq,  # Optional bias tensors (None if not present)
                 "bk": bk,
                 "bv": bv,
@@ -8015,9 +8105,9 @@ def main() -> None:
 
             # 1a) output projection (optional untied LM head)
             if out_weight is not None:
-                out_size = ggml_tensor_bytes(out_weight)
-                record_entry("output.weight", get_quant_type_name(out_weight.ggml_type), out_size)
-                copy_bytes_stream(f, data_start + out_weight.offset, out_size, w)
+                out_size = ggml_row_bytes(dense_storage_type(out_weight), out_weight.ne0) * out_weight.ne1
+                record_entry("output.weight", dense_storage_name(out_weight), out_size)
+                copy_dense_matrix(f, data_start, out_weight, w)
 
             # 1b) tokenizer data (optional)
             if vocab_offsets is not None and vocab_strings is not None:
@@ -8112,8 +8202,8 @@ def main() -> None:
                 layer_k_dim = int(info.get("k_dim", num_kv_heads * head_dim))
                 layer_v_dim = int(info.get("v_dim", num_kv_heads * head_dim))
 
-                wq_size = ggml_row_bytes(info["wq"].ggml_type, aligned_embed_dim) * layer_q_dim
-                record_entry(f"layer.{layer}.wq", get_quant_type_name(info["wq"].ggml_type), wq_size)
+                wq_size = ggml_row_bytes(dense_storage_type(info["wq"]), aligned_embed_dim) * layer_q_dim
+                record_entry(f"layer.{layer}.wq", dense_storage_name(info["wq"]), wq_size)
                 copy_qk_head_packed(
                     f, data_start, info["wq"], w,
                     group_count=num_heads,
@@ -8140,8 +8230,8 @@ def main() -> None:
 
                 if writes_kv:
                     # WK
-                    wk_size = ggml_row_bytes(info["wk"].ggml_type, aligned_embed_dim) * layer_k_dim
-                    record_entry(f"layer.{layer}.wk", get_quant_type_name(info["wk"].ggml_type), wk_size)
+                    wk_size = ggml_row_bytes(dense_storage_type(info["wk"]), aligned_embed_dim) * layer_k_dim
+                    record_entry(f"layer.{layer}.wk", dense_storage_name(info["wk"]), wk_size)
                     copy_qk_head_packed(
                         f, data_start, info["wk"], w,
                         group_count=num_kv_heads,
@@ -8167,8 +8257,8 @@ def main() -> None:
                         write_f32_padded(w, k_norm_vec, layer_k_head_dim)
 
                     # WV
-                    wv_size = ggml_row_bytes(info["wv"].ggml_type, aligned_embed_dim) * layer_v_dim
-                    record_entry(f"layer.{layer}.wv", get_quant_type_name(info["wv"].ggml_type), wv_size)
+                    wv_size = ggml_row_bytes(dense_storage_type(info["wv"]), aligned_embed_dim) * layer_v_dim
+                    record_entry(f"layer.{layer}.wv", dense_storage_name(info["wv"]), wv_size)
                     copy_qk_head_packed(
                         f, data_start, info["wv"], w,
                         group_count=num_kv_heads,
@@ -8193,40 +8283,60 @@ def main() -> None:
                     pass
 
                 # Wo
-                wo_size = ggml_tensor_bytes(info["wo"])
-                record_entry(f"layer.{layer}.wo", get_quant_type_name(info["wo"].ggml_type), wo_size)
-                copy_bytes_stream(f, data_start + info["wo"].offset, wo_size, w)
+                wo_size = ggml_row_bytes(dense_storage_type(info["wo"]), info["wo"].ne0) * info["wo"].ne1
+                record_entry(f"layer.{layer}.wo", dense_storage_name(info["wo"]), wo_size)
+                copy_dense_matrix(f, data_start, info["wo"], w)
                 bo_size = aligned_embed_dim * 4
                 record_entry(f"layer.{layer}.bo", "fp32", bo_size)
                 write_f32_zeros(w, aligned_embed_dim)  # bo
+
+                if indexed:
+                    bank = info["expert_bank"]
+                    router = bank["router"]
+                    count = embed_dim * expert_count
+                    record_entry(f"layer.{layer}.moe_router", "fp32", count * 4)
+                    if router.ggml_type == GGML_TYPE_F16:
+                        copy_f16_to_f32_stream(f, data_start + router.offset, count, w)
+                    else:
+                        copy_bytes_stream(f, data_start + router.offset, count * 4, w)
+                    for role in ("gate", "up", "down"):
+                        members = bank[role]
+                        size = ggml_tensor_bytes(members[0])
+                        record_entry(f"layer.{layer}.moe_expert_{role}",
+                                     get_quant_type_name(members[0].ggml_type), len(members) * size)
+                        for tensor in members:
+                            copy_bytes_stream(f, data_start + tensor.offset, size, w)
+                    continue
 
                 # W1 (gate + up). Some GGUF writers already store this as
                 # one fused gate||up tensor (notably GLM4), while most store
                 # gate and up separately. CK consumes the concatenated layout.
                 if info.get("fused_gate_up"):
-                    up_size = ggml_tensor_bytes(info["up"])
-                    record_entry(f"layer.{layer}.w1", get_quant_type_name(info["up"].ggml_type), up_size)
-                    copy_bytes_stream(f, data_start + info["up"].offset, up_size, w)
+                    up_size = ggml_row_bytes(dense_storage_type(info["up"]), info["up"].ne0) * info["up"].ne1
+                    record_entry(f"layer.{layer}.w1", dense_storage_name(info["up"]), up_size)
+                    copy_dense_matrix(f, data_start, info["up"], w)
                 else:
                     # Keep the runtime's fixed stride. Zero rows belong after
                     # each projection separately, before concatenating gate||up.
-                    row_bytes = ggml_row_bytes(info["gate"].ggml_type, embed_dim)
-                    record_entry(f"layer.{layer}.w1", get_quant_type_name(info["gate"].ggml_type),
+                    row_bytes = ggml_row_bytes(dense_storage_type(info["gate"]), embed_dim)
+                    record_entry(f"layer.{layer}.w1", dense_storage_name(info["gate"]),
                                  2 * row_bytes * intermediate)
                     for key in ("gate", "up"):
                         tensor = info[key]
-                        copy_ffn_rows(f, data_start + tensor.offset, w, 1,
-                                      ggml_tensor_bytes(tensor), intermediate * row_bytes)
+                        if tensor.ggml_type == GGML_TYPE_F16:
+                            copy_dense_matrix(f, data_start, tensor, w)
+                        else:
+                            copy_ffn_rows(f, data_start + tensor.offset, w, 1,
+                                          ggml_tensor_bytes(tensor), intermediate * row_bytes)
                 b1_size = 2 * intermediate * 4
                 record_entry(f"layer.{layer}.b1", "fp32", b1_size)
                 write_f32_zeros(w, 2 * intermediate)  # b1
 
                 # W2 (down)
                 down = info["down"]
-                src_stride = ggml_row_bytes(down.ggml_type, down.ne0)
-                dst_stride = ggml_row_bytes(down.ggml_type, intermediate)
-                record_entry(f"layer.{layer}.w2", get_quant_type_name(down.ggml_type), dst_stride * embed_dim)
-                copy_ffn_rows(f, data_start + down.offset, w, embed_dim, src_stride, dst_stride)
+                dst_stride = ggml_row_bytes(dense_storage_type(down), intermediate)
+                record_entry(f"layer.{layer}.w2", dense_storage_name(down), dst_stride * embed_dim)
+                copy_dense_matrix(f, data_start, down, w, rows=embed_dim, stride=dst_stride)
                 b2_size = aligned_embed_dim * 4
                 record_entry(f"layer.{layer}.b2", "fp32", b2_size)
                 write_f32_zeros(w, aligned_embed_dim)  # b2
@@ -8294,6 +8404,28 @@ def main() -> None:
                     "rms_eps": float(rms_eps) if rms_eps else 1e-5,
                     "tie_word_embeddings": bool(tie_word_embeddings),
                 }, arch)
+                if indexed:
+                    config.update(n_routed_experts=expert_count, num_experts_per_tok=selected,
+                                  experts_per_tok=selected, routed_scaling_factor=1.0,
+                                  moe_intermediate_size=intermediate)
+                if meta_float(contract_key("temperature_scale")):
+                    config["attention_temperature_context_limit"] = rope_original_context_length
+                factor_key = artifact_contract.get("short_rope_factors")
+                if factor_key and factor_key in tensors:
+                    original = meta_int(contract_key("rope_original_context_length"))
+                    if not original or original <= 0:
+                        raise GGUFError("missing short RoPE context bound")
+                    config["rope_factor_context_limit"] = original
+                else:
+                    factor_key = artifact_contract.get("rope_factors")
+                if factor_key and factor_key in tensors:
+                    factors = tensors[factor_key]
+                    if factors.ne0 != rotary_dim // 2:
+                        raise GGUFError(f"{factor_key} must have rotary_dim/2 entries")
+                    values = read_vector_f32(f, data_start, factors).tolist()
+                    if len(values) != factors.ne0 or not all(math.isfinite(x) and x > 0 for x in values):
+                        raise GGUFError("invalid RoPE frequency divisors")
+                    config["rope_freq_factors"] = values
                 layer_kinds = gguf_ck_layer_kinds_from_map(arch, num_layers)
                 if layer_kinds:
                     config["layer_kinds"] = layer_kinds
@@ -8335,7 +8467,7 @@ def main() -> None:
                 # For untied models, logits use output.weight; for tied models,
                 # logits share token_emb quantization.
                 quant_summary = {
-                    "token_emb": get_quant_type_name(tok.ggml_type),
+                    "token_emb": dense_storage_name(tok),
                 }
                 if arch == "gemma4":
                     quant_summary.update({
@@ -8344,18 +8476,25 @@ def main() -> None:
                         "per_layer_proj_norm": "fp32",
                     })
                 if out_weight is not None:
-                    quant_summary["lm_head"] = get_quant_type_name(out_weight.ggml_type)
+                    quant_summary["lm_head"] = dense_storage_name(out_weight)
                 else:
-                    quant_summary["lm_head"] = get_quant_type_name(tok.ggml_type)
+                    quant_summary["lm_head"] = dense_storage_name(tok)
                 for i, info in enumerate(layer_infos):
                     quant_summary[f"layer.{i}"] = {
-                        "wq": get_quant_type_name(info["wq"].ggml_type),
-                        "wk": get_quant_type_name(info["wk"].ggml_type),
-                        "wv": get_quant_type_name(info["wv"].ggml_type),
-                        "wo": get_quant_type_name(info["wo"].ggml_type),
-                        "w1": get_quant_type_name(info["gate"].ggml_type),
-                        "w2": get_quant_type_name(info["down"].ggml_type),
+                        "wq": dense_storage_name(info["wq"]),
+                        "wk": dense_storage_name(info["wk"]),
+                        "wv": dense_storage_name(info["wv"]),
+                        "wo": dense_storage_name(info["wo"]),
+                        "w1": dense_storage_name(info["gate"]),
+                        "w2": dense_storage_name(info["down"]),
                     }
+                    if indexed:
+                        summary = quant_summary[f"layer.{i}"]
+                        summary.pop("w1")
+                        summary.pop("w2")
+                        summary["moe_router"] = "fp32"
+                        for role in ("gate", "up", "down"):
+                            summary["moe_expert_" + role] = get_quant_type_name(info[role].ggml_type)
                     if arch == "gemma4":
                         quant_summary[f"layer.{i}"].update({
                             "per_layer_inp_gate": "fp32",
@@ -8383,6 +8522,8 @@ def main() -> None:
                 chat_contract = _extract_chat_contract(template_data, meta)
                 if chat_contract:
                     config["chat_contract"] = chat_contract
+                    special_tokens = _resolve_chat_stop_ids(
+                        special_tokens, chat_contract, vocab_offsets, vocab_strings)
                 if tokenizer_contract:
                     config["tokenizer_contract"] = tokenizer_contract
 
@@ -8520,6 +8661,8 @@ def main() -> None:
         cfg["tie_word_embeddings"] = bool(tie_word_embeddings)
         cfg["num_merges"] = num_merges
         cfg["total_vocab_bytes"] = total_vocab_bytes
+        if indexed:
+            cfg.update(num_local_experts=expert_count, num_experts_per_tok=selected)
         layer_kinds = gguf_ck_layer_kinds_from_map(arch, num_layers)
         if layer_kinds:
             cfg["layer_kinds"] = layer_kinds

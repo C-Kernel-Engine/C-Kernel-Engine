@@ -17,14 +17,14 @@ def inputs(packed):
     return {"reads": reads}
 
 
-def package(root, request, output, readout=None, *, static=False):
+def package(root, request, output, readout=None, *, tree64=True, static=False):
     if static and not isinstance(request.get("state"), str):
         raise ValueError("static scoring requires a string state")
     packed = prepare(root, request)
     config = json.loads((root / "config.json").read_text())
     labels = sorted({token for _, _, opts in packed.answers for _, token in opts})
     vocab = config["vocab_size"]
-    graph = build(config, packed, vocab, len(labels))
+    graph = build(config, packed, vocab, len(labels), tree64=tree64)
     dim = config["head_dim"]
     offsets, library, size = execute_graph(
         graph, Checkpoint(root, HASHES), output, {f"rope.full.{dim}": yarn(dim, config["rope_parameters"])},
@@ -68,6 +68,8 @@ if __name__ == "__main__":
     for name in ("checkpoint", "request", "output"):
         parser.add_argument(name, type=Path)
     parser.add_argument("--readout", type=Path)
+    parser.add_argument("--fp64", action="store_true", help="package ordered FP64 projection and attention kernels")
     parser.add_argument("--static", action="store_true", help="also link ck-text-static for independent Linux deployment")
     args = parser.parse_args()
-    package(args.checkpoint, json.loads(args.request.read_text()), args.output, args.readout, static=args.static)
+    package(args.checkpoint, json.loads(args.request.read_text()), args.output, args.readout,
+            tree64=not args.fp64, static=args.static)

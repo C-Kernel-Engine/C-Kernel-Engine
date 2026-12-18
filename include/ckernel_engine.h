@@ -2411,7 +2411,8 @@ typedef enum {
     CK_ATTN_REDUCTION_F16_Q_PROB_ROUND_QTILE64_REGULAR_TAIL_NOSCALE = 8,
     CK_ATTN_REDUCTION_F16_REGULAR_FP32_INPUT_NOSCALE = 9,
     CK_ATTN_REDUCTION_F16_ONLINE_FP32_INPUT_NOSCALE = 10,
-    CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH = 11,
+    CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH = 11,  // PyTorch 2.13 paired accumulators
+    CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH_212 = 12,  // PyTorch 2.12 single accumulator
 } ck_attention_reduction_t;
 
 // Research selectors for partitioning independent prefill attention outputs.
@@ -4946,6 +4947,16 @@ void rope_precompute_cache(float *cos_cache,
                            int rotary_dim,
                            const char *scaling_type,
                            float scaling_factor);
+
+void rope_precompute_cache_factored(float *cos_cache,
+                           float *sin_cache,
+                           int max_seq_len,
+                           int head_dim,
+                           float base,
+                           int rotary_dim,
+                           const char *scaling_type,
+                           float scaling_factor,
+                           const float *freq_factors);
 
 /* Parameterized YaRN cache with explicit positions. The BF16 variant stores
  * the exact RNE BF16 cos/sin values consumed by PyTorch BF16 RoPE. */

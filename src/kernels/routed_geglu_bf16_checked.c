@@ -5,7 +5,10 @@
 #include <string.h>
 
 #include "bf16_utils.h"
+#include "checked_softmax_fp32.h"
 
+int ck_linear_rows_bf16_tree64_checked(const uint16_t *, size_t, const uint16_t *, size_t,
+                                uint16_t *, size_t, uint16_t *, size_t, size_t, size_t, size_t);
 int ck_linear_rows_bf16_checked(const uint16_t *, size_t, const uint16_t *, size_t,
                                 uint16_t *, size_t, uint16_t *, size_t, size_t, size_t, size_t);
 int ck_linear_rows_bf16_blas_checked(const uint16_t *, size_t, const uint16_t *, size_t,
@@ -31,6 +34,10 @@ typedef struct {
 static int project(const uint16_t *input, const uint16_t *weight, uint16_t *out,
                    size_t rows, size_t in_width, size_t out_width, projection_workspace work)
 {
+    if (work.projection_mode == 4)
+        return ck_linear_rows_bf16_tree64_checked(
+            input, rows * in_width, weight, in_width * out_width, out,
+            rows * out_width, work.stage, work.stage_elements, rows, in_width, out_width);
     if (work.projection_mode == 3) {
         const size_t pairs = rows == 1 ? work.single_row_pairs : work.multi_row_pairs;
         return ck_linear_rows_bf16_packed_checked(
@@ -294,6 +301,19 @@ int ck_routed_swiglu_fp32_route_sum_bf16_checked(
         hidden_elements, selected_elements, route_elements, gate_elements, down_elements);
 }
 
+int ck_routed_swiglu_tree64_fp32_route_sum_bf16_checked(
+    const uint16_t *input, const int32_t *ids, const float *scores,
+    const uint16_t *gate_up, const uint16_t *down, uint16_t *out, uint16_t *routes,
+    void *workspace, size_t workspace_bytes, size_t rows, size_t width,
+    size_t inner, size_t experts, size_t top_k, size_t hidden_elements,
+    size_t selected_elements, size_t route_elements, size_t gate_elements,
+    size_t down_elements)
+{
+    return routed_experts_bf16_checked(input, ids, scores, gate_up, down, out, routes,
+        workspace, workspace_bytes, rows, width, inner, experts, top_k, (expert_arithmetic){.staged_swiglu = 1, .projection_mode = 4},
+        hidden_elements, selected_elements, route_elements, gate_elements, down_elements);
+}
+
 /* Packed expert banks use the same layout as the dense packed projection.
  * The circuit declares the reduction partition for each actual expert batch. */
 int ck_routed_swiglu_packed_bf16_checked(
@@ -317,12 +337,54 @@ int ck_routed_swiglu_packed_bf16_checked(
         hidden_elements, selected_elements, route_elements, gate_elements, down_elements);
 }
 
-int ck_full_softmax_topk_unrenormalized_f32_checked(
+/* Partition the unsorted top-k by descending probability. FP32 route sums
+ * depend on the order of the selected slots, even with an identical set. */
+static void swap_slot(int32_t *a, int32_t *b)
+{
+    int32_t tmp = *a;
+    *a = *b;
+    *b = tmp;
+}
+
+static void partition_routes(const float *prob, int32_t *ids, float *scores,
+                             size_t count, size_t k)
+{
+    int32_t slots[64];
+    for (size_t i = 0; i < count; ++i) slots[i] = (int32_t)i;
+    size_t begin = 0, end = count;
+    while (end - begin > 3) {
+        size_t a = begin+1, b = begin+(end-begin)/2, c = end-1;
+        float x = prob[slots[a]], y = prob[slots[b]], z = prob[slots[c]];
+        size_t median = x > y ? (y > z ? b : x > z ? c : a)
+                              : (x > z ? a : y > z ? c : b);
+        swap_slot(&slots[begin], &slots[median]);
+        float pivot = prob[slots[begin]];
+        size_t left = begin+1, right = end;
+        for (;;) {
+            while (left < end && prob[slots[left]] > pivot) ++left;
+            do { --right; } while (right > begin && prob[slots[right]] < pivot);
+            if (left >= right) break;
+            swap_slot(&slots[left++], &slots[right]);
+        }
+        if (left >= end) break;
+        if (left < k) begin = left;
+        else end = left;
+    }
+    for (size_t i = begin+1; i < end; ++i)
+        for (size_t j = i; j > begin && prob[slots[j]] > prob[slots[j-1]]; --j)
+            swap_slot(&slots[j], &slots[j-1]);
+    for (size_t i = 0; i < k; ++i) {
+        ids[i] = slots[i];
+        scores[i] = prob[slots[i]];
+    }
+}
+
+static int full_softmax_topk(
     const float *logits, int32_t *ids, float *scores, float *work,
     size_t rows, size_t experts, size_t top_k, size_t logits_elements,
-    size_t route_elements)
+    size_t route_elements, int lanes8)
 {
-    if (!rows || !experts || !top_k || top_k > experts || experts > INT32_MAX ||
+    if (!rows || !experts || !top_k || top_k > experts || experts > INT32_MAX || (lanes8 && experts > 64) ||
         rows > SIZE_MAX / sizeof(float) / experts ||
         logits_elements != rows * experts || route_elements != rows * top_k)
         return -2;
@@ -341,12 +403,24 @@ int ck_full_softmax_topk_unrenormalized_f32_checked(
         for (size_t i = 1; i < experts; ++i)
             if (x[i] > largest) largest = x[i];
         double total = 0;
+        float sums[8] = {0};
         for (size_t i = 0; i < experts; ++i) {
-            work[i] = expf(x[i] - largest);
-            total += work[i];
+            work[i] = lanes8 ? ck_softmax_exp_fp32(x[i] - largest) : expf(x[i] - largest);
+            if (lanes8) sums[i % 8] += work[i];
+            else total += work[i];
         }
-        for (size_t i = 0; i < experts; ++i)
-            work[i] = (float)(work[i] / total);
+        if (lanes8) {
+            for (size_t stride = 4; stride; stride /= 2)
+                for (size_t i = 0; i < stride; ++i) sums[i] += sums[i+stride];
+            const float inv = 1.0f / sums[0];
+            for (size_t i = 0; i < experts; ++i) work[i] *= inv;
+        } else {
+            for (size_t i = 0; i < experts; ++i) work[i] = (float)(work[i] / total);
+        }
+        if (lanes8) {
+            partition_routes(work, ids+row*top_k, scores+row*top_k, experts, top_k);
+            continue;
+        }
         for (size_t slot = 0; slot < top_k; ++slot) {
             size_t best = 0;
             for (size_t i = 1; i < experts; ++i)
@@ -357,4 +431,22 @@ int ck_full_softmax_topk_unrenormalized_f32_checked(
         }
     }
     return 0;
+}
+
+int ck_full_softmax_topk_unrenormalized_f32_checked(
+    const float *logits, int32_t *ids, float *scores, float *work,
+    size_t rows, size_t experts, size_t top_k, size_t logits_elements,
+    size_t route_elements)
+{
+    return full_softmax_topk(logits, ids, scores, work, rows, experts, top_k,
+                             logits_elements, route_elements, 0);
+}
+
+int ck_full_softmax_topk_unrenormalized_lanes8_f32_checked(
+    const float *logits, int32_t *ids, float *scores, float *work,
+    size_t rows, size_t experts, size_t top_k, size_t logits_elements,
+    size_t route_elements)
+{
+    return full_softmax_topk(logits, ids, scores, work, rows, experts, top_k,
+                             logits_elements, route_elements, 1);
 }

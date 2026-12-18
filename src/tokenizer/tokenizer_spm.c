@@ -847,6 +847,14 @@ int ck_tokenizer_encode_spm_dispatch(const CKTokenizer *tok,
 
         ids[out_idx++] = special_id;
         pos += (int)special_len;
+        if (tok->rstrip_special_tokens) {
+            const char *piece = ck_tokenizer_id_to_token(tok, special_id);
+            for (const char *const *marker = tok->rstrip_special_tokens; piece && *marker; ++marker) {
+                if (strcmp(piece, *marker) != 0) continue;
+                while (pos < text_len && text[pos] && strchr(" \t\r\n\v\f", text[pos])) ++pos;
+                break;
+            }
+        }
         segment_start = pos;
     }
 

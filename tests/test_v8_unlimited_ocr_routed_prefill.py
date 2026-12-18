@@ -112,11 +112,13 @@ def weights_layer1(root):
     return weights
 
 
-def oracle_moe(torch, x, weights):
+def oracle_moe(torch, x, weights, *, router_projection=None):
     def bf(name):
         return torch.from_numpy(weights[name]).view(torch.bfloat16)
 
-    logits = torch.nn.functional.linear(x.float(),torch.from_numpy(weights["mlp.gate.weight"]))
+    gate_weight = torch.from_numpy(weights["mlp.gate.weight"])
+    logits = (torch.nn.functional.linear(x.float(), gate_weight) if router_projection is None
+              else router_projection(torch, x, gate_weight))
     scores,ids = torch.topk(logits.softmax(-1),6,sorted=False)
     packed,down = bf("mlp.experts.gate_up"),bf("mlp.experts.down")
     routes = x.new_empty((x.shape[0],6,1280))

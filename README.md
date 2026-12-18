@@ -119,9 +119,47 @@ limitations, vision/audio inputs, and long-context operation.
 
 | Reader | Input and output | What has been verified |
 |---|---|---|
+| **Baidu Unlimited-SVG** | Raster image → SVG file | Reconstructed the rasterized CKE favicon at 1024 and 2048 input sizes using five generated BF16 C stages and a Python host. Multiple images per process, one view per image, up to 8,192 output tokens. Repeating the favicon after a diagram reproduced identical SVG bytes. Review reconstructed text before use. [Setup and command](https://c-kernel-engine.github.io/C-Kernel-Engine/model-bringup-guide.html#unlimited-svg) |
 | **Baidu Unlimited-OCR** | Image file → decoded text and layout markup | One process read a receipt, a cheque, and the receipt again. Both receipt token sequences matched through EOS. Raw output included an extra year on the receipt and an extra date on the cheque. Python prepares images and drives five generated C stages. [Setup and command](https://c-kernel-engine.github.io/C-Kernel-Engine/model-bringup-guide.html#unlimited-ocr-reader) |
 | **IBM Granite Docling V2 500M** | PNG/JPEG page → structured DocLang | The local reader reuses a loaded plan for pages of the same geometry. A receipt still produced the same token sequence after a rejected file and a cheque. Coarse and fine tile routes are selectable; difficult cheque fields can be omitted. [Checkpoint, command and page results](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1433) |
+| **Indra Tiny** | Printed Latin images and scanned PDFs → Markdown with HTML tables | All six networks run in generated C with Python page processing. [Run and verify](#indra-tiny-ocr) |
 | **OCRia Nano 1.0.0** | Upright Latin text in an image → detected and recognized text | Generated C runs the detector and Latin recognizer. The image runner handles geometry and assembles the text. Coverage is limited to upright Latin images. [Image command and CPU results](https://c-kernel-engine.github.io/C-Kernel-Engine/v8-vision-status.html) |
+
+### Native image REPL and HTTP
+
+Use the [pinned downloads in the bring-up guide](https://c-kernel-engine.github.io/C-Kernel-Engine/model-bringup-guide.html#native-image-readers).
+On Linux, install the v8 build dependencies, Python 3.11+, libjson-c-dev, libmicrohttpd-dev and libssl-dev.
+Allow 25 GiB free during packaging per checkpoint, plus space for the checkpoint itself.
+The sample conversion uses Pillow at build time. Build once on the target CPU. Each output directory must be new.
+
+```bash
+make -j2 ck-cli-v8 ck-host-v8
+python -m version.v8.scripts.package_unlimited_reader_v8 --task ocr --checkpoint unlimited-ocr-checkpoint --vertical-border 128 --output receipt-reader --ir
+python -m version.v8.scripts.package_unlimited_reader_v8 --task svg --checkpoint svg-checkpoint --image-size 1024 --output svg-reader --ir
+(cd receipt-reader && sha256sum -c SHA256SUMS)
+python -c "from PIL import Image; Image.open('tests/fixtures/nano_vl_ocr/receipt.png').convert('RGB').save('receipt.ppm')"
+build/ck-cli-v8 --reader receipt-reader --image receipt.ppm
+build/ck-cli-v8 --reader svg-reader
+```
+
+Enter one PPM path per line and use `/quit` to exit. Only load trusted packages because they contain executable code.
+Python is used during packaging. The native binaries use the generated libraries and system dependencies at runtime.
+For page layout use `--task document` with the OCR checkpoint and omit the receipt border.
+Export a stage report with `build/ck-cli-v8 --viz svg-reader/prefill > prefill.html`.
+
+```bash
+build/ck-host-v8 --reader svg-reader --server --port 8080
+# In another terminal
+curl -fsS -H 'Content-Type: image/x-portable-pixmap' --data-binary @drawing.ppm http://127.0.0.1:8080/v1/images/read
+```
+
+Use either directory with either binary. The loopback server handles one request at a time.
+Send raw 8-bit binary P6 PPMs without header comments up to 8 MiB and 4096 pixels per side. JSON includes `task`, `token_ids`, `token_count`, `text` and `stop`.
+A budget stop can truncate the result. Treat generated SVG as untrusted text and validate before rendering.
+Interface agreement on the receipt and favicon is separate from numerical parity. On the 1024 favicon,
+PyTorch agreed with 368 of 386 teacher-forced SVG choices using the same image prefix.
+
+#### Python batch reader
 
 With the pinned Unlimited-OCR checkpoint downloaded and at least 16 GiB free for the work directory, read multiple images in one process from the repository root:
 
@@ -166,6 +204,7 @@ are separate evidence.
 | **Joey-1** | Generated C matched both reference choices on two text questions and reproduced both with a shared prefix. A separate native FP32 readout training run used frozen backbone features. Vision, quantized execution and backbone training remain unverified. [Replay and training commands](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1492) |
 | **Strands** | Accepts fresh JSON questions and returns typed answers. [Request harness](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1269) |
 | **Cloudflare Clef 2** | Generated FP32 C trained the released decision head on six synthetic feature rows. Four AdamW steps and input gradients passed PyTorch comparison. [Head-only CPU timings and memory](https://c-kernel-engine.github.io/C-Kernel-Engine/v8-clef-decision-head.html#clef2-cpu) |
+| **Sage-Decision 1.5 0.8B** | [CPU text and image decision pilot](#sage-decision-15-08b). The publisher runs the BF16 backbone. Generated CKE C scores only the allowed symbol prefix for each question. |
 | **Clef-Flash and Karpo** | Clef-Flash scores supplied features and supports head-only training. Karpo trains its readout on features produced from fresh text. [Clef-Flash guide](https://cke.antshiv.com/guides/model-clef-flash-decision-head) · [Karpo training](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1272) |
 | **Bison-1, Groundhog-1, and Inkling Decision** | [Bison choice scoring](https://c-kernel-engine.github.io/C-Kernel-Engine/v8-runbook.html#bison-choices) accepts text through a CLI, REPL and loopback endpoint. Groundhog has a bounded BF16 score replay. Inkling Decision has a generated BF16 sliding-attention prefix and a separate confidence-gate replay; this is not a complete decision workflow. [Bison](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1208) · [Groundhog](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1218) · [Inkling Decision](https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1293) |
 
@@ -863,6 +902,119 @@ Depending on the circuit and model lane, generated `libmodel.so` runtimes can pr
 - Bounded semantic tensor exports for parity attribution.
 - IR and memory visualizations for inspecting the generated program.
 
+### Sage-Decision 1.5 0.8B
+
+[Shanghai AI Lab's checkpoint](https://huggingface.co/internlm/Sage-Decision-1.5-0.8B)
+answers multiple structured questions in a single forward pass. This CPU pilot
+uses the pinned publisher harness for tokenization, image processing, the
+Transformers BF16 backbone and temperature calibration. Six noncausal full
+attention layers share context across fields. Eighteen Gated DeltaNet layers
+retain causal recurrence. Ordinary autoregressive Qwen decoding would change
+this contract.
+
+CKE generates a C readout for each request shape. It gathers marker predecessor
+rows, projects onto the required BF16 symbol prefix and normalizes the FP32
+logits over each field's allowed choices. The readout command accepts prepared
+inputs. Its JSON reports raw logits and **uncalibrated** probabilities in field
+order. It needs the v8 compiler dependencies, including NumPy and jsonschema,
+and a C compiler. It runs without PyTorch or the publisher checkout.
+
+To prepare inputs and check the reference, use a separate Python 3.12
+environment from the repository root. The comparison command checks the
+publisher file hashes before loading the checkpoint's Python code. Image
+paths are relative to the repository root.
+
+```sh
+python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.9.1 torchvision==0.24.1
+python -m pip install transformers==5.14.1 pillow jsonschema pytest
+export CKE_SAGE_08B="$PWD/build/sage-08b"
+hf download internlm/Sage-Decision-1.5-0.8B --revision b4a3e6d39d7f358b1f589fad653d6f7b3d0f07a5 --local-dir "$CKE_SAGE_08B"
+export HF_HUB_OFFLINE=1 OMP_NUM_THREADS=6 CK_NUM_THREADS=4
+python -m tests.replay_sage_decision "$CKE_SAGE_08B" --verify --export build/sage-support \
+  tests/fixtures/sage_decision/support.json
+python -m tests.replay_sage_decision "$CKE_SAGE_08B" --verify tests/fixtures/sage_decision/receipt.json
+python scripts/nightly_runner.py --tests decision_sage_readout --require-executed
+```
+
+The comparison emits typed, calibrated answers. Verification requires exact
+BF16 candidate logits, matching winners and calibrated probabilities within
+1e-6 absolute error. The optional checkpoint test also covers a 63-option
+question alongside a single-option question.
+
+Use a new directory for each verified export. Keep it private because it holds
+input activations and checkpoint weights. The manifest `readout.json` records
+the model revision, positions, option counts and SHA-256 digests for the two
+little-endian BF16 matrices, `hidden.bf16` and `weights.bf16`. To score the
+export in the CKE environment, run
+
+```sh
+python version/v8/decision/run_sage_decision.py build/sage-support
+```
+
+This measures readout parity for the 0.8B checkpoint. Accuracy on independent
+decision benchmarks and other checkpoint sizes remains unverified.
+
+#### Experimental generated backbone
+
+The `tests.replay_sage_native` diagnostic runs generated BF16 vision, positioned
+feature prefill and candidate scoring. Python prepares requests, binds arrays,
+formats answers and builds the shape-specific readout. C computes the
+temperature-adjusted probabilities. This is a diagnostic path. On Ryzen the
+portable tiled attention provider diverges from the publisher CPU SDPA
+result. Use `tests.replay_sage_decision` for verified scores.
+
+Use the pinned environment above on the **same CPU** for conversion and
+verification. The exponential of the recurrent decay parameters can differ
+by one FP32 step across builds. Verification checks those parameters before
+execution. Use a CKE engine built for AVX-512 with OpenMP oneDNN and MKL
+vision RoPE support. Set `CK_MKL_LIBRARY` and `CK_SLEEF_LIBRARY` to libraries
+exporting the required math functions. The measured run used oneDNN 3.7.1
+and the pinned CPU libtorch math exports. A SYCL-only oneDNN build is
+incompatible. Only use locally generated libraries from a trusted build.
+
+```bash
+mkdir -p build/sage/{text,vision}
+for kind in text vision; do
+  arch=qwen35
+  if [ "$kind" = vision ]; then arch=qwen3_vl_vision; fi
+  dir=build/sage/$kind
+  python version/v8/scripts/convert_safetensors_to_bump_v8.py \
+    --checkpoint "$CKE_SAGE_08B" --arch "$arch" --output "$dir/weights.bump" \
+    --manifest-out "$dir/weights_manifest.json" --config-out "$dir/config.json"
+done
+python -m version.v8.decision.build_sage_backbone \
+  build/sage/text/weights_manifest.json build/sage/native --context 1024 \
+  --vision build/sage/vision --image tests/fixtures/nano_vl_ocr/receipt.png
+python -m tests.replay_sage_native "$CKE_SAGE_08B" \
+  build/sage/text build/sage/native --vision build/sage/vision --verify --repeat 3 \
+  tests/fixtures/sage_decision/support.json tests/fixtures/sage_decision/receipt.json
+```
+
+Use a separate directory per checkpoint and vision geometry. One still image
+is supported. Omit both vision build arguments and the runtime vision option
+for text. The JSON separates decision agreement, hidden errors, exact logits
+and probability error. Verification returns nonzero after the sweep if any
+active logit differs, any winner changes or probability error exceeds 1e-6.
+A repeat count above one adds one warmup. Compare text backbone timings
+only. Native timings omit vision encoding and readout compilation. The
+publisher image timing includes vision.
+
+To isolate packed candidate arithmetic, run the following with the
+`libggml-base.so` built from the repository's pinned llama.cpp checkout.
+
+```bash
+python -m tests.check_sage_precision "$CKE_SAGE_08B" \
+  "$GGML_BASE_SO" tests/fixtures/sage_decision/{support,receipt}.json
+```
+
+The replay holds publisher features fixed. It checks Q4_K, Q5_K, Q6_K
+and Q8_0 generated projections against ggml-dequantized weights with an
+independent FP64 dot product and BF16 output rounding. It reports the
+difference from BF16 separately. Full quantized backbones remain unverified.
+[Checkpoint pins](version/v8/decision/sage_checkpoints.json) include the
+2B, 4B and 9B assets. The 9B output table is untied. Asset registration
+alone does not establish execution or parity.
+
 ## Licensing
 
 CKE does not currently publish a root software licence. Public source access
@@ -999,6 +1151,48 @@ Draft positions start at zero for the second input token, a uniform shift
 under relative RoPE. The offline `v8_mimo_mtp` suite uses small deterministic
 weights and an independent full-prefix NumPy oracle for both graphs.
 
+### Finding slow MTP packet operations
+
+Build a fresh native pair. From the repository root, run the following with
+a matching vocabulary and a CPU list inside the current affinity mask.
+
+```sh
+lscpu -e=CPU,CORE,CACHE,MAXMHZ
+taskset -pc $$
+PAIR=build/mimo-pair
+CPUS=0,2,4,6
+(cd "$PAIR" && CK_NUM_THREADS=4 taskset -c "$CPUS" ./decode --profile-ops --batch 3 6 9190 5612 551 419) > packet.json
+python benchmarks/report_mtp_packet.py "$PAIR/target/call.json" packet.json
+cc -std=c11 -O3 -march=native -fopenmp -Iinclude benchmarks/bench_projection_geometry.c -o build/geometry
+OMP_NUM_THREADS=4 OMP_PROC_BIND=true taskset -c "$CPUS" build/geometry 4096 4096
+```
+
+Use the same build's call IR. The two packet timing arrays index its
+operations in execution order. They sum elapsed nanoseconds across prefix
+and verification packets separately. Serial steps, draft calls, packet
+setup and cleanup are outside the arrays. Depth zero uses serial target
+steps after the prefix. Use ordinary `--profile` for speed comparisons
+to exclude per-operation clock reads. Check IDs and transaction counts
+before comparing times.
+
+The report groups projections by provider and shape. Logical weight GB/s
+counts the matrix once per evaluated target row, including rejected rows.
+For routed projections it counts selected experts only. Cache hits and
+packet reuse can raise this rate above physical memory bandwidth. Validation
+passes and repeated reads can also increase traffic. The calibration reads
+512 MiB with a standalone OpenMP benchmark and reports the median of seven
+warm runs. The time to stream a matrix once is a reference for that CPU
+set. It excludes math, unpacking, activations and synchronization. FP8
+payload excludes scale metadata. Formats with incomplete blocks are marked
+unaligned. The native pair itself uses CKE's pool.
+
+Compare masks spanning one cache domain, all physical cores, then SMT.
+Repeat with the same token IDs and reverse the trial order. Use
+`perf stat -e task-clock,cycles,instructions,cache-misses,cpu-migrations`
+around the native command, and `top -H -p PID` for worker occupancy.
+High occupancy can include spin waits. Check elapsed time and completed
+rows alongside CPU use.
+
 ### GLM draft replay
 
 Use `OPENBLAS_NUM_THREADS=4 python -m tests.replay_glm_mtp CHECKPOINT FRESH_OUTPUT`
@@ -1042,10 +1236,60 @@ weights, final feedback and logits. The conditioned draft consumes reference
 target states. The first failed trace identifies a position and buffer.
 For GLM Flash and Air, add `--q8-activations` to **both** commands to
 check packed projections with quantized inputs. This reference simulates
-eight-lane FMA reduction from original tensors. Expert banks retain their
-mixed weight-only arithmetic and router inputs remain FP32. The DeepSeek
+eight-lane FMA reduction from original tensors. By default, expert banks use
+mixed weight-only arithmetic. Add `--q8-experts` to both the packed build
+and pair replay to select the separate routed SwiGLU contract. This packs
+hidden rows to Q8_K for the Q4_K gate and up projections and the SiLU
+products to Q8_0 for the Q8_0 down projection. Router inputs stay FP32.
+The activation oracle targets the x86 AVX2/FMA/F16C reduction order.
+Compare each pair against its own reference before measuring speed. The DeepSeek
 pair oracle covers FP32 and weight-only packing. Use the native sweep
 separately for same-precision token comparisons across depths.
+
+### Practical long-context MTP replay
+
+Use a matching raw tokenizer and a pair with room for the prompt and
+generation. For example, a capacity of 4352 allows 4096 prompt IDs and
+256 generated IDs. Choose a supported capacity when building the pair.
+
+```sh
+python -m tests.replay_mtp_workload PAIR CHECKPOINT/tokenizer.json results/summary-4096 \
+  --task summary --prompt-tokens 4096 --count 96 --threads 16 --depths 1 --profile-ops
+python -m tests.replay_mtp_workload PAIR CHECKPOINT/tokenizer.json results/code-8192 \
+  --task code --prompt-tokens 8192 --count 256 --threads 16 --depths 1 3 --trials 3
+```
+
+The summary embeds three release notes in real project material. The
+`code` and `docs` cases ask for a C test or a developer guide using the
+native MTP header. The task request stays at the end of the input.
+`--prompt-tokens` is the input length alone. A 32K model window cannot
+fit a 32K input plus a multi-token continuation. Use a compatible larger
+window for 32768 or 65536 input IDs. The Linux driver records the CPU
+mask. Use `--placement physical` for one logical CPU per allowed core or
+`--placement largest-l3` for the largest visible group sharing an L3.
+Omit `--threads` to match the selected CPU count. Use taskset to compare
+other groups. These choices constrain scheduling without ranking cores.
+
+For work completion measurements, pass the checkpoint's complete list
+of stop IDs, e.g. `--eos 151643` for MiMo-7B-Base. Only committed target
+tokens stop generation. The ID remains in the parity trace and is excluded
+from decoded content and its rate. Without stop IDs this is a fixed-budget
+runtime test and can count tokens after end of text.
+
+Add `--adaptive` to compare each fixed depth with native cost control.
+Each trial first measures target-only decode nanoseconds per emitted ID.
+After at least eight new committed tokens the native loop halves depth
+if its elapsed time per token exceeds that budget. Depth zero retires
+the draft for this request. This cannot recover draft prefill cost.
+Rebuild the standalone binary before using the new options.
+
+The offline driver uses the tokenizers package. The native executable
+processes bounded token budgets without chat wrapping, stop-string handling
+or a server. The run saves the exact IDs, decoded text, timings, transaction
+counts and hashes. Each depth must match batched target-only IDs. Only
+trust a run with the `complete` marker. Compare end-to-end time separately
+from generation throughput because draft prefill has a cost. The driver
+never executes generated C text. Review answer quality separately.
 
 ### DeepSeek-V3 NextN replay
 
@@ -1134,3 +1378,50 @@ measure rejected work. Each JSON line identifies the manifest, raw input,
 requested threads, counters and timings. A failed invocation invalidates
 the sweep even if earlier records passed. Use matched hardware and multiple
 trials for performance comparisons.
+
+### Indra Tiny OCR
+
+Use [Datalab's Apache-2.0 Tiny checkpoint](https://huggingface.co/datalab-to/indra-tiny)
+for printed Latin text. The six ONNX models weigh 975,039 bytes in total.
+CKE reads the pinned `.onnx` files as data. Neither the ONNX Python package
+nor ONNX Runtime is needed for import, compilation, inference or verification.
+CKE generates C for orientation, detection, recognition, reading order and
+both table networks. Python still handles image and PDF preparation, text
+decoding and Markdown assembly.
+
+Use a dedicated Python 3.12 environment on Linux with a C compiler. The
+publisher wheel declares ONNX Runtime for its own inference entry point.
+Install just its page helpers and their dependencies as shown below. In
+this environment `pip check` will flag the unused publisher requirement.
+Avoid installing this configuration over a regular Indra installation.
+
+```sh
+python3.12 -m venv .venv-indra
+. .venv-indra/bin/activate
+python -m pip install numpy opencv-python-headless pypdfium2 huggingface_hub jsonschema
+python -m pip install --no-deps indra-ocr==1.3.1
+python version/v8/scripts/run_indra_tiny_v8.py --download --verify --json \
+  tests/fixtures/nano_vl_ocr/receipt.png
+python version/v8/scripts/run_indra_tiny_v8.py scan.pdf > scan.md
+```
+
+Expect `backbone=cke-generated-c`, a per-network call count and a NORTH
+MARKET table with a 13.39 total. The first use of each new input shape
+compiles a checked circuit, so processing a document with many line widths
+can take minutes. Pass multiple paths together to reuse compiled shapes.
+Omit `--download` to require local assets. Use `--assets DIR` to select a
+folder containing all eight files. Each file is checked against its SHA-256
+before use.
+
+The external backend has been removed. `--verify` compares the generated
+recognizer’s frame IDs and logits against a separately folded CKE projection
+on the same features. The page regression checks the complete Markdown
+against nine frozen publisher outputs. These checks measure agreement with
+the reference, including any OCR mistakes.
+
+For the optional published-model test, install pytest and Pillow, then run
+
+```sh
+CKE_INDRA_TINY=build/indra-tiny/3ad0f39b22b21028792139f257a80986b51ea51b \
+  python scripts/nightly_runner.py --tests v8_indra_tiny --require-executed
+```

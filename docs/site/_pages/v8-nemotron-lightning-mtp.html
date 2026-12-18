@@ -72,6 +72,25 @@ identical source revisions before attributing a change to tokenization.
 The check_stage field distinguishes an incomplete answer, a source filter
 rejection, compilation failure and a failed Wasm check. The original submissions
 and pass criteria are preserved.</p>
+<h2 id="modelopt-rows">Check packed ModelOpt projections on CPU</h2>
+<p>From a CKE development environment with NumPy and CPU PyTorch supporting
+<code>float8_e4m3fn</code>, run the following command with a fresh output directory.
+It downloads about 35 MB of pinned byte ranges and configuration, checks SHA-256
+digests and keeps the source data for offline reruns.</p>
+<pre><code>python -m tests.replay_lightning_modelopt lightning-weights lightning-packed</code></pre>
+<p>The first test uses the real 10,304 by 2,688 Mamba input projection.
+It applies a static E4M3FN activation scale with saturation and nearest-even
+rounding. The second uses the first layer-one expert, rounding its inputs to
+BF16 before each packed NVFP4 projection. Each row holds E2M1 pairs followed
+by a scale byte per 16 values. The expert circuit connects the up projection,
+squared ReLU and down projection. Both providers accumulate in double precision
+and write FP32 results. The generated code reads packed weights directly.
+The independent PyTorch reference expands the weights for comparison.</p>
+<p>On two synthetic input rows all four checked outputs matched exactly.
+The packed Mamba matrix and scales used 27,697,160 bytes. The expert matrices
+and scales used 5,612,552 bytes. This check covers selected projections.
+Full routed execution, FP8 KV storage, end-to-end logits, throughput and
+training still require separate tests.</p>
 <h2>Run the complete model</h2>
 <p>Allow about 70 GB of temporary space in addition to the checkpoint. The
 compiler streams one expert at a time into a temporary file. The ordinary
@@ -90,8 +109,56 @@ tokens after the first one, since the final prompt step produces that token.
 Acceptance counts distinct attempted proposals in a single deterministic
 generation. Repeating a prompt does not increase the sample count.
 With <code>--oracle</code>, a separate teacher-forced Transformers pass checks the target
-at every prompt and continuation position and reports the maximum absolute
-hidden-state and logit differences.</p>
+at every prompt and continuation position. The same forced sequence checks
+both verifier rows, including the discarded row when the next supplied token
+differs from the greedy answer. The verifier must commit exactly one or two
+positions. These forced decisions are separate from live acceptance counts.</p>
+<p>The draft oracle pairs each generated target state with the next token,
+using the final greedy answer for the last row. It compares a fresh PyTorch
+prefix with the cached C circuit, including every routed expert ID, attention
+context, hidden row and logit. These parity checks require finite values
+and absolute error at most <code>0.0002 + 0.0001 * abs(reference)</code>.
+A change to a losing logit can fail the check even when the text agrees.</p>
+<h2 id="base-checkpoint">Run Lightning Base</h2>
+<p>The pretrained checkpoint uses raw completions. Download all fourteen shards
+for this test. Use a new output directory and the same development environment
+as above. The index hash in the report distinguishes the Base and post-trained
+shard mappings.</p>
+<pre><code>hf download nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Base-BF16 \
+  --revision 434456c9a6753f29d24e23c95d622aaf17111b3b --local-dir lightning-base
+CK_NUM_THREADS=8 OMP_NUM_THREADS=8 MKL_NUM_THREADS=8 python -m tests.bench_lightning_decode \
+  --checkpoint lightning-base --output lightning-base-run --tokens 8 --repeats 1 --oracle</code></pre>
+<p>Inspect <code>oracle_status</code> in <code>results.json</code>. Only
+<code>passed</code> records a complete check. A failed row reports its tensor,
+position and column. Each prompt retains its own results. Prompt replay alone
+does not certify long prompts, tools or HTTP serving.</p>
+<h3 id="base-results">Lightning Base results on Ryzen 9 9950X3D</h3>
+<p>The 52-layer generated target and MTP loop agreed on all 24 output IDs.
+The first coding run still failed at target row 4, vocabulary column 116256.
+After switching RMS normalization to the existing kernel that sums FP32
+squares in FP64, the same case passed with unchanged tolerances. Inspect
+<code>residual_max_abs</code> for the largest absolute difference at each
+block output across visited rows. These intermediate values are diagnostics.
+The parity checks above apply to the target outputs, verifier and draft.</p>
+<table>
+<thead><tr><th>Prompt</th><th>Positions per target and draft</th><th>Verifier rows</th>
+<th>Max target logit error</th><th>Max draft logit error</th>
+<th>Live accepts</th><th>Ordinary time / MTP time</th></tr></thead>
+<tbody>
+<tr><td>Coding</td><td>16</td><td>18</td>
+<td>5.87e-05</td><td>3.81e-06</td>
+<td>3/4</td><td>1.083×</td></tr>
+<tr><td>Reasoning</td><td>13</td><td>16</td>
+<td>2.43e-05</td><td>5.72e-06</td>
+<td>2/4</td><td>0.995×</td></tr>
+<tr><td>Conversation</td><td>13</td><td>16</td>
+<td>2.96e-05</td><td>3.81e-06</td>
+<td>2/4</td><td>1.028×</td></tr>
+</tbody>
+</table>
+<p>Each ratio covers prompt processing and eight output tokens in one warmed
+trial on a shared CPU with eight threads. The model was already loaded.
+Longer prompts and repeated measurements are needed to estimate throughput.</p>
 <h2>Commit rules</h2>
 <ol>
 <li>Pair each target hidden row with the next known token. During prompt
