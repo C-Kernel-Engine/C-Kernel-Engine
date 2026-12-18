@@ -189,5 +189,36 @@
         ]
       }
     ]
-  }
+  },
+  "numerical_capabilities": [
+    {
+      "contract_id": "rmsnorm_checked_fp32_square_fp32_sum",
+      "status": "validated",
+      "phases": [
+        "prefill"
+      ],
+      "function": "rmsnorm_rows_checked_f32",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "none"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "fp32",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "serial"
+      }
+    }
+  ]
 }

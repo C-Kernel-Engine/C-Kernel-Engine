@@ -71,6 +71,31 @@ def resolve_entry_segments(entry: dict, ops: list) -> list:
     return segments
 
 
+def _verify_numerical_binding(op, kernel, phase, shared, contracts):
+    """Check saved call IR against the shared declaration and exact provider."""
+    requirement = shared.get(op.get("op")) or shared.get(kernel["op"])
+    if not requirement:
+        return
+    request = requirement["phases"].get(phase)
+    resolved = op.get("resolved_contract") or {}
+    expected = request and request["contract_id"]
+    matching = [cap for cap in kernel.get("numerical_capabilities", [])
+                if cap["contract_id"] == expected and phase in cap["phases"]
+                and cap["function"] == op["function"]]
+    if (not expected or expected not in contracts or len(matching) != 1
+            or op.get("required_contract") != request
+            or kernel["op"] != requirement["op"]
+            or kernel.get("operation_interface") != requirement["operation_interface"]
+            or resolved.get("operation_interface") != requirement["operation_interface"]
+            or resolved.get("kernel_id") != kernel["id"]
+            or resolved.get("function") != op["function"]
+            or resolved.get("phase") != phase
+            or resolved.get("semantics") != contracts[expected]
+            or any(resolved.get(key) != expected for key in
+                   ("required_contract_id", "resolved_contract_id", "contract_id"))):
+        raise CheckedCallCodegenError(f"{kernel['id']} numerical contract missing or inconsistent")
+
+
 def emit_checked_calls(call_ir: dict, root: Path, *, provider_replay: bool = False) -> str:
     """Return C for call-ready IR with explicit caller-owned entry buffers.
 
@@ -187,6 +212,10 @@ def emit_checked_calls(call_ir: dict, root: Path, *, provider_replay: bool = Fal
         ]
     declarations_seen = set()
     map_docs = []
+    # Isolated ABI replays are unit tests of a provider, without a circuit.
+    shared = {} if provider_replay else json.loads(
+        (root / "version/v8/circuits/shared/numerical_operations.json").read_text())
+    contracts = None
     for op in ops:
         if not isinstance(op, dict) or op.get("errors"):
             raise CheckedCallCodegenError("call IR has unresolved provider errors")
@@ -194,6 +223,10 @@ def emit_checked_calls(call_ir: dict, root: Path, *, provider_replay: bool = Fal
             raise CheckedCallCodegenError("bounded graph requires checked provider status")
         kernel_id = (op.get("call_abi") or {}).get("kernel_id")
         kernel = _kernel_map(root, kernel_id)
+        if op.get("op") in shared or kernel["op"] in shared:
+            if contracts is None:
+                contracts = json.loads((root / "version/v8/contracts/numerical_execution.json").read_text())["contracts"]
+            _verify_numerical_binding(op, kernel, phase, shared, contracts)
         required_mode = "backward" if phase == "backward" else "inference"
         if kernel.get("modes", {}).get(required_mode) is not True:
             raise CheckedCallCodegenError(f"{kernel_id} is not a {required_mode} provider")

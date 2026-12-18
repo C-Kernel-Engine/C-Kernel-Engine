@@ -967,6 +967,25 @@ rm /srv/cke/nightly-state/PAUSE</pre>
 </div>
 
 <div class="card card-blue">
+    <h3>Numerical contract regression</h3>
+    <p>Run <code>make test-numerical-contracts</code> for the nightly suite.
+    The focused check is <code>python -m pytest -q tests/test_v8_numerical_contract_coverage.py</code>.
+    It resolves each built-in circuit and inherited phase declaration. Compare
+    <code>python tests/test_v8_numerical_contract_coverage.py</code> with
+    <code>tests/fixtures/v8_numerical_coverage.tsv</code> before updating the inventory.
+    Review changed contract IDs, providers and validation states. Bring-up rows still need evidence.
+    Undeclared rows identify missing coverage. Neither counts as a production pass.</p>
+    <p>Add <code>--maps</code> to the inventory command to review
+    <code>tests/fixtures/v8_reduction_maps.tsv</code>. This includes unused providers
+    sharing an operation with a registered reduction. An undeclared provider needs
+    review before making a claim about its arithmetic. Operations with no registered
+    reductions anywhere are outside this comparison.</p>
+    <p>Shared checked operations in <code>circuits/shared/numerical_operations.json</code>
+    require exact selection even during bring-up. Production GraphIR also rejects a missing
+    plan for maps advertising attention reductions or a numerical reduction.
+    The checked RMSNorm tests use identical inputs for both accumulators. X-Ray compares
+    registered numerical IDs before tensor differences. Independent dense references use
+    a separate tolerance profile. Their agreement alone cannot certify reduction order.</p>
     <h3 style="margin-top: 0;">Modality gates</h3>
     <table class="table">
         <thead>

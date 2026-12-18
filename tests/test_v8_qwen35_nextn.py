@@ -248,7 +248,13 @@ def test_nextn_sections_and_bridge_reach_generated_calls(tmp_path):
     calls = json.loads((block / "call.json").read_text())["operations"]
     assert [op["section"] for op in calls] == ["header"] * 5 + ["body"] * 19 + ["footer"] * 3
     declared = sections["header"] + sections["body"]["ops"] + sections["footer"]
-    assert [op["call_abi"]["kernel_id"] for op in calls] == [op["kernel"] for op in declared]
+    for call, op in zip(calls, declared, strict=True):
+        if op["op"] == "rmsnorm_rows_checked":
+            assert "kernel" not in op
+            assert call["resolved_contract"]["contract_id"] == "rmsnorm_checked_fp32_square_fp32_sum"
+            assert call["call_abi"]["kernel_id"] == "rmsnorm_rows_checked_f32"
+        else:
+            assert call["call_abi"]["kernel_id"] == op["kernel"]
     draft = json.loads((block / "execution-bindings.json").read_text())["ports"]
     verify = json.loads((tmp_path / "verify" / "execution-bindings.json").read_text())["ports"]
     assert draft["predecessor"]["shape"] == draft["feedback"]["shape"] == [1, 32]

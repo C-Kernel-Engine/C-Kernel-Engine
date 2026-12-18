@@ -204,6 +204,8 @@ def build_circuit(tokens=TOKENS, *, runtime_tokens=False):
             'checkpoint': {'id': f'kokoro.duration.{first["id"]}',
                 'producer': first['id'], 'logical_layout': 'token_major',
                 'axis_names': ['token', 'channel']}}
+    graph['required_numerical_contracts']['feature_concat_broadcast_rows']['operation_interface'] = (
+        'tensor.concat.broadcast_feature_rows.strided.fp32.v1')
     exports = graph['semantic_checkpoints']['exports']
     for section, ops in (('header', header), ('body', body), ('footer', footer)):
         for op in ops:

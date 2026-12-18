@@ -143,7 +143,7 @@ def _check_packed(tmp_path, variant, q8, experts=False):
     t, d = (decoder(c, 12, draft=b) for b in (False, True))
     for graph, _ in (t, d):
         body = graph.circuit["block_types"]["block"]["body"]["ops"]
-        routes = [op for op in body if op["kernel"] == "routed_swiglu_experts_checked_f32"]
+        routes = [op for op in body if op.get("kernel") == "routed_swiglu_experts_checked_f32"]
         assert routes
         for op in routes:
             args = op["params"]["call_constants"]

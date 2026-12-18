@@ -456,7 +456,7 @@ def _resolve_manifest_numerical_contracts(
                 kernels,
                 operation=str(operation),
                 phase=mode,
-                mode="bringup",
+                mode=str((manifest.get("config") or {}).get("numerical_contract_mode", "bringup")),
                 source_circuit_path=source_path if source_path and source_path.is_file() else None,
             )
         except resolver.ContractError as exc:
@@ -468,11 +468,34 @@ def _resolve_manifest_numerical_contracts(
     return plans
 
 
+def _expand_numerical_operations(circuit: Dict[str, Any], config=None) -> Dict[str, Any]:
+    """Expand shared operation declarations before selection, independently of provider IDs."""
+    from template_operation_normalization_v8 import _template_item_is_active
+
+    shared = load_unique_json(V8_ROOT / "circuits/shared/numerical_operations.json")
+    required = dict(circuit.get("required_numerical_contracts") or {})
+    for block in circuit.get("block_types", {}).values():
+        for section in ("header", "body", "footer"):
+            nodes = block.get(section, [])
+            if isinstance(nodes, dict):
+                nodes = nodes.get("ops", [])
+            for node in nodes or []:
+                op = node.get("op") if isinstance(node, dict) else node
+                if isinstance(op, str) and op in shared:
+                    if isinstance(node, dict) and not _template_item_is_active(node, config):
+                        continue
+                    if op in required and required[op] != shared[op]:
+                        raise RuntimeError(f"HARD CONTRACT FAULT: conflicting shared declaration for {op}")
+                    required[op] = shared[op]
+    return {**circuit, "required_numerical_contracts": required}
+
+
 def _resolve_manifest_execution_contracts(
     manifest: Dict[str, Any],
     mode: str,
 ) -> List[Dict[str, Any]]:
     circuit = manifest.get("template") if isinstance(manifest.get("template"), dict) else {}
+    circuit = _expand_numerical_operations(circuit, manifest.get("config"))
     required = circuit.get("required_numerical_contracts")
     requirements = (circuit.get("contract") or {}).get("provider_numerical_requirements", {})
     if not isinstance(requirements, dict):

@@ -128,7 +128,7 @@ def nextn_block(text, capacity, storage="F32"):
     g.circuit["native_entry"]["params"].append({"c_type": "size_t", "name": "position"})
 
     def norm(name, source, width, key, rows=1):
-        g.op(name, "rmsnorm_rows_checked", "rmsnorm_rows_checked_f32", {"input": source}, width,
+        g.op(name, "rmsnorm_rows_checked", None, {"input": source}, width,
              dict(input_elements=rows * width, input_stride=width, gamma_elements=width,
                   output_elements=rows * width, output_stride=width, rows=rows, width=width),
              refs={"gamma": g.weight(key + ".weight", width)}, R=rows, C=width, eps=eps)

@@ -106,7 +106,7 @@ def build_block(rows, geometry, layer=1, *, q8_activations=False):
     author = Graph("nemotron_iq4_moe", rows, h, 1, i)
     author.buffers.pop("input")
     elements = rows * h
-    author.op("moe_norm", "rmsnorm_rows_checked", "rmsnorm_rows_checked_f32",
+    author.op("moe_norm", "rmsnorm_rows_checked", None,
               {"input": "external:hidden"}, h, {
                   "input_elements": elements, "input_stride": h, "gamma_elements": h,
                   "output_elements": elements, "output_stride": h, "rows": rows, "width": h,

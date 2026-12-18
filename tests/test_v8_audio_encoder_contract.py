@@ -477,6 +477,13 @@ class AudioEncoderContractTests(unittest.TestCase):
         self.assertEqual(attention_args["query"]["buffer_ref"], "q_scratch")
         self.assertEqual(attention_args["key"]["buffer_ref"], "k_scratch")
         self.assertEqual(attention_args["value"]["buffer_ref"], "v_scratch")
+        projections = {"q_proj", "k_proj", "v_proj", "out_proj", "mlp_up", "mlp_down"}
+        selected = [row for row in call_ir["operations"] if row.get("op") in projections]
+        self.assertEqual({row["op"] for row in selected}, projections)
+        for row in selected:
+            self.assertEqual(row["resolved_contract"]["resolved_contract_id"],
+                             "fp32_weight_fp32_input_llamafile_x86_native_fp32_output")
+            self.assertEqual(row["call_abi"]["kernel_id"], "gemm_nt_f32_llama_production")
         for projection in ("q_proj", "k_proj", "v_proj"):
             with self.subTest(projection_input=projection):
                 call = next(
@@ -549,7 +556,8 @@ class AudioEncoderContractTests(unittest.TestCase):
                                 )
                         inspect(nested)
 
-            inspect(circuit)
+            # Contract template_ops reference nodes. Only executable sections own inputs.
+            inspect(circuit.get("block_types", {}))
 
     def test_encoder_only_codegen_contract_is_capability_scoped_and_fail_closed(self):
         manifest = _make_audio_encoder_manifest()

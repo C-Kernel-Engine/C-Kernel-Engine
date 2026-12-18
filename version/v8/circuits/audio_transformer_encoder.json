@@ -280,6 +280,34 @@
         "axis_names": ["element"]
       }
     },
+    "audio.encoder.projections.fp32": {
+      "op": "gemm",
+      "operation_interface": "gemm.fp32_activation.fp32_weight.fp32_output.v1",
+      "template_ops": ["q_proj", "k_proj", "v_proj", "out_proj", "mlp_up", "mlp_down"],
+      "selector": {
+        "config_equals": {
+          "layer_weight_dtypes.wq": "fp32",
+          "layer_weight_dtypes.wk": "fp32",
+          "layer_weight_dtypes.wv": "fp32",
+          "layer_weight_dtypes.wo": "fp32",
+          "layer_weight_dtypes.w3": "fp32",
+          "layer_weight_dtypes.w2": "fp32"
+        }
+      },
+      "phases": {
+        "prefill": {
+          "contract_id": "fp32_weight_fp32_input_llamafile_x86_native_fp32_output",
+          "validation": "validated",
+          "evidence": "tests/test_v8_audio_encoder_contract.py and test-f32-gemm-llama-production"
+        }
+      },
+      "checkpoint": {
+        "id": "audio.encoder.layer.{layer}.query.output",
+        "producer": "q_proj",
+        "logical_layout": "token_major",
+        "axis_names": ["token", "channel"]
+      }
+    },
     "audio.encoder.attention.fp32": {
       "op": "attention",
       "template_ops": ["attn"],

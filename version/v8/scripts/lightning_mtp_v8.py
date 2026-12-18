@@ -100,7 +100,7 @@ def _build(c, rows, capacity, packed, target):
         g.op(
             name,
             "rmsnorm_f32_square_f64_sum_rows_checked",
-            "rmsnorm_f32_square_f64_sum_rows_checked",
+            None,
             {"input": source},
             h,
             {

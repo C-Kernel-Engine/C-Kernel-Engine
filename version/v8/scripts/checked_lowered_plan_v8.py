@@ -14,6 +14,8 @@ def verify_physical_calls(physical, plan, layout, providers):
                 or call["call_abi"]["kernel_id"] != provider
                 or call["function"] != providers[provider]["impl"]["function"]):
             raise ValueError(f"{label}: physical operation and lowered provider disagree")
+        if op.get("resolved_contract") != call.get("resolved_contract"):
+            raise ValueError(f"{label}: lowered numerical contract changed")
         params = providers[provider]["call_abi"]["params"]
         args = call["args"]
         if [a["name"] for a in args] != [p["name"] for p in params]:

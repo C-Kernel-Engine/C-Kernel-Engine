@@ -216,6 +216,20 @@ def _attach_semantic_checkpoints(
         )
 
 
+def _guard_unresolved_reduction(provider, contracts, shared_ops, mode):
+    """Shared operations always require a plan, even under a different circuit alias."""
+    mandatory = provider.get("op") in shared_ops
+    if mode == "production":
+        mandatory = mandatory or bool(provider.get("supported_reductions")) or any(
+            contracts[cap["contract_id"]]["reduction"]["kind"] != "none"
+            for cap in provider.get("capabilities", [])
+        )
+    if mandatory:
+        raise RuntimeError(
+            f"HARD CONTRACT FAULT: {provider['id']} requires an explicit numerical reduction plan"
+        )
+
+
 def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
                      prefer_parallel: bool = False,
                      allow_quant_fallback: bool = False) -> List[str]:
@@ -372,9 +386,10 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
     numerical_contract_by_template_op = _index_numerical_contract_plans(numerical_contract_plans)
     kernel_execution_capabilities = _load_kernel_execution_capabilities()
     interface_resolver = _load_execution_contract_resolver()
-    operation_interfaces = interface_resolver.load_kernel_capabilities()[
-        "operation_interfaces"
-    ]
+    numerical_registry = interface_resolver.load_json(interface_resolver.DEFAULT_CONTRACTS)
+    catalog = interface_resolver.load_kernel_capabilities(contracts=numerical_registry)
+    operation_interfaces = catalog["operation_interfaces"]
+    shared_ops = interface_resolver.load_json(V8_ROOT / "circuits/shared/numerical_operations.json")
     registry_by_id = {
         str(kernel.get("id")): kernel
         for kernel in registry.get("kernels", [])
@@ -2013,6 +2028,9 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
             arranged["resolved_execution"] = _graph_ir_execution_metadata(capability)
         plan = numerical_contract_by_template_op.get(str(arranged.get("op", "")))
         if plan is None:
+            provider = catalog["kernels"].get(kernel_id, registry_by_id.get(kernel_id, {}))
+            _guard_unresolved_reduction(provider, numerical_registry["contracts"], shared_ops,
+                                        config.get("numerical_contract_mode", "bringup"))
             continue
         arranged["required_contract"] = copy.deepcopy(plan["requirements"])
         arranged["resolved_contract"] = _graph_ir_contract_metadata(plan)
