@@ -2,6 +2,8 @@
 import ctypes as C
 import json
 import os
+import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -470,6 +472,73 @@ def test_bf16_logical_pair_order_with_left_padding(tmp_path):
         assert not arrays["output"].any()
 
 
+def _ordered_tree64(torch, q, k, v):
+    """Evaluate the lane order explicitly, independent of CPU matmul dispatch."""
+    def tree(values, lanes):
+        sums = torch.zeros((*values.shape[:-1], lanes), dtype=torch.float32)
+        for chunk in values.split(lanes, dim=-1):
+            sums[..., :chunk.size(-1)] += chunk
+        while sums.size(-1) > 1:
+            left, right = sums.chunk(2, dim=-1)
+            sums = left + right
+        return sums
+
+    dot = tree(q.float().unsqueeze(2) * k.float().unsqueeze(1), 64).squeeze(-1)
+    scores = (dot.bfloat16() * q.size(-1)**-0.5).float()
+    # Match the checked exp approximation's explicit FP32 rounding points.
+    def fma(a, b, c):
+        return (a.double() * torch.as_tensor(b, dtype=torch.float32).double()
+                + torch.as_tensor(c, dtype=torch.float32).double()).float()
+
+    x = scores - scores.amax(-1, keepdim=True)
+    assert x.min() >= -87  # This fixture exercises the polynomial range.
+    power = (x * 1.4426950408889634).round()
+    r = fma(power, -0.693145751953125, x)
+    r = fma(power, -1.428606765330187e-6, r)
+    p = torch.full_like(x, 0.00019852761761285365)
+    for c in (0.0013930435525253415, 0.008333360776305199, 0.041666485369205475, 0.1666666716337204, 0.5):
+        p = fma(p, r, c)
+    weights = torch.ldexp(fma(r * r, p, r) + 1, power.int())
+    prob = (weights * tree(weights, 8).reciprocal()).bfloat16().float()
+    terms = prob.unsqueeze(-1) * v.float().unsqueeze(1)
+    count = terms.size(-2)
+    body = count - count % 4
+    result = torch.zeros_like(terms[..., 0, :])
+    for j in range(body, count):
+        result += terms[..., j, :]
+    for lane in range(4):
+        partial = torch.zeros_like(result)
+        for j in range(lane, body, 4):
+            partial += terms[..., j, :]
+        result += partial
+    return result.bfloat16()
+
+
+def _packed_attention_reference(path, lengths, dim):
+    """Reproduce the tree64 contract with the AVX2 PyTorch reference backend."""
+    import torch
+
+    if sys.platform == "linux" and os.uname().machine == "x86_64" and torch.backends.cpu.get_cpu_capability() != "AVX2":
+        raise RuntimeError("tree64 oracle requires ATen AVX2 dispatch")
+    with np.load(path, allow_pickle=False) as inputs:
+        arrays = dict(inputs)
+    start = 0
+    expected = []
+    for length in lengths:
+        end = start + length
+        q, k, v = [torch.from_numpy(arrays[name][start:end].copy()).view(torch.bfloat16)
+                   .reshape(length, -1, dim).transpose(0, 1) for name in ("query", "key", "value")]
+        k, v = (x.repeat_interleave(2, dim=0) for x in (k, v))
+        context = _ordered_tree64(torch, q, k, v)
+        if torch.backends.cpu.get_cpu_capability() == "AVX2":
+            scores = (q @ k.transpose(-1, -2)) * (dim**-0.5)
+            eager = scores.float().softmax(-1).bfloat16() @ v
+            torch.testing.assert_close(context, eager, rtol=0, atol=0)
+        expected.append(context.transpose(0, 1).reshape(length, -1))
+        start = end
+    np.save(path.with_suffix(".npy"), torch.cat(expected).view(torch.uint16).numpy())
+
+
 def test_tree64_packed_decision_reads(tmp_path):
     """Compare each packed read independently, including a nonzero start and scalar tails."""
     torch = pytest.importorskip("torch")
@@ -482,19 +551,28 @@ def test_tree64_packed_decision_reads(tmp_path):
     for name in ("query", "key", "value"):
         arrays[name][:] = torch.randn(arrays[name].shape, generator=rng).bfloat16().view(torch.uint16).numpy()
     start = 0
-    expected = []
     for length in lengths:
         end = start + length
         arrays["ranges"][start:end] = (start, end, end, end)
-        q, k, v = [torch.from_numpy(arrays[name][start:end].copy()).view(torch.bfloat16)
-                   .reshape(length, -1, dim).transpose(0, 1) for name in ("query", "key", "value")]
-        k, v = (x.repeat_interleave(2, dim=0) for x in (k, v))
-        scores = (q @ k.transpose(-1, -2)) * (dim**-0.5)
-        context = scores.float().softmax(-1).bfloat16() @ v
-        expected.append(context.transpose(0, 1).reshape(length, -1))
         start = end
+    # The native host can use wider score products and softmax lanes. Select
+    # both oracle backends before torch import without changing CKE dispatch.
+    operands = tmp_path / "packed.npz"
+    np.savez(operands, **{name: arrays[name] for name in ("query", "key", "value")})
+    subprocess.run(
+        [sys.executable, "-c",
+         "import sys,json; from pathlib import Path; "
+         "from tests.test_v8_attention_ranges_checked import _packed_attention_reference; "
+         "_packed_attention_reference(Path(sys.argv[1]),json.loads(sys.argv[2]),int(sys.argv[3]))",
+         str(operands), json.dumps(lengths), str(dim)],
+        cwd=Path(__file__).resolve().parents[1],
+        env=dict(os.environ, ATEN_CPU_CAPABILITY="avx2", ONEDNN_MAX_CPU_ISA="AVX2",
+                 DNNL_MAX_CPU_ISA="AVX2", MKL_ENABLE_INSTRUCTIONS="AVX2", OMP_NUM_THREADS="2"),
+        check=True,
+    )
+    expected = np.load(operands.with_suffix(".npy"), allow_pickle=False)
     assert invoke(arena, len(arena)) == 0
-    np.testing.assert_array_equal(arrays["output"], torch.cat(expected).view(torch.uint16).numpy())
+    np.testing.assert_array_equal(arrays["output"], expected)
     first = arrays["output"][:lengths[0]].copy()
     arrays["value"][lengths[0]:] = 0
     assert invoke(arena, len(arena)) == 0

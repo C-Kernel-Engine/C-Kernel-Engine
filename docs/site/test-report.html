@@ -2909,6 +2909,9 @@ function buildFailureReport() {
   lines.push('');
   const meta = [];
   if (data.timestamp) meta.push('Report time: ' + data.timestamp);
+  const identity = data.run_identity || {};
+  if (identity.repository_commit) meta.push('Commit: ' + identity.repository_commit);
+  if (identity.github_run_id) meta.push('Run: ' + identity.github_run_id);
   const hw = data.runner_hardware;
   if (hw && hw.available) {
     const cpu = (hw.cpu && hw.cpu.model_name) || 'unknown CPU';
@@ -2927,12 +2930,15 @@ function buildFailureReport() {
   }
   failedSuites.forEach((r, i) => {
     const subs = r.sub_tests || [];
-    const badSubs = subs.filter(s => s.status !== 'pass');
+    const passed = subs.filter(s => s.status === 'pass').length;
+    const untested = subs.filter(s => ['not_tested', 'skip', 'skipped'].includes(s.status));
+    const badSubs = subs.filter(s => s.status !== 'pass' && !untested.includes(s));
     const head = '## ' + (i + 1) + '. ' + r.name + '  [' + r.status + ']' +
       '  (' + (r.category || 'general') + (r.duration_sec ? ', ' + r.duration_sec.toFixed(2) + 's' : '') + ')';
     lines.push(head);
     if (subs.length > 0) {
-      lines.push(subs.length - badSubs.length + '/' + subs.length + ' sub-tests passed.');
+      lines.push(passed + '/' + subs.length + ' sub-tests passed.' +
+        (untested.length ? ' ' + untested.length + ' not tested.' : ''));
     }
     badSubs.forEach(s => {
       let line = '- ✗ ' + s.name;
