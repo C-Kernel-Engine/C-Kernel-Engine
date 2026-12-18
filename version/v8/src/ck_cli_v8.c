@@ -1861,108 +1861,113 @@ static bool validate_runtime_descriptor(const CKModelRuntimeDescriptorV8 *descri
     return true;
 }
 
+static void close_model_library(ModelAPI *api) {
+#ifndef CK_SESSION_STATIC
+    if (api->handle) dlclose(api->handle);
+#else
+    (void)api;  /* The linked model lives for the lifetime of this executable. */
+#endif
+}
+
 static bool load_model_api(const char *lib_path, ModelAPI *api) {
     if (!lib_path || !api) return false;
     memset(api, 0, sizeof(*api));
+#ifdef CK_SESSION_STATIC
+    /* One generated translation unit is linked directly. Optional ABI
+     * exports remain NULL when absent, as for the dynamic loader. */
+#define CK_BIND_MODEL(symbol, field) do { \
+    extern __typeof__(*api->field) symbol __attribute__((weak)); \
+    api->field = symbol; \
+} while (0)
+#else
     api->handle = open_generated_library(lib_path);
     if (!api->handle) return false;
-
-    if (!resolve_symbol(api->handle, "ck_model_init", (void **)&api->init, false)) goto fail;
-    resolve_symbol(api->handle, "ck_model_init_with_manifest", (void **)&api->init_with_manifest, false);
+#define CK_BIND_MODEL(symbol, field) resolve_symbol(api->handle, #symbol, (void **)&api->field, false)
+#endif
+    CK_BIND_MODEL(ck_model_init, init);
+    CK_BIND_MODEL(ck_model_init_with_manifest, init_with_manifest);
+    CK_BIND_MODEL(ck_model_embed_tokens, embed);
+    CK_BIND_MODEL(ck_model_set_cancel_flag, set_cancel_flag);
+    CK_BIND_MODEL(ck_model_set_progress_callback, set_progress_callback);
+    CK_BIND_MODEL(ck_model_forward, forward);
+    CK_BIND_MODEL(ck_model_decode, decode);
+    CK_BIND_MODEL(ck_model_sequence_state_requirements, sequence_requirements);
+    CK_BIND_MODEL(ck_model_sequence_state_default, sequence_default);
+    CK_BIND_MODEL(ck_model_sequence_state_create, sequence_create);
+    CK_BIND_MODEL(ck_model_sequence_state_activate, sequence_activate);
+    CK_BIND_MODEL(ck_model_sequence_state_destroy, sequence_destroy);
+    CK_BIND_MODEL(ck_model_sequence_checkpoint_requirements, checkpoint_requirements);
+    CK_BIND_MODEL(ck_model_sequence_checkpoint_bind_instance, checkpoint_bind_instance);
+    CK_BIND_MODEL(ck_model_sequence_checkpoint_save, checkpoint_save);
+    CK_BIND_MODEL(ck_model_sequence_checkpoint_restore, checkpoint_restore);
+    CK_BIND_MODEL(ck_model_batch_decode_workspace, batch_workspace);
+    CK_BIND_MODEL(ck_model_decode_batch2, decode_batch2);
+    CK_BIND_MODEL(ck_model_decode_batch2_mixed_prefill, decode_batch2_mixed_prefill);
+    CK_BIND_MODEL(ck_model_decode_prefill_phase, decode_prefill_phase);
+    CK_BIND_MODEL(ck_model_prefill_append_row_group, prefill_append_row_group);
+    CK_BIND_MODEL(ck_model_prefill_append_min_prefix, prefill_append_min_prefix);
+    CK_BIND_MODEL(ck_model_prefill_append_alignment, prefill_append_alignment);
+    CK_BIND_MODEL(ck_prefill, prefill);
+    CK_BIND_MODEL(ck_model_write_embeddings, write_embeddings);
+    CK_BIND_MODEL(ck_model_embed_tokens_at, embed_tokens_at);
+    CK_BIND_MODEL(ck_model_forward_from_embeddings, forward_from_embeddings);
+    CK_BIND_MODEL(ck_model_forward_mixed, forward_mixed);
+    CK_BIND_MODEL(ck_model_forward_mixed_ex, forward_mixed_ex);
+    CK_BIND_MODEL(ck_model_forward_mixed_grid_ex, forward_mixed_grid_ex);
+    CK_BIND_MODEL(ck_model_forward_segments_grid_ex, forward_segments_grid_ex);
+    CK_BIND_MODEL(ck_model_get_visual_prefix_width, get_visual_prefix_width);
+    CK_BIND_MODEL(ck_model_get_visual_position_policy, get_visual_position_policy);
+    CK_BIND_MODEL(ck_model_get_logits, get_logits);
+    CK_BIND_MODEL(ck_model_get_logits_stride, get_logits_stride);
+    CK_BIND_MODEL(ck_model_kv_cache_enable, kv_enable);
+    CK_BIND_MODEL(ck_model_kv_cache_reset, kv_reset);
+    CK_BIND_MODEL(ck_model_get_context_window, get_context);
+    CK_BIND_MODEL(ck_model_get_vocab_size, get_vocab_size);
+    CK_BIND_MODEL(ck_model_get_vocab_strings_size, get_vocab_strings_size);
+    CK_BIND_MODEL(ck_model_get_active_tokens, get_active_tokens);
+    CK_BIND_MODEL(ck_model_get_vocab_offsets, get_vocab_offsets);
+    CK_BIND_MODEL(ck_model_get_vocab_strings, get_vocab_strings);
+    CK_BIND_MODEL(ck_model_get_base_ptr, get_base_ptr);
+    CK_BIND_MODEL(ck_model_get_named_activation_runtime_offset, get_named_activation_runtime_offset);
+    CK_BIND_MODEL(ck_model_get_named_activation_nbytes, get_named_activation_nbytes);
+    CK_BIND_MODEL(ck_model_get_named_activation_ptr, get_named_activation_ptr);
+    CK_BIND_MODEL(ck_model_free, free_fn);
+    CK_BIND_MODEL(ck_model_encode_text, encode_text);
+    CK_BIND_MODEL(ck_model_count_text_tokens, count_text_tokens);
+    CK_BIND_MODEL(ck_model_encode_prompt_ids, encode_prompt_ids);
+    CK_BIND_MODEL(ck_model_decode_tokens, decode_tokens);
+    CK_BIND_MODEL(ck_model_has_tokenizer, has_tokenizer);
+    CK_BIND_MODEL(ck_model_can_encode_text, can_encode_text);
+    CK_BIND_MODEL(ck_model_lookup_token, lookup_token);
+    CK_BIND_MODEL(ck_model_get_token_buffer, get_token_buffer);
+    CK_BIND_MODEL(ck_model_has_chat_template, has_chat_template);
+    CK_BIND_MODEL(ck_model_format_chat, format_chat);
+    CK_BIND_MODEL(ck_model_get_num_stop_tokens, get_num_stop_tokens);
+    CK_BIND_MODEL(ck_model_get_stop_tokens, get_stop_tokens);
+    CK_BIND_MODEL(ck_model_is_stop_token, is_stop_token);
+    CK_BIND_MODEL(ck_model_get_eos_token_id, get_eos_token_id);
+    CK_BIND_MODEL(ck_model_get_bos_token_id, get_bos_token_id);
+    CK_BIND_MODEL(ck_model_get_abi_version, get_abi_version);
+    CK_BIND_MODEL(ck_model_get_capabilities, get_capabilities);
+    CK_BIND_MODEL(ck_model_get_runtime_descriptor, get_runtime_descriptor);
+    CK_BIND_MODEL(ck_model_run_audio_wav, run_audio_wav);
+    CK_BIND_MODEL(ck_model_get_image_tensor_shape, get_image_tensor_shape);
+    CK_BIND_MODEL(ck_model_run_image_tensor_f32, run_image_tensor_f32);
+    CK_BIND_MODEL(ck_model_get_encoder_output, get_encoder_output);
+    CK_BIND_MODEL(ck_model_set_encoder_memory, set_encoder_memory);
+    CK_BIND_MODEL(ck_model_build_generation_prefix, build_generation_prefix);
+    CK_BIND_MODEL(ck_model_apply_generation_policy, apply_generation_policy);
+    CK_BIND_MODEL(ck_set_gemm_schedule, set_gemm_schedule);
+#undef CK_BIND_MODEL
     if (!api->init && !api->init_with_manifest) {
         fprintf(stderr, "Error: missing ck_model_init or ck_model_init_with_manifest\n");
         goto fail;
     }
-    resolve_symbol(api->handle, "ck_model_embed_tokens", (void **)&api->embed, false);
-    resolve_symbol(api->handle, "ck_model_set_cancel_flag", (void **)&api->set_cancel_flag, false);
-    resolve_symbol(api->handle, "ck_model_set_progress_callback",
-                   (void **)&api->set_progress_callback, false);
-    resolve_symbol(api->handle, "ck_model_forward", (void **)&api->forward, false);
-    resolve_symbol(api->handle, "ck_model_decode", (void **)&api->decode, false);
-    resolve_symbol(api->handle, "ck_model_sequence_state_requirements", (void **)&api->sequence_requirements, false);
-    resolve_symbol(api->handle, "ck_model_sequence_state_default", (void **)&api->sequence_default, false);
-    resolve_symbol(api->handle, "ck_model_sequence_state_create", (void **)&api->sequence_create, false);
-    resolve_symbol(api->handle, "ck_model_sequence_state_activate", (void **)&api->sequence_activate, false);
-    resolve_symbol(api->handle, "ck_model_sequence_state_destroy", (void **)&api->sequence_destroy, false);
-    resolve_symbol(api->handle, "ck_model_sequence_checkpoint_requirements",
-                   (void **)&api->checkpoint_requirements, false);
-    resolve_symbol(api->handle, "ck_model_sequence_checkpoint_bind_instance",
-                   (void **)&api->checkpoint_bind_instance, false);
-    resolve_symbol(api->handle, "ck_model_sequence_checkpoint_save",
-                   (void **)&api->checkpoint_save, false);
-    resolve_symbol(api->handle, "ck_model_sequence_checkpoint_restore",
-                   (void **)&api->checkpoint_restore, false);
-    resolve_symbol(api->handle, "ck_model_batch_decode_workspace", (void **)&api->batch_workspace, false);
-    resolve_symbol(api->handle, "ck_model_decode_batch2", (void **)&api->decode_batch2, false);
-    resolve_symbol(api->handle, "ck_model_decode_batch2_mixed_prefill",
-                   (void **)&api->decode_batch2_mixed_prefill, false);
-    resolve_symbol(api->handle, "ck_model_decode_prefill_phase",
-                   (void **)&api->decode_prefill_phase, false);
-    resolve_symbol(api->handle, "ck_model_prefill_append_row_group",
-                   (void **)&api->prefill_append_row_group, false);
-    resolve_symbol(api->handle, "ck_model_prefill_append_min_prefix",
-                   (void **)&api->prefill_append_min_prefix, false);
-    resolve_symbol(api->handle, "ck_model_prefill_append_alignment",
-                   (void **)&api->prefill_append_alignment, false);
-    /* ck_prefill - optional, only present when prefill IR was generated */
-    resolve_symbol(api->handle, "ck_prefill", (void **)&api->prefill, false);
-    resolve_symbol(api->handle, "ck_model_write_embeddings", (void **)&api->write_embeddings, false);
-    resolve_symbol(api->handle, "ck_model_embed_tokens_at", (void **)&api->embed_tokens_at, false);
-    resolve_symbol(api->handle, "ck_model_forward_from_embeddings", (void **)&api->forward_from_embeddings, false);
-    resolve_symbol(api->handle, "ck_model_forward_mixed", (void **)&api->forward_mixed, false);
-    resolve_symbol(api->handle, "ck_model_forward_mixed_ex", (void **)&api->forward_mixed_ex, false);
-    resolve_symbol(api->handle, "ck_model_forward_mixed_grid_ex", (void **)&api->forward_mixed_grid_ex, false);
-    resolve_symbol(api->handle, "ck_model_forward_segments_grid_ex", (void **)&api->forward_segments_grid_ex, false);
-    resolve_symbol(api->handle, "ck_model_get_visual_prefix_width", (void **)&api->get_visual_prefix_width, false);
-    resolve_symbol(api->handle, "ck_model_get_visual_position_policy", (void **)&api->get_visual_position_policy, false);
-    resolve_symbol(api->handle, "ck_model_get_logits", (void **)&api->get_logits, false);
-    resolve_symbol(api->handle, "ck_model_get_logits_stride", (void **)&api->get_logits_stride, false);
-    resolve_symbol(api->handle, "ck_model_kv_cache_enable", (void **)&api->kv_enable, false);
-    resolve_symbol(api->handle, "ck_model_kv_cache_reset", (void **)&api->kv_reset, false);
-    resolve_symbol(api->handle, "ck_model_get_context_window", (void **)&api->get_context, false);
-    resolve_symbol(api->handle, "ck_model_get_vocab_size", (void **)&api->get_vocab_size, false);
-    resolve_symbol(api->handle, "ck_model_get_vocab_strings_size", (void **)&api->get_vocab_strings_size, false);
-    resolve_symbol(api->handle, "ck_model_get_active_tokens", (void **)&api->get_active_tokens, false);
-    resolve_symbol(api->handle, "ck_model_get_vocab_offsets", (void **)&api->get_vocab_offsets, false);
-    resolve_symbol(api->handle, "ck_model_get_vocab_strings", (void **)&api->get_vocab_strings, false);
-    resolve_symbol(api->handle, "ck_model_get_base_ptr", (void **)&api->get_base_ptr, false);
-    resolve_symbol(api->handle, "ck_model_get_named_activation_runtime_offset", (void **)&api->get_named_activation_runtime_offset, false);
-    resolve_symbol(api->handle, "ck_model_get_named_activation_nbytes", (void **)&api->get_named_activation_nbytes, false);
-    resolve_symbol(api->handle, "ck_model_get_named_activation_ptr", (void **)&api->get_named_activation_ptr, false);
-    resolve_symbol(api->handle, "ck_model_free", (void **)&api->free_fn, false);
-
-    /* Built-in tokenizer API (v7 models have tokenizer in generated code) */
-    resolve_symbol(api->handle, "ck_model_encode_text", (void **)&api->encode_text, false);
-    resolve_symbol(api->handle, "ck_model_count_text_tokens", (void **)&api->count_text_tokens, false);
-    resolve_symbol(api->handle, "ck_model_encode_prompt_ids", (void **)&api->encode_prompt_ids, false);
-    resolve_symbol(api->handle, "ck_model_decode_tokens", (void **)&api->decode_tokens, false);
-    resolve_symbol(api->handle, "ck_model_has_tokenizer", (void **)&api->has_tokenizer, false);
-    resolve_symbol(api->handle, "ck_model_can_encode_text", (void **)&api->can_encode_text, false);
-    resolve_symbol(api->handle, "ck_model_lookup_token", (void **)&api->lookup_token, false);
-    resolve_symbol(api->handle, "ck_model_get_token_buffer", (void **)&api->get_token_buffer, false);
-    resolve_symbol(api->handle, "ck_model_has_chat_template", (void **)&api->has_chat_template, false);
-    resolve_symbol(api->handle, "ck_model_format_chat", (void **)&api->format_chat, false);
-    resolve_symbol(api->handle, "ck_model_get_num_stop_tokens", (void **)&api->get_num_stop_tokens, false);
-    resolve_symbol(api->handle, "ck_model_get_stop_tokens", (void **)&api->get_stop_tokens, false);
-    resolve_symbol(api->handle, "ck_model_is_stop_token", (void **)&api->is_stop_token, false);
-    resolve_symbol(api->handle, "ck_model_get_eos_token_id", (void **)&api->get_eos_token_id, false);
-    resolve_symbol(api->handle, "ck_model_get_bos_token_id", (void **)&api->get_bos_token_id, false);
-    resolve_symbol(api->handle, "ck_model_get_abi_version", (void **)&api->get_abi_version, false);
-    resolve_symbol(api->handle, "ck_model_get_capabilities", (void **)&api->get_capabilities, false);
-    resolve_symbol(api->handle, "ck_model_get_runtime_descriptor", (void **)&api->get_runtime_descriptor, false);
-    resolve_symbol(api->handle, "ck_model_run_audio_wav", (void **)&api->run_audio_wav, false);
-    resolve_symbol(api->handle, "ck_model_get_image_tensor_shape", (void **)&api->get_image_tensor_shape, false);
-    resolve_symbol(api->handle, "ck_model_run_image_tensor_f32", (void **)&api->run_image_tensor_f32, false);
-    resolve_symbol(api->handle, "ck_model_get_encoder_output", (void **)&api->get_encoder_output, false);
-    resolve_symbol(api->handle, "ck_model_set_encoder_memory", (void **)&api->set_encoder_memory, false);
-    resolve_symbol(api->handle, "ck_model_build_generation_prefix", (void **)&api->build_generation_prefix, false);
-    resolve_symbol(api->handle, "ck_model_apply_generation_policy", (void **)&api->apply_generation_policy, false);
-    resolve_symbol(api->handle, "ck_set_gemm_schedule", (void **)&api->set_gemm_schedule, false);
 
     if (api->get_abi_version || api->get_capabilities || api->get_runtime_descriptor) {
         if (!api->get_abi_version || !api->get_capabilities || !api->get_runtime_descriptor) {
             fprintf(stderr, "Error: generated runtime exposes an incomplete v8 capability ABI\n");
-            dlclose(api->handle);
+            close_model_library(api);
             memset(api, 0, sizeof(*api));
             return false;
         }
@@ -1971,7 +1976,7 @@ static bool load_model_api(const char *lib_path, ModelAPI *api) {
             fprintf(stderr,
                     "Error: unsupported generated runtime ABI version %u (host supports %u)\n",
                     version, CK_MODEL_ABI_V8_VERSION);
-            dlclose(api->handle);
+            close_model_library(api);
             memset(api, 0, sizeof(*api));
             return false;
         }
@@ -1982,7 +1987,7 @@ static bool load_model_api(const char *lib_path, ModelAPI *api) {
             api->descriptor.capabilities != api->get_capabilities() ||
             !validate_runtime_descriptor(&api->descriptor)) {
             fprintf(stderr, "Error: generated runtime capability descriptor is inconsistent\n");
-            dlclose(api->handle);
+            close_model_library(api);
             memset(api, 0, sizeof(*api));
             return false;
         }
@@ -1995,7 +2000,7 @@ static bool load_model_api(const char *lib_path, ModelAPI *api) {
         do { \
             if ((caps & (capability)) && !(symbol)) { \
                 fprintf(stderr, "Error: runtime declares %s but does not export its function\n", label); \
-                dlclose(api->handle); \
+                close_model_library(api); \
                 memset(api, 0, sizeof(*api)); \
                 return false; \
             } \
@@ -2038,7 +2043,7 @@ static bool load_model_api(const char *lib_path, ModelAPI *api) {
     return true;
 
 fail:
-    if (api->handle) dlclose(api->handle);
+    close_model_library(api);
     memset(api, 0, sizeof(*api));
     return false;
 }
@@ -2819,9 +2824,15 @@ static int run_token_ids(ModelAPI *api, CLIOptions *opt, int32_t *ids, int n, in
     void (*profile_reset_fn)(ck_threadpool_t *) = NULL;
     void (*profile_snapshot_fn)(const ck_threadpool_t *, ck_threadpool_profile_t *) = NULL;
     if (threadpool_profile_requested()) {
+#ifdef CK_SESSION_STATIC
+        profile_global_fn = ck_threadpool_global;
+        profile_reset_fn = ck_threadpool_profile_reset;
+        profile_snapshot_fn = ck_threadpool_profile_snapshot;
+#else
         *(void **)(&profile_global_fn) = dlsym(api->handle, "ck_threadpool_global");
         *(void **)(&profile_reset_fn) = dlsym(api->handle, "ck_threadpool_profile_reset");
         *(void **)(&profile_snapshot_fn) = dlsym(api->handle, "ck_threadpool_profile_snapshot");
+#endif
         if (profile_global_fn && profile_reset_fn && profile_snapshot_fn) {
             profile_pool = profile_global_fn();
             profile_reset_fn(profile_pool);
@@ -6059,7 +6070,7 @@ int ck_session_v8_open(
 fail_initialized:
     if (session->api.free_fn) session->api.free_fn();
 fail:
-    if (session->api.handle) dlclose(session->api.handle);
+    close_model_library(&session->api);
     pthread_mutex_destroy(&session->progress_lock);
     pthread_mutex_destroy(&session->generation_lock);
     free(session);
@@ -6079,7 +6090,7 @@ void ck_session_v8_close(CKSessionV8 *session) {
         free(session->batch_workspace);
     }
     if (session->api.free_fn) session->api.free_fn();
-    if (session->api.handle) dlclose(session->api.handle);
+    close_model_library(&session->api);
     pthread_mutex_unlock(&session->generation_lock);
     pthread_mutex_destroy(&session->generation_lock);
     pthread_mutex_destroy(&session->progress_lock);

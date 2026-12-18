@@ -5818,6 +5818,31 @@ $(BUILD_DIR)/libck_session_v8.so: $(CK_CLI_V8) $(CK_SAMPLER_V8) include/ck_model
 		-Wl,--no-as-needed -lckernel_tokenizer -Wl,--as-needed \
 		-ldl -lpthread -lm -Wl,-rpath,'$$ORIGIN'
 
+# Build one self-contained Linux text session from a trusted generated bundle.
+# Only the two data files travel with the executable. Deliberately leave
+# dynamic-loader wrappers undefined so any live lookup fails at link time.
+V8_STATIC_DIR := $(BUILD_DIR)/static-session
+# Select v8's loader and the same C tokenizer as the shared-library session.
+V8_STATIC_SRCS := $(filter-out src/ckernel_model_load.c src/ck_tokenizer.c,$(SRCS)) \
+	$(SRCS_TOKENIZER) version/v8/src/ckernel_model_load_v8.c \
+	$(CK_SAMPLER_V8) $(CK_CLI_V8) version/v8/src/ck_static_chat_v8.c
+V8_STATIC_OBJS := $(V8_STATIC_SRCS:%.c=$(V8_STATIC_DIR)/%.o)
+V8_STATIC_FLAGS := -ffunction-sections -fdata-sections -Iversion/v8/src \
+	-DCK_SESSION_STATIC -DCK_CLI_V8_NO_MAIN=1
+
+$(V8_STATIC_DIR)/%.o: %.c $(BUILD_STAMP) Makefile
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(V8_STATIC_FLAGS) -MMD -MP -c $< -o $@
+
+-include $(V8_STATIC_OBJS:.o=.d)
+
+.PHONY: v8-static-chat
+v8-static-chat: $(V8_STATIC_OBJS)
+	@test -n "$(BUNDLE)" && test -f "$(BUNDLE)/model_v8.c" || { echo 'Set BUNDLE to a generated v8 text bundle'; exit 1; }
+	$(CC) $(CFLAGS) $(V8_STATIC_FLAGS) -static -Wl,--gc-sections \
+		-Wl,--wrap=dlopen,--wrap=dlsym,--wrap=dlclose,--wrap=dlmopen \
+		-o "$(BUNDLE)/ck-chat-static" "$(BUNDLE)/model_v8.c" $(V8_STATIC_OBJS) -lm -lpthread
+
 ck-cli-v8: $(BUILD_DIR)/ck-cli-v8
 	@echo ""
 	@echo "  $(C_CYAN)C-Kernel-Engine v8 CLI$(C_RESET)"
