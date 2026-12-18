@@ -470,23 +470,16 @@ def _resolve_manifest_numerical_contracts(
 
 def _expand_numerical_operations(circuit: Dict[str, Any], config=None) -> Dict[str, Any]:
     """Expand shared operation declarations before selection, independently of provider IDs."""
-    from template_operation_normalization_v8 import _template_item_is_active
+    from .reduction_preflight import operation_sites
 
     shared = load_unique_json(V8_ROOT / "circuits/shared/numerical_operations.json")
     required = dict(circuit.get("required_numerical_contracts") or {})
-    for block in circuit.get("block_types", {}).values():
-        for section in ("header", "body", "footer"):
-            nodes = block.get(section, [])
-            if isinstance(nodes, dict):
-                nodes = nodes.get("ops", [])
-            for node in nodes or []:
-                op = node.get("op") if isinstance(node, dict) else node
-                if isinstance(op, str) and op in shared:
-                    if isinstance(node, dict) and not _template_item_is_active(node, config):
-                        continue
-                    if op in required and required[op] != shared[op]:
-                        raise RuntimeError(f"HARD CONTRACT FAULT: conflicting shared declaration for {op}")
-                    required[op] = shared[op]
+    for _, _, node in operation_sites(circuit, config):
+        op = node["op"]
+        if op in shared:
+            if op in required and required[op] != shared[op]:
+                raise RuntimeError(f"HARD CONTRACT FAULT: conflicting shared declaration for {op}")
+            required[op] = shared[op]
     return {**circuit, "required_numerical_contracts": required}
 
 

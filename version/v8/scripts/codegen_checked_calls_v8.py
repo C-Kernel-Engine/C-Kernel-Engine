@@ -215,6 +215,7 @@ def emit_checked_calls(call_ir: dict, root: Path, *, provider_replay: bool = Fal
     # Isolated ABI replays are unit tests of a provider, without a circuit.
     shared = {} if provider_replay else json.loads(
         (root / "version/v8/circuits/shared/numerical_operations.json").read_text())
+    shared_ids = {req["contract_id"] for rule in shared.values() for req in rule["phases"].values()}
     contracts = None
     for op in ops:
         if not isinstance(op, dict) or op.get("errors"):
@@ -227,6 +228,9 @@ def emit_checked_calls(call_ir: dict, root: Path, *, provider_replay: bool = Fal
             if contracts is None:
                 contracts = json.loads((root / "version/v8/contracts/numerical_execution.json").read_text())["contracts"]
             _verify_numerical_binding(op, kernel, phase, shared, contracts)
+        elif shared_ids and any(cap["contract_id"] in shared_ids
+                                for cap in kernel.get("numerical_capabilities", [])):
+            raise CheckedCallCodegenError(f"{kernel_id} numerical contract operation missing")
         required_mode = "backward" if phase == "backward" else "inference"
         if kernel.get("modes", {}).get(required_mode) is not True:
             raise CheckedCallCodegenError(f"{kernel_id} is not a {required_mode} provider")

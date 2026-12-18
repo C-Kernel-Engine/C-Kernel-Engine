@@ -1,34 +1,152 @@
 {
   "id": "position_embeddings_add_gemma4v_xy",
   "op": "position_embeddings",
-  "family": "vision",
-  "description": "Add Gemma4V learned 2D x/y positional embeddings to patch embeddings.",
+  "variant": "absolute_learned_inplace_xy_fp32",
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
   "inputs": [
     {
       "name": "x",
-      "type": "float*",
-      "shape": "[grid_h*grid_w, embed_dim]"
-    },
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "E"
+      ],
+      "desc": "Row-major patch sequence",
+      "consumption": "required",
+      "access": "read",
+      "storage_class": "activation",
+      "layout": "token_major_contiguous"
+    }
+  ],
+  "weights": [
     {
-      "name": "position_embd",
-      "type": "const float*",
-      "shape": "[2, source_grid_size, embed_dim]"
+      "name": "pos_emb",
+      "dtype": "fp32",
+      "shape": [
+        "2",
+        "P",
+        "E"
+      ],
+      "desc": "Independent X and Y tables with P entries per axis",
+      "consumption": "required",
+      "access": "read",
+      "storage_class": "weight",
+      "layout": "axis_position_feature_contiguous"
     }
   ],
   "outputs": [
     {
       "name": "x",
-      "type": "float*",
-      "shape": "[grid_h*grid_w, embed_dim]"
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "E"
+      ],
+      "desc": "In-place updated activation stream",
+      "consumption": "required",
+      "access": "write",
+      "storage_class": "activation",
+      "layout": "token_major_contiguous",
+      "alias_of": "input:x"
     }
   ],
-  "c_function": {
-    "name": "position_embeddings_add_gemma4v_xy",
-    "header": "include/ckernel_engine.h",
-    "source": "src/kernels/vision_kernels.c"
+  "dims": [
+    "grid_h",
+    "grid_w",
+    "embed_dim",
+    "source_grid_size"
+  ],
+  "impl": {
+    "function": "position_embeddings_add_gemma4v_xy",
+    "c_declaration": "void position_embeddings_add_gemma4v_xy(float *x, const float *position_embd, int grid_h, int grid_w, int embed_dim, int source_grid_size);",
+    "sources": [
+      "src/kernels/vision_kernels.c"
+    ]
   },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "numerical_capabilities": [
+    {
+      "contract_id": "position_embeddings_xy_fp32_patch_then_x_then_y",
+      "status": "validated",
+      "phases": [
+        "prefill"
+      ],
+      "function": "position_embeddings_add_gemma4v_xy",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "contract_defined"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "fp32",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "serial"
+      }
+    }
+  ],
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "x",
+        "source": "output:x",
+        "cast": "float*",
+        "ports": [
+          "input:x",
+          "output:x"
+        ]
+      },
+      {
+        "name": "position_embd",
+        "source": "weight:pos_emb",
+        "cast": "const float*",
+        "ports": [
+          "weight:pos_emb"
+        ]
+      },
+      {
+        "name": "grid_h",
+        "source": "dim:vision_grid_h"
+      },
+      {
+        "name": "grid_w",
+        "source": "dim:vision_grid_w"
+      },
+      {
+        "name": "embed_dim",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "source_grid_size",
+        "source": "dim:source_grid_size"
+      }
+    ]
+  },
+  "notes": "Add Gemma4V learned 2D x/y positional embeddings to patch embeddings.",
   "tests": {
-    "unit": ["tests/test_v8_gemma4v_position_add_order.py"],
+    "unit": [
+      "tests/test_v8_gemma4v_position_add_order.py"
+    ],
     "oracle": "Pinned llama.cpp Gemma4V graph: FP32 (patch + X) + Y as two separately rounded additions"
-  }
+  },
+  "operation_interface": "position_embeddings.xy.inplace.fp32.v1"
 }

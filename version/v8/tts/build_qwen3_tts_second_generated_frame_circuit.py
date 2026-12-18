@@ -26,7 +26,7 @@ else:
         build_circuit as predictor_frame,
     )
 
-SNAPSHOT_SHA256 = "3673893bc9c850b80559c9bfca62f9d34c00cc6d489f96c5765acdbabbebf131"
+SNAPSHOT_SHA256 = "8c9abc738c3048530ab132e6efab44f53b196fbc558a7cbcd81228b8d720a0bc"
 OUTPUT = ROOT / "version/v8/circuits/generated/qwen3_tts_second_generated_frame_bounded_generated.json"
 TALKER_VOCAB = 3072
 TALKER_EOS_ID = 2150

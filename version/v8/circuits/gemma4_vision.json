@@ -1,4 +1,29 @@
 {
+  "required_numerical_contracts": {
+    "vision.frontend.position": {
+      "operation_interface": "position_embeddings.xy.inplace.fp32.v1",
+      "op": "position_embeddings",
+      "template_ops": [
+        "position_embeddings"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "position_embeddings_xy_fp32_patch_then_x_then_y",
+          "validation": "validated",
+          "evidence": "tests/test_v8_gemma4v_position_add_order.py"
+        }
+      },
+      "checkpoint": {
+        "id": "vision.frontend.position.output",
+        "producer": "position_embeddings",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      }
+    }
+  },
   "version": 3,
   "name": "gemma4_vision",
   "family": "vision_transformer",

@@ -1,4 +1,62 @@
 {
+  "required_numerical_contracts": {
+    "block_rmsnorm": {
+      "op": "rmsnorm",
+      "template_ops": [
+        "block_rmsnorm"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "rmsnorm_pytorch_avx2_cascade_bf16_storage",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/rmsnorm_forward_pytorch_bf16_storage.json"
+        },
+        "decode": {
+          "contract_id": "rmsnorm_pytorch_avx2_cascade_bf16_storage",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/rmsnorm_forward_pytorch_bf16_storage.json"
+        }
+      },
+      "checkpoint": {
+        "id": "kimi_vl.block_rmsnorm.output",
+        "producer": "block_rmsnorm",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "operation_interface": "rmsnorm.fp32_bf16_values.v1"
+    },
+    "kv_lora_decompress": {
+      "op": "kv_lora_decompress",
+      "template_ops": [
+        "kv_lora_decompress"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "mla_kv_decompress_bf16_weight_bf16_input_bf16_output",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/deepseek_mla_kv_decompress_bf16.json"
+        },
+        "decode": {
+          "contract_id": "mla_kv_decompress_bf16_weight_bf16_input_bf16_output",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/deepseek_mla_kv_decompress_bf16.json"
+        }
+      },
+      "checkpoint": {
+        "id": "kimi_vl.kv_lora_decompress.output",
+        "producer": "kv_lora_decompress",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "operation_interface": "mla.kv_lora_decompress.bf16_weight.bf16_storage.v1"
+    }
+  },
   "version": 2,
   "name": "kimi_vl",
   "family": "kimi",

@@ -23,7 +23,7 @@ else:
     )
 
 
-SNAPSHOT_SHA256 = "2ce70fa39836323c135479bc1ceba42a7ba1767d781051497ccb5ba3e50be251"
+SNAPSHOT_SHA256 = "b61b023acd0162aceb878108cf9390faa45292d5181cf093777e94ffa256c1db"
 OUTPUT = ROOT / "build/qwen3-tts-diagnostics/qwen3_tts_runtime_loop_codec_bounded.json"
 
 

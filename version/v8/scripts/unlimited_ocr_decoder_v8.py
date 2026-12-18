@@ -173,6 +173,8 @@ def unlimited_ocr_cached_logits_circuit(past_rows, width=1280, heads=10, dense_i
         }
         for op in graph["block_types"]["block"]["body"]["ops"]:
             if op["kernel"] in providers:
+                if op["kernel"] == "attention_ranges_checked_bf16":
+                    op["op"] = "attention_packed_tree64"
                 op["kernel"] = providers[op["kernel"]]
     return graph
 

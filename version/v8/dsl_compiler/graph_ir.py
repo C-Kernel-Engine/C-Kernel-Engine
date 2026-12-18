@@ -218,7 +218,12 @@ def _attach_semantic_checkpoints(
 
 def _guard_unresolved_reduction(provider, contracts, shared_ops, mode):
     """Shared operations always require a plan, even under a different circuit alias."""
-    mandatory = provider.get("op") in shared_ops
+    mandatory = provider.get("op") in shared_ops or any(
+        cap["contract_id"] == request["contract_id"]
+        for cap in provider.get("capabilities", [])
+        for rule in shared_ops.values()
+        for request in rule.get("phases", {}).values()
+    )
     if mode == "production":
         mandatory = mandatory or bool(provider.get("supported_reductions")) or any(
             contracts[cap["contract_id"]]["reduction"]["kind"] != "none"
@@ -379,6 +384,19 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
             "Fix conversion or _hydrate_manifest_template; do not add model-specific recovery to the DSL."
         )
 
+    from .configuration import _expand_numerical_operations
+    from .reduction_preflight import check_circuit_reductions
+
+    builtin = template.get("name") in {p.stem for p in (V8_ROOT / "circuits").glob("*.json")}
+    check_circuit_reductions(
+        _expand_numerical_operations(template, config),
+        registry["kernels"],
+        phase=None if builtin else mode,
+        config=config,
+        embedded=(template.get("checked_native_entry") is True
+                  and config.get("numerical_contract_mode") != "production"
+                  and not builtin),
+    )
     numerical_contract_plans = (
         _resolve_manifest_numerical_contracts(manifest, mode)
         + _resolve_manifest_execution_contracts(manifest, mode)

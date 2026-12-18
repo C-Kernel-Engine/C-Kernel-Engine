@@ -207,6 +207,7 @@ class RuntimeExtentLoweringTest(unittest.TestCase):
         graph["activation_buffers"]["transposed"] = {"shape": [6, 2]}
         graph["activation_bindings"]["transposed"] = "transposed"
         graph["block_types"]["bounded_graph"]["footer"] = []
+        del graph["required_numerical_contracts"]["audio_istft_mag_phase"]
         graph["block_types"]["bounded_graph"]["body"]["ops"].append({
             "id": "transpose_valid", "op": "transpose_strided_checked",
             "kernel": "transpose_strided_f32_checked", "returns_status": True,

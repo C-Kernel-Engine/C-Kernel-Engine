@@ -27,7 +27,7 @@ else:
     )
 
 
-SNAPSHOT_SHA256 = "be561139e83a63521ab92df0480105a2bc867c2cb99236ca62012c4979730437"
+SNAPSHOT_SHA256 = "978b51129624a7ff7a0c539ceac3ef57d59ef6b1c80dce0322959105c14a92c7"
 OUTPUT = ROOT / "version/v8/circuits/generated/qwen3_tts_runtime_second_frame_bounded_generated.json"
 
 
