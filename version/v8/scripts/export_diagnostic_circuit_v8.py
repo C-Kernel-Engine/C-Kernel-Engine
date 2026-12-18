@@ -71,6 +71,7 @@ def main():
             print(f"{module}:build_circuit")
         return
     sources = {path.stem: path for path in CIRCUITS.glob("*.json")}
+    sources.update({f"vision/{path.stem}": path for path in (CIRCUITS / "vision").glob("*.json")})
     recipes = catalog()
     overlap = sorted(sources.keys() & recipes.keys())
     if overlap:
@@ -108,6 +109,9 @@ def main():
         sys.path[:0] = [str(V8.parents[1]), str(V8 / area)]
         result = getattr(importlib.import_module(f"version.v8.{area}.{module}"), function)(**kwargs)
         graph = result[0] if isinstance(result, tuple) else result
+        from version.v8.scripts.checked_circuit_authoring_v8 import Graph
+        if isinstance(graph, Graph):
+            graph = graph.circuit
         if not isinstance(graph, dict) or "block_types" not in graph or "sequence" not in graph:
             parser.error("builder did not return a circuit or a tuple starting with a circuit")
         name = graph.get("name")

@@ -1896,6 +1896,7 @@ test-v8-qwen38-dense-contracts:
 .PHONY: test-v8-dense-vision-contracts
 test-v8-dense-vision-contracts:
 	@$(PYTHON) -m pytest -q \
+		tests/test_v8_vision_declarations.py \
 		tests/test_v8_dense_contracts.py \
 		tests/test_v8_grid_encoder.py \
 		tests/test_v8_clip_grid.py \

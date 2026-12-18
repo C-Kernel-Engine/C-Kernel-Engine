@@ -1,0 +1,7 @@
+{
+  "model": "Pixtral and Phi-3.5 Vision",
+  "capability": "Bind declared FP32 image encoder graphs to checked providers and generate native image features",
+  "stages": ["rgb-normalization", "patch-embedding", "position", "encoder", "projector", "visual-prefix"],
+  "status": "partial",
+  "remaining": "Graph and C identity and small numerical comparisons cover the migration. Capture independent per-stage provider counts and failure recovery for the declared builds before full execution certification."
+}

@@ -33,6 +33,7 @@ less "$(circuit --name qwen3_tts_codec_waveform_bounded)"
 | GLM, Kimi-VL, Muse, Llama, Instella, Laguna, RWKV, Nemotron-H | Stored declarations. Kimi-VL's file here describes the decoder. | `--name glm4`, `--name kimi_vl`, `--name muse_glimmer_text`, `--name llama`, `--name instella_moe`, `--name laguna`, `--name rwkv7`, `--name nemotron_h` |
 | Qwen and Gemma | Text, vision and composite entries have separate names in the listing. | `--name qwen35`, `--name qwen3_vl_vision`, `--name gemma4_vision`, `--name gemma4_speculative_pair` |
 | Cohere | Compass composes text and vision; Transcribe has its own declaration. | `--name cohere_compass`, `--name cohere_transcribe` |
+| Checked Pixtral and Phi-3.5 Vision encoders | Parameterized header, repeated block, output projection and separator wiring | `--name vision/pixtral`, `--name vision/clip_hd` |
 | Audio and vision frontends | Shared audio transformer, Parakeet, Whisper and SigLIP declarations | `--name audio_transformer_encoder`, `--name parakeet_tdt`, `--name whisper_audio_frontend`, `--name siglip_vit` |
 | Kokoro | Published phoneme encoder, fixed waveform and runtime-length waveform references | `--name kokoro_phoneme_encoder_bounded`, `--name kokoro_waveform_bounded`, `--name kokoro_runtime_waveform_bounded` |
 | Qwen3-TTS | Stored text projection example; generated talker, predictor and codec stages | `--name qwen3_tts_text_projection_bounded`, `--name qwen3_tts_codec_waveform_bounded` |
