@@ -72,7 +72,7 @@ struct attention_rows {
     int status[ATTENTION_MAX_JOBS];
 };
 
-/* Explicit FP32 tree contract for one BF16 query. Both spans form a
+/* Explicit FP32 tree contract for each BF16 query. Both spans form a
  * single logical sequence even when a reserved cache gap separates them. */
 static float dot_tree64(const uint16_t *q, const uint16_t *k, size_t width)
 {
@@ -381,7 +381,7 @@ int ck_attention_ranges_checked_bf16_tree64(
     uint16_t *output, size_t output_elements, float *scratch, size_t scratch_elements,
     size_t query_tokens, size_t memory_tokens, size_t heads, size_t kv_heads, size_t head_dim, float scale)
 {
-    if (query_tokens != 1 || head_dim % 64) return -2;
+    if (head_dim % 64) return -2;
     return attention_ranges_checked(query, query_elements, key, key_elements, value, value_elements,
         ranges, range_elements, output, output_elements, scratch, scratch_elements,
         query_tokens, memory_tokens, heads, kv_heads, head_dim, scale, 1, ATTENTION_BF16_TREE64, NULL);

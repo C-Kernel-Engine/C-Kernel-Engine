@@ -1,5 +1,6 @@
 /* Trusted, local generated decision packages. One private arena per process. */
 #include "ck_http_v8.h"
+#include "ck_text_input_v8.h"
 #include <dlfcn.h>
 #include <fcntl.h>
 #include <json-c/json.h>
@@ -19,6 +20,7 @@ typedef struct {
     int32_t *tokens, *positions, *ranges, *answers;
     uint16_t *scores;
     ck_decision_entry_v8 run;
+    CKTextPlan text;
 } Decision;
 
 static int integer(json_object *obj, const char *key) {
@@ -74,9 +76,14 @@ static int bind_plan(Decision *d, json_object *m) {
     return d->tokens && d->positions && d->ranges && d->answers && d->scores;
 }
 
-static int score(void *opaque, json_object *obj, json_object **response) {
-    Decision *d = opaque;
+static int prepare_input(Decision *d, json_object *obj) {
     if (!json_object_is_type(obj,json_type_object) || json_object_object_length(obj)!=1) return 400;
+    json_object *state = json_object_object_get(obj,"state");
+    if (state && d->text.bpe && json_object_is_type(state,json_type_string)) {
+        int n = ck_text_prepare(&d->text,json_object_get_string(state),json_object_get_string_len(state),
+                           d->tokens,d->positions,d->ranges,d->answers);
+        return n > 0 ? 0 : 400;
+    }
     json_object *reads = json_object_object_get(obj,"reads");
     if (!json_object_is_type(reads,json_type_array) || json_object_array_length(reads)!=(size_t)d->questions) return 400;
     int end = 0;
@@ -99,7 +106,12 @@ static int score(void *opaque, json_object *obj, json_object **response) {
         }
         d->answers[q] = end-1;
     }
-    if (end != d->rows) return 400;
+    return end == d->rows ? 0 : 400;
+}
+
+static int score(void *opaque, json_object *obj, json_object **response) {
+    Decision *d = opaque;
+    if (prepare_input(d,obj)) return 400;
     if (d->run(d->arena,d->size)) return 500;
     json_object *rows = json_object_new_array();
     for (int i=0;i<d->questions;i++) {
@@ -138,6 +150,8 @@ int ck_decision_host_v8(const char *dir, const char *request, int port) {
     Decision d = {0};
     int rc=1, file=-1, so=-1;
     void *lib=NULL;
+    unsigned char *data=NULL;
+    int adapter=-1;
     json_object *m=NULL;
     char path[4096];
     if (snprintf(path,sizeof(path),"%s/decision.json",dir)>=(int)sizeof(path)) goto done;
@@ -158,6 +172,21 @@ int ck_decision_host_v8(const char *dir, const char *request, int port) {
     const char *identity = NULL;
     lib=ck_load_decision_v8(so, &identity, &d.run);
     if (!lib || !matches(m,"identity",identity) || !bind_plan(&d,m)) goto done;
+    if (json_object_object_get_ex(m,"text_sha256",NULL)) {
+        if (snprintf(path,sizeof(path),"%s/text.bin",dir)>=(int)sizeof(path)) goto done;
+        adapter=open(path,O_RDONLY);
+        if (adapter<0 || fstat(adapter,&st) || !S_ISREG(st.st_mode) ||
+            st.st_size<=0 || st.st_size>CK_TEXT_MAX_BYTES) goto done;
+        size_t bytes = (size_t)st.st_size;
+        data = malloc(bytes);
+        unsigned char hash[EVP_MAX_MD_SIZE];
+        char hex[65];
+        if (!data || read(adapter,data,bytes)!=(ssize_t)bytes ||
+            !EVP_Digest(data,bytes,hash,NULL,EVP_sha256(),NULL)) goto done;
+        for (int i=0; i<32; ++i) snprintf(hex+2*i,3,"%02x",hash[i]);
+        if (!matches(m,"text_sha256",hex) ||
+            ck_text_open(&d.text,data,bytes,identity,d.rows,d.questions,d.vocab)) goto done;
+    }
     if (port) rc=ck_http_decision_v8(&d,score,port);
     else if (request) rc=line_score(&d,request,strlen(request));
     else {
@@ -174,6 +203,9 @@ int ck_decision_host_v8(const char *dir, const char *request, int port) {
     }
 done:
     if (rc) fprintf(stderr,"Unable to load decision package or score request\n");
+    ck_text_close(&d.text);
+    free(data);
+    if (adapter>=0) close(adapter);
     if (lib) dlclose(lib);
     if (d.arena && d.arena!=MAP_FAILED) munmap(d.arena,d.size);
     if (file>=0) close(file);
