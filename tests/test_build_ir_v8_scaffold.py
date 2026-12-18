@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import sys
@@ -105,6 +106,20 @@ class BuildIrV8ScaffoldTests(unittest.TestCase):
                     v8_doc.get("projection_inputs"),
                     {op: {"x": "main_stream_q8"} for op in projections},
                 )
+                if name == "llama":
+                    # These v8-only bindings are absent from the v7 seed. Pin the
+                    # complete digest-to-renderer table including whitespace and stops.
+                    contract = v8_doc["contract"]
+                    self.assertEqual(contract["tokenizer_contract"].pop("accepted_tokenizer_types"),
+                                     ["sentencepiece", "bpe"])
+                    overrides = contract.pop("chat_contract_by_template_sha256")
+                    self.assertCountEqual([spec["name"] for spec in overrides.values()],
+                                          ["header_eot", "header_eot", "system_inst", "mistral_inst"])
+                    canonical = json.dumps(overrides, sort_keys=True, separators=(",", ":")).encode()
+                    self.assertEqual(hashlib.sha256(canonical).hexdigest(),
+                                     "849671f1445ae9c6557afab4cad981d25cef27593001a562dc8ed3376c4ef365")
+                    self.assertEqual(v8_doc["kernels"].pop("rope_init_factored"),
+                                     "rope_precompute_cache_factored")
                 if name == "qwen35":
                     # v8 selects these serving overrides by exact template digest.
                     # Check every override before comparing the inherited graph.
