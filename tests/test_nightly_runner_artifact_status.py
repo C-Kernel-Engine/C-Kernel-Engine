@@ -4,6 +4,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -27,6 +28,23 @@ def _load_runner():
 
 
 class NightlyArtifactStatusTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("node"), "browser report requires Node")
+    def test_failure_export_distinguishes_unexecuted_cases(self):
+        suite = {"name": "attention", "status": "fail", "sub_tests": [
+            {"name": "correct", "status": "pass"}, {"name": "capture", "status": "not_tested"},
+            {"name": "reduction", "status": "fail"}]}
+        data = {"run_identity": {"repository_commit": "abc123"}, "results": [suite]}
+        for folder in ("docs/site/_pages", "docs/site"):
+            html = (ROOT / folder / "test-report.html").read_text()
+            function = html[html.index("function buildFailureReport()"):html.index("function copyFailedTests()")]
+            program = ("const window={__ckReportData:" + json.dumps(data) + "}, location={href:'local'};\n"
+                       + function + "console.log(buildFailureReport().text)")
+            text = subprocess.check_output(["node", "-e", program], text=True)
+            self.assertIn("1/3 sub-tests passed. 1 not tested.", text)
+            self.assertNotIn("✗ capture", text)
+            self.assertIn("✗ reduction", text)
+            self.assertIn("abc123", text)
+
     def test_pytest_registry_preserves_case_verdicts_and_rejects_noop_success(self) -> None:
         runner = _load_runner()
         suite = runner.TestSuite("Scoped pytest", "inference", SCRIPT, pytest=True)
