@@ -46,9 +46,13 @@ def replay(folder):
     previous = None
     for name in ("base", "draft"):
         root = folder / name
-        seq = decoder(draft=name == "draft")
-        seq.finish()
         memory = json.loads((root / "layout.json").read_text())["memory"]
+        capacities = {json.loads(buf["shape"])[0] for buf in memory["activations"]["buffers"]
+                      if buf["name"].endswith("_kv")}
+        if len(capacities) != 1:
+            raise ValueError("missing or inconsistent KV capacity")
+        seq = decoder(draft=name == "draft", context=capacities.pop())
+        seq.finish()
         offsets = {b["name"]: b["abs_offset"] for b in memory["activations"]["buffers"]}
         lib = ctypes.CDLL(str((root / "generated.so").resolve()))
         fn = getattr(lib, seq.graph.circuit["native_entry"]["function"])
@@ -71,14 +75,47 @@ def replay(folder):
             print(name, len(report), max((x["max_abs"], k) for k, x in report.items()), flush=True)
 
 
+def replay_worker(folder):
+    from contextlib import closing
+    from server.checked_chat import Worker
+
+    with closing(Worker(folder)) as worker:
+        fixtures = {
+            "Hello, 世界!": [21424, 1044, 229243, 1033],
+            "a\r\nb\tπ = 12345": [1097, 1013, 1010, 1098, 1009, 3320, 1354, 1032, 1690, 20500],
+            "👩🏽‍💻 café\n日本語": [84930, 1169, 138216, 1189, 2898, 97693, 1187, 37862, 1010, 238579],
+            "[INST]🚀[/INST]": [1091, 213975, 1093, 9895, 1154, 1128, 40002, 213975, 1093],
+        }
+        for text, expected in fixtures.items():
+            if worker.encode(text) != expected:
+                raise ValueError("Tekken v15 token mismatch")
+        ids = worker.encode("The capital of France is")
+        first = list(worker.generate(ids, 1))
+        extended = ids + [first[0][0]]
+        warm = list(worker.generate(extended, 2))
+        if worker.last_reused != len(ids):
+            raise ValueError("missing exact-prefix reuse")
+        cold = list(worker.generate(extended, 2))
+        if worker.last_reused or cold != warm:
+            raise ValueError("cache changed the answer")
+        changed = [1, *extended]
+        list(worker.generate(changed, 1))
+        if worker.last_reused:
+            raise ValueError("incorrect prefix reuse")
+        print(json.dumps(dict(utf8_cases=len(fixtures), reused=len(ids), matching=len(warm))))
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("folder", type=Path)
     p.add_argument("--tokens", type=int, default=2)
     p.add_argument("--prompt", default="Hello")
     p.add_argument("--replay", action="store_true")
+    p.add_argument("--worker", action="store_true")
     args = p.parse_args()
-    if args.replay:
+    if args.worker:
+        replay_worker(args.folder)
+    elif args.replay:
         replay(args.folder)
     else:
         print(json.dumps(run(args.folder, args.tokens, args.prompt)))

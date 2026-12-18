@@ -157,16 +157,22 @@ def build(weights, dest, context):
             *objects,
             "-lm",
             "-o",
-            dest / "nano",
+            dest / "ck-chat",
         ],
         check=True,
     )
+    # Keep the original CLI name for existing replay scripts.
+    alias = dest / "nano"
+    if not alias.is_symlink() or alias.readlink() != Path("ck-chat"):
+        if alias.exists() or alias.is_symlink():
+            alias.unlink()
+        alias.symlink_to("ck-chat")
 
 
 if __name__ == "__main__":
     a = argparse.ArgumentParser(description=__doc__)
     a.add_argument("weights", type=Path)
     a.add_argument("destination", type=Path)
-    a.add_argument("--context", type=int, default=128)
+    a.add_argument("--context", type=int, default=2048)
     args = a.parse_args()
     build(args.weights, args.destination, args.context)

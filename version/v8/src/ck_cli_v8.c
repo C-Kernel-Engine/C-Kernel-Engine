@@ -5453,6 +5453,7 @@ static void print_help(const char *prog) {
     fprintf(stderr, "  --no-chat-template      Disable chat template formatting\n");
     fprintf(stderr, "  --eos IDS               Comma-separated EOS token IDs\n");
     fprintf(stderr, "  --ignore-eos            Do not stop on EOS tokens\n");
+    fprintf(stderr, "  --checked-session DIR   Run a trusted checked bundle with its native arguments (first option)\n");
     fprintf(stderr, "  --list                  List available models in cache\n");
     fprintf(stderr, "  --verbose, -v           Verbose output\n");
     fprintf(stderr, "  --help, -h              Show this help\n");
@@ -7435,6 +7436,17 @@ int main(int argc, char **argv) {
 
     if (argc >= 2) {
         const char *sub = argv[1];
+        if (!strcmp(sub, "--checked-session")) {
+            /* Explicit executable bundle selection. Never infer from model metadata. */
+            if (argc < 3 || chdir(argv[2]) != 0) {
+                fprintf(stderr, "Expected a trusted checked session directory\n");
+                return 2;
+            }
+            argv[2] = "./ck-chat";
+            execv(argv[2], argv + 2);
+            perror("checked session");
+            return 2;
+        }
         if (!strcmp(sub, "--video")) return video_package(argc, argv);
         if (!strcmp(sub, "train")) {
             return cmd_train_subcommand(argc, argv);

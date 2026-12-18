@@ -1416,95 +1416,16 @@ int ck_true_bpe_encode_byte_spans(CKTrueBPE *bpe, const char *text, int text_len
     return used;
 }
 
-/* Original UTF-8 boundaries for the case-sensitive Split + ByteLevel policy.
- * Upper and lower overlap for modifier/other letters and combining marks. */
-enum { UP = 1, LOW = 2, MARK = 4, NUMBER = 8, SPACE = 16, NL = 32,
-       SLASH = 64, BLANK = 128 };
-
-static unsigned char split_class(int cp) {
-    static const struct { int last; unsigned char type; } ranges[] = {
-#include "bpe_unicode.inc"
-    };
-    if (cp == '\r' || cp == '\n') return SPACE | NL;
-    if (cp == ' ') return SPACE | BLANK;
-    if (cp == '/') return SLASH;
-    size_t lo = 0, hi = sizeof(ranges)/sizeof(*ranges) - 1;
-    while (lo < hi) {
-        size_t mid = (lo + hi)/2;
-        if (cp > ranges[mid].last) lo = mid+1;
-        else hi = mid;
-    }
-    return ranges[lo].type;
-}
-
-static int split_word(const unsigned char *c, int i, int n, int require_lower) {
-    int j = i, last_lower = i;
-    while (j < n && (c[j] & UP)) {
-        if (c[j] & LOW) last_lower = j+1;
-        ++j;
-    }
-    if (!require_lower && j == i) return i;
-    if (require_lower && (j == n || !(c[j] & LOW))) return last_lower;
-    while (j < n && (c[j] & LOW)) ++j;
-    return j;
-}
-
-static int split_next(const unsigned char *c, int i, int n) {
-    int prefix = (c[i] & MARK) || !(c[i] & (NL|UP|LOW|NUMBER));
-    /* Preserve alternation order and backtracking of the optional prefix. */
-    for (int lower = 1; lower >= 0; --lower) {
-        for (int p = prefix; p >= 0; --p) {
-            int end = split_word(c, i+p, n, lower);
-            if (end > i+p) return end;
-        }
-    }
-    if (c[i] & NUMBER) return i+1;
-    int start = i + !!(c[i] & BLANK), j = start;
-    while (j < n && ((c[j] & MARK) || !(c[j] & (SPACE|NUMBER|UP|LOW)))) ++j;
-    if (j > start) {
-        while (j < n && (c[j] & (NL|SLASH))) ++j;
-        return j;
-    }
-    int last_nl = i;
-    j = i;
-    while (j < n && (c[j] & SPACE)) {
-        if (c[j] & NL) last_nl = j+1;
-        ++j;
-    }
-    if (last_nl > i) return last_nl;
-    return j < n && j > i+1 ? j-1 : j;
-}
-
-static int decode_utf8_scalar(const unsigned char *, int, int *, int *);
+#include "case_spans.h"
 
 int ck_true_bpe_case_split_policy(void) { return CK_BPE_PRETOKENIZER_CASE_SPLIT; }
 
 static int encode_case_split(CKTrueBPE *bpe, const char *text, int len,
                              int32_t *ids, int capacity) {
     if ((size_t)len > SIZE_MAX / sizeof(int32_t)) return -1;
-    unsigned char *classes = malloc((size_t)len);
     int32_t *ends = malloc((size_t)len * sizeof(*ends));
-    int result = -1, n = 0, count = 0;
-    if (!classes || !ends) goto done;
-    for (int pos = 0; pos < len;) {
-        int cp, width;
-        if (decode_utf8_scalar((const unsigned char *)text+pos, len-pos, &cp, &width) ||
-            !cp || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff) ||
-            (width == 2 && cp < 128) || (width == 3 && cp < 2048) ||
-            (width == 4 && cp < 65536)) goto done;
-        classes[n] = split_class(cp);
-        pos += width;
-        ends[n++] = pos;
-    }
-    for (int i = 0; i < n;) {
-        int next = split_next(classes, i, n);
-        if (next <= i) goto done;
-        ends[count++] = ends[next-1];
-        i = next;
-    }
-    result = ck_true_bpe_encode_byte_spans(bpe, text, len, ends, count, ids, capacity);
-done:
-    free(classes);
+    int count = ck_case_spans(text, len, ends, 0);
+    int result = count < 0 ? -1 : ck_true_bpe_encode_byte_spans(bpe, text, len, ends, count, ids, capacity);
     free(ends);
     return result;
 }
@@ -1703,43 +1624,6 @@ int ck_true_bpe_encode(CKTrueBPE *bpe, const char *text, int text_len, int32_t *
  * ═══════════════════════════════════════════════════════════════════════════════ */
 
 /* Decode one UTF-8 scalar from s[0..len) and report codepoint + bytes consumed. */
-static int decode_utf8_scalar(const unsigned char *s, int len, int *out_cp, int *out_used) {
-    if (!s || len <= 0 || !out_cp || !out_used) return -1;
-    unsigned char c0 = s[0];
-    if ((c0 & 0x80) == 0) {
-        *out_cp = (int)c0;
-        *out_used = 1;
-        return 0;
-    }
-    if ((c0 & 0xE0) == 0xC0) {
-        if (len < 2) return -1;
-        if ((s[1] & 0xC0) != 0x80) return -1;
-        *out_cp = ((int)(c0 & 0x1F) << 6) | (int)(s[1] & 0x3F);
-        *out_used = 2;
-        return 0;
-    }
-    if ((c0 & 0xF0) == 0xE0) {
-        if (len < 3) return -1;
-        if ((s[1] & 0xC0) != 0x80 || (s[2] & 0xC0) != 0x80) return -1;
-        *out_cp = ((int)(c0 & 0x0F) << 12) |
-                  ((int)(s[1] & 0x3F) << 6) |
-                  (int)(s[2] & 0x3F);
-        *out_used = 3;
-        return 0;
-    }
-    if ((c0 & 0xF8) == 0xF0) {
-        if (len < 4) return -1;
-        if ((s[1] & 0xC0) != 0x80 || (s[2] & 0xC0) != 0x80 || (s[3] & 0xC0) != 0x80) return -1;
-        *out_cp = ((int)(c0 & 0x07) << 18) |
-                  ((int)(s[1] & 0x3F) << 12) |
-                  ((int)(s[2] & 0x3F) << 6) |
-                  (int)(s[3] & 0x3F);
-        *out_used = 4;
-        return 0;
-    }
-    return -1;
-}
-
 /* Invert byte_to_gpt2(): convert mapped codepoint back to original byte if possible. */
 static int gpt2_codepoint_to_byte(int cp) {
     if (cp >= 0 && cp <= 0xFF && gpt2_byte_is_identity((unsigned int)cp)) {
