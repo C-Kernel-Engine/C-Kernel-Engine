@@ -210,5 +210,36 @@
       "tests/test_v8_inkling_decision_bf16_ingress.py"
     ]
   },
-  "notes": "Ranks experts by sigmoid(logit) plus bias, then normalizes and scales unbiased scores. Ties use ascending expert IDs."
+  "notes": "Ranks experts by sigmoid(logit) plus bias, then normalizes and scales unbiased scores. Ties use ascending expert IDs.",
+  "numerical_capabilities": [
+    {
+      "contract_id": "router_fp32_sigmoid_selection_bias_ordered_normalized_topk",
+      "status": "validated",
+      "phases": [
+        "prefill"
+      ],
+      "function": "sigmoid_topk_router_checked_f32",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "none"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "fp32",
+        "merge_order": "selected_slot_order",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "serial"
+      }
+    }
+  ]
 }

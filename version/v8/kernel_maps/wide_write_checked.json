@@ -1,0 +1,272 @@
+{
+  "id": "wide_write_checked",
+  "op": "wide_write_checked",
+  "operation_interface": "wide.write.checked.v1",
+  "variant": "serial",
+  "selection": {
+    "status": "candidate",
+    "priority": 90,
+    "phases": [
+      "prefill"
+    ],
+    "equivalence_group": "wide.write.checked.v1"
+  },
+  "quant": {
+    "weight": "bf16",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "streams",
+      "dtype": "fp32",
+      "shape": [
+        "S",
+        "D"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "update",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "D"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "writer",
+      "dtype": "bf16",
+      "shape": [
+        "S"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "retention",
+      "dtype": "bf16",
+      "shape": [
+        "S"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "S",
+        "D"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "S",
+    "D",
+    "R"
+  ],
+  "impl": {
+    "function": "ck_wide_write_checked",
+    "c_declaration": "int ck_wide_write_checked(const float* streams, size_t streams_elements, const float* update, size_t update_elements, const uint16_t* writer, size_t writer_elements, const uint16_t* retention, size_t retention_elements, float* output, size_t output_elements, size_t s_dim, size_t d_dim, size_t r_dim);",
+    "sources": [
+      "src/kernels/wide_decoder_kernels.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "streams",
+        "source": "activation:streams",
+        "cast": "const float*",
+        "ports": [
+          "input:streams"
+        ]
+      },
+      {
+        "name": "streams_elements",
+        "source": "runtime:streams_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "update",
+        "source": "activation:update",
+        "cast": "const float*",
+        "ports": [
+          "input:update"
+        ]
+      },
+      {
+        "name": "update_elements",
+        "source": "runtime:update_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "writer",
+        "source": "weight:writer",
+        "cast": "const uint16_t*",
+        "ports": [
+          "weight:writer"
+        ]
+      },
+      {
+        "name": "writer_elements",
+        "source": "runtime:writer_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "retention",
+        "source": "weight:retention",
+        "cast": "const uint16_t*",
+        "ports": [
+          "weight:retention"
+        ]
+      },
+      {
+        "name": "retention_elements",
+        "source": "runtime:retention_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "output_elements",
+        "source": "runtime:output_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "s_dim",
+        "source": "runtime:s_dim",
+        "value_type": "size_t"
+      },
+      {
+        "name": "d_dim",
+        "source": "runtime:d_dim",
+        "value_type": "size_t"
+      },
+      {
+        "name": "r_dim",
+        "source": "runtime:r_dim",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "S": "s_dim",
+      "D": "d_dim",
+      "R": "r_dim"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "streams",
+        "elements": "streams_elements",
+        "rows": "s_dim",
+        "width": "d_dim",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "update",
+        "elements": "update_elements",
+        "rows": "r_dim",
+        "width": "d_dim",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "writer",
+        "elements": "writer_elements",
+        "rows": 1,
+        "width": "s_dim",
+        "element_bytes": 2
+      },
+      {
+        "pointer": "retention",
+        "elements": "retention_elements",
+        "rows": 1,
+        "width": "s_dim",
+        "element_bytes": 2
+      },
+      {
+        "pointer": "output",
+        "elements": "output_elements",
+        "rows": "s_dim",
+        "width": "d_dim",
+        "element_bytes": 4
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_wide_decoder.py"
+    ]
+  },
+  "notes": "Multiply each residual by 1 minus 0.1 times sigmoid of negative retention then add twice the update times sigmoid of write logit in FP32.",
+  "numerical_capabilities": [
+    {
+      "contract_id": "wide_write_ordered_fp32_v1",
+      "status": "validated",
+      "phases": [
+        "prefill"
+      ],
+      "function": "ck_wide_write_checked",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "none"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "fp32",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "serial"
+      }
+    }
+  ]
+}

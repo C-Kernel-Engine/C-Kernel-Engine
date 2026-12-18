@@ -209,6 +209,19 @@ def test_generated_reductions(tmp_path):
     fn, arena, view, lib = compile_checked_weight_graph(
         tmp_path, graph.circuit, {"gamma": gamma}, graph.weights
     )
+    from version.v8.scripts.validate_generated_entry_v8 import validate_entry
+
+    trace = validate_entry(graph.circuit, tmp_path)
+    assert [call["contract"] for call in trace["calls"]] == [
+        "rmsnorm_checked_fp32_square_fp32_sum",
+        "rmsnorm_checked_fp32_square_fp64_sum",
+    ]
+    swapped = (tmp_path / "generated.c").read_text().replace(
+        "status = rmsnorm_f32_square_f64_sum_rows_checked(", "status = rmsnorm_rows_checked_f32("
+    )
+    with pytest.raises(ValueError, match="structure: call 1"):
+        validate_entry(graph.circuit, tmp_path, source=swapped)
+
     x = np.ones((1, width), dtype=np.float32)
     x[0, 0] = 4096
     view("input")[:] = x

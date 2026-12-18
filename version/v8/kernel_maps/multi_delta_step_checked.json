@@ -1,0 +1,530 @@
+{
+  "id": "multi_delta_step_checked",
+  "op": "multi_delta_step_checked",
+  "operation_interface": "multi.delta.step.checked.v1",
+  "variant": "serial",
+  "selection": {
+    "status": "candidate",
+    "priority": 90,
+    "phases": [
+      "prefill"
+    ],
+    "equivalence_group": "multi.delta.step.checked.v1"
+  },
+  "quant": {
+    "weight": "bf16",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "query",
+      "dtype": "fp32",
+      "shape": [
+        "H",
+        "K"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "keys",
+      "dtype": "fp32",
+      "shape": [
+        "B",
+        "K"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "values",
+      "dtype": "fp32",
+      "shape": [
+        "B",
+        "V"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "beta",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "B"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "decay",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "H"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "gate",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "O"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "state",
+      "dtype": "fp32",
+      "shape": [
+        "P",
+        "V"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "a",
+      "dtype": "bf16",
+      "shape": [
+        "H"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "bias",
+      "dtype": "bf16",
+      "shape": [
+        "H"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "gamma",
+      "dtype": "bf16",
+      "shape": [
+        "O"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "O"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "next_state",
+      "dtype": "fp32",
+      "shape": [
+        "P",
+        "V"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "H",
+    "K",
+    "B",
+    "V",
+    "R",
+    "O",
+    "P"
+  ],
+  "impl": {
+    "function": "ck_multi_delta_step_checked",
+    "c_declaration": "int ck_multi_delta_step_checked(const float* query, size_t query_elements, const float* keys, size_t keys_elements, const float* values, size_t values_elements, const float* beta, size_t beta_elements, const float* decay, size_t decay_elements, const float* gate, size_t gate_elements, const float* state, size_t state_elements, const uint16_t* a, size_t a_elements, const uint16_t* bias, size_t bias_elements, const uint16_t* gamma, size_t gamma_elements, float* output, size_t output_elements, float* next_state, size_t next_state_elements, size_t h_dim, size_t k_dim, size_t b_dim, size_t v_dim, size_t r_dim, size_t o_dim, size_t p_dim);",
+    "sources": [
+      "src/kernels/wide_decoder_kernels.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "query",
+        "source": "activation:query",
+        "cast": "const float*",
+        "ports": [
+          "input:query"
+        ]
+      },
+      {
+        "name": "query_elements",
+        "source": "runtime:query_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "keys",
+        "source": "activation:keys",
+        "cast": "const float*",
+        "ports": [
+          "input:keys"
+        ]
+      },
+      {
+        "name": "keys_elements",
+        "source": "runtime:keys_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "values",
+        "source": "activation:values",
+        "cast": "const float*",
+        "ports": [
+          "input:values"
+        ]
+      },
+      {
+        "name": "values_elements",
+        "source": "runtime:values_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "beta",
+        "source": "activation:beta",
+        "cast": "const float*",
+        "ports": [
+          "input:beta"
+        ]
+      },
+      {
+        "name": "beta_elements",
+        "source": "runtime:beta_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "decay",
+        "source": "activation:decay",
+        "cast": "const float*",
+        "ports": [
+          "input:decay"
+        ]
+      },
+      {
+        "name": "decay_elements",
+        "source": "runtime:decay_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "gate",
+        "source": "activation:gate",
+        "cast": "const float*",
+        "ports": [
+          "input:gate"
+        ]
+      },
+      {
+        "name": "gate_elements",
+        "source": "runtime:gate_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "state",
+        "source": "activation:state",
+        "cast": "const float*",
+        "ports": [
+          "input:state"
+        ]
+      },
+      {
+        "name": "state_elements",
+        "source": "runtime:state_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "a",
+        "source": "weight:a",
+        "cast": "const uint16_t*",
+        "ports": [
+          "weight:a"
+        ]
+      },
+      {
+        "name": "a_elements",
+        "source": "runtime:a_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "bias",
+        "source": "weight:bias",
+        "cast": "const uint16_t*",
+        "ports": [
+          "weight:bias"
+        ]
+      },
+      {
+        "name": "bias_elements",
+        "source": "runtime:bias_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "gamma",
+        "source": "weight:gamma",
+        "cast": "const uint16_t*",
+        "ports": [
+          "weight:gamma"
+        ]
+      },
+      {
+        "name": "gamma_elements",
+        "source": "runtime:gamma_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "output_elements",
+        "source": "runtime:output_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "next_state",
+        "source": "output:next_state",
+        "cast": "float*",
+        "ports": [
+          "output:next_state"
+        ]
+      },
+      {
+        "name": "next_state_elements",
+        "source": "runtime:next_state_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "h_dim",
+        "source": "runtime:h_dim",
+        "value_type": "size_t"
+      },
+      {
+        "name": "k_dim",
+        "source": "runtime:k_dim",
+        "value_type": "size_t"
+      },
+      {
+        "name": "b_dim",
+        "source": "runtime:b_dim",
+        "value_type": "size_t"
+      },
+      {
+        "name": "v_dim",
+        "source": "runtime:v_dim",
+        "value_type": "size_t"
+      },
+      {
+        "name": "r_dim",
+        "source": "runtime:r_dim",
+        "value_type": "size_t"
+      },
+      {
+        "name": "o_dim",
+        "source": "runtime:o_dim",
+        "value_type": "size_t"
+      },
+      {
+        "name": "p_dim",
+        "source": "runtime:p_dim",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "H": "h_dim",
+      "K": "k_dim",
+      "B": "b_dim",
+      "V": "v_dim",
+      "R": "r_dim",
+      "O": "o_dim",
+      "P": "p_dim"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "query",
+        "elements": "query_elements",
+        "rows": "h_dim",
+        "width": "k_dim",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "keys",
+        "elements": "keys_elements",
+        "rows": "b_dim",
+        "width": "k_dim",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "values",
+        "elements": "values_elements",
+        "rows": "b_dim",
+        "width": "v_dim",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "beta",
+        "elements": "beta_elements",
+        "rows": "r_dim",
+        "width": "b_dim",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "decay",
+        "elements": "decay_elements",
+        "rows": "r_dim",
+        "width": "h_dim",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "gate",
+        "elements": "gate_elements",
+        "rows": "r_dim",
+        "width": "o_dim",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "state",
+        "elements": "state_elements",
+        "rows": "p_dim",
+        "width": "v_dim",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "a",
+        "elements": "a_elements",
+        "rows": 1,
+        "width": "h_dim",
+        "element_bytes": 2
+      },
+      {
+        "pointer": "bias",
+        "elements": "bias_elements",
+        "rows": 1,
+        "width": "h_dim",
+        "element_bytes": 2
+      },
+      {
+        "pointer": "gamma",
+        "elements": "gamma_elements",
+        "rows": 1,
+        "width": "o_dim",
+        "element_bytes": 2
+      },
+      {
+        "pointer": "output",
+        "elements": "output_elements",
+        "rows": "r_dim",
+        "width": "o_dim",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "next_state",
+        "elements": "next_state_elements",
+        "rows": "p_dim",
+        "width": "v_dim",
+        "element_bytes": 4
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_wide_decoder.py"
+    ]
+  },
+  "notes": "One exponential decay per head, ordered normalized rank-one delta updates then scaled query read. SiLU gate and grouped RMS with epsilon 1e-5. FP32 state, BF16 output.",
+  "numerical_capabilities": [
+    {
+      "contract_id": "multi_delta_step_ordered_fp32_v1",
+      "status": "validated",
+      "phases": [
+        "prefill"
+      ],
+      "function": "ck_multi_delta_step_checked",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "none"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "fp32",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "serial"
+      }
+    }
+  ]
+}

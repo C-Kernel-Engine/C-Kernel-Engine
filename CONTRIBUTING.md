@@ -1,5 +1,7 @@
 # Contributing to CK-Engine
 
+For model changes, follow the [agent bring-up checklist](docs/site/v8-runbook.html#model-bringup) and record the evidence in your PR.
+
 ## Git Workflow (v6.6+)
 
 All code changes must go through branches and pass tests before merging to `main`.

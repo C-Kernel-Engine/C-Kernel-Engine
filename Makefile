@@ -4572,7 +4572,7 @@ test-v8-template-circuit-audit:
 
 .PHONY: test-numerical-contracts
 test-numerical-contracts: $(LIB)
-	@$(PYTHON) -m pytest -q tests/test_v8_numerical_contract_coverage.py tests/test_v8_reduction_preflight.py
+	@$(PYTHON) -m pytest -q tests/test_v8_numerical_contract_coverage.py tests/test_v8_reduction_preflight.py tests/test_v8_translation_validation.py tests/test_v8_wide_decoder.py tests/test_v8_bringup_checklist.py
 	@$(PYTHON) -m unittest tests.test_projection_bf16_train_kernel
 	@echo "Running v8 numerical contract validation..."
 	@$(PYTHON) unittest/test_nvfp4_q8_0.py
@@ -9858,3 +9858,7 @@ v8-provider-edge-replay:
 	$(PYTHON) -m pytest -q \
 		tests/test_v8_cosmos_camera_policy_step.py::test_camera_conditions_the_native_joint_policy_step \
 		tests/test_v8_unlimited_ocr_bridge.py::test_generated_bridge_rejects_old_features_and_frames_rows
+
+.PHONY: bringup-checklist
+bringup-checklist:
+	@$(PYTHON) version/v8/scripts/bringup_checklist_v8.py $(if $(ACTION),$(ACTION),verify) --model "$(MODEL)" $(BRINGUP_ARGS)
