@@ -3266,6 +3266,12 @@ MAKE_TARGETS = {
         "timeout_sec": 120,
         "status_artifact": "build/v8/capability-case-audit.json",
     },
+    "v8_dense_vision_contracts": {
+        "name": "v8 Dense Chat and Generated Image Encoder Contracts",
+        "category": "inference",
+        "target": "test-v8-dense-vision-contracts",
+        "timeout_sec": 600,
+    },
     "v8_qwen38_dense_contracts": {
         "name": "Qwen3.6/3.8 Dense Metadata and Chat Contracts",
         "category": "inference",
@@ -3592,6 +3598,7 @@ NIGHTLY_PROFILES = {
         "v8_cohere_laguna_contracts",
         "v8_artifact_compile_matrix",
         "v8_muse_glimmer_contracts",
+        "v8_dense_vision_contracts",
         "v8_qwen38_dense_contracts",
         "v8_qwen38_flash_contracts",
         "v8_multimodal_ocr_contracts",

@@ -10,6 +10,7 @@
     "tokenizer": "sentencepiece"
   },
   "contract": {
+    "multimodal_bridge": {"position_policy": "linear"},
     "tokenizer_contract": {
       "tokenizer_type": "sentencepiece",
       "accepted_tokenizer_types": ["sentencepiece", "bpe"],
@@ -20,6 +21,28 @@
       }
     },
     "chat_contract_by_template_sha256": {
+      "79e4ca4b7d902dc73772bbde0c62459f93871f4c17827e8e41ad3fa663e0da04": {
+        "version": 1,
+        "name": "role_end_lines",
+        "rstrip_special_tokens": ["<|user|>", "<|assistant|>", "<|system|>", "<|end|>"],
+        "turn_prefix": "<|{role}|>\n",
+        "turn_suffix": "<|end|>\n",
+        "assistant_generation_prefix": "<|assistant|>\n",
+        "system_prompt_mode": "dedicated_turn",
+        "template_markers": [
+          "<|placeholder1|>",
+          "<|user|>",
+          "<|assistant|>",
+          "<|system|>",
+          "<|end|>"
+        ],
+        "stop_text_markers": [
+          "<|end|>"
+        ],
+        "token_stop_markers": [
+          "<|end|>"
+        ]
+      },
       "41ffe9d71dd7c9017d76d8a4e527f093407c514093e087f1cf87faefc5e771ad": {
         "version": 1,
         "name": "role_end_lines",

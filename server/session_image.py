@@ -73,10 +73,10 @@ class ImageEncoder:
         p = self.profile
         rendered = session.format_chat(system, p["placeholder"] + p["end"] + prompt)
         ids = session.encode_ids(rendered)
-        if ids.count(p["placeholder_id"]) != 1 or ids.count(p["end_id"]) != 1:
+        if ids.count(p["placeholder_id"]) != 1:
             raise ValueError("expected one image boundary")
         pos = ids.index(p["placeholder_id"])
-        if ids.index(p["end_id"]) != pos + 1:
+        if p["end"] and (ids.count(p["end_id"]) != 1 or ids.index(p["end_id"]) != pos + 1):
             raise ValueError("invalid image boundary")
         n, width = self.output["shape"]
         return session.generate_visual(

@@ -291,7 +291,7 @@ def patch_encoder(height, width, patch, channels, heads, inner, layers, output, 
     return g.finish()
 
 
-def compile_encoder(folder, path, height, width, *, rope_theta=None):
+def compile_encoder(folder, path, height, width, *, rope_theta=None, target_isa="portable"):
     """Convert a dense Pixtral projector GGUF and compile the checked native entry."""
     import math
     from version.v8.scripts.convert_gguf_to_bump_v8 import (
@@ -375,33 +375,21 @@ def compile_encoder(folder, path, height, width, *, rope_theta=None):
         sources[name] = (base + info.offset, ("<f4", "<f2")[info.ggml_type], shape, axes)
     load = dense_f32_loader(path, g.weights, constants, sources)
     folder.mkdir(parents=True, exist_ok=True)
-    return compile_checked_weight_graph(folder, g.circuit, None, g.weights, weight_loader=load)
+    return compile_checked_weight_graph(folder, g.circuit, None, g.weights, weight_loader=load, target_isa=target_isa)
 
 
-def export_encoder(folder, projector, decoder, height, width, *, rope_theta=None):
+def export_encoder(folder, projector, decoder, height, width, *, rope_theta=None, target_isa="portable"):
     """Persist a fresh arena for the stdlib session host, with the decoder identity."""
-    import hashlib
     import json
-    from server.vision_bundle import sha
+    from version.v8.scripts.compile_checked_bundle_v8 import export_image_arena
 
     config = json.loads((decoder / "config.json").read_text())
     if config.get("model_type") != "mistral3":
         raise ValueError("expected a mistral3 decoder")
-    _, arena, view, _ = compile_encoder(folder, projector, height, width, rope_theta=rope_theta)
-    if view("output").shape[1] != config["hidden_size"]:
-        raise ValueError("incompatible decoder embedding width")
-    with (folder / "arena.bin").open("wb") as stream:
-        stream.write(arena)
-    profile = {
-        "arena": hashlib.sha256(arena).hexdigest(),
-        "decoder": {file: sha(decoder / file) for file in ("config.json", "libmodel.so", "weights.bump")},
-        "identity": sha(folder / "build-identity.json"),
-        "placeholder": "[IMG]",
-        "end": "[IMG_END]",
-        "placeholder_id": 10,
-        "end_id": 13,
-    }
-    (folder / "image.json").write_text(json.dumps(profile, indent=2) + "\n")
+    _, arena, view, _ = compile_encoder(folder, projector, height, width, rope_theta=rope_theta, target_isa=target_isa)
+    export_image_arena(folder, decoder, config["hidden_size"], arena, view, {
+        "placeholder": "[IMG]", "end": "[IMG_END]", "placeholder_id": 10, "end_id": 13,
+    })
 
 
 if __name__ == "__main__":
@@ -414,5 +402,7 @@ if __name__ == "__main__":
     for key in ("height", "width"):
         parser.add_argument("--" + key, type=int, required=True)
     parser.add_argument("--rope-theta", type=float, help="vision rotary base for exports missing this field")
+    parser.add_argument("--target-isa", default="portable")
     args = parser.parse_args()
-    export_encoder(args.folder, args.projector, args.decoder, args.height, args.width, rope_theta=args.rope_theta)
+    export_encoder(args.folder, args.projector, args.decoder, args.height, args.width,
+                   rope_theta=args.rope_theta, target_isa=args.target_isa)

@@ -1,0 +1,19 @@
+{
+  "model": "Phi-3.5 Vision Instruct",
+  "capability": "Generate a single-crop image answer through the class-token encoder",
+  "stages": [
+    "format",
+    "tokenize",
+    "initialize",
+    "rgb-normalization",
+    "encoder",
+    "projector",
+    "visual-prefix",
+    "prefill",
+    "decode",
+    "stop",
+    "deliver"
+  ],
+  "status": "partial",
+  "remaining": "Extend the controlled RGB regression with independent image-answer and multi-crop comparisons. The checked encoder trace and text-only fault tests cover only part of the request. Verify the remaining native stages, image-session recovery and per-stage provider counts."
+}

@@ -467,3 +467,22 @@ def dense_f32_loader(path, declarations, constants, sources):
         yield np.asarray(value, dtype=np.float32)
 
     return load
+
+
+def export_image_arena(folder, decoder, width, arena, view, boundary):
+    """Bind a fresh checked arena to the decoder and the image marker contract."""
+    import hashlib
+    import json
+    from server.vision_bundle import sha
+
+    if view("output").shape[1] != width:
+        raise ValueError("incompatible decoder embedding width")
+    with (folder / "arena.bin").open("wb") as stream:
+        stream.write(arena)
+    profile = {
+        "arena": hashlib.sha256(arena).hexdigest(),
+        "decoder": {file: sha(decoder / file) for file in ("config.json", "libmodel.so", "weights.bump")},
+        "identity": sha(folder / "build-identity.json"),
+        **boundary,
+    }
+    (folder / "image.json").write_text(json.dumps(profile, indent=2) + "\n")

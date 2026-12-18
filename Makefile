@@ -1893,6 +1893,16 @@ test-v8-qwen38-dense-contracts:
 		tests/test_v8_qwen36_contract.py \
 		tests/test_ck_chat_runtime_contract.py
 
+.PHONY: test-v8-dense-vision-contracts
+test-v8-dense-vision-contracts:
+	@$(PYTHON) -m pytest -q \
+		tests/test_v8_dense_contracts.py \
+		tests/test_v8_grid_encoder.py \
+		tests/test_v8_clip_grid.py \
+		tests/test_v8_gguf_bytelevel_pretokenizer.py \
+		server/tests/test_visual_session.py \
+		server/tests/test_session_image_audit.py
+
 .PHONY: test-v8-multimodal-ocr-contracts
 test-v8-multimodal-ocr-contracts:
 	@$(PYTHON) -m unittest -q \

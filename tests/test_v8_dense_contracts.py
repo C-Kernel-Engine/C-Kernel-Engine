@@ -136,3 +136,19 @@ def test_indexed_expert_variant_and_bank_order():
     ):
         with pytest.raises(gguf.GGUFError):
             bank(invalid)
+
+
+def test_widen_fused_projection_views():
+    import io
+    import struct
+
+    raw = io.BytesIO(b"hdr" + struct.pack("<12e", *range(12)))
+    packed = gguf.TensorInfo("attn_qkv.weight", (2, 6), gguf.GGML_TYPE_F16, 0)
+    q, k, v = gguf.split_projection_rows(packed, 2, (2, 2, 2))
+    result = io.BytesIO()
+    for part in (v, q, k):
+        assert gguf.dense_storage_name(part) == "fp32"
+        gguf.copy_qk_head_packed(raw, 3, part, result, 1, 2, 2, 2)
+    assert struct.unpack("<12f", result.getvalue()) == (*range(8, 12), *range(8))
+    with pytest.raises(gguf.GGUFError):
+        gguf.copy_qk_head_packed(raw, 3, v, result, 1, 2, 4, 2)

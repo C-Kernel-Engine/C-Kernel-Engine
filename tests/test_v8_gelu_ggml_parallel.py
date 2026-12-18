@@ -1,6 +1,7 @@
 """Execute table GELU with disjoint workers, preserving serial stored bits."""
 import ctypes
 import os
+import platform
 from pathlib import Path
 import shutil
 import subprocess
@@ -108,6 +109,15 @@ EXPORT int nested(float *data, size_t n) {
             getattr(cls.lib, name).argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_int]
         cls.lib.execute_geglu.restype = ctypes.c_uint64
         cls.addClassCleanup(cls.lib.configure, 1)
+
+    @unittest.skipUnless(platform.machine().lower() in ("x86_64", "amd64"), "requires x86 GCC")
+    def test_compile_avx512f_without_dq(self):
+        # A compile-only probe also works on hosts that cannot execute AVX-512.
+        subprocess.run([
+            "gcc", "-O2", "-mavx512f", "-mno-avx512dq", "-I", str(ROOT / "include"),
+            "-I", str(ROOT / "src"), "-c", str(ROOT / "src/kernels/gelu_kernels.c"),
+            "-o", str(Path(self.tmp.name) / "gelu_avx512f.o"),
+        ], check=True)
 
     def test_bits_guards_tails_and_dispatch(self):
         self.lib.backend(0)

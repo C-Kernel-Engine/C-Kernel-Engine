@@ -3303,6 +3303,30 @@ def copy_q8_0_to_f32_stream(
         remaining -= count
 
 
+def dense_storage_type(tensor: TensorInfo) -> int:
+    """The dense text ABI consumes widened FP16 matrices as FP32."""
+    return GGML_TYPE_F32 if tensor.ggml_type == GGML_TYPE_F16 else tensor.ggml_type
+
+
+def dense_storage_name(tensor: TensorInfo) -> str:
+    return get_quant_type_name(dense_storage_type(tensor))
+
+
+def copy_dense_matrix(src, base, tensor, dst, *, rows=None, stride=None):
+    """Write a matrix in its declared runtime encoding and return its byte count."""
+    source_stride = ggml_row_bytes(tensor.ggml_type, tensor.ne0)
+    rows = tensor.ne1 if rows is None else rows
+    width = ggml_row_bytes(dense_storage_type(tensor), tensor.ne0)
+    stride = width if stride is None else stride
+    if tensor.ggml_type == GGML_TYPE_F16:
+        if stride != width or rows != tensor.ne1:
+            raise GGUFError(f"{tensor.name}: padded FP16 projection is unsupported")
+        copy_f16_to_f32_stream(src, base + tensor.offset, tensor.ne0 * rows, dst)
+    else:
+        copy_ffn_rows(src, base + tensor.offset, dst, rows, source_stride, stride)
+    return rows * stride
+
+
 def copy_qk_head_packed(
     f_in: BinaryIO,
     data_base: int,
@@ -3314,6 +3338,7 @@ def copy_qk_head_packed(
     aligned_embed_dim: int,
 ) -> None:
     supported_types = (
+        GGML_TYPE_F16,
         GGML_TYPE_Q4_K, GGML_TYPE_Q5_K, GGML_TYPE_Q6_K, GGML_TYPE_F32, GGML_TYPE_BF16,
         GGML_TYPE_Q4_0, GGML_TYPE_Q4_1, GGML_TYPE_Q5_0, GGML_TYPE_Q5_1, GGML_TYPE_Q8_0
     )
@@ -3337,6 +3362,11 @@ def copy_qk_head_packed(
             f"{info.name}: expected out_dim={group_count * head_dim} (group_count*head_dim), got {out_dim}"
         )
 
+    if info.ggml_type == GGML_TYPE_F16:
+        if head_dim != aligned_head_dim or in_dim != aligned_embed_dim:
+            raise GGUFError(f"{info.name}: padded FP16 attention is unsupported")
+        copy_dense_matrix(f_in, data_base, info, w_out)
+        return
     row_bytes = ggml_row_bytes(info.ggml_type, in_dim)
     src = data_base + info.offset
     f_in.seek(src, os.SEEK_SET)
@@ -7916,13 +7946,6 @@ def main() -> None:
                     f"{down.name}: expected dims [ne0={ff_width}, ne1={embed_dim}] for down, got {down.dims}"
                 )
 
-            for name, info in (("attn_q", wq), ("attn_k", wk), ("attn_v", wv), ("attn_output", wo),
-                               ("ffn_gate", gate), ("ffn_up", up), ("ffn_down", down)):
-                if info.ggml_type == GGML_TYPE_F16:
-                    raise GGUFError(
-                        f"{info.name}: FP16 weight matrices are not supported yet (only token_emb is upcast)."
-                    )
-
             wq_dt = weight_dtype(wq, "attn_q")
             wk_dt = weight_dtype(wk, "attn_k")
             wv_dt = weight_dtype(wv, "attn_v")
@@ -8082,9 +8105,9 @@ def main() -> None:
 
             # 1a) output projection (optional untied LM head)
             if out_weight is not None:
-                out_size = ggml_tensor_bytes(out_weight)
-                record_entry("output.weight", get_quant_type_name(out_weight.ggml_type), out_size)
-                copy_bytes_stream(f, data_start + out_weight.offset, out_size, w)
+                out_size = ggml_row_bytes(dense_storage_type(out_weight), out_weight.ne0) * out_weight.ne1
+                record_entry("output.weight", dense_storage_name(out_weight), out_size)
+                copy_dense_matrix(f, data_start, out_weight, w)
 
             # 1b) tokenizer data (optional)
             if vocab_offsets is not None and vocab_strings is not None:
@@ -8179,8 +8202,8 @@ def main() -> None:
                 layer_k_dim = int(info.get("k_dim", num_kv_heads * head_dim))
                 layer_v_dim = int(info.get("v_dim", num_kv_heads * head_dim))
 
-                wq_size = ggml_row_bytes(info["wq"].ggml_type, aligned_embed_dim) * layer_q_dim
-                record_entry(f"layer.{layer}.wq", get_quant_type_name(info["wq"].ggml_type), wq_size)
+                wq_size = ggml_row_bytes(dense_storage_type(info["wq"]), aligned_embed_dim) * layer_q_dim
+                record_entry(f"layer.{layer}.wq", dense_storage_name(info["wq"]), wq_size)
                 copy_qk_head_packed(
                     f, data_start, info["wq"], w,
                     group_count=num_heads,
@@ -8207,8 +8230,8 @@ def main() -> None:
 
                 if writes_kv:
                     # WK
-                    wk_size = ggml_row_bytes(info["wk"].ggml_type, aligned_embed_dim) * layer_k_dim
-                    record_entry(f"layer.{layer}.wk", get_quant_type_name(info["wk"].ggml_type), wk_size)
+                    wk_size = ggml_row_bytes(dense_storage_type(info["wk"]), aligned_embed_dim) * layer_k_dim
+                    record_entry(f"layer.{layer}.wk", dense_storage_name(info["wk"]), wk_size)
                     copy_qk_head_packed(
                         f, data_start, info["wk"], w,
                         group_count=num_kv_heads,
@@ -8234,8 +8257,8 @@ def main() -> None:
                         write_f32_padded(w, k_norm_vec, layer_k_head_dim)
 
                     # WV
-                    wv_size = ggml_row_bytes(info["wv"].ggml_type, aligned_embed_dim) * layer_v_dim
-                    record_entry(f"layer.{layer}.wv", get_quant_type_name(info["wv"].ggml_type), wv_size)
+                    wv_size = ggml_row_bytes(dense_storage_type(info["wv"]), aligned_embed_dim) * layer_v_dim
+                    record_entry(f"layer.{layer}.wv", dense_storage_name(info["wv"]), wv_size)
                     copy_qk_head_packed(
                         f, data_start, info["wv"], w,
                         group_count=num_kv_heads,
@@ -8260,9 +8283,9 @@ def main() -> None:
                     pass
 
                 # Wo
-                wo_size = ggml_tensor_bytes(info["wo"])
-                record_entry(f"layer.{layer}.wo", get_quant_type_name(info["wo"].ggml_type), wo_size)
-                copy_bytes_stream(f, data_start + info["wo"].offset, wo_size, w)
+                wo_size = ggml_row_bytes(dense_storage_type(info["wo"]), info["wo"].ne0) * info["wo"].ne1
+                record_entry(f"layer.{layer}.wo", dense_storage_name(info["wo"]), wo_size)
+                copy_dense_matrix(f, data_start, info["wo"], w)
                 bo_size = aligned_embed_dim * 4
                 record_entry(f"layer.{layer}.bo", "fp32", bo_size)
                 write_f32_zeros(w, aligned_embed_dim)  # bo
@@ -8289,29 +8312,31 @@ def main() -> None:
                 # one fused gate||up tensor (notably GLM4), while most store
                 # gate and up separately. CK consumes the concatenated layout.
                 if info.get("fused_gate_up"):
-                    up_size = ggml_tensor_bytes(info["up"])
-                    record_entry(f"layer.{layer}.w1", get_quant_type_name(info["up"].ggml_type), up_size)
-                    copy_bytes_stream(f, data_start + info["up"].offset, up_size, w)
+                    up_size = ggml_row_bytes(dense_storage_type(info["up"]), info["up"].ne0) * info["up"].ne1
+                    record_entry(f"layer.{layer}.w1", dense_storage_name(info["up"]), up_size)
+                    copy_dense_matrix(f, data_start, info["up"], w)
                 else:
                     # Keep the runtime's fixed stride. Zero rows belong after
                     # each projection separately, before concatenating gate||up.
-                    row_bytes = ggml_row_bytes(info["gate"].ggml_type, embed_dim)
-                    record_entry(f"layer.{layer}.w1", get_quant_type_name(info["gate"].ggml_type),
+                    row_bytes = ggml_row_bytes(dense_storage_type(info["gate"]), embed_dim)
+                    record_entry(f"layer.{layer}.w1", dense_storage_name(info["gate"]),
                                  2 * row_bytes * intermediate)
                     for key in ("gate", "up"):
                         tensor = info[key]
-                        copy_ffn_rows(f, data_start + tensor.offset, w, 1,
-                                      ggml_tensor_bytes(tensor), intermediate * row_bytes)
+                        if tensor.ggml_type == GGML_TYPE_F16:
+                            copy_dense_matrix(f, data_start, tensor, w)
+                        else:
+                            copy_ffn_rows(f, data_start + tensor.offset, w, 1,
+                                          ggml_tensor_bytes(tensor), intermediate * row_bytes)
                 b1_size = 2 * intermediate * 4
                 record_entry(f"layer.{layer}.b1", "fp32", b1_size)
                 write_f32_zeros(w, 2 * intermediate)  # b1
 
                 # W2 (down)
                 down = info["down"]
-                src_stride = ggml_row_bytes(down.ggml_type, down.ne0)
-                dst_stride = ggml_row_bytes(down.ggml_type, intermediate)
-                record_entry(f"layer.{layer}.w2", get_quant_type_name(down.ggml_type), dst_stride * embed_dim)
-                copy_ffn_rows(f, data_start + down.offset, w, embed_dim, src_stride, dst_stride)
+                dst_stride = ggml_row_bytes(dense_storage_type(down), intermediate)
+                record_entry(f"layer.{layer}.w2", dense_storage_name(down), dst_stride * embed_dim)
+                copy_dense_matrix(f, data_start, down, w, rows=embed_dim, stride=dst_stride)
                 b2_size = aligned_embed_dim * 4
                 record_entry(f"layer.{layer}.b2", "fp32", b2_size)
                 write_f32_zeros(w, aligned_embed_dim)  # b2
@@ -8442,7 +8467,7 @@ def main() -> None:
                 # For untied models, logits use output.weight; for tied models,
                 # logits share token_emb quantization.
                 quant_summary = {
-                    "token_emb": get_quant_type_name(tok.ggml_type),
+                    "token_emb": dense_storage_name(tok),
                 }
                 if arch == "gemma4":
                     quant_summary.update({
@@ -8451,17 +8476,17 @@ def main() -> None:
                         "per_layer_proj_norm": "fp32",
                     })
                 if out_weight is not None:
-                    quant_summary["lm_head"] = get_quant_type_name(out_weight.ggml_type)
+                    quant_summary["lm_head"] = dense_storage_name(out_weight)
                 else:
-                    quant_summary["lm_head"] = get_quant_type_name(tok.ggml_type)
+                    quant_summary["lm_head"] = dense_storage_name(tok)
                 for i, info in enumerate(layer_infos):
                     quant_summary[f"layer.{i}"] = {
-                        "wq": get_quant_type_name(info["wq"].ggml_type),
-                        "wk": get_quant_type_name(info["wk"].ggml_type),
-                        "wv": get_quant_type_name(info["wv"].ggml_type),
-                        "wo": get_quant_type_name(info["wo"].ggml_type),
-                        "w1": get_quant_type_name(info["gate"].ggml_type),
-                        "w2": get_quant_type_name(info["down"].ggml_type),
+                        "wq": dense_storage_name(info["wq"]),
+                        "wk": dense_storage_name(info["wk"]),
+                        "wv": dense_storage_name(info["wv"]),
+                        "wo": dense_storage_name(info["wo"]),
+                        "w1": dense_storage_name(info["gate"]),
+                        "w2": dense_storage_name(info["down"]),
                     }
                     if indexed:
                         summary = quant_summary[f"layer.{i}"]
