@@ -97,6 +97,15 @@ class Worker:
                 break
 
 
+def call_identity(message):
+    # Some clients reserialize arguments. Whitespace is immaterial, but tool
+    # identity, order, argument types, keys and values must all agree.
+    return [
+        (call["id"], call["type"], call["function"]["name"], dumps(loads(call["function"]["arguments"])))
+        for call in message.get("tool_calls", [])
+    ]
+
+
 class Chat:
     def __init__(self, worker, model):
         self.worker = worker
@@ -183,7 +192,7 @@ class Chat:
                     if (
                         (dumps(tools), effort) == policy
                         and messages[:i] == prior
-                        and msg.get("tool_calls") == response.get("tool_calls")
+                        and call_identity(msg) == call_identity(response)
                         and (content or "") == (response.get("content") or "")
                     ):
                         ids = full.copy()

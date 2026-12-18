@@ -43,12 +43,12 @@ def check(root):
 
 
 def perform(root, name, args):
-    if (
-        name == "change"
-        and set(args) == {"expression"}
-        and re.fullmatch(r"a ?[+*/-] ?b", args["expression"])
-    ):
-        (root / "add.py").write_text(SOURCE.replace("a - b", args["expression"]))
+    if name == "change" and set(args) == {"expression"}:
+        # Models may supply the whole statement. Accept only this grammar.
+        match = re.fullmatch(r"(?:return[ \t]+)?(a ?[+*/-] ?b)", args["expression"].strip())
+        if not match:
+            raise ValueError("invalid arithmetic expression")
+        (root / "add.py").write_text(SOURCE.replace("a - b", match[1]))
         return "Saved add.py"
     if name == "testcode" and not args:
         return "PASS" if check(root) else "FAIL"
@@ -75,7 +75,7 @@ def mcp(root):
             try:
                 text = perform(root, p["name"], p.get("arguments", {}))
                 failed = False
-            except (ValueError, TypeError, KeyError):
+            except (ValueError, TypeError, KeyError, AttributeError):
                 text = "Expected a binary expression using a and b"
                 failed = True
             reply["result"] = {"content": [{"type": "text", "text": text}], "isError": failed}

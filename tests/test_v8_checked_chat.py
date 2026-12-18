@@ -203,3 +203,29 @@ def test_slow_prefill_sends_heartbeats_until_completion():
     received.clear()
     assert not received.wait(0.05)
     assert len(calls) == count
+
+
+@pytest.mark.parametrize("expression", ["a + b", "return a + b", "return a+b", "  return a + b\n"])
+def test_accept_statement_or_expression_but_never_execute_arbitrary_code(tmp_path, expression):
+    assert perform(tmp_path, "change", {"expression": expression}) == "Saved add.py"
+    assert (tmp_path / "add.py").read_text().replace(" ", "") == "defadd(a,b):\nreturna+b\n"
+    for invalid in ("return a + b\npass", "return a + b; exit()", "return return a + b"):
+        with pytest.raises(ValueError):
+            perform(tmp_path, "change", {"expression": invalid})
+
+
+def test_tool_roundtrip_preserves_history_after_client_serialization():
+    chat = Chat(Recorder(), "fixture")
+    original = request()
+    ids, _, names = chat.prepare(original)
+    response, _ = chat.finish(original, ids, names, call())
+    follow = request()
+    reply = json.loads(json.dumps(response))
+    function = reply["tool_calls"][0]["function"]
+    function["arguments"] = '{"x":1}'
+    follow["messages"].extend(
+        [reply, dict(role="tool", tool_call_id=reply["tool_calls"][0]["id"], content="ok")]
+    )
+    assert 34 in chat.prepare(follow)[0]
+    function["arguments"] = '{"x":true}'
+    assert 34 not in chat.prepare(follow)[0]
