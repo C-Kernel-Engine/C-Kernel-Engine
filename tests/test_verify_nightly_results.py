@@ -226,6 +226,14 @@ class NightlyVerdictTests(unittest.TestCase):
                 ),
                 fast_regression_required=True,
             )
+            bad_ir = verifier.verify_report(
+                self._write(root, rows, regression_fast={
+                    "status": "pass", "summary_path": "run/summary.json",
+                    "family_rows": [{"family_id": "qwen38", "status": "PASS",
+                                     "visualizer_status": "FAIL"}],
+                }), fast_regression_required=True,
+            )
+            self.assertTrue(any("family did not pass" in error for error in bad_ir))
             passed = verifier.verify_report(
                 self._write(
                     root,

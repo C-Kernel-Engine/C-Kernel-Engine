@@ -1338,15 +1338,22 @@ def _generate_identity_bound_visualizer(
     if completed.returncode != 0 or not report_path.is_file():
         raise RuntimeError("v8 training IR visualizer generation failed: " + completed.stdout[-4000:])
     html = report_path.read_text(encoding="utf-8", errors="replace")
+    from check_ir_visualizer_v8 import verify_report
+    evidence = verify_report(run_dir, report_path, "training")
+    hashes = evidence["artifact_sha256"]
+    if hashes.get("training_experiment_manifest") != _sha256(manifest_path):
+        raise RuntimeError("visualizer experiment manifest mismatch")
     required_markers = (
         "training_pipeline", "tokenizer_roundtrip", "training_experiment_manifest",
         "Experiment Identity", "training_batch_preview",
     )
-    missing = [marker for marker in required_markers if marker not in html]
+    missing = [marker for marker in required_markers if marker not in html
+               or (marker != "Experiment Identity" and marker not in hashes)]
     if missing:
         raise RuntimeError(f"v8 training IR visualizer omitted identity-bound panels: {missing}")
     return {
-        "passed": True, "report": str(report_path), "report_sha256": _sha256(report_path),
+        "passed": True, "report": str(report_path), "report_sha256": evidence["report_sha256"],
+        "artifact_evidence": evidence,
         "manifest": str(manifest_path), "manifest_sha256": _sha256(manifest_path),
         "command": command, "stdout": completed.stdout[-4000:],
     }

@@ -304,15 +304,9 @@ def exercise(f, root, out, host=None, deployment=None):
         return {"turns": 2}
 
     def visualizer():
-        html = (model / "ir_report.html").read_text()
-        raw = html.split("<script>window.EMBEDDED_IR_DATA = ", 1)[1]
-        files = json.JSONDecoder().raw_decode(raw)[0]["files"]
-        for mode in ("prefill", "decode"):
-            key = f"lowered_{mode}_call"
-            calls = json.loads((model / (key + ".json")).read_text())
-            if not calls["operations"] or calls["errors"] or files[key]["operations"] != calls["operations"]:
-                raise ValueError(f"invalid embedded {mode} operations")
-        return {"artifact": str(model / "ir_report.html")}
+        from check_ir_visualizer_v8 import verify_report
+        report = model / "ir_report.html"
+        return {"artifact": str(report), **verify_report(model, report, "inference")}
 
     def server():
         with (out / "server.log").open("wb") as log:
