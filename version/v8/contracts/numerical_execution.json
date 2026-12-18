@@ -7308,6 +7308,43 @@
       },
       "position_transform": null,
       "description": "FP32 bias-free dot product. For each channel i, update lane i modulo eight by one fused multiply-add. Merge as ((0+1)+(4+5))+((2+3)+(6+7)). Preflight every result before publishing."
+    },
+    "router_fp32_sigmoid_selection_bias_ordered_normalized_topk": {
+      "operator_family": "moe_router",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "weight": "fp32",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "ascending_experts_sigmoid_corrected_topk_then_selected_order_fp32_sum_divide_scale"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "composite",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp32",
+        "merge_order": "selected_slot_order"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "FP32 sigmoid using expf. Rank by score plus bias with ties by ascending expert ID. In selected order sum unbiased probabilities from 1e-20f, divide by this sum, then multiply by the routing scale."
     }
   }
 }
