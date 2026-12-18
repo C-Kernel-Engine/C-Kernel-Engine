@@ -941,7 +941,7 @@ ck-v2: $(IR_V2_DEMO)
 ck_V2: ck-v2
 
 # Tokenizer library
-$(LIB_TOKENIZER): $(SRCS_TOKENIZER) src/tokenizer/bpe_unicode.inc include/tokenizer/true_bpe.h
+$(LIB_TOKENIZER): $(SRCS_TOKENIZER) src/tokenizer/case_spans.h src/tokenizer/bpe_unicode.inc include/tokenizer/true_bpe.h
 	@mkdir -p $(BUILD_DIR)
 	# Bind tokenizer-internal symbol references locally to avoid collisions with
 	# legacy tokenizer symbols that may also be exported by libckernel_engine.so.
@@ -4572,7 +4572,7 @@ test-v8-template-circuit-audit:
 
 .PHONY: test-numerical-contracts
 test-numerical-contracts: $(LIB)
-	@$(PYTHON) -m pytest -q tests/test_v8_numerical_contract_coverage.py tests/test_v8_reduction_preflight.py tests/test_v8_translation_validation.py tests/test_v8_wide_decoder.py tests/test_v8_bringup_checklist.py
+	@$(PYTHON) -m pytest -q tests/test_v8_numerical_contract_coverage.py tests/test_v8_reduction_preflight.py tests/test_v8_translation_validation.py tests/test_v8_wide_decoder.py tests/test_v8_bringup_checklist.py tests/test_v8_checked_chat.py
 	@$(PYTHON) -m unittest tests.test_projection_bf16_train_kernel
 	@echo "Running v8 numerical contract validation..."
 	@$(PYTHON) unittest/test_nvfp4_q8_0.py

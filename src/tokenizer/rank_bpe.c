@@ -1,10 +1,12 @@
-/* Byte-rank BPE for Tekken v15 ASCII inputs. The first 1000 ids are reserved. */
+/* Byte-rank BPE for Tekken v15 UTF-8 inputs. The first 1000 ids are reserved. */
+#include "case_spans.h"
 #include "ck_rank_bpe.h"
-#include <ctype.h>
+#include <limits.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
 enum { SIZE = 524288, FIRST = 1000, END = 262144 };
 static int table[SIZE];
 static struct {
@@ -35,7 +37,8 @@ void ck_rank_load(const char *path) {
         vocab[t].n = n;
         if (!vocab[t].s || fread(vocab[t].s, 1, n, f) != n)
             exit(2);
-        if (t < FIRST) continue;  // Control tokens are never merged from user text.
+        if (t < FIRST)
+            continue; // Control tokens are never merged from user text.
         unsigned j = slot(vocab[t].s, n);
         if (table[j])
             exit(2);
@@ -43,6 +46,7 @@ void ck_rank_load(const char *path) {
     }
     fclose(f);
 }
+size_t ck_rank_length(int id) { return id >= 0 && id < END ? vocab[id].n : 0; }
 void ck_rank_print(int id) {
     if (id >= 0 && id < END)
         fwrite(vocab[id].s, 1, vocab[id].n, stdout);
@@ -79,45 +83,25 @@ static int piece(const char *s, int n, int *out, int cap) {
     return n;
 }
 int ck_rank_encode(const char *text, int *out, int cap) {
-    const unsigned char *p = (const unsigned char *)text;
-    for (const unsigned char *q = p; *q; q++)
-        if (*q > 127 || *q == '\r' || *q == '\n')
-            return -1;
-    int used = 0;
-    while (*p) {
-        const unsigned char *a = p;
-        if (isdigit(*p)) {
-            size_t n = 0;
-            while (isdigit(p[n]))
-                n++;
-            p += 1 + (n - 1) % 3;
-        } else if (isalpha(*p) || isalpha(p[1])) {
-            if (!isalpha(*p))
-                p++;
-            const unsigned char *start = p;
-            while (isupper(*p))
-                p++;
-            if (p - start > 1 && islower(*p))
-                p--;
-            else
-                while (islower(*p))
-                    p++;
-        } else if (ispunct(*p) || (*p == ' ' && ispunct(p[1]))) {
-            if (*p == ' ')
-                p++;
-            while (ispunct(*p))
-                p++;
-        } else if (isspace(*p)) {
-            while (isspace(*p))
-                p++;
-            if (*p && p - a > 1)
-                p--;
-        } else
-            return -1;
-        int n = piece((const char *)a, p - a, out + used, cap - used);
-        if (n < 0)
-            return -1;
+    if (!text || !out || cap < 0)
+        return -1;
+    size_t len = strlen(text);
+    if (!len)
+        return 0;
+    if (len > INT_MAX || len > SIZE_MAX / sizeof(int32_t))
+        return -1;
+    int32_t *ends = malloc(len * sizeof(*ends));
+    int count = ck_case_spans(text, (int)len, ends, 1);
+    int used = count < 0 ? -1 : 0, start = 0;
+    for (int i = 0; i < count; ++i) {
+        int n = piece(text + start, ends[i] - start, out + used, cap - used);
+        if (n < 0) {
+            used = -1;
+            break;
+        }
         used += n;
+        start = ends[i];
     }
+    free(ends);
     return used;
 }

@@ -100,7 +100,7 @@ static void generate(const char *line, int limit, int mtp, int harness, int raw)
     }
     int count = ck_rank_encode(line, tokens + n, 2048 - n - 1);
     if (count <= 0)
-        die("expected nonempty ASCII prompt within context");
+        die("expected nonempty UTF-8 prompt within context");
     n += count;
     if (!raw)
         tokens[n++] = 4;
@@ -141,7 +141,68 @@ static void generate(const char *line, int limit, int mtp, int harness, int raw)
     puts("");
     fflush(stdout);
 }
+/* Private, single-client transport. Binary text frames preserve UTF-8 fragments
+ * and newlines. Only identical, already evaluated prefixes can reuse state. */
+static void worker(void) {
+    int history[2048], ids[2048];
+    size_t evaluated = 0;
+    char line[64];
+    printf("%zu\n", base.capacity);
+    fflush(stdout);
+    while (fgets(line, sizeof line, stdin)) {
+        unsigned n, limit;
+        if (sscanf(line, "E %u", &n) == 1) {
+            if (n > 1048576)
+                die("oversized input");
+            char *text = malloc((size_t)n + 1);
+            if (!text || fread(text, 1, n, stdin) != n)
+                die("invalid input");
+            text[n] = 0;
+            int count = memchr(text, 0, n) ? -1 : ck_rank_encode(text, ids, (int)base.capacity);
+            free(text);
+            printf("%d", count);
+            for (int i = 0; i < count; i++)
+                printf(" %d", ids[i]);
+            puts("");
+        } else if (sscanf(line, "G %u %u", &n, &limit) == 2) {
+            if (!n || n > base.capacity || !limit || limit > base.capacity - n + 1 ||
+                fread(ids, sizeof(int), n, stdin) != n)
+                die("invalid generation request");
+            size_t pos = evaluated;
+            if (!pos || pos >= n || memcmp(history, ids, pos * sizeof(int))) {
+                memset(base.arena + base.start, 0, base.size - base.start);
+                pos = 0;
+            }
+            printf("%zu\n", pos);
+            fflush(stdout);
+            memcpy(history, ids, n * sizeof(int));
+            for (; pos < n + limit - 1; pos++) {
+                float *scores = step(&base, history[pos], pos);
+                evaluated = pos + 1;
+                if (evaluated < n)
+                    continue;
+                int next = argmax_f32(scores, VOCAB);
+                printf("%d %zu\n", next, ck_rank_length(next));
+                ck_rank_print(next);
+                fflush(stdout);
+                if (next == 2 || evaluated == n + limit - 1)
+                    break;
+                history[evaluated] = next;
+            }
+        } else
+            die("unknown session operation");
+        fflush(stdout);
+    }
+}
 int main(int argc, char **argv) {
+    if (base.capacity > 2048 || !base.capacity)
+        die("unsupported capacity");
+    if (argc == 2 && !strcmp(argv[1], "--worker")) {
+        ck_rank_load("tokens.bin");
+        load(&base, "base/arena.bin");
+        worker();
+        return 0;
+    }
     int limit = 8, mtp = 0, harness = 0, raw = 0;
     const char *prompt = NULL, *image = NULL;
     for (int i = 1; i < argc; i++) {
