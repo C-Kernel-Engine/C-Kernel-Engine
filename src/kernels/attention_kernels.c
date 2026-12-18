@@ -5547,7 +5547,8 @@ void attention_forward_causal_head_major_gqa_flash_strided_f16kv_serial(
     int aligned_head_dim, int kv_stride_tokens)
 {
     if (!q || !k || !v || !output || num_heads <= 0 || num_kv_heads <= 0 ||
-        num_tokens <= 0 || kv_stride_tokens < num_tokens) {
+        num_tokens <= 0 || kv_stride_tokens < num_tokens ||
+        head_dim <= 0 || aligned_head_dim < head_dim) {
         return;
     }
     ck_attention_causal_f16kv_args_t args = {
@@ -5564,7 +5565,8 @@ void attention_forward_causal_head_major_gqa_flash_strided_f16kv_workspace(
     float *rounded_kv, size_t rounded_kv_bytes)
 {
     if (!q || !k || !v || !output || num_heads <= 0 || num_kv_heads <= 0 ||
-        num_tokens <= 0 || kv_stride_tokens < num_tokens) {
+        num_tokens <= 0 || kv_stride_tokens < num_tokens ||
+        head_dim <= 0 || aligned_head_dim < head_dim) {
         return;
     }
     size_t elements = 0;
@@ -5602,9 +5604,13 @@ void attention_forward_causal_head_major_gqa_flash_strided_f16kv(
     int num_heads, int num_kv_heads, int num_tokens, int head_dim,
     int aligned_head_dim, int kv_stride_tokens)
 {
+    if (!q || !k || !v || !output || num_heads <= 0 || num_kv_heads <= 0 ||
+        num_tokens <= 0 || kv_stride_tokens < num_tokens ||
+        head_dim <= 0 || aligned_head_dim < head_dim) {
+        return;
+    }
     size_t elements = 0;
-    if (num_kv_heads > 0 && kv_stride_tokens > 0 && aligned_head_dim > 0 &&
-        (size_t)num_kv_heads <= SIZE_MAX / (size_t)kv_stride_tokens) {
+    if ((size_t)num_kv_heads <= SIZE_MAX / (size_t)kv_stride_tokens) {
         const size_t rows = (size_t)num_kv_heads * (size_t)kv_stride_tokens;
         if (rows <= SIZE_MAX / (size_t)aligned_head_dim) {
             elements = rows * (size_t)aligned_head_dim;
