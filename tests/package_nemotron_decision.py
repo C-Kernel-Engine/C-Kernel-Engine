@@ -17,18 +17,37 @@ def inputs(packed):
     return {"reads": reads}
 
 
-def package(root, request, output, readout=None):
+def package(root, request, output, readout=None, *, tree64=True):
     packed = prepare(root, request)
     config = json.loads((root / "config.json").read_text())
     labels = sorted({token for _, _, opts in packed.answers for _, token in opts})
     vocab = config["vocab_size"]
-    graph = build(config, packed, vocab, len(labels))
+    graph = build(config, packed, vocab, len(labels), tree64=tree64)
     dim = config["head_dim"]
     offsets, library, size = execute_graph(
         graph, Checkpoint(root, HASHES), output, {f"rope.full.{dim}": yarn(dim, config["rope_parameters"])},
         packed, None, None, labels, {"full"}, vocab, "model.embed_tokens.weight", 1., "scores",
         keep_arena=True, package=True, readout=load_readout(readout, labels, graph.width))
     write_manifest(output, packed, labels, vocab, offsets, library, size)
+    if isinstance(request.get("state"), str):
+        compile_state_input(root, output, packed)
+
+
+def compile_state_input(root, output, packed):
+    """Freeze question suffixes, leaving the UTF-8 state as a runtime input."""
+    from jinja2.sandbox import SandboxedEnvironment
+    from version.v8.scripts.compile_native_bpe_v8 import compile_text
+
+    template = SandboxedEnvironment().from_string((root / "decision_template.jinja").read_text())
+    prefix = template.render(decision_part="state", decision_content='{"state": "')
+    suffixes = []
+    for row in inputs(packed)["reads"]:
+        split = row.index(101)
+        suffixes.append(row[split:])
+    path = output / "decision.json"
+    manifest = json.loads(path.read_text())
+    compile_text(root / "tokenizer.json", output, plan=(prefix, suffixes, manifest))
+    path.write_text(json.dumps(manifest, indent=2))
 
 
 def write_manifest(output, packed, labels, vocab, offsets, library, size):
@@ -47,5 +66,6 @@ if __name__ == "__main__":
     for name in ("checkpoint", "request", "output"):
         parser.add_argument(name, type=Path)
     parser.add_argument("--readout", type=Path)
+    parser.add_argument("--fp64", action="store_true", help="package ordered FP64 projection and attention kernels")
     args = parser.parse_args()
-    package(args.checkpoint, json.loads(args.request.read_text()), args.output, args.readout)
+    package(args.checkpoint, json.loads(args.request.read_text()), args.output, args.readout, tree64=not args.fp64)
