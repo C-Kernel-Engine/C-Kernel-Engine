@@ -5,7 +5,27 @@
     "llama": {
       "template": "llama",
       "family": "llama",
-      "rope_factors": "rope_freqs.weight"
+      "rope_factors": "rope_freqs.weight",
+      "artifact_variants": [
+        {
+          "id": "indexed_swiglu_8x7b",
+          "match": {
+            "llama.expert_count": 8,
+            "llama.expert_used_count": 2,
+            "llama.feed_forward_length": 14336,
+            "llama.embedding_length": 4096
+          },
+          "template": "mixtral",
+          "indexed_experts": {
+            "count_key": "llama.expert_count",
+            "selected_key": "llama.expert_used_count",
+            "router": "ffn_gate_inp.weight",
+            "gate": "ffn_gate.{expert}.weight",
+            "up": "ffn_up.{expert}.weight",
+            "down": "ffn_down.{expert}.weight"
+          }
+        }
+      ]
     },
     "mistral3": {
       "template": "ministral3",

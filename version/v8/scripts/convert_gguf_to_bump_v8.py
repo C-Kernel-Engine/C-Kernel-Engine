@@ -1611,6 +1611,29 @@ class TensorInfo:
         return int(self.dims[1]) if len(self.dims) > 1 else 1
 
 
+def indexed_expert_bank(tensors, layer, contract, count, hidden, inner):
+    """Verify individually indexed SwiGLU projections before concatenating their rows."""
+    prefix = f"blk.{layer}."
+    router = tensors.get(prefix + contract["router"])
+    if (not router or router.dims != (hidden, count) or
+            router.ggml_type not in (GGML_TYPE_F16, GGML_TYPE_F32)):
+        raise GGUFError(f"layer {layer}: missing or invalid expert router")
+    bank = {"router": router}
+    for role in ("gate", "up", "down"):
+        dims = (inner, hidden) if role == "down" else (hidden, inner)
+        pattern = prefix + contract[role]
+        names = [pattern.format(expert=i) for i in range(count)]
+        left, right = pattern.split("{expert}")
+        actual = {k for k in tensors if k.startswith(left) and k.endswith(right)}
+        if set(names) != actual:
+            raise GGUFError(f"layer {layer}: incomplete or ambiguous {role} bank")
+        members = [tensors[k] for k in names]
+        if any(t.dims != dims or t.ggml_type != GGML_TYPE_Q4_K for t in members):
+            raise GGUFError(f"layer {layer}: invalid Q4_K expert {role} geometry or type")
+        bank[role] = members
+    return bank
+
+
 def split_projection_rows(packed: TensorInfo, width: int, rows: Sequence[int]) -> list[TensorInfo]:
     """Create contiguous GGUF row views without requantizing packed projections."""
     if packed.dims != (width, sum(rows)) or any(n <= 0 for n in rows):
@@ -4272,6 +4295,13 @@ def main() -> None:
 
         arch = str(meta.get("general.architecture", "llama"))
         artifact_contract = gguf_ck_artifact_contract(arch, meta)
+        indexed = artifact_contract.get("indexed_experts")
+        if indexed:
+            if args.bump_version != BUMP_VERSION_V5:
+                raise GGUFError("indexed expert banks require BUMPWGT5")
+            expert_count, selected = meta[indexed["count_key"]], meta[indexed["selected_key"]]
+            if not 0 < selected <= expert_count:
+                raise GGUFError("invalid number of selected experts")
         conversion_blocker = gguf_ck_conversion_blocker(arch)
         if conversion_blocker and not (args.inspect or args.list):
             raise GGUFError(f"HARD MODEL CONTRACT FAULT: {conversion_blocker}")
@@ -7769,6 +7799,12 @@ def main() -> None:
             gate = tensors.get(f"blk.{layer}.ffn_gate.weight")
             up = tensors.get(f"blk.{layer}.ffn_up.weight")
             down = tensors.get(f"blk.{layer}.ffn_down.weight")
+            bank = None
+            if indexed:
+                if any(t is not None for t in (gate, up, down)):
+                    raise GGUFError(f"layer {layer}: conflicting dense and expert projections")
+                bank = indexed_expert_bank(tensors, layer, indexed, expert_count, embed_dim, intermediate)
+                gate, up, down = (bank[key][0] for key in ("gate", "up", "down"))
             fused_gate_up = False
             combined = arch == "glm4" or artifact_contract.get("fused_gate_up") == "ffn_up.weight"
             if combined and gate is None and up is not None:
@@ -7924,11 +7960,11 @@ def main() -> None:
                 CK_DT_FP32,  # bv
                 wo_dt,
                 CK_DT_FP32,  # bo
-                gate_dt,
-                CK_DT_FP32,  # b1
-                down_dt,
-                CK_DT_FP32,  # b2
             ])
+            if indexed:
+                layer_dtypes.extend([CK_DT_FP32, gate_dt, up_dt, down_dt])
+            else:
+                layer_dtypes.extend([gate_dt, CK_DT_FP32, down_dt, CK_DT_FP32])
             if arch == "gemma4":
                 layer_dtypes.extend([
                     CK_DT_FP32,  # per_layer_inp_gate
@@ -7951,6 +7987,7 @@ def main() -> None:
                 "up": up,
                 "down": down,
                 "fused_gate_up": fused_gate_up,
+                "expert_bank": bank,
                 "bq": bq,  # Optional bias tensors (None if not present)
                 "bk": bk,
                 "bv": bv,
@@ -8230,6 +8267,24 @@ def main() -> None:
                 record_entry(f"layer.{layer}.bo", "fp32", bo_size)
                 write_f32_zeros(w, aligned_embed_dim)  # bo
 
+                if indexed:
+                    bank = info["expert_bank"]
+                    router = bank["router"]
+                    count = embed_dim * expert_count
+                    record_entry(f"layer.{layer}.moe_router", "fp32", count * 4)
+                    if router.ggml_type == GGML_TYPE_F16:
+                        copy_f16_to_f32_stream(f, data_start + router.offset, count, w)
+                    else:
+                        copy_bytes_stream(f, data_start + router.offset, count * 4, w)
+                    for role in ("gate", "up", "down"):
+                        members = bank[role]
+                        size = ggml_tensor_bytes(members[0])
+                        record_entry(f"layer.{layer}.moe_expert_{role}",
+                                     get_quant_type_name(members[0].ggml_type), len(members) * size)
+                        for tensor in members:
+                            copy_bytes_stream(f, data_start + tensor.offset, size, w)
+                    continue
+
                 # W1 (gate + up). Some GGUF writers already store this as
                 # one fused gate||up tensor (notably GLM4), while most store
                 # gate and up separately. CK consumes the concatenated layout.
@@ -8324,6 +8379,10 @@ def main() -> None:
                     "rms_eps": float(rms_eps) if rms_eps else 1e-5,
                     "tie_word_embeddings": bool(tie_word_embeddings),
                 }, arch)
+                if indexed:
+                    config.update(n_routed_experts=expert_count, num_experts_per_tok=selected,
+                                  experts_per_tok=selected, routed_scaling_factor=1.0,
+                                  moe_intermediate_size=intermediate)
                 if meta_float(contract_key("temperature_scale")):
                     config["attention_temperature_context_limit"] = rope_original_context_length
                 factor_key = artifact_contract.get("short_rope_factors")
@@ -8404,6 +8463,13 @@ def main() -> None:
                         "w1": get_quant_type_name(info["gate"].ggml_type),
                         "w2": get_quant_type_name(info["down"].ggml_type),
                     }
+                    if indexed:
+                        summary = quant_summary[f"layer.{i}"]
+                        summary.pop("w1")
+                        summary.pop("w2")
+                        summary["moe_router"] = "fp32"
+                        for role in ("gate", "up", "down"):
+                            summary["moe_expert_" + role] = get_quant_type_name(info[role].ggml_type)
                     if arch == "gemma4":
                         quant_summary[f"layer.{i}"].update({
                             "per_layer_inp_gate": "fp32",
@@ -8570,6 +8636,8 @@ def main() -> None:
         cfg["tie_word_embeddings"] = bool(tie_word_embeddings)
         cfg["num_merges"] = num_merges
         cfg["total_vocab_bytes"] = total_vocab_bytes
+        if indexed:
+            cfg.update(num_local_experts=expert_count, num_experts_per_tok=selected)
         layer_kinds = gguf_ck_layer_kinds_from_map(arch, num_layers)
         if layer_kinds:
             cfg["layer_kinds"] = layer_kinds
