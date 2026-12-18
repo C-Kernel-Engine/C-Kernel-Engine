@@ -25,12 +25,12 @@ def packed_graph(graph, *, q8_activations=False, q8_experts=False):
             g.weights[key] = (shape, dtype)
             return packed_weight_bytes(shape, dtype)
 
-        if node["kernel"] == "audio_text_embedding_token_major_f32":
+        if node.get("kernel") == "audio_text_embedding_token_major_f32":
             node.update(op="embedding_lookup_q8_0_checked", kernel="embedding_lookup_q8_0_checked_f32")
             p["call_constants"] = dict(ids_elements=p["T"], table_bytes=bind("table"),
                                        output_elements=p["T"]*p["C"], tokens=p["T"],
                                        vocabulary=p["V"], width=p["C"])
-        elif node["kernel"] == "linear_rows_checked_no_bias_f32":
+        elif node.get("kernel") == "linear_rows_checked_no_bias_f32":
             node.update(op="linear_rows_q8_0_checked", kernel="linear_rows_q8_0_checked_f32")
             p["call_constants"] = dict(rows=p["M"], width=p["K"], channels=p["N"],
                                        input_elements=p["M"]*p["K"], output_elements=p["M"]*p["N"],
@@ -38,7 +38,7 @@ def packed_graph(graph, *, q8_activations=False, q8_experts=False):
             if q8_activations:
                 node["kernel"] = "linear_rows_q8_0_checked_q8_activation"
                 p["call_constants"]["activation_bytes"] = p["M"] * (p["K"] // 32 * 34 + p["N"] * 4)
-        elif node["kernel"] == "routed_swiglu_experts_checked_f32":
+        elif node.get("kernel") == "routed_swiglu_experts_checked_f32":
             node["kernel"] = "routed_swiglu_experts_checked_q4_k_q8_0"
             found_experts = True
             if q8_experts:

@@ -1,0 +1,48 @@
+{
+  "rmsnorm_rows_checked": {
+    "op": "rmsnorm_rows_checked",
+    "operation_interface": "rmsnorm.checked_rows.fp32.v1",
+    "template_ops": [
+      "rmsnorm_rows_checked"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "rmsnorm_checked_fp32_square_fp32_sum",
+        "validation": "validated",
+        "evidence": "tests/test_v8_numerical_contract_coverage.py"
+      }
+    },
+    "checkpoint": {
+      "id": "checked.rmsnorm_rows_checked",
+      "producer": "rmsnorm_rows_checked",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  },
+  "rmsnorm_f32_square_f64_sum_rows_checked": {
+    "op": "rmsnorm_f32_square_f64_sum_rows_checked",
+    "operation_interface": "rmsnorm.checked_rows.f32_square_f64_sum.v1",
+    "template_ops": [
+      "rmsnorm_f32_square_f64_sum_rows_checked"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "rmsnorm_checked_fp32_square_fp64_sum",
+        "validation": "validated",
+        "evidence": "tests/test_v8_numerical_contract_coverage.py"
+      }
+    },
+    "checkpoint": {
+      "id": "checked.rmsnorm_f32_square_f64_sum_rows_checked",
+      "producer": "rmsnorm_f32_square_f64_sum_rows_checked",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  }
+}

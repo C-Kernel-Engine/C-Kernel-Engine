@@ -161,6 +161,26 @@ def image_graph(name, *, height, width, patch, merge, channels, heads, inner, la
                 tokens=tokens, features=tokens * channels, hidden_elements=tokens * inner,
                 output_width=output_width, projection_elements=geometry["projected_rows"] * output_width,
                 **geometry)
+    # Resolve shared operations once per declaration, before expanding repeated
+    # layers. Shape and ABI binding still use the selected provider's map.
+    unresolved = [node for section in ("header", "body", "footer")
+                  for node in spec[section] if "kernel" not in node]
+    if unresolved:
+        from version.v8.scripts import resolve_numerical_execution_contracts_v8 as resolver
+        shared = resolver.load_json(V8 / "circuits/shared/numerical_operations.json")
+        contracts = resolver.load_json(resolver.DEFAULT_CONTRACTS)
+        providers = resolver.load_kernel_capabilities(contracts=contracts)
+        selected = {}
+        for node in unresolved:
+            op = node.get("op")
+            if op not in shared or "aligned" in node:
+                raise ValueError("expected a shared numerical operation without dispatch overrides")
+            if op not in selected:
+                plan = resolver.resolve_contract(
+                    {"name": name, "required_numerical_contracts": {op: shared[op]}},
+                    contracts, providers, operation=op, phase="prefill", mode="production")
+                selected[op] = plan["kernel"]["id"]
+            node["kernel"] = selected[op]
     graph = Graph(name, tokens, channels, heads, inner)
     graph.buffers["input"]["shape"] = [height * width, 3]
     maps = {}

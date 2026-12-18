@@ -119,7 +119,7 @@ def glm_decoder(config, capacity, *, draft):
 def routed_decoder(c, capacity, draft, compressed):
     prefix = f"model.layers.{c['num_hidden_layers']}."
     return decoder(c, capacity, draft=draft, prefix=prefix, joins=("enorm", "hnorm"),
-                   norm_provider=("rmsnorm_f32_square_f64_sum_rows_checked",)*2,
+                   norm_operation="rmsnorm_f32_square_f64_sum_rows_checked",
                    ingress=("enorm", "hnorm", "eh_proj"),
                    table=prefix+"embed_tokens" if draft else "model.embed_tokens",
                    final="shared_head.norm", head=prefix+"shared_head.head" if draft else "lm_head",

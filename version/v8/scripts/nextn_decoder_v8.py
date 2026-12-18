@@ -3,7 +3,7 @@ from version.v8.scripts.checked_circuit_authoring_v8 import Graph, execution_por
 
 
 def decoder(config, capacity, *, draft, prefix, joins, ingress, table, final, head, rotary,
-            projections=None, routed=None, norm_provider=("rmsnorm_rows_checked", "rmsnorm_rows_checked_f32")):
+            projections=None, routed=None, norm_operation="rmsnorm_rows_checked"):
     w, n, v = (config[key] for key in ("hidden_size", "intermediate_size", "vocab_size"))
     h, kv, d = (config[key] for key in ("num_attention_heads", "num_key_value_heads", "head_dim"))
     eps, theta = config["rms_norm_eps"], config["rope_theta"]
@@ -15,7 +15,7 @@ def decoder(config, capacity, *, draft, prefix, joins, ingress, table, final, he
     g.circuit["native_entry"]["params"].append({"c_type": "size_t", "name": "position"})
 
     def norm(name, source, key, w=w):
-        g.op(name, *norm_provider, {"input": source}, w,
+        g.op(name, norm_operation, None, {"input": source}, w,
              dict(input_elements=w, input_stride=w, gamma_elements=w, output_elements=w,
                   output_stride=w, rows=1, width=w),
              refs={"gamma": g.weight(key+".weight", w)}, R=1, C=w, eps=eps)

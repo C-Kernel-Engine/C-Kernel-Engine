@@ -7032,6 +7032,94 @@
       },
       "position_transform": null,
       "description": "Primary output and output gradient are FP32; named saved_input and saved_weight ports are BF16. RNE BF16 saved operands; FP32 outputs and gradients. Identity derivative of operand rounding; VJP evaluated at rounded operands. Not default torch.autocast. Independent PyTorch FP32 matmul on explicit BF16-rounded operands; custom autograd identity rounding VJP. FP32 bias added after the ordered dot; bias VJP sums rows in ascending FP32 order."
+    },
+    "rmsnorm_checked_fp32_square_fp32_sum": {
+      "operator_family": "rmsnorm",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "weight": "fp32",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "ascending_fp32_squares_then_fp32_sum_and_division_then_fp32_mean_plus_eps_sqrt_reciprocal_then_input_times_scale_times_gamma"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "square_product",
+          "reduction_update",
+          "reduction_finalize",
+          "pointwise_sum",
+          "norm_sqrt",
+          "reciprocal",
+          "normalization_scale",
+          "weighted_product",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "sum",
+        "order": "left_to_right",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Checked rows. Round each square to FP32 before sequential FP32 addition. Divide in accumulator precision and round mean to FP32 before adding epsilon. FP32 sqrt, reciprocal and two left-associated multiplications."
+    },
+    "rmsnorm_checked_fp32_square_fp64_sum": {
+      "operator_family": "rmsnorm",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "weight": "fp32",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp64",
+        "contraction": "disabled",
+        "evaluation_order": "ascending_fp32_squares_then_fp64_sum_and_division_then_fp32_mean_plus_eps_sqrt_reciprocal_then_input_times_scale_times_gamma"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "square_product",
+          "reduction_update",
+          "reduction_finalize",
+          "pointwise_sum",
+          "norm_sqrt",
+          "reciprocal",
+          "normalization_scale",
+          "weighted_product",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "sum",
+        "order": "left_to_right",
+        "partial_accumulator": "fp64",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Checked rows. Round each square to FP32 before sequential FP64 addition. Divide in accumulator precision and round mean to FP32 before adding epsilon. FP32 sqrt, reciprocal and two left-associated multiplications."
     }
   }
 }

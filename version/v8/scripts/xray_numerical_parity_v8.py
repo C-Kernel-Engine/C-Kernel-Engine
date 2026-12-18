@@ -148,8 +148,30 @@ def _index_manifest(manifest: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
     return indexed
 
 
-def _metadata_fault(subject: Dict[str, Any], oracle: Dict[str, Any], required: Iterable[str]) -> tuple[str, str] | None:
+def _contract_registries():
+    return tuple(load_json(V8_ROOT / "contracts" / name)["contracts"]
+                 for name in ("numerical_execution.json", "attention_reductions.json"))
+
+
+def _metadata_fault(subject: Dict[str, Any], oracle: Dict[str, Any], required: Iterable[str],
+                    registries=None) -> tuple[str, str] | None:
     field_map = {"checkpoint_id": "checkpoint_id", "producer": "producer", "logical_layout": "logical_layout", "axis_names": "axis_names", "resolved_contract_id": "resolved_contract_id", "kernel_id": "kernel_id", "function": "function"}
+    left, right = (entry.get("resolved_contract_id") for entry in (subject, oracle))
+    contract_fault = None
+    if left and right and left != right:
+        # Known contracts take precedence over tensor tolerances. A higher
+        # precision reference can explicitly use a separate tolerance profile.
+        registry, attention = registries or _contract_registries()
+        if left in attention and right in attention:
+            contract_fault = "REDUCTION_CONTRACT_MISMATCH"
+        elif left in registry and right in registry:
+            a, b = registry[left], registry[right]
+            if a["position_transform"] != b["position_transform"]:
+                contract_fault = "POSITION_CONTRACT_MISMATCH"
+            elif a["reduction"] != b["reduction"]:
+                contract_fault = "REDUCTION_CONTRACT_MISMATCH"
+            else:
+                contract_fault = "NUMERICAL_CONTRACT_MISMATCH"
     for requested in required:
         field = field_map.get(requested, requested)
         if subject.get(field) == oracle.get(field):
@@ -159,6 +181,8 @@ def _metadata_fault(subject: Dict[str, Any], oracle: Dict[str, Any], required: I
         if field in {"logical_layout", "axis_names", "logical_shape"}:
             return "LAYOUT_MISMATCH", field
         if field == "resolved_contract_id":
+            if contract_fault:
+                return contract_fault, field
             checkpoint_id = str(subject.get("checkpoint_id", ""))
             if "rope" in checkpoint_id or "position" in checkpoint_id:
                 return "POSITION_CONTRACT_MISMATCH", field
@@ -168,6 +192,8 @@ def _metadata_fault(subject: Dict[str, Any], oracle: Dict[str, Any], required: I
         if field in {"kernel_id", "function"}:
             return "KERNEL_BINDING_MISMATCH", field
         return "CHECKPOINT_ABI_MISMATCH", field
+    if contract_fault:
+        return contract_fault, "resolved_contract_id"
     if subject["storage_dtype"] != oracle["storage_dtype"]:
         return "STORAGE_CONTRACT_MISMATCH", "storage_dtype"
     return None
@@ -438,6 +464,7 @@ def compare_manifests(
     first_non_exact = None
     last_passing_checkpoint = None
     unresolved_contracts = []
+    registries = _contract_registries()
     active_order = profile["checkpoint_order"] if checkpoint_order is None else checkpoint_order
     if not active_order or len(set(active_order)) != len(active_order):
         raise XRayError("expected a nonempty, unique checkpoint order")
@@ -451,7 +478,7 @@ def compare_manifests(
             break
         if left.get("resolved_contract_id") == "unresolved":
             unresolved_contracts.append(checkpoint_id)
-        mismatch = _metadata_fault(left, right, profile["required_match_fields"])
+        mismatch = _metadata_fault(left, right, profile["required_match_fields"], registries)
         if mismatch is not None:
             classification, field = mismatch
             row = {"checkpoint_id": checkpoint_id, "status": "fail", "classification": classification, "field": field, "subject": left.get(field), "oracle": right.get(field)}

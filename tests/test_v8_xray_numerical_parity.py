@@ -362,6 +362,23 @@ class XRayNumericalParityTests(unittest.TestCase):
         with self.assertRaisesRegex(xray.XRayError, "runtime_library hash changed"):
             xray._index_manifest(stale)
 
+    def test_reduction_disagreement_precedes_equal_tensor_values(self):
+        path = self.root / "identical.f32"
+        np.zeros(6, np.float32).tofile(path)
+        name = "vision.layer.0.output"
+        self.profile["required_match_fields"].remove("resolved_contract_id")
+        for native, oracle in [
+            ("rmsnorm_checked_fp32_square_fp32_sum", "rmsnorm_checked_fp32_square_fp64_sum"),
+            ("fp32_online", "fp32_llama_regular"),
+        ]:
+            with self.subTest(contract=native):
+                left = dict(self.entry(name, path), resolved_contract_id=native)
+                right = dict(self.entry(name, path), resolved_contract_id=oracle)
+                report = xray.compare_manifests(self.manifest("ck", [left]),
+                                                self.manifest("pytorch", [right]),
+                                                self.profile, checkpoint_order=[name])
+                self.assertEqual(report["first_divergence"]["classification"], "REDUCTION_CONTRACT_MISMATCH")
+
     def test_storage_mismatch_is_classified_before_value_comparison(self):
         a = self.root / "a.f32"; b = self.root / "b.f32"
         np.zeros(6, np.float32).tofile(a); np.zeros(6, np.float32).tofile(b)

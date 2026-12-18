@@ -84,7 +84,10 @@ def certify(
                 "logical_layout": "token_major",
                 "axis_names": ["token", "channel"],
                 "physical_axis_names": ["token", "channel"],
-                "resolved_contract_id": f"{model}.{name}.fp32",
+                "resolved_contract_id": (
+                    op.get("resolved_contract", {}).get("resolved_contract_id", "unresolved")
+                    if native else "numpy.dense_reference"
+                ),
                 "kernel_id": op["call_abi"]["kernel_id"] if native else "numpy",
                 "function": op["function"] if native else "numpy_reference",
             }
@@ -205,7 +208,9 @@ def check_rmsnorm_reductions(folder, view, weight, eps, depth):
         src, gamma = expected[name]
         args = {arg["name"]: arg for arg in op["args"]}
         if (
-            op["call_abi"]["kernel_id"] != kernel
+            op.get("resolved_contract", {}).get("resolved_contract_id") != "rmsnorm_checked_fp32_square_fp64_sum"
+            or op["resolved_contract"]["semantics"]["reduction"]["partial_accumulator"] != "fp64"
+            or op["call_abi"]["kernel_id"] != kernel
             or op["function"] != kernel
             or args["input"]["buffer_ref"] != src
             or args["output"]["buffer_ref"] != name
@@ -235,6 +240,7 @@ def check_rmsnorm_reductions(folder, view, weight, eps, depth):
             {
                 "checkpoint_id": name,
                 "call_idx": op["idx"],
+                "resolved_contract_id": op["resolved_contract"]["resolved_contract_id"],
                 "elements": int(x.size),
                 "mismatched_elements": int(different.sum()),
             }

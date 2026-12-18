@@ -24,7 +24,7 @@ def select_bf16_projection_reduction(ops, reduction):
     if reduction == "fp64":
         return
     for op in ops:
-        spec = _BF16_PROJECTIONS.get(op["kernel"])
+        spec = _BF16_PROJECTIONS.get(op.get("kernel"))
         if spec is None:
             continue
         kernel, dims = spec
@@ -252,6 +252,8 @@ class Graph:
         node = {"id": name, "op": operation, "kernel": kernel, "returns_status": True,
                 "graph_slots": {"inputs": sources, "outputs": {"output": name}},
                 "params": {**params, "call_constants": scalars}}
+        if kernel is None:
+            del node["kernel"]
         if refs:
             node["weight_refs"] = refs
         self.ops.append(node)
@@ -305,7 +307,7 @@ def select_contiguous_panel32(op):
 def _select_contiguous_f32_linear(op, provider):
     params = op["params"]
     constants = params["call_constants"]
-    if op["kernel"] != "linear_rows_checked_f32" or any(
+    if op.get("kernel") != "linear_rows_checked_f32" or any(
         constants[f"linear_{role}_stride"] != params[dimension]
         for role, dimension in (("input", "K"), ("weight", "K"), ("output", "N"))
     ):
@@ -330,7 +332,7 @@ def normalized_pair(g, width, epsilon, norm_keys):
         g.op(
             role,
             "rmsnorm_rows_checked",
-            "rmsnorm_rows_checked_f32",
+            None,
             {"input": "external:" + source},
             width,
             {

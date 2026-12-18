@@ -125,6 +125,10 @@ def compile_checked_provider_replay(root, entry, operations, *, mode="prefill", 
 
 def _compile_checked_plan(root, source, circuit, layout, call_ir, providers, exported, support, generated,
                           policy):
+    for call in call_ir["operations"]:
+        semantics = call.get("resolved_contract", {}).get("semantics", {})
+        if policy["fp_contract"] != "off" and semantics.get("compute", {}).get("contraction") == "disabled":
+            raise ValueError(f"{call['function']}: numerical contract forbids floating-point contraction")
     target_flags = checked_target_flags(policy["target_isa"])
     # Portable replay uses the engine's serial-build treatment of legacy pragmas.
     pragma_flags = ["-Wno-unknown-pragmas"] if policy.get("provider_replay") else []
