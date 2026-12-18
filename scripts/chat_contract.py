@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import ast
 import copy
 import hashlib
 import json
@@ -294,13 +295,30 @@ def _infer_explicit_contract_name(
 def resolve_declared_chat_contract(declarations: dict[str, Any], chat_template: Optional[str]):
     """Apply only a circuit-declared override for the exact publisher template."""
     declared_contract = normalize_chat_contract(declarations.get("chat_contract"))
-    if declared_contract is not None and chat_template:
+    if chat_template:
         digest = hashlib.sha256(chat_template.encode("utf-8")).hexdigest()
         overrides = declarations.get("chat_contract_by_template_sha256", {}).get(digest)
         if overrides is not None:
             if not isinstance(overrides, dict):
                 raise ValueError(f"invalid chat contract override for template SHA-256 {digest}")
-            declared_contract = normalize_chat_contract({**declared_contract, **overrides})
+            # A base decoder may serve several unrelated instruction protocols.
+            # With no default, only a complete digest-specific declaration is valid.
+            if declared_contract is None and not all(
+                isinstance(overrides.get(key), str) and overrides[key]
+                for key in ("name", "turn_prefix", "assistant_generation_prefix")
+            ):
+                raise ValueError(f"incomplete chat contract for template SHA-256 {digest}")
+            merged = {**(declared_contract or {}), **overrides}
+            variable = merged.pop("default_system_variable", None)
+            if variable:
+                # Only read a static string in an exact, circuit-pinned template.
+                pattern = r"{%-?\s*set\s+" + re.escape(variable) + r"\s*=\s*(.*?)\s*-?%}"
+                match = re.search(pattern, chat_template, re.S)
+                value = ast.literal_eval(match.group(1)) if match else None
+                if not isinstance(value, str):
+                    raise ValueError("expected a static default system message")
+                merged.update(default_system_prompt=value, inject_default_system_prompt=True)
+            declared_contract = normalize_chat_contract(merged)
     return declared_contract
 
 
@@ -325,7 +343,9 @@ def build_chat_contract(
         model_type=model_type,
         template_name=template_name,
     )
-    if explicit_name:
+    pinned = bool(chat_template and hashlib.sha256(chat_template.encode()).hexdigest()
+                  in declarations.get("chat_contract_by_template_sha256", {}))
+    if explicit_name and not pinned:
         explicit_contract = (
             _build_llama_chatml_contract(chat_template)
             if explicit_name == "llama_chatml"

@@ -350,6 +350,8 @@ def compile_checked_weight_graph(folder, graph, weights, declarations, *, source
             offset += size
             continue
         w = weights[name]
+        if isinstance(w, memoryview):
+            w = np.asarray(w)
         if dtype in {"F32", "BF16", "I8", "I32"}:
             storage_dtype = {"F32": np.float32, "BF16": np.uint16, "I8": np.int8, "I32": np.int32}[dtype]
             valid = list(w.shape) == shape and w.dtype == storage_dtype
@@ -419,3 +421,49 @@ def compile_checked_weight_graph(folder, graph, weights, declarations, *, source
                           buffer=arena, offset=buffers[name]["abs_offset"])
 
     return fn,arena,view,loaded
+
+
+def export_checked_ir(folder, destination):
+    """Preserve a checked stage for the v8 viewer without exporting weights or binaries."""
+    from version.v8.tools.open_ir_visualizer_v8 import generate_html_report
+
+    calls = json.loads((folder / "call.json").read_text())
+    mode = calls["mode"]
+    if mode not in ("prefill", "decode") or not calls.get("operations"):
+        raise ValueError("expected a nonempty lowered inference stage")
+    destination.mkdir()
+    for filename in ("generated.c", "circuit.json", "build-identity.json"):
+        shutil.copyfile(folder / filename, destination / filename)
+    shutil.copyfile(folder / "layout.json", destination / f"layout_{mode}.json")
+    shutil.copyfile(folder / "call.json", destination / f"lowered_{mode}_call.json")
+    generate_html_report(destination, output_path=destination / "ir_report.html",
+                         run_dir=destination, strict_run_artifacts=True)
+
+
+def dense_f32_loader(path, declarations, constants, sources):
+    """Adapt immutable dense file slices and build-time constants to the checked graph loader.
+
+    Each source declares its file offset, scalar encoding, physical shape and
+    optional axis permutation before flattening to the logical matrix shape.
+    """
+    import numpy as np
+
+    if set(constants) & set(sources) or set(constants) | set(sources) != set(declarations):
+        raise ValueError("incompatible dense tensor inventory")
+
+    def load(name):
+        shape, dtype = declarations[name]
+        if dtype != "F32":
+            raise ValueError("expected a dense F32 target")
+        if name in constants:
+            yield np.asarray(constants[name], dtype=np.float32)
+            return
+        offset, encoding, physical, axes = sources[name]
+        if encoding not in ("<f2", "<f4") or offset < 0:
+            raise ValueError(f"invalid source format: {name}")
+        value = np.memmap(path, mode="r", offset=offset, dtype=encoding, shape=physical)
+        if axes is not None:
+            value = value.transpose(axes).reshape(shape)
+        yield np.asarray(value, dtype=np.float32)
+
+    return load

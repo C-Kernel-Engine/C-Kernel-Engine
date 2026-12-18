@@ -390,6 +390,20 @@ void rope_precompute_cache(float *cos_cache,
                            const char *scaling_type,
                            float scaling_factor)
 {
+    rope_precompute_cache_factored(cos_cache, sin_cache, max_seq_len, head_dim,
+                                   base, rotary_dim, scaling_type, scaling_factor, NULL);
+}
+
+void rope_precompute_cache_factored(float *cos_cache,
+                           float *sin_cache,
+                           int max_seq_len,
+                           int head_dim,
+                           float base,
+                           int rotary_dim,
+                           const char *scaling_type,
+                           float scaling_factor,
+                           const float *freq_factors)
+{
     // Use rotary_dim = head_dim if not specified
     if (rotary_dim <= 0 || rotary_dim > head_dim) {
         rotary_dim = head_dim;
@@ -417,6 +431,9 @@ void rope_precompute_cache(float *cos_cache,
             const float exponent = ((float)(2 * i)) / (float)rotary_dim;
             const float freq_f = 1.0f / powf(base, exponent);
             float angle_f = effective_pos * freq_f;
+            if (freq_factors) {
+                angle_f /= freq_factors[i];
+            }
             cos_cache[pos * rotary_half + i] = cosf(angle_f);
             sin_cache[pos * rotary_half + i] = sinf(angle_f);
         }

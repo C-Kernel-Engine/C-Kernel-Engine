@@ -2,6 +2,7 @@
 
 import copy
 import json
+import math
 from typing import List, Dict, Any, Optional, Tuple
 
 from .configuration import (
@@ -934,7 +935,8 @@ def generate_init_ir_lower_3(init_ir: Dict, layout: Dict) -> Dict:
             param.get("source")
             for param in ((call_abi_entry or {}).get("call_abi", {}).get("params", []))
         ]
-        if op_type == "rope_init" and call_abi_sources == standard_rope_sources:
+        factored = call_abi_sources == standard_rope_sources + ["config:rope_freq_factors"]
+        if op_type == "rope_init" and (call_abi_sources == standard_rope_sources or factored):
             # rope_precompute_cache(float *cos_cache, float *sin_cache, int max_seq_len,
             #                      int head_dim, float base, int rotary_dim,
             #                      const char *scaling_type, float scaling_factor)
@@ -1003,6 +1005,15 @@ def generate_init_ir_lower_3(init_ir: Dict, layout: Dict) -> Dict:
                 "source": "config:rope_scaling_factor",
                 "expr": f"{scaling_factor}f",  # Emit as float literal
             })
+
+            if factored:
+                factors = params["freq_factors"]["value"]
+                if (not isinstance(factors, list) or len(factors) != int(rotary_dim) // 2
+                        or not all(isinstance(x, (float, int)) and math.isfinite(x) and x > 0 for x in factors)):
+                    raise ValueError("invalid RoPE frequency divisors")
+                literals = ", ".join(float(x).hex() + "f" for x in factors)
+                args.append({"name": "freq_factors", "source": "config:rope_freq_factors",
+                             "expr": "(const float[]){" + literals + "}"})
 
         elif op_type == "rope_init" and func == "rope_precompute_cache_split":
             # rope_precompute_cache_split(float *cos_cache, float *sin_cache,

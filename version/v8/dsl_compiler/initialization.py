@@ -53,11 +53,15 @@ def _resolve_tokenizer_contract(
                 explicit_contract = tok_contract
                 break
 
+    circuit_type = str(circuit_contract.get("tokenizer_type") or "").strip().lower()
+    accepted = circuit_contract.get("accepted_tokenizer_types", [circuit_type])
+    if not isinstance(accepted, list) or circuit_type not in accepted:
+        raise ValueError("invalid circuit tokenizer alternatives")
+
     if isinstance(explicit_contract, dict):
         explicit_type = str(explicit_contract.get("tokenizer_type") or "").strip().lower()
         if explicit_type:
-            circuit_type = str(circuit_contract.get("tokenizer_type") or "").strip().lower()
-            if circuit_type and circuit_type != explicit_type:
+            if circuit_type and explicit_type not in accepted:
                 raise ValueError("circuit/imported tokenizer type mismatch")
             resolved = copy.deepcopy(explicit_contract)
             if "bos_policy" in circuit_contract:
@@ -75,8 +79,7 @@ def _resolve_tokenizer_contract(
         fallback_type = "sentencepiece"
     else:
         fallback_type = template_type
-    circuit_type = str(circuit_contract.get("tokenizer_type") or "").strip().lower()
-    if fallback_type and circuit_type and fallback_type != circuit_type:
+    if fallback_type and circuit_type and fallback_type not in accepted:
         raise ValueError("circuit/imported tokenizer type mismatch")
     resolved = {"tokenizer_type": fallback_type or circuit_type} if (fallback_type or circuit_type) else {}
     if "bos_policy" in circuit_contract:
@@ -162,6 +165,7 @@ def _generate_tokenizer_c_code(tokenizer_type: str, vocab_size: int, num_merges:
             pretokenizer_profiles = {
                 "unicode_split_isolated": "CK_BPE_PRETOKENIZER_UNICODE_SPLIT_ISOLATED",
                 "bytelevel_simple": "CK_BPE_PRETOKENIZER_BYTELEVEL_SIMPLE",
+                "digit_triples": "CK_BPE_PRETOKENIZER_DIGIT_TRIPLES",
             }
             if pretokenizer and pretokenizer not in pretokenizer_profiles:
                 raise ValueError(f"unsupported BPE pretokenizer profile: {pretokenizer}")
@@ -466,6 +470,17 @@ CK_EXPORT int32_t ck_model_lookup_token(const char *text) {
             special_ids_lines.append("                " + (str(mask_id) if mask_id is not None else "g_model->tokenizer->mask_id") + ");")
             config_lines.extend(special_ids_lines)
 
+        rstrip = (chat_contract or {}).get("rstrip_special_tokens", [])
+        if not isinstance(rstrip, list) or any(
+            marker not in _collect_chat_marker_strings(chat_contract) for marker in rstrip
+        ):
+            raise ValueError("rstrip requires declared special tokens")
+        if rstrip:
+            pieces = ", ".join(_c_string_literal(marker) for marker in rstrip)
+            config_lines.extend([
+                f"            static const char *const rstrip[] = {{{pieces}, NULL}};",
+                "            g_model->tokenizer->rstrip_special_tokens = rstrip;",
+            ])
         config_block = "\n".join(config_lines)
         special_ids_reset_block = ""
         if special_ids_lines:
@@ -473,6 +488,18 @@ CK_EXPORT int32_t ck_model_lookup_token(const char *text) {
                 "            /* Re-apply GGUF special IDs after alias registration. */",
                 *special_ids_lines
             ])
+        # Match exact vocabulary pieces from the selected chat contract, as
+        # the BPE path does. Never split an instruction delimiter as plain text.
+        spm_markers = dict.fromkeys((
+            "<unk>", "<s>", "</s>", "<bos>", "<eos>", "<pad>", "<mask>",
+            "<start_of_turn>", "<end_of_turn>",
+            "<|im_start|>", "<|im_end|>", "<|eot_id|>", "<|endoftext|>",
+            "<think>", "</think>", "<tool_call>", "</tool_call>",
+            *_collect_chat_marker_strings(chat_contract),
+        ))
+        special_token_lines = "\n".join(
+            f"                    {_c_string_literal(marker)}," for marker in spm_markers
+        )
         return {
             "type": "spm",
             "include": '#include "tokenizer/tokenizer.h"',
@@ -520,10 +547,7 @@ CK_EXPORT int32_t ck_model_lookup_token(const char *text) {
             /* Register special tokens for SPM matching. */
             if (!getenv("CK_SKIP_SPM_SPECIALS")) {{
                 static const char *special_tokens[] = {{
-                    "<unk>", "<s>", "</s>", "<bos>", "<eos>", "<pad>", "<mask>",
-                    "<start_of_turn>", "<end_of_turn>",
-                    "<|im_start|>", "<|im_end|>", "<|eot_id|>", "<|endoftext|>",
-                    "<think>", "</think>", "<tool_call>", "</tool_call>",
+{special_token_lines}
                     NULL
                 }};
                 for (int i = 0; special_tokens[i] != NULL; i++) {{
@@ -829,6 +853,9 @@ def generate_init_ops(manifest: Dict, config: Dict) -> List[Dict]:
         head_dim = max(int(config["head_dim"]), rotary_dim)
         max_seq_len = config["context_length"]
 
+        if max_seq_len > config.get("attention_temperature_context_limit", max_seq_len):
+            raise ValueError("context requires position-dependent attention temperature scaling")
+
         # RoPE scaling (for extended context models like Llama 3.1)
         rope_scaling_type = config["rope_scaling_type"]
         rope_scaling_factor = config["rope_scaling_factor"]
@@ -839,6 +866,11 @@ def generate_init_ops(manifest: Dict, config: Dict) -> List[Dict]:
         rope_attn_factor = config.get("rope_attn_factor", 1.0)
 
         rope_init_kernel = template_kernels.get("rope_init", "rope_precompute_cache")
+        factors = config.get("rope_freq_factors")
+        if factors is not None:
+            if max_seq_len > config.get("rope_factor_context_limit", max_seq_len):
+                raise ValueError("requested context requires long RoPE scaling")
+            rope_init_kernel = template_kernels["rope_init_factored"]
         rope_init_abi = kernel_call_abis.get(rope_init_kernel, {})
         rope_init_op = str(rope_init_abi.get("op") or "rope_init")
         rope_init_params = {
@@ -862,6 +894,8 @@ def generate_init_ops(manifest: Dict, config: Dict) -> List[Dict]:
                 "value": float(config.get("rope_mscale_all_dim", 1.0)),
             },
         }
+        if factors is not None:
+            rope_init_params["freq_factors"] = {"source": "config:rope_freq_factors", "value": factors}
         if rope_init_kernel != "rope_precompute_cache_split":
             rope_init_params["rotary_dim"] = {"source": "dim:rotary_dim", "value": rotary_dim}
             rope_init_params["scaling_type"] = {"source": "config:rope_scaling_type", "value": rope_scaling_type}

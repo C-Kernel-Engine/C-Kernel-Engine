@@ -65,6 +65,35 @@ git config core.hooksPath
 
 It should print `.githooks`. If not, pushes will **not** run the pre-checks/e2e.
 
+### Generated C execution boundary
+
+Finish the current model before starting another in the same workstream.
+This applies to language, vision, robotics, ASR, TTS, training and other
+model capabilities. Keep the same stream ID through partial PRs. Separate
+streams are for independently scoped work. A component pass, synthetic
+fixture or successful compile alone cannot establish model completion.
+
+In the PR evidence section include one line such as the following.
+
+```text
+Execution: partial trained-mtp
+```
+
+Use `partial` while any required computation still runs outside the generated
+path. Record the model, capability, required stages and remaining gap in
+[`version/v8/testing/execution/<stream>.json`](version/v8/testing/execution/trained-mtp.json).
+Use `generated-e2e` with the same stream ID only when the
+[completion evidence](version/v8/testing/README.md#generated-c-completion)
+is present. For changes without a model capability, use
+`Execution: infrastructure <reason>`. Changes to circuit or model map JSON
+require a record. Documentation-only PRs may omit the line.
+
+Run the same check locally against committed files.
+
+```sh
+python3 scripts/check_execution_boundary.py origin/main HEAD --body-file /path/to/pr-body.md
+```
+
 ### Pre-Merge Requirements
 
 Before merging to `main`, ALL of these must pass:
