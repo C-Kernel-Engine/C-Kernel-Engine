@@ -1,0 +1,24 @@
+{
+  "audio_istft_complex_window_checked": {
+    "op": "audio_istft_complex_window_checked",
+    "template_ops": [
+      "audio_istft_complex_window_checked"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "audio_istft_complex_window_bf16_fold",
+        "validation": "observed",
+        "evidence": "version/v8/kernel_maps/audio_istft_complex_window_bf16_envelope_f32_checked.json"
+      }
+    },
+    "checkpoint": {
+      "id": "ming3_tts_waveform_from_spectrum_bounded.audio_istft_complex_window_checked.output",
+      "producer": "audio_istft_complex_window_checked",
+      "logical_layout": "sample_major",
+      "axis_names": [
+        "sample"
+      ]
+    },
+    "operation_interface": "audio.istft.cartesian.explicit_window.crop.bf16_fold.fp32.v1"
+  }
+}

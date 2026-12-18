@@ -35,6 +35,7 @@ def build_circuit(frames=4,n_fft=3528,hop=882):
         'native_entry':{'function':'ck_ming3_waveform_from_spectrum_bounded',
             'params':[{'c_type':'uint8_t *','name':'arena'},{'c_type':'size_t','name':'arena_bytes'}],
             'arena':{'pointer':'arena','bytes':'arena_bytes'}},
+        "required_numerical_contracts": json.loads((OUTPUT.parent / "shared/ming3_tts_waveform_from_spectrum_bounded.json").read_text()),
         'sequence':['waveform'],'block_types':{'waveform':{'sequence':['header','body','footer'],
             'header':[],'body':{'type':'dense','ops':[op]},'footer':[]}}}
 

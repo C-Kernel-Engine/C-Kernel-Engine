@@ -96,6 +96,7 @@ def build_circuit(*, tokens: int = 7, vocab: int = VOCAB,
                                     {"c_type": "size_t", "name": "arena_bytes"}],
                          "arena": {"pointer": "arena", "bytes": "arena_bytes"}},
         "sequence": ["text_projection"],
+        "required_numerical_contracts": json.loads((OUTPUT.parent / "shared/qwen3_tts_text_projection_bounded.json").read_text()),
         "block_types": {"text_projection": {
             "sequence": ["header", "body", "footer"],
             "header": [], "body": {"type": "dense", "ops": ops},

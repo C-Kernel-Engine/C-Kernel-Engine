@@ -215,6 +215,7 @@ def emit_checked_calls(call_ir: dict, root: Path, *, provider_replay: bool = Fal
     # Isolated ABI replays are unit tests of a provider, without a circuit.
     shared = {} if provider_replay else json.loads(
         (root / "version/v8/circuits/shared/numerical_operations.json").read_text())
+    shared_ids = {req["contract_id"] for rule in shared.values() for req in rule["phases"].values()}
     contracts = None
     for op in ops:
         if not isinstance(op, dict) or op.get("errors"):
@@ -223,10 +224,16 @@ def emit_checked_calls(call_ir: dict, root: Path, *, provider_replay: bool = Fal
             raise CheckedCallCodegenError("bounded graph requires checked provider status")
         kernel_id = (op.get("call_abi") or {}).get("kernel_id")
         kernel = _kernel_map(root, kernel_id)
+        # Older maps use a dictionary for implementation notes. Only the list
+        # representation contains registered arithmetic capabilities.
+        capabilities = kernel.get("numerical_capabilities")
         if op.get("op") in shared or kernel["op"] in shared:
             if contracts is None:
                 contracts = json.loads((root / "version/v8/contracts/numerical_execution.json").read_text())["contracts"]
             _verify_numerical_binding(op, kernel, phase, shared, contracts)
+        elif shared_ids and isinstance(capabilities, list) and any(
+                cap["contract_id"] in shared_ids for cap in capabilities):
+            raise CheckedCallCodegenError(f"{kernel_id} numerical contract operation missing")
         required_mode = "backward" if phase == "backward" else "inference"
         if kernel.get("modes", {}).get(required_mode) is not True:
             raise CheckedCallCodegenError(f"{kernel_id} is not a {required_mode} provider")

@@ -10,7 +10,7 @@ from .configuration import (
     _coerce_bool,
     _recurrent_state_shape,
 )
-from .kernel_maps import TEMPLATE_TO_KERNEL_OP
+from .kernel_maps import TEMPLATE_TO_KERNEL_OP, provider_operations
 from .circuits import _normalize_rope_layout_value
 
 
@@ -499,9 +499,7 @@ def find_kernel(
         - gemm (matrix-matrix) for prefill mode (multiple tokens)
     """
     # Map logical "matmul" to concrete gemv/gemm based on mode
-    actual_op = op
-    if op == "matmul":
-        actual_op = "gemv" if mode == "decode" else "gemm"
+    (actual_op,) = provider_operations(op, mode)
 
     candidates = [k for k in registry["kernels"] if k["op"] == actual_op]
 

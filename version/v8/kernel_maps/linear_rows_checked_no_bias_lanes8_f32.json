@@ -250,5 +250,36 @@
         "width": "output_channels"
       }
     ]
-  }
+  },
+  "numerical_capabilities": [
+    {
+      "contract_id": "linear_rows_no_bias_fp32_fma_lanes8_pairwise",
+      "status": "validated",
+      "phases": [
+        "prefill"
+      ],
+      "function": "linear_rows_checked_lanes8_f32",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "none"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "fp32",
+        "merge_order": "pairwise_tree",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "serial"
+      }
+    }
+  ]
 }

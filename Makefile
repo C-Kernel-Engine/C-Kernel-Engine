@@ -4572,7 +4572,7 @@ test-v8-template-circuit-audit:
 
 .PHONY: test-numerical-contracts
 test-numerical-contracts: $(LIB)
-	@$(PYTHON) -m pytest -q tests/test_v8_numerical_contract_coverage.py
+	@$(PYTHON) -m pytest -q tests/test_v8_numerical_contract_coverage.py tests/test_v8_reduction_preflight.py
 	@$(PYTHON) -m unittest tests.test_projection_bf16_train_kernel
 	@echo "Running v8 numerical contract validation..."
 	@$(PYTHON) unittest/test_nvfp4_q8_0.py

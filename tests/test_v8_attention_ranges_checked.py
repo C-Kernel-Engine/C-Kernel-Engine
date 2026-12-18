@@ -61,6 +61,10 @@ def build_runtime(folder, queries, memory, *, heads=4, kv_heads=2, head_dim=3,
             },
         },
     }
+    if tree64 or pv_fp32 or lanes_and_pairs:
+        op["op"] = ("attention_packed_tree64" if tree64 else
+                    "attention_ordered_value" if pv_fp32 else "attention_pair_value")
+        del op["kernel"]
     if relative_rows is not None:
         provider = "attention_relative_ranges_checked_f32"
         op.update(op="attention_relative_ranges_checked", kernel=provider)
@@ -101,6 +105,13 @@ def build_runtime(folder, queries, memory, *, heads=4, kv_heads=2, head_dim=3,
     path.write_text(json.dumps(graph))
     layout, calls, _, lib, invoke = compile_native_graph(folder, source, path)
     assert [row["function"] for row in calls["operations"]] == [f"ck_{provider}"]
+    if tree64 or pv_fp32 or lanes_and_pairs:
+        from version.v8.scripts.codegen_checked_calls_v8 import CheckedCallCodegenError, emit_checked_calls
+        row = calls["operations"][0]
+        assert row["resolved_contract"]["resolved_contract_id"] == provider
+        stale = {**calls, "operations": [{**row, "op": "attention_ranges_checked"}]}
+        with pytest.raises(CheckedCallCodegenError, match="numerical contract"):
+            emit_checked_calls(stale, Path(__file__).resolve().parents[1])
     offsets = {row["name"]: row["abs_offset"] for row in layout["memory"]["activations"]["buffers"]}
     return buffers, offsets, layout["memory"]["arena"]["total_size"], lib, invoke
 

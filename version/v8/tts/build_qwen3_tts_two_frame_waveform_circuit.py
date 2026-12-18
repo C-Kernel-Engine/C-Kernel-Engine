@@ -21,7 +21,7 @@ else:
     )
     from build_qwen3_tts_first_frame_waveform_circuit import attach_codec
 
-SNAPSHOT_SHA256 = "0bcaede0af9d6536aa50499f1a7b451235cc41760e31f70f330b1dc90db2a613"
+SNAPSHOT_SHA256 = "4781443eedc84106f7c9921f1b215e72bb09f3471a7fce9af7d6fb316b0a64ad"
 OUTPUT = ROOT / "build/qwen3-tts-diagnostics/qwen3_tts_two_frame_waveform_bounded.json"
 FRAMES = 2
 SAMPLES = 3840

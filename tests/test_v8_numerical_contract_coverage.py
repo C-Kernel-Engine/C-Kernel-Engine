@@ -87,12 +87,16 @@ def reduction_maps():
     providers = resolver.load_kernel_capabilities(contracts=registry)["kernels"]
     attention_maps = attention.load_kernel_capabilities()["kernels"]
     registered = {}
+    nonreducing = {}
     for name, provider in providers.items():
         for cap in provider["capabilities"]:
             cid = cap["contract_id"]
-            if registry["contracts"][cid]["reduction"]["kind"] != "none":
-                phases = ",".join(sorted(cap["phases"]))
-                registered.setdefault(name, []).append(f"{cid}/{phases}/{cap['status']}")
+            phases = ",".join(sorted(cap["phases"]))
+            entry = f"{cid}/{phases}/{cap['status']}"
+            if registry["contracts"][cid]["reduction"]["kind"] == "none":
+                nonreducing.setdefault(name, []).append("no_reduction:" + entry)
+            else:
+                registered.setdefault(name, []).append(entry)
     for name, provider in attention_maps.items():
         for cid, cap in provider.get("supported_reductions", {}).items():
             registered.setdefault(name, []).append(f"{cid}/{provider['mode']}/{cap['status']}")
@@ -106,7 +110,8 @@ def reduction_maps():
     yield "operation\tprovider\tcontract/phase/status"
     for name, op in sorted(maps.items(), key=lambda pair: (pair[1], pair[0])):
         if op in governed:
-            yield "\t".join([op, name, " ".join(sorted(registered.get(name, ["undeclared"])))])
+            entries = registered.get(name, nonreducing.get(name, ["undeclared"]))
+            yield "\t".join([op, name, " ".join(sorted(entries))])
 
 
 def test_registered_reduction_map_coverage():

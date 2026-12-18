@@ -1,4 +1,84 @@
 {
+  "required_numerical_contracts": {
+    "vision.frontend.patch_projection.fp16": {
+      "op": "gemm",
+      "template_ops": [
+        "patch_proj"
+      ],
+      "selector": {
+        "config_equals": {
+          "layer_weight_dtypes.patch_emb": "fp16"
+        }
+      },
+      "phases": {
+        "prefill": {
+          "contract_id": "fp16_weight_fp16_input_llamafile_x86_native_fp32_output",
+          "validation": "validated",
+          "evidence": "tests/test_v8_gemma4_provider_contracts.py"
+        }
+      },
+      "checkpoint": {
+        "id": "vision.frontend.patch_projection.output",
+        "producer": "patch_proj",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      }
+    },
+    "vision.frontend.patch_projection.fp32": {
+      "op": "gemm",
+      "template_ops": [
+        "patch_proj"
+      ],
+      "selector": {
+        "config_equals": {
+          "layer_weight_dtypes.patch_emb": "fp32"
+        }
+      },
+      "phases": {
+        "prefill": {
+          "contract_id": "fp32_weight_fp32_input_llamafile_x86_native_fp32_output",
+          "validation": "validated",
+          "evidence": "tests/test_v8_gemma4_provider_contracts.py"
+        }
+      },
+      "checkpoint": {
+        "id": "vision.frontend.patch_projection.output",
+        "producer": "patch_proj",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "operation_interface": "gemm.fp32_activation.fp32_weight.fp32_output.v1"
+    },
+    "vision.frontend.position": {
+      "operation_interface": "position_embeddings.xy.inplace.fp32.v1",
+      "op": "position_embeddings",
+      "template_ops": [
+        "position_embeddings"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "position_embeddings_xy_fp32_patch_then_x_then_y",
+          "validation": "validated",
+          "evidence": "tests/test_v8_gemma4v_position_add_order.py"
+        }
+      },
+      "checkpoint": {
+        "id": "vision.frontend.position.output",
+        "producer": "position_embeddings",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      }
+    }
+  },
   "version": 3,
   "name": "gemma4_vision",
   "family": "vision_transformer",

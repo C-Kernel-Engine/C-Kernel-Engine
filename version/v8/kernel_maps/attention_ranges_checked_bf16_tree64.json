@@ -295,5 +295,36 @@
       "tests/test_v8_decoder_reductions.py"
     ]
   },
-  "notes": "BF16 packed ranges and cached queries. Width divisible by 64. FP32 tree64 dot, BF16 scores, eight softmax lanes, BF16 probabilities, four value lanes with scalar remainder first. Logical order ignores the gap between spans."
+  "notes": "BF16 packed ranges and cached queries. Width divisible by 64. FP32 tree64 dot, BF16 scores, eight softmax lanes, BF16 probabilities, four value lanes with scalar remainder first. Logical order ignores the gap between spans.",
+  "numerical_capabilities": [
+    {
+      "contract_id": "attention_ranges_checked_bf16_tree64",
+      "status": "validated",
+      "phases": [
+        "prefill"
+      ],
+      "function": "ck_attention_ranges_checked_bf16_tree64",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "none"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "fp32",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "serial"
+      }
+    }
+  ]
 }

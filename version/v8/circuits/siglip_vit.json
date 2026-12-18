@@ -1,4 +1,30 @@
 {
+  "required_numerical_contracts": {
+    "layer.rmsnorm": {
+      "operation_interface": "rmsnorm.fp32.v1",
+      "op": "rmsnorm",
+      "template_ops": [
+        "attn_norm",
+        "ffn_norm"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "rmsnorm_llama_cpu_production_fp32_output",
+          "validation": "validated",
+          "evidence": "Provider row parity for RMSNorm with FP32 output. See version/v8/kernel_maps/rmsnorm_forward_llama_production_parallel_prefill.json"
+        }
+      },
+      "checkpoint": {
+        "id": "siglip_vit.layer.{layer}.rmsnorm.output",
+        "producer": "rmsnorm",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      }
+    }
+  },
   "version": 2,
   "name": "siglip_vit",
   "family": "vision_transformer",

@@ -407,6 +407,10 @@ def _manifest_contract_config(manifest: Dict[str, Any]) -> Dict[str, Any]:
         for key in predicates if key.startswith("layer_weight_dtypes.")
     }
     for slot in slots:
+        # Header and footer weights can have a global storage declaration.
+        global_dtype = normalized_dtype(summary[slot]) if isinstance(summary.get(slot), str) else None
+        if global_dtype:
+            dtypes.setdefault(slot, set()).add(global_dtype)
         patterns = dict.fromkeys([f"layer.{{L}}.{slot}", *WEIGHT_PATTERNS.get(slot, ())])
         for pattern in patterns:
             match_name = re.compile(re.escape(pattern).replace(r"\{L\}", r"([0-9]+)")).fullmatch
@@ -417,6 +421,11 @@ def _manifest_contract_config(manifest: Dict[str, Any]) -> Dict[str, Any]:
                     dtype = normalized_dtype(entry.get("dtype"))
                     if match.groups():
                         verify_summary_dtype(name, dtype, match.group(1), slot)
+                    elif global_dtype and dtype != global_dtype:
+                        raise RuntimeError(
+                            f"Conflicting weight dtype for {name}: entry={dtype} "
+                            f"quant_summary.{slot}={global_dtype}"
+                        )
                     dtypes.setdefault(slot, set()).add(dtype)
     # Only uniform, manifest-proven storage types can select a global contract.
     config["layer_weight_dtypes"] = {
@@ -470,23 +479,16 @@ def _resolve_manifest_numerical_contracts(
 
 def _expand_numerical_operations(circuit: Dict[str, Any], config=None) -> Dict[str, Any]:
     """Expand shared operation declarations before selection, independently of provider IDs."""
-    from template_operation_normalization_v8 import _template_item_is_active
+    from .reduction_preflight import operation_sites
 
     shared = load_unique_json(V8_ROOT / "circuits/shared/numerical_operations.json")
     required = dict(circuit.get("required_numerical_contracts") or {})
-    for block in circuit.get("block_types", {}).values():
-        for section in ("header", "body", "footer"):
-            nodes = block.get(section, [])
-            if isinstance(nodes, dict):
-                nodes = nodes.get("ops", [])
-            for node in nodes or []:
-                op = node.get("op") if isinstance(node, dict) else node
-                if isinstance(op, str) and op in shared:
-                    if isinstance(node, dict) and not _template_item_is_active(node, config):
-                        continue
-                    if op in required and required[op] != shared[op]:
-                        raise RuntimeError(f"HARD CONTRACT FAULT: conflicting shared declaration for {op}")
-                    required[op] = shared[op]
+    for _, _, node in operation_sites(circuit, config):
+        op = node["op"]
+        if op in shared:
+            if op in required and required[op] != shared[op]:
+                raise RuntimeError(f"HARD CONTRACT FAULT: conflicting shared declaration for {op}")
+            required[op] = shared[op]
     return {**circuit, "required_numerical_contracts": required}
 
 

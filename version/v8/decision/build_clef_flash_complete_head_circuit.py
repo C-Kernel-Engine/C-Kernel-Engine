@@ -165,6 +165,7 @@ def build_circuit(*, tokens=6, questions=2, options=3, channels=4096,
         scale('gated_joint_scores','joint_scores','residual_mix'),
         add('option_logits','prior_scores','gated_joint_scores',options,1)]
     block('decision_scoring',scoring)
+    graph["required_numerical_contracts"] = json.loads((OUTPUT.parent / "shared/clef_flash_complete_head_bounded.json").read_text())
     return graph
 
 

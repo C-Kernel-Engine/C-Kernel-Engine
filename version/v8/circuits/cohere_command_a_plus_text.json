@@ -1,4 +1,28 @@
 {
+  "required_numerical_contracts": {
+    "layernorm": {
+      "op": "layernorm",
+      "template_ops": [
+        "layernorm"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "layernorm_fp32_ggml_chunked_contracted",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/layernorm_fp32_exact.json"
+        }
+      },
+      "checkpoint": {
+        "id": "cohere_command_a_plus_text.layernorm.output",
+        "producer": "layernorm",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      }
+    }
+  },
   "version": 1,
   "name": "cohere_command_a_plus_text",
   "family": "cohere2_moe",

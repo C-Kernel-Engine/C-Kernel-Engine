@@ -44,5 +44,97 @@
         "channel"
       ]
     }
+  },
+  "attention_packed_tree64": {
+    "op": "attention_ranges_checked",
+    "operation_interface": "attention.two_ranges.token_major.gqa.bf16.pv_fp32.checked.v1",
+    "template_ops": [
+      "attention_packed_tree64"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "attention_ranges_checked_bf16_tree64",
+        "validation": "validated",
+        "evidence": "tests/test_v8_attention_ranges_checked.py"
+      }
+    },
+    "checkpoint": {
+      "id": "checked.attention_packed_tree64",
+      "producer": "attention_packed_tree64",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  },
+  "attention_ordered_value": {
+    "op": "attention_ranges_checked",
+    "operation_interface": "attention.two_ranges.token_major.gqa.bf16.pv_fp32.checked.v1",
+    "template_ops": [
+      "attention_ordered_value"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "attention_ranges_checked_bf16_pv_f32",
+        "validation": "observed",
+        "evidence": "tests/test_v8_attention_ranges_checked.py"
+      }
+    },
+    "checkpoint": {
+      "id": "checked.attention_ordered_value",
+      "producer": "attention_ordered_value",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  },
+  "attention_pair_value": {
+    "op": "attention_ranges_checked",
+    "operation_interface": "attention.two_ranges.token_major.gqa.bf16.softmax_lanes.pv_pairs.checked.v1",
+    "template_ops": [
+      "attention_pair_value"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "attention_ranges_checked_bf16_softmax_lanes_pv_pairs",
+        "validation": "validated",
+        "evidence": "tests/test_v8_attention_ranges_checked.py"
+      }
+    },
+    "checkpoint": {
+      "id": "checked.attention_pair_value",
+      "producer": "attention_pair_value",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  },
+  "linear_rows_no_bias_fma_lanes8": {
+    "op": "linear_rows_checked_no_bias",
+    "operation_interface": "linear.row_major.checked.zero_bias.fp32.v1",
+    "template_ops": [
+      "linear_rows_no_bias_fma_lanes8"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "linear_rows_no_bias_fp32_fma_lanes8_pairwise",
+        "validation": "validated",
+        "evidence": "tests/test_v8_decoder_reductions.py"
+      }
+    },
+    "checkpoint": {
+      "id": "checked.linear_rows_no_bias_fma_lanes8",
+      "producer": "linear_rows_no_bias_fma_lanes8",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
   }
 }

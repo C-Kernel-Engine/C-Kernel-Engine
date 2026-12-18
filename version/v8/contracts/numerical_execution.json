@@ -7120,6 +7120,194 @@
       },
       "position_transform": null,
       "description": "Checked rows. Round each square to FP32 before sequential FP64 addition. Divide in accumulator precision and round mean to FP32 before adding epsilon. FP32 sqrt, reciprocal and two left-associated multiplications."
+    },
+    "attention_ranges_checked_bf16_tree64": {
+      "operator_family": "attention",
+      "status": "validated",
+      "storage": {
+        "input": "bf16",
+        "weight": "none",
+        "output": "bf16"
+      },
+      "compute": {
+        "input": "bf16",
+        "weight": "none",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "tree64_qk_lanes8_softmax_tail_then_four_lane_pv"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "activation_intermediate_store",
+          "softmax_probability_store",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "composite",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "QK uses 64 FP32 lanes folded by descending halves. Exponentials use the FP32 polynomial and eight logical lanes folded by halves. PV merges the scalar tail before lanes zero through three across visible spans. BF16 round-to-nearest-even after QK, scaling, probability normalization and PV."
+    },
+    "attention_ranges_checked_bf16_pv_f32": {
+      "operator_family": "attention",
+      "status": "observed",
+      "storage": {
+        "input": "bf16",
+        "weight": "none",
+        "output": "bf16"
+      },
+      "compute": {
+        "input": "bf16",
+        "weight": "none",
+        "accumulator": "fp64",
+        "contraction": "disabled",
+        "evaluation_order": "ascending_fp64_qk_and_denominator_then_ordered_fp32_pv"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "activation_intermediate_store",
+          "softmax_probability_store",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "composite",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp64",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Ascending FP64 QK and denominator with exponentials stored in FP32. PV uses ascending FP32 accumulation. BF16 round-to-nearest-even after QK, scaling, probability normalization and PV."
+    },
+    "attention_ranges_checked_bf16_softmax_lanes_pv_pairs": {
+      "operator_family": "attention",
+      "status": "validated",
+      "storage": {
+        "input": "bf16",
+        "weight": "none",
+        "output": "bf16"
+      },
+      "compute": {
+        "input": "bf16",
+        "weight": "none",
+        "accumulator": "fp64",
+        "contraction": "disabled",
+        "evaluation_order": "ascending_fp64_qk_softmax_lanes16_pv_high_low_pairs"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "activation_intermediate_store",
+          "softmax_probability_store",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "composite",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp64",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Ascending FP64 QK. FP32 softmax folds sixteen lanes by halves for memory length at least sixteen and uses one lane otherwise. FP32 PV processes high then low in each pair, with an odd tail and adjacent spans joined. BF16 round-to-nearest-even after QK, scaling, probability normalization and PV."
+    },
+    "position_embeddings_xy_fp32_patch_then_x_then_y": {
+      "operator_family": "position_embeddings",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "weight": "fp32",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "fp32_patch_plus_x_then_fp32_plus_y"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "activation_intermediate_store",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "sum",
+        "order": "left_to_right",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Clamp each coordinate at the last table row. Accumulate the patch, X and Y in that order with separate FP32 rounding at both additions."
+    },
+    "linear_rows_no_bias_fp32_fma_lanes8_pairwise": {
+      "operator_family": "linear_rows_checked_no_bias",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "weight": "fp32",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "enabled",
+        "evaluation_order": "ascending_channel_modulo_eight_fma_then_pairs_01_45_23_67_then_balanced_tree"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "dot_product",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp32",
+        "merge_order": "pairwise_tree"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "FP32 bias-free dot product. For each channel i, update lane i modulo eight by one fused multiply-add. Merge as ((0+1)+(4+5))+((2+3)+(6+7)). Preflight every result before publishing."
     }
   }
 }

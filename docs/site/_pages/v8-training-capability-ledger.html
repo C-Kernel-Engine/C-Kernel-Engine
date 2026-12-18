@@ -1,13 +1,13 @@
 <!-- TITLE: v8 Training Kernel Capability Ledger -->
 <h1>v8 training kernel capability ledger</h1>
-<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>38fa1de0e046c95c611c2899e3c4e8a200dbd3eddf6dc7acf1ad56f9065714a3</code>; provider maps: 815.</p>
+<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>bb5c7e0f5ca2132a0ec1b717db0eee06652c252bb4ba5218fbc744163ba684db</code>; provider maps: 815.</p>
 <p>This is a <strong>map inventory, not a training PASS</strong>. A backward declaration means a backward provider is registered; it does not prove matching geometry, selection by a generated circuit, or executed PyTorch parity. BF16-tagged includes storage or arithmetic tags. Quantized forward maps do not imply quantized-base gradients or QLoRA support. Direct executed evidence: <code>NOT_MEASURED_BY_MAP_INVENTORY</code>.</p>
 <p><strong>Authoring, lowering, and execution are separate.</strong> The public <code>cke.nn</code> module list below comes from its Python source. A class existing there does not establish that v8 can lower it, select a backward provider, or certify a generated training run. Exact kernel-map operation names are not automatically equivalent to Python modules.</p>
 <table class="table"><thead><tr><th>Dtype family</th><th>Provider maps</th><th>Forward or unspecified</th><th>Declared training forward</th><th>Declared backward</th><th>Backward-named without mode</th><th>Maps with registered tests</th></tr></thead><tbody>
-<tr><td>fp32-tagged</td><td>466</td><td>413</td><td>34</td><td>53</td><td>0</td><td>425</td></tr>
+<tr><td>fp32-tagged</td><td>467</td><td>414</td><td>34</td><td>53</td><td>0</td><td>426</td></tr>
 <tr><td>bf16-tagged</td><td>197</td><td>192</td><td>2</td><td>5</td><td>0</td><td>175</td></tr>
 <tr><td>quantized</td><td>125</td><td>124</td><td>1</td><td>1</td><td>0</td><td>105</td></tr>
-<tr><td>unspecified</td><td>27</td><td>27</td><td>1</td><td>0</td><td>0</td><td>21</td></tr>
+<tr><td>unspecified</td><td>26</td><td>26</td><td>1</td><td>0</td><td>0</td><td>20</td></tr>
 </tbody></table>
 <h2>Python authoring modules</h2>
 <p>Source digest: <code>3308bfeffc395b157306feabd2b5ab57055940ed4ceba2bab3f56207f4e3e506</code>. Compiler and backward linkage: <code>NOT_ASSESSED_BY_MAP_INVENTORY</code>.</p>
@@ -336,7 +336,7 @@
 <tr><td>fp32-tagged</td><td>optimizer</td><td>5</td><td>gradient_accumulate_f32, gradient_clip_norm_f32, gradient_scale_f32</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>partial_rope_concat</td><td>2</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>ple_gate_conv_inject</td><td>1</td><td>—</td><td>—</td></tr>
-<tr><td>fp32-tagged</td><td>position_embeddings</td><td>4</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>position_embeddings</td><td>5</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>prefix_softmax_rows_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>projector_prep</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>q_norm</td><td>1</td><td>—</td><td>—</td></tr>
@@ -490,7 +490,6 @@
 <tr><td>unspecified</td><td>equal_i32_scalar_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>unspecified</td><td>expand_group_row_indices_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>unspecified</td><td>multimodal_position_builder</td><td>1</td><td>—</td><td>—</td></tr>
-<tr><td>unspecified</td><td>position_embeddings</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>unspecified</td><td>position_ids</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>unspecified</td><td>runtime_extent_affine</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>unspecified</td><td>runtime_extent_scale</td><td>1</td><td>—</td><td>—</td></tr>
@@ -1064,7 +1063,7 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ple_ngram_embed_q5_0.json">version/v8/kernel_maps/ple_ngram_embed_q5_0.json</a></td><td>ple_ngram_embed_q5_0</td><td>ple_ngram_embed</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/position_embeddings_add.json">version/v8/kernel_maps/position_embeddings_add.json</a></td><td>position_embeddings_add</td><td>position_embeddings</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/position_embeddings_add_at_offset.json">version/v8/kernel_maps/position_embeddings_add_at_offset.json</a></td><td>position_embeddings_add_at_offset</td><td>position_embeddings</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
-<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/position_embeddings_add_gemma4v_xy.json">version/v8/kernel_maps/position_embeddings_add_gemma4v_xy.json</a></td><td>position_embeddings_add_gemma4v_xy</td><td>position_embeddings</td><td>unspecified</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/position_embeddings_add_gemma4v_xy.json">version/v8/kernel_maps/position_embeddings_add_gemma4v_xy.json</a></td><td>position_embeddings_add_gemma4v_xy</td><td>position_embeddings</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/position_embeddings_add_tiled_2d.json">version/v8/kernel_maps/position_embeddings_add_tiled_2d.json</a></td><td>position_embeddings_add_tiled_2d</td><td>position_embeddings</td><td>fp32-tagged</td><td>not declared</td><td>not registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/position_embeddings_add_tiled_2d_align_corners.json">version/v8/kernel_maps/position_embeddings_add_tiled_2d_align_corners.json</a></td><td>position_embeddings_add_tiled_2d_align_corners</td><td>position_embeddings</td><td>fp32-tagged</td><td>not declared</td><td>not registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/position_embeddings_add_tiled_2d_align_corners_bf16.json">version/v8/kernel_maps/position_embeddings_add_tiled_2d_align_corners_bf16.json</a></td><td>position_embeddings_add_tiled_2d_align_corners_bf16</td><td>position_embeddings</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>

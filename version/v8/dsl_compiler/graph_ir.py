@@ -34,6 +34,7 @@ from .kernel_maps import (
     PRE_NORM_Q8_DIRECT_CONSUMERS,
     TEMPLATE_OP_WEIGHTS,
     TEMPLATE_TO_KERNEL_OP,
+    provider_operations,
     WEIGHT_PATTERNS,
     _canonical_graph_slot_overrides,
     _copy_template_runtime_annotations,
@@ -218,7 +219,12 @@ def _attach_semantic_checkpoints(
 
 def _guard_unresolved_reduction(provider, contracts, shared_ops, mode):
     """Shared operations always require a plan, even under a different circuit alias."""
-    mandatory = provider.get("op") in shared_ops
+    mandatory = provider.get("op") in shared_ops or any(
+        cap["contract_id"] == request["contract_id"]
+        for cap in provider.get("capabilities", [])
+        for rule in shared_ops.values()
+        for request in rule.get("phases", {}).values()
+    )
     if mode == "production":
         mandatory = mandatory or bool(provider.get("supported_reductions")) or any(
             contracts[cap["contract_id"]]["reduction"]["kind"] != "none"
@@ -379,6 +385,19 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
             "Fix conversion or _hydrate_manifest_template; do not add model-specific recovery to the DSL."
         )
 
+    from .configuration import _expand_numerical_operations, _manifest_contract_config
+    from .reduction_preflight import check_circuit_reductions
+
+    builtin = template.get("name") in {p.stem for p in (V8_ROOT / "circuits").glob("*.json")}
+    check_circuit_reductions(
+        _expand_numerical_operations(template, config),
+        registry["kernels"],
+        phase=None if builtin else mode,
+        config=_manifest_contract_config(manifest) if not builtin else config,
+        embedded=(template.get("checked_native_entry") is True
+                  and config.get("numerical_contract_mode") != "production"
+                  and not builtin),
+    )
     numerical_contract_plans = (
         _resolve_manifest_numerical_contracts(manifest, mode)
         + _resolve_manifest_execution_contracts(manifest, mode)
@@ -525,10 +544,7 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
     # Handle "matmul" specially - it maps to gemv (decode) or gemm (prefill)
     validation_kernel_ops = []
     for op in required_kernel_ops:
-        if op == "matmul":
-            validation_kernel_ops.extend(["gemv", "gemm"])
-        else:
-            validation_kernel_ops.append(op)
+        validation_kernel_ops.extend(provider_operations(op))
 
     availability = validate_kernel_availability(registry, validation_kernel_ops)
     missing_kernels = [op for op, avail in availability.items() if not avail]

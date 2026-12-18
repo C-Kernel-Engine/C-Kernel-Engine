@@ -48,10 +48,19 @@ class Gemma4ProviderContractTests(unittest.TestCase):
                 manifest = _manifest("", "patch_proj", "", 16)
                 manifest["template"].pop("contract")
                 manifest["template"]["kernels"] = circuit["kernels"]
+                manifest["template"]["required_numerical_contracts"] = {
+                    key: rule for key, rule in circuit["required_numerical_contracts"].items()
+                    if "patch_proj" in rule["template_ops"]
+                }
                 manifest["quant_summary"] = {"patch_emb": dtype}
                 projected = next(op for op in self._lower(manifest, "prefill")
                                  if op["op"] == "patch_proj")
                 self.assertTrue(projected["kernel"].startswith(provider_prefix), projected)
+                self.assertEqual(projected["resolved_contract"]["kernel_id"], projected["kernel"])
+                other = "fp32" if dtype == "fp16" else "fp16"
+                manifest["entries"] = [{"name": "v.patch_embd.weight", "dtype": other}]
+                with self.assertRaisesRegex(RuntimeError, "Conflicting weight dtype"):
+                    self._lower(manifest, "prefill")
 
     def test_shared_kv_append_requires_the_earlier_owners_current_store(self) -> None:
         kernel = "kv_cache_store_batch_f16"

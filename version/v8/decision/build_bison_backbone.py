@@ -16,6 +16,7 @@ class Layer:
 class Backbone:
     """Author operations, buffer dimensions and checkpoint bindings for native lowering."""
 
+    attention_operation = "attention_ranges_checked"
     attention_provider = "attention_ranges_checked_bf16"
 
     def __init__(self, rows, table_rows, width, heads, inner, epsilon, *, blas=False, cblas=False, projection=None):
@@ -115,7 +116,7 @@ class Backbone:
     def attend(self, prefix, q, k, v, dim, kv, visibility, scale):
         rows, heads = self.rows, self.heads
         qwidth, kvwidth = heads * dim, kv * dim
-        return self.emit(prefix + "context", "attention_ranges_checked", {
+        return self.emit(prefix + "context", self.attention_operation, {
             "query": q, "key": k, "value": v, "ranges": f"external:{visibility}_ranges",
         }, {"Q": rows, "S": rows, "H": heads, "G": kv, "D": dim,
             "X": rows * qwidth + rows, "scale": scale, "call_constants": {

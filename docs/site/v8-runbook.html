@@ -1997,6 +1997,19 @@ rm /srv/cke/nightly-state/PAUSE</pre>
 
 <div class="card card-blue">
     <h3>Numerical contract regression</h3>
+    <p>Before submitting a circuit, run <code>python -m pytest -q tests/test_v8_reduction_preflight.py</code>.
+    GraphIR checks active operations in headers, bodies, layer variants and footers.
+    For each new reduction, use a shared numerical operation or declare
+    <code>required_numerical_contracts</code> with the template operations, phase, arithmetic contract,
+    checkpoint and provider interface. Verify the resolved provider, argument ports and reduction against
+    the oracle. Keep distinct arithmetic variants selectable.</p>
+    <p>A <code>HARD CIRCUIT REDUCTION FAULT</code> identifies the offending block and binding.
+    Fix the declaration or register a compatible provider. The counts in
+    <code>version/v8/contracts/legacy_reduction_sites.json</code> bound existing gaps.
+    Remove entries as sites migrate. Adding an exemption would hide a new gap.
+    Unregistered checked graphs in bring-up mode issue diagnostics. Production requires explicit plans.
+    Composite templates keep separate child declarations. The preflight checks each reference,
+    and the nightly inventory resolves child phases under their own names.</p>
     <p>Run <code>make test-numerical-contracts</code> for the nightly suite.
     The focused check is <code>python -m pytest -q tests/test_v8_numerical_contract_coverage.py</code>.
     It resolves each built-in circuit and inherited phase declaration. Compare
@@ -2006,7 +2019,9 @@ rm /srv/cke/nightly-state/PAUSE</pre>
     Undeclared rows identify missing coverage. Neither counts as a production pass.</p>
     <p>Add <code>--maps</code> to the inventory command to review
     <code>tests/fixtures/v8_reduction_maps.tsv</code>. This includes unused providers
-    sharing an operation with a registered reduction. An undeclared provider needs
+    sharing an operation with a registered reduction. A <code>no_reduction</code> entry
+    names an explicit arithmetic contract with reduction kind <code>none</code>.
+    An undeclared provider needs
     review before making a claim about its arithmetic. Operations with no registered
     reductions anywhere are outside this comparison.</p>
     <p>Shared checked operations in <code>circuits/shared/numerical_operations.json</code>

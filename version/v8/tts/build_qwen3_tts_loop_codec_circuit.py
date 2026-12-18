@@ -22,7 +22,7 @@ else:
     )
     from build_qwen3_tts_first_frame_waveform_circuit import attach_codec
 
-SNAPSHOT_SHA256 = "af1b61b5d059648aec47b5d359ae4ff6e16fde3cbd62b6e59d1ab701c967044f"
+SNAPSHOT_SHA256 = "6c309e3d804e87e2b75680680ef77e4bc0705396a9000bfc621cbd022051b57d"
 OUTPUT = ROOT / "build/qwen3-tts-diagnostics/qwen3_tts_loop_codec_bounded.json"
 SCALAR_CODEC_CONV = "audio_conv1d_dilated_checked_channel_major_f32"
 AVX2_CODEC_CONV = SCALAR_CODEC_CONV + "_avx2_fma"

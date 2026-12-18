@@ -1,4 +1,119 @@
 {
+  "required_numerical_contracts": {
+    "audio_fastconformer_block": {
+      "op": "audio_fastconformer_block",
+      "template_ops": [
+        "audio_fastconformer_block"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_fastconformer_block_macaron_relative_conv_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_fastconformer_block_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "cohere_transcribe.audio_fastconformer_block.output",
+        "producer": "audio_fastconformer_block",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "operation_interface": "audio_fastconformer_block.macaron_relative_conv.fp32.v1"
+    },
+    "audio_feature_normalize": {
+      "op": "audio_feature_normalize",
+      "template_ops": [
+        "audio_feature_normalize"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_feature_normalize_per_feature_sample_variance_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_feature_normalize_per_feature_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "cohere_transcribe.audio_feature_normalize.output",
+        "producer": "audio_feature_normalize",
+        "logical_layout": "frame_major",
+        "axis_names": [
+          "frame",
+          "feature"
+        ]
+      },
+      "operation_interface": "audio_feature_normalize.time_major.sample_variance.fp32.v1"
+    },
+    "audio_log_mel": {
+      "op": "audio_log_mel",
+      "template_ops": [
+        "audio_log_mel"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_log_mel_time_major_ln_add_epsilon_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_log_mel_time_major_model_filter_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "cohere_transcribe.audio_log_mel.output",
+        "producer": "audio_log_mel",
+        "logical_layout": "frame_major",
+        "axis_names": [
+          "frame",
+          "feature"
+        ]
+      },
+      "operation_interface": "audio_log_mel.time_major.model_filter.natural_log_add_epsilon.fp32.v1"
+    },
+    "audio_stft": {
+      "op": "audio_stft",
+      "template_ops": [
+        "audio_stft"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_stft_centered_explicit_window_direct_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_stft_power_centered_model_window_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "cohere_transcribe.audio_stft.output",
+        "producer": "audio_stft",
+        "logical_layout": "frame_major",
+        "axis_names": [
+          "frame",
+          "frequency"
+        ]
+      },
+      "operation_interface": "audio_stft.centered.model_window.fp32.v1"
+    },
+    "audio_wav_decode": {
+      "op": "audio_wav_decode",
+      "template_ops": [
+        "audio_wav_decode"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_wav_pcm16_parse_channel_mean_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_wav_decode_memory_pcm16_mono_window_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "cohere_transcribe.audio_wav_decode.output",
+        "producer": "audio_wav_decode",
+        "logical_layout": "sample_major",
+        "axis_names": [
+          "sample"
+        ]
+      }
+    }
+  },
   "version": 1,
   "name": "cohere_transcribe",
   "family": "audio_encoder_decoder",

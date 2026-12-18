@@ -1,4 +1,34 @@
 {
+  "required_numerical_contracts": {
+    "rmsnorm": {
+      "op": "rmsnorm",
+      "template_ops": [
+        "rmsnorm"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "rmsnorm_llama_cpu_production_fp32_output",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/rmsnorm_forward_llama_production.json"
+        },
+        "decode": {
+          "contract_id": "rmsnorm_llama_cpu_production_fp32_output",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/rmsnorm_forward_llama_production.json"
+        }
+      },
+      "checkpoint": {
+        "id": "cohere2_moe.rmsnorm.output",
+        "producer": "rmsnorm",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "operation_interface": "rmsnorm.fp32.v1"
+    }
+  },
   "version": 2,
   "name": "cohere2_moe",
   "family": "cohere2_moe",

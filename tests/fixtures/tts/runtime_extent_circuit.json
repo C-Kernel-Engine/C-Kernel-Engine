@@ -1,4 +1,50 @@
 {
+  "required_numerical_contracts": {
+    "audio_istft_mag_phase": {
+      "op": "audio_istft_mag_phase",
+      "template_ops": [
+        "audio_istft_mag_phase"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_istft_mag_phase_centered_hann_ola_fp32",
+          "validation": "validated",
+          "evidence": "tests/test_v8_runtime_extent_lowering.py"
+        }
+      },
+      "checkpoint": {
+        "id": "fixture.audio_istft_mag_phase",
+        "producer": "audio_istft_mag_phase",
+        "logical_layout": "vector",
+        "axis_names": [
+          "sample"
+        ]
+      },
+      "operation_interface": "audio.istft.magnitude_phase.centered_hann.fp32.v1"
+    },
+    "runtime_extent_sum": {
+      "op": "runtime_extent_sum",
+      "template_ops": [
+        "runtime_extent_sum"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "runtime_extent_sum_checked_i32",
+          "validation": "validated",
+          "evidence": "tests/test_v8_runtime_extent_lowering.py"
+        }
+      },
+      "checkpoint": {
+        "id": "fixture.runtime_extent_sum",
+        "producer": "runtime_extent_sum",
+        "logical_layout": "vector",
+        "axis_names": [
+          "extent"
+        ]
+      },
+      "operation_interface": "runtime.extent.sum_checked.i32.v1"
+    }
+  },
   "version": 3,
   "name": "runtime_extent_synthetic",
   "family": "bounded_graph",

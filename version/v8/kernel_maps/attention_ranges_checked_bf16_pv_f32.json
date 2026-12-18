@@ -295,5 +295,36 @@
       "tests/test_v8_attention_ranges_checked.py"
     ]
   },
-  "notes": "Round dots, scaled scores, softmax probabilities and final output to BF16. Reduce query/key products and the softmax denominator in FP64. Accumulate probability/value products in ascending key order in FP32 before the final BF16 store. Requires explicit provider selection."
+  "notes": "Round dots, scaled scores, softmax probabilities and final output to BF16. Reduce query/key products and the softmax denominator in FP64. Accumulate probability/value products in ascending key order in FP32 before the final BF16 store. Requires explicit provider selection.",
+  "numerical_capabilities": [
+    {
+      "contract_id": "attention_ranges_checked_bf16_pv_f32",
+      "status": "observed",
+      "phases": [
+        "prefill"
+      ],
+      "function": "ck_attention_ranges_checked_bf16_pv_f32",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "runtime",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "none"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "fp64",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "serial"
+      }
+    }
+  ]
 }
