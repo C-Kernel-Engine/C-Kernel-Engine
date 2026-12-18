@@ -170,6 +170,12 @@ needs_bootstrap() {
 }
 
 if [ "${1:-}" = "discover" ]; then
+  if [ "${2:-}" = "ir" ]; then
+    exec "${CONFIGURED_PY:-$SYSTEM_PY}" "$PROJECT_ROOT/version/v8/scripts/check_ir_visualizer_v8.py" "${@:3}"
+  fi
+  if [ "${2:-}" = "deployment" ]; then
+    exec "${CONFIGURED_PY:-$SYSTEM_PY}" "$PROJECT_ROOT/version/v8/scripts/discover_deployment_v8.py" "${@:3}"
+  fi
   if [ "${2:-}" = "mtp" ]; then
     exec "${CONFIGURED_PY:-$SYSTEM_PY}" "$PROJECT_ROOT/scripts/audit_mtp_sources.py" --discover "${@:3}"
   fi

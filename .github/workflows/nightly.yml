@@ -37,7 +37,9 @@ jobs:
         with:
           python-version: '3.11'
       - run: sudo apt-get update -qq && sudo apt-get install -y clang bubblewrap strace
-      - run: python -m pip install -c .github/requirements-nightly-constraints.txt numpy 'jsonschema>=4.18'
+      - run: python -m pip install -c .github/requirements-nightly-constraints.txt numpy pytest 'jsonschema>=4.18'
+      - name: Verify independent static deployment
+        run: make PYTHON=python test-v8-independent-deployment
       - name: Run isolated reverse DSL replay
         shell: bash
         run: python -m unittest -v tests.test_v8_reverse_native 2>&1 | tee replay.log
@@ -650,6 +652,7 @@ jobs:
                       "smoke_status": "SKIP",
                       "coherence_status": "SKIP",
                       "contract_status": "SKIP",
+                      "visualizer_status": "SKIP",
                       "first_token_status": "SKIP",
                       "failure_detail": fam.get("failure_detail") or "configured v8 family; no row published in this workflow",
                   }
@@ -699,6 +702,7 @@ jobs:
                       "smoke_status": fam.get("smoke_status"),
                       "coherence_status": fam.get("coherence_status"),
                       "contract_status": fam.get("contract_status"),
+                      "visualizer_status": fam.get("visualizer_status"),
                       "first_token_status": fam.get("first_token_status"),
                       "failure_reason": fam.get("failure_reason"),
                       "failure_detail": fam.get("failure_detail"),

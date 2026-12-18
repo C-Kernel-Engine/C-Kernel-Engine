@@ -5105,6 +5105,7 @@ def generate_html_report(
     strict_run_artifacts: bool = False,
     xray_dir: Path | None = None,
     allow_xray_fallback: bool = False,
+    report_mode: str | None = None,
 ):
     """Generate standalone HTML report."""
     from datetime import datetime
@@ -5122,6 +5123,11 @@ def generate_html_report(
     )
     data["meta"]["generated_at"] = datetime.now().isoformat()
     data["meta"]["engine_version"] = "v8"
+    if strict_run_artifacts and run_dir is not None:
+        from check_ir_visualizer_v8 import record_sources
+        record_sources(data, run_dir.resolve())
+    if report_mode:
+        data["meta"]["report_mode"] = report_mode
 
     # Read visualizer template
     if not VISUALIZER.exists():
@@ -5129,6 +5135,13 @@ def generate_html_report(
 
     with open(VISUALIZER, "r") as f:
         html = f.read()
+
+    # Keep both the raw template and the standalone report usable offline.
+    for library in ("d3.min.js", "d3-sankey.min.js"):
+        tag = f'<script src="vendor/{library}"></script>'
+        if tag in html:
+            source = (SCRIPT_DIR / "vendor" / library).read_text(encoding="utf-8")
+            html = html.replace(tag, f"<script>\n{source}\n</script>")
 
     # Embed data safely for inline <script> context.
     # Prevent accidental </script> termination from embedded payloads (e.g., inline SVG/JS).

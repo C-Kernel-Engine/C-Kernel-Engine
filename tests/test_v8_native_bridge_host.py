@@ -225,7 +225,14 @@ def _compile_generated_model(c_path: Path, so_path: Path) -> None:
         raise AssertionError(f"generated model compile failed\nSTDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}")
 
 
-def _build_tiny_decoder_runtime(
+def _build_tiny_decoder_runtime(workdir: Path, **options) -> tuple[Path, Path, Path]:
+    c_path, bump_path, manifest_map = _generate_tiny_decoder_runtime(workdir, **options)
+    so_path = workdir / "libdecoder_v8.so"
+    _compile_generated_model(c_path, so_path)
+    return so_path, bump_path, manifest_map
+
+
+def _generate_tiny_decoder_runtime(
     workdir: Path,
     *,
     include_tokenizer_contract: bool = False,
@@ -257,7 +264,6 @@ def _build_tiny_decoder_runtime(
     decode_lowered = workdir / "lowered_decode.json"
     decode_call = workdir / "call_decode.json"
     c_path = workdir / "decoder_v8.c"
-    so_path = workdir / "libdecoder_v8.so"
     init_path = workdir / "init.json"
     init_call_path = workdir / "init_call.json"
 
@@ -333,8 +339,7 @@ def _build_tiny_decoder_runtime(
         )
         c_path.write_text(source, encoding="utf-8")
 
-    _compile_generated_model(c_path, so_path)
-    return so_path, bump_path, manifest_map
+    return c_path, bump_path, manifest_map
 
 
 class V8NativeBridgeHostTests(unittest.TestCase):

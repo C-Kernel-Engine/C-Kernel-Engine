@@ -152,3 +152,28 @@ def test_widen_fused_projection_views():
     assert struct.unpack("<12f", result.getvalue()) == (*range(8, 12), *range(8))
     with pytest.raises(gguf.GGUFError):
         gguf.copy_qk_head_packed(raw, 3, v, result, 1, 2, 4, 2)
+
+
+@pytest.mark.parametrize("circuit,head,rotary,theta,divisor", [
+    ("llama", 64, 64, 500000.0, 32.0),
+    ("llama", 128, 128, 500000.0, 8.0),
+    ("phi3", 128, 96, 10000.0, 1.0),
+])
+def test_generated_factored_cache_against_torch(tmp_path, circuit, head, rotary, theta, divisor):
+    """Exercise full cache strides, including partial rotary heads and changing factors."""
+    import torch
+    from version.v8.scripts.replay_rope_init_v8 import replay
+
+    manifest = {"template": json.loads((ROOT / "version/v8/circuits" / f"{circuit}.json").read_text())}
+    length = 2048
+    # Synthetic frequency bands exercise the ABI without requiring any checkpoint.
+    factors = torch.linspace(1.0, divisor, rotary // 2, dtype=torch.float32)
+    config = dict(rope_theta=theta, rotary_dim=rotary, head_dim=head, context_length=length,
+                  rope_scaling_type="none", rope_scaling_factor=1.0, rope_freq_factors=factors.tolist())
+    actual = torch.tensor(replay(tmp_path, manifest, config), dtype=torch.float32)
+    # Match the FP32 frequency and angle rounding in unittest/test_rope.py.
+    exponent = torch.arange(0, rotary, 2, dtype=torch.float32) / rotary
+    denominator = torch.pow(torch.tensor(theta, dtype=torch.float64), exponent.double()).float()
+    angles = torch.outer(torch.arange(length, dtype=torch.float32), 1.0 / denominator) / factors
+    reference = torch.stack((torch.cos(angles.double()), torch.sin(angles.double()))).float()
+    torch.testing.assert_close(actual.reshape_as(reference), reference, atol=5e-5, rtol=0)

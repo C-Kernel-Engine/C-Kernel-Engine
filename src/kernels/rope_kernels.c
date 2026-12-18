@@ -82,6 +82,12 @@ typedef void *(*ck_ggml_get_data_fn)(const struct ggml_tensor *);
 typedef float (*ck_rope_math_f32_fn)(float);
 typedef float (*ck_rope_math_f32_binary_fn)(float, float);
 
+#if defined(CK_SESSION_STATIC)
+/* Link the system libm directly in a self-contained session package. */
+static float ck_rope_reference_cosf(float x) { return cosf(x); }
+static float ck_rope_reference_sinf(float x) { return sinf(x); }
+static float ck_rope_reference_powf(float x, float e) { return powf(x, e); }
+#else
 static ck_rope_math_f32_fn ck_rope_resolve_system_math_f32(const char *name)
 {
 #if defined(__linux__)
@@ -139,6 +145,8 @@ static float ck_rope_reference_powf(float base, float exponent)
     }
     return fn ? fn(base, exponent) : powf(base, exponent);
 }
+
+#endif
 
 static void ck_rope_ensure_ggml_loaded(void)
 {

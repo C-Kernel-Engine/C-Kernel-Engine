@@ -19,6 +19,20 @@ import run_regression_v8 as regression  # type: ignore
 
 
 class RegressionHarnessV8Tests(unittest.TestCase):
+    def test_independent_deployment_needs_its_own_evidence(self):
+        self.assertEqual(interfaces.check_deployment("example", None)["status"], "unverified")
+        with tempfile.TemporaryDirectory() as tmp:
+            roots = (Path(tmp)/"programs", Path(tmp)/"references")
+            self.assertEqual(interfaces.check_deployment("example", roots)["status"], "fail")
+            ref = roots[1]/"example"
+            ref.mkdir(parents=True)
+            (ref/"stdin").write_bytes(b"input")
+            (ref/"stdout").write_bytes(b"golden")
+            with mock.patch("certify_independent_deployment_v8.certify",
+                            return_value={"status": "pass"}) as check:
+                self.assertEqual(interfaces.check_deployment("example", roots)["status"], "pass")
+                check.assert_called_once_with(roots[0]/"example/run", [], b"input", b"golden")
+
     def test_prompt_lookup_requires_real_proposals_and_greedy_identity(self):
         base = dict(prompt_ids=[3, 4], token_ids=[5, 6], stop_reason="eos")
         trace = dict(base, drafted=0, accepted=0, rejected=0)

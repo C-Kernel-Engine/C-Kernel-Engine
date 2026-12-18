@@ -11,6 +11,7 @@ import time
 import urllib.error
 import urllib.request
 
+from certify_independent_deployment_v8 import check_deployment
 from run_regression_v8 import (
     ROOT,
     load_families,
@@ -199,11 +200,13 @@ def check_host(host, model, out, gate):
     gate("c_http", http)
 
 
-def exercise(f, root, out, host=None):
+def exercise(f, root, out, host=None, deployment=None):
     name = f.family_id
+    gates = {"independent_deployment": check_deployment(name, deployment)}
+    print(name, "independent_deployment", gates["independent_deployment"]["status"], flush=True)
     gguf = _resolve_gguf_path(f.model)
     if not gguf or not gguf.is_file():
-        return {"checkpoint": {"status": "missing"}}
+        return {**gates, "checkpoint": {"status": "missing"}}
     model = root / name
     out = out / name
     out.mkdir(parents=True, exist_ok=False)
@@ -228,7 +231,6 @@ def exercise(f, root, out, host=None):
         "--repeat-penalty",
         "1",
     ]
-    gates = {}
 
     def gate(key, func):
         try:
@@ -302,15 +304,9 @@ def exercise(f, root, out, host=None):
         return {"turns": 2}
 
     def visualizer():
-        html = (model / "ir_report.html").read_text()
-        raw = html.split("<script>window.EMBEDDED_IR_DATA = ", 1)[1]
-        files = json.JSONDecoder().raw_decode(raw)[0]["files"]
-        for mode in ("prefill", "decode"):
-            key = f"lowered_{mode}_call"
-            calls = json.loads((model / (key + ".json")).read_text())
-            if not calls["operations"] or calls["errors"] or files[key]["operations"] != calls["operations"]:
-                raise ValueError(f"invalid embedded {mode} operations")
-        return {"artifact": str(model / "ir_report.html")}
+        from check_ir_visualizer_v8 import verify_report
+        report = model / "ir_report.html"
+        return {"artifact": str(report), **verify_report(model, report, "inference")}
 
     def server():
         with (out / "server.log").open("wb") as log:
@@ -360,6 +356,8 @@ def main():
     p.add_argument("--families", type=Path, default=REG / "families.json")
     p.add_argument("--family", action="append")
     p.add_argument("--native-host", type=Path, help="also test ck-host-v8 with an empty executable search path")
+    p.add_argument("--deployment", nargs=2, type=Path, metavar=("PACKAGES", "REFERENCES"),
+                   help="require isolated static execution for each selected family")
     p.add_argument("--run-root", type=Path, required=True)
     p.add_argument("--report-root", type=Path, required=True)
     args = p.parse_args()
@@ -374,9 +372,10 @@ def main():
     out.mkdir(parents=True, exist_ok=False)
     result = {}
     for family in families:
-        result[family.family_id] = exercise(family, args.run_root.resolve(), out, args.native_host)
+        result[family.family_id] = exercise(family, args.run_root.resolve(), out, args.native_host, args.deployment)
         (out / "report.json").write_text(json.dumps(result, indent=2) + "\n")
-    return int(any(g["status"] != "pass" for row in result.values() for g in row.values()))
+    return int(any(g["status"] != "pass" for row in result.values() for key, g in row.items()
+                   if key != "independent_deployment" or args.deployment is not None))
 
 
 if __name__ == "__main__":

@@ -105,7 +105,7 @@
     "X"
   ],
   "constraints": {
-    "notes": "Single-query BF16. Width divisible by 64. FP32 tree64 dot, BF16 scores, eight softmax lanes, BF16 probabilities, four value lanes with scalar remainder first. Logical order ignores the gap between spans."
+    "notes": "BF16 packed ranges and cached queries. Width divisible by 64. FP32 tree64 dot, BF16 scores, eight softmax lanes, BF16 probabilities, four value lanes with scalar remainder first. Logical order ignores the gap between spans."
   },
   "impl": {
     "function": "ck_attention_ranges_checked_bf16_tree64",
@@ -295,5 +295,5 @@
       "tests/test_v8_decoder_reductions.py"
     ]
   },
-  "notes": "Single-query BF16. Width divisible by 64. FP32 tree64 dot, BF16 scores, eight softmax lanes, BF16 probabilities, four value lanes with scalar remainder first. Logical order ignores the gap between spans."
+  "notes": "BF16 packed ranges and cached queries. Width divisible by 64. FP32 tree64 dot, BF16 scores, eight softmax lanes, BF16 probabilities, four value lanes with scalar remainder first. Logical order ignores the gap between spans."
 }

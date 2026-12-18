@@ -413,7 +413,7 @@ def verify_report(
                     if row.get("status") != "PASS" or any(
                             str(row.get(field)).lower() in {"fail", "error", "timeout"}
                             for field in ("build_status", "smoke_status", "contract_status",
-                                          "coherence_status", "first_token_status")):
+                                          "coherence_status", "visualizer_status", "first_token_status")):
                         errors.append(f"required fast regression family did not pass: {family}")
     errors.extend(_verify_capability_evidence(payload))
     return errors

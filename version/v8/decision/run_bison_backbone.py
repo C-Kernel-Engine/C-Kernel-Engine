@@ -118,14 +118,14 @@ def manifest(graph):
 
 
 def execute_graph(graph, weights, output, frequencies, packed, tokens, inverse, option_ids,
-                  kinds, vocab_size, embedding_name, embedding_scale, result_name, *, keep_arena=False, capture=None, package=False, readout=None):
+                  kinds, vocab_size, embedding_name, embedding_scale, result_name, *, keep_arena=False, capture=None, package=False, readout=None, emit_object=False):
     """Compile and execute a checked BF16 decision graph with compact vocabulary rows."""
     width = graph.width
     output.mkdir(parents=True)
     circuit = output / "circuit.json"
     circuit.write_text(json.dumps(graph.graph))
     layout, _, library, _, invoke = compile_native_graph(
-        output, manifest(graph), circuit, target_isa="avx2",
+        output, manifest(graph), circuit, target_isa="avx2", emit_object=emit_object,
     )
     entries = layout["memory"]["weights"]["entries"]
     memory = layout["memory"]["arena"]["total_size"]

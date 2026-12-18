@@ -21,7 +21,8 @@ class _Config(c.Structure):
 def _library():
     try:
         lib = c.CDLL(str(_LIBRARY))
-        spans = lib.ck_true_bpe_encode_byte_spans
+        lib.ck_true_bpe_case_split_policy.argtypes = []
+        encode = lib.ck_true_bpe_encode
     except (OSError, AttributeError) as error:
         raise RuntimeError("Build the current tokenizer with make build/libckernel_tokenizer.so") from error
     ptr, string, size = c.c_void_p, c.c_char_p, c.c_int
@@ -33,7 +34,9 @@ def _library():
     lib.ck_true_bpe_set_config.restype = None
     lib.ck_true_bpe_add_token.argtypes = [ptr, string, _I, c.c_float]
     lib.ck_true_bpe_add_merge.argtypes = [ptr, _I, _I, _I, size]
-    spans.argtypes = [ptr, string, size, _IDS, size, _IDS, size]
+    encode.argtypes = [ptr, string, size, _IDS, size]
+    lib.ck_true_bpe_encode_byte_spans.argtypes = [ptr, string, size, _IDS, size, _IDS, size]
+    lib.ck_true_bpe_add_special_token.argtypes = [ptr, string, _I]
     lib.ck_true_bpe_decode.argtypes = [ptr, _IDS, size, ptr, size]
     return lib
 
@@ -42,12 +45,7 @@ class ByteBPE:
     """Use the publisher's Unicode boundaries before CKE byte mapping and merges."""
 
     def __init__(self, data):
-        import regex
-
-        split, _ = data["pre_tokenizer"]["pretokenizers"]
-        self._pieces = regex.compile(split["pattern"]["Regex"])
         self._added = {item["id"]: SimpleNamespace(**item) for item in data["added_tokens"]}
-        self._added_pattern = regex.compile(r"\L<added>", added=[x.content for x in self._added.values()])
         self._vocab = data["model"]["vocab"]
         self._sizes = {i: len(name.encode()) for name, i in self._vocab.items()}
         self._lib = lib = _library()
@@ -55,10 +53,13 @@ class ByteBPE:
         if not h:
             raise MemoryError("creating CKE BPE")
         weakref.finalize(self, lib.ck_true_bpe_free, h)
-        lib.ck_true_bpe_set_config(h, c.byref(_Config(False, False, True, 1, 0)))
+        lib.ck_true_bpe_set_config(h, c.byref(_Config(False, False, True, 1, lib.ck_true_bpe_case_split_policy())))
         for name, i in self._vocab.items():
             if lib.ck_true_bpe_add_token(h, name.encode(), i, 0):
                 raise ValueError("cannot register BPE token")
+        for i, item in self._added.items():
+            if lib.ck_true_bpe_add_special_token(h, item.content.encode(), i):
+                raise ValueError("cannot register added token")
         for rank, (a, b) in enumerate(data["model"]["merges"]):
             if lib.ck_true_bpe_add_merge(h, self._vocab[a], self._vocab[b], self._vocab[a+b], rank):
                 raise ValueError("cannot register BPE merge")
@@ -69,37 +70,17 @@ class ByteBPE:
     def get_added_tokens_decoder(self):
         return self._added
 
-    def _segment(self, text):
-        if not text:
-            return []
-        raw = text.encode()
-        ends = []
-        offset = previous = 0
-        for piece in self._pieces.finditer(text):
-            if piece.start() != previous:
-                raise ValueError("uncovered tokenizer span")
-            previous = piece.end()
-            offset += len(piece.group().encode())
-            ends.append(offset)
-        if offset != len(raw) or offset > (2**31-5)//3:
-            raise ValueError("invalid tokenizer span length")
-        ids = (_I * offset)()
-        n = self._lib.ck_true_bpe_encode_byte_spans(
-            self._handle, raw, offset, (_I * len(ends))(*ends), len(ends), ids, offset)
-        if n < 0:
-            raise ValueError("CKE byte BPE failed")
-        return ids[:n]
-
     def encode(self, text, *, add_special_tokens=False):
         if add_special_tokens or "\0" in text:
             raise ValueError("expected explicit controls and NUL-free text")
-        ids, start = [], 0
-        for match in self._added_pattern.finditer(text):
-            ids.extend(self._segment(text[start:match.start()]))
-            ids.append(self._vocab[match.group()])
-            start = match.end()
-        ids.extend(self._segment(text[start:]))
-        return SimpleNamespace(ids=ids)
+        raw = text.encode()
+        if len(raw) > (2**31-5)//3:
+            raise ValueError("text too large")
+        ids = (_I * max(1, len(raw)))()
+        n = self._lib.ck_true_bpe_encode(self._handle, raw, len(raw), ids, len(ids))
+        if n < 0:
+            raise ValueError("CKE byte BPE failed")
+        return SimpleNamespace(ids=ids[:n])
 
     def decode(self, ids, skip_special_tokens=True):
         tokens = []
