@@ -8,12 +8,12 @@ from pathlib import Path
 
 import numpy as np
 
-from tests.vision_checkpoint_xray import certify
+from tests.vision_checkpoint_xray import certify, check_rmsnorm_reductions
 from version.v8.scripts.convert_gguf_to_bump_v8 import GGUFReader, read_gguf_directory
 from version.v8.scripts.vision_checkpoint_v8 import compile_checkpoint
 
 
-def reference(path, image, name):
+def reference(path, image, name, folder, view):
     # Share only directory parsing. Read original channel-first weights directly.
     with path.open("rb") as stream:
         reader = GGUFReader(stream)
@@ -43,6 +43,8 @@ def reference(path, image, name):
         raise ValueError("full checkpoint test requires the 24-block 1024-wide tower")
     dim = channels // heads
     eps = cfg["attention.layer_norm_epsilon"]
+    if not hd:
+        check_rmsnorm_reductions(folder, view, weight, eps, depth)
 
     def norm(x, key):
         x = x - x.mean(-1, keepdims=True) if hd else x
@@ -145,7 +147,7 @@ def run(name, path, folder, isa, seed=1701):
     view("input")[:] = image.reshape(-1, 3)
     if fn(arena, len(arena)):
         raise RuntimeError("generated encoder failed")
-    expected = reference(path, image, name)
+    expected = reference(path, image, name, folder, view)
     if len(expected) != (52 if name == "clip_hd" else 78):
         raise ValueError("incomplete full-depth coverage")
     from version.v8.scripts.xray_numerical_parity_v8 import sha256_file
