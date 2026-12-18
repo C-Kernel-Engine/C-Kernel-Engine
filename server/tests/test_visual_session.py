@@ -51,8 +51,12 @@ def test_declared_visual_geometry_is_checked_before_state_changes(built, bundle)
     native = C.CDLL(str(built / bundle / 'libmodel.so'))
     native.test_state.restype = C.c_float
     try:
-        linear = dict(grid_x=0, grid_y=0, text_position=4, max_tokens=1)
-        grid = dict(grid_x=2, grid_y=1, text_position=4, max_tokens=1)
+        from version.v8.scripts.visual_prefix_v8 import position_args
+
+        linear = dict(**position_args({"positions":"sequential"}, {}, 2, 2), max_tokens=1)
+        grid = dict(**position_args({"positions":"grid_2d"}, {"grid_x":2,"grid_y":1}, 2, 2), max_tokens=1)
+        assert linear == dict(grid_x=0, grid_y=0, text_position=4, max_tokens=1)
+        assert grid == dict(grid_x=2, grid_y=1, text_position=4, max_tokens=1)
         if bundle != 'unknown':
             legal = linear if bundle == 'linear' else grid
             native.ck_model_forward_segments_grid_ex.argtypes = [

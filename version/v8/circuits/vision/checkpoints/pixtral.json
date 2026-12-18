@@ -1,0 +1,18 @@
+{
+  "schema": "cke.vision.checkpoint.v1",
+  "circuit": "pixtral",
+  "required": {"clip.projector_type": "pixtral", "clip.use_silu": true},
+  "grid": {"size": "requested", "merge": "spatial_merge_size", "skip_last_layers": 0,
+           "output_width": "v.token_embd.img_break", "layout": "row_breaks"},
+  "rgb": {"mean": "image_mean", "std": "image_std", "scale": 255, "weight": "rgb.weight", "bias": "rgb.bias"},
+  "position": {"type": "rotary_2d", "base": "clip.rope.freq_base",
+               "axes": [{"coordinate": "row", "positions": "y.positions", "frequencies": "y.frequencies"},
+                        {"coordinate": "column", "positions": "x.positions", "frequencies": "x.frequencies"}]},
+  "fill": {},
+  "layouts": {
+    "v.patch_embd.weight": {"source": ["C", 3, "P", "P"], "axes": [0, 2, 3, 1]},
+    "mm.patch_merger.weight": {"source": ["C", "C*M*M"], "reshape": ["C", "C", "M", "M"], "axes": [0, 2, 3, 1]}
+  },
+  "aliases": {},
+  "extra_tensors": "reject"
+}
