@@ -1,6 +1,6 @@
 # Contributing to CK-Engine
 
-For model changes, follow the [agent bring-up checklist](docs/model-bringup.md) and record the evidence in your PR.
+For model changes, follow the [agent bring-up checklist](docs/site/v8-runbook.html#model-bringup) and record the evidence in your PR.
 
 ## Git Workflow (v6.6+)
 
