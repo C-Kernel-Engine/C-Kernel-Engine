@@ -1,5 +1,8 @@
 var NAVTREEINDEX24 =
 {
+"softmax__kernels__bf16_8c.html#aedbd95c45598bf4ab2123914a183fbe7":[2,0,1,1,212,1],
+"softmax__kernels__bf16_8c_source.html":[2,0,1,1,212],
+"softmax__top1__router__bf16__checked_8c.html":[2,0,1,1,213],
 "softmax__top1__router__bf16__checked_8c.html#a1a1880105aee6e5cb87878196af74a18":[2,0,1,1,213,2],
 "softmax__top1__router__bf16__checked_8c.html#a2e1b2d3a2d931e48cee84b3ead04b739":[2,0,1,1,213,1],
 "softmax__top1__router__bf16__checked_8c.html#ad4f19638e67ef84d08552540b1089a10":[2,0,1,1,213,0],
@@ -246,8 +249,5 @@ var NAVTREEINDEX24 =
 "structCKLayerBackwardParams.html#a0b2505938624d2addd57ca43e3f5c685":[1,0,66,6],
 "structCKLayerBackwardParams.html#a0febb76bba354013a9f7c651010c11bf":[1,0,66,39],
 "structCKLayerBackwardParams.html#a1d71a5bb91c011b20ab07a6968ff8a74":[1,0,66,67],
-"structCKLayerBackwardParams.html#a22e6960a2e5ea95a909e825f18d70224":[1,0,66,38],
-"structCKLayerBackwardParams.html#a2409b471e94658eb4c0e54235cb32556":[1,0,66,22],
-"structCKLayerBackwardParams.html#a264bf54cc410085d63f127ebe4f46807":[1,0,66,11],
-"structCKLayerBackwardParams.html#a267b127c20c2f099f1b39e1bb618a2d1":[1,0,66,61]
+"structCKLayerBackwardParams.html#a22e6960a2e5ea95a909e825f18d70224":[1,0,66,38]
 };

@@ -1,5 +1,8 @@
 var NAVTREEINDEX27 =
 {
+"structCKSessionGenerateRequestV8.html#aa6274c83f941a5c47d04f56a952d72bb":[1,0,91,0],
+"structCKSessionGenerateRequestV8.html#aae79740b1fecc0445423d59cf5549021":[1,0,91,7],
+"structCKSessionGenerateRequestV8.html#ac5fa5c9cd39fee80c8274e6ddca104d1":[1,0,91,9],
 "structCKSessionGenerateRequestV8.html#adfa7c4e95fcc09a55a8c367162c6b5f0":[1,0,91,4],
 "structCKSessionGenerateRequestV8.html#ae18f23f160fed1d26cd64fc5c757c87b":[1,0,91,5],
 "structCKSessionGenerateResultV8.html":[1,0,92],
@@ -246,8 +249,5 @@ var NAVTREEINDEX27 =
 "structNetworkTopology.html#a7a5a3efd266abd1e16b70d230996ff2a":[1,0,111,4],
 "structNetworkTopology.html#ac4760fd463a39d60907a0a453846c1e2":[1,0,111,1],
 "structNetworkTopology.html#adcb93d96209df982a321bc0a16c37637":[1,0,111,0],
-"structPCIeDevice.html":[1,0,114],
-"structPCIeDevice.html#a3abe79544a7e4bac54aa643d784ed815":[1,0,114,9],
-"structPCIeDevice.html#a3acd9044981a0acf21e4bbad490782b0":[1,0,114,14],
-"structPCIeDevice.html#a3c9a5d7185811db52d5443d767c155e7":[1,0,114,2]
+"structPCIeDevice.html":[1,0,114]
 };

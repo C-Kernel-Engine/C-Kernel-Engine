@@ -6,7 +6,8 @@ var true__bpe_8h =
       [ "CK_BPE_PRETOKENIZER_GPT2", "true__bpe_8h.html#aa305a05f65d005a4b58daebe8f8ff3f5aa72c7e927552d5b52851d43da5438f1c", null ],
       [ "CK_BPE_PRETOKENIZER_UNICODE_SPLIT_ISOLATED", "true__bpe_8h.html#aa305a05f65d005a4b58daebe8f8ff3f5a885dad2884774756a5108757c2b5fae4", null ],
       [ "CK_BPE_PRETOKENIZER_BYTELEVEL_SIMPLE", "true__bpe_8h.html#aa305a05f65d005a4b58daebe8f8ff3f5ad64d3eb66455d2279de9e4b1c9871634", null ],
-      [ "CK_BPE_PRETOKENIZER_DIGIT_TRIPLES", "true__bpe_8h.html#aa305a05f65d005a4b58daebe8f8ff3f5a0f228dfc6807dc5e42e16c2bf708264b", null ]
+      [ "CK_BPE_PRETOKENIZER_DIGIT_TRIPLES", "true__bpe_8h.html#aa305a05f65d005a4b58daebe8f8ff3f5a0f228dfc6807dc5e42e16c2bf708264b", null ],
+      [ "CK_BPE_PRETOKENIZER_CASE_SPLIT", "true__bpe_8h.html#aa305a05f65d005a4b58daebe8f8ff3f5a463726479abe2675d4c9a3d2ad27f94c", null ]
     ] ],
     [ "CKSpacePrefixStyle", "true__bpe_8h.html#a28ac02199cd1d8b7d24c13952b86e9e6", [
       [ "CK_SPACE_PREFIX_AUTO", "true__bpe_8h.html#a28ac02199cd1d8b7d24c13952b86e9e6a78075f758c43702d3ee388d0c889d1be", null ],
@@ -14,7 +15,7 @@ var true__bpe_8h =
       [ "CK_SPACE_PREFIX_SPM", "true__bpe_8h.html#a28ac02199cd1d8b7d24c13952b86e9e6a78c91e3a7c0c7ffa315393e524df931b", null ],
       [ "CK_SPACE_PREFIX_ASCII", "true__bpe_8h.html#a28ac02199cd1d8b7d24c13952b86e9e6ad4d8886d2e14e942cd49eac70933bd7b", null ]
     ] ],
-    [ "__attribute__", "true__bpe_8h.html#ac33d61fabbeba23ba208eec1f7a14cb2", null ],
+    [ "__attribute__", "true__bpe_8h.html#ae1b974d4b7b2861f4c306b41cc1d510d", null ],
     [ "bos", "true__bpe_8h.html#afbcf72e6f3f003096f1fb9ce31a13736", null ],
     [ "config", "true__bpe_8h.html#a07efc1bc43abbb792d810a797747ae6f", null ],
     [ "count", "true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31", null ],

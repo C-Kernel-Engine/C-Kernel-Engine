@@ -125,6 +125,7 @@ var searchData=
   ['lookup_5ftoken_5fexact_122',['lookup_token_exact',['../true__bpe_8c.html#ae277dc9b5acb2244cae7f956ac418f5f',1,'true_bpe.c']]],
   ['loss_5fkernels_2ec_123',['loss_kernels.c',['../loss__kernels_8c.html',1,'']]],
   ['loss_5fkernels_5fbf16_2ec_124',['loss_kernels_bf16.c',['../loss__kernels__bf16_8c.html',1,'']]],
-  ['low_125',['low',['../structck__block__iq2__s.html#a60e958ccb62bc07deeab2da747993cad',1,'ck_block_iq2_s::low'],['../structck__block__iq3__s.html#acd5fe03919a440b0b02e009f215f2a54',1,'ck_block_iq3_s::low'],['../structck__block__q3__k.html#a7175ccf2108fd7d02ab2b2ae3f6abea3',1,'ck_block_q3_k::low']]],
-  ['lowercase_126',['lowercase',['../structCKTokenizerConfig.html#ad33c5d657dea175cb8c1ae9fdff33816',1,'CKTokenizerConfig::lowercase'],['../tokenizer_8h.html#a65b78014f5b24adcc90623cfa9ba6123',1,'lowercase:&#160;tokenizer.h']]]
+  ['low_125',['LOW',['../true__bpe_8c.html#a82020a9c01db379c54e10ff6444f3190a6a226f4143ca3b18999551694cdb72a8',1,'true_bpe.c']]],
+  ['low_126',['low',['../structck__block__iq2__s.html#a60e958ccb62bc07deeab2da747993cad',1,'ck_block_iq2_s::low'],['../structck__block__iq3__s.html#acd5fe03919a440b0b02e009f215f2a54',1,'ck_block_iq3_s::low'],['../structck__block__q3__k.html#a7175ccf2108fd7d02ab2b2ae3f6abea3',1,'ck_block_q3_k::low']]],
+  ['lowercase_127',['lowercase',['../structCKTokenizerConfig.html#ad33c5d657dea175cb8c1ae9fdff33816',1,'CKTokenizerConfig::lowercase'],['../tokenizer_8h.html#a65b78014f5b24adcc90623cfa9ba6123',1,'lowercase:&#160;tokenizer.h']]]
 ];
