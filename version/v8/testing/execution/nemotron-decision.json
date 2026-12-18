@@ -1,0 +1,7 @@
+{
+  "model": "nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16",
+  "capability": "Score independent questions over a shared state with packed bidirectional attention",
+  "stages": ["request_encoding", "tokenize", "pack_reads", "backbone", "candidate_readout", "softmax", "typed_answers"],
+  "status": "partial",
+  "remaining": "The BF16 invoice replay covers seven logits on one CPU. Python still prepares requests and computes probabilities in the reference replay. Verify more requests, mixed weights and longer contexts beyond the current 512-token bound before claiming broader parity."
+}

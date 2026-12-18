@@ -37,7 +37,9 @@ jobs:
         with:
           python-version: '3.11'
       - run: sudo apt-get update -qq && sudo apt-get install -y clang bubblewrap strace
-      - run: python -m pip install -c .github/requirements-nightly-constraints.txt numpy 'jsonschema>=4.18'
+      - run: python -m pip install -c .github/requirements-nightly-constraints.txt numpy pytest 'jsonschema>=4.18'
+      - name: Verify independent static deployment
+        run: make PYTHON=python test-v8-independent-deployment
       - name: Run isolated reverse DSL replay
         shell: bash
         run: python -m unittest -v tests.test_v8_reverse_native 2>&1 | tee replay.log

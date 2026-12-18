@@ -35,11 +35,28 @@ serial.restype = None
 parallel = lib.attention_forward_causal_head_major_gqa_flash_strided_f16kv_workspace
 parallel.argtypes = _workspace_signature
 parallel.restype = None
+allocating = lib.attention_forward_causal_head_major_gqa_flash_strided_f16kv
+allocating.argtypes = _signature
+allocating.restype = None
 
 
 class CausalF16KVParallelTest(unittest.TestCase):
     def setUp(self) -> None:
         self.addCleanup(lib.ck_set_num_threads, ctypes.c_int(20))
+
+    def test_invalid_head_width_leaves_output_and_workspace_untouched(self) -> None:
+        data = np.ones(16, dtype=np.float32)
+        output = np.full_like(data, -7)
+        scratch = np.full(32, -9, dtype=np.float32)
+        for width, stride in ((4, 0), (0, 4), (-1, 4), (4, -1), (5, 4)):
+            args = (numpy_to_ptr(data), numpy_to_ptr(data), numpy_to_ptr(data),
+                    numpy_to_ptr(output), 1, 1, 1, width, stride, 1)
+            for kernel in (serial, parallel, allocating):
+                with self.subTest(width=width, stride=stride, kernel=kernel.__name__):
+                    extra = (numpy_to_ptr(scratch), scratch.nbytes) if kernel is parallel else ()
+                    kernel(*args, *extra)
+                    np.testing.assert_array_equal(output, -7)
+                    np.testing.assert_array_equal(scratch, -9)
 
     def test_parallel_heads_are_byte_exact(self) -> None:
         rng = np.random.default_rng(20260811)

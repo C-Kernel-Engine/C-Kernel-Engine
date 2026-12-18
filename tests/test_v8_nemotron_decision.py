@@ -244,7 +244,7 @@ def test_readout_reload(tmp_path):
             load_readout(path, labels, width)
 
 
-def test_native_package(tmp_path):
+def test_native_package(tmp_path, monkeypatch):
     """Exercise native CLI, line mode, HTTP validation and package corruption."""
     import hashlib
     import socket
@@ -284,6 +284,23 @@ int ck_packed_decision_backbone(uint8_t *p, size_t n) {
     req = '{"reads":[[1,2],[3,2]]}'
     expected = {"logits": [[1., 0.], [0., 2.]]}
     assert json.loads(subprocess.check_output(command+["--request", req], env=env)) == expected
+    # A tiny pinned BPE turns the state and closing quote into one token.
+    from version.v8.scripts import compile_native_bpe_v8 as compiler
+    tokenizer = tmp_path / "tokenizer.json"
+    tokenizer.write_text(json.dumps({
+        "model": {"vocab": {'!': 0, '!"': 1, 'b': 2, '"': 3, 'c': 4, 'd': 5, 'e': 6, '<s>': 7},
+                  "merges": [['!', '"']]},
+        "added_tokens": [{"id": 7, "special": True}],
+    }))
+    monkeypatch.setattr(compiler, "NEMOTRON_TOKENIZER_SHA256", hashlib.sha256(tokenizer.read_bytes()).hexdigest())
+    compiler.compile_text(tokenizer, tmp_path, plan=("", [[2], [2]], manifest))
+    (tmp_path / "decision.json").write_text(json.dumps(manifest))
+    standalone = tmp_path / "ck-text"
+    state = '{"state":"!"}'
+    assert not (tmp_path / "text.so").exists()
+    assert json.loads(subprocess.check_output([standalone, "--ids", "!"], env=env)) == [1, 2, 1, 2]
+    assert json.loads(subprocess.check_output([standalone, "!"], cwd=tmp_path, env=env)) == expected
+    assert json.loads(subprocess.check_output(command+["--request", state], env=env)) == expected
     lines = subprocess.check_output(command, input=req+'\n'+req.replace('1','0')+'\n/exit\n',
                                     env=env, text=True).splitlines()
     assert [json.loads(line) for line in lines] == [expected, {"logits": [[0., 0.], [0., 2.]]}]
@@ -310,10 +327,22 @@ int ck_packed_decision_backbone(uint8_t *p, size_t n) {
                 post(bad)
             assert exc.value.code == 400
         assert post(req) == expected
+        assert post(state) == expected
+        with pytest.raises(HTTPError) as exc:
+            post('{"state":"<s>"}')
+        assert exc.value.code == 400
     finally:
         server.terminate()
         server.wait(timeout=5)
-    for key in ("identity", "library_sha256"):
+    asset = tmp_path / "text.bin"
+    original = asset.read_bytes()
+    for blob in (original[:-1], original + b"x", b"CKTEXT01", original.replace(b"a"*64, b"b"*64)):
+        asset.write_bytes(blob)
+        damaged = dict(manifest, text_sha256=hashlib.sha256(blob).hexdigest())
+        (tmp_path / "decision.json").write_text(json.dumps(damaged))
+        assert subprocess.run(command+["--request", state], env=env).returncode != 0
+    asset.write_bytes(original)
+    for key in ("identity", "library_sha256", "text_sha256"):
         (tmp_path / "decision.json").write_text(json.dumps({**manifest, key: "0"*64}))
         assert subprocess.run(command+["--request", req], env=env).returncode != 0
     (tmp_path / "decision.json").write_text(json.dumps(manifest))
@@ -337,3 +366,36 @@ def test_native_rendered_decision_ids(state, count, digest):
     assert ids.size == count
     assert hashlib.sha256(ids.tobytes()).hexdigest() == digest
     assert tuple(x for read in inputs(layout)["reads"] for x in read) == layout.token_ids
+
+
+def test_native_string_package(tmp_path):
+    """Exercise both standalone programs without a Python executable in PATH."""
+    import subprocess
+    from tests.bench_lightning_decode import PROMPTS
+    from tests.package_nemotron_decision import compile_state_input
+    from version.v8.scripts.compile_native_bpe_v8 import compile_text
+
+    root = checkpoint()
+    req = json.loads((FIXTURES / "request.json").read_text())
+    packed = prepare(root, req)
+    # Only exercise input preparation. No model or arena should be opened in --ids mode.
+    manifest = dict(identity="a"*64, library_sha256="b"*64, arena_sha256="c"*64,
+                    rows=len(packed.token_ids), questions=3, labels=[1, 2, 3],
+                    arena_bytes=1, vocab=131072, offsets=dict.fromkeys(
+                        ("token_rows", "positions", "full_ranges", "answer_rows", "scores"), 0))
+    (tmp_path/"decision.json").write_text(json.dumps(manifest))
+    compile_state_input(root, tmp_path, packed)
+    cmd = [tmp_path/"ck-text", "--ids"]
+    env = {"PATH": "/nonexistent"}
+    for text in (req["state"], "Überweisung nicht erhalten", "  A\t\n   B\r\n  ", "",
+                 'he said "ä"\\', "\x01", "<think>", "資料 12345", "🙂 hi", "e\u0301\n"):
+        expected = prepare(root, {**req, "state": text})
+        assert json.loads(subprocess.check_output([*cmd, text], env=env)) == list(expected.token_ids)
+    for text in ("<SPECIAL_100>", "<|im_end|>", "x "*600, b"\xc0\xa0", b"\xed\xa0\x80"):
+        assert subprocess.run([*cmd, text], env=env).returncode != 0
+    assert subprocess.run([tmp_path/"ck-text", "x"], cwd=tmp_path, env=env).returncode != 0
+    compile_text(root/"tokenizer.json", tmp_path/"lightning")
+    expected = json.loads((FIXTURES.parent/"lightning/prompts.json").read_text())
+    for name, prompt in PROMPTS.items():
+        result = subprocess.check_output([tmp_path/"lightning/ck-text", prompt], env=env)
+        assert json.loads(result) == expected[name]

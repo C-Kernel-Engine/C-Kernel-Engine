@@ -87,7 +87,7 @@
       "kind": "Python preparation",
       "stage": "Python loads checkpoint rows, applies the embedding multiplier and binds the arena before invoking the compiled backbone and option readout.",
       "next": "Replay packed rows and option scores from a fresh request through a native frontend.",
-      "source_sha256": "0d06590f43e7ae6e204adac29c7f7ac47ce166c4416483969d480b8877c24048"
+      "source_sha256": "1bd06e2320e567f9a7698dc8afb38bc4368af0ac32530d9d1555623dffe400db"
     }
   ],
   "Groundhog": [
@@ -105,7 +105,7 @@
       "kind": "Python preparation",
       "stage": "Python loads checkpoint rows, applies the embedding multiplier and binds the arena before invoking the compiled backbone and option readout.",
       "next": "Replay packed rows and option scores from a fresh request through a native frontend.",
-      "source_sha256": "0d06590f43e7ae6e204adac29c7f7ac47ce166c4416483969d480b8877c24048"
+      "source_sha256": "1bd06e2320e567f9a7698dc8afb38bc4368af0ac32530d9d1555623dffe400db"
     }
   ],
   "Clef": [
@@ -361,8 +361,8 @@
       "path": "tests/replay_nemotron_decision.py",
       "symbol": "prepare",
       "kind": "Python preparation",
-      "stage": "Python renders one state per question, selects Unicode spans for CKE byte BPE and constructs disjoint attention ranges.",
-      "next": "Replay packed rows and option scores from a fresh request through a native frontend.",
+      "stage": "Offline Python prepares the schema. The packaged string input renders fresh states, splits Unicode, runs byte BPE and constructs disjoint attention ranges in C.",
+      "next": "Verify each packaged schema against its reference using the isolated deployment gate.",
       "source_sha256": "c0b1dcb1d335ef182daa246ff93b4bacc935ffb420e2d632fd0ff7e6c6d68884"
     },
     {
@@ -370,8 +370,8 @@
       "symbol": "execute_graph",
       "kind": "Python preparation",
       "stage": "Python loads checkpoint rows, applies the embedding multiplier and binds the arena before invoking the compiled backbone and option readout.",
-      "next": "Replay packed rows and option scores from a fresh request through a native frontend.",
-      "source_sha256": "0d06590f43e7ae6e204adac29c7f7ac47ce166c4416483969d480b8877c24048"
+      "next": "Verify each packaged schema against its reference using the isolated deployment gate.",
+      "source_sha256": "1bd06e2320e567f9a7698dc8afb38bc4368af0ac32530d9d1555623dffe400db"
     },
     {
       "path": "tests/replay_nemotron_decision.py",
