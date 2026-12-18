@@ -7271,6 +7271,43 @@
       },
       "position_transform": null,
       "description": "Clamp each coordinate at the last table row. Accumulate the patch, X and Y in that order with separate FP32 rounding at both additions."
+    },
+    "linear_rows_no_bias_fp32_fma_lanes8_pairwise": {
+      "operator_family": "linear_rows_checked_no_bias",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "weight": "fp32",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "enabled",
+        "evaluation_order": "ascending_channel_modulo_eight_fma_then_pairs_01_45_23_67_then_balanced_tree"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "dot_product",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp32",
+        "merge_order": "pairwise_tree"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "FP32 bias-free dot product. For each channel i, update lane i modulo eight by one fused multiply-add. Merge as ((0+1)+(4+5))+((2+3)+(6+7)). Preflight every result before publishing."
     }
   }
 }

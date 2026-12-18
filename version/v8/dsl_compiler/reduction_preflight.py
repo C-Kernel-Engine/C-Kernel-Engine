@@ -30,7 +30,7 @@ def operation_sites(circuit, config=None):
 
 def missing_reductions(circuit, providers, *, phase=None, config=None):
     from .configuration import _contract_selector_matches
-    from .kernel_maps import TEMPLATE_TO_KERNEL_OP
+    from .kernel_maps import TEMPLATE_TO_KERNEL_OP, provider_operations
 
     contracts = load_unique_json(V8 / "contracts/numerical_execution.json")["contracts"]
     families = set()
@@ -57,7 +57,8 @@ def missing_reductions(circuit, providers, *, phase=None, config=None):
         op = item["op"]
         kernel = item.get("kernel") or bindings.get(op)
         family = by_id.get(kernel) if isinstance(kernel, str) else None
-        if op in covered or not ({op, family, TEMPLATE_TO_KERNEL_OP.get(op)} & families):
+        concrete = provider_operations(TEMPLATE_TO_KERNEL_OP.get(op, op), phase)
+        if op in covered or not ({op, family, *concrete} & families):
             continue
         missing[f"{block}.{section} {op} {kernel or '-'}"] += 1
     return dict(sorted(missing.items()))

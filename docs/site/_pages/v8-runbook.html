@@ -1000,7 +1000,9 @@ rm /srv/cke/nightly-state/PAUSE</pre>
     Undeclared rows identify missing coverage. Neither counts as a production pass.</p>
     <p>Add <code>--maps</code> to the inventory command to review
     <code>tests/fixtures/v8_reduction_maps.tsv</code>. This includes unused providers
-    sharing an operation with a registered reduction. An undeclared provider needs
+    sharing an operation with a registered reduction. A <code>no_reduction</code> entry
+    names an explicit arithmetic contract with reduction kind <code>none</code>.
+    An undeclared provider needs
     review before making a claim about its arithmetic. Operations with no registered
     reductions anywhere are outside this comparison.</p>
     <p>Shared checked operations in <code>circuits/shared/numerical_operations.json</code>

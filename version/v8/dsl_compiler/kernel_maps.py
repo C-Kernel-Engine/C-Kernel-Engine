@@ -7,6 +7,15 @@ from validate_circuit_interfaces_v8 import resolve_template_graph_slots
 from .dataflow import OP_DATAFLOW
 
 
+def provider_operations(op: str, phase: Optional[str] = None) -> tuple[str, ...]:
+    """Concrete provider families for a logical operation, shared by validation and selection."""
+    if op != "matmul":
+        return (op,)
+    if phase is None:
+        return ("gemv", "gemm")
+    return ("gemv" if phase == "decode" else "gemm",)
+
+
 # Template Op → Kernel Op Mapping
 # This is the single source of truth for how template ops map to kernel registry ops.
 # Keep this mapping semantic, not architecture-named: the builder should only see
@@ -56,6 +65,7 @@ TEMPLATE_TO_KERNEL_OP = {
     "silu_strided_checked": "silu_strided_checked",
     "rmsnorm_rows_checked": "rmsnorm_rows_checked",
     "linear_rows_checked_no_bias": "linear_rows_checked_no_bias",
+    "linear_rows_no_bias_fma_lanes8": "linear_rows_checked_no_bias",
     "token_head_layout_checked": "token_head_layout_checked",
     "add_rows_checked": "add_rows_checked",
     "threshold_rows_checked": "threshold_rows_checked",

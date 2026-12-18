@@ -113,5 +113,28 @@
         "channel"
       ]
     }
+  },
+  "linear_rows_no_bias_fma_lanes8": {
+    "op": "linear_rows_checked_no_bias",
+    "operation_interface": "linear.row_major.checked.zero_bias.fp32.v1",
+    "template_ops": [
+      "linear_rows_no_bias_fma_lanes8"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "linear_rows_no_bias_fp32_fma_lanes8_pairwise",
+        "validation": "validated",
+        "evidence": "tests/test_v8_decoder_reductions.py"
+      }
+    },
+    "checkpoint": {
+      "id": "checked.linear_rows_no_bias_fma_lanes8",
+      "producer": "linear_rows_no_bias_fma_lanes8",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
   }
 }

@@ -110,3 +110,10 @@ def test_inactive_selector_does_not_cover_an_active_reduction(catalog):
     }
     with pytest.raises(RuntimeError, match="attention_pair_value"):
         check_circuit_reductions(doc, catalog, phase="prefill", config={"dtype": "fp32"})
+
+
+@pytest.mark.parametrize("phase", ["decode", "prefill"])
+def test_logical_matmul_requires_a_reduction_without_provider_pin(phase, catalog):
+    circuit = {"name": "new", "block_types": {"block": {"body": ["q_proj"]}}}
+    with pytest.raises(RuntimeError, match="q_proj"):
+        check_circuit_reductions(circuit, catalog, phase=phase)

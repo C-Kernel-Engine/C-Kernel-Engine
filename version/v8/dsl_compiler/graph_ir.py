@@ -34,6 +34,7 @@ from .kernel_maps import (
     PRE_NORM_Q8_DIRECT_CONSUMERS,
     TEMPLATE_OP_WEIGHTS,
     TEMPLATE_TO_KERNEL_OP,
+    provider_operations,
     WEIGHT_PATTERNS,
     _canonical_graph_slot_overrides,
     _copy_template_runtime_annotations,
@@ -543,10 +544,7 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
     # Handle "matmul" specially - it maps to gemv (decode) or gemm (prefill)
     validation_kernel_ops = []
     for op in required_kernel_ops:
-        if op == "matmul":
-            validation_kernel_ops.extend(["gemv", "gemm"])
-        else:
-            validation_kernel_ops.append(op)
+        validation_kernel_ops.extend(provider_operations(op))
 
     availability = validate_kernel_availability(registry, validation_kernel_ops)
     missing_kernels = [op for op, avail in availability.items() if not avail]
