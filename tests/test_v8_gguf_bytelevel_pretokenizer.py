@@ -236,3 +236,32 @@ def test_byte_spans_before_mapping_and_guarded_capacity():
             assert run(ends) == -1
     finally:
         lib.ck_true_bpe_free(handle)
+
+
+def test_native_case_split_before_mapping():
+    """Üb must merge, bÜ and adjacent digits must stay separate."""
+    from version.v8.scripts.true_bpe_v8 import _Config, _library
+
+    subprocess.run(["make", "build/libckernel_tokenizer.so"], cwd=ROOT, check=True)
+    lib = _library()
+    h = lib.ck_true_bpe_create()
+    assert h
+    try:
+        lib.ck_true_bpe_set_config(h, ctypes.byref(_Config(False, False, True, 1, lib.ck_true_bpe_case_split_policy())))
+        for i, s in enumerate(["Ã", "ľ", "b", "Ãľ", "Ãľb", "bÃľ", "1", "11", "<s>"]):
+            assert lib.ck_true_bpe_add_token(h, s.encode(), i, 0) == 0
+        for rank, pair in enumerate([(0, 1, 3), (3, 2, 4), (2, 3, 5), (6, 6, 7)]):
+            assert lib.ck_true_bpe_add_merge(h, *pair, rank) == 0
+        assert lib.ck_true_bpe_add_special_token(h, b"<s>", 8) == 0
+
+        def encode(raw, cap=32):
+            ids = (ctypes.c_int32 * cap)()
+            n = lib.ck_true_bpe_encode(h, raw, len(raw), ids, cap)
+            return n if n < 0 else list(ids[:n])
+
+        assert encode("Üb<s>bÜ11".encode()) == [4, 8, 2, 3, 6, 6]
+        assert encode(b"11", 1) == -1
+        for bad in [b"\x00", b"\xc0\xaf", b"\xed\xa0\x80", b"\xf4\x90\x80\x80", b"\xe2\x82"]:
+            assert encode(bad) == -1
+    finally:
+        lib.ck_true_bpe_free(h)

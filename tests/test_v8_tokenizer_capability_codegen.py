@@ -14,8 +14,10 @@ import build_ir_v8  # type: ignore
 class TestV8TokenizerCapabilityCodegen(unittest.TestCase):
     def test_native_cli_prefers_generated_chat_and_stop_contracts(self) -> None:
         source = (ROOT / "version/v8/src/ck_cli_v8.c").read_text(encoding="utf-8")
-        self.assertIn('resolve_symbol(api->handle, "ck_model_format_chat"', source)
-        self.assertIn('resolve_symbol(api->handle, "ck_model_is_stop_token"', source)
+        self.assertIn("resolve_symbol(api->handle, #symbol, (void **)&api->field, false)", source)
+        self.assertIn("api->field = symbol;", source)
+        self.assertIn("CK_BIND_MODEL(ck_model_format_chat, format_chat);", source)
+        self.assertIn("CK_BIND_MODEL(ck_model_is_stop_token, is_stop_token);", source)
         self.assertIn("const bool generated_chat = !opt->no_chat_template && api->format_chat", source)
         self.assertIn(
             "if (api && api->is_stop_token) {\n"
@@ -23,7 +25,7 @@ class TestV8TokenizerCapabilityCodegen(unittest.TestCase):
             "    }",
             source,
         )
-        self.assertIn('resolve_symbol(api->handle, "ck_model_get_runtime_descriptor"', source)
+        self.assertIn("CK_BIND_MODEL(ck_model_get_runtime_descriptor, get_runtime_descriptor);", source)
         self.assertIn("generated runtime capability descriptor is inconsistent", source)
         self.assertIn(
             "if (generated_stop_contract || opt->ignore_eos)", source

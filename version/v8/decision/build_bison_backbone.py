@@ -16,6 +16,8 @@ class Layer:
 class Backbone:
     """Author operations, buffer dimensions and checkpoint bindings for native lowering."""
 
+    attention_provider = "attention_ranges_checked_bf16"
+
     def __init__(self, rows, table_rows, width, heads, inner, epsilon, *, blas=False, cblas=False, projection=None):
         if any(type(n) is not int or n <= 0 for n in (rows, table_rows, width, heads, inner)):
             raise ValueError("positive integer backbone dimensions required")
@@ -122,7 +124,7 @@ class Backbone:
                 "scratch_elements": rows * qwidth + rows, "range_elements": rows * 4,
                 "query_tokens": rows, "memory_tokens": rows, "heads": heads,
                 "kv_heads": kv, "head_dim": dim,
-            }}, [rows, qwidth], provider="attention_ranges_checked_bf16")
+            }}, [rows, qwidth], provider=self.attention_provider)
 
     def layer(self, index, layer, source, *, moe=None):
         if (layer.visibility not in {"sliding", "full"} or type(layer.kv_heads) is not int or

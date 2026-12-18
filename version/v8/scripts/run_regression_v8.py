@@ -24,6 +24,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
 from collections import Counter
 from dataclasses import dataclass, field
@@ -769,8 +770,24 @@ def _display_rows(rows: list[tuple[str, ...]]) -> str:
     return "\n".join("  ".join(cell.ljust(widths[i]) for i, cell in enumerate(row)) for row in rows)
 
 
+def audit_inference_visualizer(runtime_dir: Path) -> dict[str, Any]:
+    # Keep the HTML (which can contain private samples) out of uploaded reports.
+    if not (runtime_dir / "model_v8.c").is_file():
+        return {"status": SKIP, "reason": "no standard generated decoder"}
+    with tempfile.TemporaryDirectory() as output:
+        result = subprocess.run(
+            [sys.executable, str(V8_ROOT / "scripts/check_ir_visualizer_v8.py"),
+             "--inference", str(runtime_dir), "--output", output],
+            capture_output=True, text=True, cwd=ROOT,
+        )
+        if result.returncode:
+            return {"status": FAIL, "reason": result.stderr[-500:]}
+        evidence = json.loads((Path(output) / "ir-evidence.json").read_text())
+        return {"status": PASS, **evidence["inference"]}
+
+
 def render_terminal_matrix(summary: dict[str, Any]) -> str:
-    rows: list[tuple[str, ...]] = [("Family", "Build", "Smoke", "Coherence", "Contract", "Status/Class")]
+    rows: list[tuple[str, ...]] = [("Family", "Build", "Smoke", "Coherence", "Contract", "IR visualizer", "Status/Class")]
     for family in summary.get("families", []):
         rows.append(
             (
@@ -779,6 +796,7 @@ def render_terminal_matrix(summary: dict[str, Any]) -> str:
                 str(family.get("smoke_status", SKIP)),
                 str(family.get("coherence_status", SKIP)),
                 str(family.get("contract_status", SKIP)),
+                str(family.get("visualizer_status", SKIP)),
                 f"{family.get('status', SKIP)}/{family.get('failure_class', 'pass')}",
             )
         )
@@ -796,13 +814,13 @@ def render_markdown_report(summary: dict[str, Any]) -> str:
         f"- overall: `{summary.get('status')}`",
         f"- failure_classes: `{summary.get('failure_classes')}`",
         "",
-        "| Family | Build | Smoke | Coherence | Contract | Status |",
-        "|---|---|---|---|---|---|",
+        "| Family | Build | Smoke | Coherence | Contract | IR visualizer | Status |",
+        "|---|---|---|---|---|---|---|",
     ]
     for family in summary.get("families", []):
         lines.append(
-            "| {family_id} | {build_status} | {smoke_status} | {coherence_status} | {contract_status} | {status} |".format(
-                **family
+            "| {family_id} | {build_status} | {smoke_status} | {coherence_status} | {contract_status} | {visualizer_status} | {status} |".format(
+                **{"visualizer_status": SKIP, **family}
             )
         )
     for family in summary.get("families", []):
@@ -940,7 +958,15 @@ def run_family(
         else FAIL
     )
 
+    visualizer = {"status": SKIP}
+    if build_status == PASS and smoke_status == PASS:
+        visualizer = audit_inference_visualizer(runtime_dir)
+        if visualizer["status"] == FAIL and overall == PASS:
+            overall, failure_class, failure_detail = FAIL, "visualizer", visualizer["reason"]
+
     family_result = {
+        "visualizer_status": visualizer["status"],
+        "visualizer": visualizer,
         "family_id": family.family_id,
         "label": family.label,
         "model": family.model,

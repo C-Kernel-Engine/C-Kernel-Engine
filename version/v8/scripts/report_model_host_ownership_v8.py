@@ -104,6 +104,11 @@ def inventory(root=ROOT):
             path = root / row["path"]
             current = evidence(path.read_text(), row["symbol"]) if path.is_file() else None
             families[family]["reviews"].append(dict(row, current=current == row["source_sha256"]))
+    snapshots = root / "version/v8/reports/ir_visualizer_examples.json"
+    examples = json.loads(snapshots.read_text()) if snapshots.exists() else {}
+    for family, group in families.items():
+        group["ir_visualizer"] = {mode: examples.get(family, {}).get(mode)
+                                  for mode in ("inference", "training")}
     return dict(schema="cke.model_host_ownership.v1", circuit_count=len(circuits),
                 explicit_kernel_count=len(explicit), families=dict(sorted(families.items())))
 
@@ -128,11 +133,22 @@ def page(report):
                     f'<a href="{escape(link)}"><code>{escape(r["symbol"])}</code></a></td>'
                     f'<td>{escape(r["next"])}</td></tr>')
     text += ['</tbody></table><h2>Coverage by family or component</h2>',
-             '<table><thead><tr><th>Family</th><th>Current stage reviews</th><th>Circuit builders</th><th>Circuit or regression IDs</th></tr></thead><tbody>']
+             '<p>Run <code>version/v8/scripts/cks-v8-run discover ir --help</code> to inspect generated artifacts offline. '
+             'These are archived examples for individual builds. A dash means no report recorded here. '
+             'The counts describe calls or graph operations. They do not establish numerical parity or CPU portability. '
+             f'<a href="{SOURCE}version/v8/reports/ir_visualizer_examples.json">Example hashes</a></p>',
+             '<table><thead><tr><th>Family</th><th>IR visualizer</th><th>Current stage reviews</th><th>Circuit builders</th><th>Circuit or regression IDs</th></tr></thead><tbody>']
     for name, group in report["families"].items():
         count = sum(r["current"] for r in group["reviews"])
         ids = sorted(set(group["circuits"] + group["regressions"]))
-        text.append(f'<tr><td>{escape(name)}</td><td>{count or "Needs review"}</td>'
+        views = []
+        for mode, example in group["ir_visualizer"].items():
+            summary = "—"
+            if example:
+                counts = ", ".join(f"{int(n)} {escape(k)}" for k, n in example["operations"].items())
+                summary = f'{escape(example["scope"])} ({counts})'
+            views.append(f"{mode.title()} {summary}")
+        text.append(f'<tr><td>{escape(name)}</td><td>{"<br>".join(views)}</td><td>{count or "Needs review"}</td>'
                     f'<td>{len(group["builders"])}</td><td>{escape(", ".join(ids)) or "No manifest ID"}</td></tr>')
     text += ['</tbody></table><h2>Explicit kernel references</h2>',
              f'<p>{report["explicit_kernel_count"]} distinct kernel IDs appear on operation nodes in the JSON circuit blocks. '
