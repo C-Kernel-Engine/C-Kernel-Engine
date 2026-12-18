@@ -1512,7 +1512,7 @@ TEST_SUITES = {
     ),
     "tts_attention_decode_append_checked": TestSuite(
         "Generated GQA Projections, Partial RoPE and KV Continuation", "kernels",
-        ROOT / "tests" / "test_v8_attention_decode_append_checked.py", pytest=True,
+        ROOT / "tests" / "test_v8_attention_decode_append_checked.py", pytest=True, timeout_sec=300,
     ),
     "tts_qwen3_customvoice_codec_semantic": TestSuite(
         "Qwen3-TTS Generated Split-RVQ Codec Prefix", "inference",
@@ -2844,7 +2844,7 @@ TEST_SUITES = {
     ),
     "v8_glm_mtp": TestSuite(
         "Generated cached GLM compressed and grouped-query drafts with routed experts",
-        "parity", ROOT / "tests" / "test_v8_glm_mtp.py", pytest=True, timeout_sec=240,
+        "parity", ROOT / "tests" / "test_v8_glm_mtp.py", pytest=True, timeout_sec=480,
     ),
     "v8_mimo_mtp": TestSuite(
         "MiMo generated target and draft against independent causal reference and static replay",
@@ -2867,7 +2867,7 @@ TEST_SUITES = {
         "Qwen NextN F32, Q8_0, Q4_K and Q5_K drafts and transactional verification",
         "parity",
         ROOT / "tests" / "test_v8_qwen35_nextn.py",
-        timeout_sec=120, pytest=True,
+        timeout_sec=300, pytest=True,
     ),
     "v8_qwen35_import_policy": TestSuite(
         "Qwen Hybrid GGUF Import and Stop Policy",

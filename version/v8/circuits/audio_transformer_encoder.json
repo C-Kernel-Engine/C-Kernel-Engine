@@ -58,6 +58,20 @@
     }
   },
   "required_numerical_contracts": {
+    "audio.encoder.projections.fp16": {
+      "op": "gemm",
+      "template_ops": ["q_proj", "k_proj", "v_proj", "out_proj", "mlp_up", "mlp_down"],
+      "selector": {"config_equals": {
+        "layer_weight_dtypes.wq": "fp16", "layer_weight_dtypes.wk": "fp16",
+        "layer_weight_dtypes.wv": "fp16", "layer_weight_dtypes.wo": "fp16",
+        "layer_weight_dtypes.w3": "fp16", "layer_weight_dtypes.w2": "fp16"
+      }},
+      "phases": {"prefill": {
+        "contract_id": "fp16_weight_fp16_input_llamafile_x86_native_fp32_output",
+        "validation": "validated", "evidence": "tests/test_v8_gemma4_provider_contracts.py"
+      }},
+      "checkpoint": {"id": "audio.encoder.layer.{layer}.query.output", "producer": "q_proj", "logical_layout": "token_major", "axis_names": ["token", "channel"]}
+    },
     "audio.frontend.wav_decode": {
       "op": "audio_wav_decode",
       "template_ops": ["audio_wav_decode"],
