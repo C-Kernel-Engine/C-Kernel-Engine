@@ -1787,6 +1787,42 @@ def describe_layer_contract(tensors: Dict[str, "TensorInfo"], layer: int, arch: 
     return None
 
 
+def split_qwen35_projections(tensors, layer):
+    """Expose contiguous packed matrix rows without requantizing or copying."""
+    prefix = f'blk.{layer}.'
+    packed = prefix + 'attn_qkv_gate.weight'
+    ba = prefix + 'ssm_beta_alpha.weight'
+    if packed not in tensors and ba not in tensors:
+        return {}
+    conv = tensors.get(prefix + 'ssm_conv1d.weight')
+    dt = tensors.get(prefix + 'ssm_dt.bias')
+    out = tensors.get(prefix + 'ssm_out.weight')
+    if not all((conv, dt, out, tensors.get(packed), tensors.get(ba))):
+        raise GGUFError(f'{prefix}incomplete packed recurrent projections')
+    views = {}
+    sources = {}
+    for name, parts in [(packed, [('attn_qkv', conv.ne1), ('attn_gate', out.ne0)]),
+                        (ba, [('ssm_beta', dt.ne0), ('ssm_alpha', dt.ne0)])]:
+        src = tensors[name]
+        if src.dims != (out.ne1, sum(n for _, n in parts)) or min(n for _, n in parts) <= 0:
+            raise GGUFError(f'{name}: invalid packed projection shape {src.dims}')
+        offset = src.offset
+        for suffix, rows in parts:
+            key = prefix + suffix + '.weight'
+            if key in tensors:
+                raise GGUFError(f'{key}: ambiguous packed and separate projections')
+            view = TensorInfo(key, (src.ne0, rows), src.ggml_type, offset)
+            views[key] = view
+            sources[key] = name
+            offset += ggml_tensor_bytes(view)
+        if offset != src.offset + ggml_tensor_bytes(src):
+            raise GGUFError(f'{name}: invalid packed projection extent')
+    tensors.pop(packed)
+    tensors.pop(ba)
+    tensors.update(views)
+    return sources
+
+
 def audit_inkling2_loop_gguf_contract(tensors, metadata, *, data_start=0, file_size=None):
     """Resolve the fixed text schedule and verify its GGUF tensor directory."""
     if __package__:
@@ -5285,6 +5321,14 @@ def main() -> None:
             quant_summary["patch_emb_aux"] = ck_dtype_name(
                 clip_weight_dtype(tensors["v.patch_embd.weight.1"], "v.patch_embd.weight.1")
             ).lower()
+            # Temporal patch providers consume FP32 weights even when pixels round to F16.
+            patch_keys = {"v.patch_embd.weight": "patch_emb", "v.patch_embd.weight.1": "patch_emb_aux"}
+            for entry in vision_plan:
+                key = patch_keys.get(entry["source_name"])
+                if key and entry["_info"].ggml_type == GGML_TYPE_F16:
+                    entry.update(dtype="fp32", _dtype_id=CK_DT_FP32, _expand_half=True)
+                    entry["_size"] *= 2
+                    quant_summary[key] = "fp32"
             quant_summary["mm0_w"] = ck_dtype_name(
                 clip_weight_dtype(tensors["mm.0.weight"], "mm.0.weight")
             ).lower()
@@ -5431,6 +5475,9 @@ def main() -> None:
                 for plan_entry in vision_plan:
                     info = plan_entry["_info"]
                     record_vision_entry(plan_entry)
+                    if plan_entry.get("_expand_half"):
+                        copy_f16_to_f32_stream(f, data_start + info.offset, plan_entry["_size"] // 4, w)
+                        continue
                     copy_bytes_stream(f, data_start + info.offset, int(plan_entry["_size"]), w)
 
                 checksum = w.digest()
@@ -6506,6 +6553,11 @@ def main() -> None:
                 return info
 
             qwen35_plan: list[Dict[str, Any]] = []
+            packed_sources = {}
+            if arch == 'qwen35':
+                tensors = tensors.copy()
+                for index in range(num_layers):
+                    packed_sources.update(split_qwen35_projections(tensors, index))
             consumed_sources: set[str] = set()
             layer_kinds: list[str] = []
             layer_quant_summary: dict[str, dict[str, str]] = {}
@@ -6626,6 +6678,9 @@ def main() -> None:
             _add_qwen35_entry(qwen35_plan, consumed_sources, "final_ln_weight", "output_norm.weight", label="output_norm.weight")
 
             nextn_layers = qwen35_nextn_layers
+            for entry in qwen35_plan:
+                if entry['source_name'] in packed_sources:
+                    entry['source_name'] = packed_sources[entry['source_name']]
             remaining_sources = sorted(set(tensors.keys()) - consumed_sources)
             ignored_sources = [
                 {
