@@ -6,7 +6,7 @@ import math
 import numpy as np
 import pytest
 
-from tests.vision_checkpoint_xray import certify, checkpoint_fixture
+from tests.vision_checkpoint_xray import certify, check_fault, check_rmsnorm_reductions, checkpoint_fixture
 
 from version.v8.scripts.build_pixtral_encoder_v8 import patch_encoder
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
@@ -20,6 +20,18 @@ def test_grid_encoder(tmp_path):
     x = rng.integers(0, 256, size=(8, 12, 3)).astype("f")
     view("input")[:] = x.reshape(-1, 3)
     assert fn(arena, len(arena)) == 0
+    check_rmsnorm_reductions(tmp_path, view, weights.__getitem__, 1e-5, 1)
+    # In a copied view, model the old FP32 accumulator on identical inputs.
+    raw = view("embedded")
+    total = np.add.accumulate(raw * raw, axis=1, dtype=np.float32)[:, -1:]
+    inverse = np.float32(1) / np.sqrt(total / np.float32(raw.shape[1]) + np.float32(1e-5))
+    alternate = (raw * inverse) * weights["v.pre_ln.weight"]
+
+    def alternate_view(name):
+        return alternate if name == "pre" else view(name)
+
+    with pytest.raises(AssertionError, match="pre: RMSNorm differs"):
+        check_rmsnorm_reductions(tmp_path, alternate_view, weights.__getitem__, 1e-5, 1)
     w = {key: a.astype("d") for key, a in weights.items()}
 
     def windows(a):
@@ -64,6 +76,7 @@ def test_grid_encoder(tmp_path):
         "post": post, "projected": out, "output": expected,
     }, 2e-5)
     np.testing.assert_allclose(view("output"), expected, atol=2e-5, rtol=2e-5)
+    check_fault(tmp_path, "block0_q_rot", "rope_pairwise_rows_f32_checked")
     assert loaded is not None
     assert json.loads((tmp_path / "execution-bindings.json").read_text())["ports"]["output"]["shape"] == [
         7,

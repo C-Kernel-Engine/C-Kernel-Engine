@@ -159,6 +159,34 @@ class XRayNumericalParityTests(unittest.TestCase):
         return {"schema": "cke.checkpoint_manifest", "schema_version": 1, "backend": backend,
                 "run": {"model": "fixture", "phase": "prefill", "source": "unit"}, "checkpoints": entries}
 
+    def test_optional_mixed_bound_catches_small_channel_drift(self):
+        ref = np.array([[1000, 1, 2], [3, 4, 5]], dtype="f")
+        got = ref.copy()
+        a, b = self.root / "a", self.root / "b"
+        ref.tofile(b)
+        key = "vision.layer.0.output"
+        self.profile["dtype_thresholds"]["fp32"].update(
+            rmse_max=0.1, max_abs_max=0.1, elementwise_atol=0.002, elementwise_rtol=0.0002
+        )
+
+        def compare():
+            got.tofile(a)
+            return xray.compare_manifests(
+                self.manifest("ck", [self.entry(key, a)]),
+                self.manifest("pytorch", [self.entry(key, b)]),
+                self.profile, checkpoint_order=[key])
+
+        got[0, 0] += 0.05
+        self.assertEqual(compare()["status"], "pass")
+        got[0, 1] += 0.01
+        self.assertEqual(compare()["first_divergence"]["failed_metrics"], ["elementwise"])
+        got[0, 1] = 1
+        got[0, 0] = 1000.125
+        self.assertIn("max_abs", compare()["first_divergence"]["failed_metrics"])
+        del self.profile["dtype_thresholds"]["fp32"]["elementwise_atol"]
+        with self.assertRaises(xray.XRayError):
+            compare()
+
     def test_matching_tensors_pass_and_report_worst_coordinate(self):
         a = self.root / "a.f32"; b = self.root / "b.f32"
         values = np.arange(6, dtype=np.float32).reshape(2, 3)

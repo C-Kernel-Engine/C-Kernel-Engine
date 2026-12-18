@@ -50,7 +50,7 @@ class V8DSLNightlyRegistrationTests(unittest.TestCase):
         target = nightly.MAKE_TARGETS[key]["target"]
         self.assertIn(key, nightly.NIGHTLY_PROFILES["demo-readiness"])
         recipe = (ROOT / "Makefile").read_text().split("\n" + target + ":", 1)[1].split("\n\n", 1)[0]
-        for test in ("dense_contracts", "grid_encoder", "clip_grid"):
+        for test in ("dense_contracts", "grid_encoder", "clip_grid", "full_vision_xray", "visual_prefix"):
             self.assertIn(f"tests/test_v8_{test}.py", recipe)
 
     def test_dense_qwen_metadata_has_a_separate_nightly_target(self) -> None:

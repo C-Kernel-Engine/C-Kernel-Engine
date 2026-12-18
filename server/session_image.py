@@ -30,11 +30,22 @@ class ImageEncoder:
             library, folder / "build-identity.json", profile["identity"]
         )
         spec = load_exports(folder, self.library)
-        self.entry = getattr(self.library, spec["entries"]["encode"])
+        props = spec["properties"]
+        if "visual_prefix" in props:
+            from version.v8.scripts.visual_prefix_v8 import bind_ports
+
+            link = props["visual_prefix"]
+            config = json.loads((decoder / "config.json").read_text())
+            entry, self.input, self.output = bind_ports(link, config, spec)
+            if any(profile.get(k) != v for k, v in link["boundary"].items()):
+                raise ValueError("image boundary differs from compiled composition")
+        else:
+            # Older checked exports had fixed entry and port names.
+            entry = spec["entries"]["encode"]
+            self.input, self.output = (spec["ports"][k] for k in ("input", "output"))
+        self.entry = getattr(self.library, entry)
         self.entry.argtypes = [C.c_void_p, C.c_size_t]
         self.entry.restype = C.c_int
-        self.input, self.output = (spec["ports"][k] for k in ("input", "output"))
-        props = spec["properties"]
         self.size = props["width"], props["height"]
         if (
             props["format"] != "rgb8"
@@ -51,6 +62,7 @@ class ImageEncoder:
             self.arena.close()
             raise ValueError("invalid encoder arena")
         self.profile = profile
+        self.properties = props
 
     def close(self):
         self.arena.close()
@@ -70,6 +82,8 @@ class ImageEncoder:
         return array("f", self.arena[start : start + self.output["bytes"]])
 
     def generate(self, session, system, prompt, image, limit, on_token):
+        from version.v8.scripts.visual_prefix_v8 import position_args
+
         p = self.profile
         rendered = session.format_chat(system, p["placeholder"] + p["end"] + prompt)
         ids = session.encode_ids(rendered)
@@ -79,15 +93,15 @@ class ImageEncoder:
         if p["end"] and (ids.count(p["end_id"]) != 1 or ids.index(p["end_id"]) != pos + 1):
             raise ValueError("invalid image boundary")
         n, width = self.output["shape"]
+        link = self.properties.get("visual_prefix", {"positions":"sequential"})
+        positions = position_args(link, self.properties, n, pos)
         return session.generate_visual(
             ids[:pos],
             self.encode(image),
             ids[pos + 1 :],
             prefix_tokens=n,
             prefix_width=width,
-            grid_x=0,
-            grid_y=0,
-            text_position=pos + n,
+            **positions,
             max_tokens=limit,
             on_token=on_token,
         )
