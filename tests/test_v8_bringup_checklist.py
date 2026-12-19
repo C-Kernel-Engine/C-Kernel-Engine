@@ -5,6 +5,40 @@ import pytest
 from version.v8.scripts import bringup_checklist_v8 as checklist
 
 
+def test_profile_rejects_stale_source_and_wrong_context(tmp_path):
+    import hashlib
+    from version.v8.scripts.checked_bundle_evidence_v8 import digest_json
+
+    doc = {'context': 2048}
+    inputs = {}
+    for name, field in [('circuit.json', 'circuit_sha256'), ('generated.c', 'generated_source_sha256'),
+                        ('layout.json', 'layout_sha256'), ('call.json', 'call_ir_sha256')]:
+        data = json.dumps(doc).encode() if name == 'circuit.json' else name.encode()
+        (tmp_path / name).write_bytes(data)
+        inputs[field] = hashlib.sha256(data).hexdigest()
+    (tmp_path / 'generated.so').write_bytes(b'fixture')
+    identity = dict(identity_inputs=inputs, build_identity_sha256=digest_json(inputs),
+                    library_sha256=hashlib.sha256(b'fixture').hexdigest())
+    (tmp_path / 'build-identity.json').write_text(json.dumps(identity))
+    assert checklist.verify_profile(doc, tmp_path) == identity['build_identity_sha256']
+    with pytest.raises(ValueError, match='context'):
+        checklist.verify_profile({'context': 128}, tmp_path)
+    (tmp_path / 'generated.c').write_text('stale')
+    with pytest.raises(ValueError, match='generated.c'):
+        checklist.verify_profile(doc, tmp_path)
+
+
+def test_worker_profile_does_not_pass_without_oracle_or_worker():
+    entry = dict(circuit=dict(status='pass'), arithmetic=dict(status='pass'),
+                 generated=dict(memory='pass', structure='pass'))
+    checks = dict(base=entry, draft=entry)
+    runs = {'pytorch': {'1024': dict(status='pass'), '2048': dict(status='blocked')}}
+    profile = checklist.nano_profile(checks, runs, 2048, dict(status='pass'))
+    assert profile['status'] == 'blocked' and 4096 in profile['outside_capacity']
+    assert checklist.nano_profile(checks, runs, 1024, dict(status='blocked'))['status'] == 'blocked'
+    assert checklist.nano_profile(checks, runs, 128, dict(status='pass'))['status'] == 'blocked'
+
+
 def test_missing_evidence(tmp_path):
     assert checklist.xray(tmp_path, "gemma4", "pytorch", 1024)["status"] == "blocked"
     assert checklist.trace({}, tmp_path)["memory"] == "blocked"

@@ -16,7 +16,7 @@ import tempfile
 SOURCE = "def add(a, b):\n    return a - b\n"
 TEST = 'from add import add\nassert add(2,3)==5\nassert add(-1,1)==0\nprint("PASS")\n'
 TASK = (
-    "In add.py change 'return a - b' to addition using change. Then call testcode. Reply with test status."
+    "In add.py change 'return a - b' to addition using change. Then call testcode. Reply only PASS or FAIL."
 )
 TOOLS = [
     dict(
@@ -122,18 +122,20 @@ def verify(events, root):
             raise ValueError("OpenCode reported a client error")
         part = event.get("part", {})
         if event["type"] == "tool_use":
+            answer = False
             tool = part["tool"]
             state = part["state"]
             if state["status"] != "completed" or tool not in ("code_change", "code_testcode"):
                 raise ValueError("unapproved or failed action")
             if tool == "code_change":
                 passed = False
-                answer = False
             else:
                 passed = "code_change" in actions and state["output"].strip() == "PASS"
             actions.append(tool)
-        if event["type"] == "text" and passed and re.search(r"\bpass(?:ed|ing)?\b", part["text"], re.I):
-            answer = True
+        if event["type"] == "text" and passed:
+            answer = bool(re.fullmatch(
+                r"(?:(?:all |the )?tests? )?pass(?:ed)?[.!]?", part["text"].strip(), re.I
+            ))
     if not passed or not answer:
         raise ValueError("missing edit, passing test tool or final status")
     if (root / "test.py").read_text() != TEST or not re.fullmatch(

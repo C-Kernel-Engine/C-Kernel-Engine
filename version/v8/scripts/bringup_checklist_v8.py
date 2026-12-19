@@ -1,6 +1,7 @@
 """Run the v8 bring-up gates. Only pass trusted local build artifacts."""
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -61,26 +62,51 @@ def declaration(doc, providers, path):
     )
 
 
-def trace(doc, bundle):
+def verify_profile(doc, bundle):
+    from version.v8.scripts.checked_bundle_evidence_v8 import digest_json
+
+    identity = load(bundle / 'build-identity.json')
+    inputs = identity['identity_inputs']
+    if digest_json(inputs) != identity['build_identity_sha256']:
+        raise ValueError('build identity mismatch')
+    if load(bundle / 'circuit.json') != doc:
+        raise ValueError('circuit does not match requested variant and context')
+    for name, field in [('circuit.json', 'circuit_sha256'), ('generated.c', 'generated_source_sha256'),
+                        ('layout.json', 'layout_sha256'), ('call.json', 'call_ir_sha256'),
+                        ('generated.so', 'library_sha256')]:
+        expected = identity if name == 'generated.so' else inputs
+        actual = hashlib.sha256((bundle / name).read_bytes()).hexdigest()
+        if actual != expected[field] or identity.get(field, actual) != actual:
+            raise ValueError(f'{name}: build hash mismatch')
+    return identity['build_identity_sha256']
+
+
+def trace(doc, bundle, *, profile=False):
     if not (bundle / "generated.c").is_file() or not (bundle / "layout.json").is_file():
         return dict(structure="blocked", memory="blocked", reason="generated.c and layout.json required")
     if not doc.get("checked_native_entry"):
         return dict(structure="blocked", memory="blocked", reason="entry format unsupported")
     try:
+        if profile:
+            build_id = verify_profile(doc, bundle)
         report = validate_entry(doc, bundle)
+    except (OSError, KeyError, TypeError) as exc:
+        return dict(structure="blocked", memory="blocked", reason=str(exc))
     except ValueError as exc:
         return dict(
             structure="pass" if str(exc).startswith(("memory:", "state:", "argument:")) else "fail",
             memory="fail" if str(exc).startswith(("memory:", "state:", "argument:")) else "blocked",
             reason=str(exc),
         )
-    (bundle / "verification.html").write_text(memory_html(report))
+    if not profile:
+        (bundle / "verification.html").write_text(memory_html(report))
     return dict(
         structure="pass",
         memory="pass",
         calls=len(report["calls"]),
         regions=len(report["regions"]),
         sha256=report["source_sha256"],
+        **({'build_identity_sha256': build_id} if profile else {}),
     )
 
 
@@ -214,7 +240,7 @@ def attempt(fn, *args):
         return dict(status="fail", reason=f"{type(e).__name__} {e}")
 
 
-def check(name, providers, root, generate=False):
+def check(name, providers, root, generate=False, nano_context=2048, nano_bundle=None):
     base = root / name
     entries = {}
     if name == NANO:
@@ -222,20 +248,59 @@ def check(name, providers, root, generate=False):
         from version.v8.scripts.checked_sequence_v8 import compile_sequence
 
         for variant in ("base", "draft"):
-            seq = decoder(draft=variant == "draft")
+            seq = decoder(draft=variant == "draft", context=nano_context)
             doc, _ = seq.finish()
-            folder = base / variant
+            folder = (nano_bundle or base) / variant
             if generate:
                 compile_sequence(folder, seq)
             entries[variant] = dict(
                 **declaration(doc, providers, V8 / "circuits/components/nemochonk_nano.json"),
-                generated=trace(doc, folder),
+                generated=trace(doc, folder, profile=True),
+                context=nano_context,
             )
     else:
         path = V8 / "circuits" / (name + ".json")
         doc = _expand_numerical_operations(_load_builtin_template_doc(name))
         entries["builtin"] = dict(**declaration(doc, providers, path), generated=trace(doc, base))
     return entries
+
+
+def worker_probe(bundle, context):
+    executable = bundle / 'ck-chat'
+    if not executable.is_file():
+        return dict(status='blocked', reason='ck-chat missing')
+    digest = hashlib.sha256(executable.read_bytes()).hexdigest()
+    command = [sys.executable, '-m', 'tests.replay_nano_session', str(bundle.resolve()), '--worker']
+    result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=240)
+    if result.returncode:
+        return dict(status='fail', reason=result.stderr[-500:])
+    evidence = json.loads(result.stdout)
+    if evidence.get('context') != context or hashlib.sha256(executable.read_bytes()).hexdigest() != digest:
+        return dict(status='fail', reason='worker context or executable mismatch')
+    if evidence.get('utf8_cases') != 4 or evidence.get('matching') != 2 or evidence.get('reused', 0) <= 0:
+        return dict(status='fail', reason='incomplete tokenizer or warm/cold evidence')
+    return dict(status='pass', evidence=evidence, executable_sha256=digest)
+
+
+def nano_profile(checks, xray, context, worker):
+    required = {'worker': worker['status']}
+    for variant in ('base', 'draft'):
+        entry = checks.get(variant, {})
+        for gate in ('circuit', 'arithmetic'):
+            required[f'{variant}.{gate}'] = entry.get(gate, {}).get('status', 'blocked')
+        for gate in ('structure', 'memory'):
+            required[f'{variant}.{gate}'] = entry.get('generated', {}).get(gate, 'blocked')
+    lengths = [n for n in CONTEXTS if n <= context]
+    if not lengths:
+        required['xray'] = 'blocked'
+    for n in lengths:
+        runs = [results[str(n)] for results in xray.values()]
+        failed = any(r['status'] == 'fail' or r.get('unresolved') for r in runs)
+        required[f'xray.{n}'] = 'fail' if failed else 'pass' if any(r['status'] == 'pass' for r in runs) else 'blocked'
+    states = set(required.values())
+    return dict(scope='nano-worker', context=context, required=required, worker=worker,
+                outside_capacity=[n for n in CONTEXTS if n > context],
+                status='fail' if 'fail' in states else 'pass' if states == {'pass'} else 'blocked')
 
 
 def main():
@@ -247,8 +312,15 @@ def main():
     )
     p.add_argument("--artifacts", type=Path, default=ROOT / "build/bringup")
     p.add_argument("--generate", action="store_true", help="build supported checked entries")
+    p.add_argument("--nano-context", type=int, default=2048)
+    p.add_argument('--nano-worker', action='store_true', help='execute trusted bundle tokenizer and cache replay')
+    p.add_argument("--nano-bundle", type=Path, help="inspect existing base/draft bundle read-only")
     p.add_argument("--output", type=Path, default=ROOT / "build/bringup-report.json")
     args = p.parse_args()
+    if args.nano_worker and (not args.nano_bundle or args.action != 'verify' or args.model != NANO):
+        p.error('--nano-worker requires verify --model nemochonk_nano --nano-bundle DIR')
+    if args.nano_bundle and args.generate:
+        p.error("--nano-bundle is read-only; cannot combine with --generate")
     names = sorted([x.stem for x in (V8 / "circuits").glob("*.json")] + [NANO])
     requested = [
         n
@@ -274,7 +346,7 @@ def main():
         )
         report["shared_regression"] = "pass" if not result.returncode else "fail"
     for name in requested:
-        checks = attempt(check, name, providers, args.artifacts, args.generate)
+        checks = attempt(check, name, providers, args.artifacts, args.generate, args.nano_context, args.nano_bundle)
         row = {"checks": checks}
         if args.action == "verify":
             row["xray"] = {
@@ -290,6 +362,13 @@ def main():
                 }
                 for b in ORACLES
             }
+            if name == NANO:
+                worker = dict(status='blocked', reason='requires --nano-worker and matching checked bundle')
+                if args.nano_worker and all(checks.get(v, {}).get('generated', {}).get('memory') == 'pass'
+                                            for v in ('base', 'draft')):
+                    worker = attempt(worker_probe, args.nano_bundle, args.nano_context)
+                row['profile'] = nano_profile(checks, row['xray'], args.nano_context, worker)
+                print(name, 'worker profile:', row['profile']['status'])
             for backend, runs in row["xray"].items():
                 print(
                     name, backend, " ".join(f"{length}={result['status']}" for length, result in runs.items())
@@ -309,6 +388,8 @@ def main():
     if args.action == "inventory":
         return 0
     for row in report["models"].values():
+        if args.nano_worker and row['profile']['status'] != 'pass':
+            return 1
         if "status" in row["checks"]:
             return 1
         for entry in row["checks"].values():
