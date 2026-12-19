@@ -123,6 +123,20 @@
     }
   },
   "required_numerical_contracts": {
+    "audio.decoder.projections.fp32": {
+      "op": "gemm",
+      "operation_interface": "gemm.fp32_activation.fp32_weight.fp32_output.v1",
+      "template_ops": ["q_proj", "k_proj", "v_proj", "out_proj", "cross_q_proj", "cross_k_proj", "cross_v_proj", "cross_out_proj", "mlp_up", "mlp_down", "logits"],
+      "selector": {"config_equals": {"layer_weight_dtypes.wq": "fp32"}},
+      "phases": {"decode": {
+        "contract_id": "fp32_weight_fp32_input_llamafile_x86_native_fp32_output",
+        "validation": "validated", "evidence": "test-f32-gemm-llama-production"
+      }, "prefill": {
+        "contract_id": "fp32_weight_fp32_input_llamafile_x86_native_fp32_output",
+        "validation": "validated", "evidence": "test-f32-gemm-llama-production"
+      }},
+      "checkpoint": {"id": "audio.decoder.layer.{layer}.query.output", "producer": "q_proj", "logical_layout": "token_major", "axis_names": ["token", "channel"]}
+    },
     "audio.decoder.position": {
       "op": "position_embeddings",
       "template_ops": ["position_embeddings"],
