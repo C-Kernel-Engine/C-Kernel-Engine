@@ -1,0 +1,48 @@
+{
+  "attention_ranges_checked": {
+    "op": "attention_ranges_checked",
+    "operation_interface": "attention.two_ranges.token_major.gqa.bf16.checked.v1",
+    "template_ops": [
+      "attention_ranges_checked"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "attention_ranges_scalar_fp64_reduction_bf16_eager_boundaries",
+        "validation": "validated",
+        "evidence": "tests/test_v8_nemotron_decision.py"
+      }
+    },
+    "checkpoint": {
+      "id": "decision.attention_ranges_checked",
+      "producer": "attention_ranges_checked",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  },
+  "linear_rows_checked_no_bias": {
+    "op": "linear_rows_checked_no_bias",
+    "operation_interface": "linear.row_major.checked.zero_bias.fp32.v1",
+    "template_ops": [
+      "linear_rows_checked_no_bias"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "linear_rows_checked_no_bias_f32_scalar_fp64_accumulation",
+        "validation": "validated",
+        "evidence": "tests/test_v8_karpo_readout.py"
+      }
+    },
+    "checkpoint": {
+      "id": "decision.linear_rows_checked_no_bias",
+      "producer": "linear_rows_checked_no_bias",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  }
+}

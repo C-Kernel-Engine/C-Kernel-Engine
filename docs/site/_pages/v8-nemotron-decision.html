@@ -51,6 +51,16 @@ TMPDIR=&quot;$PWD/build/decision-tmp&quot; python -m pytest -q -rs tests/test_v8
 reads and checks isolation after a token change. The asset checks require
 <code>CK_NEMOTRON_DECISION</code>. The token hashes in <code>reads.json</code> cover little-endian
 32-bit IDs from NVIDIA's <code>prepare_decisions</code> with Transformers 5.25.1.</p>
+<p>The <code>decision_nemotron</code> nightly suite also checks standalone deployment
+when the checkpoint is provisioned. Allow at least 20 GiB of scratch space under
+<code>TMPDIR</code> and provide an AVX2 CPU and a static Linux toolchain.
+<code>test_static_invoice_from_text</code> moves only <code>ck-text-static</code>
+and <code>arena.bin</code> into an isolated directory. It checks nine token hashes, rejects a reserved token and compares 21 active
+logits with NVIDIA eager BF16 scores from <code>scores.json</code> and
+<code>additional_states.json</code>. These cover the invoice, a technical outage
+and a Spanish billing request. The longest fixture sets the package capacity
+to 423 rows. All three requests use the same fixed questions.
+The executable returns logits. Typed answer decoding remains a separate step.</p>
 <h2>First CPU replay</h2>
 <p>On a shared Core i7-14700T with MKL and eight threads, the generated
 call took 54.37 seconds for 420 input tokens across three independent reads.

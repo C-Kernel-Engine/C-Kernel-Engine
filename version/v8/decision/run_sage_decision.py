@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from version.v8.decision.build_packed_option_readout import option_readout_graph
+from version.v8.decision.build_packed_option_readout import candidate_softmax, option_readout_graph
 
 CHECKPOINTS = json.loads(Path(__file__).with_name("sage_checkpoints.json").read_text())
 GEOMETRY = {"0.8B": (1024, 24), "2B": (2048, 24), "4B": (2560, 32), "9B": (4096, 32)}
@@ -70,38 +70,16 @@ def readout(
             },
             "params": {"N": q * labels, "call_constants": {"count": q * labels}},
         },
-        {
-            "id": "normalize",
-            "op": "prefix_softmax_rows_checked",
-            "kernel": "prefix_softmax_rows_checked_f32",
-            "returns_status": True,
-            "graph_slots": {
-                "inputs": {"logits": "logits", "counts": "external:counts"},
-                "outputs": {"output": "probs"},
-            },
-            "params": {
-                "R": q,
-                "C": labels,
-                "call_constants": {
-                    "logits_elements": q * labels,
-                    "count_elements": q,
-                    "output_elements": q * labels,
-                    "rows": q,
-                    "columns": labels,
-                },
-            },
-        },
+        candidate_softmax(
+            q, labels, name="normalize", logits="logits", counts="external:counts",
+            output="probs", temperatures="external:temperatures" if temperature is not None else None,
+        ),
     ]
     if temperature is not None:
         if not math.isfinite(temperature) or temperature <= 0:
             raise ValueError("invalid calibration temperature")
         graph["activation_buffers"]["temperatures"] = {"shape": [q]}
         graph["activation_bindings"]["temperatures"] = "temperatures"
-        op = block["footer"][-1]
-        op["op"] = "calibrated_prefix_softmax_rows_checked"
-        op["kernel"] = op["op"] + "_f32"
-        op["graph_slots"]["inputs"]["temperatures"] = "external:temperatures"
-        op["params"]["call_constants"]["temperature_elements"] = q
     config = {
         "num_layers": 1,
         "embed_dim": width,

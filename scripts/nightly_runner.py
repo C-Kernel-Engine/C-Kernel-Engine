@@ -1453,6 +1453,10 @@ TEST_SUITES = {
         "Checked Decision Tensor Operations", "kernels",
         ROOT / "tests" / "test_v8_decision_tensor_ops.py",
     ),
+    "decision_nemotron": TestSuite(
+        "Nemotron Decision packed reads and optional static BF16 invoice", "inference",
+        ROOT / "tests" / "test_v8_nemotron_decision.py", pytest=True, timeout_sec=1800,
+    ),
     "decision_sage_readout": TestSuite(
         "Sage-Decision 1.5 candidate readout and optional publisher verification", "inference",
         ROOT / "tests" / "test_v8_sage_decision.py", pytest=True, timeout_sec=600,
