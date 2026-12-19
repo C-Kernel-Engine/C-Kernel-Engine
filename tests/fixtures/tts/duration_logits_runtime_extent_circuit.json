@@ -1,6 +1,14 @@
 {
   "version": 3,
   "name": "duration_logits_runtime_extent_synthetic",
+  "required_numerical_contracts": {
+    "audio_duration_logits_to_frames": {
+      "op": "audio_duration_logits_to_frames",
+      "template_ops": ["audio_duration_logits_to_frames"],
+      "phases": {"prefill": {"contract_id": "audio_duration_logits_sigmoid_sum_round_even_fp32", "validation": "validated", "evidence": "tests/test_v8_duration_logits_runtime_graph.py"}},
+      "checkpoint": {"id": "duration.frames", "producer": "audio_duration_logits_to_frames", "logical_layout": "token_major", "axis_names": ["token"]}
+    }
+  },
   "family": "bounded_graph",
   "contract": {
     "runtime_invariants": {

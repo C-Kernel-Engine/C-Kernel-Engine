@@ -497,6 +497,15 @@ class AttentionContractV8Tests(unittest.TestCase):
                     mode="bringup",
                 )
 
+    def test_pinned_provider_cannot_override_storage_contract(self) -> None:
+        circuit = copy.deepcopy(self.circuit)
+        request = circuit["required_contracts"][QWEN3VL_FP16_ATTENTION]["phases"]["decode"]
+        request["provider_id"] = "attention_forward_decode_head_major_gqa_flash_f16cache_contract"
+        request["requires"]["tensor.kv.dtype"] = "fp32"
+        with self.assertRaisesRegex(resolver.ContractError, "no kernel provides"):
+            resolver.resolve_contract(circuit, self.contracts, self.kernels,
+                                      operation=QWEN3VL_FP16_ATTENTION, phase="decode", mode="bringup")
+
     def test_unknown_circuit_contract_field_is_a_hard_fault(self) -> None:
         circuit = copy.deepcopy(self.circuit)
         circuit["required_contracts"][QWEN3VL_FP16_ATTENTION]["phases"]["decode"]["fallback"] = "fp32"
