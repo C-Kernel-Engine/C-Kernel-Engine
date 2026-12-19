@@ -102,7 +102,8 @@ def replay_worker(folder):
         list(worker.generate(changed, 1))
         if worker.last_reused:
             raise ValueError("incorrect prefix reuse")
-        print(json.dumps(dict(utf8_cases=len(fixtures), reused=len(ids), matching=len(warm))))
+        print(json.dumps(dict(utf8_cases=len(fixtures), reused=len(ids), matching=len(warm),
+                              context=worker.capacity)))
 
 
 if __name__ == "__main__":

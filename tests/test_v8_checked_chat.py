@@ -180,6 +180,11 @@ def test_client_success_requires_real_edit_test_and_answer(tmp_path):
         perform(tmp_path, "change", {"expression": "a + b; exit()"})
     perform(tmp_path, "change", {"expression": "a + b"})
     assert verify(events, tmp_path)["test"] == "pass"
+    for text in ("The tests did not pass.", "PASS but failed", "Will tests pass?", "FAIL"):
+        with pytest.raises(ValueError, match="final status"):
+            verify(events + [dict(type="text", part=dict(text=text))], tmp_path)
+    with pytest.raises(ValueError, match="final status"):
+        verify(events + [tool("code_testcode", "PASS")], tmp_path)
     for invalid in (events[1:], events[:-1], events[:1] + events[2:], events + [events[0]]):
         with pytest.raises(ValueError):
             verify(invalid, tmp_path)
