@@ -733,6 +733,10 @@ def resolve_contract(
     kernels = kernel_doc.get("kernels")
     candidates = []
     for candidate_id, candidate in kernels.items():
+        # A circuit can require a specific ABI (e.g. append vs fresh prefill).
+        # The pinned provider must still satisfy every arithmetic requirement.
+        if "provider_id" in request and request["provider_id"] != candidate_id:
+            continue
         if candidate.get("op") != operation_doc["op"]:
             continue
         if str(candidate.get("mode", "")).strip() != phase:

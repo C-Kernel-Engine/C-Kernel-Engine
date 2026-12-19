@@ -345,6 +345,18 @@ def test_muse_tiny_checkpoint_converts_lowers_and_emits_strict_c(
     if append:
         for kind in ("attn", "attn_sliding"):
             manifest["template"]["kernels"][kind] += "_append"
+            manifest["template"].setdefault("required_contracts", {})[kind] = {
+                "op": "attention" if kind == "attn" else "attention_sliding",
+                "template_ops": [kind],
+                "phases": {"prefill": {"validation": "observed",
+                    "provider_id": manifest["template"]["kernels"][kind],
+                    "evidence": "version/v8/scripts/certify_muse_append_attention_v8.py", "requires": {
+                    "tensor.q.dtype": "fp32", "tensor.kv.dtype": "fp32", "tensor.layout": "head_major",
+                    "execution.phase": "prefill",
+                    "execution.attention_schedule": "full_matrix_causal",
+                    "numerics.attention_reduction": "muse_eager_bf16",
+                }}},
+            }
         (output / "weights_manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     entries = {entry["name"]: entry for entry in manifest["entries"]}
     assert entries["layer.0.w1"]["shape"] == [2 * intermediate, hidden]

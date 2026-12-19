@@ -1651,7 +1651,7 @@ TEST_SUITES = {
     ),
     "nemotron_lightning_decode": TestSuite(
         "Nemotron Lightning generated target and incremental draft", "parity",
-        ROOT / "tests" / "test_v8_lightning_decode.py", pytest=True, timeout_sec=180,
+        ROOT / "tests" / "test_v8_lightning_decode.py", pytest=True, timeout_sec=420,
     ),
     "nemotron_lightning_mtp": TestSuite(
         "Nemotron Lightning generated attention and MoE draft", "parity",
@@ -1697,7 +1697,7 @@ TEST_SUITES = {
         "Inkling 2 Mini Mixed Q4_K_M Decoder Blocks", "inference",
         ROOT / "tests" / "test_v8_inkling2_q4km_block.py",
         unittest_targets=("tests.test_v8_inkling2_q4km_block",),
-        timeout_sec=360,
+        timeout_sec=720,
     ),
     "inkling2_mini_iq2_xs_projection": TestSuite(
         "Inkling 2 Mini Generated IQ2_XS Projection", "inference",

@@ -27,6 +27,8 @@
   "name": "cohere_command_a_plus_text",
   "family": "cohere2_moe",
   "extends": "cohere2_moe",
+  "replace_inherited_layer_kinds": ["decoder"],
+  "remove_inherited_numerical_contracts": ["rmsnorm"],
   "contract": {
     "chat_contract": {
       "version": 1,

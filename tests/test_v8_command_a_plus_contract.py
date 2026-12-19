@@ -138,6 +138,9 @@ def test_circuit_owns_command_a_plus_algebra() -> None:
     assert circuit["kernels"]["shared_swiglu_expert_mlp"] == "moe_swiglu_shared_forward_nvfp4"
 
     kinds = circuit["block_types"]["decoder"]["body"]["ops_by_kind"]
+    assert set(kinds) == {"moe_full_attention", "moe_sliding_attention"}
+    assert "rmsnorm" not in circuit["required_numerical_contracts"]
+    assert "rmsnorm" in build_ir_v8._load_builtin_template_doc("cohere2_moe")["required_numerical_contracts"]
     sliding = [op["op"] if isinstance(op, dict) else op for op in kinds["moe_sliding_attention"]]
     full = [op["op"] if isinstance(op, dict) else op for op in kinds["moe_full_attention"]]
     assert "rope_qk" in sliding

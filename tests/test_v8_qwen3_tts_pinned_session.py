@@ -70,6 +70,8 @@ class Qwen3TTSPinnedSessionTest(unittest.TestCase):
         self.assertEqual(assembly['graph_slots']['inputs']['right'], 'voice_codec_rows')
         # Compile the actual authored row operation without downloading talker weights.
         splice['graph_slots']['inputs']['left'] = 'external:codec_embedding_token'
+        # The isolated row splice contains none of the prompt projection reductions.
+        graph['required_numerical_contracts'] = {}
         buffers = {key: graph['activation_buffers'][key] for key in (
             'codec_embedding_token', 'voice_codec_rows', 'speaker_vector', 'voice_left_indices', 'voice_right_indices')}
         block = {'sequence': ['header','body','footer'], 'header': [], 'footer': [],

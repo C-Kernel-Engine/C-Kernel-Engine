@@ -14,6 +14,19 @@
     "partition"
   ],
   "contracts": {
+    "muse_eager_bf16": {
+      "status": "observed",
+      "q_compute": "bf16_rounded",
+      "k_compute": "bf16_rounded",
+      "score_accumulator": "fp32",
+      "softmax_statistics": "fp32",
+      "value_compute": "bf16_rounded",
+      "value_accumulator": "fp32",
+      "partial_storage": "none",
+      "partial_merge": "none",
+      "partition": {"kind": "single_range"},
+      "description": "Muse eager BF16 attention, causal masking at absolute positions."
+    },
     "fp32_llama_regular": {
       "status": "validated",
       "q_compute": "fp16_rounded",

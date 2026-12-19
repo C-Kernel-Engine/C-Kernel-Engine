@@ -1074,6 +1074,19 @@ def _load_builtin_template_doc(
             )
         overrides = copy.deepcopy(doc)
         overrides.pop("extends", None)
+        for block in overrides.pop("replace_inherited_layer_kinds", []):
+            if not overrides.get("block_types", {}).get(block, {}).get("body", {}).get("ops_by_kind"):
+                raise RuntimeError(f"Missing replacement layer kinds for {block}")
+            parent_doc["block_types"][block]["body"]["ops_by_kind"] = {}
+        for key in overrides.pop("remove_inherited_numerical_contracts", []):
+            inherited = parent_doc.get("required_numerical_contracts", {})
+            if key not in inherited or key in overrides.get("required_numerical_contracts", {}):
+                raise RuntimeError(f"Invalid inherited numerical contract removal: {key}")
+            from .reduction_preflight import operation_sites
+            active = {node['op'] for _, _, node in operation_sites(_merge_template_defaults(parent_doc, overrides))}
+            if active.intersection(inherited[key]["template_ops"]):
+                raise RuntimeError(f"Cannot remove active numerical contract: {key}")
+            del inherited[key]
         doc = _merge_template_defaults(parent_doc, overrides)
         doc["inherited_from"] = parent_name
         _raise_on_forbidden_template_metadata(doc, source=str(path))
