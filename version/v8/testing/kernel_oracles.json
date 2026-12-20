@@ -3396,5 +3396,83 @@
     ],
     "oracle": "numpy",
     "python": "decision_token_span_mean_checked"
+  },
+  "moe_softmax_topk_router_llama_f32": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_full_softmax_router[llama_f32]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_circuit_providers"
+  },
+  "moe_softmax_topk_router_pytorch_bf16": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_full_softmax_router[pytorch_bf16]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_circuit_providers"
+  },
+  "ple_gate_conv_inject_llama_bf16": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_ple_stages[bf16]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_circuit_providers"
+  },
+  "ple_gate_conv_inject_llama_fp16": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_ple_stages[fp16]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_circuit_providers"
+  },
+  "gemv_q5_k": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_q5_vector"
+    ],
+    "oracle": "numpy",
+    "python": "v8_circuit_providers"
+  },
+  "gemm_nt_bf16_accurate_storage": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_accurate_projection[1]",
+      "tests/test_v8_circuit_providers.py::test_accurate_projection[65]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_circuit_providers"
+  },
+  "deepseek_mla_kv_decompress_bf16": {
+    "cases": [
+      "unittest/test_deepseek_reference_kernels.py::TestDeepSeekReferenceKernels::test_mla_kv_decompress_bf16_preserves_pytorch_storage_boundary"
+    ],
+    "oracle": "pytorch",
+    "python": "deepseek_reference"
+  },
+  "deepseek_mla_kv_decompress_f32": {
+    "cases": [
+      "unittest/test_deepseek_reference_kernels.py::TestDeepSeekReferenceKernels::test_mla_kv_decompress_matches_pytorch"
+    ],
+    "oracle": "pytorch",
+    "python": "deepseek_reference"
+  },
+  "deepseek_mla_partial_rope_concat_f32": {
+    "cases": [
+      "unittest/test_deepseek_reference_kernels.py::TestDeepSeekReferenceKernels::test_mla_partial_rope_concat_matches_kimi_layout"
+    ],
+    "oracle": "pytorch",
+    "python": "deepseek_reference"
+  },
+  "deepseek_mla_partial_rope_concat_packed_f32": {
+    "cases": [
+      "unittest/test_deepseek_reference_kernels.py::TestDeepSeekReferenceKernels::test_mla_partial_rope_concat_packed_q_matches_kimi_layout"
+    ],
+    "oracle": "pytorch",
+    "python": "deepseek_reference"
+  },
+  "deepseek_mla_partial_rope_concat_packed_bf16_storage": {
+    "cases": [
+      "unittest/test_deepseek_reference_kernels.py::TestDeepSeekReferenceKernels::test_mla_partial_rope_concat_packed_preserves_pytorch_bf16_stages"
+    ],
+    "oracle": "pytorch",
+    "python": "deepseek_reference"
   }
 }
