@@ -982,3 +982,26 @@ def test_ple_stages(engine, dtype):
     conv = (frames * weights.double()).sum(-1)
     ref = x + gated + torch.nn.functional.silu(conv)
     torch.testing.assert_close(output, ref.float(), rtol=3e-6, atol=2e-6)
+
+
+@pytest.mark.parametrize("storage", ["fp32", "bf16"])
+def test_vision_rotary_dispatch(engine, storage):
+    tokens, dim = 35, 32
+    positions = torch.stack((torch.arange(tokens) // 7, torch.arange(tokens) % 7)).int()
+    q = values(4, tokens, dim)
+    k = values(2, tokens, dim, seed=2)
+    before = q.clone(), k.clone()
+    variant = "bf16_storage_" if storage == "bf16" else ""
+    invoke(engine, "mrope_qk_vision_" + variant + "parallel_dispatch",
+           q, k, positions.numpy(), 4, 2, tokens, dim, dim, dim, 8, 8, 0, 0,
+           32768, 10000., 1., 0., 1., 32., 1.)
+    freq = 10000. ** (-torch.arange(8, dtype=torch.float64) / 8)
+    angles = (positions.T[..., None] * freq).flatten(1)
+    for source, actual in zip(before, (q, k)):
+        a, b = source.double().chunk(2, -1)
+        expected = torch.cat((a * angles.cos() - b * angles.sin(),
+                              b * angles.cos() + a * angles.sin()), -1).float()
+        if storage == "bf16":
+            exact(actual, expected)
+        else:
+            torch.testing.assert_close(actual, expected, atol=2e-6, rtol=1e-6)
