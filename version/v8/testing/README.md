@@ -186,3 +186,26 @@ regenerate the registry with `make v8-regenerate-kernel-registry`, and check
 that nightly runs the intended case. Use the exact case ID from the nightly
 report in `kernel_oracles.json`. A required comparison must run on the
 target runner, including any required ISA, library or fixture.
+
+### Replay reviewed providers
+
+From the repository root, use the same Python environment and native dependencies
+as nightly, including the llama.cpp checkout and its built libraries. Build the
+engine, tokenizer and CLI before replaying.
+
+```sh
+make build/libckernel_engine.so build/libckernel_tokenizer.so ck-cli-v8
+python scripts/nightly_runner.py --reviewed-oracles --json build/reviewed.json
+```
+
+The runner reads `kernel_oracles.json`, selects each Python suite and Make
+target once, and writes the normal execution report. It then runs the required
+comparison audit and writes `build/reviewed.audit.json`. A suite may have
+optional cases. Missing or skipped **required** comparisons fail the audit,
+as do stale reports and ambiguous execution records. Review the per-provider
+evidence and the separate packed adjoint results.
+
+The registry test also requires a reachable test path for every map. A Make
+candidate can be conditional on local dependencies. A route alone says nothing
+about the outcome of a comparison. Reviewed coverage counts only registered
+checks and excludes unreviewed implementations, even when their suite passed.

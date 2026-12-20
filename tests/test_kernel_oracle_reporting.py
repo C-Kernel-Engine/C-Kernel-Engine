@@ -187,6 +187,46 @@ class KernelOracleReportingTest(unittest.TestCase):
         self.assertEqual(len(targets), len(set(targets)))
         self.assertEqual(len(targets), 7)
 
+    def test_reviewed_selection_runs_each_route_once(self):
+        selected = nightly.select_reviewed_oracles({
+            "first": {"python": "gelu"},
+            "second": {"python": "gelu"},
+            "third": {"make": "test-provider-matrix"},
+            "fourth": {"make": "test-provider-matrix"},
+        })
+        self.assertEqual(selected, (["gelu"], ["provider_matrix"]))
+        for invalid in ({}, {"a": {}}, {"a": {"python": "missing"}},
+                        {"a": {"make": "missing"}},
+                        {"a": {"make": "test-provider-matrix", "python": "gelu"}}):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                nightly.select_reviewed_oracles(invalid)
+
+    def test_reviewed_selection_rejects_incomplete_modes(self):
+        for args in ([], ["--json", "x", "--no-fail"], ["--json", "x", "--quick"],
+                     ["--json", "x", "--ci"], ["--json", "x", "--tests", "gelu"]):
+            with self.subTest(args=args), mock.patch.object(
+                sys, "argv", ["runner", "--reviewed-oracles", *args]
+            ), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as exc:
+                nightly.main()
+            self.assertEqual(exc.exception.code, 2)
+
+    def test_reviewed_selection_requires_audit_after_successful_suite(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            report = Path(tmp) / "run.json"
+            passed = nightly.TestResult("GELU", "kernels", "pass", 0.1)
+            with mock.patch.object(sys, "argv", ["runner", "--reviewed-oracles", "--json", str(report)]), \
+                 mock.patch.object(nightly, "select_reviewed_oracles", return_value=(["gelu"], [])), \
+                 mock.patch.object(nightly, "run_python_test", return_value=passed), \
+                 mock.patch.object(nightly, "save_json_report") as save, \
+                 mock.patch.object(nightly.subprocess, "run", return_value=types.SimpleNamespace(returncode=2)) as audit, \
+                 contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(nightly.main(), 1)
+            self.assertEqual(save.call_args.kwargs["selection"]["mode"], "reviewed-oracles")
+            command = audit.call_args.args[0]
+            self.assertIn("--require-reviewed", command)
+            self.assertIn(str(report.resolve()), command)
+            self.assertIn(str(report.resolve().with_suffix(".audit.json")), command)
+
     def test_unregistered_map_test_fails_selection(self):
         with mock.patch.object(nightly.ROOT.__class__, "read_text", return_value=json.dumps({
                 "tests": {"unit": ["tests/no_nightly_registration.py"]}})):
