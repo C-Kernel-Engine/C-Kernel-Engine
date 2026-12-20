@@ -209,3 +209,13 @@ The registry test also requires a reachable test path for every map. A Make
 candidate can be conditional on local dependencies. A route alone says nothing
 about the outcome of a comparison. Reviewed coverage counts only registered
 checks and excludes unreviewed implementations, even when their suite passed.
+
+### Backward coverage
+
+The audit groups maps with a backward mode or `backward` in the ID. This
+includes helpers shared with the forward pass. Each requires a registered
+comparison, and the replay checks the named cases. For example, indexed rows
+check repeated IDs against PyTorch autograd and grouped attention checks all
+three input gradients. Generated training tests also exercise connected
+operators. One passing shape does not establish coverage of every shape,
+precision, dispatch path or full training run.

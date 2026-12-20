@@ -737,6 +737,18 @@ TEST_SUITES = {
         "Cohere ASR Cross Attention", "kernels",
         ROOT / "tests" / "test_v8_cohere_asr_v2_attention.py", pytest=True,
     ),
+    "v8_provider_gradients": TestSuite(
+        "Provider Gradients vs PyTorch", "training",
+        ROOT / "tests" / "test_v8_provider_gradients.py", pytest=True,
+    ),
+    "v8_hyper_training": TestSuite(
+        "Hyper-Connection Training vs PyTorch", "training",
+        ROOT / "tests" / "test_v8_hyper_training.py", pytest=True,
+    ),
+    "v8_packed_adjoint": TestSuite(
+        "Generated Packed Projection and LoRA Training", "training",
+        ROOT / "tests" / "test_v8_packed_lora_training.py", pytest=True,
+    ),
     "v8_circuit_providers": TestSuite(
         "Circuit Provider Numerical Comparisons", "kernels",
         ROOT / "tests" / "test_v8_circuit_providers.py", pytest=True,

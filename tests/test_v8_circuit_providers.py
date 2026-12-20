@@ -1,7 +1,6 @@
 """Standalone comparisons for providers in the v8 circuit resolver snapshot."""
 
 import ctypes as ct
-import os
 import subprocess
 from pathlib import Path
 
@@ -9,40 +8,7 @@ import numpy as np
 import pytest
 import torch
 
-
-@pytest.fixture(scope="module")
-def engine():
-    os.environ.setdefault("CK_SLEEF_LIBRARY", str(Path(torch.__file__).parent / "lib/libtorch_cpu.so"))
-    return ct.CDLL(str(Path(__file__).resolve().parents[1] / "build/libckernel_engine.so"))
-
-
-def invoke(engine, name, *args, status=False):
-    fn = getattr(engine, name)
-    params = []
-    for arg in args:
-        if isinstance(arg, torch.Tensor):
-            assert arg.is_contiguous() and arg.dtype == torch.float32
-            params.append(ct.c_void_p(arg.data_ptr()))
-        elif isinstance(arg, np.ndarray):
-            assert arg.flags.c_contiguous
-            params.append(ct.c_void_p(arg.ctypes.data))
-        elif arg is None:
-            params.append(ct.c_void_p())
-        elif isinstance(arg, float):
-            params.append(ct.c_float(arg))
-        elif isinstance(arg, int):
-            params.append(ct.c_int(arg))
-        else:
-            assert isinstance(arg, ct.c_size_t)
-            params.append(arg)
-    fn.argtypes = list(map(type, params))
-    fn.restype = ct.c_int if status else None
-    return fn(*params)
-
-
-def values(*shape, seed=1):
-    rng = torch.Generator().manual_seed(seed)
-    return torch.randn(shape, generator=rng).bfloat16().float()
+from tests.v8_provider_helpers import bf16_bits, engine, invoke, values
 
 
 def exact(actual, expected):
@@ -730,10 +696,6 @@ def test_tokenizer_trie():
         np.testing.assert_array_equal(ids, [0, 2, 3, 1, -1, -1, -1, -1])
     finally:
         lib.ck_tokenizer_free(handle)
-
-
-def bf16_bits(tensor):
-    return tensor.bfloat16().view(torch.int16).numpy()
 
 
 @pytest.mark.parametrize("mode", ["shared", "farskip", "storage"])
