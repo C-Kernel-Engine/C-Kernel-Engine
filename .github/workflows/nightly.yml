@@ -252,6 +252,7 @@ jobs:
         run: |
           make clean || true
           make -j$(nproc)
+          make build/libckernel_tokenizer.so
           make libck_parity.so
           echo ""
           echo "=== Built libraries ==="

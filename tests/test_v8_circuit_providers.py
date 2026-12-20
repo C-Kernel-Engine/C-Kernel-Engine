@@ -2,6 +2,7 @@
 
 import ctypes as ct
 import os
+import subprocess
 from pathlib import Path
 
 import numpy as np
@@ -539,3 +540,193 @@ def test_decision_slots(engine):
     ref = head[slots] @ x
     torch.testing.assert_close(logits, ref)
     torch.testing.assert_close(prob, ref.softmax(0))
+
+
+@pytest.mark.parametrize("op", ["gemm_nt_q4_k", "gemv_q4_k", "gemm_nt_q6_k", "gemv_q6_k"])
+def test_k_products(engine, op):
+    # Constant codes per row, including the sign transition in Q6_K.
+    codes = np.arange(1, 8, dtype="u1")
+    scale = np.array([0.25], dtype="<f2").view("u1")
+    if "q4" in op:
+        packed = np.zeros((7, 144), dtype="u1")
+        packed[:, :2] = scale
+        packed[:, 4:8] = packed[:, 12:16] = 1
+        packed[:, 16:] = codes[:, None] * 17
+        weights = codes.astype("f4") * 0.25
+    else:
+        codes += 28
+        packed = np.zeros((7, 210), dtype="u1")
+        packed[:, :128] = (codes[:, None] % 16) * 17
+        packed[:, 128:192] = (codes[:, None] // 16) * 85
+        packed[:, 192:208] = 1
+        packed[:, 208:] = scale
+        weights = (codes.astype("f4") - 32) * 0.25
+    x = np.ones((3, 256), dtype="f4")
+    x[:, 0] = -127
+    x[:, 1] = [1, 2, 4]
+    bias = np.arange(7, dtype="f4")
+    y = np.full((3, 7), np.nan, dtype="f4")
+    ref = x.sum(1, keepdims=True) * weights
+    if op.startswith("gemm"):
+        invoke(engine, op, x, packed, bias, y, 3, 7, 256)
+        np.testing.assert_array_equal(y, ref + bias)
+    else:
+        invoke(engine, op, y[0], packed, x[0], 7, 256)
+        np.testing.assert_array_equal(y[0], ref[0])
+
+
+@pytest.mark.parametrize("op", ["gemm_nt_q5_0", "gemv_fused_q5_0_bias_dispatch",
+                                "gemv_fused_q5_0_bias_parallel_omp", "gemv_q5_0_q8_0_parallel_omp"])
+def test_q5_0_product(engine, op):
+    rng = np.random.default_rng(12)
+    weights = rng.integers(-16, 16, (7, 32), dtype="i1")
+    codes = (weights + 16).astype("u1")
+    packed = np.zeros((7, 22), dtype="u1")
+    packed[:, :2] = np.array([0.5], dtype="<f2").view("u1")
+    packed[:, 2:6] = np.packbits(codes >> 4, axis=1, bitorder="little")
+    packed[:, 6:] = (codes[:, :16] & 15) | (codes[:, 16:] << 4)
+    x = rng.integers(-30, 30, (3, 32)).astype("f4")
+    x[:, 0] = 127
+    y = np.full((3, 7), np.nan, dtype="f4")
+    bias = np.arange(7, dtype="f4")
+    ref = x @ weights.T * 0.5
+    if op.startswith("gemm"):
+        invoke(engine, op, x, packed, bias, y, 3, 7, 32)
+        np.testing.assert_array_equal(y, ref + bias)
+    elif "bias" in op:
+        invoke(engine, op, y[0], packed, x[0], bias, 7, 32)
+        np.testing.assert_array_equal(y[0], ref[0] + bias)
+    else:
+        activation = np.empty(34, dtype="u1")
+        activation[:2] = np.array([1], dtype="<f2").view("u1")
+        activation[2:] = x[0].astype("i1").view("u1")
+        invoke(engine, op, y[0], packed, activation, 7, 32)
+        np.testing.assert_array_equal(y[0], ref[0])
+
+
+def test_embedding(engine):
+    packed = np.zeros((8, 34), dtype="u1")
+    packed[:, :2] = np.array([0.125], dtype="<f2").view("u1")
+    codes = np.arange(256, dtype="u1").reshape(8, 32)
+    packed[:, 2:] = codes
+    ids = np.array([4, 1, 7, 1], dtype="i4")
+    y = np.full((4, 32), np.nan, dtype="f4")
+    invoke(engine, "embedding_forward_q8_0", ids, 4, 8, packed, None, y, 32, 32, 4, 0)
+    np.testing.assert_array_equal(y, codes.view("i1")[ids] * 0.125)
+
+
+def test_group_router(engine):
+    x = values(5, 24)
+    bias = values(24, seed=5) * 0.1
+    indices = np.full((5, 3), -1, dtype="i4")
+    weights = torch.full((5, 3), torch.nan)
+    invoke(engine, "group_limited_topk_router_sigmoid_f32", x, bias, indices, weights,
+           5, 24, 3, 6, 2, 1, 1.5)
+    scores = x.sigmoid()
+    rank = (scores + bias).view(5, 6, 4)
+    groups = rank.topk(2).values.sum(-1).topk(2).indices
+    mask = torch.zeros(5, 6, dtype=torch.bool).scatter_(1, groups, True)
+    ids = rank.masked_fill(~mask[..., None], -torch.inf).flatten(1).topk(3).indices
+    np.testing.assert_array_equal(indices, ids.numpy())
+    picked = scores.gather(1, ids)
+    torch.testing.assert_close(weights, 1.5 * picked / picked.sum(1, keepdim=True))
+
+
+@pytest.mark.parametrize("mode", ["vision", "muse", "llama"])
+def test_split_rope(engine, mode):
+    q, k = values(4, 6, 32), values(2, 6, 32, seed=3)
+    before = q.clone(), k.clone()
+    if mode == "vision":
+        invoke(engine, "rope_forward_qk_gemma4v_vision_xy", q, k, 4, 2, 6, 32, 32, 3, 32, 10000.)
+    elif mode == "muse":
+        invoke(engine, "rope_forward_qk_split_direct_muse_pytorch_bf16_storage",
+               q, k, None, 0, 4, 2, 6, 32, 32, 3, 32, 10000.)
+    else:
+        invoke(engine, "rope_forward_q_split_llama_f32", q, None, 0, 4, 6, 32, 32, 3, 32, 10000.)
+
+    def rotate(x, pos):
+        a, b = x.chunk(2, -1)
+        half = a.shape[-1]
+        freq = 10000. ** (-torch.arange(half) / half)
+        t = torch.outer(pos, freq)
+        c, s = t.cos(), t.sin()
+        if mode == "muse":
+            a, b, c, s = (v.bfloat16() for v in (a, b, c, s))
+        return torch.cat((a*c - b*s, a*s + b*c), -1).float()
+
+    t = torch.arange(6)
+    for x, y in zip(before, (q,) if mode == "llama" else (q, k)):
+        if mode == "vision":
+            ref = torch.cat((rotate(x[..., :16], t % 3), rotate(x[..., 16:], t // 3)), -1)
+        else:
+            ref = rotate(x, t + 3)
+        if mode == "muse":
+            exact(y, ref)
+        else:
+            torch.testing.assert_close(y, ref, atol=3e-6, rtol=1e-6)
+
+
+def test_generated_last_logits(tmp_path, monkeypatch):
+    root = Path(__file__).resolve().parents[1]
+    monkeypatch.syspath_prepend(str(root / "version/v8/scripts"))
+    from codegen_prefill_v8 import emit_prefill_op
+
+    code = emit_prefill_op({"op": "copy_last_logits", "function": "memmove"},
+                           0, {"vocab_size": 37})
+    src = tmp_path / "copy.c"
+    src.write_text("""
+#include <string.h>
+#define A_LOGITS 16
+void run(unsigned char *base, int num_tokens) {
+    struct Model { unsigned char *bump; } m = {base}, *model = &m;
+""" + code + "\n}\n")
+    lib = tmp_path / "copy.so"
+    subprocess.run(["cc", "-shared", "-fPIC", "-O2", str(src), "-o", str(lib)], check=True)
+    compiled = ct.CDLL(str(lib))
+    for n in (1, 2, 5):
+        buf = np.arange(4 + n * 37 + 7, dtype="f4")
+        expected = buf.copy()
+        expected[4:41] = buf[4 + (n-1)*37:4 + n*37]
+        invoke(compiled, "run", buf, n)
+        np.testing.assert_array_equal(buf, expected)
+
+
+def test_layer_embedding(engine):
+    x = values(3, 32)
+    layer = values(3, 2, 256, seed=7)
+    gate = values(256, 32, seed=3) / 16
+    proj = values(32, 256, seed=4) / 16
+    w = values(32, seed=9)
+    scale = torch.tensor([0.75])
+    z = torch.nn.functional.gelu((x @ gate.T).half().float(), approximate="tanh")
+    branch = (z.half().float() * layer[:, 1]) @ proj.T
+    ref = (x + torch.nn.functional.rms_norm(branch, (32,), w, 1e-6)) * scale
+    invoke(engine, "gemma4_per_layer_embed_forward", x, layer, gate, proj, w, scale,
+           3, 1, 2, 32, 256, 1e-6, None, 0, 0)
+    torch.testing.assert_close(x, ref, atol=3e-6, rtol=3e-6)
+
+
+def test_tokenizer_trie():
+    # The trie provider uses longest matches. This fixture has no merge table.
+    root = Path(__file__).resolve().parents[1]
+    lib = ct.CDLL(str(root / "build/libckernel_tokenizer.so"))
+    ptr, integer = ct.c_void_p, ct.c_int
+    lib.ck_tokenizer_create.argtypes = [integer]
+    lib.ck_tokenizer_create.restype = ptr
+    lib.ck_tokenizer_free.argtypes = [ptr]
+    lib.ck_tokenizer_free.restype = None
+    lib.ck_tokenizer_load_binary.argtypes = [ptr, integer, ptr, ct.c_char_p, integer, ptr]
+    lib.ck_tokenizer_encode.argtypes = [ptr, ct.c_char_p, integer, ptr, integer]
+    handle = lib.ck_tokenizer_create(0)
+    assert handle
+    try:
+        offsets = np.array([0, 2, 4, 7], dtype="i4")
+        vocab = b"a\0b\0ab\0\xc3\xa9\0"
+        assert lib.ck_tokenizer_load_binary(handle, 4, offsets.ctypes.data, vocab, 0, None) == 0
+        ids = np.full(8, -1, dtype="i4")
+        text = "aabéb".encode()
+        count = lib.ck_tokenizer_encode(handle, text, len(text), ids.ctypes.data, 8)
+        assert count == 4
+        np.testing.assert_array_equal(ids, [0, 2, 3, 1, -1, -1, -1, -1])
+    finally:
+        lib.ck_tokenizer_free(handle)
