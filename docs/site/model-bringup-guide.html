@@ -2651,6 +2651,11 @@ deadline. A cold retry has its own report. The integer deadline from 1 to 7200 s
 applies only to worker replay. It does not change any numerical threshold.</p>
 <pre><code>python version/v8/scripts/bringup_checklist_v8.py verify --model nemochonk_nano --nano-bundle "$BUNDLE" --nano-context 2048 --nano-worker --output worker.json
 python version/v8/scripts/bringup_checklist_v8.py verify --model nemochonk_nano --nano-bundle "$BUNDLE" --nano-context 2048 --nano-worker --nano-worker-timeout 7200 --output retry.json</code></pre>
+<p>Capture both 1,024 and 2,048 tokens in one pass. Each backend keeps independent
+state. The reference computes router scores even between capture positions.
+On Linux, <code>build_nano_v8.py --reuse-weights /path/to/bundle</code> verifies
+and links existing packed weights into a fresh diagnostic build. Keep the
+source immutable. Omit this option for independent deployment.</p>
 <p>The worker checks tokenization and prefix reuse. For teacher-forced X-Ray evidence
 add <code>--capture-pytorch --artifacts "$OUT"</code>. Supply absolute paths in
 <code>runtime</code> and <code>checkpoint</code> plus the saved CKE ID array in
