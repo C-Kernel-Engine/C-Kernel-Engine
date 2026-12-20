@@ -424,12 +424,15 @@ The independent nightly job publishes a GitHub summary and the
 | File under `build/coverage/standards/` | Contents |
 |---|---|
 | summary.md | Map counts and one row per built-in circuit |
-| maps.csv | Every provider with source file, parameter count, ABI ownership, interface, reduction and comparison registration |
+| maps.csv | Every provider with source file, parameter count, execution modes, ABI ownership, interface, reduction and comparison registration |
 | standards.json | Full map rows, selected providers, operation and phase bindings, missing ports, reduction sites and errors |
 
 The scan compares the live registry against the maps, validates owned ABIs
 with the compiler and schema, and checks declared interfaces against ABI ports.
-A missing owned ABI may still use a fallback binding. A reduction outside
+A missing owned ABI may still use a fallback binding. The modes column
+lists explicit inference, training and backward flags. A phase alone cannot
+authorize checked replay. Generated attention tests also compile isolated
+providers from their declared source lists and reject prefill calls in decode. A reduction outside
 the tracked operation families remains unclassified. Only a declared
 nonreducing contract is labelled `no_reduction`.
 

@@ -44,6 +44,8 @@ def map_row(doc, oracle, reduction, validator):
     if interface and not interfaces._has_complete_interface_abi(doc):
         raise ValueError(f"{name}: interface ports and ABI disagree")
     return dict(id=name, operation=doc["op"], source=doc["_source_file"],
+                modes=",".join(k for k in ("inference", "training", "backward")
+                               if doc.get("modes", {}).get(k) is True),
                 owned_abi=bool(abi), parameters=len((abi or {}).get("params", [])),
                 interface=interface, reduction=reduction,
                 oracle=(oracle or {}).get("oracle", ""), requires=(oracle or {}).get("requires", []))
@@ -100,7 +102,7 @@ def scan(errors):
 def gaps(report):
     """Preserve identity and multiplicity. Reductions and modes already have exact fixtures."""
     for row in report["maps"]:
-        for field in ("owned_abi", "interface", "oracle"):
+        for field in ("owned_abi", "interface", "oracle", "modes"):
             if not row[field]:
                 yield f"map\t{row['id']}\t{field}"
     for row in report["circuits"]:
@@ -133,6 +135,7 @@ def markdown(report, errors):
         "Static declarations only. Numerical execution and model parity are separate gates.", "",
         "| Map requirement | Covered | Gap | Total |", "|---|---:|---:|---:|"])
     for label, rows, key in [
+        ("Explicit execution modes", maps, "modes"),
         ("Map-owned call ABI", maps, "owned_abi"), ("Interface with matching ABI ports", maps, "interface"),
         ("Declared reduction or explicit none in tracked families", governed, "reduction"),
         ("Reviewed comparison registered", maps, "oracle")]:

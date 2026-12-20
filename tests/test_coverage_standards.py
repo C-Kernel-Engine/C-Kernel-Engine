@@ -10,7 +10,7 @@ from scripts import coverage_standards as standards
 
 
 def sample():
-    return dict(maps=[dict(id="a", owned_abi=True, interface=True, oracle="numpy",
+    return dict(maps=[dict(id="a", modes="inference", owned_abi=True, interface=True, oracle="numpy",
                            reduction="outside inventory")],
                 circuits=[dict(id="c", explicit=1, missing_edges=[], missing_reductions={},
                                components=[], providers=["a"], unreviewed=[], production=1, bringup=0)])
@@ -66,3 +66,11 @@ def test_failed_scan_replaces_previous_report(tmp_path, monkeypatch):
     assert not (tmp_path / "maps.csv").exists()
     assert "stale registry" in (tmp_path / "summary.md").read_text()
     assert json.loads((tmp_path / "standards.json").read_text())["errors"]
+
+
+def test_phase_does_not_supply_implicit_inference():
+    doc = dict(id="prefill_only", op="attention", mode="prefill", _source_file="prefill.json")
+    row = standards.map_row(doc, None, "outside inventory", None)
+    assert "map\tprefill_only\tmodes" in list(standards.gaps(dict(maps=[row], circuits=[])))
+    doc["modes"] = dict(inference=True, backward=False)
+    assert standards.map_row(doc, None, "outside inventory", None)["modes"] == "inference"
