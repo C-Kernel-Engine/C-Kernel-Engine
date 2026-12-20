@@ -4,6 +4,10 @@
 evidence. The registration audit verifies that circuits, evidence files,
 model catalog entries, Make targets, and required nightly routes remain
 reachable. Registration alone does not claim that evidence passed.
+Wan video evidence uses generated PyTorch comparisons for ingress, residual
+blocks, temporal stride and VAE moments. Release-weight checks require the
+separate pinned shard and are reported independently.
+
 For Qwen3-VL GGUF vision, the MLP down projection keeps FP32 activations
 with FP16 weights. Run the mixed projection test in
 `tests/test_v8_circuit_providers.py` before comparing the full encoder.

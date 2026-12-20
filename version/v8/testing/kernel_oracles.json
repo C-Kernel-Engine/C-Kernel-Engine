@@ -3707,5 +3707,73 @@
     ],
     "oracle": "pytorch",
     "python": "v8_circuit_providers"
+  },
+  "video_space_to_depth_bf16_checked": {
+    "cases": [
+      "tests/test_v8_wan_video_ingress.py::test_generated_video_ingress_and_causality",
+      "tests/test_v8_wan_video_ingress.py::test_generated_convolution_parallel_tile_tail"
+    ],
+    "oracle": "pytorch",
+    "python": "wan_video_ingress"
+  },
+  "video_causal_conv3d_bf16_checked": {
+    "cases": [
+      "tests/test_v8_wan_video_ingress.py::test_generated_video_ingress_and_causality",
+      "tests/test_v8_wan_video_ingress.py::test_generated_convolution_parallel_tile_tail",
+      "tests/test_v8_wan_video_ingress.py::test_generated_video_residuals[7-16]",
+      "tests/test_v8_wan_video_ingress.py::test_generated_video_residuals[64-136]"
+    ],
+    "oracle": "pytorch",
+    "python": "wan_video_ingress"
+  },
+  "channel_l2_scale_bf16_checked": {
+    "cases": [
+      "tests/test_v8_wan_video_ingress.py::test_generated_video_residuals[7-16]",
+      "tests/test_v8_wan_video_ingress.py::test_generated_video_residuals[64-136]"
+    ],
+    "oracle": "pytorch",
+    "python": "wan_video_ingress"
+  },
+  "silu_bf16_checked": {
+    "cases": [
+      "tests/test_v8_wan_video_ingress.py::test_generated_video_residuals[7-16]",
+      "tests/test_v8_wan_video_ingress.py::test_generated_video_residuals[64-136]"
+    ],
+    "oracle": "pytorch",
+    "python": "wan_video_ingress"
+  },
+  "video_spatial_conv2d_bf16_checked": {
+    "cases": [
+      "tests/test_v8_wan_video_ingress.py::test_generated_video_residuals[7-16]",
+      "tests/test_v8_wan_video_ingress.py::test_generated_video_residuals[64-136]"
+    ],
+    "oracle": "pytorch",
+    "python": "wan_video_ingress"
+  },
+  "video_block_mean_bf16_checked": {
+    "cases": [
+      "tests/test_v8_wan_video_ingress.py::test_generated_video_residuals[7-16]",
+      "tests/test_v8_wan_video_ingress.py::test_generated_video_residuals[64-136]",
+      "tests/test_v8_wan_video_ingress.py::test_generated_temporal_stage[1]",
+      "tests/test_v8_wan_video_ingress.py::test_generated_temporal_stage[5]"
+    ],
+    "oracle": "pytorch",
+    "python": "wan_video_ingress"
+  },
+  "video_temporal_stride_bf16_checked": {
+    "cases": [
+      "tests/test_v8_wan_video_ingress.py::test_generated_temporal_stage[1]",
+      "tests/test_v8_wan_video_ingress.py::test_generated_temporal_stage[5]",
+      "tests/test_v8_wan_video_ingress.py::test_generated_wan_encoder_downstack"
+    ],
+    "oracle": "pytorch",
+    "python": "wan_video_ingress"
+  },
+  "video_spatial_attention_bf16_checked": {
+    "cases": [
+      "tests/test_v8_wan_video_ingress.py::test_generated_wan_vae_encoder_moments"
+    ],
+    "oracle": "pytorch",
+    "python": "wan_video_ingress"
   }
 }
