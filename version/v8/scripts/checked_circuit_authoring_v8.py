@@ -73,7 +73,7 @@ def sigmoid_router_graph(name, rows, width, experts, top_k, scale, gate_weight, 
     shapes = {"hidden": [rows, width], "logits": [rows, experts],
               "indices": [rows, top_k], "route_weights": [rows, top_k]}
     gate = linear("logits", "external:hidden", "logits", width, experts, rows, "router")
-    gate.update(op="linear_rows_checked_no_bias", kernel="linear_rows_checked_no_bias_f32",
+    gate.update(op="linear_rows_no_bias_scalar_fp64", kernel="linear_rows_checked_no_bias_f32",
                 weight_refs={"weight": gate_weight})
     del gate["params"]["call_constants"]["linear_bias_elements"]
     route = {
@@ -382,7 +382,7 @@ def nextn_f32_ingress(rows, width, epsilon, prefix):
     g.ops = block["body"]["ops"]
     g.buffers["projected"] = {"shape": [rows, width]}
     op = linear("projected", "joined", "projected", 2 * width, width, rows, "eh_proj")
-    op.update(op="linear_rows_checked_no_bias", kernel="linear_rows_checked_no_bias_f32",
+    op.update(op="linear_rows_no_bias_scalar_fp64", kernel="linear_rows_checked_no_bias_f32",
               weight_refs={"weight": g.weight(prefix + "eh_proj.weight", width, 2 * width)})
     del op["params"]["call_constants"]["linear_bias_elements"]
     g.ops.append(op)

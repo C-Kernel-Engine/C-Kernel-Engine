@@ -30,7 +30,7 @@ def build_circuit(frames=4,width=896,heads=14,kv_heads=2,depth=24,inner=4864,lat
     def project(name,source,k,n,rows,prefix,bias=True):
         op=linear(name,source,name,k,n,rows,prefix)
         if not bias:
-            op['op']='linear_rows_checked_no_bias';op['kernel']='linear_rows_checked_no_bias_f32'
+            op['op']='linear_rows_no_bias_scalar_fp64';op['kernel']='linear_rows_checked_no_bias_f32'
             del op['weight_refs']['bias'];del op['params']['call_constants']['linear_bias_elements']
         ops.append(op);shapes[name]=[rows,n]
     project('projection','external:latent',latent,width,frames,'fc1')

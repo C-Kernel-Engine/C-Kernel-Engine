@@ -63,7 +63,7 @@ def build_circuit(*, frames: int = 46, vocabulary: int = 2048,
         exports[name] = checkpoint(op, layout)
 
     def linear(name, source, input_width, result_width, weight):
-        append(name, "linear_rows_checked_no_bias",
+        append(name, "linear_rows_no_bias_scalar_fp64",
                "linear_rows_checked_no_bias_f32", {"input": source},
                {"output": name},
                weights={"weight": f"{PREFIX}.layers.0.{weight}.weight"},

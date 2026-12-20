@@ -61,7 +61,7 @@ def build_circuit(cameras=2, language_rows=48, *, action_channels=None):
         if bias:
             weights[prefix + ".bias"] = ([channels], "F32")
         else:
-            op.update(op="linear_rows_checked_no_bias", kernel="linear_rows_checked_no_bias_f32")
+            op.update(op="linear_rows_no_bias_scalar_fp64", kernel="linear_rows_checked_no_bias_f32")
             del op["weight_refs"]["bias"], op["params"]["call_constants"]["linear_bias_elements"]
         ops.append(op)
 

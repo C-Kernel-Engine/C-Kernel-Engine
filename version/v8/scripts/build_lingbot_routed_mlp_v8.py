@@ -50,7 +50,7 @@ def build_circuit(rows, *, layer=0):
         weights[prefix + ".weight"] = ([channels, columns], "F32")
         add_buffer(name, [rows, channels])
         op = linear(name, source, name, columns, channels, rows, prefix)
-        op.update(op="linear_rows_checked_no_bias", kernel="linear_rows_checked_no_bias_f32")
+        op.update(op="linear_rows_no_bias_scalar_fp64", kernel="linear_rows_checked_no_bias_f32")
         del op["weight_refs"]["bias"], op["params"]["call_constants"]["linear_bias_elements"]
         ops.append(op)
 

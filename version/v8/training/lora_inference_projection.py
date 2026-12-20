@@ -22,7 +22,7 @@ def build_projection(rows, input_width, output_width, rank):
 
     def project(name, source, width, channels):
         operation = linear(name, source, name, width, channels, rows, name)
-        operation.update(op="linear_rows_checked_no_bias", kernel="linear_rows_checked_no_bias_f32",
+        operation.update(op="linear_rows_no_bias_scalar_fp64", kernel="linear_rows_checked_no_bias_f32",
                          weight_refs={"weight": f"{name}.weight"})
         del operation["params"]["call_constants"]["linear_bias_elements"]
         return operation

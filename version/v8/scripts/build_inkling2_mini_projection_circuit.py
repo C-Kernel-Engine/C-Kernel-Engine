@@ -23,7 +23,7 @@ MAX_FIXED_TOKEN_ROWS = int(_row_bounds[0])
 
 def _project(name, source, width, channels, tokens, weight, *, weight_prefix=LAYER):
     op = linear(name, source, name, width, channels, tokens, "unused")
-    op.update(op="linear_rows_checked_no_bias", kernel="linear_rows_checked_no_bias_f32",
+    op.update(op="linear_rows_no_bias_scalar_fp64", kernel="linear_rows_checked_no_bias_f32",
               weight_refs={"weight": weight_prefix + weight})
     del op["params"]["call_constants"]["linear_bias_elements"]
     return op
@@ -318,7 +318,7 @@ def selected_iq2_xs_nvfp4_expert(tokens=4, width=2304, inner=1152, *, layer=0, e
             work = tokens * (cout + (cin // 256) * 73)
         raw = name + "_raw"
         shapes[raw], bindings[raw] = shapes[name], raw
-        node.update(id=raw, kernel=provider)
+        node.update(id=raw, op="linear_rows_checked_no_bias", kernel=provider)
         node["graph_slots"]["outputs"] = {"output": raw}
         node["params"] = {"M": tokens, "K": cin, "N": cout, "W": work, "call_constants": {
             "input_elements": tokens * cin, "weight_bytes": cout * ggml_row_bytes(dtype, cin),

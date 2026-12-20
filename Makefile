@@ -7337,7 +7337,11 @@ test-v8-kernel-allocations:
 .PHONY: v8-provider-integration v8-provider-generated v8-provider-ownership v8-provider-selection v8-provider-shards v8-provider-circuits
 v8-provider-integration: v8-provider-generated v8-provider-ownership v8-provider-selection v8-provider-shards v8-provider-circuits
 
-v8-provider-generated: v8-kernel-registry-freshness v8-training-capability-ledger-check test-v8-serving-coverage-inventory
+v8-provider-generated: v8-kernel-registry-freshness v8-training-capability-ledger-check test-v8-serving-coverage-inventory test-v8-shared-reductions
+
+.PHONY: test-v8-shared-reductions
+test-v8-shared-reductions:
+	@$(PYTHON) -m pytest -q tests/test_v8_reduction_preflight.py -k 'shared or diagnostic_builders'
 
 v8-provider-ownership:
 	$(PYTHON) version/v8/scripts/report_model_host_ownership_v8.py --check

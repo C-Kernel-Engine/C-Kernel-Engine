@@ -124,7 +124,7 @@ def _build(c, rows, capacity, packed, target):
 
             g.weight(weight, channels, width)
             node = linear(name, source, name, width, channels, rows, weight.removesuffix(".weight"))
-            node.update(op="linear_rows_checked_no_bias", kernel="linear_rows_checked_no_bias_f32")
+            node.update(op="linear_rows_no_bias_scalar_fp64", kernel="linear_rows_checked_no_bias_f32")
             del node["weight_refs"]["bias"]
             del node["params"]["call_constants"]["linear_bias_elements"]
             g.buffers[name] = {"shape": [rows, channels]}
@@ -530,7 +530,7 @@ def adapter_projection(rows, width, rank, channels):
     for name, source, k, n in (("down", "external:input", width, rank),
                                ("delta", "down", rank, channels)):
         op = linear(name, source, name, k, n, rows, name)
-        op.update(op="linear_rows_checked_no_bias", kernel="linear_rows_checked_no_bias_f32",
+        op.update(op="linear_rows_no_bias_scalar_fp64", kernel="linear_rows_checked_no_bias_f32",
                   weight_refs={"weight": g.weight(name + ".weight", n, k)})
         del op["params"]["call_constants"]["linear_bias_elements"]
         g.buffers[name] = {"shape": [rows, n]}

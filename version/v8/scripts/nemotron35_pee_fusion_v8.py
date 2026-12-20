@@ -26,7 +26,7 @@ def build_fusion(rows, asr, speakers, hidden, threshold, *, f16_projection_input
     key = "fusion.diar_kernel"
     graph.weight(key, asr, speakers)
     node = linear("infusion", "diar_norm", "infusion", speakers, asr, rows, "unused")
-    node.update(op="linear_rows_checked_no_bias", kernel="linear_rows_checked_no_bias_f32",
+    node.update(op="linear_rows_no_bias_scalar_fp64", kernel="linear_rows_checked_no_bias_f32",
                 weight_refs={"weight": key})
     del node["params"]["call_constants"]["linear_bias_elements"]
     graph.buffers["infusion"] = {"shape": [rows, asr]}

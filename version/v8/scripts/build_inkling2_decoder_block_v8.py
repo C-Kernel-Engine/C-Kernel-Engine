@@ -312,7 +312,7 @@ def decoder_block(prefill_tokens, width, kv_heads, query_heads, dim, relative_di
             for bindings in node["graph_slots"].values():
                 for port, source in bindings.items():
                     bindings[port] = names[source.removeprefix("external:")]
-            if node["op"] == "linear_rows_checked_no_bias":
+            if node["op"] == "linear_rows_no_bias_scalar_fp64":
                 node["weight_refs"]["weight"] = area + "ffn_gate_inp.weight"
             elif node["op"] == "routed_softcapped_experts_checked":
                 node["weight_refs"] = {port: area + f"expert_bank.{port}" for port in node["weight_refs"]}

@@ -234,7 +234,7 @@ def build_attention(rows, *, prefix_rows=0, width=2048, heads=8, kv_heads=2, hea
         attention = "attention_ranges_checked_bf16_pv_f32" if packed else "attention_ranges_checked_bf16"
     ops.append({
         "id": "context", "op": ("attention_pair_value" if reference_arithmetic else
-                                 "attention_ordered_value" if packed else "attention_ranges_checked"),
+                                 "attention_ordered_value" if packed else "attention_packed_scalar_fp64"),
         "kernel": attention,
         "returns_status": True,
         "graph_slots": {"inputs": {"query": "query_rotary", "key": key, "value": value,

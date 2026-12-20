@@ -96,7 +96,7 @@ def decoder_block(capacity, *, width, heads, kv_heads, dim, rotary, experts, inn
             }, refs={"weight": weight}, M=1, K=input_width, N=channels)
         else:
             node = linear(dot, source, dot, input_width, channels, 1, key)
-            node.update(op="linear_rows_checked_no_bias", kernel="linear_rows_checked_no_bias_f32")
+            node.update(op="linear_rows_no_bias_scalar_fp64", kernel="linear_rows_checked_no_bias_f32")
             del node["weight_refs"]["bias"], node["params"]["call_constants"]["linear_bias_elements"]
             ops.append(node)
         if bias:

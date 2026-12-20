@@ -74,7 +74,7 @@ def granite_docling_text_block_circuit(
     k = rotate("positioned_k", project("k", normalized, width, kv_width, "self_attn.k_proj"), kv_heads)
     v = project("v", normalized, width, kv_width, "self_attn.v_proj")
     scratch = memory + hidden_size
-    ctx = emit("attention_ranges_checked", "context",
+    ctx = emit("attention_packed_scalar_fp64", "context",
                {"query": q, "key": attention_input("key", k), "value": attention_input("value", v),
                 "ranges": "external:ranges"}, [rows, width],
                {"Q": rows, "S": memory, "H": heads, "G": kv_heads, "D": dim, "X": scratch,
