@@ -220,3 +220,18 @@ def test_only_named_platform_skips_are_unavailable():
     assert audit.evidence(contract, executions) == "missing_case"
     result["sub_tests"] = []
     assert audit.evidence(contract, executions) == "missing_case"
+
+
+def test_open_pr_health_distinguishes_conflicts_pending_and_absent_checks():
+    from scripts.coverage_prs import summarize
+
+    pr = dict(mergeable="MERGEABLE", mergeStateStatus="CLEAN")
+    assert summarize(pr)["flags"] == ["missing"]
+    pr.update(mergeable="UNKNOWN", mergeStateStatus="UNKNOWN",
+              statusCheckRollup=[dict(status="QUEUED"), dict(state="PENDING")])
+    assert summarize(pr)["flags"] == ["unknown-merge", "pending"]
+    pr.update(mergeable="CONFLICTING", mergeStateStatus="DIRTY",
+              statusCheckRollup=[dict(conclusion="CANCELLED"), dict(state="ERROR"),
+                                 dict(conclusion="SUCCESS"), dict(conclusion="SKIPPED")])
+    assert summarize(pr)["flags"] == ["conflict", "failed", "excluded"]
+    assert summarize(pr)["counts"] == dict(failed=2, passed=1, excluded=1)

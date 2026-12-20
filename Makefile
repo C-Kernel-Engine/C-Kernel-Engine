@@ -6205,7 +6205,10 @@ test-gate-contracts:
 COVERAGE_DIR ?= $(BUILD_DIR)/coverage
 COVERAGE_SCOPE ?= reviewed
 COVERAGE_REPORT ?= $(COVERAGE_DIR)/run.json
-.PHONY: coverage coverage-inventory coverage-report
+.PHONY: coverage coverage-inventory coverage-report coverage-prs
+coverage-prs:
+	@$(PYTHON) scripts/coverage_prs.py --out "$(COVERAGE_DIR)/pull-requests.json"
+
 coverage-inventory:
 	@$(PYTHON) scripts/audit_kernel_oracles.py --out "$(COVERAGE_DIR)/inventory/audit.json" --coverage-dir "$(COVERAGE_DIR)/inventory"
 
@@ -6221,7 +6224,8 @@ endif
 	@$(PYTHON) -m pytest -q tests/test_kernel_oracle_audit.py tests/test_kernel_oracle_reporting.py tests/test_v8_numerical_contract_coverage.py tests/test_v8_block_compositions.py tests/test_mixed_prefix_v8.py
 	@rm -f "$(COVERAGE_DIR)/run.json"
 	@status=0; $(if $(filter 1,$(COVERAGE_MKL)),CK_COVERAGE_MKL_ENGINE="$(abspath $(BUILD_DIR)/mkl/libckernel_engine.so)") $(PYTHON) scripts/nightly_runner.py --reviewed-oracles --json "$(COVERAGE_DIR)/run.json" || status=$$?; \
-		$(MAKE) coverage-report COVERAGE_REPORT="$(COVERAGE_DIR)/run.json" || status=1; exit $$status
+		$(MAKE) coverage-report COVERAGE_REPORT="$(COVERAGE_DIR)/run.json" || status=1; \
+		if [ "$(COVERAGE_PRS)" = 1 ]; then $(MAKE) coverage-prs || status=1; fi; exit $$status
 
 test-coverage:
 	@$(PYTHON) scripts/test_coverage.py
