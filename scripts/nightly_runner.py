@@ -742,6 +742,10 @@ TEST_SUITES = {
         "Noncausal attention VJP vs ordered reference", "training",
         ROOT / "tests" / "test_v8_attention_cross_backward.py", pytest=True,
     ),
+    "bf16_gemm_storage": TestSuite(
+        "BF16 GEMM dispatch and workspace vs PyTorch", "bf16",
+        BF16_DIR / "test_gemm_storage_contract_bf16.py",
+    ),
     "bf16_gelu_erf_storage": TestSuite(
         "BF16 gelu erf storage", "bf16",
         BF16_DIR / "test_gelu_erf_storage_bf16.py",
@@ -4384,6 +4388,16 @@ def run_python_test(suite: TestSuite, verbose: bool = False) -> TestResult:
         # and libraries. A partial run cannot certify the complete suite.
         if suite.test_file.parent == BF16_DIR and not suite.pytest:
             for line in combined_output.splitlines():
+                optional = re.fullmatch(r"(\S+) \[SKIP\] (.+)", line.strip())
+                if optional:
+                    name, reason = optional.groups()
+                    sub_tests.append(SubTestResult(
+                        name=name, case_id=name, status="not_tested",
+                        evidence_kind="test_execution", metadata={"outcome": reason},
+                    ))
+                    if not any(case.status == "pass" for case in sub_tests):
+                        explicit_skip = reason
+                    continue
                 if re.search(r"(?:^|\[|:\s*)SKIP(?:\s*:|\s*\()", line.strip(), re.I):
                     explicit_skip = line.strip()
                     break

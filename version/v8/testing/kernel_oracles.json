@@ -2866,5 +2866,53 @@
     ],
     "oracle": "pytorch",
     "python": "bf16_vision_position_fp32_interp"
+  },
+  "gemm_nt_bf16": {
+    "cases": [
+      "tail_ratio_1x7x13_bias0",
+      "tail_ratio_1x7x13_bias1",
+      "tail_ratio_3x8x17_bias0",
+      "tail_ratio_3x8x17_bias1",
+      "tail_ratio_5x9x31_bias0",
+      "tail_ratio_5x9x31_bias1",
+      "tail_ratio_4x17x72_bias0",
+      "tail_ratio_4x17x72_bias1",
+      "tail_ratio_3x9x257_bias0",
+      "tail_ratio_3x9x257_bias1",
+      "tail_ratio_8x513x129_bias0",
+      "tail_ratio_8x513x129_bias1"
+    ],
+    "oracle": "pytorch",
+    "python": "bf16_gemm_storage"
+  },
+  "gemm_nt_bf16_bf16_storage": {
+    "cases": [
+      "storage_2x24x16",
+      "parallel_2x24x16",
+      "storage_3x144x72",
+      "parallel_3x144x72",
+      "storage_1x3456x1152",
+      "parallel_1x3456x1152"
+    ],
+    "oracle": "pytorch",
+    "python": "bf16_gemm_storage"
+  },
+  "gemm_nt_bf16_native_bf16_storage": {
+    "cases": [
+      "native_4x24x16",
+      "native_5x24x16",
+      "native_7x36x32"
+    ],
+    "oracle": "pytorch",
+    "python": "bf16_gemm_storage"
+  },
+  "gemm_nt_bf16_prefill_shape_safe_bf16_storage": {
+    "cases": [
+      "short_segment",
+      "workspace_4x32x32",
+      "workspace_16x32x32"
+    ],
+    "oracle": "pytorch",
+    "python": "bf16_gemm_storage"
   }
 }

@@ -263,6 +263,17 @@ class KernelOracleReportingTest(unittest.TestCase):
         with mock.patch.object(nightly.subprocess, "run", return_value=result):
             self.assertEqual(nightly.run_python_test(suite).status, "fail")
 
+    def test_named_optional_bf16_case_keeps_its_own_status(self):
+        suite = nightly.TEST_SUITES["bf16_gemm_storage"]
+        for prefix, status in [("", "skip"), ("native max_diff=0 tol=0 [PASS]\n", "pass")]:
+            output = prefix + "amx_16x32x32 [SKIP] AMX unavailable"
+            completed = types.SimpleNamespace(returncode=0, stdout=output, stderr="")
+            with mock.patch.object(nightly.subprocess, "run", return_value=completed):
+                result = nightly.run_python_test(suite)
+            self.assertEqual(result.status, status)
+            self.assertEqual(result.sub_tests[-1].case_id, "amx_16x32x32")
+            self.assertEqual(result.sub_tests[-1].status, "not_tested")
+
     def test_missing_oracle_is_skip_not_pass(self):
         completed = types.SimpleNamespace(returncode=0, stdout="", stderr="Ran 2 tests in 0.01s\n\nOK (skipped=2)\n")
         with mock.patch.object(nightly.subprocess, "run", return_value=completed):
