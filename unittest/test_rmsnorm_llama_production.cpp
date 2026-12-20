@@ -14,14 +14,15 @@
 #include <cstring>
 #include <vector>
 
-extern "C" {
-void rmsnorm_forward_llama_production(
-        const float * input, const float * gamma, float * output,
-        float * rstd_cache, int tokens, int d_model, int aligned_embed_dim,
-        float eps);
-}
+#include "ckernel_engine.h"
+#include "ck_parallel_prefill_v8.h"
 
 namespace {
+
+static const char * thread_label() {
+    const char * value = std::getenv("CK_NUM_THREADS");
+    return value ? value : "1";
+}
 
 struct case_spec {
     const char * name;
@@ -64,7 +65,7 @@ static bool llama_rmsnorm_mul(
     ggml_cgraph * graph = ggml_new_graph(ctx);
     ggml_build_forward_expand(graph, scaled);
     const int threads = std::max(1, std::atoi(
-            std::getenv("CK_NUM_THREADS") ? std::getenv("CK_NUM_THREADS") : "1"));
+            thread_label()));
     const bool ok = ggml_graph_compute_with_ctx(ctx, graph, threads) == GGML_STATUS_SUCCESS;
     if (ok) {
         std::memcpy(output.data(), ggml_get_data_f32(scaled), output.size() * sizeof(float));
@@ -73,7 +74,7 @@ static bool llama_rmsnorm_mul(
     return ok;
 }
 
-static bool run_case(const case_spec & spec) {
+static bool run_case(const case_spec & spec, bool parallel) {
     const size_t count = static_cast<size_t>(spec.rows) * spec.width;
     std::vector<float> input(count);
     std::vector<float> gamma(spec.width);
@@ -89,7 +90,9 @@ static bool run_case(const case_spec & spec) {
         gamma[col] = 0.83f + 0.11f * std::sin(0.013f * static_cast<float>(col));
     }
 
-    rmsnorm_forward_llama_production(
+    const auto run = parallel ? rmsnorm_forward_llama_production_parallel_dispatch
+                              : rmsnorm_forward_llama_production;
+    run(
             input.data(), gamma.data(), ck.data(), nullptr,
             spec.rows, spec.width, spec.width, spec.eps);
     if (!llama_rmsnorm_mul(input, gamma, llama, spec.rows, spec.width, spec.eps)) {
@@ -124,7 +127,42 @@ static bool run_case(const case_spec & spec) {
                 max_abs, ck[worst], llama[worst]);
         return false;
     }
-    std::printf("%-24s bit_exact (%zu values) [PASS]\n", spec.name, count);
+    std::printf("%s_%s_t%s max_diff=0 tol=0 [PASS] bit_exact=%zu\n", spec.name,
+                parallel ? "parallel" : "serial", thread_label(), count);
+    return true;
+}
+
+// Exercise the in-place Q/K wrapper with unequal head counts and distinct scales.
+static bool run_grouped_qk(int tokens, bool parallel) {
+    constexpr int heads = 40, kv_heads = 8, width = 128;
+    constexpr float eps = 1.0e-6f;
+    std::vector<float> q(heads * tokens * width), k(kv_heads * tokens * width);
+    std::vector<float> q_weight(width), k_weight(width);
+    for (int col = 0; col < width; ++col) {
+        q_weight[col] = fixture_value(3, col);
+        k_weight[col] = fixture_value(7, col);
+    }
+    for (size_t i = 0; i < q.size(); ++i) q[i] = fixture_value(i / width, i % width);
+    for (size_t i = 0; i < k.size(); ++i) k[i] = fixture_value(i / width + 11, i % width);
+
+    std::vector<float> q_ref(q.size()), k_ref(k.size());
+    if (!llama_rmsnorm_mul(q, q_weight, q_ref, heads * tokens, width, eps) ||
+        !llama_rmsnorm_mul(k, k_weight, k_ref, kv_heads * tokens, width, eps)) {
+        std::fprintf(stderr, "grouped Q/K oracle graph failed\n");
+        return false;
+    }
+    const auto run = parallel ? qk_norm_forward_llama_production_parallel_dispatch
+                              : qk_norm_forward_llama_production;
+    run(q.data(), k.data(), q_weight.data(), k_weight.data(),
+        heads, kv_heads, tokens, width, eps);
+    const char * mode = parallel ? "parallel" : "serial";
+    if (std::memcmp(q.data(), q_ref.data(), q.size() * sizeof(float)) ||
+        std::memcmp(k.data(), k_ref.data(), k.size() * sizeof(float))) {
+        std::fprintf(stderr, "grouped Q/K mismatch (%s, tokens=%d)\n", mode, tokens);
+        return false;
+    }
+    std::printf("grouped_qk_%d_%s_t%s max_diff=0 tol=0 [PASS]\n",
+                tokens, mode, thread_label());
     return true;
 }
 
@@ -137,11 +175,14 @@ int main() {
         {"decoder_rmsnorm", 4, 4096, 1.0e-6f},
         {"qwen36_rmsnorm", 4, 5120, 1.0e-6f},
     };
-    int passed = 0;
-    for (const case_spec & spec : cases) {
-        passed += run_case(spec) ? 1 : 0;
+    bool ok = true;
+    for (bool parallel : {false, true}) {
+        for (const case_spec & spec : cases) {
+            ok &= run_case(spec, parallel);
+        }
+        for (int tokens : {1, 17}) {
+            ok &= run_grouped_qk(tokens, parallel);
+        }
     }
-    std::printf("RMSNorm llama production: %d/%zu passed\n",
-            passed, sizeof(cases) / sizeof(cases[0]));
-    return passed == static_cast<int>(sizeof(cases) / sizeof(cases[0])) ? 0 : 1;
+    return ok ? 0 : 1;
 }

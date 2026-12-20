@@ -3126,6 +3126,13 @@ MAKE_TARGETS = {
     #     "target": "smollm-train-parity",
     #     "timeout_sec": 600,
     # },
+    "rmsnorm_llama_production": {
+        "name": "RMSNorm and grouped QK wrappers vs llama.cpp",
+        "category": "parity",
+        "target": "test-rmsnorm-llama-production",
+        "env": {"CK_RMSNORM_ORACLE_THREADS": "1 16 20 24"},
+        "timeout_sec": 300,
+    },
     "deltanet_llama_production": {
         "name": "DeltaNet Production Decode and Prefill vs llama.cpp",
         "category": "parity",
