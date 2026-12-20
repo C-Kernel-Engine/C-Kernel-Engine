@@ -263,7 +263,7 @@ def attempt(fn, *args):
         return dict(status="fail", reason=f"{type(e).__name__} {e}")
 
 
-def check(name, providers, root, generate=False, nano_context=2048, nano_bundle=None):
+def check(name, providers, root, generate=False, nano_context=2048, nano_bundle=None, declarations_only=False):
     base = root / name
     entries = {}
     if name == NANO:
@@ -274,18 +274,50 @@ def check(name, providers, root, generate=False, nano_context=2048, nano_bundle=
             seq = decoder(draft=variant == "draft", context=nano_context)
             doc, _ = seq.finish()
             folder = (nano_bundle or base) / variant
-            if generate:
-                compile_sequence(folder, seq)
-            entries[variant] = dict(
-                **declaration(doc, providers, V8 / "circuits/components/nemochonk_nano.json"),
-                generated=trace(doc, folder, profile=True),
-                context=nano_context,
-            )
+            entry = declaration(doc, providers, V8 / "circuits/components/nemochonk_nano.json")
+            entries[variant] = dict(**entry, context=nano_context)
+            if not declarations_only:
+                if generate:
+                    compile_sequence(folder, seq)
+                entries[variant]["generated"] = trace(doc, folder, profile=True)
     else:
         path = V8 / "circuits" / (name + ".json")
         doc = _expand_numerical_operations(_load_builtin_template_doc(name))
-        entries["builtin"] = dict(**declaration(doc, providers, path), generated=trace(doc, base))
+        entries["builtin"] = declaration(doc, providers, path)
+        if not declarations_only:
+            entries["builtin"]["generated"] = trace(doc, base)
     return entries
+
+
+def preflight(names, providers, context):
+    """Check every requested variant before any artifact creation or compilation."""
+    from version.v8.scripts import audit_kernel_map_interfaces_v8 as interfaces
+
+    audit = interfaces.build_report()
+    interfaces.validate_ratchet(audit, load(interfaces.BASELINE))
+    report = {"stage": "preflight", "interfaces": audit["counts"], "models": {}}
+    passed = True
+    for name in names:
+        checks = attempt(check, name, providers, Path("."), False, context, None, True)
+        report["models"][name] = checks
+        if checks.get("status") == "fail":
+            print(name, checks["reason"])
+            passed = False
+            continue
+        for variant, entry in checks.items():
+            circuit, arithmetic = entry["circuit"], entry["arithmetic"]
+            print(name, variant, "circuit", circuit["status"], "arithmetic", arithmetic["status"])
+            if circuit["status"] != "pass" or arithmetic["status"] != "pass":
+                passed = False
+                for label, items in (("declare reduction", circuit["missing_reductions"]),
+                                     ("wire input", circuit["missing_edges"]),
+                                     ("resolve provider", arithmetic["faults"])):
+                    for item in items:
+                        print(" ", label, item)
+                if arithmetic["status"] == "blocked":
+                    print("  declare phase requirements before generation")
+    report["status"] = "pass" if passed else "fail"
+    return report
 
 
 WORKER_TIMEOUT = 240
@@ -354,7 +386,7 @@ def nano_profile(checks, xray, context, worker):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("action", choices=["verify", "inventory"])
+    p.add_argument("action", choices=["verify", "inventory", "preflight"])
     p.add_argument("--model", required=True)
     p.add_argument(
         "--capture-pytorch", action="store_true", help="execute trusted local decoder capture.json plans"
@@ -383,6 +415,15 @@ def main():
     if not requested:
         p.error("unknown model. Choose all, gemma or " + ", ".join(names))
     providers = load(V8 / "kernel_maps/KERNEL_REGISTRY.json")["kernels"]
+    if args.action == "preflight" and (args.generate or args.capture_pytorch or args.nano_bundle):
+        p.error("preflight only inspects declarations and maps")
+    if args.action == "preflight" or args.generate:
+        gate = attempt(preflight, requested, providers, args.nano_context)
+        if args.action == "preflight" or gate["status"] != "pass":
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(json.dumps(gate, indent=2) + "\n")
+            print(gate.get("reason", gate["status"]), args.output)
+            return int(gate["status"] != "pass")
     report = {"models": {}}
     if args.action == "verify":
         result = subprocess.run(

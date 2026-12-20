@@ -82,6 +82,17 @@ check the stream selection, full stage list, trace provenance and oracle
 independence. CI does not execute commands from a PR body or evidence record.
 A passing metadata check alone cannot certify hardware execution.
 
+### Circuit preflight
+
+Run `make bringup-checklist ACTION=preflight MODEL=parakeet_tdt` before
+building artifacts. Use `MODEL=all` for the full inventory with a nonzero
+exit if any declaration is incomplete. Inspect the per-variant inputs,
+reduction sites and provider errors in the JSON report. Pass
+`BRINGUP_ARGS="--output /tmp/preflight.json"` to keep it separate from
+execution evidence. Checklist generation runs this check automatically.
+Existing templates can still carry tracked debt in the compiler. The
+preflight action reports all outstanding sites, including legacy entries.
+
 ### Nano checked sequence replay
 
 Use only trusted local bundles. The worker probe starts native code. Record the

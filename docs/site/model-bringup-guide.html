@@ -2865,6 +2865,11 @@ python3 version/v8/scripts/replay_checked_entry_v8.py "$bundle" --identity-sha25
   <p>Model-family registration lives in <code>version/v8/regression/families.json</code>: each family pins the model source, context length, runtime args, response contract, and structural expectations (e.g. Qwen2 asserts the lowered ops contain <code>rope_forward_qk_with_rotary_dim</code>) &mdash; add your family there so <code>run_regression_v8.py --family &lt;id&gt;</code> exercises it. Then the vocabulary, because reviewers will ask: <strong>registered</strong> means a target or manifest entry names your evidence; <strong>executed</strong> means it ran somewhere and produced a report; <strong>certified</strong> means the run passed its declared gates on the pinned configuration. Only the last is a claim.</p>
 
   <h3 id="checklist">Contributor acceptance checklist</h3>
+<p>Start with <code>make bringup-checklist ACTION=preflight MODEL=parakeet_tdt</code>.
+Replace the model name with a circuit or <code>all</code>. The command checks
+kernel map interfaces, explicit inputs and production arithmetic before generation.
+Fix every reported site and rerun. A preflight pass covers declarations only.
+Continue with generated C, memory checks and numerical replay.</p>
   <ul class="mb-check">
     <li>Existing providers reused where compatible (inventory table in the PR, <code>report_model_novelty_v8.py</code> output attached)</li>
     <li>New scalar math independently tested (hand cases + fixed-seed randomized + boundary/aliasing/invalid-input cases)</li>
