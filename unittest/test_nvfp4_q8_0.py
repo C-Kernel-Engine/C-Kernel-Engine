@@ -163,6 +163,22 @@ def main() -> int:
         if got != expected:
             raise AssertionError(f"UE4M3 0x{code:02x}: {got} != {expected}")
 
+    # One group contains every E2M1 nibble in order. Exercise both halves
+    # against every canonical scale code, including reserved 0x7f at the
+    # raw kernel boundary (the checkpoint converter rejects that code).
+    blocks = np.empty((32, NVFP4_BLOCK_BYTES), dtype=np.uint8)
+    blocks[:, :4] = np.arange(128, dtype=np.uint8).reshape(-1, 4)
+    low = np.arange(8, dtype=np.uint8)
+    blocks[:, 4:] = np.tile(low | ((low + 8) << 4), 4)
+    decoded = np.empty(blocks.shape[0] * QK_NVFP4, dtype=np.float32)
+    ck.dequantize_row_nvfp4(
+        ctypes.c_void_p(blocks.ctypes.data),
+        decoded.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
+        decoded.size, ctypes.c_float(1.0),
+    )
+    expected = np.array([ue4m3_to_f32(i) for i in range(128)])[:, None] * E2M1_X2
+    np.testing.assert_array_equal(decoded.reshape(-1, 16), expected)
+
     rows, cols = 4, 256
     packed, global_scales = packed_fixture(rows, cols)
     dequantized = np.empty((rows, cols), dtype=np.float32)
