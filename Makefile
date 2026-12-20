@@ -4577,7 +4577,7 @@ test-v8-template-circuit-audit:
 
 .PHONY: test-numerical-contracts
 test-numerical-contracts: $(LIB)
-	@$(PYTHON) -m pytest -q tests/test_v8_numerical_contract_coverage.py tests/test_v8_reduction_preflight.py tests/test_v8_translation_validation.py tests/test_v8_wide_decoder.py tests/test_v8_bringup_checklist.py tests/test_v8_checked_chat.py
+	@$(PYTHON) -m pytest -q tests/test_v8_numerical_contract_coverage.py tests/test_v8_reduction_preflight.py tests/test_v8_preflight_declarations.py tests/test_v8_translation_validation.py tests/test_v8_wide_decoder.py tests/test_v8_bringup_checklist.py tests/test_v8_checked_chat.py
 	@$(PYTHON) -m unittest tests.test_projection_bf16_train_kernel
 	@echo "Running v8 numerical contract validation..."
 	@$(PYTHON) unittest/test_nvfp4_q8_0.py
@@ -7364,6 +7364,8 @@ test-v8-kernel-allocations:
 v8-provider-integration: v8-provider-generated v8-provider-ownership v8-provider-selection v8-provider-shards v8-provider-circuits
 
 v8-provider-generated: v8-kernel-registry-freshness v8-training-capability-ledger-check test-v8-serving-coverage-inventory test-v8-shared-reductions
+	@$(PYTHON) version/v8/scripts/audit_kernel_map_interfaces_v8.py --check
+	@$(PYTHON) -m pytest -q tests/test_v8_reduction_preflight.py::test_all_builtin_circuit_sites tests/test_v8_preflight_declarations.py
 
 .PHONY: test-v8-shared-reductions
 test-v8-shared-reductions:
