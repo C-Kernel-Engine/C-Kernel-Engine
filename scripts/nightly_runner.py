@@ -741,6 +741,10 @@ TEST_SUITES = {
         "Noncausal attention VJP vs ordered reference", "training",
         ROOT / "tests" / "test_v8_attention_cross_backward.py", pytest=True,
     ),
+    "gemm_batch_int8": TestSuite(
+        "INT8 batch GEMM vs NumPy", "kernels", UNITTEST_DIR / "test_gemm_batch_int8.py",
+        timeout_sec=300,
+    ),
     "v8_gemm_backward": TestSuite(
         "GEMM backward shape sweep", "training",
         ROOT / "tests" / "check_gemm_backward_parity_v8.py", pytest=False,
