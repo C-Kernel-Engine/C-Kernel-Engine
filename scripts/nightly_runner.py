@@ -737,6 +737,10 @@ TEST_SUITES = {
         "Cohere ASR Cross Attention", "kernels",
         ROOT / "tests" / "test_v8_cohere_asr_v2_attention.py", pytest=True,
     ),
+    "v8_circuit_providers": TestSuite(
+        "Circuit Provider Numerical Comparisons", "kernels",
+        ROOT / "tests" / "test_v8_circuit_providers.py", pytest=True,
+    ),
     "v8_provider_leaf_parity": TestSuite(
         "RMS Reduction, Factored RoPE and Unit Guidance", "kernels",
         ROOT / "tests" / "test_v8_provider_leaf_parity.py", pytest=True,

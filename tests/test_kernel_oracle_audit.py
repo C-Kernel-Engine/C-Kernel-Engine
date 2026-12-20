@@ -70,6 +70,7 @@ def test_named_provider_tests_are_reachable_without_claiming_execution():
     assert "qwen35" in circuits
     assert not set(circuits).intersection(inventory["circuits_without_direct_contracts"])
     for row in circuits.values():
+        assert not row["unresolved"], row["unresolved"]
         assert sum(row["evidence"].values()) == len(row["providers"])
         assert "pass" not in row["evidence"]
         assert len(row["unreviewed"]) == row["evidence"].get("unreviewed", 0)

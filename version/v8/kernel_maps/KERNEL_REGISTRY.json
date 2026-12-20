@@ -7979,6 +7979,11 @@
       "_source_file": "attention_decode_flash.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "attention_forward_decode_head_major_gqa_flash_f16kv",
       "op": "attention",
       "variant": "decode_head_major_gqa_flash_f16kv",
@@ -8137,6 +8142,11 @@
       "_source_file": "attention_decode_flash_f16kv.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "attention_forward_decode_head_major_gqa_flash_gemma4",
       "op": "attention",
       "variant": "decode_head_major_gqa_flash_gemma4_noscale",
@@ -16982,6 +16992,11 @@
       "_source_file": "attention_forward_decode_head_major_gqa_f16cache_sliding_gemma4_contract_regular_fp32_input.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "attention_forward_decode_head_major_gqa_flash_f16cache",
       "op": "attention",
       "variant": "decode_head_major_gqa_flash_f16cache",
@@ -17140,6 +17155,11 @@
       "_source_file": "attention_forward_decode_head_major_gqa_flash_f16cache.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "attention_forward_decode_head_major_gqa_flash_f16cache_contract",
       "op": "attention",
       "variant": "decode_head_major_gqa_flash_f16cache_contract",
@@ -76732,6 +76752,9 @@
         ]
       },
       "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ],
         "parity": [
           {
             "kind": "llamacpp",
@@ -77725,6 +77748,11 @@
       "_source_file": "gemm_nt_q8_0_q8_0.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "gemm_nt_q8_0_q8_0_contract",
       "numerical_contract": "q8_0_weight_fp32_input_internal_q8_0_llama_fp32_output",
       "batch_decode_two_rows": {
@@ -81189,6 +81217,11 @@
       "_source_file": "gemv_q8_0_q8_0.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "gemv_q8_0_q8_0_contract",
       "batch_decode_two_rows": {
         "provider_id": "gemm_nt_q8_0_q8_0_contract"
@@ -118518,6 +118551,11 @@
       "_source_file": "mrope_qk_imrope_positions.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "mrope_qk_text",
       "op": "rope",
       "operation_interface": "mrope.text.fp32.v1",
@@ -118819,6 +118857,11 @@
       "_source_file": "mrope_qk_text.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "mrope_qk_text_imrope",
       "op": "rope",
       "operation_interface": "mrope.text_imrope.fp32.v1",
@@ -133822,6 +133865,9 @@
         ]
       },
       "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ],
         "parity": [
           "Real Qwen3.6-27B BF16 layer-0 RMSNormGated call boundary."
         ]
@@ -134439,6 +134485,9 @@
         ]
       },
       "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ],
         "parity": [
           "Qwen4-Exp BF16 layer-0 RMSNormGated sigmoid call boundary is byte-exact against PyTorch CPU."
         ]
@@ -135025,6 +135074,9 @@
         ]
       },
       "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ],
         "parity": [
           "PyTorch 2.8 CPU BF16 l2norm at R=1,2,3,31,32,33,353; byte-exact."
         ]
@@ -135762,6 +135814,9 @@
         ]
       },
       "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ],
         "parity": [
           "PyTorch BF16 recurrent SiLU on the real Qwen3.6-27B layer-0 convolution output."
         ]
@@ -139429,6 +139484,9 @@
         ]
       },
       "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ],
         "parity": [
           "Qwen3Next PyTorch BF16 RMSNorm call boundary."
         ]
@@ -174898,6 +174956,9 @@
         ]
       },
       "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ],
         "parity": [
           "Real Qwen3.6-27B layer-0 raw convolution output is byte-exact after BF16 storage."
         ]
