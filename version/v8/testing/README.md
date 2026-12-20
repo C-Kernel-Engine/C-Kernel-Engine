@@ -167,3 +167,11 @@ compiler flags and ISA. For manual inspection use `--dump-pass prefill` for a
 batched text prompt or `--sequential-text --dump-pass decode` to advance
 one position per ID on both backends. A decode-filtered dump alone can split
 a single prefill into rows. It cannot establish incremental execution.
+
+### Checked vision arithmetic
+
+Use Pixtral as an example of local numerical requirements. Before expanding
+a checked graph, resolve all local aliases and reject shared-name collisions,
+unused entries and provider overrides. Exercise the registered FP32 pairwise
+rotary provider at width 128 with `tests/test_v8_rope_pairwise_rows.py` and run
+`tests/test_v8_vision_declarations.py` to check the graph structure.
