@@ -737,6 +737,30 @@ TEST_SUITES = {
         "Cohere ASR Cross Attention", "kernels",
         ROOT / "tests" / "test_v8_cohere_asr_v2_attention.py", pytest=True,
     ),
+    "v8_cross_backward": TestSuite(
+        "Noncausal attention VJP vs ordered reference", "training",
+        ROOT / "tests" / "test_v8_attention_cross_backward.py", pytest=True,
+    ),
+    "v8_gemm_backward": TestSuite(
+        "GEMM backward shape sweep", "training",
+        ROOT / "tests" / "check_gemm_backward_parity_v8.py", pytest=False,
+    ),
+    "v8_indexed_rows": TestSuite(
+        "Indexed rows training", "training",
+        ROOT / "tests" / "test_v8_indexed_rows_training.py", pytest=True,
+    ),
+    "moe_swiglu_expert": TestSuite(
+        "SwiGLU expert gradients", "training",
+        ROOT / "unittest" / "test_moe_swiglu_expert.py", pytest=True,
+    ),
+    "projection_train_kernel": TestSuite(
+        "BF16 projection kernel gradients", "training",
+        ROOT / "tests" / "test_projection_bf16_train_kernel.py", pytest=True,
+    ),
+    "v8_clef_mixed": TestSuite(
+        "Mixed CLEF training", "training",
+        ROOT / "tests" / "test_v8_clef_mixed_training.py", pytest=True,
+    ),
     "v8_provider_gradients": TestSuite(
         "Provider Gradients vs PyTorch", "training",
         ROOT / "tests" / "test_v8_provider_gradients.py", pytest=True,
@@ -3892,13 +3916,19 @@ def select_reviewed_oracles(contracts: dict) -> tuple[list[str], list[str]]:
     return list(suites), list(targets)
 
 
-def select_kernel_map_tests(map_paths: list[str]) -> list[str]:
+def select_kernel_map_tests(map_paths: list[str]) -> tuple[list[str], list[str]]:
+    """Run declared unit files and reviewed routes without evaluating map commands."""
+    inventory = json.loads((ROOT / "version/v8/testing/kernel_oracles.json").read_bytes())
     paths = set()
+    contracts = {}
     for name in map_paths:
         path = (ROOT / name).resolve()
         if not path.is_relative_to(ROOT.resolve()):
             raise ValueError(f"map outside repository: {name}")
         payload = json.loads(path.read_text())
+        provider = payload.get("id")
+        if provider in inventory:
+            contracts[provider] = inventory[provider]
         for unit in payload.get("tests", {}).get("unit", []):
             if unit.endswith(".py"):
                 paths.add((ROOT / unit).resolve())
@@ -3906,10 +3936,12 @@ def select_kernel_map_tests(map_paths: list[str]) -> list[str]:
     missing = paths - registered
     if missing:
         raise ValueError("map test missing nightly registration: " + ", ".join(map(str, sorted(missing))))
-    selected = [key for key, suite in TEST_SUITES.items() if suite.test_file.resolve() in paths and not suite.explicit_only]
-    if not selected:
-        raise ValueError("maps select no executable Python suites")
-    return selected
+    reviewed, targets = select_reviewed_oracles(contracts) if contracts else ([], [])
+    selected = [key for key, suite in TEST_SUITES.items()
+                if suite.test_file.resolve() in paths and not suite.explicit_only]
+    if not (selected or reviewed or targets):
+        raise ValueError("maps select no executable suites or targets")
+    return list(dict.fromkeys(selected + reviewed)), targets
 
 
 def _select_make_targets(*, category: Optional[str] = None) -> list[str]:
@@ -5004,7 +5036,7 @@ def main():
     parser.add_argument("--tests", nargs="+", choices=sorted(TEST_SUITES),
                         help="Select registered Python suites; no make/performance targets")
     parser.add_argument("--kernel-map-tests", nargs="+",
-                        help="Select registered suites from canonical map tests.unit paths")
+                        help="Select registered unit files and reviewed comparison routes for maps")
     parser.add_argument(
         "--profile",
         choices=sorted(NIGHTLY_PROFILES),
@@ -5127,7 +5159,7 @@ def main():
         tests_to_run = list(dict.fromkeys(args.tests))
     elif args.kernel_map_tests:
         try:
-            tests_to_run = select_kernel_map_tests(args.kernel_map_tests)
+            tests_to_run, make_targets_to_run = select_kernel_map_tests(args.kernel_map_tests)
         except (ValueError, OSError) as exc:
             parser.error(str(exc))
     elif args.profile:

@@ -219,3 +219,14 @@ check repeated IDs against PyTorch autograd and grouped attention checks all
 three input gradients. Generated training tests also exercise connected
 operators. One passing shape does not establish coverage of every shape,
 precision, dispatch path or full training run.
+
+Use `--kernel-map-tests` for a smaller run. The selector includes registered
+Python unit files and the reviewed routes, including native Make targets. It
+deduplicates suites across maps and never executes shell text from a map.
+
+```sh
+python scripts/nightly_runner.py --kernel-map-tests \
+  version/v8/kernel_maps/gradient_scale_f32.json \
+  version/v8/kernel_maps/indexed_rows_backward_train_f32.json \
+  --json build/selected.json
+```

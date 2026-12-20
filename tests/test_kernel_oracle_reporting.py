@@ -179,7 +179,8 @@ class KernelOracleReportingTest(unittest.TestCase):
 
     def test_map_selects_existing_registration_without_duplicates(self):
         path = "version/v8/kernel_maps/audio_adaptive_layer_norm_f32.json"
-        selected = nightly.select_kernel_map_tests([path, path])
+        selected, targets = nightly.select_kernel_map_tests([path, path])
+        self.assertEqual(targets, [])
         self.assertEqual(selected, ["tts_kokoro_generated_duration",
                                     "tts_adaptive_layer_norm_oracle", "tts_adaptive_layer_norm_live"])
         self.assertNotIn("tts_live_torch_oracles", nightly.TEST_SUITES)

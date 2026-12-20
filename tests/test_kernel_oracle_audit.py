@@ -75,3 +75,14 @@ def test_every_provider_has_a_route_without_claiming_execution():
         assert sum(row["evidence"].values()) == len(row["providers"])
         assert "pass" not in row["evidence"]
         assert len(row["unreviewed"]) == row["evidence"].get("unreviewed", 0)
+
+
+def test_backward_map_selection_includes_each_reviewed_comparison():
+    for row in audit.audit({})["kernels"]:
+        if not row["backward"]:
+            continue
+        path = str(audit.REGISTRY.parent / row["source"])
+        suites, targets = audit.runner.select_kernel_map_tests([path])
+        expected = audit.runner.select_reviewed_oracles({row["id"]: row["oracle"]})
+        assert set(expected[0]) <= set(suites), row["id"]
+        assert set(expected[1]) <= set(targets), row["id"]
