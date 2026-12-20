@@ -319,6 +319,8 @@ def test_pinned_receipt_full_prefill_logits(tmp_path):
               f"CKE={native_id} {tokenizer.decode([native_id])!r}, oracle={reference} {tokenizer.decode([reference])!r}, "
               f"oracle top-two margin={margin:.9g}",flush=True)
         assert np.isfinite(delta).all()
+        # The published receipt control selected 939 on both prefix paths (#1364).
+        assert native_id == reference == 939, f"{label} prefix changed the first receipt token"
 
     if steps > 1:
         def generate(sequence, first, evaluate):
@@ -335,6 +337,9 @@ def test_pinned_receipt_full_prefill_logits(tmp_path):
         for label,sequence,first,execute in (("CKE",rows_in[0],output,native_logits),
                                              ("PyTorch",rows_in[1],logits,oracle_logits)):
             tokens = generate(sequence,first,execute)
+            # Bound this regression to the eight previously reproduced positions.
+            control = [939, 18, 201, 128818, 10212, 764, 16879, 14]
+            assert tokens[:8] == control[:steps], f"{label} receipt continuation drifted"
             reason = "eos" if tokens[-1] == 1 else "budget"
             print(f"{label} generated IDs {tokens}, stop={reason}, text={tokenizer.decode(tokens)!r}",flush=True)
 
