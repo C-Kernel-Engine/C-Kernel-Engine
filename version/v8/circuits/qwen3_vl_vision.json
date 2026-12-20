@@ -167,6 +167,28 @@
     }
   },
   "required_numerical_contracts": {
+    "vision.frontend.patch_projection.fp16_operands": {
+      "op": "gemm",
+      "template_ops": ["patch_proj", "patch_proj_aux"],
+      "operation_interface": "gemm.fp32_activation.fp32_weight.fp32_output.v1",
+      "selector": {
+        "config_equals": {"vision_patch_operand_storage": "fp16"},
+        "config_not_equals": {"vision_patch_frontend": "integrated_temporal2"}
+      },
+      "phases": {
+        "prefill": {
+          "contract_id": "fp32_weight_fp32_input_llamafile_x86_native_fp32_output",
+          "validation": "validated",
+          "evidence": "tests/test_v8_qwen3vl_template.py"
+        }
+      },
+      "checkpoint": {
+        "id": "vision.frontend.patch_projection.fp16_operands.output",
+        "producer": "patch_proj",
+        "logical_layout": "token_major",
+        "axis_names": ["token", "channel"]
+      }
+    },
     "vision.frontend.patch_projection.pytorch_onednn_exact": {
       "op": "patch_projection",
       "template_ops": ["patch_projection_image"],

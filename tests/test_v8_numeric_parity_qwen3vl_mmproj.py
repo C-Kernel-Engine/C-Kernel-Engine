@@ -24,6 +24,23 @@ import export_vision_public_summary_v8 as public_summary  # type: ignore  # noqa
 
 
 class NumericParityQwen3VLMmprojV8Tests(unittest.TestCase):
+    def test_existing_report_cannot_replay_a_stale_circuit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            gguf = root / "model.gguf"
+            (root / "report.json").write_text("{}")
+            stale = ["weights_manifest.map", "call.json", "qwen3_vl_mmproj_v8.c",
+                     "libqwen3vl_mmproj_v8_parity_dump.so"]
+            for name in stale:
+                (root / name).write_bytes(b"obsolete")
+            with mock.patch.object(npv8.parity_harness, "run_harness",
+                                   side_effect=RuntimeError("conversion failed")) as rebuild:
+                with self.assertRaisesRegex(RuntimeError, "conversion failed"):
+                    npv8._ensure_runtime_artifacts(gguf, root)
+                rebuild.assert_called_once_with(gguf, root)
+            for name in stale:
+                self.assertFalse((root / name).exists(), name)
+
     def test_llama_attention_output_alias_resolves_to_capture_name(self) -> None:
         self.assertEqual(npv8._llama_raw_dump_name("attn_output"), "attn_out")
 
