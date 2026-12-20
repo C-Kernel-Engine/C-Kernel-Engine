@@ -582,14 +582,15 @@ void yarn_rope_cache_explicit_positions_bf16(uint16_t *cos_cache,
  * FP32 multiplication. Computing each frequency independently with powf is
  * mathematically equivalent but can differ by several ULPs at later pairs.
  */
-void rope_precompute_cache_llama_cpu(float *cos_cache,
+void rope_precompute_cache_factored_llama_cpu(float *cos_cache,
                                      float *sin_cache,
                                      int max_seq_len,
                                      int head_dim,
                                      float base,
                                      int rotary_dim,
                                      const char *scaling_type,
-                                     float scaling_factor)
+                                     float scaling_factor,
+                                     const float *freq_factors)
 {
     if (!cos_cache || !sin_cache || max_seq_len <= 0 || head_dim <= 0) {
         return;
@@ -616,13 +617,27 @@ void rope_precompute_cache_llama_cpu(float *cos_cache,
             theta /= scaling_factor;
         }
         for (int i = 0; i < rotary_half; ++i) {
+            const float angle = freq_factors ? theta / freq_factors[i] : theta;
             cos_cache[(size_t)pos * (size_t)rotary_half + (size_t)i] =
-                ck_rope_reference_cosf(theta);
+                ck_rope_reference_cosf(angle);
             sin_cache[(size_t)pos * (size_t)rotary_half + (size_t)i] =
-                ck_rope_reference_sinf(theta);
+                ck_rope_reference_sinf(angle);
             theta *= theta_scale;
         }
     }
+}
+
+void rope_precompute_cache_llama_cpu(float *cos_cache,
+                                     float *sin_cache,
+                                     int max_seq_len,
+                                     int head_dim,
+                                     float base,
+                                     int rotary_dim,
+                                     const char *scaling_type,
+                                     float scaling_factor)
+{
+    rope_precompute_cache_factored_llama_cpu(cos_cache, sin_cache, max_seq_len,
+        head_dim, base, rotary_dim, scaling_type, scaling_factor, NULL);
 }
 
 // Apply RoPE to a single head's Q or K tensor in-place.
