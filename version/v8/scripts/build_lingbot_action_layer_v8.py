@@ -42,7 +42,7 @@ def build_circuit(rows, prefix_rows, *, layer=0):
         if bias:
             weights[path + ".bias"] = ([outgoing], "F32")
         else:
-            node.update(op="linear_rows_checked_no_bias", kernel="linear_rows_checked_no_bias_f32")
+            node.update(op="linear_rows_no_bias_scalar_fp64", kernel="linear_rows_checked_no_bias_f32")
             del node["weight_refs"]["bias"], node["params"]["call_constants"]["linear_bias_elements"]
         ops.append(node)
         return name

@@ -25,7 +25,7 @@ def decoder(config, capacity, *, draft, prefix, joins, ingress, table, final, he
         g.weight(key+".weight", out, k)
         g.buffers[name] = {"shape": [1, out]}
         op = linear(name, source, name, k, out, 1, key)
-        op.update(op="linear_rows_checked_no_bias", kernel="linear_rows_checked_no_bias_f32")
+        op.update(op="linear_rows_no_bias_scalar_fp64", kernel="linear_rows_checked_no_bias_f32")
         del op["weight_refs"]["bias"], op["params"]["call_constants"]["linear_bias_elements"]
         g.ops.append(op)
         return name

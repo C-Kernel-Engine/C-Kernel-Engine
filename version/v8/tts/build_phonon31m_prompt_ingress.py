@@ -22,7 +22,7 @@ def entry(name, shapes, ops, rows, *, ids=False):
 
 def projection(name, source, weight, rows, columns):
     node = linear(name, "external:" + source, name, columns, WIDTH, rows, weight.removesuffix(".weight"))
-    node.update(op="linear_rows_checked_no_bias", kernel="linear_rows_checked_no_bias_f32")
+    node.update(op="linear_rows_no_bias_scalar_fp64", kernel="linear_rows_checked_no_bias_f32")
     del node["weight_refs"]["bias"]
     del node["params"]["call_constants"]["linear_bias_elements"]
     return node

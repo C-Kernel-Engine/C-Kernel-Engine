@@ -31,7 +31,7 @@ def build_circuit(rows, *, experts=128, top_k=8, route_scale=8.0, **geometry):
 
     ops.append(bf16_conversion("router_input", "expert_input", "router_input", rows * width, "fp32"))
     project = linear("router_logits", "router_input", "router_logits", width, experts, rows, "router")
-    project.update(op="linear_rows_checked_no_bias", kernel="linear_rows_checked_no_bias_f32",
+    project.update(op="linear_rows_no_bias_scalar_fp64", kernel="linear_rows_checked_no_bias_f32",
                    weight_refs={"weight": "router.weight"})
     del project["params"]["call_constants"]["linear_bias_elements"]
     ops.append(project)

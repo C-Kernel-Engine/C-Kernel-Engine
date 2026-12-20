@@ -13,7 +13,7 @@
      "constants": {"height": "height", "width": "width", "window_h": "patch", "window_w": "patch", "heads": 1, "channels": 3, "unpack": 0},
      "params": {"IC": 3, "IR": "pixels", "OC": "patch_width", "OR": "patches"}},
     {"id": "patches",
-     "kernel": "linear_rows_checked_no_bias_f32",
+     "op": "linear_rows_no_bias_scalar_fp64",
      "inputs": {"input": "windows"},
      "weights": {"weight": "v.patch_embd.weight"},
      "params": {"K": "patch_width", "M": "patches", "N": "channels"}},

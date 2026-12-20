@@ -49,7 +49,7 @@ def build_circuit(rows, history, *, width=1024, heads=8, inner=4096, taps=9):
     def project(name, source, stem, inp=width, out=width, count=rows):
         node = linear(name, source, name, inp, out, count, stem)
         weights[stem + ".weight"] = ([out, inp], "F32")
-        node.update(op="linear_rows_checked_no_bias", kernel="linear_rows_checked_no_bias_f32")
+        node.update(op="linear_rows_no_bias_scalar_fp64", kernel="linear_rows_checked_no_bias_f32")
         del node["weight_refs"]["bias"]
         del node["params"]["call_constants"]["linear_bias_elements"]
         shapes[name] = [count, out]

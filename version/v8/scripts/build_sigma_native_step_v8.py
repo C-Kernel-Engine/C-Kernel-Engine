@@ -53,7 +53,7 @@ def build_circuit(rows, *, latent_width=16, bands=32, vocabulary=131072, prefix_
             raise ValueError(f"projection shape differs for {weights}")
         buffer(name, [rows, target])
         node = linear(name, source, name, dim, target, rows, name)
-        node.update(op="linear_rows_checked_no_bias", kernel="linear_rows_checked_no_bias_f32",
+        node.update(op="linear_rows_no_bias_scalar_fp64", kernel="linear_rows_checked_no_bias_f32",
                     weight_refs={"weight": weights})
         del node["params"]["call_constants"]["linear_bias_elements"]
         ops.append(node)

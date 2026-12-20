@@ -1,27 +1,4 @@
 {
-  "linear_rows_checked_no_bias": {
-    "op": "linear_rows_checked_no_bias",
-    "operation_interface": "linear.row_major.checked.zero_bias.fp32.v1",
-    "template_ops": [
-      "linear_rows_checked_no_bias"
-    ],
-    "phases": {
-      "prefill": {
-        "contract_id": "linear_rows_checked_no_bias_f32_scalar_fp64_accumulation",
-        "validation": "validated",
-        "evidence": "tests/test_v8_translation_validation.py"
-      }
-    },
-    "checkpoint": {
-      "id": "router.linear_rows_checked_no_bias",
-      "producer": "linear_rows_checked_no_bias",
-      "logical_layout": "token_major",
-      "axis_names": [
-        "token",
-        "channel"
-      ]
-    }
-  },
   "sigmoid_topk_router_checked": {
     "op": "sigmoid_topk_router_checked",
     "operation_interface": "moe.router.sigmoid_unbiased_weights.weight_bias.checked.fp32.v1",

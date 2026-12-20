@@ -4077,7 +4077,7 @@ def run_python_test(suite: TestSuite, verbose: bool = False) -> TestResult:
         if suite.pytest:
             command += ["-m", "pytest", "-v", "-rs", "--color=no", str(suite.test_file)]
         elif suite.unittest_targets:
-            command += ["-m", "unittest", *suite.unittest_targets, "-v"]
+            command += ["-m", "scripts.nightly_unittest", *suite.unittest_targets]
         else:
             command.append(str(suite.test_file))
         result = subprocess.run(

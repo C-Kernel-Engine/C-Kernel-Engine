@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 
 from version.v8.decision.build_bison_backbone_ingress import build_circuit as ingress
-from version.v8.decision.build_packed_option_readout import option_readout_graph, scalar_prefill_contract
+from version.v8.decision.build_packed_option_readout import option_readout_graph
 
 
 @dataclass(frozen=True)
@@ -16,7 +16,7 @@ class Layer:
 class Backbone:
     """Author operations, buffer dimensions and checkpoint bindings for native lowering."""
 
-    attention_operation = "attention_ranges_checked"
+    attention_operation = "attention_packed_scalar_fp64"
     attention_provider = "attention_ranges_checked_bf16"
 
     def __init__(self, rows, table_rows, width, heads, inner, epsilon, *, blas=False, cblas=False, projection=None):
@@ -116,10 +116,6 @@ class Backbone:
     def attend(self, prefix, q, k, v, dim, kv, visibility, scale):
         rows, heads = self.rows, self.heads
         qwidth, kvwidth = heads * dim, kv * dim
-        if self.attention_operation == "attention_ranges_checked":
-            required = self.graph.setdefault("required_numerical_contracts", {})
-            if self.attention_operation not in required:
-                required[self.attention_operation] = scalar_prefill_contract(self.attention_operation)
         return self.emit(prefix + "context", self.attention_operation, {
             "query": q, "key": k, "value": v, "ranges": f"external:{visibility}_ranges",
         }, {"Q": rows, "S": rows, "H": heads, "G": kv, "D": dim,

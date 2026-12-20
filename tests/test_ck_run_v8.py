@@ -33,6 +33,43 @@ def _load_module():
 ck_run_v8 = _load_module()
 
 
+@pytest.fixture
+def registry_path(tmp_path, monkeypatch):
+    maps = tmp_path / "maps"
+    maps.mkdir()
+    registry = maps / "KERNEL_REGISTRY.json"
+    registry.write_text('{"kernels": []}', encoding="utf-8")
+    registry.chmod(0o640)
+    (maps / "example.json").write_text('{"op": "example"}', encoding="utf-8")
+    monkeypatch.setattr(ck_run_v8, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(ck_run_v8, "KERNEL_MAPS_DIR", maps)
+    monkeypatch.setattr(ck_run_v8, "KERNEL_REGISTRY_PATH", registry)
+    return registry
+
+
+def test_registry_rebuild_preserves_open_reader(registry_path):
+    with registry_path.open(encoding="utf-8") as reader:
+        ck_run_v8.step_regenerate_kernel_registry(force=True)
+        assert json.load(reader) == {"kernels": []}
+    assert json.loads(registry_path.read_text())["kernels"][0]["id"] == "example"
+    assert registry_path.stat().st_mode & 0o777 == 0o640
+
+
+def test_registry_rebuild_interrupted_publish(registry_path, monkeypatch):
+    before = set(registry_path.parent.iterdir())
+
+    def interrupt(source, destination):
+        assert Path(source).parent == registry_path.parent
+        assert json.loads(Path(source).read_text())["kernels"][0]["id"] == "example"
+        raise OSError("interrupted")
+
+    monkeypatch.setattr(os, "replace", interrupt)
+    with pytest.raises(OSError, match="interrupted"):
+        ck_run_v8.step_regenerate_kernel_registry(force=True)
+    assert json.loads(registry_path.read_text()) == {"kernels": []}
+    assert set(registry_path.parent.iterdir()) == before
+
+
 def test_audio_checkpoint_kind_detects_parakeet_and_whisper(tmp_path: Path) -> None:
     parakeet = tmp_path / "parakeet"
     parakeet.mkdir()
