@@ -102,7 +102,7 @@ def expected(op, x, w):
     raise ValueError(op)
 
 
-def compare(seq, memory, arena, *, propagate=False, state=None, capture=None):
+def compare(seq, memory, arena, *, propagate=False, state=None, capture=None, route=None):
     """With state, carry the independent replay across steps, never the native cache."""
     if state is not None and not propagate:
         raise ValueError("persistent reference state requires propagation")
@@ -149,6 +149,8 @@ def compare(seq, memory, arena, *, propagate=False, state=None, capture=None):
             if op == "bf16_token_lookup":
                 ref = ref.expand_as(result)
             ref = ref.reshape(result.shape)
+            if route is not None and op == "sigmoid_topk_router" and name == node["graph_slots"]["outputs"]["indices"]:
+                route(name, result, ref)
             if propagate:
                 propagated[name] = ref
             if state is not None:
@@ -163,7 +165,7 @@ def compare(seq, memory, arena, *, propagate=False, state=None, capture=None):
     return report
 
 
-def replay_checked_sequence(folder, seq, ir, tokens, observe):
+def replay_checked_sequence(folder, seq, ir, tokens, observe, *, route=None):
     """Compare trusted generated steps against independent PyTorch state."""
     import ctypes
     import mmap
@@ -190,7 +192,7 @@ def replay_checked_sequence(folder, seq, ir, tokens, observe):
                 if fn(address, size):
                     raise ValueError(f"generated step failed at position {pos}")
                 compare(seq, memory, arena, propagate=True, state=state,
-                        capture=observe if pos == len(tokens) - 1 else None)
+                        capture=observe if pos == len(tokens) - 1 else None, route=route)
                 for old, new in seq.states.items():
                     a, b = regions[old], regions[new]
                     ctypes.memmove(address + a["abs_offset"], address + b["abs_offset"], a["size"])

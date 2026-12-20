@@ -388,7 +388,7 @@ ifdef USE_MKL
     CFLAGS += -DUSE_MKL -I$(MKL_INC)
     LDFLAGS += -L$(MKL_LIB) -lmkl_rt -Wl,-rpath,$(MKL_LIB)
     LDFLAGS += -L$(INTEL_COMPILER_LIB) -Wl,-rpath,$(INTEL_COMPILER_LIB)
-    $(info Building with Intel MKL backend for GEMM)
+    $(if $(filter show-ai-families ai-compatibility,$(MAKECMDGOALS)),,$(info Building with Intel MKL backend for GEMM))
 endif
 
 # Add oneDNN support
@@ -409,16 +409,16 @@ ifdef USE_ONEDNN
     endif
     CFLAGS += -DUSE_ONEDNN -I$(DNNL_INC)
     LDFLAGS += -L$(DNNL_LIB) -ldnnl -Wl,-rpath,$(DNNL_LIB)
-    $(info Building with Intel oneDNN backend for GEMM)
+    $(if $(filter show-ai-families ai-compatibility,$(MAKECMDGOALS)),,$(info Building with Intel oneDNN backend for GEMM))
 endif
 
 # Default message
 ifndef USE_MKL
 ifndef USE_ONEDNN
 ifneq ($(IS_ARM_ARCH),)
-    $(info Building with native ARM/generic kernels for GEMM)
+    $(if $(filter show-ai-families ai-compatibility,$(MAKECMDGOALS)),,$(info Building with native ARM/generic kernels for GEMM))
 else
-    $(info Building with native AVX kernels for GEMM)
+    $(if $(filter show-ai-families ai-compatibility,$(MAKECMDGOALS)),,$(info Building with native AVX kernels for GEMM))
 endif
 endif
 endif
@@ -9866,3 +9866,7 @@ v8-provider-edge-replay:
 .PHONY: bringup-checklist
 bringup-checklist:
 	@$(PYTHON) version/v8/scripts/bringup_checklist_v8.py $(if $(ACTION),$(ACTION),verify) --model "$(MODEL)" $(BRINGUP_ARGS)
+
+.PHONY: show-ai-families ai-compatibility
+show-ai-families ai-compatibility:
+	@$(PYTHON) version/v8/scripts/ai_families_v8.py --model "$(if $(MODEL),$(MODEL),all)" $(FAMILY_ARGS)
