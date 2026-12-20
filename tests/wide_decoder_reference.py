@@ -23,6 +23,21 @@ def unpack(w, s, r, c):
     return (palette[bits] * torch.exp2(s.reshape(-1, 1).float() - 127)).reshape(r, c)
 
 
+def ordered_logits(x, rows):
+    """Eight FP32 lanes and adjacent pair reductions from bf16_logits_checked."""
+    columns = x.reshape(-1, 8)
+    result = []
+    for block in rows.split(4096):
+        products = block.float().reshape(len(block), -1, 8) * columns
+        lanes = torch.zeros(len(block), 8)
+        for group in products.unbind(1):
+            lanes.add_(group)
+        for _ in range(3):
+            lanes = lanes[:, ::2] + lanes[:, 1::2]
+        result.append(lanes[:, 0])
+    return torch.cat(result)
+
+
 def expected(op, x, w):
     if op == "bf16_token_lookup":
         return w[0][x[0].item()].float()
@@ -87,7 +102,10 @@ def expected(op, x, w):
     raise ValueError(op)
 
 
-def compare(seq, memory, arena, *, propagate=False):
+def compare(seq, memory, arena, *, propagate=False, state=None, capture=None):
+    """With state, carry the independent replay across steps, never the native cache."""
+    if state is not None and not propagate:
+        raise ValueError("persistent reference state requires propagation")
     regions = {i["name"]: i for i in memory["activations"]["buffers"] + memory["weights"]["entries"]}
 
     def get(name, shape):
@@ -98,6 +116,12 @@ def compare(seq, memory, arena, *, propagate=False):
 
     report = {}
     propagated = {}
+    if state is not None:
+        if state and state.keys() != seq.states.keys():
+            raise ValueError("incomplete reference state")
+        for key in seq.states:
+            propagated["external:" + key] = state[key] if state else torch.zeros(
+                seq.graph.buffers[key]["shape"], dtype=torch.float32)
     for node in seq.graph.ops:
         op = node["op"].removesuffix("_checked")
 
@@ -111,7 +135,13 @@ def compare(seq, memory, arena, *, propagate=False):
             weights = [t.float() for t in weights]
         if op == "sigmoid_topk_router":
             inputs.append(node["params"]["K"])
-        refs = expected(op, inputs, weights)
+        if state is not None and op == "bf16_logits":
+            # No later operation consumes the vocabulary scores.
+            if capture is None:
+                continue
+            refs = ordered_logits(inputs[0], weights[0])
+        else:
+            refs = expected(op, inputs, weights)
         if not isinstance(refs, tuple):
             refs = (refs,)
         for name, ref in zip(node["graph_slots"]["outputs"].values(), refs, strict=True):
@@ -121,7 +151,13 @@ def compare(seq, memory, arena, *, propagate=False):
             ref = ref.reshape(result.shape)
             if propagate:
                 propagated[name] = ref
+            if state is not None:
+                if capture is not None:
+                    capture(name, result, ref)
+                continue
             report[name] = _metrics(ref.numpy(), result.numpy(), ["row", "channel"])
             if name == seq.values["predictions"]:
                 report[name].update(reference_token=ref.argmax().item(),generated_token=result.argmax().item())
+    if state is not None:
+        state.update({old: propagated[new] for old, new in seq.states.items()})
     return report

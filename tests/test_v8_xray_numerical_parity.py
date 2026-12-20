@@ -569,3 +569,9 @@ class XRayNumericalParityTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+def test_identical_vectors_have_unit_cosine_without_tolerance():
+    a = np.array([1, 1], dtype=np.float32)
+    assert xray._metrics(a, a.copy(), ["channel"])["cosine"] == 1.0
+    assert xray._metrics(a, -a, ["channel"])["cosine"] < 0.0
