@@ -3171,6 +3171,26 @@ MAKE_TARGETS = {
     #     "target": "smollm-train-parity",
     #     "timeout_sec": 600,
     # },
+    "f32_gemm_llama_production": {
+        "name": "FP32 GEMM and bias vs ggml",
+        "category": "parity",
+        "target": "test-f32-gemm-llama-production",
+        "env": {"CK_F32_GEMM_ORACLE_THREADS": "1 16 20 24"},
+        "timeout_sec": 300,
+    },
+    "ssm_conv_llama_production": {
+        "name": "SSM convolution arithmetic and ggml classification",
+        "category": "parity",
+        "target": "test-ssm-conv-llama-production",
+        "env": {"CK_SSM_CONV_ORACLE_THREADS": "1 16 20 24"},
+        "timeout_sec": 300,
+    },
+    "geglu_ggml_native": {
+        "name": "GeGLU aliases vs ggml",
+        "category": "parity",
+        "target": "test-geglu-ggml-native",
+        "timeout_sec": 300,
+    },
     "rmsnorm_llama_production": {
         "name": "RMSNorm and grouped QK wrappers vs llama.cpp",
         "category": "parity",

@@ -241,3 +241,19 @@ scripts and files requiring a specific Make recipe. These narrow replays
 are available on demand. Default nightly keeps its broader targets to avoid
 running the same work twice. A selected suite can still skip on missing
 hardware or assets. Use the audit report for provider-level evidence.
+
+### Native comparison boundaries
+
+The SSM convolution test compares each output independently against scalar
+separate multiply/add and fused multiply-add references. The ggml graph
+identifies which arithmetic the installed build uses. Passing that graph
+alone cannot certify both implementations.
+
+FP32 GEMM uses the original floating-point fixtures for the ten ggml
+projection shapes. The 18 biased tile and tail fixtures also check
+serial, range and parallel results and verify that bias is added once
+after the dot product. Those dimensions can select different reduction
+orders in ggml. A second comparison uses binary fractions whose partial
+sums are exactly representable, then adds the original bias to the ggml
+result. It checks layout and bias without claiming bit equality on
+arbitrary inputs at these dimensions.
