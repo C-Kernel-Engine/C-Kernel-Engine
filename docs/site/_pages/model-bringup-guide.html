@@ -2392,6 +2392,12 @@ prefill 32 tok 49.2 ms | decode 1 tok 24.4 ms</code></pre>
   </div>
   <div class="svg-expand-hint">click / tap the diagram to expand</div>
 
+  <h3 id="indra-ocr-footer">Indra Tiny OCR projection</h3>
+<p>The footer uses <code>linear_rows_bias_scalar_fp64</code> to request a biased
+FP32 projection with a scalar FP64 accumulator. Inspect the required and resolved
+contract in <code>footer/call.json</code>. The generated projection test checks
+both the provider and the result. Set <code>CKE_INDRA_TINY</code> to the pinned
+asset directory to include all nine page fixtures.</p>
   <h3 id="reverse-native-audit">Trace a checked native entry back to its circuit</h3>
   <p>For a trusted single-entry bundle, supply the build identity hash from its build receipt.
   The audit checks the declared operation sequence against call IR, provider maps and the calls
