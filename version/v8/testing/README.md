@@ -307,3 +307,12 @@ FP16 prefill against PyTorch. The FP16 prefill case checks the rounded
 workspace and every causal prefix. Projection inputs are representable in
 FP16, so the case isolates row tails and bias handling. These tolerance
 checks complement the separate llama.cpp exactness tests.
+
+### Audio, normalization and RWKV evidence
+
+Pinned PyTorch captures and independent NumPy calculations are separate
+reference types in the provider audit. The parameterized LayerNorm case
+calls both serial and pool entry points on low-variance rows with two
+epsilon values. The RWKV key normalization comparison uses distinct
+heads, including zero and below-floor norms, with and without aliasing.
+The runner lists that case explicitly alongside the recurrent state checks.

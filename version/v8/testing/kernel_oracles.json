@@ -2952,5 +2952,189 @@
     ],
     "oracle": "pytorch",
     "python": "v8_circuit_providers"
+  },
+  "attention_full_token_major_f32_checked": {
+    "cases": [
+      "tests.test_v8_attention_full_token_major_oracle.FullTokenMajorAttentionOracleTest.test_pinned_kokoro_py_torch_capture"
+    ],
+    "oracle": "pytorch_fixture",
+    "python": "tts_attention_full_token_major_oracle"
+  },
+  "embedding_three_table_layer_norm_f32": {
+    "cases": [
+      "tests.test_v8_bert_embedding_oracle.BertEmbeddingOracleTest.test_pinned_kokoro_embedding_boundary"
+    ],
+    "oracle": "pytorch_fixture",
+    "python": "tts_embedding_oracle"
+  },
+  "gelu_rows_tanh_checked_f32": {
+    "cases": [
+      "tests.test_v8_normalization_checked_oracle.NormalizationCheckedOracleTest.test_pinned_tanh_gelu"
+    ],
+    "oracle": "pytorch_fixture",
+    "python": "normalization_checked_oracle"
+  },
+  "layernorm_rows_checked_f32": {
+    "cases": [
+      "tests.test_v8_normalization_checked_oracle.NormalizationCheckedOracleTest.test_pinned_layernorm_and_repeated_padded_rows"
+    ],
+    "oracle": "pytorch_fixture",
+    "python": "normalization_checked_oracle"
+  },
+  "layernorm_rows_checked_param_epsilon_f32": {
+    "cases": [
+      "tests.test_v8_normalization_checked_oracle.NormalizationCheckedOracleTest.test_parameterized_epsilon_serial_and_pool"
+    ],
+    "oracle": "numpy",
+    "python": "normalization_checked_oracle"
+  },
+  "layernorm_rows_pool_checked_param_epsilon_f32": {
+    "cases": [
+      "tests.test_v8_normalization_checked_oracle.NormalizationCheckedOracleTest.test_parameterized_epsilon_serial_and_pool"
+    ],
+    "oracle": "numpy",
+    "python": "normalization_checked_oracle"
+  },
+  "audio_adaptive_layer_norm_f32": {
+    "cases": [
+      "tests.test_v8_audio_adaptive_layer_norm_oracle.AdaptiveLayerNormOracleTest.test_committed_torch_fixture"
+    ],
+    "oracle": "pytorch_fixture",
+    "python": "tts_adaptive_layer_norm_oracle"
+  },
+  "audio_duration_expand_token_major_f32": {
+    "cases": [
+      "tests.test_v8_audio_duration_expand_token_major_oracle.TokenMajorDurationExpandOracleTest.test_pinned_kokoro_duration_feature_fixture"
+    ],
+    "oracle": "pytorch_fixture",
+    "python": "tts_duration_expand_token_major_oracle"
+  },
+  "audio_lstm_bidirectional_scan_f32": {
+    "cases": [
+      "tests.test_v8_audio_lstm_scan_oracle.AudioLstmScanOracleTest.test_committed_torch_fixture"
+    ],
+    "oracle": "pytorch_fixture",
+    "python": "tts_lstm_scan_oracle"
+  },
+  "audio_scaled_sum_strided_f32_checked": {
+    "cases": [
+      "tests.test_v8_audio_scaled_sum_strided.ScaledSumTest.test_numpy_oracle_strides_tails_and_repeated_lengths"
+    ],
+    "oracle": "numpy",
+    "python": "tts_scaled_sum_strided_oracle"
+  },
+  "audio_text_embedding_channel_major_f32": {
+    "cases": [
+      "tests.test_v8_audio_text_embedding_oracle.AudioTextEmbeddingOracleTest.test_pinned_kokoro_capture_exact"
+    ],
+    "oracle": "pytorch_fixture",
+    "python": "tts_text_embedding_oracle"
+  },
+  "feature_concat_broadcast_rows_f32": {
+    "cases": [
+      "tests.test_v8_feature_concat_broadcast_oracle.FeatureConcatBroadcastOracleTest.test_numpy_exact_copy_and_padded_tails"
+    ],
+    "oracle": "numpy",
+    "python": "feature_concat_broadcast_oracle"
+  },
+  "rwkv7_norm_kk_f32": {
+    "cases": [
+      "tests.test_v8_rwkv7_decode_oracle.Rwkv7DecodeOracleTest.test_norm_kk_independent_heads"
+    ],
+    "oracle": "numpy",
+    "python": "rwkv7_decode_oracle"
+  },
+  "rwkv7_wkv_decode_f32": {
+    "cases": [
+      "tests.test_v8_rwkv7_decode_oracle.Rwkv7DecodeOracleTest.test_committed_torch_fixture"
+    ],
+    "oracle": "pytorch_fixture",
+    "python": "rwkv7_decode_oracle"
+  },
+  "attention_sliding_head_major_bounded_f32": {
+    "cases": [
+      "tests.test_v8_attention_sliding_bounded_oracle.SlidingAttentionOracleTest.test_lengths_windows_and_grouped_heads"
+    ],
+    "oracle": "numpy",
+    "python": "tts_audio_sliding_attention_oracle"
+  },
+  "audio_adain_instance_norm_f32": {
+    "cases": [
+      "tests.test_v8_audio_adain_instance_norm_oracle.AdaINInstanceNormOracleTest.test_committed_independent_pytorch_fixture"
+    ],
+    "oracle": "pytorch_fixture",
+    "python": "tts_adain_instance_norm_oracle"
+  },
+  "audio_conv_transpose1d_dense_channel_major_f32_checked": {
+    "cases": [
+      "tests.test_v8_audio_dense_deconv_oracle.AudioDenseDeconvOracleTest.test_committed_pytorch_oracle_strides_tails_and_threads"
+    ],
+    "oracle": "pytorch_fixture",
+    "python": "tts_dense_deconv_oracle"
+  },
+  "audio_conv_transpose1d_depthwise_channel_major_f32_checked": {
+    "cases": [
+      "tests.test_v8_audio_prosody_upsample_oracle.ProsodyUpsampleOracleTest.test_pinned_pytorch_oracle_and_padding"
+    ],
+    "oracle": "pytorch_fixture",
+    "python": "tts_prosody_upsample_oracle"
+  },
+  "audio_upsample_nearest_channel_major_f32_checked": {
+    "cases": [
+      "tests.test_v8_audio_prosody_upsample_oracle.ProsodyUpsampleOracleTest.test_pinned_pytorch_oracle_and_padding"
+    ],
+    "oracle": "pytorch_fixture",
+    "python": "tts_prosody_upsample_oracle"
+  },
+  "audio_duration_expand_channel_major_f32": {
+    "cases": [
+      "tests.test_v8_audio_duration_expand_oracle.AudioDurationExpandOracleTest.test_committed_torch_fixture"
+    ],
+    "oracle": "pytorch_fixture",
+    "python": "tts_duration_expand_oracle"
+  },
+  "audio_duration_logits_to_frames_f32": {
+    "cases": [
+      "tests.test_v8_audio_duration_logits_oracle.AudioDurationLogitsOracleTest.test_pinned_production_shape_against_committed_torch_fixture"
+    ],
+    "oracle": "pytorch_fixture",
+    "python": "tts_duration_logits_oracle"
+  },
+  "audio_istft_mag_phase_f32": {
+    "cases": [
+      "tests.test_v8_audio_istft_oracle.AudioIstftOracleTest.test_committed_torch_fixture",
+      "tests.test_v8_audio_istft_oracle.AudioIstftSafetyTest.test_committed_torch_geometry_fixtures"
+    ],
+    "oracle": "pytorch_fixture",
+    "python": "tts_istft_oracle"
+  },
+  "audio_reflect_pad1d_left_channel_major_f32_checked": {
+    "cases": [
+      "tests.test_v8_audio_reflect_pad_oracle.ReflectPadOracleTest.test_numpy_reference_lengths_strides_and_padding"
+    ],
+    "oracle": "numpy",
+    "python": "tts_reflect_pad_oracle"
+  },
+  "audio_spectral_head_mag_phase_f32": {
+    "cases": [
+      "tests.test_v8_audio_spectral_head_oracle.AudioSpectralHeadOracleTest.test_pinned_full_model_spectral_transform",
+      "tests.test_v8_audio_spectral_head_oracle.AudioSpectralHeadOracleTest.test_pinned_torch28_fixture_and_padding"
+    ],
+    "oracle": "pytorch_fixture",
+    "python": "tts_audio_spectral_head_oracle"
+  },
+  "audio_zero_pad1d_left_channel_major_f32_checked": {
+    "cases": [
+      "tests.test_v8_audio_zero_pad_oracle.ZeroPadOracleTest.test_reference_lengths_strides_and_padding"
+    ],
+    "oracle": "numpy",
+    "python": "tts_audio_zero_pad_oracle"
+  },
+  "channel_scale_rows_checked_f32": {
+    "cases": [
+      "tests.test_v8_channel_scale_rows_checked.ChannelScaleRowsCheckedTest.test_independent_oracle_and_padding"
+    ],
+    "oracle": "numpy",
+    "python": "tts_channel_scale_rows_oracle"
   }
 }
