@@ -15,7 +15,7 @@ from version.v8.scripts.checked_sequence_v8 import V8, read, compile_sequence
 from version.v8.scripts.validate_generated_entry_v8 import validate_entry, sanitize_entry
 
 
-def miniature(draft=False):
+def miniature(draft=False, context=4):
     spec = read(V8 / "circuits/components/nemochonk_nano.json")
     spec["pattern"] = "M-*E"
     spec["dimensions"].update(
@@ -42,7 +42,7 @@ def miniature(draft=False):
         dense_width=64,
         pair_width=64,
     )
-    return decoder(template=spec, context=4, draft=draft)
+    return decoder(template=spec, context=context, draft=draft)
 
 
 def fill_miniature(memory, arena):
@@ -332,3 +332,49 @@ def test_rms_reference_rounds_before_reciprocal():
     roots = ordered_sqrt(values)
     assert roots.tolist() == [197.4351806640625, 91.7658920288086]
     assert roots.reciprocal().tolist() == [0.005064953584223986, 0.010897294618189335]
+
+
+@pytest.mark.parametrize("draft", [False, True])
+def test_generated_long_attention_boundaries(tmp_path, draft):
+    """Stress populated prefix caches. This is independent of full model replay."""
+    from tests.wide_ordered_reference import attention
+    from version.v8.scripts.bringup_checklist_v8 import CONTEXTS
+    import torch
+
+    maximum = max(CONTEXTS)
+    with pytest.raises(ValueError, match="budget"):
+        miniature(draft, maximum + 1)
+    seq = miniature(draft, maximum)
+    layout, _, _, lib, fn = compile_sequence(tmp_path, seq)
+    validate_entry(seq.graph.circuit, tmp_path)
+    memory = layout["memory"]
+    size = memory["arena"]["total_size"]
+    raw = ctypes.create_string_buffer(size + 64)
+    arena = (ctypes.c_ubyte * size).from_buffer(raw, (-ctypes.addressof(raw)) % 64)
+    fill_miniature(memory, arena)
+    regions = {b["name"]: b for b in memory["activations"]["buffers"]}
+
+    def view(name):
+        name = name.removeprefix("external:")
+        region = regions[name]
+        dtype = np.int32 if region["dtype"] == "i32" else np.float32
+        return torch.from_numpy(np.ndarray(seq.graph.buffers[name]["shape"], dtype,
+                                           buffer=arena, offset=region["abs_offset"]))
+
+    nodes = [op["graph_slots"] for op in seq.graph.ops if op["op"] == "causal_mqa_step_checked"]
+    assert nodes
+    rng = np.random.default_rng(337)
+    view("token").fill_(7)
+    for slots in nodes:
+        cache = view(list(slots["inputs"].values())[3])
+        cache.numpy()[:] = rng.standard_normal(cache.shape, dtype=np.float32)
+    for length in (*CONTEXTS, 2049):
+        view("position").fill_(length - 1)
+        assert fn(arena, size) == 0
+        for slots in nodes:
+            inputs = [view(key) for key in slots["inputs"].values()]
+            expected = attention(inputs)
+            for key, ref in zip(slots["outputs"].values(), expected, strict=True):
+                assert torch.equal(view(key), ref.reshape_as(view(key))), (length, key)
+    view("position").fill_(maximum)
+    assert fn(arena, size) != 0

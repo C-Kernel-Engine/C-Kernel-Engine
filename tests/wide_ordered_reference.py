@@ -82,6 +82,14 @@ def attention(x):
     cache[t] = torch.cat((k, v), 1)
     keys, values = cache[:t+1].chunk(2, 1)
     q = q.reshape(-1, k.numel())
-    scores = serial(q[:, None] * keys) / k.numel() ** 0.5
+    if accelerator is None:
+        scores = torch.stack([serial(head * keys) for head in q])
+    else:
+        scores = torch.from_numpy(accelerator.attention_scores(q.numpy(), keys.numpy()))
+    scores = scores / k.numel() ** 0.5
     weights = unary(scores - scores.amax(-1, keepdim=True), "expf")
-    return bf(serial(weights[..., None] * values, 1) / serial(weights, keepdim=True)), cache
+    if accelerator is None:
+        numerator = torch.stack([serial(head[:, None] * values, 0) for head in weights])
+    else:
+        numerator = torch.from_numpy(accelerator.attention_values(weights.numpy(), values.numpy()))
+    return bf(numerator / serial(weights, keepdim=True)), cache
