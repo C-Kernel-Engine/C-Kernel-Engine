@@ -1,0 +1,290 @@
+{
+  "id": "attention_forward_causal_head_major_gqa_flash_strided_f16kv_fp32",
+  "op": "attention",
+  "operation_interface": "attention.causal_gqa.f16_kv_fp32.v1",
+  "selection": {
+    "status": "production",
+    "priority": 240,
+    "equivalence_group": "attention.f16_kv_fp32_causal.causal_strided.v1",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "physical_contract_version": 1,
+  "variant": "causal_flash_fp32_f16kv_fp32",
+  "mode": "prefill",
+  "contract_schema_version": 1,
+  "provides": {
+    "execution.phase": [
+      "prefill"
+    ],
+    "tensor.q.dtype": [
+      "fp32"
+    ],
+    "tensor.kv.dtype": [
+      "fp32"
+    ],
+    "tensor.layout": [
+      "head_major"
+    ],
+    "numerics.attention_reduction": [
+      "f16_kv_fp32_causal"
+    ]
+  },
+  "supported_reductions": {
+    "f16_kv_fp32_causal": {
+      "status": "observed",
+      "function": "attention_forward_causal_head_major_gqa_flash_strided_f16kv_fp32_workspace",
+      "explicit_selector": true,
+      "notes": "FP32 causal online softmax with K/V rounded once to FP16."
+    }
+  },
+  "implementation": {
+    "isa_dispatch": "compile_time",
+    "threading": {
+      "runtime": "ck_threadpool",
+      "work_partition": [
+        "independent_heads"
+      ],
+      "dispatch": [
+        "inline",
+        "ck_threadpool_dispatch_n"
+      ],
+      "reduction_order_effect": "none"
+    }
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "q",
+      "dtype": "fp32",
+      "shape": [
+        "H",
+        "T",
+        "D"
+      ],
+      "layout": "head_major_contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "desc": "Query tensor [heads, tokens, head_dim]"
+    },
+    {
+      "name": "k_cache",
+      "dtype": "fp32",
+      "shape": [
+        "KV",
+        "T",
+        "D"
+      ],
+      "layout": "head_major_contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "desc": "Packed prefill key tensor [kv_heads, tokens, head_dim], rounded through FP16 during arithmetic"
+    },
+    {
+      "name": "v_cache",
+      "dtype": "fp32",
+      "shape": [
+        "KV",
+        "T",
+        "D"
+      ],
+      "layout": "head_major_contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "desc": "Packed prefill value tensor [kv_heads, tokens, head_dim], rounded through FP16 during arithmetic"
+    }
+  ],
+  "weights": [],
+  "activations": [],
+  "runtime_buffers": [],
+  "outputs": [
+    {
+      "name": "out",
+      "dtype": "fp32",
+      "shape": [
+        "H",
+        "T",
+        "D"
+      ],
+      "layout": "head_major_contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "desc": "Attention output [heads, tokens, head_dim]"
+    }
+  ],
+  "scratch": [
+    {
+      "name": "rounded_kv",
+      "dtype": "fp32",
+      "shape": [
+        2,
+        "KV",
+        "T",
+        "D"
+      ],
+      "size_resolution": "required",
+      "lifetime": "kernel_call",
+      "desc": "K/V values rounded through FP16 once and retained as FP32 for reuse by all causal queries"
+    }
+  ],
+  "dims": [
+    "H",
+    "KV",
+    "T",
+    "S",
+    "D"
+  ],
+  "params": [
+    {
+      "name": "kv_stride_tokens",
+      "dtype": "int32",
+      "desc": "Stride in tokens for KV cache layout"
+    },
+    {
+      "name": "head_dim",
+      "dtype": "int32",
+      "desc": "Head dimension (unpadded)"
+    },
+    {
+      "name": "aligned_head_dim",
+      "dtype": "int32",
+      "desc": "Aligned head dimension for SIMD"
+    }
+  ],
+  "parallelization": {
+    "supported": [
+      "head"
+    ],
+    "preferred": {
+      "prefill": "head",
+      "decode": "head"
+    },
+    "strategies": [
+      {
+        "name": "head",
+        "partition_dim": "H",
+        "param_style": "ith_nth",
+        "notes": "Parallelize across heads; each thread handles one or more heads."
+      }
+    ]
+  },
+  "constraints": {
+    "alignment": {
+      "D": 64,
+      "T": 32
+    },
+    "notes": "FP32 queries and accumulation with FP16-rounded K/V."
+  },
+  "impl": {
+    "function": "attention_forward_causal_head_major_gqa_flash_strided_f16kv_fp32_workspace",
+    "c_declaration": "void attention_forward_causal_head_major_gqa_flash_strided_f16kv_fp32_workspace(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int kv_stride_tokens, float *rounded_kv, size_t rounded_kv_bytes);",
+    "sources": [
+      "src/kernels/attention_kernels.c",
+      "src/kernels/softmax_kernels.c"
+    ],
+    "variants": [
+      {
+        "name": "ref",
+        "requires": [],
+        "compile_flags": []
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_causal_fp32_attention.py"
+    ],
+    "parity": [
+      {
+        "kind": "pytorch",
+        "command": "python -m pytest -q tests/test_v8_causal_fp32_attention.py",
+        "tolerance": "2e-6",
+        "notes": "Explicit FP16 K and V storage with FP32 query and accumulation."
+      }
+    ]
+  },
+  "notes": "FP32 queries and accumulation with FP16-rounded K/V.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "q",
+        "source": "scratch:q_scratch",
+        "cast": "float*",
+        "ports": [
+          "input:q"
+        ]
+      },
+      {
+        "name": "k",
+        "source": "scratch:k_scratch",
+        "cast": "float*",
+        "ports": [
+          "input:k_cache"
+        ]
+      },
+      {
+        "name": "v",
+        "source": "scratch:v_scratch",
+        "cast": "float*",
+        "ports": [
+          "input:v_cache"
+        ]
+      },
+      {
+        "name": "output",
+        "source": "output:out",
+        "cast": "float*",
+        "ports": [
+          "output:out"
+        ]
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "dim:num_kv_heads"
+      },
+      {
+        "name": "num_tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "kv_stride_tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "rounded_kv",
+        "source": "scratch:rounded_kv",
+        "cast": "float*"
+      },
+      {
+        "name": "rounded_kv_bytes",
+        "source": "scratch_size:rounded_kv"
+      }
+    ]
+  }
+}
