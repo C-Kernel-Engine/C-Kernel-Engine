@@ -123,6 +123,26 @@ def load_llama() -> ctypes.CDLL | None:
     return cpu
 
 
+def check_signed_activation_domain(lib: ctypes.CDLL) -> None:
+    # Pair every E2M1 code with every signed byte. Unit scales make the
+    # integer and half-integer dot sums exactly representable in FP32.
+    fp = ctypes.POINTER(ctypes.c_float)
+    w = np.full((16, NVFP4_BLOCK_BYTES), 0x38, dtype=np.uint8)
+    w[:, 4:] = (np.arange(16, dtype=np.uint8) * 17)[:, None]
+    q8 = np.empty((2, Q8_0_BLOCK_BYTES), dtype=np.uint8)
+    q8[:, :2] = np.array([1], dtype="<f2").view(np.uint8)
+    out = np.empty(16, dtype=np.float32)
+    for value in range(-128, 128):
+        q8[:, 2:] = value & 255
+        lib.gemv_nvfp4_q8_0(out.ctypes.data_as(fp), w.ctypes.data, None, q8.ctypes.data, 16, 64)
+        expected = E2M1_X2.astype(np.float32) * (32 * value)
+        np.testing.assert_array_equal(out, expected, err_msg=f"Q8_0 activation {value}")
+        for row in range(16):
+            lib.vec_dot_nvfp4_q8_0(64, out[row:].ctypes.data_as(fp), w[row].ctypes.data,
+                                   q8.ctypes.data, 1.0)
+        np.testing.assert_array_equal(out, expected, err_msg=f"dot activation {value}")
+
+
 def check_gemv_scale_reuse(lib: ctypes.CDLL) -> None:
     f32p = ctypes.POINTER(ctypes.c_float)
     # Include a single row, odd outputs, the prepared scale limit and the
@@ -226,6 +246,7 @@ def main() -> int:
         ctypes.c_void_p(q8.ctypes.data), rows, cols,
     )
     np.testing.assert_array_equal(gemv, selected)
+    check_signed_activation_domain(ck)
     check_gemv_scale_reuse(ck)
 
     # Exercise routed and shared expert composition with expert-major storage.
