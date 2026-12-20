@@ -154,3 +154,5 @@ compiler flags and ISA. For manual inspection use `--dump-pass prefill` for a
 batched text prompt or `--sequential-text --dump-pass decode` to advance
 one position per ID on both backends. A decode-filtered dump alone can split
 a single prefill into rows. It cannot establish incremental execution.
+
+See the [vision stitching review](vision-stitching-review.md) for the Qwen3-VL and Gemma 4 evidence, existing coverage and proposed regression.
