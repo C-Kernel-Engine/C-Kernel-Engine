@@ -1,5 +1,6 @@
 var checked__text__session_8c =
 [
+    [ "_DEFAULT_SOURCE", "checked__text__session_8c.html#a8fb447618db946a9e2a596d9ea18763f", null ],
     [ "_POSIX_C_SOURCE", "checked__text__session_8c.html#a3024ccd4a9af5109d24e6c57565d74a1", null ],
     [ "argmax_f32", "checked__text__session_8c.html#aea4b3ecfc3313ead5436af0a8915adf3", null ],
     [ "die", "checked__text__session_8c.html#adbc0284f7ceecff5bd4c58d73197c5de", null ],

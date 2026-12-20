@@ -1,5 +1,6 @@
 var NAVTREEINDEX19 =
 {
+"globals_vars_g.html":[2,1,2,5],
 "globals_vars_h.html":[2,1,2,6],
 "globals_vars_i.html":[2,1,2,7],
 "globals_vars_l.html":[2,1,2,8],
@@ -248,6 +249,5 @@ var NAVTREEINDEX19 =
 "layernorm__kernels__bf16_8c.html":[2,0,1,1,139],
 "layernorm__kernels__bf16_8c.html#aa7733a43d00131cdc95692c34076b02e":[2,0,1,1,139,0],
 "layernorm__kernels__bf16_8c.html#ad8b1ba75e043f61ad20c8be7064a0de0":[2,0,1,1,139,2],
-"layernorm__kernels__bf16_8c.html#af62acc8f81d07c3913e0036ce21e6b76":[2,0,1,1,139,1],
-"layernorm__kernels__bf16_8c_source.html":[2,0,1,1,139]
+"layernorm__kernels__bf16_8c.html#af62acc8f81d07c3913e0036ce21e6b76":[2,0,1,1,139,1]
 };
