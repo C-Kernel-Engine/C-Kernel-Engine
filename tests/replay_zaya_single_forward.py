@@ -12,6 +12,7 @@ import numpy as np
 import torch
 from safetensors.torch import load_file
 
+from scripts.zaya_checkpoint import packed_cpu_profile
 from tests.replay_zaya_decoder_reference import decoder_geometry, load_weights
 from tests.test_v8_zaya_single_forward import compile_mtp, compile_step
 from version.v8.scripts.build_zaya_decoder_v8 import build_decoder
@@ -32,7 +33,7 @@ def main():
     parser.add_argument("--reference", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--passes", type=int, default=2)
-    parser.add_argument("--packed", action="store_true", help="use AVX512-BF16 reference arithmetic")
+    parser.add_argument("--packed", action="store_true", help="use packed reference arithmetic on AVX512 BF16 or AVX2/FMA")
     parser.add_argument(
         "--capture-drafts", action="store_true", help="save inputs for offline draft precision sweeps"
     )
@@ -236,7 +237,7 @@ def main():
         reference_rows=len(expected),
         stop_reason=stop,
         parity_status="fail" if failure else "pass",
-        cpu_profile="packed_avx512_bf16" if args.packed else "portable_experimental",
+        cpu_profile=packed_cpu_profile() if args.packed else "portable_experimental",
         machine=platform.machine(),
         ck_num_threads=os.getenv("CK_NUM_THREADS", "auto"),
         checkpoint_revision=revision,

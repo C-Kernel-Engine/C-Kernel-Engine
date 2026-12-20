@@ -2,7 +2,7 @@
   "id": "linear_rows_bias_bf16_packed_checked",
   "op": "linear_rows_bias_bf16_checked",
   "operation_interface": "projection.paired_tiles16.bias.bf16.rne.checked.v1",
-  "variant": "avx512_bf16_tiled_fp32_chunk_accumulation_bias_before_store",
+  "variant": "x86_bf16_tiled_fp32_chunk_accumulation_bias_before_store",
   "quant": {
     "weight": "bf16",
     "activation": "bf16",
@@ -242,5 +242,5 @@
       "tests/test_v8_bf16_packed_bias.py"
     ]
   },
-  "notes": "Requires x86-64 AVX-512 BF16 and an explicitly packed weight artifact. Store pairs of input coefficients for each of 16 output channels within each tile. The projection accumulates in FP32 within each declared pair chunk, sums chunks in order, and narrows once."
+  "notes": "Requires x86-64 AVX-512 BF16 or AVX2 with FMA, and an explicitly packed weight artifact. Store pairs of input coefficients for each of 16 output channels within each tile. Each pair accumulates high then low. The projection accumulates in FP32 within each declared pair chunk, sums chunks in order, and narrows once."
 }
