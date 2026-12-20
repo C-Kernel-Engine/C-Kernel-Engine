@@ -24,6 +24,18 @@
   "tests/test_v8_bf16_packed_grouped_conv.py::test_generated_packed_grouped_conv": [
     "conv1d_token_major_bf16_packed_checked.json"
   ],
+  "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[decode-llama]": [
+    "attention_decode_flash_f16kv_fp32.json"
+  ],
+  "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[decode-phi3]": [
+    "attention_decode_flash_f16kv_fp32_prescale.json"
+  ],
+  "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[prefill-llama]": [
+    "attention_forward_causal_head_major_gqa_flash_strided_f16kv_fp32.json"
+  ],
+  "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[prefill-phi3]": [
+    "attention_forward_causal_head_major_gqa_flash_strided_f16kv_fp32_prescale.json"
+  ],
   "tests/test_v8_clef_flash_complete_head.py::CompleteHeadTest::test_synthetic_full_head_and_recovery": [
     "add_rows_checked_f32.json",
     "attention_cross_token_major_checked_f32.json",
@@ -135,8 +147,14 @@
     "routed_swiglu_experts_checked_f32.json",
     "silu_mul_rows_checked_f32.json"
   ],
-  "tests/test_v8_dense_contracts.py::test_generated_factored_rope": [
+  "tests/test_v8_dense_contracts.py::test_generated_factored_rope[llama-rope_precompute_cache_factored_llama_cpu]": [
+    "rope_precompute_cache_factored_llama_cpu.json"
+  ],
+  "tests/test_v8_dense_contracts.py::test_generated_factored_rope[mixtral-rope_precompute_cache_factored]": [
     "rope_precompute_cache_factored.json"
+  ],
+  "tests/test_v8_dense_contracts.py::test_generated_factored_rope[phi3-rope_precompute_cache_factored_llama_cpu]": [
+    "rope_precompute_cache_factored_llama_cpu.json"
   ],
   "tests/test_v8_dense_contracts.py::test_generated_yarn_context_boundary": [
     "yarn_rope_cache_contiguous_positions_f32.json"
