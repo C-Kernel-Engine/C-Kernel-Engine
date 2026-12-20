@@ -1788,5 +1788,394 @@
     ],
     "oracle": "numpy",
     "python": "v8_moe_bf16_stage_storage"
+  },
+  "attention_forward_query_key_head_major_f32": {
+    "cases": [
+      "audio_encoder_self_attention_equal",
+      "audio_cross_attention_unequal_small",
+      "audio_cross_attention_worker_and_key_tails",
+      "audio_cross_attention_whisper_decode"
+    ],
+    "oracle": "pytorch",
+    "python": "audio_transformer_primitives"
+  },
+  "attention_forward_query_key_head_major_f32_decode_heads": {
+    "cases": [
+      "audio_cross_attention_whisper_decode"
+    ],
+    "oracle": "pytorch",
+    "python": "audio_transformer_primitives"
+  },
+  "attention_forward_query_key_head_major_f32_packed_k": {
+    "cases": [
+      "audio_cross_attention_unequal_small",
+      "audio_cross_attention_worker_and_key_tails"
+    ],
+    "oracle": "pytorch",
+    "python": "audio_transformer_primitives"
+  },
+  "attention_forward_query_key_head_major_tiled_f16kv_fp32": {
+    "cases": [
+      "audio_encoder_tiled_f16kv_attention"
+    ],
+    "oracle": "pytorch",
+    "python": "audio_transformer_primitives"
+  },
+  "audio_argmax_first_f32": {
+    "cases": [
+      "audio_argmax_first"
+    ],
+    "oracle": "numpy",
+    "python": "audio_transformer_primitives"
+  },
+  "audio_batch_norm_inference_channel_major_f32": {
+    "cases": [
+      "audio_batch_norm_inference"
+    ],
+    "oracle": "pytorch",
+    "python": "audio_transformer_primitives"
+  },
+  "audio_conformer_relative_attention_f32": {
+    "cases": [
+      "audio_conformer_relative_attention"
+    ],
+    "oracle": "pytorch",
+    "python": "audio_transformer_primitives"
+  },
+  "audio_conv1d_channel_major_f32": {
+    "cases": [
+      "audio_conv1d_whisper_stem1",
+      "audio_conv1d_whisper_stem2"
+    ],
+    "oracle": "pytorch",
+    "python": "audio_transformer_primitives"
+  },
+  "audio_conv1d_channel_major_grouped_f32": {
+    "cases": [
+      "audio_grouped_conv1d"
+    ],
+    "oracle": "pytorch",
+    "python": "audio_transformer_primitives"
+  },
+  "audio_conv2d_whc_grouped_f32": {
+    "cases": [
+      "audio_grouped_conv2d"
+    ],
+    "oracle": "pytorch",
+    "python": "audio_transformer_primitives"
+  },
+  "audio_fastconformer_block_f32": {
+    "cases": [
+      "audio_fastconformer_block"
+    ],
+    "oracle": "pytorch",
+    "python": "audio_transformer_primitives"
+  },
+  "audio_fastconformer_subsampling_f32": {
+    "cases": [
+      "audio_fastconformer_subsampling"
+    ],
+    "oracle": "pytorch",
+    "python": "audio_transformer_primitives"
+  },
+  "audio_feature_normalize_per_feature_f32": {
+    "cases": [
+      "audio_per_feature_normalization"
+    ],
+    "oracle": "numpy",
+    "python": "audio_transformer_primitives"
+  },
+  "audio_glu_split_channel_major_f32": {
+    "cases": [
+      "audio_split_glu"
+    ],
+    "oracle": "pytorch",
+    "python": "audio_transformer_primitives"
+  },
+  "audio_hann_window_f32": {
+    "cases": [
+      "audio_hann_window"
+    ],
+    "oracle": "numpy",
+    "python": "audio_transformer_primitives"
+  },
+  "audio_log_mel_time_major_f32": {
+    "cases": [
+      "audio_log_mel_time_major"
+    ],
+    "oracle": "numpy",
+    "python": "audio_transformer_primitives"
+  },
+  "audio_log_mel_time_major_model_filter_f32": {
+    "cases": [
+      "audio_log_mel_time_major"
+    ],
+    "oracle": "numpy",
+    "python": "audio_transformer_primitives"
+  },
+  "audio_lstm_step_f32": {
+    "cases": [
+      "audio_lstm_step"
+    ],
+    "oracle": "pytorch",
+    "python": "audio_transformer_primitives"
+  },
+  "audio_pad_or_truncate_f32": {
+    "cases": [
+      "audio_pad_or_truncate"
+    ],
+    "oracle": "numpy",
+    "python": "audio_transformer_primitives"
+  },
+  "audio_pcm_s16_to_mono_f32": {
+    "cases": [
+      "audio_pcm_s16_stereo_to_mono"
+    ],
+    "oracle": "numpy",
+    "python": "audio_transformer_primitives"
+  },
+  "audio_preemphasis_f32": {
+    "cases": [
+      "audio_preemphasis"
+    ],
+    "oracle": "numpy",
+    "python": "audio_transformer_primitives"
+  },
+  "audio_relative_shift_f32": {
+    "cases": [
+      "audio_relative_shift"
+    ],
+    "oracle": "numpy",
+    "python": "audio_transformer_primitives"
+  },
+  "audio_relative_sinusoidal_position_f32": {
+    "cases": [
+      "audio_relative_sinusoidal_position"
+    ],
+    "oracle": "pytorch",
+    "python": "audio_transformer_primitives"
+  },
+  "audio_relu_inplace_f32": {
+    "cases": [
+      "audio_relu_inplace"
+    ],
+    "oracle": "numpy",
+    "python": "audio_transformer_primitives"
+  },
+  "audio_resample_linear_f32": {
+    "cases": [
+      "audio_resample_linear_48k_to_16k",
+      "audio_resample_linear_44k1_to_16k"
+    ],
+    "oracle": "numpy",
+    "python": "audio_transformer_primitives"
+  },
+  "audio_resample_windowed_sinc_f32": {
+    "cases": [
+      "audio_resample_windowed_sinc"
+    ],
+    "oracle": "numpy",
+    "python": "audio_transformer_primitives"
+  },
+  "audio_scaled_residual_add_f32": {
+    "cases": [
+      "audio_scaled_residual_add"
+    ],
+    "oracle": "numpy",
+    "python": "audio_transformer_primitives"
+  },
+  "audio_scaled_residual_add_runtime_f32": {
+    "cases": [
+      "audio_scaled_residual_add"
+    ],
+    "oracle": "numpy",
+    "python": "audio_transformer_primitives"
+  },
+  "audio_stft_power_centered_model_window_f32": {
+    "cases": [
+      "audio_centered_window_stft",
+      "audio_stft_tables"
+    ],
+    "oracle": "numpy",
+    "python": "audio_transformer_primitives"
+  },
+  "audio_stft_power_centered_window_f32": {
+    "cases": [
+      "audio_centered_window_stft",
+      "audio_stft_tables"
+    ],
+    "oracle": "numpy",
+    "python": "audio_transformer_primitives"
+  },
+  "audio_stft_power_fft400_f32": {
+    "cases": [
+      "audio_stft_fft400_numpy",
+      "audio_stft_fft400_vs_direct"
+    ],
+    "oracle": "numpy",
+    "python": "audio_transformer_primitives"
+  },
+  "audio_stft_power_precomputed_f32": {
+    "cases": [
+      "audio_stft_table_numpy",
+      "audio_stft_precomputed_vs_direct"
+    ],
+    "oracle": "numpy",
+    "python": "audio_transformer_primitives"
+  },
+  "audio_stft_precompute_tables_f32": {
+    "cases": [
+      "audio_stft_tables"
+    ],
+    "oracle": "numpy",
+    "python": "audio_transformer_primitives"
+  },
+  "audio_transpose_channel_to_token_f32": {
+    "cases": [
+      "audio_channel_to_token_transpose"
+    ],
+    "oracle": "numpy",
+    "python": "audio_transformer_primitives"
+  },
+  "audio_wav_decode_memory_pcm16_mono_window_f32": {
+    "cases": [
+      "audio_wav_pcm16_chunked_decode"
+    ],
+    "oracle": "numpy",
+    "python": "audio_transformer_primitives"
+  },
+  "audio_whisper_log_mel_from_power_f32": {
+    "cases": [
+      "audio_whisper_log_mel"
+    ],
+    "oracle": "numpy",
+    "python": "audio_transformer_primitives"
+  },
+  "audio_whisper_log_mel_window_wav_pcm16_f32": {
+    "cases": [
+      "audio_global_log_mel_window",
+      "audio_whisper_log_mel",
+      "audio_slaney_filters",
+      "audio_stft_fft400_numpy"
+    ],
+    "oracle": "numpy",
+    "python": "audio_transformer_primitives"
+  },
+  "audio_whisper_mel_filters_slaney_f32": {
+    "cases": [
+      "audio_slaney_filters"
+    ],
+    "oracle": "numpy",
+    "python": "audio_transformer_primitives"
+  },
+  "audio_mel_filters_slaney_round_triangle_f32": {
+    "cases": [
+      "audio_slaney_rounded"
+    ],
+    "oracle": "numpy",
+    "python": "audio_transformer_primitives"
+  },
+  "gelu_erf_fp64_f32_inplace": {
+    "cases": [
+      "audio_erf_gelu_fp64_scalar"
+    ],
+    "oracle": "python_math",
+    "python": "audio_transformer_primitives"
+  },
+  "gelu_erf_fp64_f32_parallel_dispatch": {
+    "cases": [
+      "audio_erf_gelu_fp64_parallel"
+    ],
+    "oracle": "python_math",
+    "python": "audio_transformer_primitives"
+  },
+  "feature_concat": {
+    "cases": [
+      "feature_concat",
+      "feature_concat_inplace_expand"
+    ],
+    "oracle": "pytorch",
+    "python": "vision"
+  },
+  "feature_slice_copy": {
+    "cases": [
+      "feature_slice_copy"
+    ],
+    "oracle": "pytorch",
+    "python": "vision"
+  },
+  "im2patch": {
+    "cases": [
+      "im2patch_224x224_p16",
+      "im2patch_32x32_p8"
+    ],
+    "oracle": "pytorch",
+    "python": "vision"
+  },
+  "im2patch_fp16_round_f32": {
+    "cases": [
+      "im2patch_fp16_round_f32"
+    ],
+    "oracle": "pytorch",
+    "python": "vision"
+  },
+  "position_embeddings_add": {
+    "cases": [
+      "position_embeddings_add"
+    ],
+    "oracle": "pytorch",
+    "python": "vision"
+  },
+  "position_embeddings_add_at_offset": {
+    "cases": [
+      "position_embeddings_add_at_offset"
+    ],
+    "oracle": "pytorch",
+    "python": "vision"
+  },
+  "position_embeddings_add_tiled_2d": {
+    "cases": [
+      "position_embeddings_add_tiled_2d",
+      "position_embeddings_add_tiled_2d_qwen3vl_resize_order",
+      "position_embeddings_add_tiled_2d_ragged_edges"
+    ],
+    "oracle": "pytorch",
+    "python": "vision"
+  },
+  "position_embeddings_add_tiled_2d_align_corners": {
+    "cases": [
+      "position_embeddings_add_tiled_2d_align_corners"
+    ],
+    "oracle": "pytorch",
+    "python": "vision"
+  },
+  "rowwise_bias_add": {
+    "cases": [
+      "rowwise_bias_add"
+    ],
+    "oracle": "pytorch",
+    "python": "vision"
+  },
+  "spatial_merge_2x2": {
+    "cases": [
+      "spatial_merge_2x2"
+    ],
+    "oracle": "pytorch",
+    "python": "vision"
+  },
+  "spatial_merge_contiguous_tiled": {
+    "cases": [
+      "spatial_merge_contiguous_tiled"
+    ],
+    "oracle": "pytorch",
+    "python": "vision"
+  },
+  "vision_position_ids_2d_merge": {
+    "cases": [
+      "vision_position_ids_4x4_m2",
+      "vision_position_ids_6x6_m3"
+    ],
+    "oracle": "pytorch",
+    "python": "vision"
   }
 }
