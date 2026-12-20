@@ -54,7 +54,7 @@ class Gemma4ProviderContractTests(unittest.TestCase):
                     if op in rule["template_ops"]
                 }
                 lowered = next(item for item in self._lower(manifest, "prefill") if item["op"] == op)
-                self.assertTrue(lowered["kernel"].startswith("rmsnorm_forward_llama_production"), lowered)
+                self.assertEqual(lowered["kernel"], "rmsnorm_forward_llama_production_parallel_prefill", lowered)
                 self.assertEqual(lowered["resolved_contract"]["kernel_id"], lowered["kernel"])
                 # A stale hint must never override the circuit reduction contract.
                 template["kernels"][op] = "rmsnorm_forward"

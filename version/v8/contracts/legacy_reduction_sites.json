@@ -140,11 +140,8 @@
     "vision_encoder.body mlp_down gemm_nt_f16_clipped_n8": 1,
     "vision_encoder.body mlp_gate_up gemm_nt_f16_clipped_n8": 1,
     "vision_encoder.body out_proj gemm_nt_f16_clipped_n8": 1,
-    "vision_encoder.body post_attention_norm -": 1,
-    "vision_encoder.body post_ffn_norm -": 1,
     "vision_encoder.body q_proj gemm_nt_f16_clipped_n8": 1,
     "vision_encoder.body qk_norm -": 1,
-    "vision_encoder.body rmsnorm rmsnorm_forward": 2,
     "vision_encoder.body v_proj gemm_nt_f16_clipped_n8": 1,
     "vision_encoder.footer projector_fc2 gemm_nt_f16_clipped_n8": 1
   },
@@ -380,9 +377,7 @@
     "decoder.body mlp_down -": 1,
     "decoder.body mlp_gate_up -": 1,
     "decoder.body out_proj -": 1,
-    "decoder.body rmsnorm -": 2,
-    "decoder.footer logits -": 1,
-    "decoder.footer rmsnorm -": 1
+    "decoder.footer logits -": 1
   },
   "ministral3": {
     "decoder.body mlp_down -": 1,
@@ -432,16 +427,11 @@
     "decoder.footer final_rmsnorm -": 1,
     "decoder.footer logits -": 1
   },
-  "parakeet_tdt": {
-    "frontend.header audio_wav_decode -": 1
-  },
   "phi3": {
     "decoder.body mlp_down -": 1,
     "decoder.body mlp_gate_up -": 1,
     "decoder.body out_proj -": 1,
-    "decoder.body rmsnorm -": 2,
-    "decoder.footer logits -": 1,
-    "decoder.footer rmsnorm -": 1
+    "decoder.footer logits -": 1
   },
   "qwen2": {
     "decoder.body mlp_down -": 1,
