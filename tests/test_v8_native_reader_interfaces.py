@@ -97,3 +97,61 @@ int main(void) {
     subprocess.run(["cc", "-std=c11", "-I", str(ROOT), str(source),
                     "-o", str(binary), "-ljson-c", "-ldl", "-lm"], check=True)
     subprocess.run([binary], check=True)
+
+
+def check_invoice_order(pages):
+    """Check page identity without confusing layout coordinates for printed numbers."""
+    import re
+
+    assert len(pages) == 2
+    for text, expected in zip(pages, ("0142", "8927")):
+        assert text.count("NORTH MARKET") == 1
+        assert text.count("INVOICE") == 1
+        assert re.findall(r"\bINVOICE\s+(\d+)\b", text) == [expected]
+        assert ("0142" if expected == "8927" else "8927") not in text
+
+
+def test_invoice_order_rejects_bad_sequences():
+    first, second = "NORTH MARKET INVOICE 0142", "NORTH MARKET INVOICE 8927"
+    check_invoice_order([first, second])
+    for pages in ([first], [first, first], [second, first], [first, second, first],
+                  [first, second + " 0142"], [first, second + second]):
+        with pytest.raises(AssertionError):
+            check_invoice_order(pages)
+
+
+def test_native_ocr_ordered_pages(tmp_path):
+    """One loaded reader per interface, with a repeated header and a changed number."""
+    from time import perf_counter
+
+    root = package("CK_NATIVE_OCR_DIR")
+    from PIL import Image
+
+    subprocess.run(["sha256sum", "-c", "--quiet", "SHA256SUMS"], cwd=root, check=True)
+    images = []
+    for number in ("0142", "8927"):
+        path = tmp_path / f"{number}.ppm"
+        with Image.open(ROOT / "tests/fixtures/v8" / f"invoice-{number}.png") as image:
+            image.convert("RGB").save(path)
+        images.append(path)
+
+    lines = "".join(f"{path}\n" for path in images) + "/quit\n"
+    result = subprocess.run([CLI, "--reader", root], input=lines, text=True,
+                            capture_output=True, check=True, env=ENV, timeout=1800)
+    pages = [json.loads(line) for line in result.stdout.splitlines()]
+    check_invoice_order([page["text"] for page in pages])
+    for page in pages:
+        assert page["task"] == "ocr" and page["stop"] == "eos"
+        assert page["token_count"] == len(page["token_ids"]) > 0
+
+    with resident("--reader", root) as url:
+        endpoint = url + "/v1/images/read"
+        for index, (image, expected) in enumerate(zip(images, pages)):
+            if index:
+                post(endpoint, b"bad", "image/x-portable-pixmap", 400)
+            req = Request(endpoint, image.read_bytes(), {"Content-Type": "image/x-portable-pixmap"})
+            start = perf_counter()
+            with urlopen(req, timeout=900) as res:
+                actual = json.load(res)
+            print(f"HTTP page {index + 1} took {perf_counter() - start:.3f}s")
+            assert actual == expected
