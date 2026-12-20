@@ -163,3 +163,51 @@ def test_family_inventory_rejects_stale_mapping_and_incomplete_draft(tmp_path):
     assert families.status(checks, "arithmetic") == "blocked"
     assert families.status({}, "arithmetic") == "blocked"
     assert families.status(dict(status="fail"), "arithmetic") == "error"
+
+
+def test_ordered_exact_does_not_imply_upstream_ranking(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    import numpy as np
+    from tests.replay_checked_prefixes import compare, sha256_file
+
+    seq = SimpleNamespace(d={"vocab": 3}, values={"predictions": "scores"})
+    monkeypatch.setattr(checklist, "checked_decoder", lambda *_: seq)
+    ordered = dict(status="pass", ranking=True, bit_exact=True, build_identity_sha256="a"*64)
+    monkeypatch.setattr(checklist, "xray", lambda *_: ordered)
+    tokens = [1, 2]
+    (tmp_path / "capture.json").write_text(json.dumps(dict(tokens=tokens)))
+    for n in (1, 2):
+        folder = tmp_path / "pytorch" / str(n)
+        folder.mkdir(parents=True)
+        (folder / "tokens.json").write_text(json.dumps(dict(subject=tokens[:n])))
+        (folder / "ranking.json").write_text(json.dumps(dict(subject=0, oracle=0)))
+        logits = folder / "scores.bin"
+        np.array([2, 1, 0], np.float32).tofile(logits)
+        item = dict(checkpoint_id="scores", tensor_path=str(logits), sha256=sha256_file(logits),
+                    physical_shape=[3], logical_shape=[3], exported_dtype="fp32",
+                    physical_axis_names=["channel"], axis_names=["channel"])
+        (folder / "subject.json").write_text(json.dumps(dict(checkpoints=[item])))
+    path = tmp_path / "upstream.npz"
+    args = dict(model="toy", tokens=tokens, source="fixture",
+                logits=np.array([[2, 1, 0], [1, 2, 0]], np.float32))
+    np.savez(path, **args)
+    report = compare(tmp_path, "toy", path)
+    assert report["ordered_bit_exact"] and report["first_rank_difference"] == 2
+    assert report["positions"][1]["upstream_margin"] == 1.0
+    for change, message in [
+        (dict(model="another"), "model"),
+        (dict(tokens=[2, 1]), "token mismatch"),
+        (dict(logits=np.zeros((2, 2), np.float32)), "invalid upstream"),
+        (dict(logits=np.full((2, 3), np.nan, dtype=np.float32)), "invalid upstream"),
+    ]:
+        np.savez(path, **(args | change))
+        with pytest.raises(ValueError, match=message):
+            compare(tmp_path, "toy", path)
+    np.savez(path, **args)
+    ordered["bit_exact"] = False
+    with pytest.raises(ValueError, match="ordered comparison"):
+        compare(tmp_path, "toy", path)
+    ordered["bit_exact"] = True
+    logits.write_bytes(b"bad")
+    with pytest.raises(ValueError, match="checksum mismatch"):
+        compare(tmp_path, "toy", path)
