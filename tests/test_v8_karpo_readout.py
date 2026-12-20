@@ -24,6 +24,10 @@ def test_generated_readout_with_unequal_choice_counts(tmp_path):
     run, arena, view, _ = compile_checked_weight_graph(
         tmp_path, graph, {"readout.weight": weights}, declarations, source_config=config,
     )
+    projection = json.loads((tmp_path / "call.json").read_text())["operations"][0]
+    assert projection["resolved_contract"]["resolved_contract_id"] == (
+        "linear_rows_checked_no_bias_f32_scalar_fp64_accumulation"
+    )
     view("hidden")[:] = hidden
     counts = view("choice_counts", np.int32)
     counts[:] = [2, 5, 1]

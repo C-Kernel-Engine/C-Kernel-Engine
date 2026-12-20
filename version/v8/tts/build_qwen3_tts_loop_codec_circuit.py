@@ -10,20 +10,20 @@ from __future__ import annotations
 
 
 if __package__:
-    from .diagnostic_circuit import emit_diagnostic
+    from .diagnostic_circuit import emit_diagnostic, snapshot_sha256
     from .build_qwen3_tts_second_generated_frame_circuit import (
         ROOT, build_circuit as generated_frames, copy_ids,
     )
     from .build_qwen3_tts_first_frame_waveform_circuit import attach_codec
 else:
-    from diagnostic_circuit import emit_diagnostic
+    from diagnostic_circuit import emit_diagnostic, snapshot_sha256
     from build_qwen3_tts_second_generated_frame_circuit import (
         ROOT, build_circuit as generated_frames, copy_ids,
     )
     from build_qwen3_tts_first_frame_waveform_circuit import attach_codec
 
-SNAPSHOT_SHA256 = "6c309e3d804e87e2b75680680ef77e4bc0705396a9000bfc621cbd022051b57d"
 OUTPUT = ROOT / "build/qwen3-tts-diagnostics/qwen3_tts_loop_codec_bounded.json"
+SNAPSHOT_SHA256 = snapshot_sha256(OUTPUT)
 SCALAR_CODEC_CONV = "audio_conv1d_dilated_checked_channel_major_f32"
 AVX2_CODEC_CONV = SCALAR_CODEC_CONV + "_avx2_fma"
 

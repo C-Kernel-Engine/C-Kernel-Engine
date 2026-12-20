@@ -96,6 +96,22 @@ Run the same check locally against committed files.
 python3 scripts/check_execution_boundary.py origin/main HEAD --body-file /path/to/pr-body.md
 ```
 
+### Reduction contracts for v8 callers
+
+Declare the numerical operation at each reduction site. Check the kernel map
+and implementation for accumulator precision and summation order. For example,
+use `linear_rows_no_bias_scalar_fp64` for the checked scalar FP64 projection
+and `attention_packed_scalar_fp64` for scalar packed attention. Keep tree
+reductions and quantized providers distinct. A kernel ID alone cannot specify
+the required arithmetic.
+
+Run `make test-v8-shared-reductions` before replaying affected consumers with
+`scripts/check_provider_consumers.py`. When adding a shared requirement, migrate
+every affected caller, including nested builders and training graphs. Verify
+the graph diff before updating any pinned snapshot. Preserve enforcement in
+both bring-up and production. Add a negative test that removes the declaration
+or substitutes an incompatible provider.
+
 ### Pre-Merge Requirements
 
 Before merging to `main`, ALL of these must pass:

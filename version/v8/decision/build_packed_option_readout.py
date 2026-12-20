@@ -1,15 +1,5 @@
 """Author the generated option readout shared by packed decision requests."""
 
-from pathlib import Path
-
-from version.v8.scripts.strict_json_v8 import load_unique_json
-
-
-def scalar_prefill_contract(operation):
-    """Import only the requested decision site without changing unrelated provider selection."""
-    path = Path(__file__).resolve().parents[1] / "circuits/shared/decision_scalar_prefill.json"
-    return load_unique_json(path)[operation]
-
 
 def option_readout_graph(token_rows: int, questions: int, width: int, labels: int):
     if min(token_rows, questions, width, labels) <= 0:

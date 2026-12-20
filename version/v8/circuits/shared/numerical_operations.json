@@ -136,5 +136,51 @@
         "channel"
       ]
     }
+  },
+  "attention_packed_scalar_fp64": {
+    "op": "attention_ranges_checked",
+    "operation_interface": "attention.two_ranges.token_major.gqa.bf16.checked.v1",
+    "template_ops": [
+      "attention_packed_scalar_fp64"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "attention_ranges_scalar_fp64_reduction_bf16_eager_boundaries",
+        "validation": "validated",
+        "evidence": "tests/test_v8_nemotron_decision.py"
+      }
+    },
+    "checkpoint": {
+      "id": "checked.attention_packed_scalar_fp64",
+      "producer": "attention_packed_scalar_fp64",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  },
+  "linear_rows_no_bias_scalar_fp64": {
+    "op": "linear_rows_checked_no_bias",
+    "operation_interface": "linear.row_major.checked.zero_bias.fp32.v1",
+    "template_ops": [
+      "linear_rows_no_bias_scalar_fp64"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "linear_rows_checked_no_bias_f32_scalar_fp64_accumulation",
+        "validation": "validated",
+        "evidence": "tests/test_v8_karpo_readout.py"
+      }
+    },
+    "checkpoint": {
+      "id": "checked.linear_rows_no_bias_scalar_fp64",
+      "producer": "linear_rows_no_bias_scalar_fp64",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
   }
 }

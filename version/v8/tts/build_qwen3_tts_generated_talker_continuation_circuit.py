@@ -11,22 +11,22 @@ from __future__ import annotations
 import copy
 
 if __package__:
-    from .diagnostic_circuit import emit_diagnostic
+    from .diagnostic_circuit import emit_diagnostic, snapshot_sha256
     from .build_qwen3_tts_talker_predictor_frame_circuit import (
         ROOT, HIDDEN, build_circuit as generated_frame,
     )
     from .build_qwen3_tts_talker_prefill_cache_circuit import build_circuit as cached_prefill
     from .build_qwen3_tts_talker_decode_circuit import build_circuit as talker_decode
 else:
-    from diagnostic_circuit import emit_diagnostic
+    from diagnostic_circuit import emit_diagnostic, snapshot_sha256
     from build_qwen3_tts_talker_predictor_frame_circuit import (
         ROOT, HIDDEN, build_circuit as generated_frame,
     )
     from build_qwen3_tts_talker_prefill_cache_circuit import build_circuit as cached_prefill
     from build_qwen3_tts_talker_decode_circuit import build_circuit as talker_decode
 
-SNAPSHOT_SHA256 = "ec3f550767a7d8e9b052d3b2cea82d04f7d7db48d2b0a8c42f2da9c95b45a193"
 OUTPUT = ROOT / "version/v8/circuits/generated/qwen3_tts_generated_talker_continuation_bounded_generated.json"
+SNAPSHOT_SHA256 = snapshot_sha256(OUTPUT)
 VOCAB = 2048
 
 

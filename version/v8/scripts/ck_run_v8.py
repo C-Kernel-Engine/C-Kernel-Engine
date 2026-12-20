@@ -858,7 +858,19 @@ def step_regenerate_kernel_registry(force: bool = False) -> Path:
         },
         "kernels": maps,
     }
-    KERNEL_REGISTRY_PATH.write_text(json.dumps(registry, indent=2), encoding="utf-8")
+    # Parallel lowering jobs must see a complete registry, even during a forced
+    # rebuild. Keep the temporary file outside the *.json kernel map glob.
+    with tempfile.NamedTemporaryFile(
+        dir=KERNEL_REGISTRY_PATH.parent, prefix=".KERNEL_REGISTRY.", suffix=".tmp", delete=False
+    ) as handle:
+        temporary = Path(handle.name)
+    try:
+        temporary.write_text(json.dumps(registry, indent=2), encoding="utf-8")
+        if KERNEL_REGISTRY_PATH.exists():
+            shutil.copymode(KERNEL_REGISTRY_PATH, temporary)
+        os.replace(temporary, KERNEL_REGISTRY_PATH)
+    finally:
+        temporary.unlink(missing_ok=True)
     return KERNEL_REGISTRY_PATH
 
 

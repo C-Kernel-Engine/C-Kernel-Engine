@@ -27,7 +27,7 @@ def build_circuit(rows=50, memory=64, heads=15, kv_heads=5, head_dim=64, *, laye
     for port in ("key", "value"):
         prefix = f"model.vlm_with_expert.lm_expert.layers.{layer}.self_attn.{port[0]}_proj"
         op = linear(port, f"external:prefix_{port}", port, kv_width, kv_width, memory, prefix)
-        op.update(op="linear_rows_checked_no_bias", kernel="linear_rows_checked_no_bias_f32")
+        op.update(op="linear_rows_no_bias_scalar_fp64", kernel="linear_rows_checked_no_bias_f32")
         del op["weight_refs"]["bias"], op["params"]["call_constants"]["linear_bias_elements"]
         weights[prefix + ".weight"] = ([kv_width, kv_width], "F32")
         ops.append(op)

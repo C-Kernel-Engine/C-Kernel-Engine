@@ -30,13 +30,16 @@ def test_profile_rejects_stale_source_and_wrong_context(tmp_path):
 
 def test_worker_profile_does_not_pass_without_oracle_or_worker():
     entry = dict(circuit=dict(status='pass'), arithmetic=dict(status='pass'),
-                 generated=dict(memory='pass', structure='pass'))
+                 generated=dict(memory='pass', structure='pass', build_identity_sha256='pinned'))
     checks = dict(base=entry, draft=entry)
-    runs = {'pytorch': {'1024': dict(status='pass'), '2048': dict(status='blocked')}}
+    runs = {'pytorch': {'1024': dict(status='pass', ranking=True, build_identity_sha256='pinned'), '2048': dict(status='blocked')}}
     profile = checklist.nano_profile(checks, runs, 2048, dict(status='pass'))
     assert profile['status'] == 'blocked' and 4096 in profile['outside_capacity']
     assert checklist.nano_profile(checks, runs, 1024, dict(status='blocked'))['status'] == 'blocked'
     assert checklist.nano_profile(checks, runs, 128, dict(status='pass'))['status'] == 'blocked'
+    assert checklist.nano_profile(checks, runs, 1024, dict(status='pass'))['status'] == 'pass'
+    runs['pytorch']['1024']['build_identity_sha256'] = 'different'
+    assert checklist.nano_profile(checks, runs, 1024, dict(status='pass'))['status'] == 'fail'
 
 
 def test_missing_evidence(tmp_path):
@@ -76,3 +79,48 @@ def test_capture_capacity_and_token_range(tmp_path, monkeypatch):
     assert checklist.capture_pytorch(tmp_path, "qwen2", 2048)["status"] == "blocked"
     with pytest.raises(ValueError, match="invalid capture token"):
         checklist.capture_pytorch(tmp_path, "qwen2", 1024)
+
+
+@pytest.mark.parametrize("timeout", [0, -1, 7201, 0.5, True])
+def test_worker_budget_rejected_before_launch(timeout):
+    with pytest.raises(ValueError, match="timeout"):
+        checklist.run_worker_replay([], timeout)
+
+
+@pytest.mark.parametrize("args", [
+    ["--nano-worker-timeout", "600"],
+    ["--nano-worker", "--nano-bundle", ".", "--nano-worker-timeout", "7201"],
+])
+def test_worker_clock_scope(monkeypatch, args, capsys):
+    monkeypatch.setattr(checklist.sys, "argv", ["check", "verify", "--model", checklist.NANO, *args])
+    with pytest.raises(SystemExit) as error:
+        checklist.main()
+    assert error.value.code == 2
+    assert "--nano-worker-timeout requires" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("options,limit", [([], 240), ([7200], 7200)])
+def test_worker_budget_is_forwarded(tmp_path, monkeypatch, options, limit):
+    (tmp_path / "ck-chat").write_bytes(b"fixture")
+
+    def run(command, timeout):
+        assert timeout == limit
+        raise checklist.subprocess.TimeoutExpired(command, timeout)
+
+    monkeypatch.setattr(checklist, "run_worker_replay", run)
+    row = checklist.attempt(checklist.worker_probe, tmp_path, 2048, *options)
+    assert row["status"] == "fail" and "TimeoutExpired" in row["reason"]
+
+
+def test_worker_real_timeout_stops_descendant(tmp_path):
+    # A descendant holding the replay lock would block the next verification.
+    import fcntl
+    lock = tmp_path / "lock"
+    child = "import fcntl,sys,time; f=open(sys.argv[1],'w'); fcntl.flock(f,2); f.write('ready'); f.flush(); time.sleep(15)"
+    parent = "import subprocess,sys; subprocess.run([sys.executable,'-c',*sys.argv[1:]])"
+    row = checklist.attempt(checklist.run_worker_replay,
+                            [checklist.sys.executable, "-c", parent, child, str(lock)], 1)
+    assert row["status"] == "fail" and "TimeoutExpired" in row["reason"]
+    assert lock.read_text() == "ready"
+    with lock.open() as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)

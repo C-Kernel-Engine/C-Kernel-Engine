@@ -67,6 +67,34 @@ class KernelOracleReportingTest(unittest.TestCase):
                     selection=dict(expected_executions=[dict(kind="python", id="second")]))))
                 self.assertEqual(nightly.merge_environment_reports(primary, root, 1), 1)
 
+    def test_registered_multicase_diagnostics_preserve_named_results(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            probe = Path(tmp) / "noisy_cases.py"
+            probe.write_text(
+                "import os, unittest\n"
+                "class Probe(unittest.TestCase):\n"
+                "    def test_first(self): os.write(2, b'native warning')\n"
+                "    def test_second(self): os.write(2, b'reduction gap\\n')\n"
+                "    def test_skipped(self): self.skipTest('missing fixture')\n"
+                "    def test_failed(self): self.fail('real failure')\n"
+            )
+            suite = nightly.TestSuite("noisy", "inference", probe,
+                unittest_targets=tuple("noisy_cases.Probe.test_" + name
+                                       for name in ("first", "second", "skipped")))
+            with mock.patch.dict(os.environ, PYTHONPATH=tmp):
+                result = nightly.run_python_test(suite)
+                self.assertEqual(result.status, "pass", result.error_msg)
+                self.assertEqual([(row.case_id, row.status) for row in result.sub_tests], [
+                    ("noisy_cases.Probe.test_first", "pass"),
+                    ("noisy_cases.Probe.test_second", "pass"),
+                    ("noisy_cases.Probe.test_skipped", "not_tested"),
+                ])
+                suite.unittest_targets = ("noisy_cases.Probe",)
+                failed = nightly.run_python_test(suite)
+                self.assertEqual(failed.status, "fail")
+                self.assertIn(("noisy_cases.Probe.test_failed", "fail"),
+                              [(row.case_id, row.status) for row in failed.sub_tests])
+
     def test_single_unittest_with_interleaved_native_output(self):
         trace = ("test_rows (suite.Model.test_rows) ... [transformers] loading model\n"
                  "ok\n\n-----\nRan 1 test in 1.2s\n\nOK\n")

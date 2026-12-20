@@ -64,7 +64,7 @@ def run_projection(build_dir, features, factor, weights):
     graph = Graph("pee_preencode", rows, inner, 1, width)
     graph.buffers["projection"] = {"shape": [rows, width]}
     node = linear("projection", "external:input", "projection", inner, width, rows, "preencode")
-    node.update(op="linear_rows_checked_no_bias", kernel="linear_rows_checked_no_bias_f32",
+    node.update(op="linear_rows_no_bias_scalar_fp64", kernel="linear_rows_checked_no_bias_f32",
                 weight_refs={"weight": "preencode.weight"})
     del node["params"]["call_constants"]["linear_bias_elements"]
     graph.ops.append(node)

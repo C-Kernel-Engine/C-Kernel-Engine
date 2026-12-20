@@ -45,6 +45,18 @@ def miniature(draft=False):
     return decoder(template=spec, context=4, draft=draft)
 
 
+def fill_miniature(memory, arena):
+    rng = np.random.default_rng(200)
+    for item in memory["weights"]["entries"]:
+        arr = np.ndarray((item["size"],), np.uint8, buffer=arena, offset=item["abs_offset"])
+        if item["dtype"] == "I8":
+            arr[:] = 123 if "scale" in item["name"] else rng.integers(0, 256, len(arr), dtype=np.uint8)
+        else:
+            target = arr.view(np.float32 if item["dtype"] == "F32" else np.uint16)
+            x = rng.normal(1 if "norm" in item["name"] else 0, 0.1, target.shape).astype(np.float32)
+            target[:] = x if target.dtype == np.float32 else x.view("I") >> 16
+
+
 @pytest.mark.parametrize("draft", [False, True])
 def test_native_step(tmp_path, draft):
     seq = miniature(draft)
@@ -60,15 +72,7 @@ def test_native_step(tmp_path, draft):
     size = memory["arena"]["total_size"]
     raw = ctypes.create_string_buffer(size + 64)
     arena = (ctypes.c_ubyte * size).from_buffer(raw, (-ctypes.addressof(raw)) % 64)
-    rng = np.random.default_rng(200)
-    for item in memory["weights"]["entries"]:
-        arr = np.ndarray((item["size"],), np.uint8, buffer=arena, offset=item["abs_offset"])
-        if item["dtype"] == "I8":
-            arr[:] = 123 if "scale" in item["name"] else rng.integers(0, 256, len(arr), dtype=np.uint8)
-        else:
-            target = arr.view(np.float32 if item["dtype"] == "F32" else np.uint16)
-            x = rng.normal(1 if "norm" in item["name"] else 0, 0.1, target.shape).astype(np.float32)
-            target[:] = x if target.dtype == np.float32 else x.view("I") >> 16
+    fill_miniature(memory, arena)
 
     def view(name):
         item = next(i for i in memory["activations"]["buffers"] if i["name"] == name)
@@ -110,3 +114,75 @@ def test_native_step(tmp_path, draft):
     view("position")[0] = 0
     view("token")[0] = 64
     assert fn(arena, size) != 0
+
+
+def test_checked_sequence_persistent_capture(tmp_path, monkeypatch):
+    from version.v8.scripts.xray_checked_sequence_v8 import inspect_sequence, capture
+    from version.v8.scripts.bringup_checklist_v8 import xray, capture_pytorch, NANO
+
+    bundle = tmp_path / "base"
+    layout, *_ = compile_sequence(bundle, miniature())
+    seq, ir, identity = inspect_sequence(bundle, lambda context: miniature())
+    arena = bytearray(layout["memory"]["arena"]["total_size"])
+    fill_miniature(layout["memory"], arena)
+    (bundle / "arena.bin").write_bytes(arena)
+    folder = tmp_path / "pytorch" / "2"
+    result = capture(bundle, seq, ir, identity, [7, 9], folder, "miniature")
+    for key, data in result.items():
+        (folder / (key + ".json")).write_text(json.dumps(data))
+    assert (bundle / "arena.bin").read_bytes() == arena
+    assert result["ranking"]["top1_match"]
+    row = xray(tmp_path, "miniature", "pytorch", 2)
+    assert row["checkpoints"] > 2 and not row["unresolved"]
+    assert row["status"] == "pass", row
+    assert row["bit_exact"]
+    assert len(row["build_identity_sha256"]) == 64
+    assert result["subject"]["checkpoints"][-1]["checkpoint_id"] == seq.values["predictions"]
+    # Alter the saved scores without touching the earlier boundaries.
+    last = result["subject"]["checkpoints"][-1]
+    from pathlib import Path
+    import hashlib
+    path = Path(last["tensor_path"])
+    values = np.fromfile(path, dtype=np.float32)
+    values[0] += 1
+    values.tofile(path)
+    last["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+    (folder / "subject.json").write_text(json.dumps(result["subject"]))
+    bad = xray(tmp_path, "miniature", "pytorch", 2)
+    assert bad["status"] == "fail"
+    assert bad["first_divergence"]["checkpoint_id"] == seq.values["predictions"]
+    with pytest.raises(ValueError, match="invalid capture token"):
+        capture(bundle, seq, ir, identity, [seq.d["vocab"]], folder, "miniature")
+
+    # Exercise the public adapter on a real miniature call IR. Its synthetic
+    # single-row dimensions cannot describe cache capacity or vocabulary.
+    from version.v8.scripts import nemochonk_nano_v8, build_nano_v8
+
+    def sequence(context):
+        assert context == 4
+        return miniature()
+
+    def synthetic_index(checkpoint, spec):
+        assert checkpoint == tmp_path
+        tensors = {}
+        for region in layout["memory"]["weights"]["entries"]:
+            key = region["name"]
+            pattern = seq.names[key]
+            count = seq.graph.weights[key][0][0] if "*" in pattern else 1
+            size = region["size"] // count
+            for index in range(count):
+                tensors[pattern.replace("*", str(index))] = (
+                    checkpoint / "fixture.bin", region["abs_offset"] + size * index, size)
+        return tensors
+
+    monkeypatch.setattr(nemochonk_nano_v8, "decoder", sequence)
+    monkeypatch.setattr(build_nano_v8, "index", synthetic_index)
+    (tmp_path / "fixture.bin").write_bytes(arena)
+    plan = dict(runtime=str(tmp_path), checkpoint=str(tmp_path), tokens=[7, 9])
+    (tmp_path / "capture.json").write_text(json.dumps(plan))
+    assert capture_pytorch(tmp_path, NANO, 5)["status"] == "blocked"
+    assert capture_pytorch(tmp_path, NANO, 2)["bit_exact"]
+    arena[layout["memory"]["weights"]["entries"][0]["abs_offset"]] ^= 1
+    (bundle / "arena.bin").write_bytes(arena)
+    with pytest.raises(ValueError, match="weight mismatch"):
+        capture_pytorch(tmp_path, NANO, 2)

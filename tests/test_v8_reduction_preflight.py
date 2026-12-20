@@ -120,16 +120,16 @@ def test_logical_matmul_requires_a_reduction_without_provider_pin(phase, catalog
 
 
 @pytest.mark.parametrize("operation,provider", [
-    ("attention_ranges_checked", "attention_ranges_checked_bf16"),
+    ("attention_packed_scalar_fp64", "attention_ranges_checked_bf16"),
     ("attention_packed_tree64", "attention_ranges_checked_bf16_tree64"),
-    ("linear_rows_checked_no_bias", "linear_rows_checked_no_bias_f32"),
+    ("linear_rows_no_bias_scalar_fp64", "linear_rows_checked_no_bias_f32"),
 ])
 def test_shared_decision_reductions_require_exact_provider(operation, provider):
     from version.v8.decision.build_karpo_readout import build_circuit
     from version.v8.decision.nemotron_decision import build
     from version.v8.decision.packed_question_layout import PackedQuestionLayout
 
-    if operation == "linear_rows_checked_no_bias":
+    if operation == "linear_rows_no_bias_scalar_fp64":
         graph, _, _ = build_circuit(2, width=16, labels=4)
     else:
         layout = PackedQuestionLayout((0, 1), (0, 1), ((0, 2, 2, 2),) * 2, (), (("a", 1, ()),))
@@ -147,3 +147,64 @@ def test_shared_decision_reductions_require_exact_provider(operation, provider):
     del kernels["kernels"][provider]
     with pytest.raises(resolver.ContractError, match="resolved to 0 kernels"):
         resolver.resolve_contract(circuit, contracts, kernels, operation, "prefill")
+
+
+@pytest.fixture(scope="module")
+def shared_plans():
+    shared = resolver.load_json(V8 / "circuits/shared/numerical_operations.json")
+    contracts = resolver.load_json(resolver.DEFAULT_CONTRACTS)
+    catalog = resolver.load_kernel_capabilities(contracts=contracts)
+    plans = {}
+    for op, rule in shared.items():
+        for phase, request in rule["phases"].items():
+            args = ({"required_numerical_contracts": {op: rule}}, contracts, catalog, op, phase)
+            if request["validation"] == "validated":
+                plan = resolver.resolve_contract(*args, mode="production")
+            else:
+                with pytest.raises(resolver.ContractError, match="unvalidated contract"):
+                    resolver.resolve_contract(*args, mode="production")
+                plan = resolver.resolve_contract(*args, mode="bringup")
+            plans[op, phase] = catalog["kernels"][plan["kernel"]["id"]]
+    return shared, contracts["contracts"], plans
+
+
+def test_global_shared_operations_reject_unplanned_aliases(shared_plans):
+    """A direct binding cannot bypass a shared requirement, even during bring-up."""
+    from dsl_compiler.graph_ir import _guard_unresolved_reduction
+
+    shared, contracts, plans = shared_plans
+    for provider in plans.values():
+        for mode in ("bringup", "production"):
+            with pytest.raises(RuntimeError, match="explicit numerical reduction plan"):
+                _guard_unresolved_reduction(provider, contracts, shared, mode)
+
+
+def test_diagnostic_builders_declare_shared_reductions(monkeypatch, shared_plans):
+    """Check all pinned builders without weights, including graphs outside built-in inventory."""
+    import importlib
+
+    from dsl_compiler.reduction_preflight import operation_sites
+    from version.v8.scripts.export_diagnostic_circuit_v8 import catalog, verify_snapshot
+
+    _, _, plans = shared_plans
+    operations = {}
+    for (op, phase), provider in plans.items():
+        if phase == "prefill":
+            operations.setdefault(provider["id"], set()).add(op)
+    for folder in ("decision", "tts", "scripts"):
+        monkeypatch.syspath_prepend(str(V8 / folder))
+    for name, recipe in catalog().items():
+        source = V8 / recipe["builder"]
+        builder = importlib.import_module(source.stem)
+        assert Path(builder.__file__).resolve() == source
+        graph = builder.build_circuit()
+        for block, section, node in operation_sites(graph):
+            provider = node.get("kernel")
+            if provider in operations:
+                assert node["op"] in operations[provider], (
+                    f"{name} {block}.{section} {node.get('id')} binds {provider} "
+                    f"without declaring one of {sorted(operations[provider])}"
+                )
+        verify_snapshot(graph, name)
+        if hasattr(builder, "SNAPSHOT_SHA256"):
+            assert builder.SNAPSHOT_SHA256 == recipe["sha256"], name

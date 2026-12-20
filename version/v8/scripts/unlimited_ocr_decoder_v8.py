@@ -85,7 +85,7 @@ def _prefill_block(rows, width, heads, inner, routing=None, *, past_rows=0, ring
         if ring:
             memory = past_rows
     scratch = memory + elements
-    context = emit("attention_ranges_checked","context",
+    context = emit("attention_packed_scalar_fp64","context",
                    {"query": q,"key": k,"value": v,"ranges": "external:ranges"},
                    {"Q": rows,"S": memory,"H": heads,"G": heads,"D": dim,"X": scratch,"scale": dim**-0.5},
                    {"query_elements": elements,"key_elements": memory*width,"value_elements": memory*width,
@@ -111,7 +111,7 @@ def _prefill_block(rows, width, heads, inner, routing=None, *, past_rows=0, ring
         shapes.update(router_logits=[rows,experts], ids=[rows,top_k], scores=[rows,top_k],
                       routed=[rows,width], routes=[rows,top_k,width])
         logits = linear("router_logits",logits_in,"router_logits",width,experts,rows,"mlp.gate")
-        logits.update(op="linear_rows_checked_no_bias",kernel="linear_rows_checked_no_bias_f32")
+        logits.update(op="linear_rows_no_bias_scalar_fp64",kernel="linear_rows_checked_no_bias_f32")
         del logits["weight_refs"]["bias"]
         del logits["params"]["call_constants"]["linear_bias_elements"]
         ops.append(logits)

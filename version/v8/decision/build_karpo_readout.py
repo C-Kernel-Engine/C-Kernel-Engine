@@ -1,6 +1,6 @@
 """Declare Karpo's FP32 readout from supplied final backbone marker rows."""
 
-from version.v8.decision.build_packed_option_readout import candidate_softmax, scalar_prefill_contract
+from version.v8.decision.build_packed_option_readout import candidate_softmax
 from version.v8.scripts.replay_bf16_projection_bundle_v8 import projection_graph
 
 
@@ -14,11 +14,9 @@ def build_circuit(questions, width=1024, labels=255):
               "choice_counts": [questions], "probabilities": [questions, labels]}
     graph["activation_buffers"] = {name: {"shape": shape} for name, shape in shapes.items()}
     graph["activation_bindings"] = {name: name for name in shapes}
-    projection = "linear_rows_checked_no_bias"
-    graph.setdefault("required_numerical_contracts", {})[projection] = scalar_prefill_contract(projection)
     graph["block_types"]["block"]["body"]["ops"] = [
         {
-            "id": "readout", "op": projection,
+            "id": "readout", "op": "linear_rows_no_bias_scalar_fp64",
             "kernel": "linear_rows_checked_no_bias_f32", "returns_status": True,
             "weight_refs": {"weight": "readout.weight"},
             "graph_slots": {"inputs": {"input": "external:hidden"}, "outputs": {"output": "scores"}},

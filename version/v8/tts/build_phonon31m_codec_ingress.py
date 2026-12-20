@@ -49,7 +49,7 @@ def build_circuit(frames):
     }
     project = linear("mimi_output_projection", "denormalized", "codec_features",
                      LATENT_WIDTH, CODEC_WIDTH, frames, "mimi_output_projection")
-    project.update(op="linear_rows_checked_no_bias", kernel="linear_rows_checked_no_bias_f32",
+    project.update(op="linear_rows_no_bias_scalar_fp64", kernel="linear_rows_checked_no_bias_f32",
                    weight_refs={"weight": "mimi_output_projection.weight"})
     del project["params"]["call_constants"]["linear_bias_elements"]
     graph["block_types"]["block"]["body"]["ops"] = [scale, add, project]

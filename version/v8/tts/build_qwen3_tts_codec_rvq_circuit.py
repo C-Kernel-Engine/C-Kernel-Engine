@@ -108,7 +108,7 @@ def build_circuit(*, frames: int = 46, vocabulary: int = 2048,
                 "transpose_output_stride": codebook_width,
                 "transpose_rows": codebook_width,
                 "transpose_columns": frames}}}, "token_major")
-    append({"id": "acoustic_projection", "op": "linear_rows_checked_no_bias",
+    append({"id": "acoustic_projection", "op": "linear_rows_no_bias_scalar_fp64",
             "kernel": "linear_rows_checked_no_bias_f32", "returns_status": True,
             "weight_refs": {"weight": "codec.acoustic.output_projection.weight"},
             "graph_slots": {"inputs": {"input": "acoustic_token"},

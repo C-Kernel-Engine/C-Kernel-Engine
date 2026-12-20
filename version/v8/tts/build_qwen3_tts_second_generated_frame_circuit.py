@@ -10,7 +10,7 @@ from __future__ import annotations
 import copy
 
 if __package__:
-    from .diagnostic_circuit import emit_diagnostic
+    from .diagnostic_circuit import emit_diagnostic, snapshot_sha256
     from .build_qwen3_tts_generated_talker_continuation_circuit import (
         ROOT, HIDDEN, build_circuit as first_continuation,
     )
@@ -18,7 +18,7 @@ if __package__:
         build_circuit as predictor_frame,
     )
 else:
-    from diagnostic_circuit import emit_diagnostic
+    from diagnostic_circuit import emit_diagnostic, snapshot_sha256
     from build_qwen3_tts_generated_talker_continuation_circuit import (
         ROOT, HIDDEN, build_circuit as first_continuation,
     )
@@ -26,8 +26,8 @@ else:
         build_circuit as predictor_frame,
     )
 
-SNAPSHOT_SHA256 = "8c9abc738c3048530ab132e6efab44f53b196fbc558a7cbcd81228b8d720a0bc"
 OUTPUT = ROOT / "version/v8/circuits/generated/qwen3_tts_second_generated_frame_bounded_generated.json"
+SNAPSHOT_SHA256 = snapshot_sha256(OUTPUT)
 TALKER_VOCAB = 3072
 TALKER_EOS_ID = 2150
 PREFIX = "second_"
