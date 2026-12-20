@@ -132,6 +132,9 @@ def test_checked_sequence_persistent_capture(tmp_path, monkeypatch):
         (folder / (key + ".json")).write_text(json.dumps(data))
     assert (bundle / "arena.bin").read_bytes() == arena
     assert result["ranking"]["top1_match"]
+    route, = result["routing"].values()
+    assert route["positions"] == 2
+    assert sum(route["counts"].values()) == 6
     row = xray(tmp_path, "miniature", "pytorch", 2)
     assert row["checkpoints"] > 2 and not row["unresolved"]
     assert row["status"] == "pass", row
@@ -230,6 +233,10 @@ def test_prefix_capture_never_reads_native_router_scores(tmp_path, monkeypatch):
         separate = capture(bundle, seq, ir, identity, tokens[:n], tmp_path / f"cold-{n}", "miniature")
         assert combined[n]["tokens"] == separate["tokens"]
         assert combined[n]["ranking"] == separate["ranking"]
+        assert combined[n]["routing"] == separate["routing"]
+        route, = combined[n]["routing"].values()
+        assert route["positions"] == n
+        assert sum(route["counts"].values()) == n * route["rows"] * route["top_k"]
         for side in ("oracle", "subject"):
             assert [v["sha256"] for v in combined[n][side]["checkpoints"]] == [
                 v["sha256"] for v in separate[side]["checkpoints"]]
@@ -298,3 +305,19 @@ def test_compiled_oracle_preserves_reduction_order(monkeypatch):
 
     for slow, compiled in zip(run(None), run(wide_reference_accel), strict=True):
         assert torch.equal(slow, compiled)
+
+
+def test_router_capture_rejects_early_order_and_missing_positions():
+    from version.v8.scripts.xray_checked_sequence_v8 import RouterReplay
+
+    routes = RouterReplay(miniature())
+    key, = routes.calls
+    ids = np.array([3, 1, 2])
+    with pytest.raises(ValueError, match="router mismatch .* position 0"):
+        routes.observe(key, ids[::-1], ids)
+    for bad in (np.array([1, 1, 2]), np.array([12, 1, 2])):
+        with pytest.raises(ValueError, match="invalid"):
+            routes.observe(key, bad, bad)
+    routes.observe(key, ids, ids)
+    with pytest.raises(ValueError, match="incomplete router"):
+        routes.finish(2)

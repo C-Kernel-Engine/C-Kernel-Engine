@@ -41,7 +41,8 @@ def _load_json_file(path: Path) -> dict[str, Any]:
 
 def _load_config(path: Path) -> dict[str, Any]:
     if path.is_dir():
-        path = path / "config.json"
+        params = path / "params.json"
+        path = params if params.is_file() and not (path / "config.json").exists() else path / "config.json"
     if not path.exists():
         raise FileNotFoundError(path)
     return _load_json_file(path)
@@ -56,7 +57,35 @@ def _model_root(path: Path) -> Path:
 
 
 def _text_config(config: dict[str, Any]) -> dict[str, Any]:
-    return text_config(config)
+    text = text_config(config)
+    if "hybrid_layer_pattern" not in text:
+        return text
+    aliases = {"n_layers": "num_hidden_layers", "dim": "hidden_size", "hidden_dim": "intermediate_size",
+               "n_heads": "num_attention_heads", "n_kv_heads": "num_key_value_heads"}
+    normalized = dict(text)
+    for source, target in aliases.items():
+        if source in text:
+            if type(text[source]) is not int or text[source] <= 0 or text.get(target, text[source]) != text[source]:
+                raise ValueError(f"invalid or conflicting {source} and {target}")
+            normalized[target] = text[source]
+    return normalized
+
+
+def _component_candidates(text):
+    """Structural hints only. Do not select providers or authorize conversion."""
+    pattern = text.get("hybrid_layer_pattern")
+    moe = text.get("moe") or {}
+    dims = {"width": text.get("hidden_size"), "vocab": text.get("vocab_size"),
+            "heads": text.get("num_attention_heads"), "head_width": text.get("head_dim"),
+            "experts": moe.get("num_experts"), "top_k": moe.get("num_experts_per_tok")}
+    candidates = []
+    for path in sorted((SCRIPT_DIR.parent / "circuits/components").glob("*.json")):
+        doc = _load_json_file(path)
+        if not isinstance(doc, dict) or doc.get("pattern") != pattern:
+            continue
+        if all(type(v) is int and doc.get("dimensions", {}).get(k) == v for k, v in dims.items()):
+            candidates.append(path.stem)
+    return candidates
 
 
 def _infer_arch(config: dict[str, Any]) -> str:
@@ -154,6 +183,11 @@ def _instella_moe_layers(config: dict[str, Any]) -> list[str]:
 
 def _layer_kinds(arch: str, config: dict[str, Any]) -> list[str]:
     text = _text_config(config)
+    if "hybrid_layer_pattern" in text:
+        pattern = text["hybrid_layer_pattern"]
+        if not isinstance(pattern, str) or not pattern or len(pattern) != text.get("num_hidden_layers"):
+            raise ValueError("hybrid_layer_pattern must contain one symbol per layer")
+        return list(pattern)
     if arch == "nemotron_h":
         schedule = text.get("layers_block_type")
         count = int(text.get("num_hidden_layers", len(schedule) if isinstance(schedule, list) else 0) or 0)
@@ -177,6 +211,9 @@ def _layer_kinds(arch: str, config: dict[str, Any]) -> list[str]:
 
 
 def _required_ops(arch: str, config: dict[str, Any], layer_kinds: list[str]) -> list[str]:
+    if "hybrid_layer_pattern" in _text_config(config):
+        # Symbols are checkpoint-specific. Assess providers through the component checklist.
+        return []
     ops = {"embedding", "rmsnorm", "matmul", "residual_add", "logits"}
     if any(kind in {"attention", "full_attention", "sliding_attention", "attention_or_sliding_attention"} for kind in layer_kinds):
         ops.update({"attention", "rope"})
@@ -472,6 +509,7 @@ def _weights_audit(root: Path, arch: str) -> dict[str, Any]:
         "index": str(index),
         "families": report.get("families", {}),
         "layer_count": report.get("layer_count", 0),
+        "nextn_candidates": report.get("nextn_candidates", []),
         "tensor_count": report.get("tensor_count", 0),
         "shard_count": report.get("shard_count", 0),
         "model_map_status": report.get("model_map_status"),
@@ -490,6 +528,8 @@ def inspect_config(config: dict[str, Any], *, model_root: Path | None = None, in
             missing_ops.append("nemotron_backbone_schedule")
         if mixed_weights(config) or mixed_weights(text):
             missing_ops.append("nemotron_mixed_precision_mapping")
+    if "hybrid_layer_pattern" in text:
+        missing_ops.append("hybrid_schedule_validation")
     if "baseten_modeling_overrides" in config:
         missing_ops.extend(["checkpoint_attention_override", "checkpoint_decision_readout"])
     kernel_report = _kernel_registry_report(required_ops)
@@ -541,8 +581,20 @@ def inspect_config(config: dict[str, Any], *, model_root: Path | None = None, in
             "The Gemma 4 backbone is a reuse candidate. The checkpoint declares "
             "attention and readout semantics that require a separate execution contract."
         )
+    if "hybrid_layer_pattern" in text:
+        report["component_candidates"] = _component_candidates(text)
+        # Raw symbols are publisher-defined. A generic dense sketch is misleading.
+        template_suggestion["block_sketch"] = None
+        report["notes"].append("Check the publisher schedule and packed tensor mapping before selecting a component.")
     if include_weights:
-        report["weights_audit"] = _weights_audit(model_root or Path("."), arch)
+        weights = _weights_audit(model_root or Path("."), arch)
+        report["weights_audit"] = weights
+        n = report["num_layers"]
+        candidates = weights.get("nextn_candidates", [])
+        if (n > 0 and candidates and len(candidates) == declared["steps"]
+                and weights["layer_count"] == n + len(candidates)
+                and candidates == list(range(n, n + len(candidates)))):
+            weights["appended_nextn_layer_ids"] = candidates
     return report
 
 
@@ -596,7 +648,7 @@ def _notes(arch: str, config: dict[str, Any], layer_kinds: list[str], missing_op
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Inspect a model config and report CK v8 compatibility contract")
-    ap.add_argument("config", type=Path, help="config.json or model directory")
+    ap.add_argument("config", type=Path, help="config.json, params.json or model directory")
     ap.add_argument("--json-out", type=Path)
     ap.add_argument("--weights-audit", action="store_true", help="audit safetensors index tensor families if present")
     ap.add_argument("--suggest-template", action="store_true", help="include candidate template/circuit sketch (currently included by default)")

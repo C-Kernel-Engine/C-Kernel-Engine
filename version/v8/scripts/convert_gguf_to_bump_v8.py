@@ -4422,6 +4422,8 @@ def main() -> None:
                 f"[gguf] version={version} source_arch={arch} circuit={resolved_template}{identity} "
                 f"tensors={n_tensors} kv={n_kv} alignment={alignment} data_start={data_start}"
             )
+            if conversion_blocker:
+                print(f"[gguf] {conversion_blocker}")
             print("[gguf] tensor types:")
             for tcode, cnt in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])):
                 b = bytes_by_type.get(tcode)

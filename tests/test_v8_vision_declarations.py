@@ -14,10 +14,12 @@ from version.v8.scripts.build_pixtral_encoder_v8 import patch_encoder
 
 @pytest.mark.parametrize("build,args,digest", [
     (patch_encoder, (56, 56, 14, 1024, 16, 4096, 24, 3072, 2, 1e-5),
-     "1f40d688a3a61a764ab43ba87d602635bf3dfdd72533e8ee6ce525a443c140f4"),
-    (single_crop, (), "b19fa224f9a9e9cd9aebbe230ff1624ad35af194ab262647e5e512b24a3c78bb"),
+     "0bfba868520d67e1ae6470fa6ddf7684f13f4bcdff8f0c9500d5215d2a75bc7a"),
+    (single_crop, (), "d986603dc00e9acbd274d224f820c2d1542e9ac469fa8226e2c4efb6307ae3e8"),
 ])
 def test_published_graph_and_weight_order(build, args, digest):
+    # The shared contract in #1703 names the no-bias op linear_rows_no_bias_scalar_fp64.
+    # Verified against ae2ecc54a. Only op labels changed (172 Pixtral and one Phi).
     # Phi baseline from 1fc9dd17f. Pixtral changes only the 50 RMSNorm providers
     # to accumulate FP32 squares in FP64. Include weight inventory order,
     # shapes, call constants, graph edges, execution exports and provider IDs.

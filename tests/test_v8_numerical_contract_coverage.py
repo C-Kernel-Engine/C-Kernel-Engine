@@ -170,6 +170,31 @@ def test_xray_reduction_precedes_tensor_comparison():
     )
 
 
+def test_shared_replay_matches_resolver_and_rejects_stale_checkpoint(catalog):
+    from dsl_compiler.configuration import _graph_ir_contract_metadata
+    from version.v8.scripts.codegen_checked_calls_v8 import (
+        CheckedCallCodegenError, _verify_numerical_binding,
+    )
+
+    registry, providers = catalog
+    shared = resolver.load_json(V8 / "circuits/shared/numerical_operations.json")
+    for name, rule in shared.items():
+        for phase in rule["phases"]:
+            plan = resolver.resolve_contract(
+                {"required_numerical_contracts": {name: rule}}, registry, providers,
+                operation=name, phase=phase,
+            )
+            kernel = resolver.load_json(V8 / "kernel_maps" / (plan["kernel"]["id"] + ".json"))
+            call = dict(op=name, function=plan["kernel"]["function"],
+                        required_contract=plan["requirements"],
+                        resolved_contract=_graph_ir_contract_metadata(plan))
+            args = call, kernel, phase, shared, registry["contracts"]
+            _verify_numerical_binding(*args)
+            del call["resolved_contract"]["checkpoint"]
+            with pytest.raises(CheckedCallCodegenError, match="numerical contract.*checkpoint"):
+                _verify_numerical_binding(*args)
+
+
 def test_generated_reductions(tmp_path):
     import json
     import numpy as np
@@ -251,6 +276,25 @@ def test_generated_reductions(tmp_path):
         else:
             first["resolved_contract"]["resolved_contract_id"] = "rmsnorm_checked_fp32_square_fp64_sum"
         with pytest.raises(CheckedCallCodegenError, match="numerical contract"):
+            emit_checked_calls(plan, V8.parent.parent)
+
+    for path, value in (
+        ("operation", "unrelated"),
+        ("checkpoint.id", "wrong.checkpoint"),
+        ("checkpoint.producer", "stale"),
+        ("checkpoint.axis_names", ["channel", "token"]),
+        ("implementation.isa_dispatch", "unrelated"),
+        ("implementation.threading.reduction_order_effect", "unknown"),
+        ("interface_call_abi", "unchecked"),
+        ("selector", "wrong"),
+    ):
+        plan = json.loads((tmp_path / "call.json").read_text())
+        record = plan["operations"][0]["resolved_contract"]
+        *parents, field = path.split(".")
+        for parent in parents:
+            record = record[parent]
+        record[field] = value
+        with pytest.raises(CheckedCallCodegenError, match=f"numerical contract.*{path.split('.')[0]}"):
             emit_checked_calls(plan, V8.parent.parent)
 
     graph.ops[0]["kernel"] = "rmsnorm_f32_square_f64_sum_rows_checked"

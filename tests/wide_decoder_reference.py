@@ -92,7 +92,7 @@ def expected(op, x, w):
     raise ValueError(op)
 
 
-def compare(seq, memory, arena, *, propagate=False, state=None, capture=None):
+def compare(seq, memory, arena, *, propagate=False, state=None, capture=None, route=None):
     """With state, carry the independent replay across steps, never the native cache."""
     if state is not None and not propagate:
         raise ValueError("persistent reference state requires propagation")
@@ -148,6 +148,8 @@ def compare(seq, memory, arena, *, propagate=False, state=None, capture=None):
             if op == "bf16_token_lookup":
                 ref = ref.expand_as(result)
             ref = ref.reshape(result.shape)
+            if route is not None and op == "sigmoid_topk_router" and name == node["graph_slots"]["outputs"]["indices"]:
+                route(name, result, ref)
             if propagate:
                 propagated[name] = ref
             if state is not None:
@@ -200,7 +202,7 @@ def private_arena(folder, layout):
         return area
 
 
-def replay_checked_sequence(folder, seq, ir, tokens, observe, *, boundaries=None, completed=None):
+def replay_checked_sequence(folder, seq, ir, tokens, observe, *, boundaries=None, completed=None, route=None):
     """Compare trusted generated steps against independent PyTorch state."""
     import ctypes
 
@@ -230,7 +232,7 @@ def replay_checked_sequence(folder, seq, ir, tokens, observe, *, boundaries=None
                 if fn(address, size):
                     raise ValueError(f"generated step failed at position {pos}")
                 compare(seq, memory, arena, propagate=True, state=state,
-                        capture=boundaries.get(pos + 1))
+                        capture=boundaries.get(pos + 1), route=route)
                 if completed is not None and pos + 1 in boundaries:
                     completed(pos + 1)
                 if len(tokens) >= 64 and (pos + 1) % 64 == 0:

@@ -15,6 +15,7 @@ def declarations(config):
         containers.append(thinker)
     visual = any(
         isinstance(c.get("vision_config"), dict)
+        or isinstance(c.get("vision_encoder"), dict)
         or any(
             isinstance(c.get(k), str) and c[k].strip()
             for k in ("mm_vision_tower", "vision_backbone_name")
@@ -35,9 +36,10 @@ def declarations(config):
         if obj.get(key) is not None
     ]
     counts.extend(
-        obj["mtp"]["num_hidden_layers"]
+        obj["mtp"][key]
         for obj in sources
-        if isinstance(obj.get("mtp"), dict) and "num_hidden_layers" in obj["mtp"]
+        for key in ("num_hidden_layers", "n_layers")
+        if isinstance(obj.get("mtp"), dict) and key in obj["mtp"]
     )
     if any(type(n) is not int or n < 0 for n in counts) or len(set(counts)) > 1:
         draft = "conflict"

@@ -108,7 +108,32 @@ def main():
                 taps.setdefault(f"layer_{index}_{part}", []).append(value.detach().unsqueeze(0).numpy().copy())
         return capture
 
+    operands = {}
+
+    def prefill_hook(name, item=None, *, convolution=False):
+        def capture(_module, _args, output):
+            if name in operands:
+                return
+            value = output if item is None else output[item]
+            if convolution:
+                value = value[0].T
+            else:
+                value = value.reshape(prompt_ids.shape[1], -1)
+            operands[name] = value.detach().float().contiguous().numpy().copy()
+        return capture
+
     if args.trace_layers:
+        first = model.model.layers[0]
+        for module, capture in (
+            (first.self_attn.qkv_proj.conv_qk_depthwise, prefill_hook("qk_depthwise", convolution=True)),
+            (first.self_attn.qkv_proj.conv_qk_grouped, prefill_hook("qk_mixed", convolution=True)),
+            (first.post_attention_layernorm, prefill_hook("router_input")),
+            (first.mlp.gate.down_proj, prefill_hook("router_state")),
+            (first.mlp.gate, prefill_hook("expert", 2)),
+            (first.mlp.gate, prefill_hook("moe_route", 1)),
+            (first.mlp.experts, prefill_hook("expert_output")),
+        ):
+            trace_hooks.append(module.register_forward_hook(capture))
         for index, layer in enumerate(model.model.layers):
             trace_hooks.append(layer.register_forward_hook(layer_hook(index)))
             trace_hooks.append(layer.mlp.gate.register_forward_hook(router_hook(index)))
@@ -131,6 +156,8 @@ def main():
     hook.remove()
     for trace_hook in trace_hooks:
         trace_hook.remove()
+    if args.trace_layers:
+        np.savez(args.output / "layer0_operands.npz", **operands)
     traced = {f"{name}_step_{index}": value for name, steps in taps.items() for index, value in enumerate(steps)}
     np.savez(args.output / "reference.npz", prompt_ids=prompt_ids.numpy(),
              expected_ids=np.asarray(tokens, dtype=np.int32), logits=np.stack(logits),

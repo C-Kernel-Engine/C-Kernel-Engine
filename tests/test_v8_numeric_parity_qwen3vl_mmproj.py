@@ -632,10 +632,30 @@ class NumericParityQwen3VLMmprojV8Tests(unittest.TestCase):
         self.assertEqual(public_summary.build_count_free_public_summary(private), {
             "schema_version": 1, "lane": "independent_encoder_prefix", "status": "incomplete",
         })
-        bounded = {**private, "thresholds": {"max_abs": 0.3}}
+        for sample in private["samples"]:
+            sample.update(
+                shape_ok=True, preprocess_evidence={"verdict": "pass"},
+                input_provenance="independently_preprocessed_from_shared_decoded_rgb8",
+                metrics={"cosine": 0.99, "rmse": 0.01, "mean_abs": 0.005, "max_abs": 0.2},
+            )
+        bounded = {**private, "thresholds": {"min_cosine": 0.98, "max_rmse": 0.02, "max_abs": 0.3}}
+        for change in ({"shape_ok": False}, {"input_provenance": "shared_processed_tensor"},
+                       {"status": "failed"}, {"preprocess_evidence": {"verdict": "fail"}},
+                       {"metrics": {**sample["metrics"], "max_abs": 0.47}},
+                       {"metrics": {**sample["metrics"], "max_abs": 0.25}}):
+            stale = {**bounded, "samples": [private["samples"][0], {**sample, **change}]}
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                public_summary.build_count_free_public_summary(stale)
         self.assertEqual(public_summary.build_count_free_public_summary(bounded)["status"], "pass")
         with self.assertRaisesRegex(ValueError, "maximum-error contract"):
             public_summary.build_count_free_public_summary({**private, "thresholds": {"max_abs": 0.1}})
+
+    def test_sparse_peak_outside_worst_rmse_rows(self) -> None:
+        ref = array("f", [0] * 64)
+        got = array("f", [1] * 48 + [0] * 15 + [2])
+        self.assertNotIn(3, [r["row"] for r in npv8._sample_row_diffs(ref, got, 16, 3)])
+        self.assertEqual(npv8._peak_location(npv8._sample_diffs(ref, got), 16),
+                         {"row": 3, "channel": 15})
 
     def test_encoder_prefix_suite_thresholds_shape_and_metrics(self) -> None:
         values = 36 * 28 * 16384

@@ -173,6 +173,7 @@ def _sample_from_report(spec: dict[str, str], report_path: Path, embed_dim: int)
         "raw_num_values": report.get("raw_num_values"),
         "metrics": report.get("metrics", {}),
         "timings_sec": report.get("timings_sec", {}),
+        "peak_location": (report.get("row_diagnostics") or {}).get("peak_location"),
         "worst_rows": (report.get("row_diagnostics", {}) or {}).get("worst_rows", [])[:3],
     }
     shape_ok, expected = _shape_status(sample, embed_dim)
