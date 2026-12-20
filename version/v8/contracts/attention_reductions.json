@@ -60,6 +60,46 @@
       },
       "description": "Single-range FP32 online-softmax reduction."
     },
+    "f16_kv_fp32_causal": {
+      "status": "validated",
+      "q_compute": "fp32",
+      "k_compute": "fp16_rounded",
+      "score_accumulator": "fp32",
+      "softmax_statistics": "fp32",
+      "value_compute": "fp16_rounded",
+      "value_accumulator": "fp32",
+      "partial_storage": "none",
+      "partial_merge": "none",
+      "partition": {
+        "kind": "single_range"
+      },
+      "description": "Causal attention with FP32 Q, FP16-rounded K/V, and FP32 online-softmax accumulation.",
+      "validation": {
+        "test": "tests/test_v8_causal_fp32_attention.py",
+        "cases": ["causal prefill", "strided decode"],
+        "reference": "PyTorch with K/V explicitly rounded through FP16"
+      }
+    },
+    "f16_kv_fp32_causal_prescale": {
+      "status": "validated",
+      "q_compute": "fp32",
+      "k_compute": "fp16_rounded",
+      "score_accumulator": "fp32",
+      "softmax_statistics": "fp32",
+      "value_compute": "fp16_rounded",
+      "value_accumulator": "fp32",
+      "partial_storage": "none",
+      "partial_merge": "none",
+      "partition": {
+        "kind": "single_range"
+      },
+      "description": "Causal attention with FP32 Q scaled before the dot product, FP16-rounded K/V, and FP32 online-softmax accumulation.",
+      "validation": {
+        "test": "tests/test_v8_causal_fp32_attention.py",
+        "cases": ["causal prefill", "strided decode"],
+        "reference": "PyTorch with K/V explicitly rounded through FP16"
+      }
+    },
     "f16_kv_fp32_online": {
       "status": "validated",
       "q_compute": "fp32",
