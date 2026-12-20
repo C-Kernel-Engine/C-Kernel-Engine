@@ -14,14 +14,12 @@ from version.v8.scripts.build_pixtral_encoder_v8 import patch_encoder
 
 @pytest.mark.parametrize("build,args,digest", [
     (patch_encoder, (56, 56, 14, 1024, 16, 4096, 24, 3072, 2, 1e-5),
-     "0bfba868520d67e1ae6470fa6ddf7684f13f4bcdff8f0c9500d5215d2a75bc7a"),
+     "0eb1555ec0d0ead65167959832bd1a99b71c9d26474870ae8e8756eba1ff87e9"),
     (single_crop, (), "d986603dc00e9acbd274d224f820c2d1542e9ac469fa8226e2c4efb6307ae3e8"),
 ])
 def test_published_graph_and_weight_order(build, args, digest):
-    # The shared contract in #1703 names the no-bias op linear_rows_no_bias_scalar_fp64.
-    # Verified against ae2ecc54a. Only op labels changed (172 Pixtral and one Phi).
-    # Phi baseline from 1fc9dd17f. Pixtral changes only the 50 RMSNorm providers
-    # to accumulate FP32 squares in FP64. Include weight inventory order,
+    # Both snapshots include the shared scalar no-bias projection declaration.
+    # Pixtral also pins its three image reductions. Include weight inventory order,
     # shapes, call constants, graph edges, execution exports and provider IDs.
     graph = build(*args)
     data = json.dumps([graph.circuit, list(graph.weights.items())], sort_keys=True, separators=(",", ":"))
@@ -85,3 +83,16 @@ def test_inspection_resolves_the_tracked_declaration():
     for name in ("pixtral", "clip_hd"):
         path = subprocess.check_output([sys.executable, script, "--name", f"vision/{name}"], text=True)
         assert Path(path.strip()) == vision.CIRCUITS / f"{name}.json"
+
+def test_pixtral_reductions_resolve_before_layer_expansion(declaration):
+    doc, bind = declaration
+    required = doc["required_numerical_contracts"]
+    nodes = bind().ops
+    assert {n["op"]: n["kernel"] for n in nodes if n["op"] in required} == {
+        "linear_rows_bias_scalar_fp64": "linear_rows_checked_f32",
+        "rope_pairwise_explicit_tables_fp32": "rope_pairwise_rows_f32_checked",
+        "attention_full_token_major_scalar_fp64": "attention_full_token_major_f32_checked",
+    }
+    required["rope_pairwise_explicit_tables_fp32"]["phases"]["prefill"]["contract_id"] = "missing"
+    with pytest.raises(RuntimeError, match="missing"):
+        bind()
