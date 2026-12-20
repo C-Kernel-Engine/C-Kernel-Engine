@@ -7,6 +7,9 @@ faithful Python transcription of the reference tokenizer's rules ("highest id
 along the matched path"), and against the publisher's `Rwkv7Tokenizer` when
 that class is available locally.
 
+The generated API owns full prompt IDs separately from the planner tile.
+Count-only calls preserve the previous prompt, even across long binary inputs.
+
 Usage:
     make tokenizer
     .venv/bin/python unittest/test_rwkv_world_trie_tokenizer.py
@@ -223,11 +226,20 @@ def _check_generated_api(handle, reference) -> None:
 #define MAX_SEQ_LEN 8
 #define A_TOKEN_IDS 0
 static int32_t token_buffer[MAX_SEQ_LEN];
-static struct { CKTokenizer *tokenizer; unsigned char *bump; } model;
+static struct { CKTokenizer *tokenizer; unsigned char *bump; int32_t *encoded_ids; } model;
 static __typeof__(model) *g_model = &model;
 void install_tokenizer(CKTokenizer *tokenizer) {
     model.tokenizer = tokenizer;
     model.bump = (unsigned char *)token_buffer;
+    memset(token_buffer, 0xff, sizeof(token_buffer));
+}
+int tile_intact(void) {
+    for (int i = 0; i < MAX_SEQ_LEN; i++) if (token_buffer[i] != -1) return 0;
+    return 1;
+}
+void release_prompt(void) {
+    free(model.encoded_ids);
+    model.encoded_ids = NULL;
 }
 """ + api["api_functions"]
     with tempfile.TemporaryDirectory(prefix="rwkv-tokenizer-api-") as directory:
@@ -247,9 +259,29 @@ void install_tokenizer(CKTokenizer *tokenizer) {
         model.ck_model_lookup_token.restype = ctypes.c_int32
         short = bytes(range(8))
         long = bytes(range(256))
-        assert model.ck_model_count_text_tokens(long, len(long)) == len(reference.encode(long))
-        assert model.ck_model_encode_text(long, len(long)) == -1
-        assert model.ck_model_encode_text(short, len(short)) == len(reference.encode(short))
+        ids = model.ck_model_get_token_buffer
+        ids.argtypes = []
+        ids.restype = ctypes.POINTER(ctypes.c_int32)
+        model.release_prompt.restype = None
+        # The generated API owns a complete prompt independently of the
+        # planner's eight-ID tile. Count-only calls must preserve that prompt.
+        expected = reference.encode(long)
+        assert len(expected) > 8
+        try:
+            assert model.ck_model_count_text_tokens(long, len(long)) == len(expected)
+            assert not ids()
+            assert model.ck_model_encode_text(long, len(long)) == len(expected)
+            assert ids()[:len(expected)] == expected
+            address = ctypes.addressof(ids().contents)
+            replacement = reference.encode(short)
+            assert model.ck_model_count_text_tokens(short, len(short)) == len(replacement)
+            assert ctypes.addressof(ids().contents) == address
+            assert ids()[:len(expected)] == expected
+            assert model.ck_model_encode_text(short, len(short)) == len(replacement)
+            assert ids()[:len(replacement)] == replacement
+            assert model.tile_intact() == 1
+        finally:
+            model.release_prompt()
         for raw in (b" ", b"\n", b"\xff"):
             assert model.ck_model_lookup_token(raw) == reference._terminal[raw]
         assert model.ck_model_lookup_token(b"not-a-vocabulary-piece-123456789") == -1

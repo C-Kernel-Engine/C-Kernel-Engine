@@ -147,6 +147,7 @@ def image_graph(name, *, height, width, patch, merge, channels, heads, inner, la
     if not name.isidentifier():
         raise ValueError("invalid image circuit name")
     spec = json.loads((CIRCUITS / (name + ".json")).read_text())
+    local = spec.pop("required_numerical_contracts", {})
     fields = {"schema", "name", "header", "body", "footer", "initial", "carry"}
     if set(spec) != fields or not all(spec[key] for key in ("header", "body", "footer")):
         raise ValueError("invalid image circuit sections")
@@ -163,11 +164,20 @@ def image_graph(name, *, height, width, patch, merge, channels, heads, inner, la
                 **geometry)
     # Resolve shared operations once per declaration, before expanding repeated
     # layers. Shape and ABI binding still use the selected provider's map.
+    for section in ("header", "body", "footer"):
+        for node in spec[section]:
+            if "kernel" in node and node.get("op") in local:
+                raise ValueError("a numerical operation cannot override its kernel ID")
     unresolved = [node for section in ("header", "body", "footer")
                   for node in spec[section] if "kernel" not in node]
+    if not isinstance(local, dict) or set(local) - {node.get("op") for node in unresolved}:
+        raise ValueError("unused or invalid image numerical contracts")
     if unresolved:
         from version.v8.scripts import resolve_numerical_execution_contracts_v8 as resolver
         shared = resolver.load_json(V8 / "circuits/shared/numerical_operations.json")
+        if local.keys() & shared.keys():
+            raise ValueError("image contracts cannot override shared numerical operations")
+        shared = {**shared, **local}
         contracts = resolver.load_json(resolver.DEFAULT_CONTRACTS)
         providers = resolver.load_kernel_capabilities(contracts=contracts)
         selected = {}
@@ -182,6 +192,8 @@ def image_graph(name, *, height, width, patch, merge, channels, heads, inner, la
                 selected[op] = plan["kernel"]["id"]
             node["kernel"] = selected[op]
     graph = Graph(name, tokens, channels, heads, inner)
+    if local:
+        graph.circuit["required_numerical_contracts"] = local
     graph.buffers["input"]["shape"] = [height * width, 3]
     maps = {}
     for node in spec["header"]:
