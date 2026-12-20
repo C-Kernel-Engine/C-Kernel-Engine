@@ -421,10 +421,27 @@ def run_flash_case(tokens: int, past: int = 0) -> None:
     if past and tokens > 1:
         mask = torch.zeros(tokens, length, dtype=q.dtype).masked_fill_(
             torch.ones(tokens, length, dtype=torch.bool).triu(past + 1), -torch.inf)
-    expected, _ = torch.ops.aten._scaled_dot_product_flash_attention_for_cpu(
-        q, k[:, :, :length].repeat_interleave(heads // groups, dim=1),
-        v[:, :, :length].repeat_interleave(heads // groups, dim=1),
-        0.0, not past, attn_mask=mask)
+    keys = k[:, :, :length].repeat_interleave(heads // groups, dim=1)
+    values = v[:, :, :length].repeat_interleave(heads // groups, dim=1)
+
+    def flash():
+        return torch.ops.aten._scaled_dot_product_flash_attention_for_cpu(
+            q, keys, values, 0.0, not past, attn_mask=mask)[0]
+
+    # The CKE CPU flash provider calls MKL gemm_bf16bf16f32 for QK and PV.
+    # On AMX, PyTorch can instead pack K/V and use oneDNN BRGEMM depending
+    # on the shape and thread count. Keep CPU flash and pin only its GEMMs.
+    enabled = torch.backends.mkldnn.enabled
+    with torch.backends.mkldnn.flags(enabled=False):
+        expected = flash()
+    assert torch.backends.mkldnn.enabled == enabled
+    if enabled:
+        default = flash()
+        assert torch.isfinite(default).all()
+        changed = (default.view(torch.int16) != expected.view(torch.int16)).sum().item()
+        delta = (default.float() - expected.float()).abs().max().item()
+        print(f"Oracle comparison CPU flash default vs MKL past={past} q={tokens}: "
+              f"different={changed}/{expected.numel()} max_abs={delta:.9g}")
     query = q.float().numpy()
     actual = np.empty_like(query)
     args = (query.ctypes.data_as(FLOAT_P), k.view(torch.uint16).numpy().ctypes.data_as(U16_P),
@@ -440,7 +457,7 @@ def run_flash_case(tokens: int, past: int = 0) -> None:
         status = FULL_PREFILL_KERNEL(*args, tokens, past, *tail)
     assert status == CK_ATTENTION_STATUS_OK
     np.testing.assert_array_equal(actual, expected.float().numpy())
-    print(f"PASS CPU flash past={past} q={tokens}: byte-exact {actual.size}/{actual.size}")
+    print(f"PASS CPU flash MKL past={past} q={tokens}: byte-exact {actual.size}/{actual.size}")
 
 
 def main() -> None:
