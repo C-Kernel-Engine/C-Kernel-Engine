@@ -41,6 +41,31 @@ def _load_verifier():
 
 
 class NightlyVerdictTests(unittest.TestCase):
+    def test_retargeted_pr_requires_main_nightly(self):
+        from scripts.coverage_prs import summarize
+        from scripts.pr_queue_summary import render
+
+        workflow = (ROOT / ".github/workflows/nightly.yml").read_text()
+        trigger = workflow.split("  pull_request:", 1)[1].split("  workflow_dispatch:", 1)[0]
+        self.assertIn("edited", next(line for line in trigger.splitlines() if "types:" in line))
+        pr = dict(number=1, url="https://github.com/org/repo/pull/1", headRefOid="abcd1234",
+                  headRefName="child",
+                  mergeable="MERGEABLE", mergeStateStatus="CLEAN", baseRefName="parent",
+                  statusCheckRollup=[dict(name="Integrated provider inventories", conclusion="SUCCESS")])
+
+        def table():
+            return render(dict(at="now", pull_requests=[summarize(pr)]))
+
+        self.assertIn("needs main run", table())
+        pr["baseRefName"] = "main"
+        self.assertIn("missing", table())
+        verdict = dict(workflowName="Nightly Tests", name="Required nightly verdict")
+        pr["statusCheckRollup"].extend([dict(verdict, conclusion="SUCCESS"),
+                                       dict(verdict, status="QUEUED")])
+        self.assertIn("passed ×1, pending ×1", table())
+        pr["statusCheckRollup"][-1]["conclusion"] = "FAILURE"
+        self.assertIn("failed ×1", table())
+
     def _write(
         self,
         root: Path,
