@@ -1105,6 +1105,15 @@ class V8DecoderFirstTokenParityTests(unittest.TestCase):
             self.assertEqual([dump.source_name for dump in dumps], [rows[0]["name"], rows[2]["name"]])
 
 
+            # A query scaling node can reuse Qcur after RoPE. Keep the actual
+            # rotary boundary even when its occurrence is not last.
+            for row, op in zip(rows, ("MUL_MAT", "ROPE", "SCALE"), strict=True):
+                row["operation"] = op
+            (tmp / "index.json").write_text("".join(json.dumps(r) + "\n" for r in rows))
+            tagged = decoder_parity_v8._load_llama_dump_dir(tmp)
+            self.assertEqual([d.op_name for d in tagged], ["q_proj", "qcur_rope"])
+            np.testing.assert_array_equal(tagged[1].data, np.ones_like(tagged[1].data))
+
     def test_compare_dump_sets_reports_failures(self) -> None:
         ck_dumps = [
             decoder_parity_v8.parity_test_v7.ParityDump(

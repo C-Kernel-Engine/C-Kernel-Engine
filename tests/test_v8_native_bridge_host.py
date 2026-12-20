@@ -557,6 +557,10 @@ class V8NativeBridgeHostTests(unittest.TestCase):
 
             self.assertEqual(loads[0], requested.resolve())
             self.assertNotIn(adjacent.resolve(), loads)
+            with mock.patch.object(bridge_runner_v8.ctypes, "CDLL", side_effect=fake_cdll), \
+                    mock.patch.object(bridge_runner_v8, "_resolved_symbol_library", return_value=requested.resolve()):
+                with self.assertRaisesRegex(RuntimeError, "legacy tokenizer ABI"):
+                    bridge_runner_v8._load_decoder_lib(model_so, engine_so=requested)
 
     def test_encoder_loader_rejects_mismatched_adjacent_engine(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -585,6 +589,19 @@ class V8NativeBridgeHostTests(unittest.TestCase):
                     with self.assertRaisesRegex(FileNotFoundError, "requires libckernel_tokenizer"):
                         bridge_runner_v8._load_decoder_lib(model_so, engine_so=engine_so)
 
+    def test_sequential_replay_checks_reset_and_every_position(self) -> None:
+        lib = mock.Mock()
+        lib.ck_model_decode.return_value = 0
+        lib.ck_model_get_active_tokens.side_effect = [0, 1, 2, 3]
+        out = object()
+        bridge_runner_v8._replay_text_ids(lib, [11, 9, 11], out)
+        lib.ck_model_kv_cache_reset.assert_called_once_with()
+        self.assertEqual([c.args[0].value for c in lib.ck_model_decode.call_args_list], [11, 9, 11])
+        for positions, error in (([1], "cache reset"), ([0, 1, 1], "position 1")):
+            lib.ck_model_get_active_tokens.side_effect = positions
+            with self.assertRaisesRegex(RuntimeError, error):
+                bridge_runner_v8._replay_text_ids(lib, [3, 4], out)
+
     def test_decoder_loader_uses_requested_engine_when_adjacent_copy_matches(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir)
@@ -611,12 +628,16 @@ class V8NativeBridgeHostTests(unittest.TestCase):
                 with mock.patch.object(
                     bridge_runner_v8,
                     "_resolved_symbol_library",
-                    return_value=requested.resolve(),
+                    side_effect=lambda lib, symbol: (tokenizer_so if symbol == "ck_tokenizer_lookup" else requested).resolve(),
                 ):
                     bridge_runner_v8._load_decoder_lib(model_so, engine_so=requested)
 
             self.assertEqual(loads[0], requested.resolve())
             self.assertNotIn(adjacent.resolve(), loads)
+            with mock.patch.object(bridge_runner_v8.ctypes, "CDLL", side_effect=fake_cdll), \
+                    mock.patch.object(bridge_runner_v8, "_resolved_symbol_library", return_value=requested.resolve()):
+                with self.assertRaisesRegex(RuntimeError, "legacy tokenizer ABI"):
+                    bridge_runner_v8._load_decoder_lib(model_so, engine_so=requested)
 
     def test_decoder_loader_rejects_mismatched_adjacent_engine(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -4648,14 +4669,15 @@ class V8NativeBridgeHostTests(unittest.TestCase):
                 bridge_runner_v8._compile_generated_model(c_path, so_path)
                 run_cmd.assert_called_once()
                 self.assertIn("-Wl,-rpath,$ORIGIN", run_cmd.call_args.args[0])
-                self.assertIn("-lckernel_tokenizer", run_cmd.call_args.args[0])
+                link = run_cmd.call_args.args[0]
+                self.assertLess(link.index("-lckernel_tokenizer"), link.index("-lckernel_engine"))
 
             with mock.patch.object(bridge_runner_v8, "_run") as run_cmd:
                 bridge_runner_v8._compile_generated_model(c_path, so_path)
                 run_cmd.assert_not_called()
 
             initial = json.loads(stamp_path.read_text(encoding="utf-8"))
-            self.assertEqual(initial["version"], 5)
+            self.assertEqual(initial["version"], 6)
             self.assertEqual(initial["runtime_dependency"]["runpath"], "$ORIGIN")
             self.assertEqual(initial["tokenizer_dependency"]["sha256"],
                 hashlib.sha256((BUILD_DIR / "libckernel_tokenizer.so").read_bytes()).hexdigest())
