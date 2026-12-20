@@ -81,3 +81,33 @@ the submitted records, Git revisions and provider registry. Reviewers must
 check the stream selection, full stage list, trace provenance and oracle
 independence. CI does not execute commands from a PR body or evidence record.
 A passing metadata check alone cannot certify hardware execution.
+
+### Nano checked sequence replay
+
+Use only trusted local bundles. The worker probe starts native code. Record the
+default run separately before trying a longer deadline on a cold machine.
+
+```sh
+python version/v8/scripts/bringup_checklist_v8.py verify --model nemochonk_nano \
+  --nano-bundle "$BUNDLE" --nano-context 2048 --nano-worker --output worker.json
+python version/v8/scripts/bringup_checklist_v8.py verify --model nemochonk_nano \
+  --nano-bundle "$BUNDLE" --nano-context 2048 --nano-worker \
+  --nano-worker-timeout 7200 --output retry.json
+```
+
+The integer deadline (1–7200 seconds, default 240) covers only worker replay.
+Timeout fails that run and terminates the subprocess group. A successful probe
+covers UTF-8 tokenization and prefix reuse. Inspect the separate profile gates
+before making claims about activation parity.
+
+For a provisioned PyTorch comparison, add `--capture-pytorch --artifacts "$OUT"`.
+Create `$OUT/nemochonk_nano/capture.json` with absolute paths in `runtime`
+(the same bundle or its base directory) and `checkpoint` (the pinned source
+shards), plus `tokens` containing the saved CKE input ID array. Supply at
+least 2048 IDs for both in-capacity comparisons. The adapter verifies the
+build, call graph and packed weights. Each backend advances its own recurrent
+state on the same prefix. Wide read/write outputs and vocabulary scores use
+the final position of each requested prefix. This oracle checks the declared
+BF16 execution path. Dynamic MXFP8 activation parity remains unverified.
+Preserve the first storage difference and first tolerance failure separately.
+Contexts exceeding the KV allocation remain blocked.

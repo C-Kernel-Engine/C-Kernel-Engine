@@ -318,7 +318,7 @@ def _metrics(
     exact_elements = int(np.count_nonzero(reference == actual))
     total_elements = int(reference.size)
     return {
-        "cosine": float(np.dot(ref64.reshape(-1), got64.reshape(-1)) / denom) if denom else 1.0,
+        "cosine": float(np.dot(ref64.reshape(-1), got64.reshape(-1)) / denom) if denom and exact_elements != total_elements else 1.0,
         "rmse": rmse,
         "relative_rmse": rmse / ref_rms if ref_rms else (0.0 if rmse == 0.0 else float("inf")),
         "mean_abs": float(np.mean(abs_diff)) if diff.size else 0.0,

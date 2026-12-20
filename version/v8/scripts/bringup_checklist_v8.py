@@ -2,6 +2,8 @@
 
 import argparse
 import hashlib
+import os
+import signal
 import json
 from pathlib import Path
 import subprocess
@@ -153,6 +155,8 @@ def xray(folder, name, backend, length):
     ranking_path = directory / "ranking.json"
     ranking = load(ranking_path)["top1_match"] if ranking_path.exists() else None
     return dict(
+        build_identity_sha256=load(directory / "build.json")["build_identity_sha256"]
+        if (directory / "build.json").is_file() else None,
         ranking=ranking,
         bit_exact=first is None and a == b and result["status"] == "pass",
         first_storage_difference=first,
@@ -171,15 +175,26 @@ def capture_pytorch(folder, name, length):
     config = load(folder / "capture.json")
     runtime = Path(config["runtime"]).resolve()
     checkpoint = Path(config["checkpoint"]).resolve()
-    call = runtime / "lowered_prefill_call.json"
-    metadata = load(call)["config"]
-    if metadata["model"] != name:
-        raise ValueError("runtime model does not match requested circuit")
-    limit = min(metadata["context_length"], metadata["max_seq_len"])
+    checked = name == NANO
+    if checked:
+        from version.v8.scripts.nemochonk_nano_v8 import decoder
+        from version.v8.scripts.xray_checked_sequence_v8 import inspect_sequence, capture, verify_weights
+
+        if (runtime / "base").is_dir():
+            runtime = runtime / "base"
+        seq, ir, identity = inspect_sequence(runtime, decoder)
+        limit, vocab = seq.d["context"], seq.d["vocab"]
+    else:
+        call = runtime / "lowered_prefill_call.json"
+        metadata = load(call)["config"]
+        if metadata["model"] != name:
+            raise ValueError("runtime model does not match requested circuit")
+        limit = min(metadata["context_length"], metadata["max_seq_len"])
+        vocab = metadata["vocab_size"]
     if length > limit or length > len(config["tokens"]):
         return dict(status="blocked", reason="insufficient runtime capacity or token prefix", capacity=limit)
     tokens = config["tokens"][:length]
-    if any(type(t) != int or not 0 <= t < metadata["vocab_size"] for t in tokens):
+    if any(type(t) != int or not 0 <= t < vocab for t in tokens):
         raise ValueError("invalid capture token")
     target = folder / "pytorch" / str(length)
     target.mkdir(parents=True, exist_ok=True)
@@ -188,6 +203,14 @@ def capture_pytorch(folder, name, length):
     run = Path(tempfile.mkdtemp(dir=target, prefix="capture-")).resolve()
     ids = run / "ids.json"
     ids.write_text(json.dumps(tokens))
+    if checked:
+        verify_weights(runtime, seq, ir["memory"], checkpoint)
+        data = capture(runtime, seq, ir, identity, tokens, run, name)
+        for key, value in data.items():
+            (target / (key + ".json")).write_text(json.dumps(value, allow_nan=False))
+        row = xray(folder, name, "pytorch", length)
+        row["capture"] = str(run)
+        return row
     with (run / "capture.log").open("w") as log:
         result = subprocess.run(
             [
@@ -265,13 +288,35 @@ def check(name, providers, root, generate=False, nano_context=2048, nano_bundle=
     return entries
 
 
-def worker_probe(bundle, context):
+WORKER_TIMEOUT = 240
+MAX_WORKER_TIMEOUT = 7200
+
+
+def run_worker_replay(command, timeout):
+    """Run in a private process group so timeout also stops native descendants."""
+    if type(timeout) is not int or not 1 <= timeout <= MAX_WORKER_TIMEOUT:
+        raise ValueError("worker timeout outside supported range")
+    with subprocess.Popen(command, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          text=True, start_new_session=True) as proc:
+        try:
+            stdout, stderr = proc.communicate(timeout=timeout)
+        except BaseException:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            proc.wait()
+            raise
+        return subprocess.CompletedProcess(command, proc.returncode, stdout, stderr)
+
+
+def worker_probe(bundle, context, timeout=WORKER_TIMEOUT):
     executable = bundle / 'ck-chat'
     if not executable.is_file():
         return dict(status='blocked', reason='ck-chat missing')
     digest = hashlib.sha256(executable.read_bytes()).hexdigest()
     command = [sys.executable, '-m', 'tests.replay_nano_session', str(bundle.resolve()), '--worker']
-    result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=240)
+    result = run_worker_replay(command, timeout)
     if result.returncode:
         return dict(status='fail', reason=result.stderr[-500:])
     evidence = json.loads(result.stdout)
@@ -295,7 +340,11 @@ def nano_profile(checks, xray, context, worker):
         required['xray'] = 'blocked'
     for n in lengths:
         runs = [results[str(n)] for results in xray.values()]
-        failed = any(r['status'] == 'fail' or r.get('unresolved') for r in runs)
+        identity = checks.get("base", {}).get("generated", {}).get("build_identity_sha256")
+        failed = any(r['status'] == 'fail' or r.get('unresolved') or (
+            r["status"] == "pass" and (not identity or r.get("build_identity_sha256") != identity
+                                      or r.get("ranking") is not True)
+        ) for r in runs)
         required[f'xray.{n}'] = 'fail' if failed else 'pass' if any(r['status'] == 'pass' for r in runs) else 'blocked'
     states = set(required.values())
     return dict(scope='nano-worker', context=context, required=required, worker=worker,
@@ -314,9 +363,13 @@ def main():
     p.add_argument("--generate", action="store_true", help="build supported checked entries")
     p.add_argument("--nano-context", type=int, default=2048)
     p.add_argument('--nano-worker', action='store_true', help='execute trusted bundle tokenizer and cache replay')
+    p.add_argument("--nano-worker-timeout", type=int, default=None, metavar="SECONDS",
+                   help="wall clock limit for --nano-worker replay (default 240 seconds)")
     p.add_argument("--nano-bundle", type=Path, help="inspect existing base/draft bundle read-only")
     p.add_argument("--output", type=Path, default=ROOT / "build/bringup-report.json")
     args = p.parse_args()
+    if args.nano_worker_timeout is not None and (not args.nano_worker or not 1 <= args.nano_worker_timeout <= MAX_WORKER_TIMEOUT):
+        p.error(f'--nano-worker-timeout requires --nano-worker and 1..{MAX_WORKER_TIMEOUT} seconds')
     if args.nano_worker and (not args.nano_bundle or args.action != 'verify' or args.model != NANO):
         p.error('--nano-worker requires verify --model nemochonk_nano --nano-bundle DIR')
     if args.nano_bundle and args.generate:
@@ -366,7 +419,9 @@ def main():
                 worker = dict(status='blocked', reason='requires --nano-worker and matching checked bundle')
                 if args.nano_worker and all(checks.get(v, {}).get('generated', {}).get('memory') == 'pass'
                                             for v in ('base', 'draft')):
-                    worker = attempt(worker_probe, args.nano_bundle, args.nano_context)
+                    limit = args.nano_worker_timeout or WORKER_TIMEOUT
+                    worker = attempt(worker_probe, args.nano_bundle, args.nano_context, limit)
+                    worker['timeout_seconds'] = limit
                 row['profile'] = nano_profile(checks, row['xray'], args.nano_context, worker)
                 print(name, 'worker profile:', row['profile']['status'])
             for backend, runs in row["xray"].items():
