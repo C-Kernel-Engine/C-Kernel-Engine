@@ -181,6 +181,23 @@
             "block_elements": {"type": "integer", "minimum": 1}
           }
         },
+        "prefill_reductions": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "q8k_slab_fma_ge8": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["function", "min_rows", "accumulation", "short_rows"],
+              "properties": {
+                "function": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+                "min_rows": {"const": 8},
+                "accumulation": {"const": "int32_block_fp32_fma"},
+                "short_rows": {"const": "native"}
+              }
+            }
+          }
+        },
         "diagnostic_providers": {
           "type": "object",
           "additionalProperties": false,
