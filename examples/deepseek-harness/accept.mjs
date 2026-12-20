@@ -1,4 +1,17 @@
-// Run from an isolated installation as described in README.md.
+/**
+ * Exercise the published DeepSeek Harness adapter against a running CKE
+ * loopback server. This client supplies fixture results locally and never
+ * runs tools requested by the model. It does not start the interactive agent.
+ *
+ * Install the pinned client packages in an isolated directory as shown in
+ * docs/site/serving.html#deepseek-harness, then run with Node 24
+ *   node --import tsx accept.mjs /absolute/path/to/bundle [--overload]
+ *
+ * CK_HARNESS_MODEL and CK_HARNESS_PORT select an existing service. Only use
+ * --overload on an idle test instance since it fills the entire request queue.
+ * Output includes local bundle hashes and per-turn events. A failed assertion
+ * exits nonzero.
+ */
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { createReadStream, readFileSync } from 'node:fs'
@@ -32,6 +45,8 @@ const adapter = new PiAiAdapter({
     authContext: { env: async () => undefined, fileExists: async () => false },
   },
 })
+// Discovery checks ID and capacity only. These hashes identify the supplied
+// files locally and cannot establish which bytes the server actually loaded.
 const hashes = {}
 for (const file of ['libmodel.so','libckernel_engine.so','weights.bump','chat_template.jinja']) {
   const hash = createHash('sha256')
@@ -47,6 +62,8 @@ const tools = [{
     required: ['color'], additionalProperties: false },
 }]
 
+// Compare incremental text with completed blocks to catch missing or
+// duplicated deltas even when the final answer looks correct.
 async function turn(messages, functions) {
   const start = performance.now()
   const blocks = []
@@ -96,6 +113,8 @@ if (process.argv.includes('--overload')) {
 
 const answer = await turn([user('What is the capital of France? Reply with the city only.')])
 assert(answer.some(b => b.type === 'text' && /\bParis\b/i.test(b.text)))
+// Start each color with fresh history. Keep call IDs across histories to
+// catch reuse, and reveal the code only after validating the requested tool.
 const seen = new Set()
 for (const [color, code] of [['red','K482'], ['blue','N713']]) {
   const messages = [user('Call lookup_color once with color ' + color + '. After the tool responds, reply with only its code.')]
