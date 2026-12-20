@@ -356,3 +356,5 @@ report excludes the separate Make prerequisite and composition test results.
 Short FP16 cache append checks cover the automatic fallback and single range. Gemma tests select unit-scale regular decode and short prefill with and without a window.
 
 The recurrent gate cases compare serial and parallel dispatch independently to PyTorch, including zero and low variance inputs. The GELU case exercises the large-input dispatch boundary.
+
+Checked audio and decision evidence includes padded channel concatenation, convolution, transpose, activation, BF16 overlap-add order, token spans, grouped weighting, indexed cosine and bias-free projection.
