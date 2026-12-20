@@ -326,40 +326,84 @@ def _choose_elem_size(blob: bytes, rec_start: int, header_size: int, elem_count:
     return preferred
 
 
-def compare_qkv_replay(taps, rows, width, project):
-    """Compare fused QKV on each captured LN1, then measure drift between inputs.
+def _replay_difference(actual, expected):
+    """Report bitwise drift even for signed zeros. Coordinates are row, channel."""
+    changed = actual.view(np.uint32) != expected.view(np.uint32)
+    count = int(np.count_nonzero(changed))
+    if not count:
+        return dict(different_elements=0, changed_rows=0, first=None, peak=None, max_abs=0.0)
 
-    The callback fills an FP32 [rows, 3 * width] buffer. NaN sentinels expose
-    incomplete writes even if both backends would leave the same gap.
+    def coordinates(index):
+        return list(divmod(int(index), actual.shape[1]))
+
+    # Bound scratch use and avoid overflow when two finite FP32 extremes differ.
+    first = int(changed.argmax())
+    peak, maximum = first, 0.0
+    for start in range(0, len(actual), 256):
+        window = slice(start, start + 256)
+        delta = np.abs(np.subtract(actual[window], expected[window], dtype=np.float64))
+        index = int(delta.argmax())
+        value = float(delta.flat[index])
+        if value > maximum:
+            peak, maximum = start * actual.shape[1] + index, value
+    return dict(different_elements=count, changed_rows=int(changed.any(axis=1).sum()),
+                first=coordinates(first), peak=coordinates(peak), max_abs=maximum)
+
+
+def compare_row_replay(taps, rows, inputs, outputs, replay):
+    """Run one provider on two captures of a row-preserving FP32 operation.
+
+    inputs and outputs map checkpoint names to widths in ABI order. The callback
+    receives named input matrices and a NaN-filled packed output. A match only
+    explains this boundary. It cannot certify an upstream producer or the graph.
     """
+    if len(taps) != 2 or not inputs or not outputs or inputs.keys() & outputs.keys():
+        raise ValueError("Expected two captures and distinct input and output names")
+    if any(type(v) is not int or v <= 0 for v in (rows, *inputs.values(), *outputs.values())):
+        raise ValueError("Expected positive integer dimensions")
 
-    outputs = {}
+    def matrix(side, name, width):
+        values = np.asarray(taps[side].get(name))
+        if (values.shape not in ((rows * width,), (rows, width)) or values.dtype != np.float32
+                or not np.isfinite(values).all()):
+            raise ValueError(f"Invalid {side} {name} activation")
+        return np.ascontiguousarray(values.reshape(rows, width))
+
     comparisons = {}
-    for side in ("ck", "llama"):
-        def matrix(name):
-            values = np.asarray(taps[side][name])
-            if values.size != rows * width or values.dtype != np.float32 or not np.isfinite(values).all():
-                raise ValueError(f"Invalid {side} {name} activation")
-            return np.ascontiguousarray(values.reshape(rows, width))
-
-        out = np.full((rows, width * 3), np.nan, dtype=np.float32)
-        project(matrix("ln1"), out)
+    packed = []
+    operands = []
+    for side in taps:
+        supplied = {key: matrix(side, key, width) for key, width in inputs.items()}
+        operands.append(supplied)
+        out = np.full((rows, sum(outputs.values())), np.nan, dtype=np.float32)
+        replay(supplied, out)
         if not np.isfinite(out).all():
-            raise ValueError(f"Nonfinite {side} QKV replay")
-        outputs[side] = out
+            raise ValueError(f"Nonfinite {side} replay")
+        packed.append(out)
         comparisons[side] = {}
-        for key, actual in zip(("q_proj", "k_proj", "v_proj"), np.split(out, 3, axis=1)):
-            expected = matrix(key)
-            comparisons[side][key] = {
-                "different_elements": int(np.count_nonzero(actual.view(np.uint32) != expected.view(np.uint32))),
-                "max_abs": float(np.max(np.abs(actual - expected))),
-            }
+        offset = 0
+        for key, width in outputs.items():
+            comparisons[side][key] = _replay_difference(
+                out[:, offset:offset + width], matrix(side, key, width))
+            offset += width
+
+    between = _replay_difference(*packed)
+    mismatch = any(m["different_elements"] for side in comparisons.values() for m in side.values())
     return {
         "same_input": comparisons,
+        "same_input_exact": not mismatch,
         "rows": rows,
-        "changed_rows_between_inputs": int(np.count_nonzero(
-            np.any(outputs["ck"] != outputs["llama"], axis=1))),
+        "input_differences": {k: _replay_difference(operands[0][k], operands[1][k]) for k in inputs},
+        "output_difference": between,
+        "changed_rows_between_inputs": between["changed_rows"],
     }
+
+
+def compare_qkv_replay(taps, rows, width, project):
+    return compare_row_replay(
+        taps, rows, {"ln1": width}, dict.fromkeys(("q_proj", "k_proj", "v_proj"), width),
+        lambda values, out: project(values["ln1"], out),
+    )
 
 
 def read_dump_file(path: Path) -> List[ParityDump]:

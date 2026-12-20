@@ -398,7 +398,7 @@ class QkvReplayTests(unittest.TestCase):
         taps["llama"]["k_proj"][0] += 1
         result = compare_qkv_replay(taps, 2, 1, project)
         self.assertEqual(result["same_input"]["llama"]["k_proj"]["different_elements"], 1)
-        with self.assertRaisesRegex(ValueError, "Nonfinite ck QKV"):
+        with self.assertRaisesRegex(ValueError, "Nonfinite ck replay"):
             compare_qkv_replay(taps, 2, 1, lambda x, output: None)
         taps["ck"]["ln1"][0] = np.nan
         with self.assertRaisesRegex(ValueError, "Invalid ck ln1"):
@@ -446,6 +446,50 @@ class QkvReplayTests(unittest.TestCase):
                 engine.write_bytes(b"changed")
                 with self.assertRaisesRegex(RuntimeError, "Engine changed"):
                     llama.replay_qkv(root, 0, report)
+
+    def test_shared_replay_separates_signed_zero_and_largest_error(self):
+        import numpy as np
+        from parity_test_v8 import compare_row_replay
+
+        # A residual add outside the vision path. The first changed bit and
+        # largest absolute error are deliberately in different scan windows.
+        a = np.zeros((300, 3), dtype=np.float32)
+        b = a.copy()
+        b[0, 1] = -0.0
+        b[287, 2] = 2
+        taps = {side: dict(x=x, residual=a, y=x.copy())
+                for side, x in (("subject", a), ("oracle", b))}
+
+        def add(values, out):
+            out[:] = values["x"] + values["residual"]
+
+        def check():
+            return compare_row_replay(taps, 300, {"x": 3, "residual": 3}, {"y": 3}, add)
+
+        report = check()
+        self.assertFalse(report["same_input_exact"])
+        self.assertEqual(report["input_differences"]["x"]["changed_rows"], 2)
+        self.assertEqual(report["output_difference"]["changed_rows"], 1)
+        self.assertEqual(report["input_differences"]["x"]["first"], [0, 1])
+        self.assertEqual(report["input_differences"]["x"]["peak"], [287, 2])
+        self.assertEqual(report["same_input"]["oracle"]["y"]["max_abs"], 0)
+        taps["oracle"]["y"][0, 1] = 0
+        self.assertTrue(check()["same_input_exact"])
+        taps["oracle"]["y"] = b.T
+        with self.assertRaisesRegex(ValueError, "Invalid oracle y"):
+            check()
+
+    def test_strict_replay_does_not_override_failed_graph(self):
+        args = ["--gguf", "unused.gguf", "--require-exact-replay"]
+        for status, exact, expected in (("pass", True, 0), ("pass", False, 1),
+                                        ("fail", True, 1), ("fail", False, 1)):
+            report = dict(status=status, qkv_replay=dict(
+                same_input_exact=exact, changed_rows_between_inputs=1, rows=2, same_input={}))
+            with mock.patch.object(llama, "run", return_value=report) as run:
+                self.assertEqual(llama.main(args), expected)
+                self.assertTrue(run.call_args.args[0].replay_qkv)
+        with mock.patch.object(llama, "run", return_value={"status": "pass"}):
+            self.assertEqual(llama.main(args), 1)
 
     def test_reject_invalid_packed_weight_windows(self):
         entries = [

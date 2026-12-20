@@ -497,6 +497,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--image-max-tokens", type=int)
     parser.add_argument("--replay-qkv", action="store_true",
                         help="Compare captured Q8 Q/K/V with CKE replay on each backend’s LN1")
+    parser.add_argument("--require-exact-replay", action="store_true",
+                        help="Run QKV replay and fail on any same-input bit difference")
     parser.add_argument("--layer", type=int, default=0)
     parser.add_argument("--profile", type=Path, default=DEFAULT_PROFILE)
     parser.add_argument(
@@ -524,13 +526,25 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument("--output-dir", type=Path, default=Path("build/xray/qwen3vl_llamacpp"))
     args = parser.parse_args(list(argv) if argv is not None else None)
+    args.replay_qkv |= args.require_exact_replay
     result = run(args)
     divergence = (result.get("final_report") or {}).get("first_divergence") or {}
     print(f"status={result['status']} backend=llamacpp")
     if divergence:
         print(f"fail_at={divergence.get('checkpoint_id')}")
         print(f"class={divergence.get('classification')}")
+    replay = result.get("qkv_replay")
+    if replay:
+        print(f"same_input_exact={replay['same_input_exact']} "
+              f"changed_rows={replay['changed_rows_between_inputs']}/{replay['rows']}")
+        for side, metrics in replay["same_input"].items():
+            for output, metric in metrics.items():
+                if metric["different_elements"]:
+                    print(f"replay_mismatch={side}.{output} first={metric['first']} "
+                          f"peak={metric['peak']} max_abs={metric['max_abs']}")
     print(f"report={args.output_dir / 'xray_summary.json'}")
+    if args.require_exact_replay and not (replay and replay["same_input_exact"]):
+        return 1
     return 1 if result["status"] != "pass" else 0
 
 
