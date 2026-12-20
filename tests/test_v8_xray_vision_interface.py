@@ -378,5 +378,41 @@ class XRayVisionInterfaceTests(unittest.TestCase):
         self.assertIn("Do not add model-family branches here", source)
 
 
+class QkvReplayTests(unittest.TestCase):
+    def test_inherited_drift_and_corrupted_projection_are_distinct(self):
+        import numpy as np
+
+        def project(x):
+            return np.concatenate([x, x * 2, x * 3], axis=1)
+
+        taps = {}
+        for side, value in (("ck", 1), ("llama", 2)):
+            x = np.array([[0], [value]], dtype=np.float32)
+            taps[side] = dict(ln1=x, q_proj=x.copy(), k_proj=x * 2, v_proj=x * 3)
+        report = llama._compare_qkv(taps, 2, 1, project)
+        self.assertEqual(report["changed_rows_between_inputs"], 1)
+        for side in report["same_input"].values():
+            self.assertTrue(all(metric["different_elements"] == 0 for metric in side.values()))
+        taps["llama"]["k_proj"][0] += 1
+        result = llama._compare_qkv(taps, 2, 1, project)
+        self.assertEqual(result["same_input"]["llama"]["k_proj"]["different_elements"], 1)
+        taps["ck"]["ln1"][0] = np.nan
+        with self.assertRaisesRegex(ValueError, "Invalid ck ln1"):
+            llama._compare_qkv(taps, 2, 1, project)
+
+    def test_reject_invalid_packed_weight_windows(self):
+        entries = [
+            dict(name="v.blk.1.attn_qkv.weight", shape=[96, 32], dtype="q8_0", size=3264, file_offset=128),
+            dict(name="v.blk.1.attn_qkv.bias", shape=[96], dtype="fp32", size=384, file_offset=3392),
+        ]
+        self.assertEqual(llama._qkv_offsets(entries, 1, 32, 3776), [128, 3392])
+        for bad in (entries * 2, entries[:1], [entries[0], dict(entries[1], file_offset=128)],
+                    [dict(entries[0], dtype="fp32"), entries[1]], [dict(entries[0], size=32), entries[1]]):
+            with self.subTest(entries=bad), self.assertRaises(ValueError):
+                llama._qkv_offsets(bad, 1, 32, 3776)
+        with self.assertRaises(ValueError):
+            llama._qkv_offsets(entries, 1, 32, 3775)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

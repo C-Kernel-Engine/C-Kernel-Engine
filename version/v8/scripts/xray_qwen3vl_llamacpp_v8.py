@@ -372,6 +372,101 @@ def _build_provenance(
     }
 
 
+def _qkv_offsets(entries, layer, width, size):
+    """Validate the packed storage contract before handing pointers to C."""
+    offsets = []
+    end = 0
+    for suffix, dtype, shape, length in (
+        ("weight", "q8_0", [3 * width, width], 3 * width * (width // 32) * 34),
+        ("bias", "fp32", [3 * width], 3 * width * 4),
+    ):
+        name = f"v.blk.{layer}.attn_qkv.{suffix}"
+        matches = [e for e in entries if e["name"] == name]
+        if len(matches) != 1:
+            raise ValueError(f"Expected exactly one {name}")
+        entry = matches[0]
+        offset = entry["file_offset"]
+        if (entry["dtype"] != dtype or entry["shape"] != shape or entry["size"] != length
+                or type(offset) is not int or offset < end or offset + length > size
+                or offset % (2 if suffix == "weight" else 4)):
+            raise ValueError(f"Invalid Q8 projection storage for {name}")
+        offsets.append(offset)
+        end = offset + length
+    return offsets
+
+
+def _compare_qkv(taps, rows, width, project):
+    import numpy as np
+
+    outputs = {}
+    comparisons = {}
+    for side in ("ck", "llama"):
+        def matrix(name):
+            values = np.asarray(taps[side][name])
+            if values.size != rows * width or values.dtype != np.float32 or not np.isfinite(values).all():
+                raise ValueError(f"Invalid {side} {name} activation")
+            return np.ascontiguousarray(values.reshape(rows, width))
+
+        out = project(matrix("ln1"))
+        if not np.isfinite(out).all():
+            raise ValueError(f"Nonfinite {side} QKV replay")
+        outputs[side] = out
+        comparisons[side] = {}
+        for key, actual in zip(("q_proj", "k_proj", "v_proj"), np.split(out, 3, axis=1)):
+            expected = matrix(key)
+            comparisons[side][key] = {
+                "different_elements": int(np.count_nonzero(actual.view(np.uint32) != expected.view(np.uint32))),
+                "max_abs": float(np.max(np.abs(actual - expected))),
+            }
+    return {
+        "provider": "gemm_nt_q8_0_q8_0_contract",
+        "same_input": comparisons,
+        "rows": rows,
+        "changed_rows_between_inputs": int(np.count_nonzero(
+            np.any(outputs["ck"] != outputs["llama"], axis=1))),
+    }
+
+
+def replay_qkv(directory, layer, capture_report):
+    """Replay each backend's LN1 through the same CKE projection. Diagnostic only."""
+    import ctypes as ct
+    import numpy as np
+    from parity_test_v8 import read_dump_file
+    from xray_operation_bundle_v8 import sha256
+
+    engine = capture_adapter.BUILD_DIR / "libckernel_engine.so"
+    if sha256(engine) != capture_report["binary_provenance"]["engine"]["sha256"]:
+        raise RuntimeError("Engine changed since X-ray capture")
+    config = xray.load_json(directory / "config.json")
+    rows, width = config["vision_num_patches"], config["embed_dim"]
+    if (rows <= 0 or width <= 0 or width % 32 or max(rows, width) * 3 * width >= 2**31
+            or any(config[key] != width for key in ("q_dim", "k_dim", "v_dim"))):
+        raise ValueError("Expected equal-width Q8 vision projections")
+    weights = np.memmap(directory / "weights.bump", mode="r", dtype=np.uint8)
+    entries = xray.load_json(directory / "weights_manifest.json")["entries"]
+    weight, bias = _qkv_offsets(entries, layer, width, weights.size)
+    taps = {}
+    for side in ("ck", "llama"):
+        taps[side] = {}
+        for dump in read_dump_file(directory / f"{side}_parity_dumps" / "dump.bin"):
+            if dump.layer_id == layer and dump.op_name in ("ln1", "q_proj", "k_proj", "v_proj"):
+                if dump.op_name in taps[side]:
+                    raise ValueError(f"Duplicate {side} {dump.op_name} capture")
+                taps[side][dump.op_name] = dump.data
+
+    kernel = ct.CDLL(str(engine)).gemm_nt_q8_0_q8_0_contract
+    kernel.argtypes = [ct.c_void_p] * 4 + [ct.c_int] * 3
+    kernel.restype = None
+
+    def project(x):
+        output = np.full((rows, width * 3), np.nan, dtype=np.float32)
+        kernel(x.ctypes.data, weights.ctypes.data + weight, weights.ctypes.data + bias,
+               output.ctypes.data, rows, 3 * width, width)
+        return output
+
+    return _compare_qkv(taps, rows, width, project)
+
+
 def run(args: argparse.Namespace) -> dict[str, Any]:
     oracle_execution = _validate_oracle_execution(args)
     profile = xray.load_json(args.profile)
@@ -414,6 +509,8 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         "preflight": None,
         "final_report": report,
     }
+    if getattr(args, "replay_qkv", False):
+        result["qkv_replay"] = replay_qkv(args.output_dir / "capture", args.layer, capture_report)
     (args.output_dir / "xray_summary.json").write_text(
         json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
@@ -427,6 +524,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--image-mode", choices=("gradient", "gray", "checker"), default="gradient")
     parser.add_argument("--image-min-tokens", type=int)
     parser.add_argument("--image-max-tokens", type=int)
+    parser.add_argument("--replay-qkv", action="store_true",
+                        help="Compare captured Q8 Q/K/V with CKE replay on each backend’s LN1")
     parser.add_argument("--layer", type=int, default=0)
     parser.add_argument("--profile", type=Path, default=DEFAULT_PROFILE)
     parser.add_argument(
