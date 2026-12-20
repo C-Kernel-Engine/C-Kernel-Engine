@@ -2682,6 +2682,10 @@ add <code>--capture-pytorch --artifacts "$OUT"</code>. Supply absolute paths in
 <code>tokens</code> in <code>$OUT/nemochonk_nano/capture.json</code>. The checked
 adapter validates packed weights and compares wide states and scores after 1024 and
 2048 tokens. Longer contexts remain blocked on a 2048-position build.</p>
+<p>For all seven text checkpoints through 65,536, build with <code>--context 65536</code>,
+provide 65,536 CKE token IDs and local checkpoint paths, and run the capture above
+with <code>--nano-context 65536</code>. Check every prefix result. A populated-cache
+boundary test alone cannot certify the preceding token sequence.</p>
 
   <h2 id="optimize">12. Optimize only after the scalar contract works</h2>
   <p>The ladder is strict: <strong>scalar &rarr; vectorize &rarr; block/pack &rarr; thread &rarr; fuse (where justified) &rarr; measure at production shapes</strong>. A correctness gate stands before each stage &mdash; the map carries all variants, and the contract says which orders are legal:</p>
