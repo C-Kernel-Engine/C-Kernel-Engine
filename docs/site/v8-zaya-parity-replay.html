@@ -1044,7 +1044,7 @@ A throughput comparison requires matched, longer runs.</p>
 <h2 id="resident">Run ZAYA1.5 in the CKE REPL or HTTP server</h2>
 <p>Use the complete local <a href="https://huggingface.co/Zyphra/ZAYA1.5-8B-Diffusion/tree/78515d407392a24f39c3791254ec3e149de85153">pinned release</a>
 including the SafeTensors shards, index, draft heads, tokenizer, generation config and chat template.
-The experimental packed BF16 session requires Linux with AVX512 BF16, a C compiler,
+The experimental packed BF16 session requires Linux with AVX512 BF16 or AVX2 and FMA, a C compiler,
 the v8 Python environment and the text serving dependencies for template rendering.
 Allow about 19 GB just for the decoder arena plus mapped weights, compiler and workspace.
 Use a fresh run directory for each launch. Place <code>--runtime zaya</code> immediately after the model directory.</p>
@@ -1135,7 +1135,7 @@ through retention. Total wall time includes setup, execution, reference
 checks and orchestration. See the
 <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/issues/1606">portable AVX2 arithmetic investigation</a>
 for layer-zero evidence and the layer-nine expert switch.</p>
-<p>Use fresh output directories and an AVX512-BF16 CPU for the packed
+<p>Use fresh output directories and an AVX512-BF16 or AVX2/FMA CPU for the packed
 profile. On Ryzen the two passes committed <code>[107]</code> and
 <code>[818, 2430, 19565]</code>. The second pass accepted two drafts.
 All four reference rows passed the existing absolute and relative
@@ -1152,10 +1152,17 @@ The two packed passes produced 142253 and 1390. Their maximum absolute
 errors were 0.5 and 0.25, within the same per-logit bounds.</p>
 <p>Inspect the <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/b5a3e36face7f3b1c4187ef2615aacd0e86191a3/version/v8/scripts/build_markov_mtp_v8.py">generated circuit builder</a>
 and the <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1604">implementation and validation report</a>.</p>
-<p>The portable AVX2 profile remains experimental. On the literal
-France prompt both the ordinary decoder and the initial joint replay
-selected 207071 instead of 142253. Each exceeded tolerance at 18,708
-logits. Keep this case open. The replay rebuilds the decoder for each
+<p>On an i7-14700T with AVX2 and FMA, the explicitly packed circuit
+replays the high coefficient first, then the low coefficient, preserving
+the FP32 partition boundaries. On “The capital of France is”, ordinary
+and joint decoding both returned 142253 then 1390 with zero logits outside
+the existing 0.02 absolute and relative bounds. The second joint pass
+accepted zero of seven drafts. The original unpacked arithmetic still
+selects 207071 and misses 18,708 bounds on the first row.</p>
+<pre><code class="language-sh">python -m tests.replay_zaya_decoder_reference --checkpoint "$model" \
+  --reference "$ref/reference.npz" --output "$run-ordinary" --steps 1 \
+  --packed --reference-arithmetic --trace-layers</code></pre>
+<p>The replay rebuilds the decoder for each
 cache length, stages the two circuits separately and times execution
 without construction or the oracle. It does not establish serving
 throughput, stochastic sampling, quantization or training support.</p>

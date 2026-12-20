@@ -132,6 +132,9 @@ def test_checked_sequence_persistent_capture(tmp_path, monkeypatch):
         (folder / (key + ".json")).write_text(json.dumps(data))
     assert (bundle / "arena.bin").read_bytes() == arena
     assert result["ranking"]["top1_match"]
+    route, = result["routing"].values()
+    assert route["positions"] == 2
+    assert sum(route["counts"].values()) == 6
     row = xray(tmp_path, "miniature", "pytorch", 2)
     assert row["checkpoints"] > 2 and not row["unresolved"]
     assert row["status"] == "pass", row
@@ -186,3 +189,135 @@ def test_checked_sequence_persistent_capture(tmp_path, monkeypatch):
     (bundle / "arena.bin").write_bytes(arena)
     with pytest.raises(ValueError, match="weight mismatch"):
         capture_pytorch(tmp_path, NANO, 2)
+
+
+def test_prefix_capture_never_reads_native_router_scores(tmp_path, monkeypatch):
+    """The router uses the same projection kind as the terminal vocabulary."""
+    from tests import wide_decoder_reference as ref
+    from version.v8.scripts.xray_checked_sequence_v8 import inspect_sequence, capture_prefixes, capture
+
+    bundle = tmp_path / "base"
+    layout, *_ = compile_sequence(bundle, miniature())
+    seq, ir, identity = inspect_sequence(bundle, lambda context: miniature())
+    arena = bytearray(layout["memory"]["arena"]["total_size"])
+    fill_miniature(layout["memory"], arena)
+    (bundle / "arena.bin").write_bytes(arena)
+    tokens = [7, 9, 4]
+    # A token without a capture must still compute independent router logits.
+    scores = [next(iter(op["graph_slots"]["outputs"].values())) for op in seq.graph.ops
+              if op["op"] == "bf16_logits_checked"]
+    assert len(scores) > 1
+    regions = {x["name"]: x for x in layout["memory"]["activations"]["buffers"]}
+    for key in scores[:-1]:
+        region = regions[key]
+        np.ndarray((region["size"] // 4,), dtype="f4", buffer=arena,
+                   offset=region["abs_offset"]).fill(np.nan)
+    router_inputs = []
+    expected = ref.expected
+
+    def observe(op, inputs, weights):
+        if op == "sigmoid_topk_router":
+            router_inputs.append(inputs[0].clone())
+        return expected(op, inputs, weights)
+
+    state = {}
+    with monkeypatch.context() as patch:
+        patch.setattr(ref, "expected", observe)
+        ref.compare(seq, ir["memory"], arena, propagate=True, state=state)
+    assert len(router_inputs) == len(scores) - 1
+    assert all(np.isfinite(t.numpy()).all() for t in router_inputs)
+    assert state and all(np.isfinite(t.numpy()).all() for t in state.values())
+    combined = capture_prefixes(bundle, seq, ir, identity, tokens,
+                                {1: tmp_path / "one", 3: tmp_path / "three"}, "miniature")
+    for n in (1, 3):
+        separate = capture(bundle, seq, ir, identity, tokens[:n], tmp_path / f"cold-{n}", "miniature")
+        assert combined[n]["tokens"] == separate["tokens"]
+        assert combined[n]["ranking"] == separate["ranking"]
+        assert combined[n]["routing"] == separate["routing"]
+        route, = combined[n]["routing"].values()
+        assert route["positions"] == n
+        assert sum(route["counts"].values()) == n * route["rows"] * route["top_k"]
+        for side in ("oracle", "subject"):
+            assert [v["sha256"] for v in combined[n][side]["checkpoints"]] == [
+                v["sha256"] for v in separate[side]["checkpoints"]]
+
+
+def test_shared_weight_mapping_rejects_stale_size_and_preserves_source(tmp_path):
+    from tests.wide_decoder_reference import private_arena
+    import sys
+    if not sys.platform.startswith("linux"):
+        pytest.skip("Linux mappings only")
+    path = tmp_path / "arena.bin"
+    data = bytes(range(256)) * 17
+    path.write_bytes(data)
+    layout = dict(total_size=32768, activations_base=4100)
+    with pytest.raises(ValueError, match="incorrect arena"):
+        private_arena(tmp_path, layout)
+    marker = tmp_path / "shared-weights.json"
+    marker.write_text(json.dumps(dict(file_bytes=len(data), weights_end=4100, arena_bytes=32768)))
+    with private_arena(tmp_path, layout) as area:
+        assert area[:4100] == data[:4100]
+        area[-1] = 11
+        area[0] = 1
+    assert path.read_bytes() == data
+    path.write_bytes(data[:-1])
+    with pytest.raises(ValueError, match="size or layout"):
+        private_arena(tmp_path, layout)
+
+
+def test_reuse_rejects_wrong_weight_bytes(tmp_path):
+    from types import SimpleNamespace
+    from version.v8.scripts.build_nano_v8 import pack
+
+    seq = SimpleNamespace(names={"w": "w"}, graph=SimpleNamespace(weights={"w": ([4], "BF16")}),
+                          d={"latent": 2, "mix_width": 2})
+    layout = dict(weights=dict(entries=[dict(name="w", size=8, abs_offset=4)]),
+                  arena=dict(activations_base=12, total_size=100))
+    shard = tmp_path / "weights"
+    shard.write_bytes(b"01234567")
+    tensors = {"w": (shard, 0, 8, [4], "BF16")}
+    shared = tmp_path / "old"
+    shared.write_bytes(b"head01234568")
+    with pytest.raises(ValueError, match="shared weight mismatch"):
+        pack(tmp_path, seq, layout, tensors, shared)
+    assert not (tmp_path / "arena.bin").exists()
+    shared.write_bytes(b"head01234567")
+    assert pack(tmp_path, seq, layout, tensors, shared) == 12
+    assert (tmp_path / "arena.bin").samefile(shared)
+
+
+def test_compiled_oracle_preserves_reduction_order(monkeypatch):
+    pytest.importorskip("numba")
+    import torch
+    from tests import wide_decoder_reference as ref, wide_ordered_reference as math, wide_reference_accel
+
+    rng = np.random.default_rng(221)
+    x = torch.from_numpy(rng.normal(size=256).astype("f4"))
+    weights = torch.from_numpy(rng.normal(size=(128, 256)).astype("f4")).bfloat16()
+    data = torch.from_numpy(rng.integers(0, 256, 128 * 128, dtype=np.uint8))
+    scales = torch.from_numpy(rng.integers(117, 138, 128 * 8, dtype=np.uint8))
+
+    def run(backend):
+        monkeypatch.setattr(ref, "accelerator", backend)
+        monkeypatch.setattr(math, "accelerator", backend)
+        return (ref.ordered_logits(x, weights), ref.mx_projection(x, data, scales, 128, 256),
+                math.sigmoid(x), ref.relu(x), math.unary(x.abs(), "log1pf"))
+
+    for slow, compiled in zip(run(None), run(wide_reference_accel), strict=True):
+        assert torch.equal(slow, compiled)
+
+
+def test_router_capture_rejects_early_order_and_missing_positions():
+    from version.v8.scripts.xray_checked_sequence_v8 import RouterReplay
+
+    routes = RouterReplay(miniature())
+    key, = routes.calls
+    ids = np.array([3, 1, 2])
+    with pytest.raises(ValueError, match="router mismatch .* position 0"):
+        routes.observe(key, ids[::-1], ids)
+    for bad in (np.array([1, 1, 2]), np.array([12, 1, 2])):
+        with pytest.raises(ValueError, match="invalid"):
+            routes.observe(key, bad, bad)
+    routes.observe(key, ids, ids)
+    with pytest.raises(ValueError, match="incomplete router"):
+        routes.finish(2)

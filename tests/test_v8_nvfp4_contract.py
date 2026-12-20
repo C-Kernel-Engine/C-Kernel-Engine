@@ -221,3 +221,39 @@ def test_command_a_plus_config_retains_moe_and_average_contract(tmp_path: Path) 
     assert config["moe_shared_expert_intermediate_size"] == 512
     assert config["moe_shared_combination_scale"] == 0.5
     assert config["router_num_groups"] == 1
+
+
+def test_nvfp4_scale_storage_exhaustive() -> None:
+    torch = pytest.importorskip("torch")
+    if not hasattr(torch, "float8_e4m3fn"):
+        pytest.skip("torch build lacks float8_e4m3fn storage")
+    converter = _load_converter()
+    weight = torch.zeros((1, 32), dtype=torch.uint8)
+    for code in range(256):
+        scale = torch.full((1, 4), code, dtype=torch.uint8).view(torch.float8_e4m3fn)
+        value = float(scale[0, 0])
+        if not 0 <= value <= 448:
+            with pytest.raises(SystemExit, match="NVFP4 local scale"):
+                converter._nvfp4_pack_tensors(weight, scale)
+        else:
+            packed, _ = converter._nvfp4_pack_tensors(weight, scale)
+            assert packed[:4] == bytes([code if value else 0]) * 4
+    with pytest.raises(SystemExit, match="E4M3"):
+        converter._nvfp4_pack_tensors(weight, scale.view(torch.uint8))
+    with pytest.raises(SystemExit, match="divisible"):
+        converter._nvfp4_pack_tensors(torch.zeros((1, 33), dtype=torch.uint8), scale)
+
+
+@pytest.mark.parametrize("value", [0, -1, float("inf"), float("nan"), 1e-40])
+def test_nvfp4_invalid_global_scale_writes_nothing(tmp_path, value):
+    torch = pytest.importorskip("torch")
+    safetensors = pytest.importorskip("safetensors.torch")
+    converter = _load_converter()
+    safetensors.save_file({"scale": torch.tensor(value, dtype=torch.float32)},
+                          tmp_path / "model.safetensors")
+    headers = converter._load_safetensors_headers(tmp_path)
+    ref = converter.TensorRef("scale", ("scale",), transform="reciprocal_fp32")
+    out = io.BytesIO()
+    with pytest.raises(SystemExit, match="NVFP4 global scale"):
+        converter._write_ref(converter.HashingWriter(out), tmp_path, headers, ref, "preserve", "test")
+    assert out.getvalue() == b""

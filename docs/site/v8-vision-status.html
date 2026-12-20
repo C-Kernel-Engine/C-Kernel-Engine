@@ -1066,9 +1066,15 @@ non-streamed, with exactly one image across the caller-supplied conversation. Th
 the image bytes. The server does not open paths from prompts or fetch remote images. A PDF must first
 be rendered into page images by the client; this endpoint handles one page per request.</p>
 <p>OpenAI-compatible clients can set <code>stream_options.include_usage</code> to <code>true</code>
-to get a separate usage chunk before <code>[DONE]</code>. They can send a tool list only with
-explicit <code>tool_choice: "none"</code>. The server does not forward tool declarations to the
-native worker, execute tools, or accept tool results.</p>
+to get a separate usage chunk before <code>[DONE]</code>. By default, clients can supply a tool list only with
+<code>tool_choice: "none"</code>. To opt into automatic tagged JSON calls, pin a decoder
+with a template-bound <code>tool_protocol.json</code> declaring <code>tagged_json</code>
+and add <code>--tagged-tools</code> to <code>server.vision_bundle</code>. The native-session
+adapter checks one function call at a time. The client executes it and resends the original
+image history, assistant call and tool result with the same call ID. Tool-enabled streams
+buffer model text until the call is complete. To exercise both public color fixtures, run
+<code>CK_VISION_TOOL_URL=http://127.0.0.1:8120 CK_VISION_TOOL_MODEL=cke-qwen3-vl-2k python -m pytest server/tests/test_vision_tools.py</code>
+against your running local service. Use your pinned model name. This opt-in excludes Nano VL.</p>
 <p>One request owns admission before upload starts; other requests receive 429. Uploads are bounded
 at 12 MiB and 30 seconds, image bytes at 8 MiB, decoded pixels at 16 million, text at 64 KiB and
 output at 1,024 tokens, further restricted by the generated context capacity. Each request uses a

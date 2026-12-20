@@ -132,8 +132,11 @@ def test_released_zaya_layer36_cached_partition(tmp_path):
     reference = os.environ.get("CK_ZAYA_CACHED_TEXT_REFERENCE")
     if not shard or not boundaries or not reference:
         pytest.skip("released ZAYA layer-36 shard, cache and text trajectory are required")
-    if "avx512_bf16" not in Path("/proc/cpuinfo").read_text():
-        pytest.skip("AVX-512 BF16 is unavailable")
+    from scripts.zaya_checkpoint import packed_cpu_profile
+    try:
+        packed_cpu_profile()
+    except (OSError, ValueError):
+        pytest.skip("packed BF16 is unavailable")
     torch = pytest.importorskip("torch")
     from safetensors import safe_open
 
@@ -149,3 +152,41 @@ def test_released_zaya_layer36_cached_partition(tmp_path):
         weights = {name: source.get_tensor("model.layers.36." + name) for name in schema}
     native = run_layer(tmp_path / "replay", torch, {"packed": True}, weights, hidden, prior, prefix)
     np.testing.assert_array_equal(native["output"], expected)
+
+
+def test_layer_zero_packed_operands(tmp_path):
+    """Replay independent publisher taps on identical operands for issue #1606."""
+    from tests.test_v8_bf16_packed_grouped_conv import PROJECTION_STEM, check_conv
+    from tests.test_v8_bf16_packed_bias import run_projection
+    from tests.test_v8_bf16_packed_expert_partitions import run_experts
+
+    shard = os.getenv("CK_ZAYA_LAYER0_SHARD")
+    taps = os.getenv("CK_ZAYA_LAYER0_TAPS")
+    if not shard or not taps:
+        pytest.skip("set CK_ZAYA_LAYER0_SHARD and CK_ZAYA_LAYER0_TAPS for the France capture")
+    torch = pytest.importorskip("torch")
+    from safetensors import safe_open
+
+    with Path(shard).open("rb") as handle:
+        assert hashlib.file_digest(handle, "sha256").hexdigest() == SHARD_SHA256
+    with np.load(taps, allow_pickle=False) as capture:
+        data = {key: torch.from_numpy(capture[key].copy()) for key in (
+            "qk_depthwise", "qk_mixed", "router_input", "router_state", "expert", "moe_route", "expert_output")}
+    with safe_open(shard, framework="pt", device="cpu") as source:
+        def get(name):
+            return source.get_tensor("model.layers.0." + name)
+
+        stem = PROJECTION_STEM + "conv_qk_grouped."
+        args = (torch, data["qk_depthwise"].bfloat16(), get(stem+"weight"), get(stem+"bias"),
+                10, data["qk_mixed"].bfloat16())
+        assert check_conv(tmp_path/"packed", *args)
+        check_conv(tmp_path/"ordered", *args, packed=False, expected_mismatches=1)
+        x = data["router_input"].bfloat16()
+        (tmp_path/"router").mkdir()
+        projected = run_projection(tmp_path/"router", torch, x, get("mlp.gate.down_proj.weight"),
+                                   get("mlp.gate.down_proj.bias"), chunk=512)
+        torch.testing.assert_close(projected, data["router_state"].bfloat16(), rtol=0, atol=0)
+        selected, ids = torch.unique(data["expert"], sorted=True, return_inverse=True)
+        gate, down = [get("mlp.experts." + name)[selected.long()] for name in ("gate_up_proj", "down_proj")]
+        expert = run_experts(tmp_path/"experts", torch, x, ids.int(), data["moe_route"], gate, down, 256, 512)
+        torch.testing.assert_close(expert, data["expert_output"].bfloat16(), rtol=0, atol=0)

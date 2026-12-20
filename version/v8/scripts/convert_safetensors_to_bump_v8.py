@@ -255,6 +255,10 @@ def _nvfp4_pack_tensors(weight, scale) -> tuple[bytes, list[int]]:
         raise SystemExit(
             f"NVFP4 packed weight must be rank-2 U8, got {weight.dtype} {tuple(weight.shape)}"
         )
+    if scale.dtype != torch.float8_e4m3fn:
+        raise SystemExit("NVFP4 local scale must use E4M3FN storage")
+    if weight.shape[0] <= 0 or weight.shape[1] <= 0 or weight.shape[1] % 32:
+        raise SystemExit("NVFP4 requires nonempty rows and input width divisible by 64")
     if scale.ndim != 2 or tuple(scale.shape) != (
         int(weight.shape[0]), int(weight.shape[1]) // 8,
     ):
@@ -262,8 +266,10 @@ def _nvfp4_pack_tensors(weight, scale) -> tuple[bytes, list[int]]:
             "NVFP4 scale must provide one E4M3 value per 16 weights: "
             f"weight={tuple(weight.shape)} scale={tuple(scale.shape)}"
         )
-    if int(scale.shape[1]) % 4 != 0:
-        raise SystemExit("NVFP4 input width must be divisible by 64")
+    # E4M3FN 0x7f is NaN. Only signed zero may have the sign bit set.
+    codes = scale.contiguous().view(torch.uint8)
+    if torch.any((codes >= 0x7F) & (codes != 0x80)):
+        raise SystemExit("NVFP4 local scale must be finite and nonnegative")
 
     rows = int(weight.shape[0])
     blocks16 = int(scale.shape[1])
@@ -274,9 +280,7 @@ def _nvfp4_pack_tensors(weight, scale) -> tuple[bytes, list[int]]:
     canonical_pairs = (
         nibbles[:, :, :8] | (nibbles[:, :, 8:] << 4)
     ).to(torch.uint8)
-    scale_codes = (
-        scale.contiguous().view(torch.uint8).reshape(rows, blocks16) & 0x7F
-    )
+    scale_codes = codes & 0x7F
     blocks64 = blocks16 // 4
     output = torch.cat(
         (
@@ -3768,7 +3772,9 @@ def _entry_size_from_header(
                 )
             rows, packed_cols = (int(value) for value in weight.shape)
             cols = packed_cols * 2
-            if cols % 64 != 0 or scale.shape != [rows, cols // 16]:
+            if scale.dtype != "F8_E4M3":
+                raise SystemExit(f"{scale.name}: NVFP4 local scale must use E4M3FN storage")
+            if rows <= 0 or cols <= 0 or cols % 64 != 0 or scale.shape != [rows, cols // 16]:
                 raise SystemExit(
                     f"{ref.ck_name}: incompatible NVFP4 weight/scale shapes "
                     f"{weight.shape} and {scale.shape}"
@@ -3992,9 +3998,10 @@ def _write_ref(
         values: list[float] = []
         for src in ref.source_names:
             tensor = _load_tensor(model_dir, headers, src).float().reshape(-1)
-            if tensor.numel() != 1 or float(tensor[0]) == 0.0:
-                raise SystemExit(f"{src}: NVFP4 global scale must be one non-zero value")
-            values.append(1.0 / float(tensor[0]))
+            value = float(tensor[0]) if tensor.numel() == 1 else math.nan
+            if not math.isfinite(value) or value <= 0 or 1.0 / value > float(np.finfo(np.float32).max):
+                raise SystemExit(f"{src}: NVFP4 global scale requires a finite positive FP32 reciprocal")
+            values.append(1.0 / value)
         data = np.asarray(values, dtype=np.float32).tobytes(order="C")
         w.write(data)
         shape = list(ref.shape) if ref.shape is not None else [len(values)]

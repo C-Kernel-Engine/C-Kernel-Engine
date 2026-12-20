@@ -70,3 +70,76 @@ def test_factored_recursive_theta(engine):
         np.testing.assert_allclose(c[:, i], np.cos(theta / factor), atol=1e-7, rtol=0)
         np.testing.assert_allclose(s[:, i], np.sin(theta / factor), atol=1e-7, rtol=0)
         theta *= step
+
+
+@pytest.mark.parametrize("family", ["llama", "phi3"])
+@pytest.mark.parametrize("phase", ["prefill", "decode"])
+def test_lowered_causal_attention(engine, tmp_path, family, phase):
+    """Compile the resolved call with packed KV and compare with independent causal GQA."""
+    import hashlib
+    import json
+    import sys
+    import torch
+    from version.v8.scripts import resolve_attention_contracts_v8 as resolver
+    from version.v8.dsl_compiler.ir_lower_2 import load_kernel_call_abis
+    from version.v8.dsl_compiler.ir_lower_3 import generate_ir_lower_3
+
+    v8 = ROOT / "version/v8"
+    path = v8 / "circuits" / f"{family}.json"
+    doc = json.loads(path.read_text())
+    selection = resolver.resolve_contract(
+        doc, resolver.load_json(resolver.DEFAULT_CONTRACTS), resolver.load_kernel_capabilities(),
+        operation="decoder.attention", phase=phase, mode="bringup", source_circuit_path=path,
+    )
+    kid = selection["kernel"]["id"]
+    assert kid.endswith("_prescale") == (family == "phi3")
+    abi = load_kernel_call_abis(legacy_bindings={})[kid]
+    provider = json.loads((v8 / "kernel_maps" / abi["source_file"]).read_text())
+    h, g, t, d = 4, 2, 7, 96
+    dims = dict(num_heads=h, num_kv_heads=g, seq_len=t, head_dim=d, max_seq_len=t)
+    # Byte layout is Q, K, V, rounded KV workspace, output.
+    bank = g * t * d
+    scratch = [
+        dict(name=name, scratch_offset=offset * bank * 4, size=count * bank * 4)
+        for name, offset, count in (("q_scratch", 0, 2), ("k_scratch", 2, 1),
+                                    ("v_scratch", 3, 1), ("rounded_kv", 4, 2))
+    ]
+    op = dict(kernel=kid, op="attention", function=provider["impl"]["function"],
+              idx=0, layer=0, section="body", params=dims, scratch=scratch,
+              activations={"q": dict(activation_offset=0)},
+              outputs={"out": dict(activation_offset=6 * bank * 4)})
+    plan = generate_ir_lower_3(dict(config=dims, operations=[op]), phase)
+    call, = plan["operations"]
+    assert call["call_abi"]["source_file"] == abi["source_file"]
+    assert call["function"] == provider["impl"]["function"]
+    args = ", ".join(a["expr"] for a in call["args"])
+    src = tmp_path / "attention.c"
+    src.write_text(f"""
+#include "ckernel_engine.h"
+void replay(unsigned char *ACT) {{
+    enum {{ NUM_KV_HEADS={g}, MAX_SEQ_LEN={t} }};
+    struct session {{ float *kv_cache; int pos; }} local = {{(float *)ACT + {2*bank}, {t-1}}};
+    struct session *model = &local;
+    {call['function']}({args});
+}}
+""")
+    so = tmp_path / "attention.so"
+    subprocess.run(["cc", "-shared", "-fPIC", "-Werror=implicit-function-declaration",
+                    "-Iinclude", str(src), engine._name, "-o", str(so)], cwd=ROOT, check=True)
+    fn = C.CDLL(str(so)).replay
+    fn.argtypes, fn.restype = [C.c_void_p], None
+    rng = np.random.default_rng(6119)
+    q = rng.standard_normal((h, t, d), dtype=np.float32)
+    kv = rng.standard_normal((2, g, t, d), dtype=np.float32)
+    arena = np.full(8 * bank, np.nan, dtype=np.float32)
+    rows = q if phase == "prefill" else q[:, -1:]
+    arena[:rows.size] = rows.ravel()
+    arena[2*bank:4*bank] = kv.ravel()
+    fn(arena.ctypes.data)
+    k, v = torch.from_numpy(kv).half().float().repeat_interleave(h // g, 1)
+    scores = (torch.from_numpy(q) @ k.transpose(1, 2)) / d**0.5
+    expected = scores.masked_fill(torch.ones(t, t).triu(1).bool(), -torch.inf).softmax(-1) @ v
+    actual = arena[6*bank:6*bank + rows.size].reshape(rows.shape)
+    np.testing.assert_allclose(actual, expected[:, -rows.shape[1]:].numpy(), atol=2e-6, rtol=2e-6)
+    plan["entry"] = {"function": "replay"}
+    sys.audit("cke.attention.replayed", doc, plan, {kid: provider}, hashlib.sha256(so.read_bytes()).hexdigest())

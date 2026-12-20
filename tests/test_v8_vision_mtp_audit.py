@@ -3,6 +3,9 @@
 import ctypes
 import json
 import struct
+import tempfile
+import unittest
+from pathlib import Path
 
 import pytest
 
@@ -153,3 +156,65 @@ def test_draft_and_moe_models_do_not_inherit_dense_decoder_support():
     nested = {"text_config": {"mtp": {"num_hidden_layers": 1}}}
     assert declarations(nested)["steps"] == 1
     assert declarations(dict(nested, num_nextn_predict_layers=2))["draft"] == "conflict"
+
+
+class PublisherParamsTests(unittest.TestCase):
+    def test_unknown_schedule_cannot_promote_or_override_primary_config(self):
+        from version.v8.scripts.inspect_model_contract_v8 import _load_config
+
+        spec = json.loads((Path(__file__).resolve().parents[1] / "version/v8/circuits/components/nemochonk_nano.json").read_bytes())
+        cfg = dict(hybrid_layer_pattern=spec["pattern"], n_layers=72, dim=3072, n_heads=16,
+                   n_kv_heads=1, head_dim=256, vocab_size=262144, hidden_dim=12288,
+                   moe=dict(num_experts=512, num_experts_per_tok=10),
+                   vision_encoder={}, mtp=dict(n_layers=1, depth=3))
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "params.json").write_text(json.dumps(cfg))
+            report = inspect_config(_load_config(root))
+            (root / "config.json").write_text('{"model_type":"llama"}')
+            self.assertEqual(_load_config(root), dict(model_type="llama"))
+        self.assertEqual(report["component_candidates"], ["nemochonk_nano"])
+        self.assertEqual(report["status"], "bringup_required")
+        self.assertEqual(report["capabilities"]["vision"], "unverified")
+        self.assertEqual(report["capabilities"]["mtp_steps"], 1)
+        self.assertEqual(report["num_layers"], 72)
+        self.assertEqual(report["layer_kind_counts"]["E"], 28)
+        self.assertEqual(report["hidden_size"], 3072)
+        self.assertIsNone(report["template_suggestion"]["block_sketch"])
+        self.assertEqual(inspect_config(dict(cfg, dim=128))["component_candidates"], [])
+        conflict = inspect_config(dict(cfg, num_nextn_predict_layers=3))
+        self.assertIn("conflicting_mtp_configuration", conflict["missing_ops"])
+        for extra in (dict(n_layers=71), dict(hidden_size=128), dict(n_layers=True)):
+            with self.assertRaises(ValueError):
+                inspect_config(dict(cfg, **extra))
+
+    def test_vision_and_mtp_layers_do_not_inflate_decoder_inventory(self):
+        from version.v8.scripts.audit_safetensors_index_v8 import audit_index
+
+        keys = ["layers.0.norm.weight", "vision_encoder.layers.1.weight", "vision.layers.2.weight",
+                "model.vision_tower.layers.3.weight", "mtp_layers.0.layers.4.weight",
+                "mtp.0.layers.5.weight", "mtp_norm_e.weight", "vision_language_adapter.weight"]
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "consolidated.safetensors.index.json"
+            path.write_text(json.dumps({"weight_map": dict.fromkeys(keys, "shard.safetensors")}))
+            audit = audit_index(path)
+        self.assertEqual(audit["layer_count"], 1)
+        self.assertEqual(audit["families"]["mtp"], 3)
+        self.assertEqual(audit["families"]["vision_tower"], 3)
+        self.assertEqual(audit["families"]["multimodal_projector"], 1)
+
+    def test_appended_nextn_requires_config_and_matching_index_evidence(self):
+        cfg = dict(model_type="test", num_hidden_layers=1, num_nextn_predict_layers=1)
+        names = ["model.layers.0.norm.weight", "model.layers.1.eh_proj.weight"]
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for complete in (False, True):
+                if complete:
+                    names.append("model.layers.1.shared_head.norm.weight")
+                (root / "model.safetensors.index.json").write_text(
+                    json.dumps(dict(weight_map=dict.fromkeys(names, "shard.safetensors"))))
+                result = inspect_config(cfg, model_root=root, include_weights=True)["weights_audit"]
+                self.assertEqual(result["layer_count"], 2)
+                self.assertEqual(result.get("appended_nextn_layer_ids"), [1] if complete else None)
+            mismatch = inspect_config(dict(cfg, num_nextn_predict_layers=2), model_root=root, include_weights=True)
+            self.assertNotIn("appended_nextn_layer_ids", mismatch["weights_audit"])

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from scripts.zaya_checkpoint import load_weights, decoder_geometry
+from scripts.zaya_checkpoint import load_weights, decoder_geometry, packed_cpu_profile
 
 from tests.test_v8_zaya_decoder import run_decoder
 from version.v8.scripts.build_zaya_decoder_v8 import build_decoder
@@ -66,7 +66,7 @@ def main():
     parser.add_argument("--reference", type=Path, required=True, help="Publisher reference.npz")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--steps", type=int, default=3, choices=range(4))
-    parser.add_argument("--packed", action="store_true", help="Explicitly select the experimental AVX-512 BF16 profile")
+    parser.add_argument("--packed", action="store_true", help="Explicitly select the packed BF16 profile on AVX512 BF16 or AVX2/FMA")
     parser.add_argument("--reference-arithmetic", action="store_true",
                         help="Select the optional staged router GELU and attention contracts with --packed")
     parser.add_argument("--trace-layers", action="store_true", help="Write and compare native layer checkpoints")
@@ -112,6 +112,7 @@ def main():
         report = {
             "step": step, "input_ids": current.tolist(), "packed": args.packed,
             "reference_arithmetic": args.reference_arithmetic,
+            "cpu_profile": packed_cpu_profile() if args.packed else "portable_experimental",
             "native_argmax": int(logits.argmax()),
             "expected_argmax": int(expected_ids[step]), "max_abs": float(error.max()),
             "rmse": float(np.sqrt(np.mean(error ** 2))), "over_bound": int(np.count_nonzero(error > limit)),

@@ -388,7 +388,7 @@ ifdef USE_MKL
     CFLAGS += -DUSE_MKL -I$(MKL_INC)
     LDFLAGS += -L$(MKL_LIB) -lmkl_rt -Wl,-rpath,$(MKL_LIB)
     LDFLAGS += -L$(INTEL_COMPILER_LIB) -Wl,-rpath,$(INTEL_COMPILER_LIB)
-    $(info Building with Intel MKL backend for GEMM)
+    $(if $(filter show-ai-families ai-compatibility,$(MAKECMDGOALS)),,$(info Building with Intel MKL backend for GEMM))
 endif
 
 # Add oneDNN support
@@ -409,16 +409,16 @@ ifdef USE_ONEDNN
     endif
     CFLAGS += -DUSE_ONEDNN -I$(DNNL_INC)
     LDFLAGS += -L$(DNNL_LIB) -ldnnl -Wl,-rpath,$(DNNL_LIB)
-    $(info Building with Intel oneDNN backend for GEMM)
+    $(if $(filter show-ai-families ai-compatibility,$(MAKECMDGOALS)),,$(info Building with Intel oneDNN backend for GEMM))
 endif
 
 # Default message
 ifndef USE_MKL
 ifndef USE_ONEDNN
 ifneq ($(IS_ARM_ARCH),)
-    $(info Building with native ARM/generic kernels for GEMM)
+    $(if $(filter show-ai-families ai-compatibility,$(MAKECMDGOALS)),,$(info Building with native ARM/generic kernels for GEMM))
 else
-    $(info Building with native AVX kernels for GEMM)
+    $(if $(filter show-ai-families ai-compatibility,$(MAKECMDGOALS)),,$(info Building with native AVX kernels for GEMM))
 endif
 endif
 endif
@@ -4736,13 +4736,13 @@ test-bf16-xray:
 xray-vision-parity:
 	@if [ "$(BACKEND)" = "llamacpp" ]; then \
 		if [ -z "$(GGUF)" ]; then \
-			echo "Usage: make xray-vision-parity BACKEND=llamacpp GGUF=/mmproj.gguf [IMAGE=/form.ppm] [LAYER=0]"; \
+			echo "Usage: make xray-vision-parity BACKEND=llamacpp GGUF=/mmproj.gguf [IMAGE=/form.ppm] [LAYER=0] [REQUIRE_EXACT_REPLAY=1]"; \
 			exit 2; \
 		fi; \
 		$(PYTHON) version/v8/scripts/xray_vision_parity_v8.py --backend llamacpp \
 			--gguf "$(GGUF)" $(if $(IMAGE),--image "$(IMAGE)",) \
 			--layer "$(if $(LAYER),$(LAYER),0)" --image-max-tokens "$(if $(IMAGE_MAX_TOKENS),$(IMAGE_MAX_TOKENS),1024)" \
-			--threads "$${CK_NUM_THREADS:-20}" \
+			--threads 1 --ck-threads "$${CK_NUM_THREADS:-20}" $(if $(filter 1,$(REQUIRE_EXACT_REPLAY)),--require-exact-replay,) \
 			--output-dir "$${XRAY_OUTPUT_DIR:-build/xray/qwen3vl_llamacpp}"; \
 	else \
 		if [ -z "$(CHECKPOINT)" ] || [ -z "$(RUNTIME_DIR)" ] || [ -z "$(WEIGHTS_BUMP)" ] || [ -z "$(CALL_IR)" ]; then \
@@ -9866,3 +9866,7 @@ v8-provider-edge-replay:
 .PHONY: bringup-checklist
 bringup-checklist:
 	@$(PYTHON) version/v8/scripts/bringup_checklist_v8.py $(if $(ACTION),$(ACTION),verify) --model "$(MODEL)" $(BRINGUP_ARGS)
+
+.PHONY: show-ai-families ai-compatibility
+show-ai-families ai-compatibility:
+	@$(PYTHON) version/v8/scripts/ai_families_v8.py --model "$(if $(MODEL),$(MODEL),all)" $(FAMILY_ARGS)
