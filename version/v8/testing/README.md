@@ -230,3 +230,14 @@ python scripts/nightly_runner.py --kernel-map-tests \
   version/v8/kernel_maps/indexed_rows_backward_train_f32.json \
   --json build/selected.json
 ```
+
+Every map must select a registered execution, including when requested in
+a batch. For maps without unit files the selector also recognizes registered
+Python paths in parity commands. A `file.py::case` reference selects the file's
+registered suites. The selector never runs the command text.
+
+`scripts/kernel_map_tests.py` lists additional pytest files, standalone
+scripts and files requiring a specific Make recipe. These narrow replays
+are available on demand. Default nightly keeps its broader targets to avoid
+running the same work twice. A selected suite can still skip on missing
+hardware or assets. Use the audit report for provider-level evidence.
