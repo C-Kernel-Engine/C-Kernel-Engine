@@ -316,3 +316,12 @@ calls both serial and pool entry points on low-variance rows with two
 epsilon values. The RWKV key normalization comparison uses distinct
 heads, including zero and below-floor norms, with and without aliasing.
 The runner lists that case explicitly alongside the recurrent state checks.
+
+The RWKV-7 provider suite checks all six shift outputs and the state carry,
+key scaling, low-rank gates of different ranks, first-layer value creation,
+later-layer mixing and both channel mixing weight types. Select the full
+set with the following command.
+
+```sh
+python scripts/nightly_runner.py --kernel-map-tests version/v8/kernel_maps/rwkv7_*.json --json build/rwkv.json
+```

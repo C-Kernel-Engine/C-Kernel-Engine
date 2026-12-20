@@ -2661,6 +2661,10 @@ TEST_SUITES = {
         unittest_targets=("tests.test_v8_audio_adaptive_layer_norm_oracle.AdaptiveLayerNormOracleTest.test_fixture_vs_live_oracle",),
         explicit_only=True,
     ),
+    "rwkv7_providers": TestSuite(
+        "RWKV-7 Block Providers vs PyTorch", "kernels",
+        ROOT / "tests" / "test_v8_rwkv7_providers.py", pytest=True,
+    ),
     "rwkv7_decode_oracle": TestSuite(
         "RWKV-7 Decode Pinned Fixture and Robustness", "kernels",
         ROOT / "tests" / "test_v8_rwkv7_decode_oracle.py",
