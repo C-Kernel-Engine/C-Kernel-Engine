@@ -352,3 +352,5 @@ comparison. Only a matching passing report proves execution. Reports use Git
 commit identity, so rerun after local edits. Circuit provider coverage and
 serving declarations do not establish full checkpoint parity. The numerical
 report excludes the separate Make prerequisite and composition test results.
+
+Short FP16 cache append checks cover the automatic fallback and single range. Gemma tests select unit-scale regular decode and short prefill with and without a window.
