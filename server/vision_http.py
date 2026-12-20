@@ -16,16 +16,16 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from server.vision_input import prepare_vision_input, ImagePart, TextPart, VisionInputError
 
 
-def validate(body, model, marker):
+def validate(body, model, marker, *, schemas=None):
     if not isinstance(body, dict) or set(body) - {
         'model','messages','max_tokens','stream','temperature','stream_options','tools','tool_choice',
     }:
         raise ValueError('unsupported request fields; tools are not supported')
     if body.get('model') != model or type(body.get('stream',False)) is not bool:
         raise ValueError('invalid model or stream')
-    if ('tool_choice' in body and body['tool_choice'] != 'none') or (
+    if not schemas and (('tool_choice' in body and body['tool_choice'] != 'none') or (
         'tools' in body and (body.get('tool_choice') != 'none' or not isinstance(body['tools'],list))
-    ):
+    )):
         raise ValueError('tool execution is not supported')
     if 'stream_options' in body:
         options = body['stream_options']
@@ -38,6 +38,9 @@ def validate(body, model, marker):
     messages=body.get('messages')
     if not isinstance(messages,list) or not 1 <= len(messages) <= 32:
         raise ValueError('one to 32 messages required')
+    if schemas:
+        from server.vision_tools import history
+        messages, pairs = history(messages, schemas, marker)
     flat=[]; lengths=[]
     for message in messages:
         if not isinstance(message,dict) or set(message)!={'role','content'} or message['role'] not in ('system','user','assistant'):
@@ -60,6 +63,9 @@ def validate(body, model, marker):
                 content.append({'type':'text','text':part.text})
             else: content.append({'type':'image'})
         normalized.append({'role':message['role'],'content':content});offset+=n
+    if schemas:
+        for index, item in pairs.items():
+            normalized.insert(index, item)
     return normalized,images[0],budget
 
 
@@ -205,27 +211,62 @@ def create_app(profile, *, threads=4, memory=32<<30, command=None, verify_refere
                     if len(raw)+len(chunk)>12*1024*1024:return error('body_limit','Upload exceeds 12 MiB',413)
                     raw.extend(chunk)
             body=json.loads(raw)
-            messages,image,budget=validate(body,pinned['model'],pinned['image_placeholder'])
+            schemas = None
+            if isinstance(body, dict) and body.get('tools') and body.get('tool_choice') != 'none':
+                from server.vision_tools import declarations, parse_call
+                if ('decoder/tool_protocol.json' not in pinned.get('files', {})
+                        or readiness.get('capabilities', {}).get('tools') is not True
+                        or readiness.get('bundle_identity') != pinned['identity']):
+                    raise ValueError('unverified tool profile')
+                schemas = declarations(body, pinned['image_placeholder'])
+            messages,image,budget=validate(body,pinned['model'],pinned['image_placeholder'],schemas=schemas)
             directory=tempfile.TemporaryDirectory(prefix='cke-vision-')
             path=Path(directory.name)/('image.png' if image.mime_type=='image/png' else 'image.jpg')
             path.write_bytes(image.data)
             payload={'messages':messages,'image_path':str(path),'max_tokens':budget,
                      'verify_reference':verify_reference,'work_dir':directory.name}
+            if schemas:
+                payload.update(tools=body['tools'], bundle_identity=pinned['identity'])
+
+            def answer(text, event):
+                if schemas and event['finish_reason'] == 'stop':
+                    try:
+                        call = parse_call(text, schemas)
+                    except ValueError as exc:
+                        raise RuntimeError('invalid tool output') from exc
+                    if call:
+                        return {'role':'assistant','content':None,'tool_calls':[call]}, 'tool_calls'
+                return {'role':'assistant','content':text}, event['finish_reason']
+
             def completion(text,event):
+                message, reason = answer(text, event)
                 return {'id':rid,'object':'chat.completion','model':pinned['model'],'created':created,
-                    'choices':[{'index':0,'message':{'role':'assistant','content':text},'finish_reason':event['finish_reason']}],
+                    'choices':[{'index':0,'message':message,'finish_reason':reason}],
                     'usage':event['usage'],'cke_evidence':event.get('evidence')}
             async def stream():
                 options = body.get('stream_options')
                 envelope = {'id':rid,'object':'chat.completion.chunk','model':pinned['model'],'created':created}
+                buffered = []
                 events=worker.events(payload)
                 try:
                     async for event in events:
                         if event['type']=='stage':yield ': native stage\n\n';continue
                         if event['type']=='delta':
+                            if schemas:
+                                buffered.append(event['text'])
+                                continue
                             value=dict(envelope,choices=[{'index':0,'delta':{'content':event['text']},'finish_reason':None}])
                         elif event['type']=='complete':
-                            value=dict(envelope,choices=[{'index':0,'delta':{},'finish_reason':event['finish_reason']}],
+                            reason = event['finish_reason']
+                            if schemas:
+                                delta, reason = answer(''.join(buffered), event)
+                                if reason == 'tool_calls':
+                                    delta['tool_calls'][0]['index'] = 0
+                                chunk = dict(envelope, choices=[{'index':0,'delta':delta,'finish_reason':None}])
+                                if options and options['include_usage']:
+                                    chunk['usage'] = None
+                                yield 'data: '+json.dumps(chunk)+'\n\n'
+                            value=dict(envelope,choices=[{'index':0,'delta':{},'finish_reason':reason}],
                                        cke_evidence=event.get('evidence'))
                             if options is None: value['usage']=event['usage']
                         else:value={'error':event}
