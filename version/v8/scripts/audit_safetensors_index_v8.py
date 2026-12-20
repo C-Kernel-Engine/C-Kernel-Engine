@@ -34,7 +34,7 @@ def _load_index(path: Path) -> dict[str, Any]:
 
 
 def _family(name: str) -> str:
-    if name.startswith(("mtp.", "model.mtp.")):
+    if name.startswith(("mtp.", "model.mtp.", "mtp_layers.", "mtp_linear.", "mtp_norm.", "mtp_norm_e.", "mtp_norm_h.")):
         return "mtp"
     if name in {
         "lm_head.weight",
@@ -72,9 +72,9 @@ def _family(name: str) -> str:
         return "vision_block_other"
     if name.startswith("model.visual.merger.") or name.startswith("model.visual.deepstack_merger_list."):
         return "multimodal_projector"
-    if name.startswith("vision_tower."):
+    if name.startswith(("vision_encoder.", "vision.", "model.vision_tower.", "vision_tower.")):
         return "vision_tower"
-    if name.startswith("multi_modal_projector."):
+    if name.startswith(("multi_modal_projector.", "vision_language_adapter.", "model.vision_adapter.", "model.vision_projection.")):
         return "multimodal_projector"
     if ".mixer." in name:
         tail = name.split(".mixer.", 1)[1]
@@ -249,7 +249,7 @@ def audit_index(path: Path, arch: str | None = None, model_map_path: Path = DEFA
     shards = Counter(wm.values())
     for name in wm:
         fam = _family(name)
-        if fam == "mtp":
+        if fam in {"mtp", "vision_tower", "multimodal_projector"}:
             continue
         m = LAYER_RE.search(name)
         if not m:
@@ -285,6 +285,12 @@ def audit_index(path: Path, arch: str | None = None, model_map_path: Path = DEFA
         "layer_count": len(layers),
         "layers": layer_summary,
     }
+    # Keep all indexed layer IDs for the model-map audit. Some checkpoints
+    # append prediction blocks to the ordinary decoder namespace.
+    report["nextn_candidates"] = [
+        i for i in sorted(layers)
+        if f"model.layers.{i}.eh_proj.weight" in wm and f"model.layers.{i}.shared_head.norm.weight" in wm
+    ]
     if arch:
         report["arch"] = str(arch)
         report["model_map_status"] = "known" if contract else "unknown"

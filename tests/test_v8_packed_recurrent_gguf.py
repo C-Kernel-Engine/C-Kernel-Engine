@@ -39,3 +39,26 @@ def test_malformed_pair_does_not_partially_replace_sources(defect):
     with pytest.raises(gguf.GGUFError):
         gguf.split_qwen35_projections(tensors, 0)
     assert tensors == before
+
+
+@pytest.mark.parametrize("layers,total", [(12, 342), (24, 678), (32, 902), (61, 1714)])
+def test_rwkv_world_gguf_inventory_and_missing_fused_lanes(layers, total):
+    arch = "rwkv7"
+    meta = {"rwkv7.block_count": layers}
+    assert gguf.gguf_ck_metadata_key(arch, "feed_forward_length") == "rwkv7.feed_forward_length"
+    assert gguf.gguf_ck_metadata_key(arch, "wkv_head_size") == "rwkv7.wkv.head_size"
+    empty = gguf.gguf_ck_tensor_inventory_report(arch, meta, [])
+    assert empty["expected_tensors"] == total
+    names = set(empty["missing_tensors"])
+    # The source stores the six shifts as one tensor, even in the last block.
+    last = f"blk.{layers - 1}.time_mix_lerp_fused.weight"
+    assert {last, "token_embd_norm.bias", "blk.0.channel_mix_key.weight",
+            "blk.0.time_mix_v1.weight", "blk.0.attn_norm_2.weight"} <= names
+    assert gguf.gguf_ck_tensor_inventory_report(arch, meta, names)["status"] == "complete"
+    names.remove(last)
+    names.add(f"blk.{layers}.time_mix_lerp_fused.weight")
+    broken = gguf.gguf_ck_tensor_inventory_report(arch, meta, names)
+    assert broken["status"] == "incomplete"
+    assert broken["missing_tensors"] == [last]
+    assert len(broken["undeclared_tensors"]) == 1
+    assert "inventory_only" in gguf.gguf_ck_conversion_blocker(arch)

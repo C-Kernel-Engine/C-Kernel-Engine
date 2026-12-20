@@ -720,6 +720,55 @@ struct packed_projection {
     atomic_int failed;
 };
 
+/* Same packed pairs and partition boundaries as VDPBF16PS. Accumulate the
+ * high half first, then the low half, with one rounding per FMA. */
+__attribute__((target("avx2,fma")))
+static void project_packed_avx2(size_t begin, size_t end, void *opaque)
+{
+    struct packed_projection *p = opaque;
+    const size_t pairs = p->width / 2;
+    const __m256i high = _mm256_set1_epi32(-65536);
+    for (size_t tile = begin; tile < end; ++tile) {
+        const size_t n = tile * 16;
+        const uint16_t *block = p->weight + n * p->width;
+        for (size_t i = 0; i < 16 * p->width; ++i)
+            if ((block[i] & 0x7f80u) == 0x7f80u) {
+                atomic_store_explicit(&p->failed, 1, memory_order_relaxed);
+                return;
+            }
+        for (size_t r = 0; r < p->rows; ++r) {
+            const uint16_t *input = p->input + r * p->width;
+            __m256 sums[2] = {0};
+            for (size_t start = 0; start < pairs;) {
+                const size_t stop = pairs - start < p->chunk ? pairs : start + p->chunk;
+                __m256 part[2] = {0};
+                for (size_t k = start; k < stop; ++k) {
+                    const __m256 odd = _mm256_set1_ps(bf16_to_float(input[2*k+1]));
+                    const __m256 even = _mm256_set1_ps(bf16_to_float(input[2*k]));
+                    for (int h = 0; h < 2; ++h) {
+                        const __m256i w = _mm256_loadu_si256((const __m256i *)(block + 32*k + 16*h));
+                        const __m256 hi = _mm256_castsi256_ps(_mm256_and_si256(w, high));
+                        const __m256 lo = _mm256_castsi256_ps(_mm256_slli_epi32(w, 16));
+                        part[h] = _mm256_fmadd_ps(odd, hi, part[h]);
+                        part[h] = _mm256_fmadd_ps(even, lo, part[h]);
+                    }
+                }
+                for (int h = 0; h < 2; ++h)
+                    sums[h] = _mm256_add_ps(sums[h], part[h]);
+                start = stop;
+            }
+            float values[16];
+            _mm256_storeu_ps(values, sums[0]);
+            _mm256_storeu_ps(values + 8, sums[1]);
+            for (int i = 0; i < 16; ++i) {
+                float v = values[i];
+                if (p->bias) v += bf16_to_float(p->bias[n+i]);
+                p->stage[r*p->channels+n+i] = float_to_bf16(v);
+            }
+        }
+    }
+}
+
 __attribute__((target("avx512f,avx512bf16")))
 static void project_packed_bf16(size_t begin, size_t end, void *opaque)
 {
@@ -794,8 +843,12 @@ static int linear_rows_bf16_packed_checked(
                  overlap(output, out, bias, output_width) || overlap(staged, out, bias, output_width)))
         return -2;
 #if defined(__x86_64__) && defined(__GNUC__)
-    if (!__builtin_cpu_supports("avx512bf16"))
-        return -4;
+    void (*project)(size_t, size_t, void *) = project_packed_bf16;
+    if (!__builtin_cpu_supports("avx512bf16")) {
+        if (!__builtin_cpu_supports("avx2") || !__builtin_cpu_supports("fma"))
+            return -4;
+        project = project_packed_avx2;
+    }
 #else
     return -4;
 #endif
@@ -808,9 +861,9 @@ static int linear_rows_bf16_packed_checked(
     struct packed_projection work = {input, weight, bias, staged, rows, output_width, input_width, pair_chunk, 0};
     const size_t tiles = output_width / 16;
     if (w >= (1u << 19))
-        ck_checked_parallel_for(tiles, 4, project_packed_bf16, &work);
+        ck_checked_parallel_for(tiles, 4, project, &work);
     else
-        project_packed_bf16(0, tiles, &work);
+        project(0, tiles, &work);
     if (atomic_load_explicit(&work.failed, memory_order_relaxed)) return -3;
 #endif
     for (size_t i = 0; i < out; ++i)

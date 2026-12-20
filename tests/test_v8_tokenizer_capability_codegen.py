@@ -142,6 +142,54 @@ class TestV8TokenizerCapabilityCodegen(unittest.TestCase):
         self.assertIn("run_bridge_report_with_prefix(", source)
         self.assertNotIn('strstr(opt->model_name, "whisper")', source)
 
+    def test_complete_prompt_is_independent_of_one_row_prefill(self):
+        import subprocess
+        import tempfile
+
+        for family in ("bpe", "sentencepiece", "rwkv_world_trie"):
+            with self.subTest(family=family), tempfile.TemporaryDirectory() as tmp:
+                generated = build_ir_v8._generate_tokenizer_c_code(
+                    family, vocab_size=256, num_merges=0,
+                )
+                code = generated["api_functions"]
+                start = code.index("static int ck_encode_complete_text")
+                end = code.index("\n}", code.index("CK_EXPORT int ck_model_count_text_tokens")) + 2
+                getter = code.index("CK_EXPORT const int32_t* ck_model_get_token_buffer")
+                source = r"""
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include <assert.h>
+#define CK_EXPORT
+#define MAX_SEQ_LEN 1048576
+#define A_TOKEN_IDS 0
+static struct { void *tokenizer; int32_t *encoded_ids; int32_t bump[8]; } model, *g_model = &model;
+static int encode(void *t, const char *s, int n, int32_t *ids, int cap) {
+    if (n > cap) return -1;
+    for (int i=0; i<n; i++) ids[i] = s[i];
+    return n;
+}
+#define ck_true_bpe_encode encode
+#define ck_tokenizer_encode encode
+""" + code[start:end] + "\n" + code[getter:code.index("\n}", getter)+2] + r"""
+int main(void) {
+    model.tokenizer = &model;
+    assert(ck_model_encode_text("abcdef", -1) == 6);
+    const int32_t *ids = ck_model_get_token_buffer();
+    assert(ids && ids[5] == 'f');
+    assert(ck_model_count_text_tokens("xyz", -1) == 3);
+    assert(ids == ck_model_get_token_buffer() && ids[0] == 'a');
+    assert(ck_model_encode_text("yz", -1) == 2);
+    assert(ck_model_get_token_buffer()[1] == 'z');
+    for (int i=0; i<8; i++) assert(model.bump[i] == 0);
+    free(model.encoded_ids);
+}
+"""
+                exe = Path(tmp) / "check"
+                subprocess.run(["cc", "-std=c11", "-x", "c", "-", "-o", exe],
+                               input=source, text=True, check=True)
+                subprocess.run([exe], check=True)
+
     def test_bpe_distinguishes_decode_tables_from_text_encode(self) -> None:
         generated = build_ir_v8._generate_tokenizer_c_code(
             "bpe",

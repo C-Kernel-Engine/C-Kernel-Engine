@@ -106,11 +106,13 @@ def footer(folder, arrays):
         "ids": [TILE],
         "confidence": [TILE],
     }
+    head = linear("head", "external:frames", "logits", WIDTH, CLASSES, TILE, "head")
+    del head["kernel"]
     graph = checked_circuit(
         "indra_tiny_footer",
         {k: {"shape": v} for k, v in shapes.items()},
         [
-            linear("head", "external:frames", "logits", WIDTH, CLASSES, TILE, "head"),
+            head,
             {
                 "id": "planes",
                 "op": "channel_time_transpose_checked",
@@ -145,6 +147,8 @@ def footer(folder, arrays):
             },
         ],
     )
+    spec = ROOT / "version/v8/circuits/components/indra_tiny_footer.json"
+    graph["required_numerical_contracts"] = json.loads(spec.read_text())["required_numerical_contracts"]
     config = {
         "model": graph["name"],
         "arch": graph["name"],

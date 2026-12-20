@@ -96,6 +96,48 @@ def _resolve_tokenizer_type(
     return str(contract.get("tokenizer_type") or "").strip().lower() or None
 
 
+def _prompt_storage(encoder: str, expansion: int, extra: int) -> str:
+    """Bound complete IDs per byte plus special tokens. SentencePiece may
+    expand each segment by 3x, add a three-byte prefix and emit a special ID.
+    """
+    return f"""
+/* The planner's token tile may hold just one ID. Keep full text
+ * outside that tile until the next encode or model destruction. */
+static int ck_encode_complete_text(const char *text, int text_len, int retain) {{
+    if (!g_model || !g_model->tokenizer || !text) return -1;
+    if (text_len < 0) {{
+        size_t inferred = strlen(text);
+        if (inferred > (INT32_MAX - {extra}) / {expansion}) return -1;
+        text_len = (int)inferred;
+    }}
+    if (text_len == 0) return 0;
+    if (text_len > (INT32_MAX - {extra}) / {expansion}) return -1;
+    size_t capacity = (size_t)text_len * {expansion} + {extra};
+    if (capacity > SIZE_MAX / sizeof(int32_t)) return -1;
+    int32_t *tokens = (int32_t *)malloc(capacity * sizeof(int32_t));
+    if (!tokens) return -1;
+    int count = {encoder}(g_model->tokenizer, text, text_len,
+                                   tokens, (int)capacity);
+    if (count > (int)capacity) count = -1;
+    if (retain && count > 0) {{
+        free(g_model->encoded_ids);
+        g_model->encoded_ids = tokens;
+    }} else {{
+        free(tokens);
+    }}
+    return count;
+}}
+
+CK_EXPORT int ck_model_encode_text(const char *text, int text_len) {{
+    return ck_encode_complete_text(text, text_len, 1);
+}}
+
+CK_EXPORT int ck_model_count_text_tokens(const char *text, int text_len) {{
+    return ck_encode_complete_text(text, text_len, 0);
+}}
+"""
+
+
 def _generate_tokenizer_c_code(tokenizer_type: str, vocab_size: int, num_merges: int,
                                special_tokens: Optional[Dict] = None,
                                model_type: Optional[str] = None,
@@ -273,16 +315,6 @@ def _generate_tokenizer_c_code(tokenizer_type: str, vocab_size: int, num_merges:
  * Token-id prompts and generated-token display can still use the lightweight
  * BUMP vocab tables if CK_DISABLE_FULL_BPE_TOKENIZER=1 is set.
  */
-CK_EXPORT int ck_model_encode_text(const char *text, int text_len) {
-    if (!g_model || !g_model->tokenizer || !text) return 0;
-    if (text_len < 0) text_len = (int)strlen(text);
-    if (text_len == 0) return 0;
-
-    int32_t *token_buf = (int32_t*)(g_model->bump + A_TOKEN_IDS);
-    int max_tokens = MAX_SEQ_LEN;
-    return ck_true_bpe_encode(g_model->tokenizer, text, text_len, token_buf, max_tokens);
-}
-
 /* Complete BPE output in caller-owned storage. The true BPE encoder rejects
  * insufficient capacity instead of returning a truncated token sequence. */
 CK_EXPORT int ck_model_encode_prompt_ids(const char *text, int text_len,
@@ -291,27 +323,7 @@ CK_EXPORT int ck_model_encode_prompt_ids(const char *text, int text_len,
     return ck_true_bpe_encode(g_model->tokenizer, text, text_len, output, capacity);
 }
 
-/* Count without writing past the generated context-sized token buffer. The
- * worst case is one token per input byte, plus BOS/EOS. Serving can therefore
- * reject an oversized prompt before a generation call mutates model state. */
-CK_EXPORT int ck_model_count_text_tokens(const char *text, int text_len) {
-    if (!g_model || !g_model->tokenizer || !text) return -1;
-    if (text_len < 0) {
-        size_t inferred = strlen(text);
-        if (inferred > INT32_MAX - 2) return -1;
-        text_len = (int)inferred;
-    }
-    if (text_len == 0) return 0;
-    if (text_len > INT32_MAX - 2) return -1;
-    size_t capacity = (size_t)text_len + 2;
-    if (capacity > SIZE_MAX / sizeof(int32_t)) return -1;
-    int32_t *tokens = (int32_t *)malloc(capacity * sizeof(int32_t));
-    if (!tokens) return -1;
-    int count = ck_true_bpe_encode(g_model->tokenizer, text, text_len,
-                                   tokens, (int)capacity);
-    free(tokens);
-    return count;
-}
+""" + _prompt_storage("ck_true_bpe_encode", 1, 2) + """
 
 static const char *ck_model_vocab_piece(int32_t id, int *len_out) {
 #ifndef W_VOCAB_OFFSETS
@@ -384,7 +396,7 @@ CK_EXPORT int ck_model_can_encode_text(void) {
 
 /* Get pointer to token buffer (for reading encoded tokens) */
 CK_EXPORT const int32_t* ck_model_get_token_buffer(void) {
-    return g_model ? (const int32_t*)(g_model->bump + A_TOKEN_IDS) : NULL;
+    return g_model ? g_model->encoded_ids : NULL;
 }
 
 /* Lookup single token by text (returns token ID or -1 if not found) */
@@ -583,49 +595,7 @@ CK_EXPORT int32_t ck_model_lookup_token(const char *text) {
  * The tokens are written to the same buffer that prefill() reads from.
  * After encoding, call ck_model_prefill() with the returned count.
  */
-CK_EXPORT int ck_model_encode_text(const char *text, int text_len) {
-    if (!g_model || !g_model->tokenizer || !text) return 0;
-    if (text_len < 0) text_len = (int)strlen(text);
-    if (text_len == 0) return 0;
-
-    /* Encode directly into the token_ids buffer that prefill uses */
-    int32_t *token_buf = (int32_t*)(g_model->bump + A_TOKEN_IDS);
-    int max_tokens = MAX_SEQ_LEN;
-
-    int num_tokens = ck_tokenizer_encode(
-        g_model->tokenizer,
-        text,
-        text_len,
-        token_buf,
-        max_tokens
-    );
-
-    return num_tokens;
-}
-
-CK_EXPORT int ck_model_count_text_tokens(const char *text, int text_len) {
-    if (!g_model || !g_model->tokenizer || !text) return -1;
-    if (text_len < 0) {
-        size_t inferred = strlen(text);
-        if (inferred > (INT32_MAX - 2) / 7) return -1;
-        text_len = (int)inferred;
-    }
-    if (text_len == 0) return 0;
-    /* Each SPM plain segment may gain a dummy prefix. Preprocessing expands
-     * each source byte by at most 3, each segment adds at most 3 prefix bytes,
-     * and each special token adds one ID. There can be at most text_len
-     * segments and text_len specials, so 7 IDs per byte plus BOS/EOS bounds
-     * the complete output. Smaller buffers can silently omit EOS. */
-    if (text_len > (INT32_MAX - 2) / 7) return -1;
-    size_t capacity = (size_t)text_len * 7 + 2;
-    if (capacity > SIZE_MAX / sizeof(int32_t)) return -1;
-    int32_t *tokens = (int32_t *)malloc(capacity * sizeof(int32_t));
-    if (!tokens) return -1;
-    int count = ck_tokenizer_encode(g_model->tokenizer, text, text_len,
-                                    tokens, (int)capacity);
-    free(tokens);
-    return count;
-}
+""" + _prompt_storage("ck_tokenizer_encode", 7, 2) + """
 
 /* Decode tokens back to text */
 CK_EXPORT int ck_model_decode_tokens(const int32_t *ids, int num_ids, char *text, int max_len) {
@@ -645,7 +615,7 @@ CK_EXPORT int ck_model_can_encode_text(void) {
 
 /* Get pointer to token buffer (for reading encoded tokens) */
 CK_EXPORT const int32_t* ck_model_get_token_buffer(void) {
-    return g_model ? (const int32_t*)(g_model->bump + A_TOKEN_IDS) : NULL;
+    return g_model ? g_model->encoded_ids : NULL;
 }
 
 /* Lookup single token by text (returns token ID or -1 if not found)
@@ -725,50 +695,7 @@ CK_EXPORT int32_t ck_model_lookup_token(const char *text) {
  * The tokens are written to the same buffer that prefill() reads from.
  * After encoding, call ck_model_prefill() with the returned count.
  */
-CK_EXPORT int ck_model_encode_text(const char *text, int text_len) {
-    if (!g_model || !g_model->tokenizer || !text) return -1;
-    if (text_len < 0) {
-        size_t inferred = strlen(text);
-        if (inferred > INT32_MAX) return -1;
-        text_len = (int)inferred;
-    }
-    if (text_len == 0) return 0;
-
-    /* Encode directly into the token_ids buffer that prefill uses */
-    int32_t *token_buf = (int32_t*)(g_model->bump + A_TOKEN_IDS);
-    int max_tokens = MAX_SEQ_LEN;
-
-    int num_tokens = ck_tokenizer_encode(
-        g_model->tokenizer,
-        text,
-        text_len,
-        token_buf,
-        max_tokens
-    );
-
-    return num_tokens;
-}
-
-CK_EXPORT int ck_model_count_text_tokens(const char *text, int text_len) {
-    if (!g_model || !g_model->tokenizer || !text) return -1;
-    if (text_len < 0) {
-        size_t inferred = strlen(text);
-        if (inferred > INT32_MAX - 1) return -1;
-        text_len = (int)inferred;
-    }
-    if (text_len == 0) return 0;
-    /* Each source byte becomes at most one token, so text_len plus the
-     * terminator bounds the complete output. */
-    if (text_len > INT32_MAX - 1) return -1;
-    size_t capacity = (size_t)text_len + 1;
-    if (capacity > SIZE_MAX / sizeof(int32_t)) return -1;
-    int32_t *tokens = (int32_t *)malloc(capacity * sizeof(int32_t));
-    if (!tokens) return -1;
-    int count = ck_tokenizer_encode(g_model->tokenizer, text, text_len,
-                                    tokens, (int)capacity);
-    free(tokens);
-    return count;
-}
+""" + _prompt_storage("ck_tokenizer_encode", 1, 1) + """
 
 /* Decode tokens back to text */
 CK_EXPORT int ck_model_decode_tokens(const int32_t *ids, int num_ids, char *text, int max_len) {
@@ -788,7 +715,7 @@ CK_EXPORT int ck_model_can_encode_text(void) {
 
 /* Get pointer to token buffer (for reading encoded tokens) */
 CK_EXPORT const int32_t* ck_model_get_token_buffer(void) {
-    return g_model ? (const int32_t*)(g_model->bump + A_TOKEN_IDS) : NULL;
+    return g_model ? g_model->encoded_ids : NULL;
 }
 
 /* Lookup single token by text (returns token ID or -1 if not found)

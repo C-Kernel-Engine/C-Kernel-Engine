@@ -240,3 +240,24 @@ def test_progress_reader_holds_native_session_alive_until_close(tmp_path):
         assert exc.status == -6
     else:
         raise AssertionError("progress accepted a closed native session")
+
+
+def test_missing_token_storage_rejects_prompt_before_prefill(tmp_path):
+    import pytest
+    from pathlib import Path
+
+    source = tmp_path / "missing.c"
+    source.write_text(MODEL.replace("return ids;", "return NULL;"))
+    root = Path(__file__).resolve().parents[2]
+    subprocess.run(["cc", "-shared", "-fPIC", "-std=c11", "-I", str(root / "include"),
+                    str(source), "-o", str(tmp_path / "libmodel.so")], check=True)
+    (tmp_path / "weights.bump").write_bytes(b"")
+    (tmp_path / "weights_manifest.map").write_text("")
+    session = SessionV8.open(tmp_path, context_length=16, num_threads=1)
+    try:
+        with pytest.raises(SessionError):
+            session.generate(None, "hello", max_tokens=1, temperature=0, top_p=1,
+                             on_token=lambda *_: 0, flags=1)
+        assert session.progress()["completed_layers"] == 0
+    finally:
+        session.close()

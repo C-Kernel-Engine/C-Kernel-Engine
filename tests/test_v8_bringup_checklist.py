@@ -124,3 +124,42 @@ def test_worker_real_timeout_stops_descendant(tmp_path):
     assert lock.read_text() == "ready"
     with lock.open() as handle:
         fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
+def test_family_inventory_config_identity_and_drift(tmp_path):
+    from version.v8.scripts import ai_families_v8 as families
+    import hashlib
+
+    target, = families.report("DeepSeek-V4.1-Flash-1214")["targets"]
+    assert target["facts"]["nextn_layers"] == 3
+    assert target["facts"]["vision_section"]
+    assert "circuit" not in target
+    assert families.verify_config(target, tmp_path) == "missing"
+    path = tmp_path / target["repo"] / target["file"]
+    path.parent.mkdir(parents=True)
+    data = b'{"text_config":{"num_hidden_layers":40},"vision_config":{}}'
+    path.write_bytes(data)
+    assert families.verify_config(target, tmp_path) == "digest_mismatch"
+    row = dict(target, sha256=hashlib.sha256(data).hexdigest())
+    assert families.verify_config(row, tmp_path) == "facts_mismatch"
+    row["facts"] = dict(layers=40, vision_section=True, mtp_section=False)
+    assert families.verify_config(row, tmp_path) == "match"
+    with pytest.raises(ValueError, match="unknown circuit"):
+        families.report("unregistered_model")
+
+
+def test_family_inventory_rejects_stale_mapping_and_incomplete_draft(tmp_path):
+    from version.v8.scripts import ai_families_v8 as families
+
+    file = tmp_path / "targets.json"
+    row = dict(repo="org/repo", revision="a"*40, sha256="b"*64, file="params.json", circuit="stale")
+    file.write_text(json.dumps([row]))
+    with pytest.raises(ValueError, match="invalid"):
+        families.read_targets({}, file)
+    file.write_text(json.dumps([row, row]))
+    with pytest.raises(ValueError, match="duplicate"):
+        families.read_targets({"stale"}, file)
+    checks = dict(base=dict(arithmetic=dict(status="pass")), draft=dict(arithmetic=dict(status="blocked")))
+    assert families.status(checks, "arithmetic") == "blocked"
+    assert families.status({}, "arithmetic") == "blocked"
+    assert families.status(dict(status="fail"), "arithmetic") == "error"
