@@ -15,7 +15,7 @@ def build_training_ir(readout, questions):
             or not 1 <= options <= 4096 or not 1 <= channels <= 16384):
         raise ValueError("unsupported readout training geometry")
     project = linear("readout", "external:hidden", "scores", channels, options, questions, "readout")
-    project.update(op="linear_rows_checked_no_bias", kernel="linear_rows_checked_no_bias_f32",
+    project.update(op="linear_rows_no_bias_scalar_fp64", kernel="linear_rows_checked_no_bias_f32",
                    weight_refs={"weight": "readout.weight"})
     del project["params"]["call_constants"]["linear_bias_elements"]
     graph = {

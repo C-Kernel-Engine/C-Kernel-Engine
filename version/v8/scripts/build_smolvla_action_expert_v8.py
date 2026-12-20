@@ -50,7 +50,7 @@ def build_circuit(memory, *, rows=50, action_width=32, width=720, heads=15, kv_h
     def project(name, source, columns, output_width, tensor_rows, prefix):
         buffer(name, [tensor_rows, output_width])
         op = linear(name, source, name, columns, output_width, tensor_rows, prefix)
-        op.update(op="linear_rows_checked_no_bias", kernel="linear_rows_checked_no_bias_f32")
+        op.update(op="linear_rows_no_bias_scalar_fp64", kernel="linear_rows_checked_no_bias_f32")
         del op["weight_refs"]["bias"], op["params"]["call_constants"]["linear_bias_elements"]
         weights[prefix + ".weight"] = ([output_width, columns], "F32")
         ops.append(op)

@@ -82,7 +82,7 @@ def build_circuit(*, frames: int = 46, vocabulary: int = 2048,
             constants["linear_bias_elements"] = output_width
         append({
             "id": name,
-            "op": "linear_rows_checked" if bias else "linear_rows_checked_no_bias",
+            "op": "linear_rows_checked" if bias else "linear_rows_no_bias_scalar_fp64",
             "kernel": "linear_rows_checked_f32" if bias else
                       "linear_rows_checked_no_bias_f32",
             "returns_status": True,

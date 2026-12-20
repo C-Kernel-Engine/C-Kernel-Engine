@@ -113,7 +113,7 @@ def build_circuit(*, context_tokens: int = 7, layers: int = LAYERS) -> dict:
                             "output_elements": rows * HIDDEN,
                             "output_stride": HIDDEN,
                             "rows": rows, "width": HIDDEN}}},
-            {"id": "talker_logits", "op": "linear_rows_checked_no_bias",
+            {"id": "talker_logits", "op": "linear_rows_no_bias_scalar_fp64",
              "kernel": "linear_rows_checked_no_bias_f32",
              "returns_status": True,
              "weight_refs": {"weight": "talker.codec_head.weight"},
@@ -134,7 +134,7 @@ def build_circuit(*, context_tokens: int = 7, layers: int = LAYERS) -> dict:
     }
     for name, kind in (
         ("talker_final_norm", "rmsnorm_rows_checked"),
-        ("talker_logits", "linear_rows_checked_no_bias"),
+        ("talker_logits", "linear_rows_no_bias_scalar_fp64"),
     ):
         exports[name] = {
             "section": "body", "template_op_id": name, "op": kind,

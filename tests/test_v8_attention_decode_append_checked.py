@@ -233,7 +233,7 @@ def projection_graph(tokens, mask):
         graph.project(port, "external:input", WIDTH, rows * HEAD_DIM, port)
         if not biased:
             node = graph.ops[-1]
-            node["op"] = "linear_rows_checked_no_bias"
+            node["op"] = "linear_rows_no_bias_scalar_fp64"
             node["kernel"] = "linear_rows_checked_no_bias_f32"
             del node["params"]["call_constants"]["linear_bias_elements"]
             del graph.weights[node["weight_refs"].pop("bias")]

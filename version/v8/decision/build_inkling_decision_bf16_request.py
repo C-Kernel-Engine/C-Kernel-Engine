@@ -55,7 +55,7 @@ def build_circuit(rows, options, context, model, *, passes, scratchpad_inner=204
     def project(name, source, inp, out, weight):
         buffer(name, [context, out])
         node = linear(name, source, name, inp, out, context, "unused")
-        node.update(op="linear_rows_checked_no_bias", kernel="linear_rows_checked_no_bias_f32",
+        node.update(op="linear_rows_no_bias_scalar_fp64", kernel="linear_rows_checked_no_bias_f32",
                     weight_refs={"weight": weight})
         del node["params"]["call_constants"]["linear_bias_elements"]
         weights[weight] = ([out, inp], "F32")

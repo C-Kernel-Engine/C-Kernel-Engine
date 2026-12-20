@@ -20,7 +20,7 @@ def transformer_stack(*,tokens,width,heads,kv_heads,depth,inner,source,
     def project(name,source,k,n,rows,prefix,bias=True):
         op=linear(name,source,name,k,n,rows,prefix)
         if not bias:
-            op['op']='linear_rows_checked_no_bias';op['kernel']='linear_rows_checked_no_bias_f32'
+            op['op']='linear_rows_no_bias_scalar_fp64';op['kernel']='linear_rows_checked_no_bias_f32'
             del op['weight_refs']['bias'];del op['params']['call_constants']['linear_bias_elements']
         ops.append(op);shapes[name]=[rows,n]
     def norm(name,source,prefix):

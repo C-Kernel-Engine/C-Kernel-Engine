@@ -65,7 +65,7 @@ def projector(rows=576, width=1024, output_width=2048):
 def patch_projection(rows=576, patch_width=588, width=1024):
     g = Graph("instella_clip_patch", rows, patch_width, 1, width)
     op = linear("result", "external:input", "result", patch_width, width, rows, "patch")
-    op.update(op="linear_rows_checked_no_bias", kernel="linear_rows_checked_no_bias_f32",
+    op.update(op="linear_rows_no_bias_scalar_fp64", kernel="linear_rows_checked_no_bias_f32",
               weight_refs={"weight": g.weight("patch.weight", width, patch_width)})
     del op["params"]["call_constants"]["linear_bias_elements"]
     g.buffers["result"] = {"shape": [rows, width]}

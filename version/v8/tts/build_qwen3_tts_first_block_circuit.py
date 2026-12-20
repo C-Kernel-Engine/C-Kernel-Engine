@@ -50,7 +50,7 @@ def norm(name, source, output, width, rows, weight):
 
 
 def linear(name, source, output, rows, input_width, output_width, weight):
-    return operation(name, "linear_rows_checked_no_bias",
+    return operation(name, "linear_rows_no_bias_scalar_fp64",
                      "linear_rows_checked_no_bias_f32",
                      {"input": source}, {"output": output},
                      weights={"weight": f"{PREFIX}.{weight}"},

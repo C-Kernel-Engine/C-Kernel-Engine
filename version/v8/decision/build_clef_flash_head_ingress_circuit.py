@@ -93,7 +93,7 @@ def build_circuit(*, tokens=6, questions=2, options=3, channels=4096,
 
     def linear(name, source, output, rows, weight):
         return {
-            "id": name, "op": "linear_rows_checked_no_bias",
+            "id": name, "op": "linear_rows_no_bias_scalar_fp64",
             "kernel": "linear_rows_checked_no_bias_f32", "returns_status": True,
             "weight_refs": {"weight": f"{weight}.weight"},
             "graph_slots": {"inputs": {"input": source},

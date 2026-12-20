@@ -6,7 +6,7 @@ from __future__ import annotations
 import copy
 
 if __package__:
-    from .diagnostic_circuit import emit_diagnostic
+    from .diagnostic_circuit import emit_diagnostic, snapshot_sha256
     from .build_qwen3_tts_loop_codec_circuit import (
         ROOT, build_circuit as fixed_loop,
     )
@@ -14,7 +14,7 @@ if __package__:
         build_circuit as runtime_frames,
     )
 else:
-    from diagnostic_circuit import emit_diagnostic
+    from diagnostic_circuit import emit_diagnostic, snapshot_sha256
     from build_qwen3_tts_loop_codec_circuit import (
         ROOT, build_circuit as fixed_loop,
     )
@@ -23,8 +23,8 @@ else:
     )
 
 
-SNAPSHOT_SHA256 = "b61b023acd0162aceb878108cf9390faa45292d5181cf093777e94ffa256c1db"
 OUTPUT = ROOT / "build/qwen3-tts-diagnostics/qwen3_tts_runtime_loop_codec_bounded.json"
+SNAPSHOT_SHA256 = snapshot_sha256(OUTPUT)
 
 
 def build_circuit(*, context_capacity: int = 16,

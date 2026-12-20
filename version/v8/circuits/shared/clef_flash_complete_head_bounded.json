@@ -113,29 +113,6 @@
     },
     "operation_interface": "tensor.token_span_mean.checked.fp32.v1"
   },
-  "linear_rows_checked_no_bias": {
-    "op": "linear_rows_checked_no_bias",
-    "template_ops": [
-      "linear_rows_checked_no_bias"
-    ],
-    "phases": {
-      "prefill": {
-        "contract_id": "linear_rows_checked_no_bias_f32_scalar_fp64_accumulation",
-        "validation": "validated",
-        "evidence": "version/v8/kernel_maps/linear_rows_checked_no_bias_f32.json"
-      }
-    },
-    "checkpoint": {
-      "id": "clef_flash_complete_head_bounded.linear_rows_checked_no_bias.output",
-      "producer": "linear_rows_checked_no_bias",
-      "logical_layout": "token_major",
-      "axis_names": [
-        "token",
-        "channel"
-      ]
-    },
-    "operation_interface": "linear.row_major.checked.zero_bias.fp32.v1"
-  },
   "grouped_softmax_weighted_rows_checked": {
     "op": "grouped_softmax_weighted_rows_checked",
     "template_ops": [

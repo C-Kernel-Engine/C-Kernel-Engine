@@ -35,7 +35,7 @@ def build_circuit(frames: int, *, layers: int = 8, heads: int = 16, head_dim: in
     def project(name, source, input_width, channels, weight):
         buffer(name, channels)
         entry = linear(name, source, name, input_width, channels, frames, weight)
-        entry.update(op="linear_rows_checked_no_bias", kernel="linear_rows_checked_no_bias_f32",
+        entry.update(op="linear_rows_no_bias_scalar_fp64", kernel="linear_rows_checked_no_bias_f32",
                      weight_refs={"weight": f"{weight}.weight"})
         del entry["params"]["call_constants"]["linear_bias_elements"]
         ops.append(entry)
