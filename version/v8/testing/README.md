@@ -401,10 +401,15 @@ local. The existing report in `build/xray/qwen3vl_llamacpp/xray_summary.json`
 
 * `final_report` preserves the independent graph verdict and earliest observed drift.
 * `qkv_replay.same_input_exact` checks the projection on each backend's LN1.
-* `qkv_replay.input_edge` compares the completed CKE LN1 write with the actual
-  FP32 operand just before QKV reads it. The report identifies the layer,
-  operation IDs, allocation, operand and first changed coordinate.
+* `qkv_replay.input_edges` compares a completed CKE write with the actual
+  FP32 operand before each selected consumer. It checks the patch sum before
+  bias, the bias result before position addition and LN1 before packed QKV.
+  Each entry records operation IDs, allocation, operand and the first changed
+  coordinate. For in-place operations the second snapshot precedes the call,
+  so the consumer's own write cannot obscure it.
 
-Exact replay requires all three to pass. This check covers one adjacent
-contiguous read in the selected vision prefill. It does not certify packed
-Q8 blocks, earlier operations, arbitrary views or other consumers.
+Exact replay requires all three reads, the matched-input comparisons and
+graph parity to pass. This covers adjacent contiguous reads on the selected
+vision prefill. It does not certify packed Q8 blocks, arbitrary views or other
+consumers. The bounded run also exercises the existing convolution operand
+bundle tests and the synthetic GGML callback when MTMD is installed.

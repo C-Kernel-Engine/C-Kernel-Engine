@@ -5,11 +5,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Sequence
 
 import activation_parity_qwen3vl_mmproj_v8 as capture_adapter
+from codegen_core_v8 import VISION_INPUT_PROBES
 import xray_numerical_parity_v8 as xray
 
 
@@ -292,7 +294,10 @@ def _capture_args(args: argparse.Namespace, profile: dict[str, Any], report_path
         "--llama-flash-attn", "disabled" if args.execution_mode == "strict" else "enabled",
     ]
     if getattr(args, "replay_qkv", False):
-        command.extend(["--ck-dump-names", ",".join([*names, "qkv_input"])])
+        ck_names = dict.fromkeys(names)
+        for name, probe in VISION_INPUT_PROBES.items():
+            ck_names.update(dict.fromkeys((probe.written, name)))
+        command.extend(["--ck-dump-names", ",".join(ck_names)])
     if args.execution_mode == "strict":
         command.append("--strict-parity")
     if args.image is not None:
@@ -397,28 +402,22 @@ def _qkv_offsets(entries, layer, width, size):
     return offsets
 
 
-def qkv_input_edge(directory, layer, taps, rows, width):
-    """Check the single contiguous FP32 LN1 -> packed QKV read in a vision prefill."""
+def vision_input_edge(name, layer, taps, rows, width, calls, buffers):
+    """Compare adjacent contiguous FP32 writes and reads for one prefill."""
     import numpy as np
     from parity_test_v8 import _replay_difference
 
-    edge = dict(layer=layer, producer="ln1", consumer="qkv_packed_proj", slot="A",
-                shape=[rows, width], dtype="fp32", strides=[width, 1])
-    missing = [key for key in ("ln1", "qkv_input") if key not in taps]
-    if missing:
-        return dict(edge, status="incomplete", missing=missing)
-    if not all((directory / name).is_file() for name in ("call.json", "layout.json")):
-        return dict(edge, status="incomplete", reason="missing call or layout")
-    calls = xray.load_json(directory / "call.json")["operations"]
-    # Only a single direct read is supported. Do not infer a producer from a
-    # recycled allocation if an intervening operation or transform is present.
+    probe = VISION_INPUT_PROBES[name]
+    edge = dict(layer=layer, producer=probe.written, consumer=probe.consumer,
+                slot=probe.slot, shape=[rows, width], dtype="fp32", strides=[width, 1])
+    # Do not infer a producer from an allocation reused by an intervening op.
     indices = [i for i, op in enumerate(calls)
-               if op.get("layer") == layer and op.get("op") == "qkv_packed_proj"]
+               if op.get("layer") == layer and op.get("op") == probe.consumer]
     if len(indices) != 1 or not indices[0]:
-        return dict(edge, status="incomplete", reason="ambiguous QKV call")
+        return dict(edge, status="incomplete", reason="missing or ambiguous call")
     i = indices[0]
     src, dst = calls[i-1:i+1]
-    if src.get("layer") != layer or src.get("op") != "layernorm":
+    if src.get("layer") != layer or src.get("op") != probe.producer:
         return dict(edge, status="incomplete", reason="unresolved producer")
 
     def provider(op):
@@ -426,12 +425,16 @@ def qkv_input_edge(directory, layer, taps, rows, width):
 
     edge.update(producer_id=src["idx"], consumer_id=dst["idx"],
                 producer_provider=provider(src), consumer_provider=provider(dst))
-    if provider(dst) != "gemm_nt_q8_0_q8_0_contract":
-        return dict(edge, status="fail", reason="unexpected QKV provider")
+    if provider(dst) != probe.function:
+        return dict(edge, status="fail", reason="unexpected consumer provider")
+    missing = [key for key in (probe.written, name) if key not in taps]
+    if missing:
+        return dict(edge, status="incomplete", missing=missing)
     outputs = {a["name"]: a for a in src["args"]}
     inputs = {a["name"]: a for a in dst["args"]}
-    ref = inputs["A"].get("buffer_ref")
-    buffers = xray.load_json(directory / "layout.json")["memory"]["activations"]["buffers"]
+    if probe.slot not in inputs or probe.output not in outputs:
+        return dict(edge, status="incomplete", reason="unresolved operand")
+    ref = inputs[probe.slot].get("buffer_ref")
     slots = [b for b in buffers if b["name"] == ref]
     if len(slots) != 1 or not ref:
         return dict(edge, status="incomplete", reason="unresolved allocation")
@@ -439,15 +442,22 @@ def qkv_input_edge(directory, layer, taps, rows, width):
     edge.update(buffer=ref, offset_bytes=slot["abs_offset"], size_bytes=rows * width * 4,
                 lifetime=slot.get("lifetime"))
     pointer = f'(model->bump + {slot["define"]})'
-    if (outputs["output"].get("buffer_ref") != ref or slot["dtype"] != "fp32"
+
+    def matches(args, keys):
+        try:
+            dims = [int(args[key]["expr"]) for key in keys]
+        except (ValueError, KeyError, TypeError):
+            return False
+        return min(dims) > 0 and math.prod(dims[:-1]) == rows and dims[-1] == width
+
+    if (outputs[probe.output].get("buffer_ref") != ref or slot["dtype"] != "fp32"
             or slot["size"] < edge["size_bytes"]
-            or outputs["output"]["expr"] != "(float*)" + pointer
-            or inputs["A"]["expr"] != "(const float*)" + pointer
-            or [int(a["expr"]) for a in (outputs["tokens"], outputs["d_model"],
-                                         inputs["M"], inputs["K"])] != [rows, width] * 2):
+            or outputs[probe.output]["expr"] != "(float*)" + pointer
+            or inputs[probe.slot]["expr"] not in ("(const float*)" + pointer, "(float*)" + pointer)
+            or not matches(inputs, probe.dimensions) or not matches(outputs, probe.output_dimensions)):
         return dict(edge, status="fail", reason="unexpected allocation, view or storage")
     matrices = []
-    for key in ("ln1", "qkv_input"):
+    for key in (probe.written, name):
         data = np.asarray(taps[key])
         if (data.dtype != np.float32 or data.shape not in ((rows * width,), (rows, width))
                 or not np.isfinite(data).all()):
@@ -479,9 +489,16 @@ def replay_qkv(directory, layer, capture_report):
     weights = directory / "weights.bump"
     entries = xray.load_json(directory / "weights_manifest.json")["entries"]
     taps = {}
+    frontend = {}
+    frontend_names = {key for name, probe in VISION_INPUT_PROBES.items() if probe.frontend
+                      for key in (name, probe.written)}
     for side in ("ck", "llama"):
         taps[side] = {}
         for dump in read_dump_file(directory / f"{side}_parity_dumps" / "dump.bin"):
+            if side == "ck" and dump.layer_id == -1 and dump.op_name in frontend_names:
+                if dump.op_name in frontend:
+                    raise ValueError(f"Duplicate frontend {dump.op_name} capture")
+                frontend[dump.op_name] = dump.data
             if dump.layer_id == layer and dump.op_name in ("ln1", "qkv_input", "q_proj", "k_proj", "v_proj"):
                 if dump.op_name in taps[side]:
                     raise ValueError(f"Duplicate {side} {dump.op_name} capture")
@@ -501,13 +518,21 @@ def replay_qkv(directory, layer, capture_report):
                    rows, 3 * width, width)
 
         metrics = compare_qkv_replay(taps, rows, width, project)
-    return {"provider": "gemm_nt_q8_0_q8_0_contract", **metrics,
-            "input_edge": qkv_input_edge(directory, layer, taps["ck"], rows, width)}
+    calls, buffers = [], []
+    if all((directory / filename).is_file() for filename in ("call.json", "layout.json")):
+        calls = xray.load_json(directory / "call.json")["operations"]
+        buffers = xray.load_json(directory / "layout.json")["memory"]["activations"]["buffers"]
+    edges = {}
+    for name, probe in VISION_INPUT_PROBES.items():
+        scope, captured = (-1, frontend) if probe.frontend else (layer, taps["ck"])
+        edges[name] = vision_input_edge(name, scope, captured, rows, width, calls, buffers)
+    return {"provider": "gemm_nt_q8_0_q8_0_contract", **metrics, "input_edges": edges}
 
 
 def _exact_replay_passed(replay):
-    return bool(replay and replay["same_input_exact"]
-                and replay.get("input_edge", {}).get("status") == "pass")
+    return bool(replay and replay["same_input_exact"] and all(
+        replay.get("input_edges", {}).get(name, {}).get("status") == "pass"
+        for name in VISION_INPUT_PROBES))
 
 
 def run(args: argparse.Namespace) -> dict[str, Any]:
@@ -573,7 +598,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--replay-qkv", action="store_true",
                         help="Compare captured Q8 Q/K/V with CKE replay on each backend’s LN1")
     parser.add_argument("--require-exact-replay", action="store_true",
-                        help="Require an intact LN1 to QKV read and bit-exact same-input replay")
+                        help="Require intact frontend and QKV reads and bit-exact same-input replay")
     parser.add_argument("--layer", type=int, default=0)
     parser.add_argument("--profile", type=Path, default=DEFAULT_PROFILE)
     parser.add_argument(
@@ -610,8 +635,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"class={divergence.get('classification')}")
     replay = result.get("qkv_replay")
     if replay:
-        edge = replay.get("input_edge", {})
-        print(f"ln1_to_qkv={edge.get('status', 'incomplete')} first={edge.get('first')}")
+        for name, edge in replay.get("input_edges", {}).items():
+            print(f"{name}={edge.get('status', 'incomplete')} first={edge.get('first')}")
         print(f"same_input_exact={replay['same_input_exact']} "
               f"changed_rows={replay['changed_rows_between_inputs']}/{replay['rows']}")
         for side, metrics in replay["same_input"].items():

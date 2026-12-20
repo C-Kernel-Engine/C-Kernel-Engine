@@ -163,7 +163,7 @@ import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List, NamedTuple, Optional
 
 from codegen_capabilities_v8 import (
     profile_coordinates,
@@ -777,6 +777,34 @@ def _is_vision_mrope_operation(op: Dict) -> bool:
         op.get("op") in {"rope_qk", "mrope_qk"}
         and str((op.get("params") or {}).get("rope_mode", "")).strip().lower() == "vision"
     )
+
+class VisionInputProbe(NamedTuple):
+    """An existing post-call dump paired with a selected pre-call operand."""
+    producer: str
+    output: str
+    written: str
+    consumer: str
+    slot: str
+    function: str
+    dimensions: tuple[str, ...]
+    output_dimensions: tuple[str, ...]
+    frontend: bool
+
+
+# Diagnostic bindings only. Provider selection remains owned by the resolved IR.
+VISION_INPUT_PROBES = {
+    "patch_bias_input": VisionInputProbe(
+        "add_stream", "main_inout", "patch_sum", "patch_bias_add", "x",
+        "rowwise_bias_add", ("rows", "dim"), ("grid_h", "grid_w", "embed_dim"), True),
+    "position_input": VisionInputProbe(
+        "patch_bias_add", "x", "patch_bias", "position_embeddings", "x",
+        "position_embeddings_add_tiled_2d_align_corners", ("grid_h", "grid_w", "embed_dim"),
+        ("rows", "dim"), True),
+    "qkv_input": VisionInputProbe(
+        "layernorm", "output", "ln1", "qkv_packed_proj", "A",
+        "gemm_nt_q8_0_q8_0_contract", ("M", "K"), ("tokens", "d_model"), False),
+}
+
 
 def emit_op(
     op: Dict,
@@ -1769,16 +1797,19 @@ def emit_op(
             lines.append(f'    CK_PROFILE_END("decode", "{function}", "{op_name}", {layer}, {profile_coordinates(op)});')
         return _return_lines(append_stop=True)
 
-    # Snapshot the actual FP32 operand before the call can reuse its storage.
-    if (dump and dump_mode == "vision_qwen3vl" and op_name == "qkv_packed_proj"
-            and function == "gemm_nt_q8_0_q8_0_contract"):
-        bound = {a["name"]: a["expr"] for a in args}
-        lines.extend([
-            "    #ifdef CK_PARITY_DUMP",
-            '    if (ck_dump_filter_token_matches(getenv("CK_PARITY_OP_FILTER"), "qkv_input"))',
-            f'        ck_dump_tensor({bound["A"]}, {layer}, "qkv_input", ({bound["M"]}) * ({bound["K"]}));',
-            "    #endif",
-        ])
+    # Capture before in-place consumers can modify the operand.
+    if dump and dump_mode == "vision_qwen3vl":
+        for name, probe in VISION_INPUT_PROBES.items():
+            if (op_name, function) != (probe.consumer, probe.function):
+                continue
+            bound = {a["name"]: a["expr"] for a in args}
+            count = " * ".join(f"({bound[key]})" for key in probe.dimensions)
+            lines.extend([
+                "    #ifdef CK_PARITY_DUMP",
+                f'    if (ck_dump_filter_token_matches(getenv("CK_PARITY_OP_FILTER"), "{name}"))',
+                f'        ck_dump_tensor({bound[probe.slot]}, {layer}, "{name}", {count});',
+                "    #endif",
+            ])
 
     lines.append(f"    {function}(")
     for i, arg in enumerate(args):

@@ -501,13 +501,14 @@ class QkvReplayTests(unittest.TestCase):
                                         ("fail", True, 1), ("fail", False, 1)):
             report = dict(status=status, qkv_replay=dict(
                 same_input_exact=exact, changed_rows_between_inputs=1, rows=2, same_input={},
-                input_edge={"status": "pass"}))
+                input_edges={name: {"status": "pass"} for name in llama.VISION_INPUT_PROBES}))
             with mock.patch.object(llama, "run", return_value=report) as run:
                 self.assertEqual(llama.main(args), expected)
                 self.assertTrue(run.call_args.args[0].replay_qkv)
         for edge in ({}, {"status": "fail"}, {"status": "incomplete"}):
             replay = dict(same_input_exact=True, changed_rows_between_inputs=0, rows=2,
-                          same_input={}, input_edge=edge)
+                          same_input={}, input_edges={name: {"status": "pass"} for name in llama.VISION_INPUT_PROBES})
+            replay["input_edges"]["patch_bias_input"] = edge
             with mock.patch.object(llama, "run", return_value=dict(status="pass", qkv_replay=replay)):
                 self.assertEqual(llama.main(args), 1)
         with mock.patch.object(llama, "run", return_value={"status": "pass"}):
@@ -535,34 +536,65 @@ class QkvReplayTests(unittest.TestCase):
         slot = dict(name="x", define="A_X", abs_offset=512, size=256, dtype="fp32")
         written = np.arange(64, dtype=np.float32)
         taps = dict(ln1=written.copy(), qkv_input=written.copy())
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
 
-            def check():
-                (root / "call.json").write_text(json.dumps(dict(operations=[src, dst])))
-                layout = dict(memory=dict(activations=dict(buffers=[slot])))
-                (root / "layout.json").write_text(json.dumps(layout))
-                return llama.qkv_input_edge(root, 0, taps, 2, 32)
+        def check():
+            return llama.vision_input_edge("qkv_input", 0, taps, 2, 32, [src, dst], [slot])
 
-            self.assertEqual(check()["status"], "pass")
-            taps["qkv_input"][35] = -7
-            failure = check()
-            self.assertEqual(failure["status"], "fail")
-            self.assertEqual(failure["first"], [1, 3])
-            self.assertEqual((failure["consumer_id"], failure["slot"]), (9, "A"))
-            self.assertEqual((failure["written"], failure["read"]), (35, -7))
-            taps["qkv_input"] = written.copy()
-            taps["qkv_input"][0] = -0.0
-            self.assertEqual(check()["first"], [0, 0])
-            taps["qkv_input"] = written.copy()
-            with mock.patch.dict(read, expr=read["expr"] + " + 1"):
-                self.assertEqual(check()["status"], "fail")
-            with mock.patch.dict(slot, dtype="bf16"):
-                self.assertEqual(check()["status"], "fail")
-            with mock.patch.dict(dst, resolved_physical_execution={"function": "wrong"}):
-                self.assertEqual(check()["status"], "fail")
-            del taps["qkv_input"]
-            self.assertEqual(check()["status"], "incomplete")
+        self.assertEqual(check()["status"], "pass")
+        taps["qkv_input"][35] = -7
+        failure = check()
+        self.assertEqual(failure["status"], "fail")
+        self.assertEqual(failure["first"], [1, 3])
+        self.assertEqual((failure["consumer_id"], failure["slot"]), (9, "A"))
+        self.assertEqual((failure["written"], failure["read"]), (35, -7))
+        taps["qkv_input"] = written.copy()
+        taps["qkv_input"][0] = -0.0
+        self.assertEqual(check()["first"], [0, 0])
+        taps["qkv_input"] = written.copy()
+        with mock.patch.dict(read, expr=read["expr"] + " + 1"):
+            self.assertEqual(check()["status"], "fail")
+        with mock.patch.dict(slot, dtype="bf16"):
+            self.assertEqual(check()["status"], "fail")
+        with mock.patch.dict(dst, resolved_physical_execution={"function": "wrong"}):
+            self.assertEqual(check()["status"], "fail")
+        del taps["qkv_input"]
+        self.assertEqual(check()["status"], "incomplete")
+
+    def test_in_place_bias_overwrite_is_local_to_the_affected_read(self):
+        import numpy as np
+        from codegen_core_v8 import emit_op
+
+        pointer = "(float*)(model->bump + A_X)"
+        slot = dict(name="x", define="A_X", abs_offset=0, size=32, dtype="fp32")
+
+        def op(i, kind, function, field, **dims):
+            args = [dict(name=field, expr=pointer, buffer_ref="x")]
+            args.extend(dict(name=k, expr=str(v)) for k, v in dims.items())
+            return dict(idx=i, layer=-1, op=kind, function=function, args=args)
+
+        grid = dict(grid_h=1, grid_w=2, embed_dim=4)
+        ops = [op(3, "add_stream", "add_stream_reorder_2d", "main_inout", **grid),
+               op(4, "patch_bias_add", "rowwise_bias_add", "x", rows=2, dim=4),
+               op(5, "position_embeddings", "position_embeddings_add_tiled_2d_align_corners", "x", **grid)]
+        before = np.arange(8, dtype=np.float32)
+        after = before + 1
+        taps = dict(patch_sum=before, patch_bias_input=before.copy(),
+                    patch_bias=after, position_input=after.copy())
+
+        def check(name):
+            return llama.vision_input_edge(name, -1, taps, 2, 4, ops, [slot])
+
+        for name, consumer in zip(("patch_bias_input", "position_input"), ops[1:]):
+            code = emit_op(consumer, dump=True, dump_mode="vision_qwen3vl")
+            self.assertLess(code.index(f'"{name}"'), code.index(consumer["function"] + "("))
+            self.assertEqual(check(name)["status"], "pass")
+        taps["position_input"][6] = -1
+        self.assertEqual(check("patch_bias_input")["status"], "pass")
+        failure = check("position_input")
+        self.assertEqual(failure["status"], "fail")
+        self.assertEqual((failure["consumer_id"], failure["first"]), (5, [1, 2]))
+        ops.insert(2, dict(op="unobserved", layer=-1))
+        self.assertEqual(check("position_input")["status"], "incomplete")
 
     def test_reject_invalid_packed_weight_windows(self):
         entries = [
