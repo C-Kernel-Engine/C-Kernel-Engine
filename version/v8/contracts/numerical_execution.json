@@ -4942,6 +4942,42 @@
       "position_transform": null,
       "description": "FP16-weight GEMM matching llama.cpp's native x86 llamafile path, including FP16-RNE activation conversion and the compile-time ISA-specific FMA lane accumulation and horizontal reduction: AVX2/F16C uses 8 FP32 lanes with movehl/movehdup reduction; AVX-512/F16C uses 16 FP32 lanes with _mm512_reduce_add_ps."
     },
+    "fp16_weight_fp32_input_llamafile_x86_native_fp32_output": {
+      "operator_family": "gemm",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "weight": "fp16",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp16",
+        "accumulator": "fp32",
+        "contraction": "enabled",
+        "evaluation_order": "single_simd_accumulator_ascending_k_then_compile_time_llamafile_x86_horizontal_reduce"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "reduction_finalize"
+        ]
+      },
+      "reduction": {
+        "kind": "dot_product",
+        "order": "ascending_k",
+        "partial_accumulator": "fp32",
+        "merge_order": "pairwise_tree"
+      },
+      "threading": {
+        "work_partition": "independent_rows",
+        "split_strategy": "independent_outputs",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Mixed-input prefill GEMM uses native x86 FMA lanes with FP16 weights widened to FP32. Preserve FP32 activation bits, reduce lanes pairwise and add optional FP32 bias after the dot product."
+    },
     "bf16_weight_bf16_input_amx_tile32_dot_bf16_output": {
       "status": "validated",
       "storage": {

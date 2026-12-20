@@ -1113,6 +1113,18 @@ class V8Qwen3VLTemplateTests(unittest.TestCase):
             "attention_forward_full_head_major_gqa_pytorch_cpu_flash_bf16_storage_token_output",
         )
 
+    def test_gguf_down_projection_preserves_fp32_inputs(self):
+        manifest = _make_qwen3vl_manifest()
+        config = manifest["config"]
+        convert_gguf_to_bump_v8._inject_runtime_config_defaults(config, "qwen3_vl_vision")
+        self.assertEqual(config["vision_mlp_down_input"], "fp32")
+        path = ROOT / "tests" / "qwen3_vl_vision_manifest.synthetic.json"
+        for storage, provider in (("fp32", "gemm_nt_f16_fp32_input"), ("fp16", "gemm_nt_f16")):
+            manifest["config"]["vision_mlp_down_input"] = storage
+            ops = build_ir_v8.build_ir1_direct(manifest, path, mode="prefill")
+            down = next(op for op in ops if op["op"] == "mlp_down")
+            self.assertEqual(down["kernel"], provider)
+
     def test_bf16_mlp_down_weight_never_uses_fp16_provider(self) -> None:
         manifest = _make_qwen3vl_manifest()
         down = next(
@@ -1586,7 +1598,7 @@ class V8Qwen3VLTemplateTests(unittest.TestCase):
             self.assertEqual(spatial_merge_out.get("buffer_ref"), "embedded_input")
             self.assertNotIn("quantize_final_output", [op.get("op") for op in call_ops])
             mlp_down = next(op for op in call_ops if op.get("op") == "mlp_down")
-            self.assertEqual(mlp_down.get("function"), "gemm_nt_f16")
+            self.assertEqual(mlp_down.get("function"), "gemm_nt_f16_fp32_input")
 
             result = subprocess.run(
                 [
