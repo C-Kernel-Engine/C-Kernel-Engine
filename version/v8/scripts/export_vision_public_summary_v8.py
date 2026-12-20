@@ -89,6 +89,33 @@ def _build_encoder_public_summary(private: dict[str, Any], corpus_alias: str) ->
         if max_abs_limit <= 0 or (status == "pass" and metrics["max_abs"] > max_abs_limit):
             raise ValueError("inconsistent encoder maximum-error contract")
     public_status = "incomplete" if status == "pass" and max_abs_limit is None else status
+    if public_status == "pass":
+        if __package__:
+            from .qwen3vl_encoder_prefix_parity_suite_v8 import _evaluate_samples
+        else:
+            from qwen3vl_encoder_prefix_parity_suite_v8 import _evaluate_samples
+        limits = argparse.Namespace(
+            min_cosine=_number(thresholds.get("min_cosine"), "minimum cosine"),
+            max_rmse=_number(thresholds.get("max_rmse"), "maximum RMSE"),
+            max_abs=max_abs_limit,
+            independent_preprocess=private.get("independent_preprocess") is True,
+        )
+        if not -1 <= limits.min_cosine <= 1 or limits.max_rmse < 0:
+            raise ValueError("invalid encoder thresholds")
+        if _evaluate_samples(samples, limits):
+            raise ValueError("encoder sample contradicts passing verdict")
+        if limits.independent_preprocess and any(
+            sample.get("input_provenance") != "independently_preprocessed_from_shared_decoded_rgb8"
+            for sample in samples
+        ):
+            raise ValueError("missing independent encoder input provenance")
+        observed = {
+            "min_cosine": min(sample["metrics"]["cosine"] for sample in samples),
+            "max_rmse": max(sample["metrics"]["rmse"] for sample in samples),
+            "max_abs": max(sample["metrics"]["max_abs"] for sample in samples),
+        }
+        if metrics != observed:
+            raise ValueError("encoder aggregate differs from sample evidence")
     elapsed = sum(_number(sample.get("suite_elapsed_sec"), "elapsed time") for sample in samples)
     if elapsed < 0:
         raise ValueError("invalid elapsed time")
