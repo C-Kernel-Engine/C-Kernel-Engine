@@ -2297,6 +2297,17 @@ void attention_forward_causal_head_major_gqa_flash_strided_f16kv(const float *q,
                                                                  int head_dim,
                                                                  int aligned_head_dim,
                                                                  int kv_stride_tokens);
+void attention_forward_causal_head_major_gqa_flash_strided_f16kv_fp32_workspace(
+    const float *q, const float *k, const float *v, float *output,
+    int num_heads, int num_kv_heads, int num_tokens, int head_dim,
+    int aligned_head_dim, int kv_stride_tokens,
+    float *rounded_kv, size_t rounded_kv_bytes);
+
+void attention_forward_causal_head_major_gqa_flash_strided_f16kv_fp32_prescale_workspace(
+    const float *q, const float *k, const float *v, float *output,
+    int num_heads, int num_kv_heads, int num_tokens, int head_dim,
+    int aligned_head_dim, int kv_stride_tokens,
+    float *rounded_kv, size_t rounded_kv_bytes);
 void attention_forward_causal_head_major_gqa_flash_strided_f16kv_workspace(
     const float *q, const float *k, const float *v, float *output,
     int num_heads, int num_kv_heads, int num_tokens, int head_dim,
@@ -2375,6 +2386,27 @@ void attention_forward_chunk_head_major_gqa_flash_gemma4(const float *q_chunk,
                                                          int aligned_head_dim);
 
 // Llama-parity decode flash attention variant that rounds K/V through FP16 before use.
+void attention_forward_decode_head_major_gqa_flash_f16kv_fp32(const float *q_token,
+                                                         const float *k_cache,
+                                                         const float *v_cache,
+                                                         float *out_token,
+                                                         int num_heads,
+                                                         int num_kv_heads,
+                                                         int kv_tokens,
+                                                         int cache_capacity,
+                                                         int head_dim,
+                                                         int aligned_head_dim);
+
+void attention_forward_decode_head_major_gqa_flash_f16kv_fp32_prescale(const float *q_token,
+                                                         const float *k_cache,
+                                                         const float *v_cache,
+                                                         float *out_token,
+                                                         int num_heads,
+                                                         int num_kv_heads,
+                                                         int kv_tokens,
+                                                         int cache_capacity,
+                                                         int head_dim,
+                                                         int aligned_head_dim);
 void attention_forward_decode_head_major_gqa_flash_f16kv(const float *q_token,
                                                          const float *k_cache,
                                                          const float *v_cache,
@@ -4996,6 +5028,15 @@ void yarn_rope_cache_explicit_positions_bf16(uint16_t *cos_cache,
                                    float mscale,
                                    float mscale_all_dim);
 
+void rope_precompute_cache_factored_llama_cpu(float *cos_cache,
+                                     float *sin_cache,
+                                     int max_seq_len,
+                                     int head_dim,
+                                     float base,
+                                     int rotary_dim,
+                                     const char *scaling_type,
+                                     float scaling_factor,
+                                     const float *freq_factors);
 void rope_precompute_cache_llama_cpu(float *cos_cache,
                                      float *sin_cache,
                                      int max_seq_len,
