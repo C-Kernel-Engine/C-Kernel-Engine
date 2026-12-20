@@ -794,6 +794,10 @@ TEST_SUITES = {
         "Tree64 Decoder and Routed Expert Reductions", "parity",
         ROOT / "tests" / "test_v8_decoder_reductions.py", timeout_sec=420, pytest=True,
     ),
+    "v8_block_compositions": TestSuite(
+        "Mixed prefix ordered pairs and tied training", "training",
+        ROOT / "tests/test_v8_block_compositions.py", timeout_sec=420, pytest=True,
+    ),
     "v8_mixed_prefix": TestSuite(
         "Mixed Prefix Generated FP32 Parity", "parity",
         ROOT / "tests" / "test_mixed_prefix_v8.py", timeout_sec=420, pytest=True,

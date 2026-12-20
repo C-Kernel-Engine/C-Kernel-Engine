@@ -2735,5 +2735,19 @@
     ],
     "make": "test-geglu-ggml-native",
     "oracle": "llama.cpp"
+  },
+  "linear_rows_checked_f32": {
+    "cases": [
+      "tests.test_v8_linear_rows_oracle.LinearRowsOracleTest.test_channel_vector_keeps_ordered_fp64_cancellation",
+      "tests.test_v8_linear_rows_oracle.LinearRowsOracleTest.test_extreme_cancellation_and_late_overflow_staging",
+      "tests.test_v8_linear_rows_oracle.LinearRowsOracleTest.test_fp64_order_on_ordinary_nonzero_rows",
+      "tests.test_v8_linear_rows_oracle.LinearRowsOracleTest.test_pinned_kokoro_projection_against_pytorch",
+      "tests.test_v8_linear_rows_oracle.LinearRowsOracleTest.test_rejections_leave_output_unchanged",
+      "tests.test_v8_linear_rows_oracle.LinearRowsOracleTest.test_simd_validation_preserves_large_cancellation_and_atomic_overflow",
+      "tests.test_v8_linear_rows_oracle.LinearRowsOracleTest.test_small_pytorch_live_when_available",
+      "tests.test_v8_linear_rows_oracle.LinearRowsOracleTest.test_strided_rows_and_padding"
+    ],
+    "oracle": "pytorch",
+    "python": "tts_linear_rows_oracle"
   }
 }
