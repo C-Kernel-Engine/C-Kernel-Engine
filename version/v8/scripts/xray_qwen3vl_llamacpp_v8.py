@@ -395,43 +395,11 @@ def _qkv_offsets(entries, layer, width, size):
     return offsets
 
 
-def _compare_qkv(taps, rows, width, project):
-    import numpy as np
-
-    outputs = {}
-    comparisons = {}
-    for side in ("ck", "llama"):
-        def matrix(name):
-            values = np.asarray(taps[side][name])
-            if values.size != rows * width or values.dtype != np.float32 or not np.isfinite(values).all():
-                raise ValueError(f"Invalid {side} {name} activation")
-            return np.ascontiguousarray(values.reshape(rows, width))
-
-        out = project(matrix("ln1"))
-        if not np.isfinite(out).all():
-            raise ValueError(f"Nonfinite {side} QKV replay")
-        outputs[side] = out
-        comparisons[side] = {}
-        for key, actual in zip(("q_proj", "k_proj", "v_proj"), np.split(out, 3, axis=1)):
-            expected = matrix(key)
-            comparisons[side][key] = {
-                "different_elements": int(np.count_nonzero(actual.view(np.uint32) != expected.view(np.uint32))),
-                "max_abs": float(np.max(np.abs(actual - expected))),
-            }
-    return {
-        "provider": "gemm_nt_q8_0_q8_0_contract",
-        "same_input": comparisons,
-        "rows": rows,
-        "changed_rows_between_inputs": int(np.count_nonzero(
-            np.any(outputs["ck"] != outputs["llama"], axis=1))),
-    }
-
-
 def replay_qkv(directory, layer, capture_report):
     """Replay each backend's LN1 through the same CKE projection. Diagnostic only."""
     import ctypes as ct
-    import numpy as np
-    from parity_test_v8 import read_dump_file
+    import mmap
+    from parity_test_v8 import compare_qkv_replay, read_dump_file
     from xray_operation_bundle_v8 import sha256
 
     engine = capture_adapter.BUILD_DIR / "libckernel_engine.so"
@@ -442,9 +410,8 @@ def replay_qkv(directory, layer, capture_report):
     if (rows <= 0 or width <= 0 or width % 32 or max(rows, width) * 3 * width >= 2**31
             or any(config[key] != width for key in ("q_dim", "k_dim", "v_dim"))):
         raise ValueError("Expected equal-width Q8 vision projections")
-    weights = np.memmap(directory / "weights.bump", mode="r", dtype=np.uint8)
+    weights = directory / "weights.bump"
     entries = xray.load_json(directory / "weights_manifest.json")["entries"]
-    weight, bias = _qkv_offsets(entries, layer, width, weights.size)
     taps = {}
     for side in ("ck", "llama"):
         taps[side] = {}
@@ -458,13 +425,17 @@ def replay_qkv(directory, layer, capture_report):
     kernel.argtypes = [ct.c_void_p] * 4 + [ct.c_int] * 3
     kernel.restype = None
 
-    def project(x):
-        output = np.full((rows, width * 3), np.nan, dtype=np.float32)
-        kernel(x.ctypes.data, weights.ctypes.data + weight, weights.ctypes.data + bias,
-               output.ctypes.data, rows, 3 * width, width)
-        return output
+    # A private mapping gives ctypes an address without modifying the BUMP file.
+    with weights.open("rb") as stream, mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_COPY) as mapped:
+        weight, bias = _qkv_offsets(entries, layer, width, len(mapped))
+        base = ct.addressof(ct.c_char.from_buffer(mapped))
 
-    return _compare_qkv(taps, rows, width, project)
+        def project(x, output):
+            kernel(x.ctypes.data, base + weight, base + bias, output.ctypes.data,
+                   rows, 3 * width, width)
+
+        metrics = compare_qkv_replay(taps, rows, width, project)
+    return {"provider": "gemm_nt_q8_0_q8_0_contract", **metrics}
 
 
 def run(args: argparse.Namespace) -> dict[str, Any]:

@@ -326,6 +326,42 @@ def _choose_elem_size(blob: bytes, rec_start: int, header_size: int, elem_count:
     return preferred
 
 
+def compare_qkv_replay(taps, rows, width, project):
+    """Compare fused QKV on each captured LN1, then measure drift between inputs.
+
+    The callback fills an FP32 [rows, 3 * width] buffer. NaN sentinels expose
+    incomplete writes even if both backends would leave the same gap.
+    """
+
+    outputs = {}
+    comparisons = {}
+    for side in ("ck", "llama"):
+        def matrix(name):
+            values = np.asarray(taps[side][name])
+            if values.size != rows * width or values.dtype != np.float32 or not np.isfinite(values).all():
+                raise ValueError(f"Invalid {side} {name} activation")
+            return np.ascontiguousarray(values.reshape(rows, width))
+
+        out = np.full((rows, width * 3), np.nan, dtype=np.float32)
+        project(matrix("ln1"), out)
+        if not np.isfinite(out).all():
+            raise ValueError(f"Nonfinite {side} QKV replay")
+        outputs[side] = out
+        comparisons[side] = {}
+        for key, actual in zip(("q_proj", "k_proj", "v_proj"), np.split(out, 3, axis=1)):
+            expected = matrix(key)
+            comparisons[side][key] = {
+                "different_elements": int(np.count_nonzero(actual.view(np.uint32) != expected.view(np.uint32))),
+                "max_abs": float(np.max(np.abs(actual - expected))),
+            }
+    return {
+        "same_input": comparisons,
+        "rows": rows,
+        "changed_rows_between_inputs": int(np.count_nonzero(
+            np.any(outputs["ck"] != outputs["llama"], axis=1))),
+    }
+
+
 def read_dump_file(path: Path) -> List[ParityDump]:
     """Read all tensor dumps from a binary file."""
     dumps = []
