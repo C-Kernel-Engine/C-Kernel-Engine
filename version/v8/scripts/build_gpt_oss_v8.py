@@ -3,13 +3,9 @@
 import argparse
 import json
 import struct
-import subprocess
 from pathlib import Path
-
-from version.v8.scripts.build_nano_v8 import emit, index, pack
-from version.v8.scripts.checked_sequence_v8 import V8, compile_sequence, read
+from version.v8.scripts.build_checked_text_v8 import build_entry, byte_alphabet, read
 from version.v8.scripts.gpt_oss_v8 import decoder
-from version.v8.scripts.validate_generated_entry_v8 import validate_entry, memory_html
 
 
 def packed_views(seq, tensors):
@@ -39,10 +35,7 @@ def packed_views(seq, tensors):
 
 def write_tokens(weights, dest):
     tokenizer = read(weights / "tokenizer.json")
-    visible = [b for b in range(256) if 33 <= b <= 126 or 161 <= b <= 172 or b >= 174]
-    inverse = {chr(b): b for b in visible}
-    for i, b in enumerate(b for b in range(256) if b not in visible):
-        inverse[chr(256 + i)] = b
+    inverse = byte_alphabet()
     vocab = {t: bytes(inverse[c] for c in name) for name, t in tokenizer["model"]["vocab"].items()}
     if set(vocab) != set(range(199998)):
         raise ValueError("invalid ordinary token ranks")
@@ -55,50 +48,11 @@ def write_tokens(weights, dest):
 
 def build(weights, dest, variant, context):
     seq = decoder(variant, context)
-    folder = dest / "base"
-    layout, *_ = compile_sequence(folder, seq)
-    report = validate_entry(seq.graph.circuit, folder)
-    (folder / "verification.json").write_text(json.dumps(report, indent=2))
-    (folder / "verification.html").write_text(memory_html(report))
     spec = seq.template["variants"][variant]
-    write_tokens(weights, dest)
-    tensors = packed_views(seq, index(weights, spec))
-    memory = layout["memory"]
-    pack(folder, seq, memory, tensors)
-    header = f"#define VOCAB {seq.d['vocab']}\n" + emit(
-        folder, seq, memory, embedding_name="embedding.weight"
+    build_entry(
+        weights, dest, seq, packed_views, write_tokens, "embedding.weight", "CK_O200K", ["rank_bpe.c"]
     )
-    (dest / "entries.h").write_text(header)
-    link(dest)
     (dest / "harmony.json").write_text(json.dumps(dict(variant=variant, revision=spec["revision"])))
-
-
-def link(dest):
-    root = V8.parents[1]
-    subprocess.run(
-        [
-            "gcc",
-            "-std=c11",
-            "-O3",
-            "-Wall",
-            "-Wextra",
-            "-Werror",
-            "-Wl,--gc-sections",
-            "-DCK_O200K",
-            "-I",
-            dest,
-            "-I",
-            root / "include",
-            root / "src/tokenizer/rank_bpe.c",
-            root / "src/runtime/checked_text_session.c",
-            root / "src/kernels/topk_kernels.c",
-            dest / "base/generated.o",
-            "-lm",
-            "-o",
-            dest / "ck-chat",
-        ],
-        check=True,
-    )
 
 
 if __name__ == "__main__":

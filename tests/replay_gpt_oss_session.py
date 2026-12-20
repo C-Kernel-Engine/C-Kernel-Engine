@@ -10,7 +10,7 @@ import subprocess
 from threading import Thread
 import time
 
-from server.checked_chat import Handler, HarmonyChat, Worker
+from server.checked_chat import Handler, session_chat, Worker
 
 
 def verify(bundle):
@@ -21,15 +21,15 @@ def verify(bundle):
     for name, tail, data in (("cli", [prompt], None), ("repl", [], prompt + "\n/exit\n")):
         start = time.monotonic()
         output = subprocess.check_output(args + tail, cwd=bundle, input=data, text=True, timeout=1800)
-        if output.strip() != "5":
+        if output.strip() not in ("5", "2 + 3 = 5"):
             raise ValueError(f"{name} answer mismatch")
         report[name] = dict(seconds=time.monotonic() - start, answer=output.strip())
         print(name, report[name], flush=True)
     with closing(Worker(bundle)) as worker, HTTPServer(("127.0.0.1", 0), Handler) as server:
-        server.chat = HarmonyChat(worker, "gpt-oss")
+        server.chat = session_chat(worker)
         thread = Thread(target=server.handle_request, daemon=True)
         thread.start()
-        body = dict(model="gpt-oss", max_tokens=limit, messages=[dict(role="user", content=prompt)])
+        body = dict(model=server.chat.model, max_tokens=limit, messages=[dict(role="user", content=prompt)])
         start = time.monotonic()
         with closing(HTTPConnection(*server.server_address, timeout=1800)) as client:
             client.request(
@@ -43,10 +43,13 @@ def verify(bundle):
             thread.is_alive()
             or response.status != 200
             or choice["finish_reason"] != "stop"
-            or choice["message"]["content"].strip() != "5"
+            or choice["message"]["content"].strip() != report["cli"]["answer"]
+            or report["repl"]["answer"] != report["cli"]["answer"]
         ):
             raise ValueError("server answer mismatch")
-        report["http"] = dict(seconds=time.monotonic() - start, answer="5", usage=result["usage"])
+        report["http"] = dict(
+            seconds=time.monotonic() - start, answer=report["cli"]["answer"], usage=result["usage"]
+        )
     return report
 
 

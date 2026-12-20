@@ -1,0 +1,117 @@
+{
+  "rms_then_scale_checked": {
+    "op": "rms_then_scale_checked",
+    "operation_interface": "rms.then.scale.checked.v1",
+    "template_ops": [
+      "rms_then_scale_checked"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "rms_then_scale_ordered_fp32_v1",
+        "validation": "validated",
+        "evidence": "tests/test_v8_lfm2.py"
+      }
+    },
+    "checkpoint": {
+      "id": "decoder.rms_then_scale",
+      "producer": "rms_then_scale_checked",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  },
+  "gated_fir_checked": {
+    "op": "gated_fir_checked",
+    "operation_interface": "gated.fir.checked.v1",
+    "template_ops": [
+      "gated_fir_checked"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "gated_fir_ordered_fp32_v1",
+        "validation": "validated",
+        "evidence": "tests/test_v8_lfm2.py"
+      }
+    },
+    "checkpoint": {
+      "id": "decoder.gated_fir",
+      "producer": "gated_fir_checked",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  },
+  "bf16_swiglu_checked": {
+    "op": "bf16_swiglu_checked",
+    "operation_interface": "bf16.swiglu.checked.v1",
+    "template_ops": [
+      "bf16_swiglu_checked"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "bf16_swiglu_ordered_fp32_v1",
+        "validation": "validated",
+        "evidence": "tests/test_v8_lfm2.py"
+      }
+    },
+    "checkpoint": {
+      "id": "decoder.bf16_swiglu",
+      "producer": "bf16_swiglu_checked",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  },
+  "split_rope_pack_checked": {
+    "op": "split_rope_pack_checked",
+    "operation_interface": "split.rope.pack.checked.v1",
+    "template_ops": [
+      "split_rope_pack_checked"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "split_rope_pack_ordered_fp32_v1",
+        "validation": "validated",
+        "evidence": "tests/test_v8_lfm2.py"
+      }
+    },
+    "checkpoint": {
+      "id": "decoder.split_rope_pack",
+      "producer": "split_rope_pack_checked",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  },
+  "plain_gqa_step_checked": {
+    "op": "plain_gqa_step_checked",
+    "operation_interface": "plain.gqa.step.checked.v1",
+    "template_ops": [
+      "plain_gqa_step_checked"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "plain_gqa_step_ordered_fp32_v1",
+        "validation": "validated",
+        "evidence": "tests/test_v8_lfm2.py"
+      }
+    },
+    "checkpoint": {
+      "id": "decoder.plain_gqa_step",
+      "producer": "plain_gqa_step_checked",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  }
+}

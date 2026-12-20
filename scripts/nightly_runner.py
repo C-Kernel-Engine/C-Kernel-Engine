@@ -778,6 +778,10 @@ TEST_SUITES = {
         "GPT-OSS Generated Sink Attention and MXFP4 Replay", "parity",
         ROOT / "tests" / "test_v8_gpt_oss.py", timeout_sec=420, pytest=True,
     ),
+    "v8_lfm2": TestSuite(
+        "LFM2 Generated Gated Convolution and GQA Replay", "parity",
+        ROOT / "tests" / "test_v8_lfm2.py", timeout_sec=420, pytest=True,
+    ),
     "tts_kokoro_shape_bounds": TestSuite(
         "TTS Kokoro Extent and Duration Expansion", "kernels",
         ROOT / "tests" / "test_v8_kokoro_shape_bounds.py",

@@ -1,0 +1,200 @@
+{
+  "id": "bf16_swiglu_checked",
+  "op": "bf16_swiglu_checked",
+  "operation_interface": "bf16.swiglu.checked.v1",
+  "variant": "serial",
+  "selection": {
+    "status": "candidate",
+    "priority": 90,
+    "phases": [
+      "prefill"
+    ],
+    "equivalence_group": "bf16.swiglu.checked.v1"
+  },
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "gate",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "K"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "linear",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "K"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "K"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "R",
+    "K"
+  ],
+  "impl": {
+    "function": "ck_bf16_swiglu_checked",
+    "c_declaration": "int ck_bf16_swiglu_checked(const float* gate, size_t gate_elements, const float* linear, size_t linear_elements, float* output, size_t output_elements, size_t r_dim, size_t k_dim);",
+    "sources": [
+      "src/kernels/wide_decoder_kernels.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "gate",
+        "source": "activation:gate",
+        "cast": "const float*",
+        "ports": [
+          "input:gate"
+        ]
+      },
+      {
+        "name": "gate_elements",
+        "source": "runtime:gate_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "linear",
+        "source": "activation:linear",
+        "cast": "const float*",
+        "ports": [
+          "input:linear"
+        ]
+      },
+      {
+        "name": "linear_elements",
+        "source": "runtime:linear_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "output_elements",
+        "source": "runtime:output_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "r_dim",
+        "source": "runtime:r_dim",
+        "value_type": "size_t"
+      },
+      {
+        "name": "k_dim",
+        "source": "runtime:k_dim",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "R": "r_dim",
+      "K": "k_dim"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "gate",
+        "elements": "gate_elements",
+        "rows": "r_dim",
+        "width": "k_dim",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "linear",
+        "elements": "linear_elements",
+        "rows": "r_dim",
+        "width": "k_dim",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "output",
+        "elements": "output_elements",
+        "rows": "r_dim",
+        "width": "k_dim",
+        "element_bytes": 4
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_lfm2.py"
+    ]
+  },
+  "notes": "FP32 SiLU rounded to BF16 before linear product. BF16 output.",
+  "numerical_capabilities": [
+    {
+      "contract_id": "bf16_swiglu_ordered_fp32_v1",
+      "status": "validated",
+      "phases": [
+        "prefill"
+      ],
+      "function": "ck_bf16_swiglu_checked",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "none"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "fp32",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "serial"
+      }
+    }
+  ]
+}
