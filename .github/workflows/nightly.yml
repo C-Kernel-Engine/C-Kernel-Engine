@@ -26,6 +26,28 @@ permissions:
   pages: write
 
 jobs:
+  declaration-standards:
+    name: v8 kernel map and circuit standards
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -c .github/requirements-nightly-constraints.txt numpy pytest 'jsonschema>=4.18'
+      - run: make PYTHON=python coverage-standards
+      - if: always()
+        run: cat build/coverage/standards/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v8-declaration-standards
+          path: build/coverage/standards/
+          if-no-files-found: error
+      - run: python -m pytest -q tests/test_coverage_standards.py
+
   reverse-native:
     name: Reverse DSL and isolated native components
     runs-on: ubuntu-22.04

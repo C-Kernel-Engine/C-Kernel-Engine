@@ -413,3 +413,36 @@ graph parity to pass. This covers adjacent contiguous reads on the selected
 vision prefill. It does not certify packed Q8 blocks, arbitrary views or other
 consumers. The bounded run also exercises the existing convolution operand
 bundle tests and the synthetic GGML callback when MTMD is installed.
+
+### Nightly map and circuit standards
+
+Run `make coverage-standards` for the declaration stage of `make coverage`.
+It needs Python and jsonschema, with no native build or model weights.
+The independent nightly job publishes a GitHub summary and the
+`v8-declaration-standards` artifact, including on gate failure.
+
+| File under `build/coverage/standards/` | Contents |
+|---|---|
+| summary.md | Map counts and one row per built-in circuit |
+| maps.csv | Every provider with source file, parameter count, ABI ownership, interface, reduction and comparison registration |
+| standards.json | Full map rows, selected providers, operation and phase bindings, missing ports, reduction sites and errors |
+
+The scan compares the live registry against the maps, validates owned ABIs
+with the compiler and schema, and checks declared interfaces against ABI ports.
+A missing owned ABI may still use a fallback binding. A reduction outside
+the tracked operation families remains unclassified. Only a declared
+nonreducing contract is labelled `no_reduction`.
+
+Circuit rows cover top-level v8 built-ins after inheritance and operation
+expansion. Component providers and bridge providers count toward their
+composite, so totals across circuits can count a provider multiple times.
+The edge audit covers its defined critical ports. Neither explicit ports
+nor production selection prove correct runtime wiring. Use `make coverage`
+for executed comparisons and stitching, including the optional model replay.
+
+The existing exact selection and reduction fixtures remain authoritative.
+For other gaps, remove matching rows from `version/v8/contracts/declaration_gaps.tsv`
+as they are repaired. New and stale entries fail by identity and multiplicity.
+Review each baseline change alongside the underlying declaration or test.
+Run `make coverage-standards STANDARDS_STRICT=1` to fail on all tracked
+declaration gaps, bring-up selections and unreviewed maps, including known ones.
