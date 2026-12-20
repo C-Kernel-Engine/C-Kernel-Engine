@@ -161,3 +161,36 @@ def compare(seq, memory, arena, *, propagate=False, state=None, capture=None):
     if state is not None:
         state.update({old: propagated[new] for old, new in seq.states.items()})
     return report
+
+
+def replay_checked_sequence(folder, seq, ir, tokens, observe):
+    """Compare trusted generated steps against independent PyTorch state."""
+    import ctypes
+    import mmap
+
+    memory = ir["memory"]
+    size = memory["arena"]["total_size"]
+    regions = {b["name"]: b for b in memory["activations"]["buffers"]}
+    entry = seq.graph.circuit["native_entry"]["function"]
+    fn = getattr(ctypes.CDLL(str((folder / "generated.so").resolve())), entry)
+    fn.argtypes = [ctypes.c_void_p, ctypes.c_size_t]
+    state = {}
+    with (folder / "arena.bin").open("rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_COPY) as arena:
+        if len(arena) != size:
+            raise ValueError("incorrect arena size")
+        address = ctypes.addressof(ctypes.c_uint8.from_buffer(arena))
+        start = memory["arena"]["activations_base"]
+        ctypes.memset(address + start, 0, size - start)
+        with torch.inference_mode():
+            for pos, token in enumerate(tokens):
+                if pos >= seq.d["context"] or type(token) is not int or not 0 <= token < seq.d["vocab"]:
+                    raise ValueError("invalid capture token or position")
+                for key, value in (("token", token), ("position", pos)):
+                    ctypes.c_int32.from_address(address + regions[key]["abs_offset"]).value = value
+                if fn(address, size):
+                    raise ValueError(f"generated step failed at position {pos}")
+                compare(seq, memory, arena, propagate=True, state=state,
+                        capture=observe if pos == len(tokens) - 1 else None)
+                for old, new in seq.states.items():
+                    a, b = regions[old], regions[new]
+                    ctypes.memmove(address + a["abs_offset"], address + b["abs_offset"], a["size"])
