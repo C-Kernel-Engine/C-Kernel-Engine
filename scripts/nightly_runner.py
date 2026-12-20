@@ -1193,6 +1193,10 @@ TEST_SUITES = {
         "Checked Packed BF16 Projection Bias and Rounding", "kernels",
         ROOT / "tests" / "test_v8_bf16_packed_bias.py", pytest=True,
     ),
+    "causal_fp32_attention": TestSuite(
+        "Causal FP32 queries, rounded KV and factored rotary cache", "kernels",
+        ROOT / "tests" / "test_v8_causal_fp32_attention.py", pytest=True,
+    ),
     "checked_attention_ranges": TestSuite(
         "Checked Attention Ranges and BF16 Value Reduction", "kernels",
         ROOT / "tests" / "test_v8_attention_ranges_checked.py", pytest=True,
