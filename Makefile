@@ -6212,11 +6212,15 @@ coverage-inventory:
 coverage-report:
 	@$(PYTHON) scripts/audit_kernel_oracles.py --report "$(COVERAGE_REPORT)" --out "$(COVERAGE_DIR)/audit.json" --coverage-dir "$(COVERAGE_DIR)" --require-reviewed --scope "$(COVERAGE_SCOPE)"
 
+COVERAGE_MKL ?= $(if $(MKL_AVAILABLE),1,0)
 coverage: coverage-inventory $(LIB) $(LIB_AUDIO) $(LIB_TOKENIZER)
+ifeq ($(COVERAGE_MKL),1)
+	@$(MAKE) USE_MKL=1 BUILD_DIR="$(BUILD_DIR)/mkl" "$(BUILD_DIR)/mkl/libckernel_engine.so"
+endif
 	@$(MAKE) test-v8-serving-coverage-inventory test-v8-capability-cases v8-training-capability-ledger-check
 	@$(PYTHON) -m pytest -q tests/test_kernel_oracle_audit.py tests/test_kernel_oracle_reporting.py tests/test_v8_numerical_contract_coverage.py tests/test_v8_block_compositions.py tests/test_mixed_prefix_v8.py
 	@rm -f "$(COVERAGE_DIR)/run.json"
-	@status=0; $(PYTHON) scripts/nightly_runner.py --reviewed-oracles --json "$(COVERAGE_DIR)/run.json" || status=$$?; \
+	@status=0; $(if $(filter 1,$(COVERAGE_MKL)),CK_COVERAGE_MKL_ENGINE="$(abspath $(BUILD_DIR)/mkl/libckernel_engine.so)") $(PYTHON) scripts/nightly_runner.py --reviewed-oracles --json "$(COVERAGE_DIR)/run.json" || status=$$?; \
 		$(MAKE) coverage-report COVERAGE_REPORT="$(COVERAGE_DIR)/run.json" || status=1; exit $$status
 
 test-coverage:

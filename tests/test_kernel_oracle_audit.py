@@ -199,3 +199,24 @@ def test_provider_coverage_scopes_and_current_evidence(tmp_path, monkeypatch):
     monkeypatch.setattr(ck_run_v8, "build_kernel_registry", lambda: {})
     with pytest.raises(ValueError, match="Stale kernel registry"):
         render(result, tmp_path, audit.runner)
+
+
+def test_only_named_platform_skips_are_unavailable():
+    contract = dict(python="v8_platform_oracles", cases=["attention"], requires="AMX")
+    case = dict(case_id="attention", status="not_tested", evidence_kind="test_execution",
+                metadata={"outcome": "SKIPPED"})
+    result = dict(status="pass", sub_tests=[case])
+    executions = {("python", "v8_platform_oracles"): [result]}
+    assert audit.evidence(contract, executions) == "unavailable"
+    assert audit.evidence(dict(contract, requires=None), executions) == "missing_case"
+    result["status"] = "skip"
+    assert audit.evidence(contract, executions) == "unavailable"
+    result["status"] = "fail"
+    assert audit.evidence(contract, executions) == "fail"
+    result["status"] = "pass"
+    result["sub_tests"] = [case, case]
+    assert audit.evidence(contract, executions) == "missing_case"
+    result["sub_tests"] = [dict(case, metadata={"outcome": "XFAIL"})]
+    assert audit.evidence(contract, executions) == "missing_case"
+    result["sub_tests"] = []
+    assert audit.evidence(contract, executions) == "missing_case"

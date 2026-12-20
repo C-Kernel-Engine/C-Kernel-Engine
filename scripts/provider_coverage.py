@@ -82,10 +82,12 @@ def render(result, directory, runner, require="reviewed"):
         "Direct or bridge": set(references) | bridges,
         "Backward": [k for k, r in maps.items() if r["backward"]],
     }
-    required = {"reviewed": {k for k, r in maps.items() if r["oracle"]},
+    required = {"reviewed": {k for k, r in maps.items() if r["oracle"] and r["evidence"] != "unavailable"},
                 "direct": set(references) | bridges, "all": set(maps)}[require]
     failures = sorted(k for k in required if maps[k]["evidence"] != "pass")
-    summary = dict(commit=result["registry_commit"], run=result["run"],
+    unavailable = {k: r["oracle"]["requires"] for k, r in maps.items()
+                   if r["evidence"] == "unavailable"}
+    summary = dict(unavailable=unavailable, commit=result["registry_commit"], run=result["run"],
                    scopes={name: dict(zip(("total", "reviewed", "passed"), metrics(ids)))
                            for name, ids in sections.items()},
                    evidence=result["summary"]["evidence"], packed_adjoints=result["packed_adjoints"],
@@ -103,6 +105,8 @@ def render(result, directory, runner, require="reviewed"):
         print(f"{name:22} {total:7} {reviewed:10} {passed:8}")
     print(f"{summary['direct_complete']}/{len(direct)} complete direct provider sets, "
           f"{serving}/{len(circuits)} serving profiles, {len(families)} families")
+    for key, requirement in unavailable.items():
+        print(f"Unavailable {key} ({requirement})")
     print(f"See {directory / 'gaps.csv'} for outstanding checks in circuit usage order.")
     if errors:
         raise ValueError("Invalid map selection: " + ", ".join(errors))

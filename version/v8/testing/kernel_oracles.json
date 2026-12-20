@@ -3495,5 +3495,53 @@
     ],
     "oracle": "pytorch",
     "python": "vision_position_storage_bf16"
+  },
+  "attention_forward_causal_head_major_gqa_prefill_full_bf16cache_pytorch_contract": {
+    "requires": "AVX-512 BF16, MKL and SLEEF",
+    "cases": [
+      "tests/test_v8_platform_oracles.py::test_prefill_gqa"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_platform_oracles"
+  },
+  "attention_forward_full_head_major_gqa_pytorch_cpu_flash_bf16_storage": {
+    "requires": "AMX-BF16 and AVX-512",
+    "cases": [
+      "tests/test_v8_platform_oracles.py::test_amx_full_attention"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_platform_oracles"
+  },
+  "gelu_pytorch_erf_sleef_bf16_storage": {
+    "requires": "AVX-512, SLEEF and PyTorch 2.8",
+    "cases": [
+      "tests/test_v8_platform_oracles.py::test_erf_storage"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_platform_oracles"
+  },
+  "gemm_nt_bf16_amx_bf16_storage": {
+    "requires": "AMX-BF16",
+    "cases": [
+      "tests/test_v8_platform_oracles.py::test_amx_gemm"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_platform_oracles"
+  },
+  "mrope_qk_vision_bf16_pytorch_storage": {
+    "requires": "USE_MKL engine",
+    "cases": [
+      "tests/test_v8_platform_oracles.py::test_vision_mkl"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_platform_oracles"
+  },
+  "recurrent_dt_gate_forward_pytorch_fp32": {
+    "requires": "AVX-512 and SLEEF",
+    "cases": [
+      "tests/test_v8_platform_oracles.py::test_recurrent_dt"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_platform_oracles"
   }
 }

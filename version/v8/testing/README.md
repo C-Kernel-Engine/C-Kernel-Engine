@@ -362,3 +362,5 @@ Checked audio and decision evidence includes padded channel concatenation, convo
 Projection evidence covers the BF16 tile and dispatch boundaries. Qwen4 PLE tests compare both storage variants, internal stages, outputs and carried history to PyTorch.
 
 Vision comparisons check distinct axis positions for grouped query and key heads. BF16 rotary storage and four tiled interpolation shapes require exact stored results.
+
+When MKL headers are detected, make coverage builds a separate MKL engine for vision rotary checks. Set COVERAGE_MKL=0 to disable it. Platform cases with an explicit named skip are unavailable in the default scope and cannot pass the direct or all scopes.

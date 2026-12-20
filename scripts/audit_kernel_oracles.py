@@ -96,6 +96,16 @@ def evidence(contract, executions, symbol=None):
     if len(rows) != 1:
         return "ambiguous" if rows else "not_run"
     row = rows[0]
+    # Only a named hardware case with an explicit pytest skip is conditional.
+    # Missing suites, duplicate cases, xfails and unrelated skips still block.
+    if contract.get("requires") and row["status"] in ("pass", "skip"):
+        cases = contract.get("cases", [])
+        matches = [s for s in row.get("sub_tests", []) if s.get("case_id") in cases]
+        if (len(cases) == len(matches) == 1
+                and matches[0].get("status") == "not_tested"
+                and matches[0].get("evidence_kind") == "test_execution"
+                and (matches[0].get("metadata") or {}).get("outcome") == "SKIPPED"):
+            return "unavailable"
     if row["status"] != "pass":
         return row["status"]
     if kind == "python" or "cases" in contract:
@@ -252,6 +262,11 @@ def audit(report):
             make.update(via_make.get(path, ()))
         contract = contracts.get(name)
         if contract:
+            if "requires" in contract and (
+                contract.get("python") != "v8_platform_oracles" or not contract["requires"]
+                or len(contract.get("cases", [])) != 1
+            ):
+                raise ValueError(f"{name}: invalid platform comparison")
             if (
                 contract.get("make") == "test-provider-matrix"
                 and contract["make"] in scheduled
@@ -382,7 +397,7 @@ def main():
         gaps = [
             r["id"]
             for r in result["kernels"]
-            if r["oracle"] and r["evidence"] != "pass"
+            if r["oracle"] and r["evidence"] not in ("pass", "unavailable")
         ]
         gaps.extend(k for k, v in result["packed_adjoints"].items() if v != "pass")
         gaps.extend(sorted(set(missing) - set(gaps)))
