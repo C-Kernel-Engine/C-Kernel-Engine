@@ -448,6 +448,7 @@ typedef struct {
     int          tile_m;      /* 2D scheduler token tile height */
     int          tile_n;      /* 2D scheduler output tile width */
     int          use_q6_m4;   /* Reuse Q6 unpack across four token rows */
+    int          use_q5_slab;
     int          use_q6_tiled_parity; /* Batched GGML integer-slab reduction */
     int          use_q6_prepared; /* B is expanded Q6 integer metadata */
 } gemm_args_t;
@@ -3247,6 +3248,8 @@ static void work_rope_split_direct_token_range(
         args->rotary_dim, args->freq_base, begin, end);
 }
 
+extern void gemm_nt_q5_k_slab(const float *, const void *, const float *, float *, int, int, int);
+
 static void work_gemm_nt_q5_k(int ith, int nth, void *args)
 {
     const gemm_args_t *a = (const gemm_args_t *)args;
@@ -3255,7 +3258,7 @@ static void work_gemm_nt_q5_k(int ith, int nth, void *args)
     int r1 = (r0 + dr < a->M) ? (r0 + dr) : a->M;
     if (r0 >= a->M) return;
 
-    gemm_nt_q5_k(
+    (a->use_q5_slab ? gemm_nt_q5_k_slab : gemm_nt_q5_k)(
         (const float *)((const char *)a->A + (size_t)r0 * a->A_row_bytes),
         a->B,
         a->bias,
@@ -4077,15 +4080,17 @@ void gemv_q4_k_q8_k_prefill_tail_parallel_dispatch(
         x_q8, W, bias, y, 1, N, K);
 }
 
-void gemm_nt_q6_k_q8_k_parallel_dispatch(
+static void dispatch_q6_k(
     const void *A, const void *B, const float *bias, float *C,
-    int M, int N, int K)
+    int M, int N, int K, int slab)
 {
-    void *prepared = ck_strict_parity_enabled()
+    void *prepared = slab || ck_strict_parity_enabled()
         ? NULL : ck_find_prepared_q6_k(B, N, K);
     ck_threadpool_t *pool = ck_threadpool_global();
     if (!pool || ck_threadpool_n_threads(pool) <= 1 || M <= 1 || ck_should_run_gemm_serial(pool, M, N, K)) {
-        if (prepared) {
+        if (slab) {
+            gemm_nt_q6_k_q8_k_tiled_parity(A, B, bias, C, M, N, K);
+        } else if (prepared) {
             gemm_nt_q6_k_q8_k_prepared(A, prepared, bias, C, M, N, K);
         } else {
             gemm_nt_q6_k_q8_k(A, B, bias, C, M, N, K);
@@ -4111,8 +4116,8 @@ void gemm_nt_q6_k_q8_k_parallel_dispatch(
         .tile_m = ck_env_int_or2("CK_PREFILL_TILE_M", NULL, default_tile_m),
         .tile_n = ck_env_int_or2("CK_PREFILL_TILE_N", NULL, default_tile_n),
         .use_q6_m4 = !prepared && ck_should_use_q6k_q8k_m4_prefill(M, N, K),
-        .use_q6_tiled_parity = CK_Q6_TILED_PARITY_AVAILABLE &&
-                               !prepared && ck_strict_parity_enabled() && M >= 8,
+        .use_q6_tiled_parity = slab || (CK_Q6_TILED_PARITY_AVAILABLE &&
+                              !prepared && ck_strict_parity_enabled() && M >= 8),
         .use_q6_prepared = prepared != NULL
     };
     int active = ck_select_gemm_active_threads(pool, M, N, K);
@@ -4136,6 +4141,20 @@ void gemm_nt_q6_k_q8_k_parallel_dispatch(
     } else {
         ck_threadpool_dispatch_n(pool, active, work_gemm_nt_q6_k_q8_k, &args);
     }
+}
+
+void gemm_nt_q6_k_q8_k_parallel_dispatch(
+    const void *A, const void *B, const float *bias, float *C,
+    int M, int N, int K)
+{
+    dispatch_q6_k(A, B, bias, C, M, N, K, 0);
+}
+
+void gemm_nt_q6_k_q8_k_slab_dispatch(
+    const void *A, const void *B, const float *bias, float *C,
+    int M, int N, int K)
+{
+    dispatch_q6_k(A, B, bias, C, M, N, K, M >= 8);
 }
 
 void gemm_nt_q6_k_q8_k_segmented_parallel_dispatch(
@@ -4321,15 +4340,16 @@ void rope_forward_qk_split_direct_parallel_dispatch(
 
 static void gemm_nt_q5_k_parallel_dispatch_impl(
     const float *A, const void *B, const float *bias, float *C,
-    int M, int N, int K, void *scratch, size_t scratch_bytes)
+    int M, int N, int K, void *scratch, size_t scratch_bytes, int slab)
 {
-    void *prepared = ck_find_prepared_q5_k(B, N, K);
+    void *prepared = slab ? NULL : ck_find_prepared_q5_k(B, N, K);
     ck_threadpool_t *pool = ck_threadpool_global();
     if (!pool || ck_threadpool_n_threads(pool) <= 1 || M <= 1 || ck_should_run_gemm_serial(pool, M, N, K)) {
         if (prepared) {
             if (M <= 256) gemm_nt_q5_k_prepared_m4(A, prepared, bias, C, M, N, K);
             else gemm_nt_q5_k_prepared(A, prepared, bias, C, M, N, K);
         }
+        else if (slab) gemm_nt_q5_k_slab(A, B, bias, C, M, N, K);
         else gemm_nt_q5_k(A, B, bias, C, M, N, K);
         return;
     }
@@ -4366,6 +4386,7 @@ static void gemm_nt_q5_k_parallel_dispatch_impl(
     }
 
     gemm_args_t args = {
+        .use_q5_slab = slab,
         .A = A, .B = prepared ? prepared : B, .bias = bias, .C = C,
         .M = M, .N = N, .K = K,
         .A_row_bytes = A_row_bytes
@@ -4383,7 +4404,15 @@ void gemm_nt_q5_k_parallel_dispatch_with_scratch(
     int M, int N, int K, void *scratch, size_t scratch_bytes)
 {
     gemm_nt_q5_k_parallel_dispatch_impl(
-        A, B, bias, C, M, N, K, scratch, scratch_bytes);
+        A, B, bias, C, M, N, K, scratch, scratch_bytes, 0);
+}
+
+void gemm_nt_q5_k_slab_dispatch_with_scratch(
+    const float *A, const void *B, const float *bias, float *C,
+    int M, int N, int K, void *scratch, size_t scratch_bytes)
+{
+    gemm_nt_q5_k_parallel_dispatch_impl(
+        A, B, bias, C, M, N, K, scratch, scratch_bytes, M >= 8);
 }
 
 void gemm_nt_q5_k_parallel_dispatch(
@@ -4392,5 +4421,5 @@ void gemm_nt_q5_k_parallel_dispatch(
 {
     /* Compatibility callers remain allocation-free. Generated runtimes pass
      * planner-owned scratch through the map-owned ABI above. */
-    gemm_nt_q5_k_parallel_dispatch_impl(A, B, bias, C, M, N, K, NULL, 0);
+    gemm_nt_q5_k_parallel_dispatch_impl(A, B, bias, C, M, N, K, NULL, 0, 0);
 }
