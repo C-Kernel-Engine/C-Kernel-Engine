@@ -58,6 +58,22 @@ class XRayVisionInterfaceTests(unittest.TestCase):
             capture._prepare_capture_image(config, image, "gradient")
             loader.assert_called_once_with(image.resolve(), 256, 512, config)
 
+    def test_vision_make_target_separates_oracle_and_worker_counts(self):
+        import subprocess
+
+        for strict in (0, 1):
+            output = subprocess.check_output(
+                ["make", "--no-print-directory", "xray-vision-parity", "BACKEND=llamacpp",
+                 "GGUF=projector.gguf", "PYTHON=echo", "CK_NUM_THREADS=4",
+                 f"REQUIRE_EXACT_REPLAY={strict}"],
+                cwd=ROOT, text=True,
+                env={k: v for k, v in os.environ.items() if k not in ("MAKEFLAGS", "MAKELEVEL", "MFLAGS")},
+            )
+            tokens = output.split()
+            self.assertEqual(tokens[tokens.index("--threads") + 1], "1")
+            self.assertEqual(tokens[tokens.index("--ck-threads") + 1], "4")
+            self.assertEqual("--require-exact-replay" in tokens, bool(strict))
+
     def test_frontend_dispatches_llamacpp_without_owning_backend_arguments(self) -> None:
         with mock.patch.object(frontend.llamacpp_adapter, "main", return_value=7) as adapter:
             result = frontend.dispatch(["--backend", "llamacpp", "--gguf", "model.gguf"])

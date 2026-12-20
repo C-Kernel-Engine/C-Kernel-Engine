@@ -1494,6 +1494,8 @@ python version/v8/scripts/lowered_consumers_v8.py /tmp/cke-consumers --revision 
   --execution-mode production --require-exact-replay --output-dir build/xray/replay</code></pre>
 <p>Inspect <code>qkv_replay</code> in <code>xray_summary.json</code>. The provider runs once on each captured normalization output. If both runs reproduce their own captured projections but produce different rows from one another, trace the input producer next. If either run differs, check the operand layout, captured weights and provider arithmetic. <code>first</code> and <code>peak</code> give zero-based row and channel coordinates. A signed zero change counts as a bit difference.</p>
 <p>Use <code>--replay-qkv</code> for diagnostics alone. <code>--require-exact-replay</code> also fails the command on a same-input mismatch. The graph verdict stays independent. A successful local replay cannot clear a failing graph.</p>
+<p>The Make target keeps the oracle on one thread and applies <code>CK_NUM_THREADS</code> to CKE workers. For a strict reference capture, run</p>
+<pre><code>CK_NUM_THREADS=4 make xray-vision-parity BACKEND=llamacpp GGUF="$PROJECTOR" IMAGE="$IMAGE" REQUIRE_EXACT_REPLAY=1</code></pre>
 <p>For another row-preserving operation, pass two sets of captured FP32 tensors, named input and output widths in ABI order, and a provider callback to <code>compare_row_replay</code> in <code>parity_test_v8.py</code>. The callback must read inputs without modifying them and write every packed output. Run <code>make test-bf16-xray</code> to exercise the nightly regressions.</p>
 <h2 id="text-replay">Paired text replay</h2>
 <p>Compare identical CKE prompt IDs and the same GGUF digest in both engines. Record the
