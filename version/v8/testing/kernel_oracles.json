@@ -3775,5 +3775,100 @@
     ],
     "oracle": "pytorch",
     "python": "wan_video_ingress"
+  },
+  "affine_add_u8": {
+    "cases": [
+      "tests.test_v8_ocria_byte_activations.ByteActivationsTest.test_generated_byte_graph_and_planned_sizes"
+    ],
+    "oracle": "numpy",
+    "python": "v8_image_plane_ops_checked"
+  },
+  "affine_dequantize_pc_u8_f32": {
+    "cases": [
+      "tests.test_v8_ocria_byte_activations.ByteActivationsTest.test_generated_byte_graph_and_planned_sizes"
+    ],
+    "oracle": "numpy",
+    "python": "v8_image_plane_ops_checked"
+  },
+  "affine_pointwise_u8_i8_u8": {
+    "cases": [
+      "tests.test_v8_ocria_byte_activations.ByteActivationsTest.test_generated_byte_graph_and_planned_sizes"
+    ],
+    "oracle": "numpy",
+    "python": "v8_image_plane_ops_checked"
+  },
+  "affine_quantize_f32_u8": {
+    "cases": [
+      "tests.test_v8_ocria_byte_activations.ByteActivationsTest.test_generated_byte_graph_and_planned_sizes"
+    ],
+    "oracle": "numpy",
+    "python": "v8_image_plane_ops_checked"
+  },
+  "affine_spatial_u8_i8_u8": {
+    "cases": [
+      "tests.test_v8_ocria_byte_activations.ByteActivationsTest.test_generated_byte_graph_and_planned_sizes"
+    ],
+    "oracle": "numpy",
+    "python": "v8_image_plane_ops_checked"
+  },
+  "affine_pointwise_u8_i8_f32": {
+    "cases": [
+      "tests.test_v8_ocria_packed_pointwise.PackedPointwiseTest.test_generated_storage_and_span_checks",
+      "tests.test_v8_ocria_packed_pointwise.PackedPointwiseTest.test_packed_tail_dot_and_failure_does_not_write"
+    ],
+    "oracle": "numpy",
+    "python": "v8_image_plane_ops_checked"
+  },
+  "affine_qdq_u8_f32": {
+    "cases": [
+      "tests.test_v8_ocria_generated_latin.GeneratedLatinTest.test_qdq_scalar_simd_and_tail_rejection",
+      "tests.test_v8_ocria_generated_latin.GeneratedLatinTest.test_native_quantization_and_ctc"
+    ],
+    "oracle": "numpy",
+    "python": "v8_image_plane_ops_checked"
+  },
+  "ctc_top1_confidence_f32": {
+    "cases": [
+      "tests.test_v8_ocria_generated_latin.GeneratedLatinTest.test_native_quantization_and_ctc"
+    ],
+    "oracle": "numpy",
+    "python": "v8_image_plane_ops_checked"
+  },
+  "image_concat_hwc_f32": {
+    "cases": [
+      "tests.test_v8_ocria_detector_hwc.HWCDetectorTest.test_generated_spatial_relu_resize_concat"
+    ],
+    "oracle": "numpy",
+    "python": "v8_image_plane_ops_checked"
+  },
+  "image_conv_hwc_f32": {
+    "cases": [
+      "tests.test_v8_ocria_detector_hwc.HWCDetectorTest.test_generated_spatial_relu_resize_concat"
+    ],
+    "oracle": "numpy",
+    "python": "v8_image_plane_ops_checked"
+  },
+  "image_nearest2x_hwc_f32": {
+    "cases": [
+      "tests.test_v8_ocria_detector_hwc.HWCDetectorTest.test_generated_spatial_relu_resize_concat"
+    ],
+    "oracle": "numpy",
+    "python": "v8_image_plane_ops_checked"
+  },
+  "image_nearest2x_chw_f32": {
+    "cases": [
+      "tests.test_v8_ocria_generated_detector.ImagePlaneTests.test_generated_resize_then_sigmoid",
+      "tests.test_v8_ocria_generated_detector.ImagePlaneTests.test_dense_resize_sigmoid_and_rejection"
+    ],
+    "oracle": "numpy",
+    "python": "v8_image_plane_ops_checked"
+  },
+  "image_sigmoid_f32": {
+    "cases": [
+      "tests.test_v8_ocria_generated_detector.ImagePlaneTests.test_generated_resize_then_sigmoid",
+      "tests.test_v8_ocria_generated_detector.ImagePlaneTests.test_dense_resize_sigmoid_and_rejection"
+    ],
+    "oracle": "numpy",
+    "python": "v8_image_plane_ops_checked"
   }
 }
