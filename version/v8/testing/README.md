@@ -154,3 +154,35 @@ compiler flags and ISA. For manual inspection use `--dump-pass prefill` for a
 batched text prompt or `--sequential-text --dump-pass decode` to advance
 one position per ID on both backends. A decode-filtered dump alone can split
 a single prefill into rows. It cannot establish incremental execution.
+
+## Provider coverage by circuit
+
+Run the following from the repository root to check the circuit snapshot and
+join its provider IDs to the current test inventory.
+
+```sh
+python -m pytest -q tests/test_v8_numerical_contract_coverage.py tests/test_kernel_oracle_audit.py
+python scripts/audit_kernel_oracles.py --out build/kernel-oracle-audit.json
+```
+
+Supply `--report build/nightly_report.json` for evidence from that run.
+The audit rejects stale evidence. A Python route or a Make candidate means
+the runner can reach a named test file. A file can cover several providers,
+or skip comparisons when hardware or weights are unavailable. Only a reviewed
+oracle registration and matching passed cases count toward parity.
+
+`declared_circuit_providers` groups the distinct providers in
+`tests/fixtures/v8_numerical_coverage.tsv` by circuit. Start with
+`unresolved` for missing routes and `unreviewed` for missing oracle links.
+The sets overlap. A provider can appear in several circuits.
+`circuits_without_direct_contracts` includes composite declarations whose
+component contracts must be checked separately. This inventory covers the
+resolver snapshot. It cannot establish full graph execution or checkpoint
+parity.
+
+When a provider changes, verify the exact mapped function or the generated
+call using an independent reference. Add the test path to the kernel map,
+regenerate the registry with `make v8-regenerate-kernel-registry`, and check
+that nightly runs the intended case. Use the exact case ID from the nightly
+report in `kernel_oracles.json`. A required comparison must run on the
+target runner, including any required ISA, library or fixture.

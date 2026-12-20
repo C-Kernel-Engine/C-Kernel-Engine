@@ -48,5 +48,8 @@
     {"name": "head_dim", "source": "dim:recurrent_head_dim"},
     {"name": "eps", "source": "dim:rms_eps"}
   ]},
-  "tests": {"parity": ["PyTorch CPU FP32 l2norm at Qwen4-Exp compact Q/K head width 128."]}
+  "tests": {
+    "unit": ["unittest/test_recurrent_qk_l2_norm.py"],
+    "parity": ["PyTorch CPU FP32 l2norm at Qwen4-Exp compact Q/K head width 128."]
+  }
 }
