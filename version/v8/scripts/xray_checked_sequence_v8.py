@@ -99,8 +99,11 @@ def _sink(folder, seq, ir, identity, tokens, output, model):
     from version.v8.scripts.xray_decoder_pytorch_v8 import _write_tensor, profile
 
     selected = {}
+    boundaries = seq.template.get("capture_ops", (
+        "wide_write_checked", "wide_read_rms_checked", "bf16_logits_checked"
+    ))
     for node, call in zip(seq.graph.ops, ir["operations"], strict=True):
-        if (node["op"] in ("wide_write_checked", "wide_read_rms_checked", "bf16_logits_checked") or (seq.template["name"] == "gpt_oss" and node["op"] in ("residual_add_bf16_checked", "rms_bf16_weight_checked", "bf16_matvec_checked"))):
+        if node["op"] in boundaries:
             key, = node["graph_slots"]["outputs"].values()
             selected[key] = call
     scores = seq.values["predictions"]

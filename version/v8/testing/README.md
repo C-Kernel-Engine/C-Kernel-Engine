@@ -191,6 +191,7 @@ python -m version.v8.scripts.build_gpt_oss_v8 weights bundle --variant 20b --con
 (cd bundle && ./ck-chat --raw --harness --tokens 5 'The capital of France is')
 (cd bundle && ./ck-chat --tokens 128 'What is 2 + 3? Reply with one digit.')
 (cd bundle && ./ck-chat --tokens 128)
+python -m tests.replay_gpt_oss_session bundle
 python -m server.checked_chat bundle --model gpt-oss --port 8080
 ```
 
@@ -202,7 +203,7 @@ only final-channel text. The diagnostic harness emits raw token IDs, which
 can include intermediate channels. Tool use and multi-turn chat are unsupported.
 The compiled context ceiling is 4096. A successful build does not certify that length.
 
-The nightly test-numerical-contracts target compares a small generated model
+The nightly v8_gpt_oss suite compares a small generated model
 against propagated PyTorch state across a sliding-window boundary. For a
 provisioned CPU replay, replace the paths and request explicit prefix lengths.
 This verifies packed bytes against the original checkpoint and checks ordered

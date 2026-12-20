@@ -321,3 +321,14 @@ def test_router_capture_rejects_early_order_and_missing_positions():
     routes.observe(key, ids, ids)
     with pytest.raises(ValueError, match="incomplete router"):
         routes.finish(2)
+
+
+def test_rms_reference_rounds_before_reciprocal():
+    import torch
+    from tests.wide_ordered_reference import ordered_sqrt
+
+    # Observed at two different GPT-OSS layer boundaries on Ryzen.
+    values = torch.tensor([38980.6484375, 8420.9794921875], dtype=torch.float32)
+    roots = ordered_sqrt(values)
+    assert roots.tolist() == [197.4351806640625, 91.7658920288086]
+    assert roots.reciprocal().tolist() == [0.005064953584223986, 0.010897294618189335]

@@ -23,8 +23,9 @@ def packed_views(seq, tensors):
         path, start, size, physical, storage = tensors[name]
         expected = shape
         if dtype == "I8":
-            rows, cols = ((d["pair_width"], d["width"]) if ".mlp1_" in name
-                          else (d["width"], d["dense_width"]))
+            rows, cols = (
+                (d["pair_width"], d["width"]) if ".mlp1_" in name else (d["width"], d["dense_width"])
+            )
             expected = [d["experts"], rows, cols // 32]
             if name.endswith(".blocks"):
                 expected.append(16)
@@ -64,7 +65,9 @@ def build(weights, dest, variant, context):
     tensors = packed_views(seq, index(weights, spec))
     memory = layout["memory"]
     pack(folder, seq, memory, tensors)
-    header = f'#define VOCAB {seq.d["vocab"]}\n' + emit(folder, seq, memory, embedding_name="embedding.weight")
+    header = f"#define VOCAB {seq.d['vocab']}\n" + emit(
+        folder, seq, memory, embedding_name="embedding.weight"
+    )
     (dest / "entries.h").write_text(header)
     link(dest)
     (dest / "harmony.json").write_text(json.dumps(dict(variant=variant, revision=spec["revision"])))
@@ -72,10 +75,30 @@ def build(weights, dest, variant, context):
 
 def link(dest):
     root = V8.parents[1]
-    subprocess.run(["gcc", "-std=c11", "-O3", "-Wall", "-Wextra", "-Werror",
-                    "-Wl,--gc-sections", "-DCK_O200K", "-I", dest, "-I", root / "include",
-                    root / "src/tokenizer/rank_bpe.c", root / "src/runtime/checked_text_session.c",
-                    root / "src/kernels/topk_kernels.c", dest / "base/generated.o", "-lm", "-o", dest / "ck-chat"], check=True)
+    subprocess.run(
+        [
+            "gcc",
+            "-std=c11",
+            "-O3",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-Wl,--gc-sections",
+            "-DCK_O200K",
+            "-I",
+            dest,
+            "-I",
+            root / "include",
+            root / "src/tokenizer/rank_bpe.c",
+            root / "src/runtime/checked_text_session.c",
+            root / "src/kernels/topk_kernels.c",
+            dest / "base/generated.o",
+            "-lm",
+            "-o",
+            dest / "ck-chat",
+        ],
+        check=True,
+    )
 
 
 if __name__ == "__main__":

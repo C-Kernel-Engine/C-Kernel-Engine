@@ -34,6 +34,8 @@
     "heads": 64, "kv_heads": 8, "head_width": 64, "top_k": 4,
     "base": 150000, "factor": 32, "original": 4096, "sliding": 128
   },
+  "capture_ops": ["rms_bf16_weight_checked", "bf16_affine_checked", "yarn_qkv_checked",
+                  "routed_mxfp4_swiglu_checked", "residual_add_bf16_checked", "bf16_matvec_checked"],
   "windows": ["sliding", "context"],
   "sections": {
     "embedding": [

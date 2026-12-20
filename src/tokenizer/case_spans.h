@@ -160,6 +160,20 @@ static int ck_case_spans(const char *text, int len, int32_t *ends, int group_num
         int next = split_next(classes, i, n);
         if (next <= i)
             goto done;
+        /* o200k attaches an optional case-insensitive contraction to a word.
+         * The suffix characters are ASCII, so byte and scalar counts agree. */
+        if (group_numbers < 0 && (classes[next - 1] & (UP | LOW))) {
+            int at = ends[next - 1];
+            if (len - at >= 2 && text[at] == 39) {
+                int a = text[at + 1] | 32;
+                int b = len - at >= 3 ? text[at + 2] | 32 : 0;
+                if (a == 's' || a == 't' || a == 'm' || a == 'd')
+                    next += 2;
+                else if ((a == 'r' && b == 'e') || (a == 'v' && b == 'e') ||
+                         (a == 'l' && b == 'l'))
+                    next += 3;
+            }
+        }
         ends[count++] = ends[next - 1];
         i = next;
     }
