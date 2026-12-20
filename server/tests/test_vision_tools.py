@@ -99,6 +99,7 @@ def test_live_color_tool():
     import os
     from pathlib import Path
     from urllib.request import Request, urlopen
+    from urllib.error import HTTPError
 
     url = os.getenv("CK_VISION_TOOL_URL")
     if not url:
@@ -115,7 +116,21 @@ def test_live_color_tool():
         req = Request(url.rstrip("/") + "/v1/chat/completions", json.dumps(payload).encode(),
                       {"Content-Type":"application/json"})
         with urlopen(req, timeout=600) as res:
-            return json.load(res)
+            if not payload.get("stream"):
+                return json.load(res)
+            assert res.headers.get_content_type() == "text/event-stream"
+            events = [line[6:].strip() for line in res if line.startswith(b"data: ")]
+            assert events.pop() == b"[DONE]"
+            chunk, done, usage = map(json.loads, events)
+            assert chunk["id"] == done["id"] == usage["id"]
+            assert usage["choices"] == [] and usage["usage"]["completion_tokens"] > 0
+            assert chunk["choices"][0]["finish_reason"] is None
+            message = chunk["choices"][0]["delta"]
+            if "tool_calls" in message:
+                assert message["tool_calls"][0].pop("index") == 0
+            assert done["choices"][0]["delta"] == {}
+            done["choices"][0]["message"] = message
+            return done
 
     for filename, color, code in (("red-blue.png","red","K482"), ("blue-red.png","blue","N713")):
         uri = "data:image/png;base64," + base64.b64encode((fixtures / filename).read_bytes()).decode()
@@ -123,6 +138,8 @@ def test_live_color_tool():
                      {"type":"text","text":"Call lookup_color once with the color on the left half of this image. "
                       "After the tool responds, reply with only its code."}]}]
         payload = dict(model=model, temperature=0, max_tokens=96, messages=messages, tools=[tool])
+        if color == "blue":
+            payload.update(stream=True, stream_options={"include_usage": True})
         first = send(payload)
         choice, = first["choices"]
         assert choice["finish_reason"] == "tool_calls"
@@ -132,6 +149,11 @@ def test_live_color_tool():
         assert json.loads(call["function"]["arguments"]) == {"color":color}
         messages.extend([message, {"role":"tool","tool_call_id":call["id"],
                                    "content":json.dumps({"code":code}, separators=(",",":"))}])
+        messages[-1]["tool_call_id"] = "call_wrong_" + call["id"]
+        with pytest.raises(HTTPError) as rejected:
+            send(payload)
+        assert rejected.value.code == 400
+        messages[-1]["tool_call_id"] = call["id"]
         second = send(payload)
         assert first["cke_evidence"]["bundle_identity"] == second["cke_evidence"]["bundle_identity"]
         assert second["choices"][0]["finish_reason"] == "stop"
