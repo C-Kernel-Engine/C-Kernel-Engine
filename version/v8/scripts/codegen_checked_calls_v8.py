@@ -73,7 +73,8 @@ def resolve_entry_segments(entry: dict, ops: list) -> list:
 
 def _verify_numerical_binding(op, kernel, phase, shared, contracts):
     """Check saved call IR against the shared declaration and exact provider."""
-    requirement = shared.get(op.get("op")) or shared.get(kernel["op"])
+    operation = op.get("op") if op.get("op") in shared else kernel["op"]
+    requirement = shared.get(operation)
     if not requirement:
         return
     request = requirement["phases"].get(phase)
@@ -82,7 +83,8 @@ def _verify_numerical_binding(op, kernel, phase, shared, contracts):
     matching = [cap for cap in kernel.get("numerical_capabilities", [])
                 if cap["contract_id"] == expected and phase in cap["phases"]
                 and cap["function"] == op["function"]]
-    if (not expected or expected not in contracts or len(matching) != 1
+    if (not isinstance(resolved, dict) or not expected or expected not in contracts or len(matching) != 1
+            or op.get("op") not in requirement["template_ops"]
             or op.get("required_contract") != request
             or kernel["op"] != requirement["op"]
             or kernel.get("operation_interface") != requirement["operation_interface"]
@@ -94,6 +96,21 @@ def _verify_numerical_binding(op, kernel, phase, shared, contracts):
             or any(resolved.get(key) != expected for key in
                    ("required_contract_id", "resolved_contract_id", "contract_id"))):
         raise CheckedCallCodegenError(f"{kernel['id']} numerical contract missing or inconsistent")
+    # A valid kernel ID alone cannot identify the tensor X-ray should inspect.
+    # Recheck saved metadata against the DSL and the exact phase capability.
+    binding = {
+        "operation": operation,
+        "checkpoint": requirement["checkpoint"],
+        "implementation": matching[0]["implementation"],
+        "interface_call_abi": "validated",
+        "selector": matching[0].get("selector"),
+    }
+    for field, value in binding.items():
+        if field not in resolved or resolved[field] != value:
+            raise CheckedCallCodegenError(
+                f"{kernel['id']} numerical contract {field} differs from "
+                f"the registered binding for {op.get('op')}.{phase}"
+            )
 
 
 def emit_checked_calls(call_ir: dict, root: Path, *, provider_replay: bool = False) -> str:
