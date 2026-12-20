@@ -298,3 +298,12 @@ Storage cases check both maximum absolute error and RMSE. The shape-safe
 workspace is exercised on short and aligned segments. A named optional
 AMX check remains `not_tested` when AMX is unavailable, even if all
 portable checks passed.
+
+### Shared row and attention providers
+
+The v8_circuit_providers suite compares LayerNorm dispatch (including cached
+statistics), SwiGLU compaction, FP16 projection, flash decode and strided
+FP16 prefill against PyTorch. The FP16 prefill case checks the rounded
+workspace and every causal prefix. Projection inputs are representable in
+FP16, so the case isolates row tails and bias handling. These tolerance
+checks complement the separate llama.cpp exactness tests.

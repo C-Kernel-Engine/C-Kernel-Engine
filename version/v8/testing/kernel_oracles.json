@@ -2914,5 +2914,43 @@
     ],
     "oracle": "pytorch",
     "python": "bf16_gemm_storage"
+  },
+  "layernorm_fp32_exact": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_layernorm_dispatch[1-17]",
+      "tests/test_v8_circuit_providers.py::test_layernorm_dispatch[257-73]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_circuit_providers"
+  },
+  "gemm_nt_f16": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_fp16_projection[False]",
+      "tests/test_v8_circuit_providers.py::test_fp16_projection[True]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_circuit_providers"
+  },
+  "swiglu_forward_ggml": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_ggml_swiglu[False]",
+      "tests/test_v8_circuit_providers.py::test_ggml_swiglu[True]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_circuit_providers"
+  },
+  "attention_forward_decode_head_major_gqa_flash": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_gqa_layout[flash]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_circuit_providers"
+  },
+  "attention_forward_causal_head_major_gqa_flash_strided_f16kv": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_f16kv_prefill_workspace"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_circuit_providers"
   }
 }
