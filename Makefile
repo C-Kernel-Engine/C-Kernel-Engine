@@ -4736,13 +4736,13 @@ test-bf16-xray:
 xray-vision-parity:
 	@if [ "$(BACKEND)" = "llamacpp" ]; then \
 		if [ -z "$(GGUF)" ]; then \
-			echo "Usage: make xray-vision-parity BACKEND=llamacpp GGUF=/mmproj.gguf [IMAGE=/form.ppm] [LAYER=0]"; \
+			echo "Usage: make xray-vision-parity BACKEND=llamacpp GGUF=/mmproj.gguf [IMAGE=/form.ppm] [LAYER=0] [REQUIRE_EXACT_REPLAY=1]"; \
 			exit 2; \
 		fi; \
 		$(PYTHON) version/v8/scripts/xray_vision_parity_v8.py --backend llamacpp \
 			--gguf "$(GGUF)" $(if $(IMAGE),--image "$(IMAGE)",) \
 			--layer "$(if $(LAYER),$(LAYER),0)" --image-max-tokens "$(if $(IMAGE_MAX_TOKENS),$(IMAGE_MAX_TOKENS),1024)" \
-			--threads "$${CK_NUM_THREADS:-20}" \
+			--threads 1 --ck-threads "$${CK_NUM_THREADS:-20}" $(if $(filter 1,$(REQUIRE_EXACT_REPLAY)),--require-exact-replay,) \
 			--output-dir "$${XRAY_OUTPUT_DIR:-build/xray/qwen3vl_llamacpp}"; \
 	else \
 		if [ -z "$(CHECKPOINT)" ] || [ -z "$(RUNTIME_DIR)" ] || [ -z "$(WEIGHTS_BUMP)" ] || [ -z "$(CALL_IR)" ]; then \

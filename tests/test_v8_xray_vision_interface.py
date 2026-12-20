@@ -58,6 +58,22 @@ class XRayVisionInterfaceTests(unittest.TestCase):
             capture._prepare_capture_image(config, image, "gradient")
             loader.assert_called_once_with(image.resolve(), 256, 512, config)
 
+    def test_vision_make_target_separates_oracle_and_worker_counts(self):
+        import subprocess
+
+        for strict in (0, 1):
+            output = subprocess.check_output(
+                ["make", "--no-print-directory", "xray-vision-parity", "BACKEND=llamacpp",
+                 "GGUF=projector.gguf", "PYTHON=echo", "CK_NUM_THREADS=4",
+                 f"REQUIRE_EXACT_REPLAY={strict}"],
+                cwd=ROOT, text=True,
+                env={k: v for k, v in os.environ.items() if k not in ("MAKEFLAGS", "MAKELEVEL", "MFLAGS")},
+            )
+            tokens = output.split()
+            self.assertEqual(tokens[tokens.index("--threads") + 1], "1")
+            self.assertEqual(tokens[tokens.index("--ck-threads") + 1], "4")
+            self.assertEqual("--require-exact-replay" in tokens, bool(strict))
+
     def test_frontend_dispatches_llamacpp_without_owning_backend_arguments(self) -> None:
         with mock.patch.object(frontend.llamacpp_adapter, "main", return_value=7) as adapter:
             result = frontend.dispatch(["--backend", "llamacpp", "--gguf", "model.gguf"])
@@ -376,6 +392,133 @@ class XRayVisionInterfaceTests(unittest.TestCase):
         source = (SCRIPTS / "activation_parity_qwen3vl_mmproj_v8.py").read_text(encoding="utf-8")
         self.assertIn("must invoke ``xray_vision_parity_v8.py --backend", source)
         self.assertIn("Do not add model-family branches here", source)
+
+
+class QkvReplayTests(unittest.TestCase):
+    def test_inherited_drift_and_corrupted_projection_are_distinct(self):
+        import numpy as np
+
+        from parity_test_v8 import compare_qkv_replay
+
+        def project(x, output):
+            output[:] = np.concatenate([x, x * 2, x * 3], axis=1)
+
+        taps = {}
+        for side, value in (("ck", 1), ("llama", 2)):
+            x = np.array([[0], [value]], dtype=np.float32)
+            taps[side] = dict(ln1=x, q_proj=x.copy(), k_proj=x * 2, v_proj=x * 3)
+        report = compare_qkv_replay(taps, 2, 1, project)
+        self.assertEqual(report["changed_rows_between_inputs"], 1)
+        for side in report["same_input"].values():
+            self.assertTrue(all(metric["different_elements"] == 0 for metric in side.values()))
+        taps["llama"]["k_proj"][0] += 1
+        result = compare_qkv_replay(taps, 2, 1, project)
+        self.assertEqual(result["same_input"]["llama"]["k_proj"]["different_elements"], 1)
+        with self.assertRaisesRegex(ValueError, "Nonfinite ck replay"):
+            compare_qkv_replay(taps, 2, 1, lambda x, output: None)
+        taps["ck"]["ln1"][0] = np.nan
+        with self.assertRaisesRegex(ValueError, "Invalid ck ln1"):
+            compare_qkv_replay(taps, 2, 1, project)
+
+    def test_replay_uses_manifest_windows_and_closes_private_mapping(self):
+        import ctypes as ct
+        from types import SimpleNamespace
+
+        import numpy as np
+        from xray_operation_bundle_v8 import sha256
+
+        # Probe both boundary bytes of the Q8 storage and consume the bias as
+        # FP32 through the same pointer interface as the native kernel.
+        calls = []
+
+        @ct.CFUNCTYPE(None, *([ct.c_void_p] * 4 + [ct.c_int] * 3))
+        def kernel(x, weight, bias, out, m, n, k):
+            calls.append((m, n, k, ct.string_at(weight, 1), ct.string_at(weight + 3263, 1)))
+            ct.memmove(out, bias, 96 * 4)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            engine = root / "libckernel_engine.so"
+            engine.write_bytes(b"test")
+            report = {"binary_provenance": {"engine": {"sha256": sha256(engine)}}}
+            cfg = dict(vision_num_patches=1, embed_dim=32, q_dim=32, k_dim=32, v_dim=32)
+            (root / "config.json").write_text(json.dumps(cfg))
+            entries = [
+                dict(name="v.blk.0.attn_qkv.weight", shape=[96, 32], dtype="q8_0", size=3264, file_offset=128),
+                dict(name="v.blk.0.attn_qkv.bias", shape=[96], dtype="fp32", size=384, file_offset=3392),
+            ]
+            (root / "weights_manifest.json").write_text(json.dumps({"entries": entries}))
+            bias = np.arange(96, dtype=np.float32)
+            (root / "weights.bump").write_bytes(bytes(128) + b"A" + bytes(3262) + b"B" + bias.tobytes())
+            taps = [SimpleNamespace(op_name=name, layer_id=0, data=values)
+                    for name, values in zip(("ln1", "q_proj", "k_proj", "v_proj"),
+                                            (bias[:32], *np.split(bias, 3)))]
+            with mock.patch.object(llama.capture_adapter, "BUILD_DIR", root), \
+                    mock.patch("parity_test_v8.read_dump_file", return_value=taps), \
+                    mock.patch.object(ct, "CDLL", return_value=SimpleNamespace(gemm_nt_q8_0_q8_0_contract=kernel)):
+                result = llama.replay_qkv(root, 0, report)
+                self.assertEqual(calls, [(1, 96, 32, b"A", b"B")] * 2)
+                self.assertEqual(result["same_input"]["ck"]["v_proj"]["different_elements"], 0)
+                engine.write_bytes(b"changed")
+                with self.assertRaisesRegex(RuntimeError, "Engine changed"):
+                    llama.replay_qkv(root, 0, report)
+
+    def test_shared_replay_separates_signed_zero_and_largest_error(self):
+        import numpy as np
+        from parity_test_v8 import compare_row_replay
+
+        # A residual add outside the vision path. The first changed bit and
+        # largest absolute error are deliberately in different scan windows.
+        a = np.zeros((300, 3), dtype=np.float32)
+        b = a.copy()
+        b[0, 1] = -0.0
+        b[287, 2] = 2
+        taps = {side: dict(x=x, residual=a, y=x.copy())
+                for side, x in (("subject", a), ("oracle", b))}
+
+        def add(values, out):
+            out[:] = values["x"] + values["residual"]
+
+        def check():
+            return compare_row_replay(taps, 300, {"x": 3, "residual": 3}, {"y": 3}, add)
+
+        report = check()
+        self.assertFalse(report["same_input_exact"])
+        self.assertEqual(report["input_differences"]["x"]["changed_rows"], 2)
+        self.assertEqual(report["output_difference"]["changed_rows"], 1)
+        self.assertEqual(report["input_differences"]["x"]["first"], [0, 1])
+        self.assertEqual(report["input_differences"]["x"]["peak"], [287, 2])
+        self.assertEqual(report["same_input"]["oracle"]["y"]["max_abs"], 0)
+        taps["oracle"]["y"][0, 1] = 0
+        self.assertTrue(check()["same_input_exact"])
+        taps["oracle"]["y"] = b.T
+        with self.assertRaisesRegex(ValueError, "Invalid oracle y"):
+            check()
+
+    def test_strict_replay_does_not_override_failed_graph(self):
+        args = ["--gguf", "unused.gguf", "--require-exact-replay"]
+        for status, exact, expected in (("pass", True, 0), ("pass", False, 1),
+                                        ("fail", True, 1), ("fail", False, 1)):
+            report = dict(status=status, qkv_replay=dict(
+                same_input_exact=exact, changed_rows_between_inputs=1, rows=2, same_input={}))
+            with mock.patch.object(llama, "run", return_value=report) as run:
+                self.assertEqual(llama.main(args), expected)
+                self.assertTrue(run.call_args.args[0].replay_qkv)
+        with mock.patch.object(llama, "run", return_value={"status": "pass"}):
+            self.assertEqual(llama.main(args), 1)
+
+    def test_reject_invalid_packed_weight_windows(self):
+        entries = [
+            dict(name="v.blk.1.attn_qkv.weight", shape=[96, 32], dtype="q8_0", size=3264, file_offset=128),
+            dict(name="v.blk.1.attn_qkv.bias", shape=[96], dtype="fp32", size=384, file_offset=3392),
+        ]
+        self.assertEqual(llama._qkv_offsets(entries, 1, 32, 3776), [128, 3392])
+        for bad in (entries * 2, entries[:1], [entries[0], dict(entries[1], file_offset=128)],
+                    [dict(entries[0], dtype="fp32"), entries[1]], [dict(entries[0], size=32), entries[1]]):
+            with self.subTest(entries=bad), self.assertRaises(ValueError):
+                llama._qkv_offsets(bad, 1, 32, 3776)
+        with self.assertRaises(ValueError):
+            llama._qkv_offsets(entries, 1, 32, 3775)
 
 
 if __name__ == "__main__":
