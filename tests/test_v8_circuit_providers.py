@@ -730,3 +730,55 @@ def test_tokenizer_trie():
         np.testing.assert_array_equal(ids, [0, 2, 3, 1, -1, -1, -1, -1])
     finally:
         lib.ck_tokenizer_free(handle)
+
+
+def bf16_bits(tensor):
+    return tensor.bfloat16().view(torch.int16).numpy()
+
+
+@pytest.mark.parametrize("mode", ["shared", "farskip", "storage"])
+def test_shared_expert(engine, mode):
+    x = values(5, 16) / 2
+    routed = values(5, 16, seed=2)
+    residual = values(5, 16, seed=3)
+    gate = values(12, 16, seed=4) / 4
+    up = values(12, 16, seed=5) / 4
+    down = values(16, 12, seed=6) / 4
+    weights = tuple(map(bf16_bits, (gate, up, down)))
+    main, free = (torch.full_like(x, torch.nan) for _ in range(2))
+
+    def store(t):
+        return t.bfloat16().float() if mode == "storage" else t
+
+    act = store(torch.nn.functional.silu(store(x @ gate.T)))
+    branch = store(store(act * store(x @ up.T)) @ down.T)
+    mlp = store(routed + branch)
+    if mode == "shared":
+        invoke(engine, "moe_swiglu_shared_forward_bf16_parallel_dispatch",
+               x, routed, *weights, main, 5, 16, 12)
+        torch.testing.assert_close(main, mlp)
+    else:
+        kind = "pytorch_bf16_storage" if mode == "storage" else "bf16"
+        invoke(engine, f"farskip_swiglu_shared_combine_{kind}_parallel_dispatch",
+               x, routed, residual, *weights, main, free, 5, 16, 12)
+        compare = exact if mode == "storage" else torch.testing.assert_close
+        compare(main, store(residual + mlp))
+        compare(free, store(residual + branch))
+
+
+def test_routed_expert(engine):
+    x = values(3, 16) / 2
+    gate = values(4, 12, 16, seed=5) / 4
+    up = values(4, 12, 16, seed=6) / 4
+    down = values(4, 16, 12, seed=7) / 4
+    ids = np.array([[3, 1], [0, 2], [1, 0]], dtype="i4")
+    route = torch.tensor([[0.2, 0.8], [0.7, 0.3], [0.5, 0.5]])
+    actual = torch.full_like(x, torch.nan)
+    invoke(engine, "moe_swiglu_expert_forward_bf16_parallel_dispatch",
+           x, ids, route, *map(bf16_bits, (gate, up, down)), actual, 3, 16, 12, 4, 2)
+    ref = torch.zeros_like(x)
+    for r in range(3):
+        for e, weight in zip(ids[r], route[r]):
+            act = torch.nn.functional.silu(gate[e] @ x[r]) * (up[e] @ x[r])
+            ref[r] += weight * (down[e] @ act)
+    torch.testing.assert_close(actual, ref)

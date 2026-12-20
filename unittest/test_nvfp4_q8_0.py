@@ -232,9 +232,9 @@ def main() -> int:
     hidden_dim = intermediate_dim = 64
     n_experts = 2
     expert_rows = n_experts * intermediate_dim
-    gate, gate_scales = packed_fixture(expert_rows, hidden_dim)
-    up, up_scales = packed_fixture(expert_rows, hidden_dim)
-    down, down_scales = packed_fixture(n_experts * hidden_dim, intermediate_dim)
+    gate, _ = packed_fixture(expert_rows, hidden_dim)
+    up, _ = packed_fixture(expert_rows, hidden_dim)
+    down, _ = packed_fixture(n_experts * hidden_dim, intermediate_dim)
     hidden = np.ascontiguousarray(
         np.sin(np.arange(hidden_dim, dtype=np.float32) * np.float32(0.13))
     )
@@ -244,21 +244,26 @@ def main() -> int:
         ck.moe_swiglu_nvfp4_workspace_bytes(hidden_dim, intermediate_dim)
     )
     workspace = np.empty(workspace_bytes, dtype=np.uint8)
+    # The expert ABI indexes one contiguous global scale per expert. A
+    # strided first-column view would instead select adjacent row scales.
+    gate_scales = np.array([0.25, 0.5], dtype=np.float32)
+    up_scales = np.array([0.25, 0.125], dtype=np.float32)
+    down_scales = np.array([0.25, 0.75], dtype=np.float32)
     routed = np.empty(hidden_dim, dtype=np.float32)
     rc = ck.moe_swiglu_expert_forward_nvfp4_workspace(
         hidden.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
         indices.ctypes.data_as(ctypes.POINTER(ctypes.c_int)),
         routes.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
         ctypes.c_void_p(gate.ctypes.data),
-        gate_scales.reshape(n_experts, intermediate_dim)[:, 0].ctypes.data_as(
+        gate_scales.ctypes.data_as(
             ctypes.POINTER(ctypes.c_float)
         ),
         ctypes.c_void_p(up.ctypes.data),
-        up_scales.reshape(n_experts, intermediate_dim)[:, 0].ctypes.data_as(
+        up_scales.ctypes.data_as(
             ctypes.POINTER(ctypes.c_float)
         ),
         ctypes.c_void_p(down.ctypes.data),
-        down_scales.reshape(n_experts, hidden_dim)[:, 0].ctypes.data_as(
+        down_scales.ctypes.data_as(
             ctypes.POINTER(ctypes.c_float)
         ),
         routed.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
@@ -287,6 +292,21 @@ def main() -> int:
     assert rc == 0
     assert np.isfinite(shared).all()
     assert not np.array_equal(shared, routed)
+
+    # Isolate expert 1 as a standalone shared projection, then check that
+    # routed dispatch applied its own expert offsets and routing coefficient.
+    standalone = np.empty_like(routed)
+    fp = ctypes.POINTER(ctypes.c_float)
+    rc = ck.moe_swiglu_shared_forward_nvfp4_workspace(
+        hidden.ctypes.data_as(fp), None,
+        ctypes.c_void_p(gate[intermediate_dim:].ctypes.data), gate_scales[1:].ctypes.data_as(fp),
+        ctypes.c_void_p(up[intermediate_dim:].ctypes.data), up_scales[1:].ctypes.data_as(fp),
+        ctypes.c_void_p(down[hidden_dim:].ctypes.data), down_scales[1:].ctypes.data_as(fp),
+        standalone.ctypes.data_as(fp), 1, hidden_dim, intermediate_dim,
+        ctypes.c_float(1.0), ctypes.c_void_p(workspace.ctypes.data), workspace_bytes,
+    )
+    assert rc == 0
+    np.testing.assert_array_equal(routed, standalone * routes[0])
 
     llama_status = "skip"
     if llama is not None:

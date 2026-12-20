@@ -281,6 +281,36 @@ class CompactRoutedSwiGLUTests(unittest.TestCase):
         self.assertEqual(parallel_status, 0)
         np.testing.assert_array_equal(actual.view(np.uint32), expected.view(np.uint32))
 
+    def test_auto_dispatch_crosses_bucket_threshold(self) -> None:
+        auto = LIB.moe_swiglu_expert_forward_q4k_q5k_auto_prepared_workspace
+        auto.argtypes = LIB.moe_swiglu_expert_forward_q4k_q5k_parallel_workspace.argtypes
+        auto.restype = ctypes.c_int
+        reference = self._run_composed_reference()
+        for rows in (511, 512):
+            with self.subTest(rows=rows):
+                order = np.arange(rows) % self.rows
+                hidden = self.x[order]
+                indices = self.indices[order]
+                routing = self.routing[order]
+                actual = np.full_like(hidden, np.nan)
+                stride = LIB.moe_swiglu_expert_q4k_q5k_workspace_bytes(
+                    self.hidden, self.intermediate
+                )
+                bucket = LIB.moe_swiglu_expert_q4k_q5k_bucketed_workspace_bytes(
+                    rows, self.hidden, self.intermediate, self.experts, self.top_k
+                )
+                workspace = ctypes.create_string_buffer(max(rows * stride, bucket))
+                status = auto(
+                    _fptr(hidden), _iptr(indices), _fptr(routing),
+                    self.gate, self.up, self.down, _fptr(actual),
+                    rows, self.hidden, self.intermediate, self.experts, self.top_k,
+                    workspace, len(workspace),
+                )
+                self.assertEqual(status, 0)
+                np.testing.assert_array_equal(
+                    actual.view(np.uint32), reference[order].view(np.uint32)
+                )
+
     def test_bucketed_experts_match_serial_provider_bit_exact(self) -> None:
         expected = np.empty((self.rows, self.hidden), dtype=np.float32)
         actual = np.empty_like(expected)

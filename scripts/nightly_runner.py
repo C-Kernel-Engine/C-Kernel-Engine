@@ -2846,7 +2846,7 @@ TEST_SUITES = {
         "Routed MoE BF16 Stage Storage",
         "inference",
         ROOT / "tests" / "test_v8_moe_bf16_stage_storage.py",
-        timeout_sec=300,
+        timeout_sec=300, pytest=True,
     ),
     "v8_farskip_bf16_stage_storage": TestSuite(
         "FarSkip Shared BF16 Stage Storage",
