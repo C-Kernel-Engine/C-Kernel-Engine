@@ -31,16 +31,20 @@ def test_provisioned_first_token(name, mode, tmp_path):
         "--gguf", str(gguf), "--workdir", str(tmp_path / "build"),
         "--tokens", ",".join(map(str, case["ids"])), "--ctx-len", "2048",
         "--threads", "4", "--llama-flash-attention", "auto", "--no-ck-strict-parity",
+        # Keep both limits explicit. Without them the verifier must return incomplete,
+        # even for byte-identical logits. Preserve the independent X-Ray tolerances.
+        "--max-abs-threshold", "0.001", "--max-rmse-threshold", "0.0001",
         "--dump-dir", str(tmp_path / "dumps"), *options,
         "--dump-names", "attn_norm-0,Qcur-0,Kcur-0,Vcur-0,kqv_out-0,ffn_norm-0,ffn_out-0,l_out-0",
         "--json-out", str(report),
     ])
     evidence = json.loads(report.read_text())
     assert evidence["tokens"] == case["ids"]
+    assert evidence["thresholds"]["numerical_contract_declared"]
     trace = evidence["dump_compare"]
     assert trace["llama_decode_mode"] == mode
     assert {"attn_norm", "q_proj", "k_proj", "v_proj", "qcur_rope", "kcur_rope",
             "kqv_out", "ffn_norm", "mlp_down", "layer_out"} <= {r["op"] for r in trace["results"]}
-    assert result.returncode == 0 and evidence["compare"]["top1_match"], (
+    assert result.returncode == 0 and evidence["pass"] and evidence["compare"]["top1_match"], (
         evidence["compare"], trace["first_issue"]
     )
