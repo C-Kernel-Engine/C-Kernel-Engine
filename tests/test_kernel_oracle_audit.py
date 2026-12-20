@@ -235,3 +235,41 @@ def test_open_pr_health_distinguishes_conflicts_pending_and_absent_checks():
                                  dict(conclusion="SUCCESS"), dict(conclusion="SKIPPED")])
     assert summarize(pr)["flags"] == ["conflict", "failed", "excluded"]
     assert summarize(pr)["counts"] == dict(failed=2, passed=1, excluded=1)
+
+
+def test_supplemental_platform_results_only_fill_explicit_skips(monkeypatch):
+    monkeypatch.setattr(audit.runner, "_repository_commit", lambda: "head")
+    contracts = json.loads(audit.CONTRACTS.read_text())
+    platform = {key: c for key, c in contracts.items() if c.get("requires")}
+    assert platform
+    key = next(iter(platform))
+
+    def report(status):
+        cases = [dict(case_id=c["cases"][0], evidence_kind="test_execution",
+                      metadata={"outcome": "SKIPPED"}, status=status) for c in platform.values()]
+        row = dict(execution_kind="python", execution_id="v8_platform_oracles",
+                   execution_args=[], status="pass", sub_tests=cases)
+        return dict(run_identity={"repository_commit": "head"}, results=[row])
+
+    extra = report("pass")
+    primary = report("not_tested")
+
+    def state():
+        result = audit.audit(primary, [("other.json", extra)])
+        assert key in result["platform_reports"][0]["passed"]
+        return next(row["evidence"] for row in result["kernels"] if row["id"] == key)
+
+    assert state() == "pass"
+    primary["results"][0]["status"] = "fail"
+    assert state() == "fail"
+    primary["results"].clear()
+    assert state() == "not_run"
+    extra["results"][0]["sub_tests"].pop()
+    with pytest.raises(ValueError, match="missing_case"):
+        state()
+    extra["results"].append(extra["results"][0])
+    with pytest.raises(ValueError, match="one complete"):
+        state()
+    extra["run_identity"]["repository_commit"] = "old"
+    with pytest.raises(ValueError, match="commits differ"):
+        state()

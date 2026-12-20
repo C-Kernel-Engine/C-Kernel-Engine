@@ -209,13 +209,40 @@ def composite_inventory(documents, direct, providers, rows):
     return result
 
 
-def audit(report):
+def platform_evidence(reports, commit, contracts):
+    """Accept complete platform replays only. Keep the provenance of each pass."""
+    suite = "v8_platform_oracles"
+    sources = []
+    for path, report in reports:
+        identity = report.get("run_identity") or {}
+        if not commit or identity.get("repository_commit") != commit:
+            raise ValueError(f"{path}: platform report and registry commits differ")
+        rows = [r for r in report["results"] if r["execution_kind"] == "python"
+                and r["execution_id"] == suite]
+        if len(rows) != 1 or rows[0].get("execution_args") != []:
+            raise ValueError(f"{path}: expected one complete platform suite")
+        passed = []
+        for key, contract in contracts.items():
+            if contract.get("requires"):
+                state = evidence(contract, {("python", suite): rows})
+                if state == "pass":
+                    passed.append(key)
+                elif state != "unavailable":
+                    raise ValueError(f"{path}: invalid platform evidence for {key}: {state}")
+        sources.append(dict(path=str(path), run=identity, timestamp=report.get("timestamp"),
+                            hardware=report.get("runner_hardware"), passed=passed))
+    return sources
+
+
+def audit(report, platform_reports=()):
     kernels = json.loads(REGISTRY.read_text())["kernels"]
     contracts = json.loads(CONTRACTS.read_text())
     direct, via_make, scheduled = routes()
     executions = defaultdict(list)
     timings = []
     commit = runner._repository_commit()
+    sources = platform_evidence(platform_reports, commit, contracts)
+    supplemental = {key for source in sources for key in source["passed"]}
     stale = report and (
         not commit
         or (report.get("run_identity") or {}).get("repository_commit") != commit
@@ -287,6 +314,9 @@ def audit(report):
             if contract
             else "unreviewed"
         )
+        # Never replace an absent, ambiguous, stale or failed primary case.
+        if status == "unavailable" and name in supplemental:
+            status = "pass"
         route = (
             "direct_python" if suites else "make_candidate" if make else "unresolved"
         )
@@ -348,6 +378,7 @@ def audit(report):
     return dict(
         schema="cke.kernel_oracle_audit.v1",
         registry_commit=commit,
+        platform_reports=sources,
         run=report.get("run_identity"),
         hardware=report.get("runner_hardware"),
         summary=counts(rows),
@@ -372,6 +403,7 @@ def audit(report):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--report", type=Path)
+    parser.add_argument("--platform-report", action="append", type=Path, default=[])
     parser.add_argument(
         "--out", type=Path, default=ROOT / "build/kernel-oracle-audit.json"
     )
@@ -381,7 +413,10 @@ def main():
     args = parser.parse_args()
     if args.scope != "reviewed" and not (args.coverage_dir and args.require_reviewed):
         parser.error("--scope requires --coverage-dir and --require-reviewed")
-    result = audit(json.loads(args.report.read_text()) if args.report else {})
+    if args.platform_report and not args.report:
+        parser.error("--platform-report requires a primary --report")
+    result = audit(json.loads(args.report.read_text()) if args.report else {},
+                   [(path, json.loads(path.read_text())) for path in args.platform_report])
     args.out.parent.mkdir(exist_ok=True, parents=True)
     args.out.write_text(json.dumps(result, indent=2) + "\n")
     print(result["summary"], result["backward"])
