@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+from version.v8.scripts.checkpoint_preflight_v8 import headers, preflight
 from version.v8.scripts.build_nano_v8 import emit, index, pack
 from version.v8.scripts.checked_sequence_v8 import V8, compile_sequence, read
 from version.v8.scripts.validate_generated_entry_v8 import validate_entry, memory_html
@@ -28,6 +29,7 @@ def build_entry(weights, dest, seq, view, tokenizer, embedding, mode, sources, c
     for check in checks.values():
         if check["status"] != "pass":
             raise ValueError(check)
+    preflight(seq, view(seq, headers(weights, seq.template)))
     folder = dest / "base"
     layout, *_ = compile_sequence(folder, seq)
     report = validate_entry(seq.graph.circuit, folder)

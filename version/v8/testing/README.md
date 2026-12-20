@@ -292,3 +292,18 @@ This single-turn profile supports a compiled limit of 4096 tokens. A shorter
 replay covers only the positions actually exercised. Nightly runs the
 miniature decoder through four steps with a dense layer followed by a routed
 layer, checking the cache and intermediate results against ordered PyTorch.
+
+### Early checkpoint diagnostics
+
+The checked GPT-OSS, LFM2.5, DeepSeek-V2-Lite and Nano builders inspect the
+safetensors headers before compiling. Each split expert bank declares its
+physical axes in `bank_views`. An axis such as `latent/32` represents one
+stored scale for every 32 elements and requires exact divisibility.
+A truncated shard can produce an extent error naming the first tensor beyond
+the current end of file. Confirm that downloads have completed before retrying.
+The builder still checks every pinned SHA-256 digest before packing, and X-Ray
+checks the bytes of every packed weight against the source.
+
+Run `python -m pytest -q tests/test_v8_wide_decoder.py -k checkpoint`
+for the diagnostic fixtures. The existing nightly numerical contract suite
+runs these tests.
