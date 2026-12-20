@@ -1,0 +1,229 @@
+[
+  {
+    "repo": "Amazon-FMR/Ergo",
+    "revision": "6c3135eb42c8ef2ae46eb693e1a503f57432ff26",
+    "file": "config.json",
+    "sha256": "898f80bc1fd903ea427308eba3c1f0a67bc30f6e58cf31455ccbdf76ec9538f5",
+    "facts": {
+      "model_type": "ergo",
+      "layers": 64,
+      "width": 8192,
+      "experts": 256,
+      "top_k": 8,
+      "mtp_section": false,
+      "vision_section": false,
+      "quant_method": "mxfp4"
+    },
+    "next": "Expert memory budget and MXFP4 parity"
+  },
+  {
+    "repo": "LiquidAI/LFM2.5-1.2B-Instruct",
+    "revision": "b9d816ab510f9a28dca37cb182e9da8b0226e13c",
+    "file": "config.json",
+    "sha256": "15d6157fb6df3f8272e2fe90e18f57727ccf02a125c94469198b0f3281510185",
+    "facts": {
+      "model_type": "lfm2",
+      "layers": 16,
+      "width": 2048,
+      "mtp_section": false,
+      "vision_section": false
+    },
+    "next": "Convolution state across prefill and decode"
+  },
+  {
+    "repo": "deepseek-ai/DeepSeek-R1",
+    "revision": "56d4cbbb4d29f4355bab4b9a39ccb717a14ad5ad",
+    "file": "config.json",
+    "sha256": "79ddea672a62e95d3f0be27be434375538e1988975971cffcf87c96c1de84a65",
+    "facts": {
+      "model_type": "deepseek_v3",
+      "layers": 61,
+      "width": 7168,
+      "experts": 256,
+      "top_k": 8,
+      "nextn_layers": 1,
+      "mtp_section": false,
+      "vision_section": false,
+      "quant_method": "fp8"
+    },
+    "next": "Reasoning template and V3 backbone replay"
+  },
+  {
+    "repo": "deepseek-ai/DeepSeek-V2-Lite-Chat",
+    "revision": "85864749cd611b4353ce1decdb286193298f64c7",
+    "file": "config.json",
+    "sha256": "f346286b0f1c8b044252fd54cb4fa78b9fab6472a6e8bebb9edfe03d414ea03d",
+    "facts": {
+      "model_type": "deepseek_v2",
+      "layers": 27,
+      "width": 2048,
+      "experts": 64,
+      "top_k": 6,
+      "mtp_section": false,
+      "vision_section": false
+    },
+    "next": "MLA cache and routed decoder parity"
+  },
+  {
+    "repo": "deepseek-ai/DeepSeek-V3",
+    "revision": "e815299b0bcbac849fa540c768ef21845365c9eb",
+    "file": "config.json",
+    "sha256": "cbf0b95dc614de208a109bb5fd4e7eed11385e9c68411d2c17db5319443035d9",
+    "facts": {
+      "model_type": "deepseek_v3",
+      "layers": 61,
+      "width": 7168,
+      "experts": 256,
+      "top_k": 8,
+      "nextn_layers": 1,
+      "mtp_section": false,
+      "vision_section": false,
+      "quant_method": "fp8"
+    },
+    "next": "Full FP8 backbone and NextN replay"
+  },
+  {
+    "repo": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "revision": "1589ebaad349c28fa53ee02584ff0b48c1728522",
+    "file": "config.json",
+    "sha256": "8be45ce0476004a3f529fd896115a4a2e800a129ad2d3ec05b16050f52e21879",
+    "facts": {
+      "model_type": "deepseek_v41",
+      "layers": 40,
+      "width": 5120,
+      "experts": 384,
+      "top_k": 6,
+      "nextn_layers": 3,
+      "mtp_section": false,
+      "vision_section": true,
+      "quant_method": "fp8",
+      "expert_dtype": "fp4",
+      "compression_ratios": [
+        0,
+        1,
+        2
+      ],
+      "engram_layers": [
+        1,
+        14
+      ]
+    },
+    "next": "Compressed attention, Engram, vision and NextN"
+  },
+  {
+    "repo": "meta-models/Muse-Glimmer-30B",
+    "revision": "1b461a261934254dc8f8a1cdce71687c72498b50",
+    "file": "config.json",
+    "sha256": "5a9df2d8a385b3d361ab6ae68d73586f4e775033933bd0cd863fb7f3820e6a14",
+    "facts": {
+      "model_type": "muse_glimmer",
+      "layers": 52,
+      "width": 6656,
+      "mtp_section": false,
+      "vision_section": true
+    },
+    "next": "Vision bridge and DFlash verification",
+    "circuit": "muse_glimmer_text"
+  },
+  {
+    "repo": "mistralai/NemoChonk-Nano-95B-A7B-Preview",
+    "revision": "8b1fcd46eae2d962c3ccdab0d1dc929990ac2a07",
+    "file": "params.json",
+    "sha256": "71eac6d54e6636845b090254b840e7950992e0be5ff4a0fe0ef5e8fa03b4a297",
+    "facts": {
+      "layers": 72,
+      "width": 3072,
+      "experts": 512,
+      "top_k": 10,
+      "mtp_layers": 1,
+      "mtp_section": true,
+      "vision_section": true,
+      "expert_dtype": "mxfp4"
+    },
+    "next": "Full checkpoint router replay, image and MTP tool session",
+    "circuit": "nemochonk_nano"
+  },
+  {
+    "repo": "openai/gpt-oss-120b",
+    "revision": "b5c939de8f754692c1647ca79fbf85e8c1e70f8a",
+    "file": "config.json",
+    "sha256": "933aeb666a3fd851133ddd7686414f369bc564c4185fb5704416550879f10566",
+    "facts": {
+      "model_type": "gpt_oss",
+      "layers": 36,
+      "width": 2880,
+      "experts": 128,
+      "top_k": 4,
+      "mtp_section": false,
+      "vision_section": false,
+      "quant_method": "mxfp4"
+    },
+    "next": "Reuse verified GPT-OSS circuit at 36 layers"
+  },
+  {
+    "repo": "openai/gpt-oss-20b",
+    "revision": "6cee5e81ee83917806bbde320786a8fb61efebee",
+    "file": "config.json",
+    "sha256": "3a2a26ded679375b7928ddeca59764df7cea83220c1961035f6d6e232659e9ce",
+    "facts": {
+      "model_type": "gpt_oss",
+      "layers": 24,
+      "width": 2880,
+      "experts": 32,
+      "top_k": 4,
+      "mtp_section": false,
+      "vision_section": false,
+      "quant_method": "mxfp4"
+    },
+    "next": "MXFP4 expert loading, attention sinks and Harmony"
+  },
+  {
+    "repo": "zai-org/GLM-4.6V-Flash",
+    "revision": "411bb4d77144a3f03accbf4b780f5acb8b7cde4e",
+    "file": "config.json",
+    "sha256": "ef88f66ef623085cd86f5fd14bd6647a0b7175b9a25773049b82611d4ac82181",
+    "facts": {
+      "model_type": "glm4v",
+      "layers": 40,
+      "width": 4096,
+      "mtp_section": false,
+      "vision_section": true
+    },
+    "next": "Image projection and tool round trip"
+  },
+  {
+    "repo": "zai-org/GLM-4.7-Flash",
+    "revision": "7dd20894a642a0aa287e9827cb1a1f7f91386b67",
+    "file": "config.json",
+    "sha256": "dc9b97c7c9bed726a2e6939da4234d5c43abb3edec8812068c9a1af1dbc13acb",
+    "facts": {
+      "model_type": "glm4_moe_lite",
+      "layers": 47,
+      "width": 2048,
+      "experts": 64,
+      "top_k": 4,
+      "nextn_layers": 1,
+      "mtp_section": false,
+      "vision_section": false
+    },
+    "next": "Promote target and NextN replay to sustained decoding"
+  },
+  {
+    "repo": "zai-org/GLM-5.3",
+    "revision": "ba32f8c19c8738e2c57c71798c601d477a7bf844",
+    "file": "config.json",
+    "sha256": "3ac72612095574542f7fff847ada8e59d9199dd8af44bdf625d7e02615572e69",
+    "facts": {
+      "model_type": "glm_moe_dsa",
+      "layers": 78,
+      "width": 6144,
+      "experts": 256,
+      "top_k": 8,
+      "nextn_layers": 1,
+      "mtp_section": false,
+      "vision_section": false,
+      "quant_method": "fp8"
+    },
+    "next": "Sparse attention and NextN replay"
+  }
+]

@@ -132,6 +132,9 @@ def test_checked_sequence_persistent_capture(tmp_path, monkeypatch):
         (folder / (key + ".json")).write_text(json.dumps(data))
     assert (bundle / "arena.bin").read_bytes() == arena
     assert result["ranking"]["top1_match"]
+    route, = result["routing"].values()
+    assert route["positions"] == 2
+    assert sum(route["counts"].values()) == 6
     row = xray(tmp_path, "miniature", "pytorch", 2)
     assert row["checkpoints"] > 2 and not row["unresolved"]
     assert row["status"] == "pass", row
@@ -186,3 +189,19 @@ def test_checked_sequence_persistent_capture(tmp_path, monkeypatch):
     (bundle / "arena.bin").write_bytes(arena)
     with pytest.raises(ValueError, match="weight mismatch"):
         capture_pytorch(tmp_path, NANO, 2)
+
+
+def test_router_capture_rejects_early_order_and_missing_positions():
+    from version.v8.scripts.xray_checked_sequence_v8 import RouterReplay
+
+    routes = RouterReplay(miniature())
+    key, = routes.calls
+    ids = np.array([3, 1, 2])
+    with pytest.raises(ValueError, match="router mismatch .* position 0"):
+        routes.observe(key, ids[::-1], ids)
+    for bad in (np.array([1, 1, 2]), np.array([12, 1, 2])):
+        with pytest.raises(ValueError, match="invalid"):
+            routes.observe(key, bad, bad)
+    routes.observe(key, ids, ids)
+    with pytest.raises(ValueError, match="incomplete router"):
+        routes.finish(2)
