@@ -86,3 +86,10 @@ def test_backward_map_selection_includes_each_reviewed_comparison():
         expected = audit.runner.select_reviewed_oracles({row["id"]: row["oracle"]})
         assert set(expected[0]) <= set(suites), row["id"]
         assert set(expected[1]) <= set(targets), row["id"]
+
+
+def test_numerical_contracts_collect_the_softplus_gate():
+    makefile = (audit.ROOT / "Makefile").read_text()
+    recipe = makefile.split("\ntest-numerical-contracts:", 1)[1].split("\n\n", 1)[0]
+    assert "-m pytest -q unittest/test_attn_gate_softplus_mul.py" in recipe
+    assert audit.runner.TEST_SUITES["softplus_gate"].pytest
