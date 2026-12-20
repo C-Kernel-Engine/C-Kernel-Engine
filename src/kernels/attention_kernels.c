@@ -2287,20 +2287,68 @@ static void attention_flash_query_causal_exact_f16kv(const float *q_vec,
     }
 }
 
-// K/V are already rounded through FP16 once for the complete attention call.
-// Keep the online softmax and FP16 accumulator order identical to the oracle.
+enum ck_causal_precision {
+    CK_CAUSAL_F16 = 0,
+    CK_CAUSAL_FP32_SCORE_SCALE = 1,
+    CK_CAUSAL_FP32_QUERY_SCALE = 2
+};
+
+// Four vector accumulators, pairwise merge, then a horizontal reduction.
+// Prefill supplies rounded keys. Decode reads the active cache row directly.
+static inline float ck_attention_dot_fp32_query(const float *q, const float *k,
+                                                  int n, int rounded, float q_scale)
+{
+    int offset = 0;
+    float result = 0.0f;
+#if defined(__AVX2__) && defined(__FMA__) && defined(__F16C__)
+#if defined(__AVX512F__)
+    __m512 lanes[4] = {0};
+    for (; offset + 16 <= n; offset += 16) {
+        const int bank = offset < n / 64 * 64 ? (offset / 16) % 4 : 0;
+        __m512 key = _mm512_loadu_ps(k + offset);
+        if (!rounded) key = _mm512_cvtph_ps(_mm512_cvtps_ph(key, _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC));
+        lanes[bank] = _mm512_fmadd_ps(key, _mm512_mul_ps(_mm512_loadu_ps(q + offset),
+                                             _mm512_set1_ps(q_scale)), lanes[bank]);
+    }
+    result = _mm512_reduce_add_ps(_mm512_add_ps(_mm512_add_ps(lanes[0], lanes[1]),
+                                                _mm512_add_ps(lanes[2], lanes[3])));
+#else
+    __m256 lanes[4] = {0};
+    for (; offset + 8 <= n; offset += 8) {
+        const int bank = offset < n / 32 * 32 ? (offset / 8) % 4 : 0;
+        __m256 key = _mm256_loadu_ps(k + offset);
+        if (!rounded) key = _mm256_cvtph_ps(_mm256_cvtps_ph(key, _MM_FROUND_TO_NEAREST_INT | _MM_FROUND_NO_EXC));
+        lanes[bank] = _mm256_fmadd_ps(key, _mm256_mul_ps(_mm256_loadu_ps(q + offset),
+                                             _mm256_set1_ps(q_scale)), lanes[bank]);
+    }
+    const __m256 pair = _mm256_add_ps(_mm256_add_ps(lanes[0], lanes[1]),
+                                      _mm256_add_ps(lanes[2], lanes[3]));
+    const __m128 half = _mm_add_ps(_mm256_extractf128_ps(pair, 1), _mm256_castps256_ps128(pair));
+    const __m128 sums = _mm_add_ps(half, _mm_movehl_ps(half, half));
+    result = _mm_cvtss_f32(_mm_add_ss(sums, _mm_shuffle_ps(sums, sums, 0x55)));
+#endif
+#endif
+    for (; offset < n; ++offset) {
+        result += (q[offset] * q_scale) * (rounded ? k[offset] : ck_round_fp16_scalar(k[offset]));
+    }
+    return result;
+}
+
 static void attention_flash_query_causal_exact_prerounded_f16kv(
     const float *q_vec, const float *k_head, const float *v_head,
     int kv_tokens, int head_dim, int aligned_head_dim, float scale,
-    float *out_vec)
+    float *out_vec, enum ck_causal_precision precision, int rounded_kv)
 {
     if (kv_tokens <= 0) {
         memset(out_vec, 0, (size_t)aligned_head_dim * sizeof(float));
         return;
     }
 
-    float *q_rounded = (float *)alloca((size_t)head_dim * sizeof(float));
-    ck_round_fp16_buffer(q_vec, q_rounded, (size_t)head_dim);
+    if (!precision) {
+        float *q_rounded = (float *)alloca((size_t)head_dim * sizeof(float));
+        ck_round_fp16_buffer(q_vec, q_rounded, (size_t)head_dim);
+        q_vec = q_rounded;
+    }
     memset(out_vec, 0, (size_t)aligned_head_dim * sizeof(float));
 
     float sum = 0.0f;
@@ -2309,10 +2357,15 @@ static void attention_flash_query_causal_exact_prerounded_f16kv(
         const float *k_vec = k_head + (size_t)j * (size_t)aligned_head_dim;
         const float *v_vec = v_head + (size_t)j * (size_t)aligned_head_dim;
         float dot = 0.0f;
-        for (int d = 0; d < head_dim; ++d) {
-            dot += q_rounded[d] * k_vec[d];
+        if (precision) {
+            dot = ck_attention_dot_fp32_query(q_vec, k_vec, head_dim, rounded_kv,
+                precision == CK_CAUSAL_FP32_QUERY_SCALE ? scale : 1.0f);
+        } else {
+            for (int d = 0; d < head_dim; ++d) {
+                dot += q_vec[d] * k_vec[d];
+            }
         }
-        const float score = dot * scale;
+        const float score = precision == CK_CAUSAL_FP32_QUERY_SCALE ? dot : dot * scale;
         const float prev_max = max_score;
         float max_scale = 1.0f;
         float value_scale = 1.0f;
@@ -2320,16 +2373,17 @@ static void attention_flash_query_causal_exact_prerounded_f16kv(
             max_score = score;
             max_scale = isfinite(prev_max) ? expf(prev_max - max_score) : 0.0f;
             for (int d = 0; d < head_dim; ++d) {
-                out_vec[d] = ck_round_fp16_scalar(out_vec[d] * max_scale);
+                out_vec[d] = precision ? out_vec[d] * max_scale : ck_round_fp16_scalar(out_vec[d] * max_scale);
             }
         } else {
             value_scale = expf(score - max_score);
         }
         for (int d = 0; d < head_dim; ++d) {
-            const float updated = out_vec[d] + value_scale * v_vec[d];
-            out_vec[d] = ck_round_fp16_scalar(updated);
+            const float value = rounded_kv ? v_vec[d] : ck_round_fp16_scalar(v_vec[d]);
+            out_vec[d] = precision ? fmaf(value_scale, value, out_vec[d])
+                                   : ck_round_fp16_scalar(out_vec[d] + value_scale * value);
         }
-        sum = sum * max_scale + value_scale;
+        sum = precision ? fmaf(sum, max_scale, value_scale) : sum * max_scale + value_scale;
     }
 
     if (sum > 0.0f) {
@@ -5506,6 +5560,7 @@ typedef struct {
     int aligned_head_dim;
     int kv_stride_tokens;
     int inputs_prerounded;
+    enum ck_causal_precision precision;
 } ck_attention_causal_f16kv_args_t;
 
 static void ck_attention_causal_f16kv_work(int ith, int nth, void *opaque)
@@ -5531,7 +5586,7 @@ static void ck_attention_causal_f16kv_work(int ith, int nth, void *opaque)
             if (args->inputs_prerounded) {
                 attention_flash_query_causal_exact_prerounded_f16kv(
                     q_vec, k_head, v_head, /*kv_tokens=*/i + 1,
-                    args->head_dim, args->aligned_head_dim, scale, out_vec);
+                    args->head_dim, args->aligned_head_dim, scale, out_vec, args->precision, 1);
             } else {
                 attention_flash_query_causal_exact_f16kv(
                     q_vec, k_head, v_head, /*kv_tokens=*/i + 1,
@@ -5553,20 +5608,20 @@ void attention_forward_causal_head_major_gqa_flash_strided_f16kv_serial(
     }
     ck_attention_causal_f16kv_args_t args = {
         q, k, v, output, num_heads, num_kv_heads, num_tokens,
-        head_dim, aligned_head_dim, kv_stride_tokens, 0,
+        head_dim, aligned_head_dim, kv_stride_tokens, 0, 0,
     };
     ck_attention_causal_f16kv_work(0, 1, &args);
 }
 
-void attention_forward_causal_head_major_gqa_flash_strided_f16kv_workspace(
+static void attention_forward_causal_head_major_gqa_flash_strided_f16kv_workspace_impl(
     const float *q, const float *k, const float *v, float *output,
     int num_heads, int num_kv_heads, int num_tokens, int head_dim,
     int aligned_head_dim, int kv_stride_tokens,
-    float *rounded_kv, size_t rounded_kv_bytes)
+    float *rounded_kv, size_t rounded_kv_bytes, enum ck_causal_precision precision)
 {
     if (!q || !k || !v || !output || num_heads <= 0 || num_kv_heads <= 0 ||
         num_tokens <= 0 || kv_stride_tokens < num_tokens ||
-        head_dim <= 0 || aligned_head_dim < head_dim) {
+        head_dim <= 0 || aligned_head_dim < head_dim || num_heads % num_kv_heads) {
         return;
     }
     size_t elements = 0;
@@ -5587,7 +5642,7 @@ void attention_forward_causal_head_major_gqa_flash_strided_f16kv_workspace(
     ck_attention_causal_f16kv_args_t args = {
         q, rounded_kv, rounded_kv + elements, output,
         num_heads, num_kv_heads, num_tokens,
-        head_dim, aligned_head_dim, kv_stride_tokens, 1,
+        head_dim, aligned_head_dim, kv_stride_tokens, 1, precision,
     };
     ck_threadpool_t *pool = ck_threadpool_global();
     const int workers = pool ? ck_threadpool_n_threads(pool) : 1;
@@ -5597,6 +5652,33 @@ void attention_forward_causal_head_major_gqa_flash_strided_f16kv_workspace(
     } else {
         ck_attention_causal_f16kv_work(0, 1, &args);
     }
+}
+
+void attention_forward_causal_head_major_gqa_flash_strided_f16kv_workspace(
+    const float *q, const float *k, const float *v, float *output,
+    int num_heads, int num_kv_heads, int num_tokens, int head_dim,
+    int aligned_head_dim, int kv_stride_tokens,
+    float *rounded_kv, size_t rounded_kv_bytes)
+{
+    attention_forward_causal_head_major_gqa_flash_strided_f16kv_workspace_impl(q, k, v, output, num_heads, num_kv_heads, num_tokens, head_dim, aligned_head_dim, kv_stride_tokens, rounded_kv, rounded_kv_bytes, 0);
+}
+
+void attention_forward_causal_head_major_gqa_flash_strided_f16kv_fp32_workspace(
+    const float *q, const float *k, const float *v, float *output,
+    int num_heads, int num_kv_heads, int num_tokens, int head_dim,
+    int aligned_head_dim, int kv_stride_tokens,
+    float *rounded_kv, size_t rounded_kv_bytes)
+{
+    attention_forward_causal_head_major_gqa_flash_strided_f16kv_workspace_impl(q, k, v, output, num_heads, num_kv_heads, num_tokens, head_dim, aligned_head_dim, kv_stride_tokens, rounded_kv, rounded_kv_bytes, CK_CAUSAL_FP32_SCORE_SCALE);
+}
+
+void attention_forward_causal_head_major_gqa_flash_strided_f16kv_fp32_prescale_workspace(
+    const float *q, const float *k, const float *v, float *output,
+    int num_heads, int num_kv_heads, int num_tokens, int head_dim,
+    int aligned_head_dim, int kv_stride_tokens,
+    float *rounded_kv, size_t rounded_kv_bytes)
+{
+    attention_forward_causal_head_major_gqa_flash_strided_f16kv_workspace_impl(q, k, v, output, num_heads, num_kv_heads, num_tokens, head_dim, aligned_head_dim, kv_stride_tokens, rounded_kv, rounded_kv_bytes, CK_CAUSAL_FP32_QUERY_SCALE);
 }
 
 void attention_forward_causal_head_major_gqa_flash_strided_f16kv(
@@ -6640,7 +6722,7 @@ void attention_forward_decode_head_major_shared_kv_gemma4(const float *q_token,
     );
 }
 
-void attention_forward_decode_head_major_gqa_flash_f16kv(const float *q_token,
+static void attention_forward_decode_head_major_gqa_flash_f16kv_impl(const float *q_token,
                                                          const float *k_cache,
                                                          const float *v_cache,
                                                          float *out_token,
@@ -6649,7 +6731,7 @@ void attention_forward_decode_head_major_gqa_flash_f16kv(const float *q_token,
                                                          int kv_tokens,
                                                          int cache_capacity,
                                                          int head_dim,
-                                                         int aligned_head_dim)
+                                                         int aligned_head_dim, enum ck_causal_precision precision)
 {
     if (!q_token || !k_cache || !v_cache || !out_token) {
         return;
@@ -6657,7 +6739,7 @@ void attention_forward_decode_head_major_gqa_flash_f16kv(const float *q_token,
     if (num_heads <= 0 || num_kv_heads <= 0 || kv_tokens <= 0 || cache_capacity <= 0) {
         return;
     }
-    if (kv_tokens > cache_capacity || head_dim <= 0 || aligned_head_dim <= 0) {
+    if (kv_tokens > cache_capacity || head_dim <= 0 || aligned_head_dim < head_dim || num_heads % num_kv_heads) {
         return;
     }
 
@@ -6671,6 +6753,11 @@ void attention_forward_decode_head_major_gqa_flash_f16kv(const float *q_token,
         const float *v_head = v_cache + (size_t)kv_head * head_stride;
         float *out_head = out_token + (size_t)h * (size_t)aligned_head_dim;
 
+        if (precision) {
+            attention_flash_query_causal_exact_prerounded_f16kv(
+                q_head, k_head, v_head, kv_tokens, head_dim, aligned_head_dim, scale, out_head, precision, 0);
+            continue;
+        }
         attention_flash_query_causal_exact_f16kv(q_head,
                                                  k_head,
                                                  v_head,
@@ -6680,6 +6767,48 @@ void attention_forward_decode_head_major_gqa_flash_f16kv(const float *q_token,
                                                  scale,
                                                  out_head);
     }
+}
+
+void attention_forward_decode_head_major_gqa_flash_f16kv(const float *q_token,
+                                                         const float *k_cache,
+                                                         const float *v_cache,
+                                                         float *out_token,
+                                                         int num_heads,
+                                                         int num_kv_heads,
+                                                         int kv_tokens,
+                                                         int cache_capacity,
+                                                         int head_dim,
+                                                         int aligned_head_dim)
+{
+    attention_forward_decode_head_major_gqa_flash_f16kv_impl(q_token, k_cache, v_cache, out_token, num_heads, num_kv_heads, kv_tokens, cache_capacity, head_dim, aligned_head_dim, 0);
+}
+
+void attention_forward_decode_head_major_gqa_flash_f16kv_fp32(const float *q_token,
+                                                         const float *k_cache,
+                                                         const float *v_cache,
+                                                         float *out_token,
+                                                         int num_heads,
+                                                         int num_kv_heads,
+                                                         int kv_tokens,
+                                                         int cache_capacity,
+                                                         int head_dim,
+                                                         int aligned_head_dim)
+{
+    attention_forward_decode_head_major_gqa_flash_f16kv_impl(q_token, k_cache, v_cache, out_token, num_heads, num_kv_heads, kv_tokens, cache_capacity, head_dim, aligned_head_dim, CK_CAUSAL_FP32_SCORE_SCALE);
+}
+
+void attention_forward_decode_head_major_gqa_flash_f16kv_fp32_prescale(const float *q_token,
+                                                         const float *k_cache,
+                                                         const float *v_cache,
+                                                         float *out_token,
+                                                         int num_heads,
+                                                         int num_kv_heads,
+                                                         int kv_tokens,
+                                                         int cache_capacity,
+                                                         int head_dim,
+                                                         int aligned_head_dim)
+{
+    attention_forward_decode_head_major_gqa_flash_f16kv_impl(q_token, k_cache, v_cache, out_token, num_heads, num_kv_heads, kv_tokens, cache_capacity, head_dim, aligned_head_dim, CK_CAUSAL_FP32_QUERY_SCALE);
 }
 
 typedef struct {

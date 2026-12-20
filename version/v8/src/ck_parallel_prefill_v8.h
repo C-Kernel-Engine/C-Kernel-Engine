@@ -223,6 +223,14 @@ int ck_f32_gemm_profile_get(
     size_t index, int *M, int *N, int *K, int *active_threads,
     int *parallel, uint64_t *calls, uint64_t *elapsed_ns);
 
+void gemm_nt_q6_k_q8_k_slab_dispatch(
+    const void *A, const void *B, const float *bias, float *C,
+    int M, int N, int K);
+
+void gemm_nt_q5_k_slab_dispatch_with_scratch(
+    const float *A, const void *B, const float *bias, float *C,
+    int M, int N, int K, void *scratch, size_t scratch_bytes);
+
 void gemm_nt_q5_k_parallel_dispatch_with_scratch(
     const float *A, const void *B, const float *bias, float *C,
     int M, int N, int K, void *scratch, size_t scratch_bytes);

@@ -834,6 +834,30 @@ def generate_ir_lower_3(lowered_ir: Dict, mode: str) -> Dict:
                     f"{physical_execution.get('numerical_kernel_id')!r}."
                 )
             call_op["resolved_physical_execution"] = physical_execution
+        if mode == "prefill":
+            requested = config.get("prefill_reductions", {}).get(kernel_id)
+            if requested is not None:
+                plan = requested
+                requested = plan["schedule"]
+                impl = (resolved_execution or {}).get("implementation", {})
+                choice = impl.get("prefill_reductions", {}).get(requested)
+                if not choice or not choice.get("function"):
+                    raise RuntimeError(
+                        f"HARD REDUCTION FAULT: {kernel_id} cannot provide {requested!r}"
+                    )
+                physical = call_op.setdefault("resolved_physical_execution", {
+                    "provider_id": kernel_id, "numerical_kernel_id": kernel_id,
+                })
+                if physical.get("function", func) != func:
+                    raise RuntimeError(f"HARD REDUCTION FAULT: conflicting layout for {kernel_id}")
+                # A last-row readout has a singleton reference projection.
+                # Keep all generated rows available for tracing and use the
+                # native leaf order for that projection only.
+                terminal = (op_name in plan.get("native_final_layer_ops", [])
+                            and op.get("layer", -1) >= 0
+                            and op["layer"] + 1 == config["num_layers"])
+                physical.update(function=func if terminal else choice["function"],
+                                reduction="native" if terminal else requested)
         resolved_codegen = copy.deepcopy(op.get("resolved_codegen_capability")) if op.get("resolved_codegen_capability") else None
         if resolved_codegen is not None:
             if resolved_codegen.get("kernel_id") != op.get("kernel"):

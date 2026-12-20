@@ -163,6 +163,8 @@ CK_NUM_THREADS=4 OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=1 \
   CK_FIRST_TOKEN_GGUFS="$GGUF_DIR" python -m pytest -q tests/test_v8_provisioned_first_token.py
 ```
 
+Compare each schedule against its own reference. The Phi and Llama fixtures require a matching winner, maximum absolute logit error at most 0.001 and RMSE at most 0.0001. Keep the original activation limits. Inspect query scaling, half-precision KV storage and projection reduction order before changing a provider.
+
 The provisioned test fails when ranking or a requested layer boundary diverges.
 Retain the report JSON in each test directory. Record the oracle revision,
 compiler flags and ISA. For manual inspection use `--dump-pass prefill` for a
