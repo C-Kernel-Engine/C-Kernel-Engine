@@ -11,8 +11,15 @@ assert(bundle, 'Supply the compiled model directory used by the local server')
 const { context_length: contextWindow } = JSON.parse(readFileSync(join(bundle, 'layout_decode.json'))).config
 assert(Number.isSafeInteger(contextWindow) && contextWindow >= 8192,
   'This fixture requires 8192+ planned tokens. The pinned client reserves 4096 for context safety.')
-const model = 'cke-local'
-const baseURL = 'http://127.0.0.1:18418/v1'
+const model = process.env.CK_HARNESS_MODEL ?? 'cke-local'
+const port = Number(process.env.CK_HARNESS_PORT ?? 18418)
+assert(Number.isInteger(port) && port >= 1 && port <= 65535, 'Invalid CKE loopback port')
+const baseURL = `http://127.0.0.1:${port}/v1`
+const response = await fetch(baseURL + '/models', { redirect: 'error', signal: AbortSignal.timeout(5000) })
+assert(response.ok, 'CKE model discovery failed')
+const advertised = (await response.json()).data.find(entry => entry.id === model)
+assert(advertised, 'Model ID missing from the running CKE server')
+assert.equal(advertised.cke_context_length, contextWindow, 'Server and local bundle context differ')
 const profiles = resolveProfiles({ cke: {
   api: 'openai-completions', baseURL,
   compat: { maxTokensField: 'max_tokens', supportsDeveloperRole: false, supportsStore: false },

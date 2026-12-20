@@ -47,6 +47,24 @@ usage, finish reason, elapsed milliseconds and a digest of each turn.
 Call IDs vary. The hashes describe the supplied directory. Run with the
 same directory passed to the server.
 
+## Reuse a running server
+
+Check the existing loopback service before loading another copy. A second
+27B model process can exhaust shared host memory during prefill even if
+initial loading succeeds. Use the developer-owned test service and its
+matching bundle. Avoid the overload test on a shared endpoint.
+
+```sh
+curl -fsS "http://127.0.0.1:$PORT/v1/models"
+(cd "$tmp" && CK_HARNESS_PORT="$PORT" CK_HARNESS_MODEL="$MODEL" node --import tsx accept.mjs "$BUNDLE")
+```
+
+Set `PORT` to the local service port, `MODEL` to the returned ID and
+`BUNDLE` to the absolute serving directory. The client checks the ID and
+context before hashing files or sending prompts. This check cannot
+authenticate the server's weights. Keep the server's existing tool template
+and parser. The Qwen3.8 27B 32K service used its own tool-use template.
+
 ## Use the provider interactively
 
 In a separate test profile, merge this entry into the existing
@@ -72,7 +90,7 @@ The server has no authentication. Keep it on loopback.
             maxTokens: 160
 ```
 
-Select the CKE route and ask for the capital of France. The desktop/terminal
-profile and Qwen3.8 27B still require separate verification. Stop the server
+Select the CKE route and ask for the capital of France. The interactive
+profile still requires separate verification. Stop the server
 with Ctrl+C. Remove the test profile entry, unset CKE_LOCAL_KEY and discard
 the temporary npm directory when finished.
