@@ -31,6 +31,7 @@
  */
 
 #include <stdint.h>
+#include <math.h>
 #include <stddef.h>
 #include <string.h>
 #include <stdlib.h>
@@ -1181,4 +1182,44 @@ const char *ck_q5_k_provider_name(void)
 #else
     return "q5_k_q8_k_ref";
 #endif
+}
+
+/* One integer dot and minimum correction per K block. Keep the two FP32
+ * rounding points explicit so worker partitions cannot affect reduction. */
+void gemm_nt_q5_k_slab(const float *A, const void *B, const float *bias,
+                       float *C, int M, int N, int K)
+{
+    if (!A || !B || !C || M <= 0 || N <= 0 || K <= 0 || K % QK_K) return;
+    const int nb = K / QK_K;
+    block_q8_K x[CK_Q5K_STACK_Q8_BLOCKS];
+    for (int m = 0; m < M; ++m) {
+        float *out = C + (size_t)m * N;
+        for (int start = 0; start < nb; start += CK_Q5K_STACK_Q8_BLOCKS) {
+            int count = nb - start;
+            if (count > CK_Q5K_STACK_Q8_BLOCKS) count = CK_Q5K_STACK_Q8_BLOCKS;
+            quantize_row_q8_k(A + (size_t)m * K + start * QK_K, x, count * QK_K);
+            for (int n = 0; n < N; ++n) {
+                float acc = start ? out[n] : 0.0f;
+                const block_q5_K *row = (const block_q5_K *)B + (size_t)n * nb + start;
+                for (int b = 0; b < count; ++b) {
+                    const block_q5_K *w = row + b;
+                    uint8_t scales[8], mins[8];
+                    unpack_q5_k_scales(w->scales, scales, mins);
+                    int dot = 0, correction = 0;
+                    for (int s = 0; s < 8; ++s) {
+                        int group = 0;
+                        for (int i = 0; i < 32; ++i)
+                            group += q5_k_quant_value(w, s, i) * x[b].qs[s * 32 + i];
+                        dot += scales[s] * group;
+                        correction += mins[s] * (x[b].bsums[2*s] + x[b].bsums[2*s+1]);
+                    }
+                    float scaled = CK_FP16_TO_FP32(w->d) * (float)dot;
+                    scaled = fmaf(-CK_FP16_TO_FP32(w->dmin), (float)correction, scaled);
+                    acc = fmaf(scaled, x[b].d, acc);
+                }
+                out[n] = acc;
+            }
+        }
+        if (bias) for (int n = 0; n < N; ++n) out[n] += bias[n];
+    }
 }
