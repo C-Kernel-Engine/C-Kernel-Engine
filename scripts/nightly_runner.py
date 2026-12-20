@@ -826,6 +826,10 @@ TEST_SUITES = {
         "Generated Packed Projection and LoRA Training", "training",
         ROOT / "tests" / "test_v8_packed_lora_training.py", pytest=True,
     ),
+    "v8_gate_providers": TestSuite(
+        "Recurrent Gates and Activation Providers vs PyTorch", "kernels",
+        ROOT / "tests/test_v8_gate_providers.py", pytest=True,
+    ),
     "v8_circuit_providers": TestSuite(
         "Circuit Provider Numerical Comparisons", "kernels",
         ROOT / "tests" / "test_v8_circuit_providers.py", pytest=True,

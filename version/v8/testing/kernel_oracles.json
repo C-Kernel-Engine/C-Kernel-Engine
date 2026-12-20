@@ -3277,5 +3277,61 @@
     ],
     "oracle": "numpy",
     "python": "decision_attention_cross_checked"
+  },
+  "attn_gate_sigmoid_mul_pytorch_bf16_storage": {
+    "cases": [
+      "tests/test_v8_gate_providers.py::test_attention_sigmoid_storage"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_gate_providers"
+  },
+  "recurrent_silu_forward_ggml": {
+    "cases": [
+      "tests/test_v8_gate_providers.py::test_recurrent_silu"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_gate_providers"
+  },
+  "gelu_ggml_inplace": {
+    "cases": [
+      "tests/test_v8_gate_providers.py::test_inplace_gelu"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_gate_providers"
+  },
+  "recurrent_norm_gate_llama_avx2_forward": {
+    "cases": [
+      "tests/test_v8_gate_providers.py::test_norm_gate[silu-forward]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_gate_providers"
+  },
+  "recurrent_norm_gate_llama_avx2_parallel_prefill": {
+    "cases": [
+      "tests/test_v8_gate_providers.py::test_norm_gate[silu-parallel_dispatch]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_gate_providers"
+  },
+  "recurrent_norm_sigmoid_gate_llama_avx2_forward": {
+    "cases": [
+      "tests/test_v8_gate_providers.py::test_norm_gate[sigmoid-forward]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_gate_providers"
+  },
+  "recurrent_norm_sigmoid_gate_llama_avx2_parallel_prefill": {
+    "cases": [
+      "tests/test_v8_gate_providers.py::test_norm_gate[sigmoid-parallel_dispatch]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_gate_providers"
+  },
+  "hyper_stream_inject_f32": {
+    "cases": [
+      "tests/test_v8_gate_providers.py::test_hyper_injection"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_gate_providers"
   }
 }
