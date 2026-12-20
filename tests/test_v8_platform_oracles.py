@@ -88,18 +88,33 @@ def test_dnnl_bf16_support(isa, supported):
     assert dnnl_x64_bf16(isa) is supported
 
 
+def unavailable_runtime(version, reason):
+    # A missing provisioned library is a setup failure, even on an AVX2 host.
+    if os.environ.get("CK_REQUIRED_DNNL_VERSION") == version:
+        pytest.fail(reason)
+    pytest.skip(reason)
+
+
+def test_provisioned_runtime_is_required(monkeypatch):
+    monkeypatch.setenv("CK_REQUIRED_DNNL_VERSION", "3.12.0")
+    with pytest.raises(pytest.fail.Exception):
+        require_dnnl(object(), "3.12.0")
+    with pytest.raises(pytest.skip.Exception):
+        require_dnnl(object(), "3.7.1")
+
+
 def require_dnnl(engine, version):
     # The native providers abort on any other runtime identity.
     hashes = {"3.7.1": b"8d263e693366ef8db40acc569cc7d8edf644556d",
               "3.12.0": b"80afa71049cd69a3df32adcccb623b12cd7baa22"}
     if not hasattr(engine, "dnnl_version"):
-        pytest.skip(f"requires oneDNN {version}")
+        unavailable_runtime(version, f"requires oneDNN {version}")
     engine.dnnl_version.argtypes = []
     engine.dnnl_version.restype = ct.POINTER(DnnlVersion)
     info = engine.dnnl_version().contents
     actual = f"{info.major}.{info.minor}.{info.patch}"
     if actual != version or info.cpu_runtime != 2 or info.hash != hashes[version]:
-        pytest.skip(f"requires pinned OpenMP oneDNN {version}, found {actual}")
+        unavailable_runtime(version, f"requires pinned OpenMP oneDNN {version}, found {actual}")
     if platform.machine().lower() in {"x86_64", "amd64"}:
         engine.dnnl_get_effective_cpu_isa.argtypes = []
         engine.dnnl_get_effective_cpu_isa.restype = ct.c_int

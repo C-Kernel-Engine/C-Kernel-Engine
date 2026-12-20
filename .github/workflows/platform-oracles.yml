@@ -1,0 +1,116 @@
+name: Platform provider oracles
+
+on:
+  schedule:
+    - cron: '41 2 * * *'
+  workflow_dispatch:
+    inputs:
+      require_complete:
+        description: Require every hardware-dependent comparison
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - .github/workflows/platform-oracles.yml
+      - tests/test_v8_platform_oracles.py
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - tag: '3.7.1'
+            runtime: '3.7.1'
+            revision: 8d263e693366ef8db40acc569cc7d8edf644556d
+            constraints: .github/requirements-nightly-torch28-constraints.txt
+          - tag: '3.12'
+            runtime: '3.12.0'
+            revision: 80afa71049cd69a3df32adcccb623b12cd7baa22
+            constraints: .github/requirements-nightly-constraints.txt
+    env:
+      DNNL_ROOT: ${{ github.workspace }}/build/dnnl
+      CK_REQUIRED_DNNL_VERSION: ${{ matrix.runtime }}
+      OMP_NUM_THREADS: '1'
+      CK_NUM_THREADS: '1'
+      MKL_THREADING_LAYER: GNU
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install pinned CPU oracle and MKL
+        run: |
+          python -m pip install -c ${{ matrix.constraints }} torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install numpy pytest jsonschema mkl-devel==2026.0.0
+      - name: Build pinned OpenMP oneDNN with native BF16 dispatch
+        run: |
+          git clone --depth 1 --branch v${{ matrix.tag }} https://github.com/uxlfoundation/oneDNN.git build/onednn-src
+          test "$(git -C build/onednn-src rev-parse HEAD)" = '${{ matrix.revision }}'
+          cmake -S build/onednn-src -B build/onednn-obj -G Ninja \
+            -DCMAKE_INSTALL_PREFIX="$DNNL_ROOT" -DCMAKE_INSTALL_LIBDIR=lib \
+            -DONEDNN_BUILD_GRAPH=OFF -DDNNL_BUILD_TESTS=OFF -DDNNL_BUILD_EXAMPLES=OFF \
+            -DDNNL_CPU_RUNTIME=OMP -DDNNL_GPU_RUNTIME=NONE -DDNNL_ENABLE_WORKLOAD=INFERENCE \
+            '-DDNNL_ENABLE_PRIMITIVE=MATMUL;CONVOLUTION;REORDER' \
+            -DCMAKE_BUILD_TYPE=Release '-DCMAKE_CXX_FLAGS_RELEASE=-O1 -DNDEBUG'
+          cmake --build build/onednn-obj --target install -j 3
+      - name: Run the complete registered platform suite
+        run: |
+          prefix="$(python -c 'import sys; print(sys.prefix)')"
+          test -f "$prefix/include/mkl.h"
+          if ! test -e "$prefix/lib/libmkl_rt.so"; then
+            ln -s "$prefix/lib/libmkl_rt.so.3" "$prefix/lib/libmkl_rt.so"
+          fi
+          make -j3 PYTHON=python USE_NATIVE= USE_MKL=1 MKL_INC="$prefix/include" MKL_LIB="$prefix/lib" \
+            USE_ONEDNN=1 DNNL_ROOT="$DNNL_ROOT" build/libckernel_engine.so
+          export LD_LIBRARY_PATH="$DNNL_ROOT/lib:$prefix/lib:${LD_LIBRARY_PATH:-}"
+          export CK_SLEEF_LIBRARY="$(python -c 'import torch; print(torch.__path__[0])')/lib/libtorch_cpu.so"
+          python scripts/nightly_runner.py --tests v8_platform_oracles --json build/platform-${{ matrix.tag }}.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: platform-${{ matrix.tag }}
+          path: build/platform-${{ matrix.tag }}.json
+          if-no-files-found: error
+
+  evidence:
+    needs: replay
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: platform-*
+          merge-multiple: true
+          path: build
+      - name: Verify same-commit evidence and list unavailable comparisons
+        env:
+          STRICT: ${{ inputs.require_complete }}
+        run: |
+          python3 - <<'PYTHON' >> "$GITHUB_STEP_SUMMARY"
+          import json, os
+          from pathlib import Path
+          from scripts.audit_kernel_oracles import CONTRACTS, platform_evidence
+          contracts = json.loads(CONTRACTS.read_text())
+          paths = [Path(f"build/platform-{version}.json") for version in ("3.7.1", "3.12")]
+          reports = [(p, json.loads(p.read_text())) for p in paths]
+          sources = platform_evidence(reports, os.environ["GITHUB_SHA"], contracts)
+          required = {k for k, v in contracts.items() if v.get("requires")}
+          passed = {k for s in sources for k in s["passed"]}
+          print(f"## {len(passed)} of {len(required)} platform comparisons passed")
+          print("| Provider | Passed on | Requirement |\n|---|---|---|")
+          for key in sorted(required):
+              runs = [Path(s["path"]).stem for s in sources if key in s["passed"]]
+              print(f"| `{key}` | {', '.join(runs) or 'unavailable'} | {contracts[key]['requires']} |")
+          if not passed or (os.environ["STRICT"] == "true" and required - passed):
+              raise SystemExit("Incomplete platform evidence")
+          PYTHON
