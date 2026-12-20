@@ -137,8 +137,12 @@ class BuildIrV8ScaffoldTests(unittest.TestCase):
                     canonical = json.dumps(overrides, sort_keys=True, separators=(",", ":")).encode()
                     self.assertEqual(hashlib.sha256(canonical).hexdigest(),
                                      "849671f1445ae9c6557afab4cad981d25cef27593001a562dc8ed3376c4ef365")
-                    self.assertEqual(v8_doc["kernels"].pop("rope_init_factored"),
-                                     "rope_precompute_cache_factored")
+                    self.assertEqual(v8_doc.pop("kernels"), {
+                        "rmsnorm": "rmsnorm_forward_llama_production",
+                        "rope_init": "rope_precompute_cache_llama_cpu",
+                        "rope_init_factored": "rope_precompute_cache_factored_llama_cpu",
+                        "rope_qk": "rope_forward_qk_pairwise_llama_cpu",
+                    })
                 if name == "qwen35":
                     # v8 selects these serving overrides by exact template digest.
                     # Check every override before comparing the inherited graph.

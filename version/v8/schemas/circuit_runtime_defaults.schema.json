@@ -6,6 +6,20 @@
   "properties": {
     "prefer_q8_0_contract": {"type": "boolean"},
     "prefer_fp32_logits": {"type": "boolean"},
+    "prefill_reductions": {
+      "type": "object", "minProperties": 1,
+      "propertyNames": {"pattern": "^[a-z][a-z0-9_]*$"},
+      "additionalProperties": {
+        "type": "object", "additionalProperties": false, "required": ["schedule"],
+        "properties": {
+          "schedule": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+          "native_final_layer_ops": {
+            "type": "array", "uniqueItems": true, "minItems": 1,
+            "items": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"}
+          }
+        }
+      }
+    },
     "prefill_gateup_swiglu_fusion_default": {"type": "boolean"},
     "prefill_chunk_length": {"type": "integer", "minimum": 1},
     "context_capacity_policy": {"enum": ["declared", "recurrent_runtime_window"]},

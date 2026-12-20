@@ -10,6 +10,16 @@
     "tokenizer": "sentencepiece"
   },
   "contract": {
+    "runtime_defaults": {
+      "prefill_gateup_swiglu_fusion_default": false,
+      "prefill_reductions": {
+        "gemm_nt_q5_k": {"schedule": "q8k_slab_fma_ge8"},
+        "gemm_nt_q6_k_q8_k": {
+          "schedule": "q8k_slab_fma_ge8",
+          "native_final_layer_ops": ["mlp_down"]
+        }
+      }
+    },
     "multimodal_bridge": {"position_policy": "linear"},
     "tokenizer_contract": {
       "tokenizer_type": "sentencepiece",
@@ -143,8 +153,68 @@
     }
   },
   "kernels": {
-    "rope_init_factored": "rope_precompute_cache_factored",
+    "rmsnorm": "rmsnorm_forward_llama_production",
+    "rope_init": "rope_precompute_cache_llama_cpu",
+    "rope_init_factored": "rope_precompute_cache_factored_llama_cpu",
     "rope_qk": "rope_forward_qk"
+  },
+  "required_numerical_contracts": {
+    "decoder.swiglu": {
+      "op": "swiglu",
+      "operation_interface": "swiglu.fp32.v1",
+      "template_ops": [
+        "silu_mul"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "swiglu_fp32_ggml_vector_exp_fp32_output",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/swiglu_forward_ggml.json"
+        },
+        "decode": {
+          "contract_id": "swiglu_fp32_ggml_vector_exp_fp32_output",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/swiglu_forward_ggml.json"
+        }
+      },
+      "checkpoint": {
+        "id": "decoder.layer.{layer}.swiglu.output",
+        "producer": "silu_mul",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      }
+    },
+    "rmsnorm": {
+      "op": "rmsnorm",
+      "template_ops": [
+        "rmsnorm"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "rmsnorm_llama_cpu_production_fp32_output",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/rmsnorm_forward_llama_production.json"
+        },
+        "decode": {
+          "contract_id": "rmsnorm_llama_cpu_production_fp32_output",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/rmsnorm_forward_llama_production.json"
+        }
+      },
+      "checkpoint": {
+        "id": "phi3.rmsnorm.output",
+        "producer": "rmsnorm",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "operation_interface": "rmsnorm.fp32.v1"
+    }
   },
   "required_contracts": {
     "decoder.attention": {
@@ -152,14 +222,14 @@
       "template_ops": ["attn"],
       "phases": {
         "prefill": {
-          "requires": {"execution.phase": "prefill", "tensor.q.dtype": "fp32", "tensor.kv.dtype": "fp32", "tensor.layout": "head_major", "numerics.attention_reduction": "f16_online_single_range"},
+          "requires": {"execution.phase": "prefill", "tensor.q.dtype": "fp32", "tensor.kv.dtype": "fp32", "tensor.layout": "head_major", "numerics.attention_reduction": "f16_kv_fp32_causal_prescale"},
           "validation": "observed",
-          "evidence": "Dense head-major provider shared with the llama circuit. Phi checkpoint validation is pending."
+          "evidence": "tests/test_v8_causal_fp32_attention.py and tests/test_v8_provisioned_first_token.py"
         },
         "decode": {
-          "requires": {"execution.phase": "decode", "tensor.q.dtype": "fp32", "tensor.kv.dtype": "fp32", "tensor.layout": "head_major", "numerics.attention_reduction": "f16_online_single_range"},
+          "requires": {"execution.phase": "decode", "tensor.q.dtype": "fp32", "tensor.kv.dtype": "fp32", "tensor.layout": "head_major", "numerics.attention_reduction": "f16_kv_fp32_causal_prescale"},
           "validation": "observed",
-          "evidence": "Dense head-major provider shared with the llama circuit. Phi checkpoint validation is pending."
+          "evidence": "tests/test_v8_causal_fp32_attention.py and tests/test_v8_provisioned_first_token.py"
         }
       }
     }
