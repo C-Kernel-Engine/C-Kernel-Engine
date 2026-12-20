@@ -1,9 +1,80 @@
 {
   "schema": "cke.checked.vision.v1",
   "name": "pixtral",
+  "required_numerical_contracts": {
+    "attention_full_token_major_scalar_fp64": {
+      "op": "attention_full_token_major_checked",
+      "operation_interface": "attention.full_unmasked.token_major.fp32.checked.v1",
+      "template_ops": [
+        "attention_full_token_major_scalar_fp64"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "attention_full_token_major_scalar_fp64_dot_fp32_scores_fp64_softmax",
+          "validation": "validated",
+          "evidence": "tests/test_v8_vision_declarations.py"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.attention_full_token_major_scalar_fp64",
+        "producer": "attention_full_token_major_scalar_fp64",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      }
+    },
+    "linear_rows_bias_scalar_fp64": {
+      "op": "linear_rows_checked",
+      "operation_interface": "linear.row_major.checked.fp32.v1",
+      "template_ops": [
+        "linear_rows_bias_scalar_fp64"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "linear_rows_checked_f32_scalar_fp64_accumulation",
+          "validation": "validated",
+          "evidence": "tests/test_v8_vision_declarations.py"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.linear_rows_bias_scalar_fp64",
+        "producer": "linear_rows_bias_scalar_fp64",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      }
+    },
+    "rope_pairwise_explicit_tables_fp32": {
+      "op": "rope_pairwise_rows_checked",
+      "operation_interface": "rope.pairwise.explicit_tables.checked.fp32.v1",
+      "template_ops": [
+        "rope_pairwise_explicit_tables_fp32"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "rope_pairwise_explicit_tables_fp32",
+          "validation": "validated",
+          "evidence": "tests/test_v8_rope_pairwise_rows.py"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.rope_pairwise_explicit_tables_fp32",
+        "producer": "rope_pairwise_explicit_tables_fp32",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      }
+    }
+  },
   "header": [
     {"id": "normalized",
-     "kernel": "linear_rows_checked_f32",
+     "op": "linear_rows_bias_scalar_fp64",
      "inputs": {"input": "external:input"},
      "weights": {"weight": "rgb.weight", "bias": "rgb.bias"},
      "params": {"K": 3, "M": "pixels", "N": 3}},
@@ -65,15 +136,15 @@
      "weights": {"weight": "v.blk.{i}.attn_v.weight"},
      "params": {"K": "channels", "M": "tokens", "N": "channels"}},
     {"id": "block{i}_q_rot",
-     "kernel": "rope_pairwise_rows_f32_checked",
+     "op": "rope_pairwise_explicit_tables_fp32",
      "inputs": {"input": "block{i}_q", "cosine": "cosine", "sine": "sine"},
      "params": {"D": "head_dim", "H": "heads", "T": "tokens"}},
     {"id": "block{i}_k_rot",
-     "kernel": "rope_pairwise_rows_f32_checked",
+     "op": "rope_pairwise_explicit_tables_fp32",
      "inputs": {"input": "block{i}_k", "cosine": "cosine", "sine": "sine"},
      "params": {"D": "head_dim", "H": "heads", "T": "tokens"}},
     {"id": "block{i}_context",
-     "kernel": "attention_full_token_major_f32_checked",
+     "op": "attention_full_token_major_scalar_fp64",
      "inputs": {"query": "block{i}_q_rot", "key": "block{i}_k_rot", "value": "block{i}_v"},
      "params": {"D": "head_dim", "H": "heads", "T": "tokens"}},
     {"id": "block{i}_out",

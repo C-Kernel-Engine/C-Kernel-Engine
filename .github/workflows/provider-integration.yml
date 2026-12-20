@@ -43,6 +43,8 @@ jobs:
         with:
           name: v8-test-coverage
           path: build/test-coverage.json
+      - name: Check generated RWKV prompt ownership and tokenizer capacity
+        run: make PYTHON=python test-rwkv-world-tokenizer
       - name: Check generated camera and OCR stitching with nonzero operands
         run: make PYTHON=python v8-provider-edge-replay
       - name: Resolve changed providers to generated consumer tests
