@@ -1,0 +1,67 @@
+{
+  "name": "glm4v_flash_text",
+  "revision": "411bb4d77144a3f03accbf4b780f5acb8b7cde4e",
+  "artifacts": {
+    "config.json": "ef88f66ef623085cd86f5fd14bd6647a0b7175b9a25773049b82611d4ac82181",
+    "tokenizer.json": "9340665016419c825c4bdabbcc9acc43b7ca2c68ce142724afa829abb1be5efd",
+    "model.safetensors.index.json": "a74197619c081601ce39a5d2e31a1a56b7b5a4a62ffbfd5c0dd5fef8615eff8d",
+    "model-00001-of-00004.safetensors": "058745e42d1003c9fb6d1707838902478cd5acb0d7cb277a7e074ceaecf06402",
+    "model-00002-of-00004.safetensors": "56e35e399921aa4d20ee0e20639bbb7e86e7036b11b74b643487d591206f071c",
+    "model-00003-of-00004.safetensors": "7f57230ee36c64f3c5d2986674ddba5db3df26df828db1833f4792d4ef21ce48",
+    "model-00004-of-00004.safetensors": "8c12ad6165dc9a2895a46547d611ed24990eae6fb357dddf066e239582fece2e"
+  },
+  "chat": {
+    "prefix": [151331,151333,151336],
+    "suffix": [151360,151337,198,151350,151351,198],
+    "stop": [151329,151336,151338]
+  },
+  "capacity": 4096,
+  "layers": 40,
+  "dimensions": {
+    "row": 1,
+    "width": 4096,
+    "dense_width": 13696,
+    "heads": 32,
+    "kv_heads": 2,
+    "head_width": 128,
+    "rotary": 64,
+    "base": 500000,
+    "vocab": 151552
+  },
+  "capture_ops": [
+    "rms_then_scale_checked",
+    "bf16_affine_checked",
+    "bf16_matvec_checked",
+    "partial_interleaved_rope_checked",
+    "packed_swiglu_checked",
+    "residual_add_bf16_checked"
+  ],
+  "sections": {
+    "embedding": [
+      ["x","bf16_token_lookup","token","/model.language_model.embed_tokens.weight",{"R":"row","N":"vocab","K":"width","S":"row"}]
+    ],
+    "attention": [
+      ["norm","rms_then_scale","x","input_layernorm.weight",{"R":"row","H":"row","K":"width"}],
+      ["q","bf16_affine","norm","self_attn.q_proj.weight self_attn.q_proj.bias",{"R":"row","K":"width","N":"width"}],
+      ["k","bf16_affine","norm","self_attn.k_proj.weight self_attn.k_proj.bias",{"R":"row","K":"width","N":"kv"}],
+      ["v","bf16_affine","norm","self_attn.v_proj.weight self_attn.v_proj.bias",{"R":"row","K":"width","N":"kv"}],
+      ["packed","partial_interleaved_rope","q k v position","",{"R":"row","Q":"width","L":"kv","P":"packed","H":"heads","J":"kv_heads","D":"head_width","F":"rotary","B":"base"}],
+      ["mix +cache","plain_gqa_step","packed @cache position","",{"R":"row","P":"packed","Q":"width","D":"head_width","H":"heads","C":"cache_width","T":"context"}],
+      ["out","bf16_matvec","mix","self_attn.o_proj.weight",{"R":"row","K":"width","N":"width"}],
+      ["delta","rms_then_scale","out","post_self_attn_layernorm.weight",{"R":"row","H":"row","K":"width"}],
+      ["x","residual_add_bf16","x delta","",{"R":"row","K":"width"}]
+    ],
+    "mlp": [
+      ["ff","rms_then_scale","x","post_attention_layernorm.weight",{"R":"row","H":"row","K":"width"}],
+      ["pair","bf16_matvec","ff","mlp.gate_up_proj.weight",{"R":"row","K":"width","N":"pair_width"}],
+      ["activation","packed_swiglu","pair","",{"R":"row","P":"pair_width","K":"dense_width"}],
+      ["down","bf16_matvec","activation","mlp.down_proj.weight",{"R":"row","K":"dense_width","N":"width"}],
+      ["update","rms_then_scale","down","post_mlp_layernorm.weight",{"R":"row","H":"row","K":"width"}],
+      ["x","residual_add_bf16","x update","",{"R":"row","K":"width"}]
+    ],
+    "head": [
+      ["hidden","rms_then_scale","x","/model.language_model.norm.weight",{"R":"row","H":"row","K":"width"}],
+      ["predictions","bf16_matvec","hidden","/lm_head.weight",{"R":"row","K":"width","N":"vocab"}]
+    ]
+  }
+}
