@@ -138,19 +138,19 @@
           "qkv_proj",
           "rope_qk",
           "attn",
-          "out_proj",
+          {"op": "out_proj", "graph_slots": {"inputs": {"A": "attn_scratch"}, "outputs": {"C": "main_stream"}}},
           "residual_add",
           "rmsnorm",
-          "mlp_gate_up",
+          {"op": "mlp_gate_up", "graph_slots": {"inputs": {"A": "main_stream"}, "outputs": {"C": "mlp_scratch"}}},
           "silu_mul",
-          "mlp_down",
+          {"op": "mlp_down", "graph_slots": {"inputs": {"A": "mlp_scratch"}, "outputs": {"C": "main_stream"}}},
           "residual_add"
         ]
       },
       "footer": [
         "rmsnorm",
         "weight_tying",
-        "logits"
+        {"op": "logits", "graph_slots": {"inputs": {"A": "main_stream"}, "outputs": {"C": "logits"}}}
       ]
     }
   }
