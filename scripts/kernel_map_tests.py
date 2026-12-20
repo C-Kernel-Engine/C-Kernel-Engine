@@ -74,7 +74,6 @@ MAP_SCRIPTS = [
     "unittest/bf16/test_patch_projection_native_bf16.py",
     "unittest/bf16/test_qk_norm_pytorch_storage_bf16.py",
     "unittest/bf16/test_recurrent_dt_gate_pytorch_fp32.py",
-    "unittest/bf16/test_residual_storage_contract_bf16.py",
     "unittest/bf16/test_rmsnorm_pytorch_storage_bf16.py",
     "unittest/bf16/test_swiglu_pytorch_storage_bf16.py",
     "unittest/bf16/test_text_mrope_positions_pytorch_bf16.py",

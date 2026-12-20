@@ -2749,5 +2749,19 @@
     ],
     "oracle": "pytorch",
     "python": "tts_linear_rows_oracle"
+  },
+  "ck_residual_add_token_major_bf16_storage": {
+    "cases": [
+      "residual_3x8_separate",
+      "residual_3x8_alias",
+      "residual_4x72_separate",
+      "residual_4x72_alias",
+      "residual_2x1152_separate",
+      "residual_2x1152_alias",
+      "residual_1008x4096_separate",
+      "residual_1008x4096_alias"
+    ],
+    "oracle": "pytorch",
+    "python": "bf16_residual_storage"
   }
 }
