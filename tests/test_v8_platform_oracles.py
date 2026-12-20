@@ -6,10 +6,11 @@ from pathlib import Path
 import subprocess
 import sys
 
+import numpy as np
 import pytest
 import torch
 
-from tests.v8_provider_helpers import engine, invoke, values
+from tests.v8_provider_helpers import bf16_bits, engine, invoke, values
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -64,3 +65,126 @@ def test_amx_gemm(engine):
     if not engine.ck_gemm_bf16_amx_available():
         pytest.skip("AMX-BF16 unavailable")
     compare("test_gemm_storage_contract_bf16.py", "amx_16x32x32 max_diff=0 tol=0 [PASS]")
+
+
+class DnnlVersion(ct.Structure):
+    _fields_ = [("major", ct.c_int), ("minor", ct.c_int), ("patch", ct.c_int),
+                ("hash", ct.c_char_p), ("cpu_runtime", ct.c_uint)]
+
+
+def require_dnnl(engine, version):
+    # The native providers abort on any other runtime identity.
+    hashes = {"3.7.1": b"8d263e693366ef8db40acc569cc7d8edf644556d",
+              "3.12.0": b"80afa71049cd69a3df32adcccb623b12cd7baa22"}
+    if not hasattr(engine, "dnnl_version"):
+        pytest.skip(f"requires oneDNN {version}")
+    engine.dnnl_version.argtypes = []
+    engine.dnnl_version.restype = ct.POINTER(DnnlVersion)
+    info = engine.dnnl_version().contents
+    actual = f"{info.major}.{info.minor}.{info.patch}"
+    if actual != version or info.cpu_runtime != 2 or info.hash != hashes[version]:
+        pytest.skip(f"requires pinned OpenMP oneDNN {version}, found {actual}")
+
+
+@pytest.mark.parametrize("version", ["3.7.1", "3.12.0"])
+def test_onednn_gemm(engine, version):
+    require_dnnl(engine, version)
+    m, n, k = 8, 64, 32
+    x = values(m, k)
+    weight = torch.cat((torch.eye(k), -torch.eye(k).roll(1, 0)))
+    bias = torch.arange(n).float() / 64
+    out = torch.full((m, n), torch.nan)
+    args = [x, bf16_bits(weight), bias, out, m, n, k]
+    if version == "3.7.1":
+        name = "gemm_nt_bf16_pytorch_onednn_brgemm_bf16_storage"
+    else:
+        name = "gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage_workspace"
+        for count in (m * k, m * n, n):
+            buf = np.empty(count, np.uint16)
+            args.extend([buf, ct.c_size_t(buf.nbytes)])
+    invoke(engine, name, *args)
+    expected = torch.nn.functional.linear(x, weight, bias).bfloat16()
+    torch.testing.assert_close(out, expected.float(), atol=0, rtol=0)
+
+
+def test_onednn_patch(engine):
+    require_dnnl(engine, "3.7.1")
+    compare("test_patch_projection_pytorch_onednn_bf16.py",
+            "Qwen3-VL BF16 patch projection parity: exact", library=engine._name)
+
+
+FINAL = "audio_encoder_finalize_pytorch_bf16_storage_workspace"
+ENC = "audio_fastconformer_block_pytorch_bf16_storage_workspace"
+DEC = "audio_transformer_decoder_block_pytorch_bf16_storage_workspace"
+
+
+def workspace_bytes(engine, name, dims):
+    query = getattr(engine, name + "_bytes")
+    query.restype = ct.c_size_t
+    query.argtypes = [ct.c_int] * len(dims)
+    return query(*dims)
+
+
+def test_audio_workspace_overflow(engine):
+    large = 1 << 30
+    for dims in [(4, large, 32, 1, large, 3), (4, 32, large, 1, 32, 3),
+                 (large, 32, 32, 2, 16, 3)]:
+        assert workspace_bytes(engine, ENC, dims) == 0
+    for dims in [(2, 4, 32, large, 1, 1, 32), (large, 4, 32, 32, 2, 1, 16),
+                 (2, large, 32, 32, 2, 1, 16)]:
+        assert workspace_bytes(engine, DEC, dims) == 0
+
+
+def audio_case(case):
+    width = 32
+    x = torch.sign(values(4, width)) * 2
+    eps = 1e-6
+    if case in ("bridge", "logits"):
+        n = 32 if case == "bridge" else 64
+        proj = torch.eye(width).roll(3, 0).repeat(n // width, 1)
+        gamma = torch.linspace(-1, 1, width).bfloat16().float()
+        norm = torch.nn.functional.rms_norm(x, (width,), gamma, eps).bfloat16()
+        expected = torch.nn.functional.linear(norm.float(), proj)
+        return FINAL, [x, bf16_bits(gamma), bf16_bits(proj)], (4, width, n), (eps,), expected
+    zero = bf16_bits(torch.zeros(2 * width * width))
+    if case == "encoder":
+        weights = [zero] * 33
+        weights[21] = bf16_bits(torch.ones(width))  # batch norm variance
+        expected = x
+        # Isolate the two half-step FFNs, attention and convolution residuals.
+        for index, bias, scale in [(6, .5, .5), (14, 1., 1.), (25, .125, 1.), (32, -.25, .5)]:
+            vec = torch.sign(values(width, seed=index)) * bias
+            weights[index] = bf16_bits(vec)
+            expected = (expected + scale * vec).bfloat16().float()
+        return ENC, [x, *weights], (4, width, width, 1, width, 3), (eps, eps), expected
+    weights = [zero] * 18
+    weights[10] = weights[13] = bf16_bits(torch.eye(width))
+    # Zero Q/K gives uniform cross attention over all encoder frames.
+    encoder = torch.sign(values(4, width, seed=7))
+    expected = x[:2] + encoder.mean(0)
+    return DEC, [x[:2], encoder, *weights], (2, 4, width, width, 1, 1, width), (eps, 10000., 0), expected
+
+
+@pytest.mark.parametrize("case", ["bridge", "logits", "encoder", "decoder"])
+def test_audio_short_workspace(engine, case):
+    name, inputs, dims, extra, expected = audio_case(case)
+    size = workspace_bytes(engine, name, dims)
+    out = torch.full_like(expected, 42.)
+    status = invoke(engine, name, *inputs, out, np.empty(max(size, 1), np.uint8),
+                    ct.c_size_t(max(0, size - 1)), *dims, *extra, status=True)
+    assert status == (-3 if size else -2)
+    assert torch.all(out == 42.)
+
+
+@pytest.mark.parametrize("case", ["bridge", "logits", "encoder", "decoder"])
+def test_onednn_audio(engine, case):
+    require_dnnl(engine, "3.12.0")
+    name, inputs, dims, extra, expected = audio_case(case)
+    if name != FINAL and not engine.ck_attention_bf16_pytorch_gqa_available():
+        pytest.skip("requires native BF16 attention")
+    size = workspace_bytes(engine, name, dims)
+    assert size > 0
+    out = torch.full_like(expected, torch.nan)
+    assert invoke(engine, name, *inputs, out, np.empty(size, np.uint8),
+                  ct.c_size_t(size), *dims, *extra, status=True) == 0
+    torch.testing.assert_close(out, expected, atol=0, rtol=0)

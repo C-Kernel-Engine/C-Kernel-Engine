@@ -3543,5 +3543,61 @@
     ],
     "oracle": "pytorch",
     "python": "v8_platform_oracles"
+  },
+  "gemm_nt_bf16_pytorch_onednn_brgemm_bf16_storage": {
+    "requires": "oneDNN 3.7.1",
+    "cases": [
+      "tests/test_v8_platform_oracles.py::test_onednn_gemm[3.7.1]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_platform_oracles"
+  },
+  "gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage": {
+    "requires": "oneDNN 3.12.0",
+    "cases": [
+      "tests/test_v8_platform_oracles.py::test_onednn_gemm[3.12.0]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_platform_oracles"
+  },
+  "patch_projection_image_bf16_pytorch_onednn_conv3d_storage": {
+    "requires": "oneDNN 3.7.1",
+    "cases": [
+      "tests/test_v8_platform_oracles.py::test_onednn_patch"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_platform_oracles"
+  },
+  "audio_encoder_finalize_pytorch_bf16_storage_workspace": {
+    "requires": "oneDNN 3.12.0",
+    "cases": [
+      "tests/test_v8_platform_oracles.py::test_onednn_audio[bridge]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_platform_oracles"
+  },
+  "audio_fastconformer_block_pytorch_bf16_storage_workspace": {
+    "requires": "oneDNN 3.12.0 and BF16 attention",
+    "cases": [
+      "tests/test_v8_platform_oracles.py::test_onednn_audio[encoder]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_platform_oracles"
+  },
+  "audio_transformer_decoder_block_pytorch_bf16_storage_workspace": {
+    "requires": "oneDNN 3.12.0 and BF16 attention",
+    "cases": [
+      "tests/test_v8_platform_oracles.py::test_onednn_audio[decoder]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_platform_oracles"
+  },
+  "audio_transformer_decoder_finalize_pytorch_bf16_storage_workspace": {
+    "requires": "oneDNN 3.12.0",
+    "cases": [
+      "tests/test_v8_platform_oracles.py::test_onednn_audio[logits]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_platform_oracles"
   }
 }
