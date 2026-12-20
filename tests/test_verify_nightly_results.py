@@ -41,6 +41,47 @@ def _load_verifier():
 
 
 class NightlyVerdictTests(unittest.TestCase):
+    def test_forecast_detects_sibling_conflicts_and_skips_blocked_children(self):
+        import subprocess
+        from scripts.pr_queue_summary import forecast
+
+        with tempfile.TemporaryDirectory() as folder:
+            def git(*args):
+                return subprocess.check_output(
+                    ["git", "-c", "user.name=Test", "-c", "user.email=test@localhost", *args],
+                    cwd=folder, text=True,
+                ).strip()
+
+            def publish(branch, value):
+                Path(folder, "ledger").write_text(value + "\n")
+                git("add", "ledger")
+                git("commit", "-qm", value)
+                sha = git("rev-parse", "HEAD")
+                git("update-ref", "refs/remotes/origin/" + branch, sha)
+                return sha
+
+            git("init", "-qb", "main")
+            base = publish("main", "base")
+            git("switch", "-qc", "first")
+            first = publish("first", "first")
+            git("switch", "-qc", "second", base)
+            second = publish("second", "second")
+            git("update-ref", "refs/remotes/origin/redundant", first)
+            rows = [
+                dict(number=1, baseRefName="main", headRefName="first", headRefOid=first),
+                dict(number=2, baseRefName="main", headRefName="second", headRefOid=second),
+                dict(number=3, baseRefName="second", headRefName="child", headRefOid=second),
+                dict(number=4, baseRefName="main", headRefName="redundant", headRefOid=first),
+                dict(number=5, baseRefName="main", headRefName="missing", headRefOid=base),
+            ]
+            refs = git("show-ref")
+            forecast({"pull_requests": rows[::-1]}, folder)
+            self.assertEqual([r["forecast"] for r in rows], [
+                "applies", "conflict", "base unavailable", "no changes", "head unavailable"])
+            self.assertEqual(rows[1]["conflict_paths"], ["ledger"])
+            self.assertEqual(git("show-ref"), refs)
+            self.assertEqual(git("status", "--porcelain"), "")
+
     def test_retargeted_pr_requires_main_nightly(self):
         from scripts.coverage_prs import summarize
         from scripts.pr_queue_summary import render
