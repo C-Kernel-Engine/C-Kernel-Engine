@@ -3458,7 +3458,8 @@ static int run_prompt(ModelAPI *api, CLIOptions *opt, const char *input) {
     const bool can_encode = api->encode_text &&
         ((api->can_encode_text && api->can_encode_text()) || (!api->can_encode_text && api->has_tokenizer && api->has_tokenizer()));
     if (can_encode) {
-        int raw_n = api->encode_text(input, -1);
+        int raw_n = api->count_text_tokens ? api->count_text_tokens(input, -1)
+                                           : api->encode_text(input, -1);
         if (raw_n > 0) user_tokens = raw_n;
     }
 
@@ -3501,34 +3502,28 @@ static int run_prompt(ModelAPI *api, CLIOptions *opt, const char *input) {
         printf("[DEBUG] Formatted prompt:\n%s\n", formatted);
     }
 
-    int32_t *ids = (int32_t *)malloc((size_t)ctx * sizeof(int32_t));
-    if (!ids) {
-        fprintf(stderr, "Error: failed to allocate token buffer\n");
-        free(formatted);
+    int n = can_encode ? api->encode_text(formatted, -1) : -1;
+    free(formatted);
+    if (n > ctx) {
+        fprintf(stderr, "Error: %d prompt tokens exceed context %d\n", n, ctx);
+        opt->admission_rejected = true;
         return -1;
     }
-
-    /* Use model's built-in tokenizer (v7 pattern) */
-    int n = -1;
-    if (can_encode) {
-        n = api->encode_text(formatted, -1);
-        if (n > 0 && n <= ctx) {
-            const int32_t *buf = api->get_token_buffer();
-            if (buf) memcpy(ids, buf, (size_t)n * sizeof(int32_t));
-        }
-    }
-    free(formatted);
-
-    if (n <= 0) {
+    const int32_t *buf = n > 0 && api->get_token_buffer ? api->get_token_buffer() : NULL;
+    if (!buf || (size_t)n > SIZE_MAX / sizeof(int32_t)) {
         if (!can_encode) {
             fprintf(stderr, "[Tokenizer] raw text encoding is unavailable; unset CK_DISABLE_FULL_BPE_TOKENIZER or use --prompt-tokens\n");
         } else {
             fprintf(stderr, "[Tokenizer] failed to encode prompt\n");
         }
-        free(ids);
         return -1;
     }
-
+    int32_t *ids = malloc((size_t)n * sizeof(*ids));
+    if (!ids) {
+        fprintf(stderr, "Error: failed to allocate token buffer\n");
+        return -1;
+    }
+    memcpy(ids, buf, (size_t)n * sizeof(*ids));
     return run_token_ids(api, opt, ids, n, user_tokens);
 }
 

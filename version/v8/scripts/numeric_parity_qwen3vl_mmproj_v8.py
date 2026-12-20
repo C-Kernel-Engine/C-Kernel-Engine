@@ -1243,6 +1243,14 @@ def _sample_diffs(ref: array, got: array, count: int = 8) -> list[dict[str, floa
 
 
 
+def _peak_location(diffs: list[dict], width: int) -> dict[str, int] | None:
+    """Keep the highest-error channel even when row RMSE hides a sparse outlier."""
+    if not diffs or width <= 0:
+        return None
+    row, channel = divmod(int(diffs[0]["index"]), width)
+    return {"row": row, "channel": channel}
+
+
 def _sample_row_diffs(ref: array, got: array, row_width: int, count: int = 8) -> list[dict[str, float]]:
     if row_width <= 0 or len(ref) != len(got) or len(ref) % row_width != 0:
         return []
@@ -1681,6 +1689,10 @@ def main(argv: list[str] | None = None) -> int:
         row_diagnostics_width = int(config.get("projector_total_out_dim", config.get("projection_dim", 0)) or 0)
     worst_rows = _sample_row_diffs(llama_out, ck_out, row_diagnostics_width)
     worst_row_indices = [int(row["row"]) for row in worst_rows[:3]]
+    top_diffs = _sample_diffs(llama_out, ck_out)
+    peak = _peak_location(top_diffs, row_diagnostics_width)
+    if peak and peak["row"] not in worst_row_indices:
+        worst_row_indices.append(peak["row"])
     nearest_rows = {
         "got_to_ref": _nearest_rows(llama_out, ck_out, row_diagnostics_width, worst_row_indices, direction="got_to_ref"),
         "ref_to_got": _nearest_rows(llama_out, ck_out, row_diagnostics_width, worst_row_indices, direction="ref_to_got"),
@@ -1774,10 +1786,11 @@ def main(argv: list[str] | None = None) -> int:
         },
         "num_values": len(llama_out),
         "metrics": metrics,
-        "top_diffs": _sample_diffs(llama_out, ck_out),
+        "top_diffs": top_diffs,
         "row_diagnostics": {
             "row_width": row_diagnostics_width,
             "worst_rows": worst_rows,
+            "peak_location": peak,
             "nearest_rows": nearest_rows,
         },
         "timings_sec": {

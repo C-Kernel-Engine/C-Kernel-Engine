@@ -3741,6 +3741,7 @@ typedef struct {{
     int encoder_memory_tokens; /* Active rows within compiled encoder capacity */
     int bridge_has_explicit_positions;
     int32_t bridge_positions[4];
+    int32_t *encoded_ids;    /* Complete prompt, independent of prefill tile size */
 {tokenizer_field_line}
 }} CKModel;
 
@@ -4061,6 +4062,7 @@ CK_EXPORT void ck_model_free(void) {{
     ck_dump_close();  /* Close parity dump file */
 #endif
 {free_ops_code}
+    free(g_model->encoded_ids);
     if (g_manifest) {{
         ck_unload_manifest_map(g_manifest);
         g_manifest = NULL;

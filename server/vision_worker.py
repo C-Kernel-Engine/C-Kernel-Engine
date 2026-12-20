@@ -74,7 +74,15 @@ def run(profile_path, payload, emit):
         renderer = runtime_renderer_tokens(
             decdir, decode_ids=lambda ids: tokenizer.decode(ids, skip_special=False),
         )
-    rendered = _render_with_chat_templates(template,None,messages,None,renderer_tokens=renderer)
+    tagged = 'decoder/tool_protocol.json' in profile['files']
+    body = None
+    if 'tools' in payload:
+        from types import SimpleNamespace
+        from server.schemas.chat import ChatTool
+        if not tagged or payload.get('bundle_identity') != profile['identity']:
+            raise ValueError('unbound vision tool request')
+        body = SimpleNamespace(tools=[ChatTool.model_validate(t) for t in payload['tools']], tool_choice='auto')
+    rendered = _render_with_chat_templates(template,None,messages,body,renderer_tokens=renderer)
     left, right = _split_visual_template(rendered, placeholder, bridge if policy == 'linear' else None)
     before = _encode_prompt_segment(tokenizer,left,add_bos=not _segment_text_has_bos_prefix(left))
     after = _encode_prompt_segment(tokenizer,right,add_bos=False)
@@ -111,7 +119,7 @@ def run(profile_path, payload, emit):
             if identities['encoder_model'] != profile['files']['encoder/libencoder_v8.so']:
                 raise ValueError('loaded encoder mismatch')
             emit({'type':'complete','capabilities':{'experimental':True,'vision':True,
-                'api':['chat_completions'],'tools':False,'max_images':1,'context_length':capacity,
+                'api':['chat_completions'],'tools':tagged,'max_images':1,'context_length':capacity,
                 'visual_rows':rows,'visual_width':width,'resident':False,
                 'visual_position_policy':policy,
                 'image_geometry':[enc_cfg.get('image_width'),enc_cfg.get('image_height')]},

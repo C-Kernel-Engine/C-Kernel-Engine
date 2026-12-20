@@ -21,7 +21,7 @@ def sha(path):
     return digest.hexdigest()
 
 
-def pin(encoder, decoder, tokenizer_gguf, model, image_placeholder, *, schema='cke.vision.http.v1'):
+def pin(encoder, decoder, tokenizer_gguf, model, image_placeholder, *, schema='cke.vision.http.v1', tagged_tools=False):
     roots = {'encoder': Path(encoder).resolve(), 'decoder': Path(decoder).resolve()}
     if schema == RADIO_SCHEMA and image_placeholder == '<image>':
         encoder_files = RADIO_ENCODER_FILES
@@ -30,6 +30,14 @@ def pin(encoder, decoder, tokenizer_gguf, model, image_placeholder, *, schema='c
         encoder_files, decoder_files = ENCODER_FILES, DECODER_FILES
     else:
         raise ValueError('unsupported vision profile contract')
+    if tagged_tools:
+        from server.runtime import load_tool_protocol
+        if schema == RADIO_SCHEMA:
+            raise ValueError("this worker has no tool protocol")
+        decoder_files = (*decoder_files, 'tool_protocol.json')
+        template = (roots['decoder']/'chat_template.jinja').read_text()
+        if load_tool_protocol(roots['decoder'], template, None) != 'tagged_json':
+            raise ValueError("expected a template-bound tagged JSON protocol")
     files = {}
     for role, names in [('encoder', encoder_files), ('decoder', decoder_files)]:
         for name in names:
@@ -55,8 +63,10 @@ def load(path):
         raise ValueError('invalid vision profile strings')
     if len(data['model']) > 128 or len(data['image_placeholder']) > 128:
         raise ValueError('oversized vision profile identifier')
+    if not isinstance(data['files'], dict):
+        raise ValueError('invalid vision files')
     expected = pin(data['encoder'], data['decoder'], data['tokenizer_gguf'], data['model'],
-                   data['image_placeholder'], schema=data['schema'])
+                   data['image_placeholder'], schema=data['schema'], tagged_tools='decoder/tool_protocol.json' in data['files'])
     if data != expected:
         raise ValueError('vision bundle changed; rebuild and re-pin explicitly')
     data['identity'] = hashlib.sha256(json.dumps(expected,sort_keys=True).encode()).hexdigest()
@@ -69,9 +79,10 @@ def main():
     for name in ('encoder','decoder','tokenizer-gguf','model','image-placeholder','output'):
         parser.add_argument('--'+name,required=True)
     parser.add_argument('--nemotron-vl', action='store_true', help='Pin the fixed-tile Nano VL profile')
+    parser.add_argument('--tagged-tools', action='store_true', help='Pin a template-bound tagged JSON tool protocol')
     args=parser.parse_args()
     result=pin(args.encoder,args.decoder,args.tokenizer_gguf,args.model,args.image_placeholder,
-               schema=RADIO_SCHEMA if args.nemotron_vl else 'cke.vision.http.v1')
+               tagged_tools=args.tagged_tools, schema=RADIO_SCHEMA if args.nemotron_vl else 'cke.vision.http.v1')
     target=Path(args.output)
     with target.open('x') as stream:json.dump(result,stream,indent=2)
 

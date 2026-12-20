@@ -1,5 +1,6 @@
 /* Standalone greedy CLI and line-based harness for checked single-row bundles.
  * The generated header owns all state addresses. Only the target commits tokens. */
+#define _DEFAULT_SOURCE
 #define _POSIX_C_SOURCE 200809L
 #include <ctype.h>
 #include <fcntl.h>
@@ -16,7 +17,7 @@ typedef struct {
 } Transition;
 typedef struct {
     int (*run)(uint8_t *, size_t);
-    size_t size, start, token, position, hidden, previous, logits, embeddings;
+    size_t stored_size, size, start, token, position, hidden, previous, logits, embeddings;
     const Transition *transitions;
     size_t count, capacity;
     uint8_t *arena;
@@ -31,12 +32,27 @@ static void die(const char *reason) {
 static void load(Model *m, const char *path) {
     int fd = open(path, O_RDONLY);
     struct stat st;
-    if (fd < 0 || fstat(fd, &st) || st.st_size != (off_t)m->size)
+    size_t stored = m->stored_size ? m->stored_size : m->size;
+    if (fd < 0 || fstat(fd, &st) || st.st_size != (off_t)stored ||
+        stored < m->start || m->start > m->size)
         die("invalid arena");
     m->arena = mmap(NULL, m->size, PROT_READ | PROT_WRITE, MAP_PRIVATE, fd, 0);
     close(fd);
     if (m->arena == MAP_FAILED)
         die("arena mapping failed");
+    if (stored < m->size) {
+        /* Only a verified shared weight file may have a shorter activation
+         * tail. Replace whole pages inside our private reservation before
+         * touching them. The partial page is zeroed by the session reset. */
+        long page = sysconf(_SC_PAGESIZE);
+        if (page <= 0 || !m->start || m->start > SIZE_MAX - (size_t)page)
+            die("invalid activation boundary");
+        size_t offset = (m->start + page - 1) / page * page;
+        if (offset < m->size &&
+            mmap(m->arena + offset, m->size - offset, PROT_READ | PROT_WRITE,
+                 MAP_PRIVATE | MAP_FIXED | MAP_ANONYMOUS, -1, 0) == MAP_FAILED)
+            die("activation mapping failed");
+    }
 }
 static float *step(Model *m, int id, size_t pos) {
     if (pos >= m->capacity || id < 0 || id >= VOCAB)

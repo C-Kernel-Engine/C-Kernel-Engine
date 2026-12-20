@@ -9,6 +9,9 @@ import pytest
 from version.v8.scripts.run_indra_tiny_v8 import ROOT, convert, footer, stage
 
 
+pytestmark = pytest.mark.filterwarnings("error:BRING-UP REDUCTION GAP:RuntimeWarning")
+
+
 def test_wrong_checkpoint_fails_before_session_creation(tmp_path):
     (tmp_path / "det.onnx").write_bytes(b"another variant")
     with pytest.raises(ValueError, match="det.onnx"):
@@ -27,6 +30,14 @@ def test_generated_indra_projection(tmp_path):
     run, arena, view, _lib = footer(
         tmp_path / "footer", {"_77": q.ravel(), "_78": scales, "_79": bias, "_0": order}
     )
+    # A numerically plausible answer must still have used the declared provider.
+    projection = json.loads((tmp_path / "footer" / "call.json").read_text())["operations"][0]
+    contract = projection["resolved_contract"]
+    expected_contract = "linear_rows_checked_f32_scalar_fp64_accumulation"
+    assert projection["required_contract"]["contract_id"] == expected_contract
+    assert contract["resolved_contract_id"] == expected_contract
+    assert contract["phase"] == "prefill"
+    assert contract["kernel_id"] == projection["function"] == "linear_rows_checked_f32"
     x = rng.normal(size=(32, 56)).astype(np.float32)
     view("frames")[:] = x
     assert run(arena, len(arena)) == 0

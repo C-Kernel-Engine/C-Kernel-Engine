@@ -2,6 +2,72 @@
   "version": 1,
   "description": "Declarative GGUF-to-CK model contract map. Keep model file tensor names here; keep kernel_maps focused on CK op-to-C-kernel bindings.",
   "architectures": {
+    "rwkv7": {
+      "template": "rwkv7",
+      "family": "rwkv7",
+      "conversion_status": "inventory_only",
+      "conversion_blocker": "GGUF fused time-mix lanes, World trie vocabulary and packed channel-mix weights still require conversion and runtime bindings. Use --inspect to check the tensor directory.",
+      "metadata_map": {
+        "context_length": "rwkv7.context_length",
+        "embedding_length": "rwkv7.embedding_length",
+        "block_count": "rwkv7.block_count",
+        "attention_layer_norm_epsilon": "rwkv7.attention.layer_norm_epsilon",
+        "wkv_head_size": "rwkv7.wkv.head_size",
+        "attention_decay_lora_rank": "rwkv7.attention.decay_lora_rank",
+        "attention_iclr_lora_rank": "rwkv7.attention.iclr_lora_rank",
+        "attention_value_residual_mix_lora_rank": "rwkv7.attention.value_residual_mix_lora_rank",
+        "attention_gate_lora_rank": "rwkv7.attention.gate_lora_rank",
+        "feed_forward_length": "rwkv7.feed_forward_length",
+        "attention_head_count": "rwkv7.attention.head_count"
+      },
+      "tensor_inventory": {
+        "required_global": [
+          "output.weight",
+          "output_norm.bias",
+          "output_norm.weight",
+          "token_embd.weight",
+          "token_embd_norm.bias",
+          "token_embd_norm.weight"
+        ],
+        "layer_groups": [
+          {
+            "name": "recurrent",
+            "count_metadata": "rwkv7.block_count",
+            "prefix": "blk.{L}.",
+            "required_suffixes": [
+              "attn_norm.bias",
+              "attn_norm.weight",
+              "attn_norm_2.bias",
+              "attn_norm_2.weight",
+              "channel_mix_key.weight",
+              "channel_mix_lerp_k.weight",
+              "channel_mix_value.weight",
+              "time_mix_a0.weight",
+              "time_mix_a1.weight",
+              "time_mix_a2.weight",
+              "time_mix_g1.weight",
+              "time_mix_g2.weight",
+              "time_mix_k_a.weight",
+              "time_mix_k_k.weight",
+              "time_mix_key.weight",
+              "time_mix_lerp_fused.weight",
+              "time_mix_ln.bias",
+              "time_mix_ln.weight",
+              "time_mix_output.weight",
+              "time_mix_r_k.weight",
+              "time_mix_receptance.weight",
+              "time_mix_v0.weight",
+              "time_mix_v1.weight",
+              "time_mix_v2.weight",
+              "time_mix_value.weight",
+              "time_mix_w0.weight",
+              "time_mix_w1.weight",
+              "time_mix_w2.weight"
+            ]
+          }
+        ]
+      }
+    },
     "llama": {
       "template": "llama",
       "family": "llama",
