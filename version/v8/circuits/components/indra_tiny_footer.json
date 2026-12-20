@@ -1,0 +1,27 @@
+{
+  "required_numerical_contracts": {
+    "linear_rows_bias_scalar_fp64": {
+      "op": "linear_rows_checked",
+      "operation_interface": "linear.row_major.checked.fp32.v1",
+      "template_ops": [
+        "linear_rows_checked"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "linear_rows_checked_f32_scalar_fp64_accumulation",
+          "validation": "validated",
+          "evidence": "tests/test_v8_indra_tiny.py"
+        }
+      },
+      "checkpoint": {
+        "id": "indra_tiny_footer.head.logits",
+        "producer": "linear_rows_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      }
+    }
+  }
+}

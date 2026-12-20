@@ -82,6 +82,15 @@ check the stream selection, full stage list, trace provenance and oracle
 independence. CI does not execute commands from a PR body or evidence record.
 A passing metadata check alone cannot certify hardware execution.
 
+### Indra Tiny OCR footer
+
+Run `python -m pytest -q tests/test_v8_indra_tiny.py` for the synthetic
+projection and contract checks. A missing arithmetic declaration fails the
+suite even if the generated projection is numerically close. Set
+`CKE_INDRA_TINY` to the local pinned assets to compare all nine inputs
+including the rotated receipt and PDF. The fixture requires the original
+recognition IDs, sequence lengths and rendered Markdown for 4,196 frames.
+
 ### Nano checked sequence replay
 
 Use only trusted local bundles. The worker probe starts native code. Record the
