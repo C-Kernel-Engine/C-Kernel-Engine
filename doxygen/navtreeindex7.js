@@ -1,5 +1,16 @@
 var NAVTREEINDEX7 =
 {
+"ckernel__audio_8h.html#a5d7bfce2655fa0ebea48c8552cc946bd":[2,0,0,27,16],
+"ckernel__audio_8h.html#a5f3986fca12d8ed653beccd58598c04b":[2,0,0,27,37],
+"ckernel__audio_8h.html#a6083b9c155a89f465cd92947f5b67ebe":[2,0,0,27,44],
+"ckernel__audio_8h.html#a61502effe4d4c5aa487d63a1e5f2cbe1":[2,0,0,27,39],
+"ckernel__audio_8h.html#a69dae89176b174ea7fdbe507e4e7bf4c":[2,0,0,27,19],
+"ckernel__audio_8h.html#a6a5776244c3c4f843a9cca21633a2a31":[2,0,0,27,8],
+"ckernel__audio_8h.html#a6b0e560d0c5d8c9a106668b3b7c1a99b":[2,0,0,27,10],
+"ckernel__audio_8h.html#a6ba319a61bf35afb1cd06e24d39c1ed6":[2,0,0,27,49],
+"ckernel__audio_8h.html#a6cc87d2eaa6781543bc2730968241057":[2,0,0,27,64],
+"ckernel__audio_8h.html#a6e888c894007289bcf32b40a94d9e11b":[2,0,0,27,45],
+"ckernel__audio_8h.html#a702f5960dd224ef9b8367e40c50e0859":[2,0,0,27,48],
 "ckernel__audio_8h.html#a76e9d2fe65eebf02db993745666b6ff3":[2,0,0,27,7],
 "ckernel__audio_8h.html#a78b7c918805e6e77ba3f504801416ad5":[2,0,0,27,33],
 "ckernel__audio_8h.html#a7db4735969faea64f4703a5595ce7276":[2,0,0,27,18],
@@ -238,16 +249,5 @@ var NAVTREEINDEX7 =
 "ckernel__codegen__v6_85_8c.html#a4c46961fca73555c03f910795fba04c1":[2,0,1,7,4,16],
 "ckernel__codegen__v6_85_8c.html#a4e189806b5b6eab5d516f362d2cf55b5":[2,0,1,7,4,23],
 "ckernel__codegen__v6_85_8c.html#a5e38bd48b57e704bf20ca5ed107ee588":[2,0,1,7,4,5],
-"ckernel__codegen__v6_85_8c.html#a6ee49714bc7fde8782f0acced37247a2":[2,0,1,7,4,11],
-"ckernel__codegen__v6_85_8c.html#a7e42133d4d709775d7d860a084a457a9":[2,0,1,7,4,21],
-"ckernel__codegen__v6_85_8c.html#a833fe82b77d80b8f294aaf00f6627a00":[2,0,1,7,4,8],
-"ckernel__codegen__v6_85_8c.html#a89aa921faab169f04b41afbf9b670a19":[2,0,1,7,4,19],
-"ckernel__codegen__v6_85_8c.html#a8bc926e0e8d00aff4c41bff6c2b9871f":[2,0,1,7,4,13],
-"ckernel__codegen__v6_85_8c.html#a9f6b5ba2373060f9e3c58c05b2deb62f":[2,0,1,7,4,0],
-"ckernel__codegen__v6_85_8c.html#aa4fbf6c78963864659b31924249cb09e":[2,0,1,7,4,27],
-"ckernel__codegen__v6_85_8c.html#aa9722b574f49150d15c7d2a5e2736e9c":[2,0,1,7,4,26],
-"ckernel__codegen__v6_85_8c.html#aae1b0d88edbdfac3f1c0108f88e1f02b":[2,0,1,7,4,2],
-"ckernel__codegen__v6_85_8c.html#ab27f0b23ca992db3ac33ef429d57fd36":[2,0,1,7,4,4],
-"ckernel__codegen__v6_85_8c.html#aba851166f7304fab8907b83d64b2dc27":[2,0,1,7,4,9],
-"ckernel__codegen__v6_85_8c.html#ad3379f6a59f22753041f8ed2959573a9":[2,0,1,7,4,17]
+"ckernel__codegen__v6_85_8c.html#a6ee49714bc7fde8782f0acced37247a2":[2,0,1,7,4,11]
 };

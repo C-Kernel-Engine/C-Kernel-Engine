@@ -1,5 +1,16 @@
 var NAVTREEINDEX2 =
 {
+"audio__duration__logits_8c_source.html":[2,0,1,1,29],
+"audio__harmonic__source__checked_8c.html":[2,0,1,1,30],
+"audio__harmonic__source__checked_8c.html#a0d1153503f6c93066c77cb9a37ecf1c7":[2,0,1,1,30,0],
+"audio__harmonic__source__checked_8c.html#acbd42e4966a4b046e748487aebf259e2":[2,0,1,1,30,2],
+"audio__harmonic__source__checked_8c.html#acbd9566690cd68610009c26351e74fc2":[2,0,1,1,30,3],
+"audio__harmonic__source__checked_8c.html#aefe8b35c00236310bd648f3f8386ec39":[2,0,1,1,30,1],
+"audio__harmonic__source__checked_8c_source.html":[2,0,1,1,30],
+"audio__istft__complex__window__checked_8c.html":[2,0,1,1,31],
+"audio__istft__complex__window__checked_8c.html#a0e9e4038dc4d277e96b15ab95cc6128f":[2,0,1,1,31,2],
+"audio__istft__complex__window__checked_8c.html#a7c3d8478d385cce110373989cbbe53f7":[2,0,1,1,31,3],
+"audio__istft__complex__window__checked_8c.html#a974c8523a637fc999db3da1ad6d896d2":[2,0,1,1,31,1],
 "audio__istft__complex__window__checked_8c.html#aff90cdd45e9959391fb630313e417b5e":[2,0,1,1,31,0],
 "audio__istft__complex__window__checked_8c_source.html":[2,0,1,1,31],
 "audio__istft__mag__phase_8c.html":[2,0,1,1,32],
@@ -238,16 +249,5 @@ var NAVTREEINDEX2 =
 "axpy__kernels_8c.html#ad5f1b18c7965db2186196985cd240d04":[2,0,1,1,46,98],
 "axpy__kernels_8c.html#ad882b6749a0724b4d0f76b2bf3675a26":[2,0,1,1,46,66],
 "axpy__kernels_8c.html#ad8c1b925cee143d514d5a0df5c2f5a34":[2,0,1,1,46,89],
-"axpy__kernels_8c.html#adc4e6701b41f6f18fc9cb0866e2497ad":[2,0,1,1,46,34],
-"axpy__kernels_8c.html#ae0d4c30088db931cae4ef9c777f969b6":[2,0,1,1,46,87],
-"axpy__kernels_8c.html#ae14fee27126fbc5248c936d1b1c99f6c":[2,0,1,1,46,120],
-"axpy__kernels_8c.html#ae60ca4208be1507388da5fce5e542d17":[2,0,1,1,46,49],
-"axpy__kernels_8c.html#ae673b32f5577bb03605cc146628ccd91":[2,0,1,1,46,109],
-"axpy__kernels_8c.html#ae68cb2ae417d47daf6af56653db6dc8b":[2,0,1,1,46,104],
-"axpy__kernels_8c.html#aec4826bafa7b01739253639d1638bc9a":[2,0,1,1,46,80],
-"axpy__kernels_8c.html#aed46b49a5b455d8c2389e37120166bc5":[2,0,1,1,46,53],
-"axpy__kernels_8c.html#aee1c5553b28c1a4a10fddaa5ea8c86b4":[2,0,1,1,46,62],
-"axpy__kernels_8c.html#af001f1cf09be2443aa6fae6f3b17e79c":[2,0,1,1,46,119],
-"axpy__kernels_8c.html#af0c37ca3fa60082134fef0c005ed4589":[2,0,1,1,46,102],
-"axpy__kernels_8c.html#af118c6c8c7c9d2be2b9ddf542898c581":[2,0,1,1,46,76]
+"axpy__kernels_8c.html#adc4e6701b41f6f18fc9cb0866e2497ad":[2,0,1,1,46,34]
 };

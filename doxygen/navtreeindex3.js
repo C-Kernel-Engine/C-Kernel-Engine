@@ -1,5 +1,16 @@
 var NAVTREEINDEX3 =
 {
+"axpy__kernels_8c.html#ae0d4c30088db931cae4ef9c777f969b6":[2,0,1,1,46,87],
+"axpy__kernels_8c.html#ae14fee27126fbc5248c936d1b1c99f6c":[2,0,1,1,46,120],
+"axpy__kernels_8c.html#ae60ca4208be1507388da5fce5e542d17":[2,0,1,1,46,49],
+"axpy__kernels_8c.html#ae673b32f5577bb03605cc146628ccd91":[2,0,1,1,46,109],
+"axpy__kernels_8c.html#ae68cb2ae417d47daf6af56653db6dc8b":[2,0,1,1,46,104],
+"axpy__kernels_8c.html#aec4826bafa7b01739253639d1638bc9a":[2,0,1,1,46,80],
+"axpy__kernels_8c.html#aed46b49a5b455d8c2389e37120166bc5":[2,0,1,1,46,53],
+"axpy__kernels_8c.html#aee1c5553b28c1a4a10fddaa5ea8c86b4":[2,0,1,1,46,62],
+"axpy__kernels_8c.html#af001f1cf09be2443aa6fae6f3b17e79c":[2,0,1,1,46,119],
+"axpy__kernels_8c.html#af0c37ca3fa60082134fef0c005ed4589":[2,0,1,1,46,102],
+"axpy__kernels_8c.html#af118c6c8c7c9d2be2b9ddf542898c581":[2,0,1,1,46,76],
 "axpy__kernels_8c.html#af1ca7dc4b928c22698187e9f580ec2ae":[2,0,1,1,46,73],
 "axpy__kernels_8c.html#af20a5cdd58ffb7daf41e1adc3ffb5a40":[2,0,1,1,46,21],
 "axpy__kernels_8c.html#af2207a9647f681433b2bce7081c376f7":[2,0,1,1,46,1],
@@ -238,16 +249,5 @@ var NAVTREEINDEX3 =
 "ck__cli__v5_8c.html#a268b869c9b68d62c6605f97ae19e63a1":[2,0,1,10,1],
 "ck__cli__v5_8c.html#a2a400977993ef84fbec92ffc3fab04df":[2,0,1,10,6],
 "ck__cli__v5_8c.html#a3c04138a5bfe5d72780bb7e82a18e627":[2,0,1,10,10],
-"ck__cli__v5_8c.html#a787e30713d4547eef024a2da0c9f26a7":[2,0,1,10,2],
-"ck__cli__v5_8c.html#a94aa64c5799219abe678fc0c299e38f1":[2,0,1,10,9],
-"ck__cli__v5_8c.html#a95ed28babfedacb5342319a65f76e489":[2,0,1,10,3],
-"ck__cli__v5_8c.html#a97d23c9b1367e79d27112bf0efe43afa":[2,0,1,10,0],
-"ck__cli__v5_8c.html#afc72cc80be78368af715686669663668":[2,0,1,10,4],
-"ck__cli__v5_8c.html#afda9eb047036eb6f4543c16cfb0a3d2d":[2,0,1,10,7],
-"ck__cli__v5_8c_source.html":[2,0,1,10],
-"ck__cli__v6_85_8c.html":[2,0,1,7,1],
-"ck__cli__v6_85_8c.html#a02da8cf506d84685ad2f750d36a183f9":[2,0,1,7,1,18],
-"ck__cli__v6_85_8c.html#a09aabfac7f58f5de8e86c0e402e2a55d":[2,0,1,7,1,40],
-"ck__cli__v6_85_8c.html#a0e95e74712dab8404fb6215261c7ecba":[2,0,1,7,1,16],
-"ck__cli__v6_85_8c.html#a138c7e8ee052a2f3979f8ced1b4b6ccb":[2,0,1,7,1,14]
+"ck__cli__v5_8c.html#a787e30713d4547eef024a2da0c9f26a7":[2,0,1,10,2]
 };

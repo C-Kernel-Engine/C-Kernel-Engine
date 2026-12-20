@@ -1510,6 +1510,7 @@ oracle revision, ISA, compiler flags and thread counts. Use <code>--dump-pass pr
 for batched text, or <code>--sequential-text --dump-pass decode</code> for one causal step
 per token. Splitting a prefill dump into rows does not exercise incremental decoding.
 Match rotary output at the ROPE operation before any separate scaling step.</p>
+<p>Compare each schedule against its own reference. The Phi and Llama fixtures require a matching winner, maximum absolute logit error at most 0.001 and RMSE at most 0.0001. Keep the original activation limits. Inspect query scaling, half-precision KV storage and projection reduction order before changing a provider.</p>
 <pre><code>CK_NUM_THREADS=4 OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=1 CK_FIRST_TOKEN_GGUFS="$GGUF_DIR" python -m pytest -q tests/test_v8_provisioned_first_token.py</code></pre>
 <p>Build the native libraries and the pinned llama.cpp CPU oracle first. The case list
 in <code>version/v8/testing/first_token_cases.json</code> pins model digests and input IDs.
