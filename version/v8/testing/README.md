@@ -175,3 +175,49 @@ a checked graph, resolve all local aliases and reject shared-name collisions,
 unused entries and provider overrides. Exercise the registered FP32 pairwise
 rotary provider at width 128 with `tests/test_v8_rope_pairwise_rows.py` and run
 `tests/test_v8_vision_declarations.py` to check the graph structure.
+
+### GPT-OSS checked CPU text sessions
+
+Use the revision and hashes in `version/v8/circuits/components/gpt_oss.json`.
+Place the repository tokenizer.json and the contents of the publisher's
+original directory (config.json and the single 20B or seven 120B safetensors
+files) together under the weights path. Budget space for a second copy of
+the checkpoint. Run from the repository root with the compiler dependencies
+and Clang available.
+
+```bash
+python version/v8/scripts/bringup_checklist_v8.py preflight --model gpt_oss_20b
+python -m version.v8.scripts.build_gpt_oss_v8 weights bundle --variant 20b --context 512
+(cd bundle && ./ck-chat --raw --harness --tokens 5 'The capital of France is')
+(cd bundle && ./ck-chat --tokens 128 'What is 2 + 3? Reply with one digit.')
+(cd bundle && ./ck-chat --tokens 128)
+python -m server.checked_chat bundle --model gpt-oss --port 8080
+```
+
+Use a fresh destination for each build. For 120B substitute gpt_oss_120b and
+120b. The generated object links into ck-chat. Its runtime files are
+tokens.bin and base/arena.bin. Keep harmony.json for the loopback server.
+The server accepts one user text message and greedy sampling. It returns
+only final-channel text. The diagnostic harness emits raw token IDs, which
+can include intermediate channels. Tool use and multi-turn chat are unsupported.
+The compiled context ceiling is 4096. A successful build does not certify that length.
+
+The nightly test-numerical-contracts target compares a small generated model
+against propagated PyTorch state across a sliding-window boundary. For a
+provisioned CPU replay, replace the paths and request explicit prefix lengths.
+This verifies packed bytes against the original checkpoint and checks ordered
+expert selections at every step. PyTorch is used only for verification.
+
+```python
+from pathlib import Path
+from server.checked_chat import Worker, dumps
+from version.v8.scripts.bringup_checklist_v8 import capture_checked_prefixes
+worker = Worker(Path("bundle"))
+tokens = worker.encode("The capital of France is")
+worker.close()
+root = Path("build/bringup/gpt_oss_20b")
+root.mkdir(parents=True, exist_ok=True)
+(root / "capture.json").write_text(dumps(dict(
+    runtime=str(Path("bundle").resolve()), checkpoint=str(Path("weights").resolve()), tokens=tokens)))
+print(capture_checked_prefixes(root, root.name, [1, len(tokens)]))
+```

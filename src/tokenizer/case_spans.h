@@ -140,7 +140,14 @@ static int ck_case_spans(const char *text, int len, int32_t *ends, int group_num
             int stop = i + 1;
             while (stop < n && (classes[stop] & NUMBER))
                 ++stop;
-            /* Tekken groups numeric runs in threes from the right. */
+            /* o200k groups from the left. Tekken groups from the right. */
+            if (group_numbers < 0) {
+                while (i < stop) {
+                    i += stop - i < 3 ? stop - i : 3;
+                    ends[count++] = ends[i - 1];
+                }
+                continue;
+            }
             i += 1 + (stop - i - 1) % 3;
             for (;;) {
                 ends[count++] = ends[i - 1];
