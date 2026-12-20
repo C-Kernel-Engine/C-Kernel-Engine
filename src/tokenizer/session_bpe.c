@@ -6,6 +6,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef CK_ISOLATED_BPE
+#include "isolated_spans.h"
+#endif
 static CKTrueBPE *codec;
 static uint32_t count;
 static struct piece {
@@ -82,7 +85,11 @@ int ck_rank_encode(const char *text, int *ids, int capacity) {
     int32_t *raw = malloc(n * sizeof(*raw));
     if (!raw)
         return -1;
+#ifdef CK_ISOLATED_BPE
+    int size = encode_isolated(codec,text,(int)n,raw,(int)n);
+#else
     int size = ck_true_bpe_encode(codec, text, (int)n, raw, (int)n);
+#endif
     if (size < 0 || size > capacity)
         size = -1;
     else

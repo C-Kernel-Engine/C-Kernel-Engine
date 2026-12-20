@@ -588,6 +588,22 @@ int ck_sink_gqa_step_checked(const float *packed, size_t packed_elements,
   return grouped_attention(packed,cache,cache_elements,(size_t)position[0],sink,output,next_cache,q_dim,d_dim,h_dim,c_dim,w_dim);
 }
 
+static int select_scores(const float *scores, int32_t *indices, size_t e_dim,
+                         size_t a_dim) {
+  for (size_t i = 0; i < e_dim; ++i) {
+    if (!isfinite(scores[i]))
+      return -1;
+    size_t j = i < a_dim ? i : a_dim;
+    while (j && scores[i] > scores[indices[j - 1]]) {
+      if (j < a_dim)
+        indices[j] = indices[j - 1];
+      --j;
+    }
+    if (j < a_dim)
+      indices[j] = (int32_t)i;
+  }
+  return 0;
+}
 int ck_selected_softmax_checked(const float *scores, size_t scores_elements,
                                 int32_t *indices, size_t indices_elements,
                                 float *routes, size_t routes_elements,
@@ -603,18 +619,8 @@ int ck_selected_softmax_checked(const float *scores, size_t scores_elements,
     return -1;
   if (r_dim != 1 || a_dim > e_dim || e_dim > INT32_MAX)
     return -1;
-  for (size_t i = 0; i < e_dim; ++i) {
-    if (!isfinite(scores[i]))
-      return -1;
-    size_t j = i < a_dim ? i : a_dim;
-    while (j && scores[i] > scores[indices[j - 1]]) {
-      if (j < a_dim)
-        indices[j] = indices[j - 1];
-      --j;
-    }
-    if (j < a_dim)
-      indices[j] = (int32_t)i;
-  }
+  if (select_scores(scores, indices, e_dim, a_dim))
+    return -1;
   float sum = 0;
   for (size_t i = 0; i < a_dim; ++i)
     sum += (routes[i] = expf(scores[indices[i]] - scores[indices[0]]));
@@ -847,4 +853,180 @@ int ck_plain_gqa_step_checked(const float *packed, size_t packed_elements,
   return grouped_attention(packed, cache, cache_elements, (size_t)position[0],
                            NULL, output, next_cache, q_dim, d_dim, h_dim, c_dim,
                            t_dim);
+}
+
+int ck_rms_prefix_checked(const float *input, size_t input_elements,
+                          const uint16_t *gamma, size_t gamma_elements,
+                          float *output, size_t output_elements, size_t r_dim,
+                          size_t p_dim, size_t k_dim) {
+  if (!input || !valid_span(input_elements, r_dim, p_dim, 4) || !gamma ||
+      !valid_span(gamma_elements, r_dim, k_dim, 2) || !output ||
+      !valid_span(output_elements, r_dim, k_dim, 4))
+    return -1;
+  const Span spans[] = {{input, input_elements * 4},
+                        {gamma, gamma_elements * 2},
+                        {output, output_elements * 4}};
+  if (!disjoint(spans, sizeof spans / sizeof spans[0], 1))
+    return -1;
+  if (r_dim != 1 || p_dim < k_dim)
+    return -1;
+  float gain = 1.f / sqrtf(norm2(input, k_dim) / k_dim + 1e-6f);
+  for (size_t j = 0; j < k_dim; j++)
+    output[j] = rn(rn(input[j] * gain) * bf(gamma[j]));
+  return 0;
+}
+
+int ck_full_softmax_topk_checked(const float *scores, size_t scores_elements,
+                                 int32_t *indices, size_t indices_elements,
+                                 float *routes, size_t routes_elements,
+                                 size_t r_dim, size_t e_dim, size_t a_dim) {
+  if (!scores || !valid_span(scores_elements, r_dim, e_dim, 4) || !indices ||
+      !valid_span(indices_elements, r_dim, a_dim, 4) || !routes ||
+      !valid_span(routes_elements, r_dim, a_dim, 4))
+    return -1;
+  const Span spans[] = {{scores, scores_elements * 4},
+                        {indices, indices_elements * 4},
+                        {routes, routes_elements * 4}};
+  if (!disjoint(spans, sizeof spans / sizeof spans[0], 2))
+    return -1;
+  if (r_dim != 1 || a_dim > e_dim || e_dim > INT32_MAX)
+    return -1;
+  if (select_scores(scores, indices, e_dim, a_dim))
+    return -1;
+  float maximum = scores[indices[0]], sum = 0.f;
+  for (size_t i = 0; i < e_dim; i++)
+    sum += expf(scores[i] - maximum);
+  for (size_t i = 0; i < a_dim; i++)
+    routes[i] = expf(scores[indices[i]] - maximum) / sum;
+  return 0;
+}
+
+int ck_routed_bf16_swiglu_checked(
+    const float *input, size_t input_elements, const int32_t *indices,
+    size_t indices_elements, const float *routes, size_t routes_elements,
+    const uint16_t *gate, size_t gate_elements, const uint16_t *up,
+    size_t up_elements, const uint16_t *down, size_t down_elements,
+    float *output, size_t output_elements, size_t r_dim, size_t k_dim,
+    size_t e_dim, size_t a_dim, size_t n_dim, size_t w_dim) {
+  if (!input || !valid_span(input_elements, r_dim, k_dim, 4) || !indices ||
+      !valid_span(indices_elements, r_dim, a_dim, 4) || !routes ||
+      !valid_span(routes_elements, r_dim, a_dim, 4) || !gate ||
+      !valid_span(gate_elements, e_dim, w_dim, 2) || !up ||
+      !valid_span(up_elements, e_dim, w_dim, 2) || !down ||
+      !valid_span(down_elements, e_dim, w_dim, 2) || !output ||
+      !valid_span(output_elements, r_dim, k_dim, 4))
+    return -1;
+  const Span spans[] = {
+      {input, input_elements * 4},   {indices, indices_elements * 4},
+      {routes, routes_elements * 4}, {gate, gate_elements * 2},
+      {up, up_elements * 2},         {down, down_elements * 2},
+      {output, output_elements * 4}};
+  if (!disjoint(spans, sizeof spans / sizeof spans[0], 1))
+    return -1;
+  if (r_dim != 1 || !n_dim || n_dim > 8192 || n_dim % 8 || k_dim % 8 ||
+      w_dim % k_dim || w_dim / k_dim != n_dim || a_dim > e_dim)
+    return -1;
+  for (size_t i = 0; i < a_dim; i++)
+    if (indices[i] < 0 || (size_t)indices[i] >= e_dim || !isfinite(routes[i]))
+      return -1;
+  float act[8192];
+  memset(output, 0, k_dim * sizeof(float));
+  for (size_t i = 0; i < a_dim; i++) {
+    size_t offset = (size_t)indices[i] * w_dim;
+    for (size_t j = 0; j < n_dim; j++) {
+      float g = rn(dot(input, gate + offset + j * k_dim, k_dim));
+      float v = rn(dot(input, up + offset + j * k_dim, k_dim));
+      act[j] = rn(rn(g * sigmoid(g)) * v);
+    }
+    for (size_t j = 0; j < k_dim; j++)
+      output[j] += routes[i] * rn(dot(act, down + offset + j * n_dim, n_dim));
+  }
+  for (size_t j = 0; j < k_dim; j++)
+    output[j] = rn(output[j]);
+  return 0;
+}
+
+extern void deepseek_mla_attention_decode_bf16_phases_workspace(
+    const float *, const float *, const float *, float *, int, int, int, int,
+    int, int, int, float, float *, size_t);
+int ck_mla_yarn_step_checked(
+    const float *raw_query, size_t raw_query_elements, const float *latent,
+    size_t latent_elements, const float *expanded, size_t expanded_elements,
+    const float *cache, size_t cache_elements, const int32_t *position,
+    size_t position_elements, float *output, size_t output_elements,
+    float *next_cache, size_t next_cache_elements, size_t r_dim, size_t q_dim,
+    size_t p_dim, size_t u_dim, size_t z_dim, size_t a_dim, size_t t_dim,
+    size_t n_dim, size_t h_dim, size_t v_dim, size_t d_dim, size_t k_dim,
+    size_t b_dim, size_t f_dim, size_t s_dim) {
+  if (!raw_query || !valid_span(raw_query_elements, r_dim, q_dim, 4) ||
+      !latent || !valid_span(latent_elements, r_dim, p_dim, 4) || !expanded ||
+      !valid_span(expanded_elements, r_dim, u_dim, 4) || !cache ||
+      !valid_span(cache_elements, z_dim, a_dim, 4) || !position ||
+      !valid_span(position_elements, r_dim, r_dim, 4) || !output ||
+      !valid_span(output_elements, r_dim, k_dim, 4) || !next_cache ||
+      !valid_span(next_cache_elements, z_dim, a_dim, 4))
+    return -1;
+  const Span spans[] = {
+      {raw_query, raw_query_elements * 4},  {latent, latent_elements * 4},
+      {expanded, expanded_elements * 4},    {cache, cache_elements * 4},
+      {position, position_elements * 4},    {output, output_elements * 4},
+      {next_cache, next_cache_elements * 4}};
+  if (!disjoint(spans, sizeof spans / sizeof spans[0], 2))
+    return -1;
+  /* Cache rows are K heads followed by V heads. Each head owns T padded rows.
+   */
+  if (r_dim != 1 || !t_dim || t_dim > 4096 || position[0] < 0 ||
+      (size_t)position[0] >= t_dim || !h_dim || h_dim > 128 || !n_dim ||
+      n_dim > 256 || !v_dim || v_dim > 256 || !d_dim || d_dim % 2 ||
+      d_dim > 128 || p_dim <= d_dim || v_dim > n_dim + d_dim ||
+      q_dim != h_dim * (n_dim + d_dim) || q_dim > 8192 ||
+      u_dim != h_dim * (n_dim + v_dim) || k_dim != h_dim * v_dim ||
+      z_dim != 2 * h_dim || a_dim != t_dim * (n_dim + d_dim) || b_dim < 2 ||
+      !s_dim || !f_dim)
+    return -1;
+  size_t stride = n_dim + d_dim, half = d_dim / 2, pos = position[0];
+  double low =
+      floor(half * log(s_dim / (32. * 6.283185307179586)) / log((double)b_dim));
+  double high =
+      ceil(half * log(s_dim / 6.283185307179586) / log((double)b_dim));
+  low = fmax(low, 0.);
+  high = fmin(high, (double)d_dim - 1.);
+  if (high <= low)
+    return -1;
+  float query[8192], scores[4096], cs[64], sn[64];
+  for (size_t j = 0; j < half; j++) {
+    float ramp =
+        fminf(1.f, fmaxf(0.f, ((float)j - (float)low) / (float)(high - low)));
+    float mask = 1.f - ramp;
+    float freq = powf((float)b_dim, (float)j / half);
+    float theta = pos * ((1.f / (f_dim * freq)) * (1.f - mask) + mask / freq);
+    cs[j] = rn(cosf(theta));
+    sn[j] = rn(sinf(theta));
+  }
+  memcpy(next_cache, cache, cache_elements * sizeof(float));
+  float *keys = next_cache, *values = next_cache + h_dim * a_dim;
+  for (size_t h = 0; h < h_dim; h++) {
+    float *q = query + h * stride, *key = keys + h * a_dim + pos * stride;
+    const float *src = expanded + h * (n_dim + v_dim);
+    memcpy(q, raw_query + h * stride, n_dim * sizeof(float));
+    memcpy(key, src, n_dim * sizeof(float));
+    memcpy(values + h * a_dim + pos * stride, src + n_dim,
+           v_dim * sizeof(float));
+    for (size_t i = 0; i < 2; i++) {
+      const float *raw =
+          i ? latent + p_dim - d_dim : raw_query + h * stride + n_dim;
+      float *y = (i ? key : q) + n_dim;
+      for (size_t j = 0; j < half; j++) {
+        float x = raw[j * 2], z = raw[j * 2 + 1];
+        y[j] = rn(rn(x * cs[j]) - rn(z * sn[j]));
+        y[half + j] = rn(rn(z * cs[j]) + rn(x * sn[j]));
+      }
+    }
+  }
+  double scale = 1. + .0707 * log((double)f_dim);
+  deepseek_mla_attention_decode_bf16_phases_workspace(
+      query, keys, values, output, (int)h_dim, (int)h_dim, (int)pos + 1,
+      (int)stride, (int)v_dim, (int)t_dim, (int)stride,
+      (float)(scale * scale / sqrt((double)stride)), scores, sizeof scores);
+  return 0;
 }

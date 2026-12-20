@@ -729,6 +729,7 @@ static void ds_mla_attention_f32_query_range(const float *q,
                                              int query_step,
                                              int bf16_phases)
 {
+    (void)num_tokens; /* The caller partitions the validated range by query. */
     for (int query = query_begin; query < query_end; query += query_step) {
         const int t = query / num_heads;
         const int h = query - t * num_heads;

@@ -130,7 +130,7 @@ static int ck_contraction(const char *text, int at, int len) {
     return 0;
 }
 
-static int ck_case_spans(const char *text, int len, int32_t *ends, int group_numbers) {
+static inline int ck_case_spans(const char *text, int len, int32_t *ends, int group_numbers) {
     if ((size_t)len > SIZE_MAX / sizeof(int32_t))
         return -1;
     unsigned char *classes = malloc((size_t)len);
