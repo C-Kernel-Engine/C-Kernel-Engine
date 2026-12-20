@@ -5,16 +5,11 @@ import torch
 from version.v8.scripts.xray_numerical_parity_v8 import _metrics
 
 
-def bf(x):
-    return x.bfloat16().float()
-
-
-def rms(x, g):
-    return bf(x * torch.rsqrt(x.square().mean(-1, True) + 1e-5) * g)
+from tests.wide_ordered_reference import accelerator, attention, bf, delta_step, rms, serial, sigmoid, unary
 
 
 def relu(x):
-    return bf(bf(16 * (x / 16).tanh()).relu().square())
+    return bf(bf(16 * unary(x / 16, "tanhf")).relu().square())
 
 
 def unpack(w, s, r, c):
@@ -25,6 +20,9 @@ def unpack(w, s, r, c):
 
 def ordered_logits(x, rows):
     """Eight FP32 lanes and adjacent pair reductions from bf16_logits_checked."""
+    if accelerator is not None:
+        matrix = rows.view(torch.uint16).numpy()
+        return torch.from_numpy(accelerator.lanes(x.flatten().numpy(), matrix))
     columns = x.reshape(-1, 8)
     result = []
     for block in rows.split(4096):
@@ -38,15 +36,25 @@ def ordered_logits(x, rows):
     return torch.cat(result)
 
 
+def mx_projection(x, data, scales, rows, columns):
+    # Scale each group after its left-to-right reduction, then add groups.
+    if accelerator is not None:
+        return torch.from_numpy(accelerator.mx(
+            x.flatten().numpy(), data.flatten().numpy(), scales.flatten().numpy(), rows))
+    values = unpack(data, torch.full_like(scales, 127), rows, columns)
+    dots = serial((values * x).reshape(rows, -1, 32))
+    return serial(torch.ldexp(dots, scales.reshape_as(dots).int() - 127))
+
+
 def expected(op, x, w):
     if op == "bf16_token_lookup":
         return w[0][x[0].item()].float()
     if op == "wide_read_rms":
-        return rms(w[0].sigmoid() @ x[0], w[1])
+        return rms(serial(sigmoid(w[0]).reshape(-1, 1) * x[0], 0), w[1])
     if op == "wide_write":
-        return x[0] * (1 - 0.1 * (-w[1]).sigmoid()[:, None]) + x[1] * 2 * w[0].sigmoid()[:, None]
+        return x[0] * (1 - 0.1 * sigmoid(-w[1])[:, None]) + x[1] * 2 * sigmoid(w[0])[:, None]
     if op == "bf16_matvec":
-        return bf(x[0] @ w[0].float().T)
+        return bf(ordered_logits(x[0], w[0]))
     if op == "bf16_logits":
         # Bound temporary storage for the vocabulary projection.
         return torch.cat([x[0] @ rows.float().T for rows in w[0].split(4096)], -1)
@@ -60,35 +68,17 @@ def expected(op, x, w):
         return torch.cat(x, -1)
     if op == "causal_silu_step":
         buf = torch.cat((x[1], x[0].T), 1)
-        return bf(torch.nn.functional.silu((buf * w[0]).sum(-1))), buf[:, 1:]
+        conv = serial(buf * w[0])
+        return bf(conv * sigmoid(conv)), buf[:, 1:]
     if op == "multi_delta_step":
-        q, k, v, b, d, z, state = x
-        h = d.numel()
-        state = state.reshape(h, q.numel() // h, -1)
-        alpha = (-w[0].exp() * torch.nn.functional.softplus(d.flatten() + w[1])).exp()
-        state = state * alpha[:, None, None]
-        normalize = lambda y: y / (y.square().sum(-1, True) + 1e-6).sqrt()
-        k = normalize(k.reshape(h, b.numel() // h, -1))
-        v = v.reshape(h, b.numel() // h, -1)
-        for i, strength in enumerate(b.reshape(h, -1).sigmoid().T):
-            key = k[:, i]
-            residual = v[:, i] - torch.einsum("hk,hkv->hv", key, state)
-            state += torch.einsum("hk,hv,h->hkv", key, residual, strength)
-        out = torch.einsum("hk,hkv->hv", normalize(q.reshape(h, -1)), state) / state.shape[1] ** 0.5
-        return rms(bf(out) * torch.nn.functional.silu(z.view_as(out)), w[2].view_as(out)), state
+        return delta_step(x, w)
     if op == "causal_mqa_step":
-        q, k, v, cache, pos = x
-        t = pos.item()
-        cache = cache.clone()
-        cache[t] = torch.cat((k, v), 1)
-        keys, values = cache[: t + 1].chunk(2, 1)
-        a = (q.reshape(-1, k.numel()) @ keys.T / k.numel() ** 0.5).softmax(-1)
-        return bf(a @ values), cache
+        return attention(x)
     if op == "sigmoid_topk_router":
-        s = x[0].sigmoid()
+        s = sigmoid(x[0])
         ids = (s + w[0]).argsort(descending=True, stable=True)[:, : x[1]]
         selected = s.gather(1, ids)
-        return ids, selected / selected.sum() * 3.16
+        return ids, selected / serial(torch.cat((selected.new_full((1,), 1e-20), selected.flatten()))) * 3.16
     if op == "latent_mxfp4":
         latent, ids, weights = x
         k = latent.numel()
@@ -96,8 +86,8 @@ def expected(op, x, w):
         accum = torch.zeros_like(latent)
         for e, scale in zip(ids.flatten(), weights.flatten()):
             a, b, c, d = (t[e] for t in w)
-            hidden = relu(bf(latent @ unpack(a, b, inner, k).T))
-            accum += (hidden @ unpack(c, d, k, inner).T) * scale
+            hidden = relu(bf(mx_projection(latent, a, b, inner, k)))
+            accum += mx_projection(hidden, c, d, k, inner) * scale
         return bf(accum)
     raise ValueError(op)
 
@@ -129,15 +119,24 @@ def compare(seq, memory, arena, *, propagate=False, state=None, capture=None, ro
             key = name.removeprefix("external:")
             return get(key, seq.graph.buffers[key]["shape"])
 
-        inputs = [propagated[n] if n in propagated else activation(n) for n in node["graph_slots"]["inputs"].values()]
+        inputs = []
+        for name in node["graph_slots"]["inputs"].values():
+            if name in propagated:
+                inputs.append(propagated[name])
+            elif state is None or name in ("external:token", "external:position"):
+                inputs.append(activation(name))
+            else:
+                raise ValueError(f"missing independent oracle activation {name}")
         weights = [get(n, seq.graph.weights[n][0]) for n in node.get("weight_refs", {}).values()]
         if op not in ("bf16_logits", "bf16_matvec", "bf16_token_lookup", "latent_mxfp4"):
             weights = [t.float() for t in weights]
         if op == "sigmoid_topk_router":
             inputs.append(node["params"]["K"])
         if state is not None and op == "bf16_logits":
-            # No later operation consumes the vocabulary scores.
-            if capture is None:
+            # Router scores use this same operation. Only the terminal
+            # vocabulary projection is dead between capture boundaries.
+            outputs = node["graph_slots"]["outputs"].values()
+            if capture is None and seq.values["predictions"] in outputs:
                 continue
             refs = ordered_logits(inputs[0], weights[0])
         else:
@@ -165,11 +164,52 @@ def compare(seq, memory, arena, *, propagate=False, state=None, capture=None, ro
     return report
 
 
-def replay_checked_sequence(folder, seq, ir, tokens, observe, *, route=None):
+def private_arena(folder, layout):
+    """Protect the weight file and reserve a fresh activation tail on Linux."""
+    import ctypes
+    import json
+    import mmap
+    import os
+    import sys
+
+    size, start = layout["total_size"], layout["activations_base"]
+    descriptor = folder / "shared-weights.json"
+    with (folder / "arena.bin").open("rb") as f:
+        stored = os.fstat(f.fileno()).st_size
+        if not descriptor.exists():
+            if stored != size:
+                raise ValueError("incorrect arena size")
+            return mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_COPY)
+        if (not 0 < start < size or stored < start or
+                json.loads(descriptor.read_text()) != {
+                    "file_bytes": stored, "weights_end": start, "arena_bytes": size}):
+            raise ValueError("shared weight size or layout mismatch")
+        if not sys.platform.startswith("linux"):
+            raise RuntimeError("shared weight mappings require Linux")
+        # Reserve the full range before overlaying only the weight pages.
+        # MAP_FIXED never reaches outside this owned anonymous allocation.
+        area = mmap.mmap(-1, size, flags=mmap.MAP_PRIVATE | mmap.MAP_ANONYMOUS)
+        address = ctypes.addressof(ctypes.c_char.from_buffer(area))
+        mapping = ctypes.CDLL(None, use_errno=True).mmap
+        mapping.restype = ctypes.c_void_p
+        mapping.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int,
+                            ctypes.c_int, ctypes.c_int, ctypes.c_long]
+        fixed = 0x10  # Linux MAP_FIXED
+        if mapping(address, start, mmap.PROT_READ | mmap.PROT_WRITE,
+                   mmap.MAP_PRIVATE | fixed, f.fileno(), 0) != address:
+            area.close()
+            raise OSError(ctypes.get_errno(), "shared weight mapping failed")
+        return area
+
+
+def replay_checked_sequence(folder, seq, ir, tokens, observe, *, boundaries=None, completed=None, route=None):
     """Compare trusted generated steps against independent PyTorch state."""
     import ctypes
-    import mmap
 
+    if boundaries is None:
+        boundaries = {len(tokens): observe}
+    if not tokens or not boundaries or max(boundaries) != len(tokens) or min(boundaries) < 1:
+        raise ValueError("invalid capture boundaries")
     memory = ir["memory"]
     size = memory["arena"]["total_size"]
     regions = {b["name"]: b for b in memory["activations"]["buffers"]}
@@ -177,7 +217,7 @@ def replay_checked_sequence(folder, seq, ir, tokens, observe, *, route=None):
     fn = getattr(ctypes.CDLL(str((folder / "generated.so").resolve())), entry)
     fn.argtypes = [ctypes.c_void_p, ctypes.c_size_t]
     state = {}
-    with (folder / "arena.bin").open("rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_COPY) as arena:
+    with private_arena(folder, memory["arena"]) as arena:
         if len(arena) != size:
             raise ValueError("incorrect arena size")
         address = ctypes.addressof(ctypes.c_uint8.from_buffer(arena))
@@ -192,7 +232,11 @@ def replay_checked_sequence(folder, seq, ir, tokens, observe, *, route=None):
                 if fn(address, size):
                     raise ValueError(f"generated step failed at position {pos}")
                 compare(seq, memory, arena, propagate=True, state=state,
-                        capture=observe if pos == len(tokens) - 1 else None, route=route)
+                        capture=boundaries.get(pos + 1), route=route)
+                if completed is not None and pos + 1 in boundaries:
+                    completed(pos + 1)
+                if len(tokens) >= 64 and (pos + 1) % 64 == 0:
+                    print(f"Checked replay {pos + 1}/{len(tokens)}", flush=True)
                 for old, new in seq.states.items():
                     a, b = regions[old], regions[new]
                     ctypes.memmove(address + a["abs_offset"], address + b["abs_offset"], a["size"])

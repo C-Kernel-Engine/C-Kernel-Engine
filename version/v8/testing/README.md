@@ -112,6 +112,19 @@ BF16 execution path. Dynamic MXFP8 activation parity remains unverified.
 Preserve the first storage difference and first tolerance failure separately.
 Contexts exceeding the KV allocation remain blocked.
 
+Capture both boundaries in one forward traversal. Only the final vocabulary
+projection can be omitted from intermediate reference rows. Router projections
+always use independent scores. The ordered FP32 reference defaults to PyTorch
+and NumPy. Optional verification-only acceleration with Numba uses
+`CK_XRAY_COMPILE_ORACLE=1 NUMBA_NUM_THREADS=4`. Run the wide decoder tests
+with and without this flag before collecting accelerated evidence.
+
+For local Linux diagnostics, pass `--reuse-weights /path/to/old/bundle` to
+`build_nano_v8.py` with a fresh destination. This compares packed tensors
+against the source shards and links the base and draft arenas. New activation
+pages are private. Keep the source files immutable for the duration of use.
+Rebuild without the flag for a portable bundle.
+
 ### First-token ranking on provisioned GGUFs
 
 The case manifest records CKE prompt IDs and exact checkpoint digests. It

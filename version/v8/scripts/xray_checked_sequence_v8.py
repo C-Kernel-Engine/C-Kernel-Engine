@@ -1,6 +1,7 @@
 """Teacher-forced X-Ray capture for checked, single-token wide decoder entries."""
 
 import json
+from copy import deepcopy
 
 from version.v8.scripts.checked_sequence_v8 import V8, read
 
@@ -65,11 +66,36 @@ class RouterReplay:
         for key, call in self.calls.items():
             if call["positions"] != length:
                 raise ValueError(f"incomplete router capture {key}")
-        return self.calls
+        # Later tokens keep updating the live counts during multi-prefix replay.
+        return deepcopy(self.calls)
 
 
 def capture(folder, seq, ir, identity, tokens, output, model):
+    return capture_prefixes(folder, seq, ir, identity, tokens, {len(tokens): output}, model)[len(tokens)]
+
+
+def capture_prefixes(folder, seq, ir, identity, tokens, outputs, model, *, on_capture=None):
+    """Observe multiple ends of the same teacher-forced prefix in one replay."""
     from tests.wide_decoder_reference import replay_checked_sequence
+
+    sinks = {n: _sink(folder, seq, ir, identity, tokens[:n], path, model)
+             for n, path in outputs.items()}
+    routes = RouterReplay(seq)
+    results = {}
+
+    def completed(n):
+        results[n] = sinks[n][1]()
+        results[n]["routing"] = routes.finish(n)
+        if on_capture is not None:
+            on_capture(n, results[n])
+
+    replay_checked_sequence(folder, seq, ir, tokens, None,
+                            boundaries={n: pair[0] for n, pair in sinks.items()},
+                            completed=completed, route=routes.observe)
+    return results
+
+
+def _sink(folder, seq, ir, identity, tokens, output, model):
     from version.v8.scripts.xray_decoder_pytorch_v8 import _write_tensor, profile
 
     selected = {}
@@ -106,16 +132,17 @@ def capture(folder, seq, ir, identity, tokens, output, model):
             if key == scores:
                 ranking[side] = tensor.argmax().item()
 
-    routes = RouterReplay(seq)
-    replay_checked_sequence(folder, seq, ir, tokens, observe, route=routes.observe)
-    ranking["top1_match"] = ranking["subject"] == ranking["oracle"]
-    limits = profile(list(selected), {})
-    limits["name"] = "checked_sequence_fp32"
-    limits["observed_storage"]["default"] = "fp32"
-    limits["dtype_thresholds"]["fp32"] = read(
-        V8 / "parity_profiles/text_ck_persistent_replay_v1.json")["dtype_thresholds"]["fp32"]
-    return dict(**manifests, routing=routes.finish(len(tokens)), ranking=ranking, profile=limits, tokens=dict(subject=tokens, oracle=tokens),
-                build=dict(build_identity_sha256=identity))
+    def finish():
+        ranking["top1_match"] = ranking["subject"] == ranking["oracle"]
+        limits = profile(list(selected), {})
+        limits["name"] = "checked_sequence_fp32"
+        limits["observed_storage"]["default"] = "fp32"
+        limits["dtype_thresholds"]["fp32"] = read(
+            V8 / "parity_profiles/text_ck_persistent_replay_v1.json")["dtype_thresholds"]["fp32"]
+        return dict(**manifests, ranking=ranking, profile=limits, tokens=dict(subject=tokens, oracle=tokens),
+                    build=dict(build_identity_sha256=identity))
+
+    return observe, finish
 
 
 def verify_weights(folder, seq, memory, checkpoint):

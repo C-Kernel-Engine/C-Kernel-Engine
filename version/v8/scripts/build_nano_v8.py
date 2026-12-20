@@ -27,12 +27,18 @@ def index(folder, spec):
     return tensors
 
 
-def pack(folder, seq, layout, tensors):
+def pack(folder, seq, layout, tensors, reuse=None):
     from contextlib import ExitStack
 
     path = folder / "arena.partial"
-    with ExitStack() as stack, path.open("wb") as out:
-        out.truncate(layout["arena"]["total_size"])
+    if reuse is not None:
+        reuse = reuse.resolve(strict=True)
+        if (folder / "arena.bin").exists() or reuse.stat().st_size < layout["arena"]["activations_base"]:
+            raise ValueError("shared arena requires a fresh target and complete weights")
+    with ExitStack() as stack:
+        out = stack.enter_context(reuse.open("rb") if reuse else path.open("xb"))
+        if not reuse:
+            out.truncate(layout["arena"]["total_size"])
         handles = {}
         for i in layout["weights"]["entries"]:
             key = i["name"]
@@ -57,16 +63,36 @@ def pack(folder, seq, layout, tensors):
                     raise ValueError(n)
                 if source not in handles:
                     handles[source] = stack.enter_context(source.open("rb"))
+                if reuse:
+                    source_file = handles[source]
+                    source_file.seek(start)
+                    while size:
+                        chunk = min(size, 8 << 20)
+                        data = source_file.read(chunk)
+                        if len(data) != chunk or out.read(chunk) != data:
+                            raise ValueError(f"shared weight mismatch for {n}")
+                        size -= chunk
+                    continue
                 while size:
                     copied = os.sendfile(out.fileno(), handles[source].fileno(), start, size)
                     if not copied:
                         raise EOFError(n)
                     size -= copied
                     start += copied
+    if reuse:
+        (folder / "arena.bin").symlink_to(reuse)
+        stored = reuse.stat().st_size
+        (folder / "shared-weights.json").write_text(json.dumps({
+            "file_bytes": stored, "weights_end": layout["arena"]["activations_base"],
+            "arena_bytes": layout["arena"]["total_size"],
+        }))
+        return stored
     path.replace(folder / "arena.bin")
+    (folder / "shared-weights.json").unlink(missing_ok=True)
+    return layout["arena"]["total_size"]
 
 
-def emit(folder, seq, layout):
+def emit(folder, seq, layout, stored_size=0):
     buffers = {i["name"]: i for i in layout["activations"]["buffers"]}
 
     def offset(key):
@@ -84,7 +110,7 @@ def emit(folder, seq, layout):
     entry = seq.graph.circuit["native_entry"]["function"]
     return f"""extern int {entry}(uint8_t *,size_t);
 static const Transition {entry}_states[]={{{",".join(slots)}}};
-static Model {folder.name}={{.run={entry},.size={layout["arena"]["total_size"]},.start={base},
+static Model {folder.name}={{.run={entry},.stored_size={stored_size},.size={layout["arena"]["total_size"]},.start={base},
 .embeddings={embeddings},.token={offset("token")},.position={offset("position")},.hidden={offset("hidden")},
 .previous={offset("previous") if "previous" in buffers else 0},.logits={offset("predictions")},
 .transitions={entry}_states,.count={len(slots)},.capacity={seq.d["context"]}}};
@@ -102,7 +128,9 @@ def write_tokens(weights,dest):
             f.write(struct.pack("<I", len(b)) + b)
 
 
-def build(weights, dest, context):
+def build(weights, dest, context, reuse=None):
+    if reuse is not None and dest.exists():
+        raise ValueError("shared weights require a fresh destination")
     spec = read(V8 / "circuits/components/nemochonk_nano.json")
     tensors = index(weights, spec)
     objects = []
@@ -114,8 +142,9 @@ def build(weights, dest, context):
         report = validate_entry(seq.graph.circuit, folder)
         (folder / "verification.json").write_text(json.dumps(report, indent=2))
         (folder / "verification.html").write_text(memory_html(report))
-        header += emit(folder, seq, layout["memory"])
-        pack(folder, seq, layout["memory"], tensors)
+        source = reuse / mode / "arena.bin" if reuse else None
+        stored_size = pack(folder, seq, layout["memory"], tensors, source)
+        header += emit(folder, seq, layout["memory"], stored_size)
         obj = folder / "entry.o"
         subprocess.run(
             [
@@ -174,5 +203,7 @@ if __name__ == "__main__":
     a.add_argument("weights", type=Path)
     a.add_argument("destination", type=Path)
     a.add_argument("--context", type=int, default=2048)
+    a.add_argument("--reuse-weights", type=Path,
+                   help="verify and link existing base/draft arenas into a fresh local bundle")
     args = a.parse_args()
-    build(args.weights, args.destination, args.context)
+    build(args.weights, args.destination, args.context, args.reuse_weights)

@@ -168,29 +168,66 @@ def xray(folder, name, backend, length):
     )
 
 
+def capture_checked_prefixes(folder, name, lengths):
+    """Verify the checkpoint once and walk a shared prefix with independent states."""
+    import tempfile
+    from version.v8.scripts.nemochonk_nano_v8 import decoder
+    from version.v8.scripts.xray_checked_sequence_v8 import inspect_sequence, capture_prefixes, verify_weights
+
+    config = load(folder / "capture.json")
+    runtime = Path(config["runtime"]).resolve()
+    if (runtime / "base").is_dir():
+        runtime = runtime / "base"
+    seq, ir, identity = inspect_sequence(runtime, decoder)
+    limit, vocab = seq.d["context"], seq.d["vocab"]
+    rows, outputs = {}, {}
+    for n in lengths:
+        if type(n) is not int or n <= 0:
+            raise ValueError("invalid capture length")
+        if n > min(limit, len(config["tokens"])):
+            rows[str(n)] = dict(status="blocked", reason="insufficient runtime capacity or token prefix", capacity=limit)
+        else:
+            outputs[n] = folder / "pytorch" / str(n)
+    if not outputs:
+        return rows
+    tokens = config["tokens"][:max(outputs)]
+    if any(type(t) is not int or not 0 <= t < vocab for t in tokens):
+        raise ValueError("invalid capture token")
+    print(f"Checking {name} packed weights for prefixes {sorted(outputs)}", flush=True)
+    verify_weights(runtime, seq, ir["memory"], Path(config["checkpoint"]).resolve())
+    print(f"Verified {name} weights, build {identity}", flush=True)
+    runs = {}
+    for n, target in outputs.items():
+        target.mkdir(parents=True, exist_ok=True)
+        run = Path(tempfile.mkdtemp(dir=target, prefix="capture-")).resolve()
+        (run / "ids.json").write_text(json.dumps(tokens[:n]))
+        runs[n] = run
+
+    def record(n, data):
+        for key, value in data.items():
+            (outputs[n] / (key + ".json")).write_text(json.dumps(value, allow_nan=False))
+        rows[str(n)] = dict(xray(folder, name, "pytorch", n), capture=str(runs[n]))
+        print(f"{name} prefix {n} {rows[str(n)]['status']}", flush=True)
+
+    capture_prefixes(runtime, seq, ir, identity, tokens, runs, name, on_capture=record)
+    return rows
+
+
 def capture_pytorch(folder, name, length):
     """Run the repository's decoder oracle on a trusted, provisioned prefix."""
     from version.v8.scripts.xray_decoder_pytorch_v8 import profile
 
+    if name == NANO:
+        return capture_checked_prefixes(folder, name, [length])[str(length)]
     config = load(folder / "capture.json")
     runtime = Path(config["runtime"]).resolve()
     checkpoint = Path(config["checkpoint"]).resolve()
-    checked = name == NANO
-    if checked:
-        from version.v8.scripts.nemochonk_nano_v8 import decoder
-        from version.v8.scripts.xray_checked_sequence_v8 import inspect_sequence, capture, verify_weights
-
-        if (runtime / "base").is_dir():
-            runtime = runtime / "base"
-        seq, ir, identity = inspect_sequence(runtime, decoder)
-        limit, vocab = seq.d["context"], seq.d["vocab"]
-    else:
-        call = runtime / "lowered_prefill_call.json"
-        metadata = load(call)["config"]
-        if metadata["model"] != name:
-            raise ValueError("runtime model does not match requested circuit")
-        limit = min(metadata["context_length"], metadata["max_seq_len"])
-        vocab = metadata["vocab_size"]
+    call = runtime / "lowered_prefill_call.json"
+    metadata = load(call)["config"]
+    if metadata["model"] != name:
+        raise ValueError("runtime model does not match requested circuit")
+    limit = min(metadata["context_length"], metadata["max_seq_len"])
+    vocab = metadata["vocab_size"]
     if length > limit or length > len(config["tokens"]):
         return dict(status="blocked", reason="insufficient runtime capacity or token prefix", capacity=limit)
     tokens = config["tokens"][:length]
@@ -203,14 +240,6 @@ def capture_pytorch(folder, name, length):
     run = Path(tempfile.mkdtemp(dir=target, prefix="capture-")).resolve()
     ids = run / "ids.json"
     ids.write_text(json.dumps(tokens))
-    if checked:
-        verify_weights(runtime, seq, ir["memory"], checkpoint)
-        data = capture(runtime, seq, ir, identity, tokens, run, name)
-        for key, value in data.items():
-            (target / (key + ".json")).write_text(json.dumps(value, allow_nan=False))
-        row = xray(folder, name, "pytorch", length)
-        row["capture"] = str(run)
-        return row
     with (run / "capture.log").open("w") as log:
         result = subprocess.run(
             [
@@ -402,19 +431,22 @@ def main():
         checks = attempt(check, name, providers, args.artifacts, args.generate, args.nano_context, args.nano_bundle)
         row = {"checks": checks}
         if args.action == "verify":
-            row["xray"] = {
-                b: {
-                    str(n): (
-                        attempt(capture_pytorch, args.artifacts / name, name, n)
-                        if args.capture_pytorch
-                        and b == "pytorch"
-                        and (args.artifacts / name / "capture.json").is_file()
-                        else attempt(xray, args.artifacts / name, name, b, n)
-                    )
-                    for n in CONTEXTS
-                }
-                for b in ORACLES
-            }
+            folder = args.artifacts / name
+            run_capture = args.capture_pytorch and (folder / "capture.json").is_file()
+            row["xray"] = {}
+            for backend in ORACLES:
+                if run_capture and backend == "pytorch" and name == NANO:
+                    results = attempt(capture_checked_prefixes, folder, name, CONTEXTS)
+                    if results.get("status") == "fail":
+                        results = {str(n): results.copy() for n in CONTEXTS}
+                    row["xray"][backend] = results
+                else:
+                    row["xray"][backend] = {
+                        str(n): (attempt(capture_pytorch, folder, name, n)
+                                 if run_capture and backend == "pytorch"
+                                 else attempt(xray, folder, name, backend, n))
+                        for n in CONTEXTS
+                    }
             if name == NANO:
                 worker = dict(status='blocked', reason='requires --nano-worker and matching checked bundle')
                 if args.nano_worker and all(checks.get(v, {}).get('generated', {}).get('memory') == 'pass'
