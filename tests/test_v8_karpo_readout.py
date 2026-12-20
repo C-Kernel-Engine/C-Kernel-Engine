@@ -14,6 +14,7 @@ from version.v8.decision.capture_karpo_readout_reference import (
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 
 
+@pytest.mark.filterwarnings("error:BRING-UP REDUCTION GAP:RuntimeWarning")
 def test_generated_readout_with_unequal_choice_counts(tmp_path):
     torch = pytest.importorskip("torch")
     graph, config, declarations = build_circuit(3, width=9, labels=5)

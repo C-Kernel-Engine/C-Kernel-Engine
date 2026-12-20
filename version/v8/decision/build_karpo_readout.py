@@ -1,5 +1,6 @@
 """Declare Karpo's FP32 readout from supplied final backbone marker rows."""
 
+from version.v8.decision.build_packed_option_readout import candidate_softmax, scalar_prefill_contract
 from version.v8.scripts.replay_bf16_projection_bundle_v8 import projection_graph
 
 
@@ -14,10 +15,11 @@ def build_circuit(questions, width=1024, labels=255):
     graph["activation_buffers"] = {name: {"shape": shape} for name, shape in shapes.items()}
     graph["activation_bindings"] = {name: name for name in shapes}
     projection = "linear_rows_checked_no_bias"
-    softmax = "prefix_softmax_rows_checked"
+    graph.setdefault("required_numerical_contracts", {})[projection] = scalar_prefill_contract(projection)
     graph["block_types"]["block"]["body"]["ops"] = [
         {
-            "id": "readout", "op": projection, "kernel": projection + "_f32", "returns_status": True,
+            "id": "readout", "op": projection,
+            "kernel": "linear_rows_checked_no_bias_f32", "returns_status": True,
             "weight_refs": {"weight": "readout.weight"},
             "graph_slots": {"inputs": {"input": "external:hidden"}, "outputs": {"output": "scores"}},
             "params": {"M": questions, "K": width, "N": labels, "call_constants": {
@@ -27,15 +29,8 @@ def build_circuit(questions, width=1024, labels=255):
                 "linear_rows": questions, "linear_input_channels": width, "linear_output_channels": labels,
             }},
         },
-        {
-            "id": "probabilities", "op": softmax, "kernel": softmax + "_f32", "returns_status": True,
-            "graph_slots": {"inputs": {"logits": "scores", "counts": "external:choice_counts"},
-                            "outputs": {"output": "probabilities"}},
-            "params": {"R": questions, "C": labels, "call_constants": {
-                "logits_elements": questions * labels, "count_elements": questions,
-                "output_elements": questions * labels, "rows": questions, "columns": labels,
-            }},
-        },
+        candidate_softmax(questions, labels, name="probabilities", logits="scores",
+                          counts="external:choice_counts", output="probabilities"),
     ]
     config = {"num_layers": 1, "embed_dim": width, "num_heads": 1, "num_kv_heads": 1,
               "head_dim": width, "intermediate_size": width, "context_length": questions,

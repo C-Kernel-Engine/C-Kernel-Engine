@@ -12,6 +12,7 @@ from version.v8.decision.packed_question_layout import PackedQuestionLayout
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 
 
+@pytest.mark.filterwarnings("error:BRING-UP REDUCTION GAP:RuntimeWarning")
 def test_isolated_reads(tmp_path):
     torch = pytest.importorskip("torch")
     torch.manual_seed(91)
@@ -399,3 +400,74 @@ def test_native_string_package(tmp_path):
     for name, prompt in PROMPTS.items():
         result = subprocess.check_output([tmp_path/"lightning/ck-text", prompt], env=env)
         assert json.loads(result) == expected[name]
+
+
+def _active_scores(logits, labels, questions, reads):
+    """Use the independent publisher candidate order, excluding padding cells."""
+    assert labels == sorted({i for read in reads for i in read["candidates"]})
+    active = {}
+    for name, read, row in zip(questions, reads, logits, strict=True):
+        assert len(row) == len(labels)
+        active[name] = [row[labels.index(token)] for token in read["candidates"]]
+    return active
+
+
+def test_candidate_score_alignment():
+    reads = [{"candidates": [7, 4]}, {"candidates": [4]}]
+    names = ["first", "second"]
+    matrix = [[1, 2], [3, 99]]
+    assert _active_scores(matrix, [4, 7], names, reads) == {"first": [2, 1], "second": [3]}
+    with pytest.raises(AssertionError):
+        _active_scores(matrix, [7, 4], names, reads)
+    with pytest.raises(ValueError):
+        _active_scores(matrix[:1], [4, 7], names, reads)
+
+
+@pytest.mark.filterwarnings("error:BRING-UP REDUCTION GAP:RuntimeWarning")
+def test_static_invoice_from_text(tmp_path):
+    """Full-weight deployment with no shared library, Python or tokenizer files at runtime."""
+    import hashlib
+    import subprocess
+    from tempfile import TemporaryDirectory
+
+    from tests.package_nemotron_decision import package
+
+    root = checkpoint()
+    request = json.loads((FIXTURES / "request.json").read_text())
+    # NVIDIA eager BF16, one independent call per question at the same pinned revision.
+    cases = [{
+        "state": request["state"],
+        "reads": json.loads((FIXTURES / "reads.json").read_text()),
+        "scores": json.loads((FIXTURES / "scores.json").read_text()),
+    }, *json.loads((FIXTURES / "additional_states.json").read_text())]
+    longest = max(cases, key=lambda case: sum(r["count"] for r in case["reads"]))
+    # Release the large arena immediately, including on assertion or build failures.
+    with TemporaryDirectory(dir=tmp_path) as work:
+        bundle = Path(work) / "package"
+        package(root, {**request, "state": longest["state"]}, bundle, static=True)
+        plan = json.loads((bundle / "decision.json").read_text())
+        deployed = Path(work) / "standalone"
+        deployed.mkdir()
+        for filename in ("ck-text-static", "arena.bin"):
+            (bundle / filename).rename(deployed / filename)
+        opts = dict(cwd=deployed, env={"PATH": "/nonexistent"}, text=True, timeout=900)
+        cmd = ["./ck-text-static"]
+        assert plan["rows"] == sum(r["count"] for r in longest["reads"])
+        for case in cases:
+            ids = json.loads(subprocess.check_output([*cmd, "--ids", case["state"]], **opts))
+            start = 0
+            for read in case["reads"]:
+                end = start + read["count"]
+                tokens = np.asarray(ids[start:end], dtype="<i4")
+                assert hashlib.sha256(tokens.tobytes()).hexdigest() == read["sha256"]
+                start = end
+            assert start == len(ids) <= plan["rows"]
+        # Rejection must not poison later requests in the same process.
+        lines = ["<SPECIAL_100>", *(case["state"] for case in cases)]
+        run = subprocess.run(cmd, input="\n".join(lines) + "\n", capture_output=True, **opts)
+        assert run.returncode == 1, run.stderr
+        error, *results = map(json.loads, run.stdout.splitlines())
+        assert error == {"error": "invalid input"}
+        for case, result in zip(cases, results, strict=True):
+            actual = _active_scores(result["logits"], plan["labels"], request["questions"], case["reads"])
+            assert actual == case["scores"], case["state"]

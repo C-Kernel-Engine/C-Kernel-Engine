@@ -117,3 +117,33 @@ def test_logical_matmul_requires_a_reduction_without_provider_pin(phase, catalog
     circuit = {"name": "new", "block_types": {"block": {"body": ["q_proj"]}}}
     with pytest.raises(RuntimeError, match="q_proj"):
         check_circuit_reductions(circuit, catalog, phase=phase)
+
+
+@pytest.mark.parametrize("operation,provider", [
+    ("attention_ranges_checked", "attention_ranges_checked_bf16"),
+    ("attention_packed_tree64", "attention_ranges_checked_bf16_tree64"),
+    ("linear_rows_checked_no_bias", "linear_rows_checked_no_bias_f32"),
+])
+def test_shared_decision_reductions_require_exact_provider(operation, provider):
+    from version.v8.decision.build_karpo_readout import build_circuit
+    from version.v8.decision.nemotron_decision import build
+    from version.v8.decision.packed_question_layout import PackedQuestionLayout
+
+    if operation == "linear_rows_checked_no_bias":
+        graph, _, _ = build_circuit(2, width=16, labels=4)
+    else:
+        layout = PackedQuestionLayout((0, 1), (0, 1), ((0, 2, 2, 2),) * 2, (), (("a", 1, ()),))
+        cfg = dict(hidden_size=128, num_attention_heads=2, num_key_value_heads=1,
+                   head_dim=64, intermediate_size=256, num_hidden_layers=1, rms_norm_eps=1e-5)
+        graph = build(cfg, layout, 2, 3, tree64=operation == "attention_packed_tree64").graph
+    circuit = _expand_numerical_operations(graph)
+    assert set(circuit["required_numerical_contracts"]) == {operation}
+    contracts = resolver.load_json(resolver.DEFAULT_CONTRACTS)
+    kernels = resolver.load_kernel_capabilities()
+    plan = resolver.resolve_contract(circuit, contracts, kernels, operation, "prefill", mode="production")
+    assert plan["kernel"]["id"] == provider
+    assert plan["kernel"]["interface_call_abi"] == "validated"
+    # Other implementations of the same mathematical operation must not substitute.
+    del kernels["kernels"][provider]
+    with pytest.raises(resolver.ContractError, match="resolved to 0 kernels"):
+        resolver.resolve_contract(circuit, contracts, kernels, operation, "prefill")
