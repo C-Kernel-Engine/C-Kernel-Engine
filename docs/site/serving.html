@@ -1119,7 +1119,7 @@ filesystem or shell tools. Use <code>--overload</code> only on an idle test serv
 It submits ten streams, requires HTTP 429, aborts the clients, respects the
 server retry interval, then checks recovery.</p>
 <pre><code class="language-sh">tmp=$(mktemp -d)
-cp examples/deepseek-harness/accept.mjs &quot;$tmp/&quot;
+cp version/v8/examples/deepseek-harness/accept.mjs &quot;$tmp/&quot;
 npm install --prefix &quot;$tmp&quot; --ignore-scripts --no-audit --no-fund @deepseek-ai/dsh-llm-pi-ai@0.3.0-rc.4 @earendil-works/pi-ai@1.10.0 tsx@4.23.16
 (cd &quot;$tmp&quot; &amp;&amp; node --import tsx accept.mjs &quot;$OLDPWD/build/q8k&quot; --overload)
 </code></pre>

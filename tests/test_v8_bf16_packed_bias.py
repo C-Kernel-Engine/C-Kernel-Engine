@@ -78,3 +78,16 @@ def test_pinned_zaya_router_projection(tmp_path, layer):
     if actual is None:
         pytest.skip("AVX-512 BF16 is unavailable")
     torch.testing.assert_close(actual, expected, rtol=0, atol=0)
+
+
+def test_packed_high_half_precedes_low_half(tmp_path):
+    """The unit term survives only if the second pair cancels high first."""
+    torch = pytest.importorskip("torch")
+    x = torch.ones((7, 4), dtype=torch.bfloat16)
+    w = torch.tensor([[2**25, 0, 1, -(2**25)]], dtype=torch.bfloat16).repeat(32, 1)
+    actual = run_projection(tmp_path, torch, x, w, torch.zeros(32, dtype=torch.bfloat16), chunk=2)
+    if actual is None:
+        flags = set(Path("/proc/cpuinfo").read_text().split()) if Path("/proc/cpuinfo").exists() else set()
+        assert not ({"avx2", "fma"} <= flags or "avx512_bf16" in flags)
+        pytest.skip("packed BF16 unavailable")
+    assert torch.all(actual == 1)

@@ -65,14 +65,22 @@ def rope_tables(torch, start, stop, rotary_dim):
     return angles.cos().bfloat16(), angles.sin().bfloat16()
 
 
+def packed_cpu_profile():
+    flags = set(Path("/proc/cpuinfo").read_text().split())
+    if "avx512_bf16" in flags:
+        return "packed_avx512_bf16"
+    if {"avx2", "fma"} <= flags:
+        return "packed_avx2_fma"
+    raise ValueError("packed ZAYA requires AVX512 BF16 or AVX2 with FMA")
+
+
 def prepare(checkpoint, directory, capacity):
     import torch
     from safetensors import safe_open
 
     if not 1 <= capacity <= 2048:
         raise ValueError("resident context must be between 1 and 2048")
-    if "avx512_bf16" not in Path("/proc/cpuinfo").read_text().split():
-        raise ValueError("packed ZAYA serving requires AVX512 BF16")
+    packed_cpu_profile()
     config = json.loads((checkpoint / "config.json").read_text())
     if config.get("single_forward") != dict(
         block_size=16, draft_head_type="dspark_markov", markov_rank=256, mask_token_id=4
