@@ -52,15 +52,20 @@ def test_packed_projection_offsets():
         gguf.split_projection_rows(packed, 256, (8, 2, 1))
 
 
-def test_generated_factored_rope(tmp_path):
-    manifest = {"template": json.loads((ROOT / "version/v8/circuits/llama.json").read_text())}
+@pytest.mark.parametrize("circuit,provider", [
+    ("mixtral", "rope_precompute_cache_factored"),
+    ("llama", "rope_precompute_cache_factored_llama_cpu"),
+    ("phi3", "rope_precompute_cache_factored_llama_cpu"),
+])
+def test_generated_factored_rope(tmp_path, circuit, provider):
+    manifest = {"template": json.loads((ROOT / "version/v8/circuits" / f"{circuit}.json").read_text())}
     config = dict(rope_theta=10000.0, rotary_dim=4, head_dim=4, context_length=3,
                   rope_scaling_type="none", rope_scaling_factor=1.0, rope_freq_factors=[2., 4.])
     from version.v8.scripts.replay_rope_init_v8 import replay
     values = replay(tmp_path, manifest, config)
     ops = generate_init_ops(manifest, config)
     ir = {"ops": ops, "config": config}
-    assert ops[0]["kernel"] == "rope_precompute_cache_factored"
+    assert ops[0]["kernel"] == provider
     expected = [fn(t * freq) for fn in (math.cos, math.sin) for t in range(3) for freq in (.5, .0025)]
     assert values == pytest.approx(expected, abs=1e-6)
     with pytest.raises(ValueError, match="long RoPE"):
@@ -155,6 +160,7 @@ def test_widen_fused_projection_views():
 
 
 @pytest.mark.parametrize("circuit,head,rotary,theta,divisor", [
+    ("mixtral", 64, 64, 500000., 32.),
     ("llama", 64, 64, 500000.0, 32.0),
     ("llama", 128, 128, 500000.0, 8.0),
     ("phi3", 128, 96, 10000.0, 1.0),
@@ -171,9 +177,19 @@ def test_generated_factored_cache_against_torch(tmp_path, circuit, head, rotary,
     config = dict(rope_theta=theta, rotary_dim=rotary, head_dim=head, context_length=length,
                   rope_scaling_type="none", rope_scaling_factor=1.0, rope_freq_factors=factors.tolist())
     actual = torch.tensor(replay(tmp_path, manifest, config), dtype=torch.float32)
-    # Match the FP32 frequency and angle rounding in unittest/test_rope.py.
-    exponent = torch.arange(0, rotary, 2, dtype=torch.float32) / rotary
-    denominator = torch.pow(torch.tensor(theta, dtype=torch.float64), exponent.double()).float()
-    angles = torch.outer(torch.arange(length, dtype=torch.float32), 1.0 / denominator) / factors
+    positions = torch.arange(length, dtype=torch.float32)
+    if circuit == "mixtral":
+        exponent = torch.arange(0, rotary, 2, dtype=torch.float32) / rotary
+        denominator = torch.pow(torch.tensor(theta, dtype=torch.float64), exponent.double()).float()
+        angles = torch.outer(positions, 1.0 / denominator) / factors
+    else:
+        # The pinned CPU schedule rounds theta after each recursive FP32 multiply.
+        exponent = torch.tensor(-2.0 / rotary, dtype=torch.float32)
+        scale = torch.tensor(theta, dtype=torch.float64).pow(exponent.double()).float()
+        bands = []
+        for factor in factors:
+            bands.append(positions / factor)
+            positions = positions * scale
+        angles = torch.stack(bands, dim=1)
     reference = torch.stack((torch.cos(angles.double()), torch.sin(angles.double()))).float()
     torch.testing.assert_close(actual.reshape_as(reference), reference, atol=5e-5, rtol=0)
