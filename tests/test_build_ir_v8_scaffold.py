@@ -106,6 +106,25 @@ class BuildIrV8ScaffoldTests(unittest.TestCase):
                     v8_doc.get("projection_inputs"),
                     {op: {"x": "main_stream_q8"} for op in projections},
                 )
+                if name in ("llama", "qwen2", "qwen3"):
+                    block = v8_doc["block_types"]["decoder"]
+                    edges = {
+                        "out_proj": ("attn_scratch", "main_stream"),
+                        "mlp_gate_up": ("main_stream", "mlp_scratch"),
+                        "mlp_down": ("mlp_scratch", "main_stream"),
+                        "logits": ("main_stream", "logits"),
+                    }
+                    # Verify every new edge before comparing the inherited op sequence.
+                    for ops in (block["body"]["ops"], block["footer"]):
+                        for index, node in enumerate(ops):
+                            if isinstance(node, dict) and node.get("op") in edges:
+                                op = node["op"]
+                                source, target = edges.pop(op)
+                                self.assertEqual(node, {"op": op, "graph_slots": {
+                                    "inputs": {"A": source}, "outputs": {"C": target},
+                                }})
+                                ops[index] = op
+                    self.assertFalse(edges)
                 if name == "llama":
                     # These v8-only bindings are absent from the v7 seed. Pin the
                     # complete digest-to-renderer table including whitespace and stops.
