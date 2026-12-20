@@ -92,7 +92,7 @@ def run_case(num_heads: int, num_kv_heads: int, tokens: int, seed: int) -> None:
                 f"worst={worst}"
             )
     print(
-        f"H={num_heads} KV={num_kv_heads} T={tokens} D={head_dim} "
+        f"qk_{num_heads}h_{num_kv_heads}kv_{tokens}t max_diff=0 tol=0 [PASS] "
         f"exact={q.size + k.size}/{q.size + k.size}"
     )
 
@@ -134,7 +134,7 @@ def run_single_round_case(num_heads: int, num_kv_heads: int, tokens: int, seed: 
     np.testing.assert_array_equal(q, expected_q)
     np.testing.assert_array_equal(k, expected_k)
     print(
-        f"Single round H={num_heads} KV={num_kv_heads} T={tokens} D={head_dim} "
+        f"qwen4_qk_{num_heads}h_{num_kv_heads}kv_{tokens}t max_diff=0 tol=0 [PASS] "
         f"exact={q.size + k.size}/{q.size + k.size}"
     )
 

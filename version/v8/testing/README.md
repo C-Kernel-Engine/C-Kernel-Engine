@@ -285,3 +285,9 @@ The parent provider list is a deduplicated union of direct, inherited and
 bridge candidates. The validator checks stitch interfaces, DeepStack
 arithmetic and the verifier and committer bindings. A child or bridge test
 cannot certify the parent's full execution, cache transitions or checkpoints.
+
+Standalone BF16 probes may exit successfully when hardware or a library is
+unavailable. The runner records explicit skip markers as incomplete suites.
+A failing assertion still takes precedence. The reviewed BF16 cases require
+individual error measurements and tolerances, including separate checks
+for strided storage, rounding variants and the two LayerNorm providers.

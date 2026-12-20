@@ -248,6 +248,21 @@ class KernelOracleReportingTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "missing nightly registration"):
                 nightly.select_kernel_map_tests(["version/v8/kernel_maps/audio_adaptive_layer_norm_f32.json"])
 
+    def test_bf16_script_skips_cannot_pass_or_hide_failures(self):
+        suite = nightly.TEST_SUITES["bf16_rmsnorm_pytorch_storage"]
+        for message in ("SKIP: MKL unavailable", "attention [SKIP: AVX-512 unavailable]",
+                        "parity: SKIP (AMX-BF16 unavailable)"):
+            with self.subTest(message=message):
+                for code, expected in [(0, "skip"), (1, "fail")]:
+                    result = types.SimpleNamespace(returncode=code, stdout=message, stderr="")
+                    with mock.patch.object(nightly.subprocess, "run", return_value=result):
+                        self.assertEqual(nightly.run_python_test(suite).status, expected)
+        result = types.SimpleNamespace(
+            returncode=0, stdout="bad max_diff=1 tol=0 [FAIL]\nSKIP: other case", stderr=""
+        )
+        with mock.patch.object(nightly.subprocess, "run", return_value=result):
+            self.assertEqual(nightly.run_python_test(suite).status, "fail")
+
     def test_missing_oracle_is_skip_not_pass(self):
         completed = types.SimpleNamespace(returncode=0, stdout="", stderr="Ran 2 tests in 0.01s\n\nOK (skipped=2)\n")
         with mock.patch.object(nightly.subprocess, "run", return_value=completed):

@@ -742,6 +742,42 @@ TEST_SUITES = {
         "Noncausal attention VJP vs ordered reference", "training",
         ROOT / "tests" / "test_v8_attention_cross_backward.py", pytest=True,
     ),
+    "bf16_gelu_erf_storage": TestSuite(
+        "BF16 gelu erf storage", "bf16",
+        BF16_DIR / "test_gelu_erf_storage_bf16.py",
+    ),
+    "bf16_gelu_pytorch_tanh_storage": TestSuite(
+        "BF16 gelu pytorch tanh storage", "bf16",
+        BF16_DIR / "test_gelu_pytorch_tanh_storage_bf16.py",
+    ),
+    "bf16_layernorm_storage_contract": TestSuite(
+        "BF16 layernorm storage contract", "bf16",
+        BF16_DIR / "test_layernorm_storage_contract_bf16.py",
+    ),
+    "bf16_patch_projection_native": TestSuite(
+        "BF16 patch projection native", "bf16",
+        BF16_DIR / "test_patch_projection_native_bf16.py",
+    ),
+    "bf16_qk_norm_pytorch_storage": TestSuite(
+        "BF16 qk norm pytorch storage", "bf16",
+        BF16_DIR / "test_qk_norm_pytorch_storage_bf16.py",
+    ),
+    "bf16_rmsnorm_pytorch_storage": TestSuite(
+        "BF16 rmsnorm pytorch storage", "bf16",
+        BF16_DIR / "test_rmsnorm_pytorch_storage_bf16.py",
+    ),
+    "bf16_swiglu_pytorch_storage": TestSuite(
+        "BF16 swiglu pytorch storage", "bf16",
+        BF16_DIR / "test_swiglu_pytorch_storage_bf16.py",
+    ),
+    "bf16_text_mrope_pytorch": TestSuite(
+        "BF16 text mrope pytorch", "bf16",
+        BF16_DIR / "test_text_mrope_pytorch_bf16.py",
+    ),
+    "bf16_vision_position_fp32_interp": TestSuite(
+        "BF16 vision position fp32 interp", "bf16",
+        BF16_DIR / "test_vision_position_fp32_interp_bf16.py",
+    ),
     "bf16_residual_storage": TestSuite(
         "BF16 residual storage and aliases vs PyTorch", "bf16",
         BF16_DIR / "test_residual_storage_contract_bf16.py",
@@ -4343,6 +4379,14 @@ def run_python_test(suite: TestSuite, verbose: bool = False) -> TestResult:
             ),
             "",
         )
+
+        # Standalone BF16 probes use a zero exit code for unsupported ISAs
+        # and libraries. A partial run cannot certify the complete suite.
+        if suite.test_file.parent == BF16_DIR and not suite.pytest:
+            for line in combined_output.splitlines():
+                if re.search(r"(?:^|\[|:\s*)SKIP(?:\s*:|\s*\()", line.strip(), re.I):
+                    explicit_skip = line.strip()
+                    break
 
         counts = re.search(r"Ran (\d+) tests?", combined_output)
         skips = re.search(r"OK \(skipped=(\d+)\)", combined_output)
