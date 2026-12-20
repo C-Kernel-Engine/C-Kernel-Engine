@@ -465,6 +465,17 @@ passing consumer for each retained provider and refresh the index with
 python version/v8/scripts/lowered_consumers_v8.py /tmp/cke-consumers --revision "$(git rev-parse HEAD)" src/kernels/select_next_id_checked.c</code></pre>
 <p>Set <code>CK_BASE_CONSUMER_DIR</code> to that trusted baseline inventory when running <code>scripts/check-provider-merge.sh</code> to replay selected tests on the disposable merged tree. Automatic scheduling requires a clean baseline checkout and verifies that each selected case passed and loaded a checked bundle again. Use the exact baseline commit when querying its report. The default lists every observed matching test. <code>--representatives</code> selects the fastest recorded passing case for each provider, phase and scalar binding signature. Runtime-dependent lengths can vary within one signature. A missing match, skipped fixture or standalone subprocess leaves coverage unknown. Run broader tests when the index has no match.</p>
 <p>For checked native entries the compiler verifies named physical pointer bindings and map-owned scalar arguments before C emission. An explicit activation binding takes precedence over a same-named physical buffer. When both exist the target must provide sufficient storage with the same dtype.</p>
+<h2 id="text-replay">Paired text replay</h2>
+<p>Compare identical CKE prompt IDs and the same GGUF digest in both engines. Record the
+oracle revision, ISA, compiler flags and thread counts. Use <code>--dump-pass prefill</code>
+for batched text, or <code>--sequential-text --dump-pass decode</code> for one causal step
+per token. Splitting a prefill dump into rows does not exercise incremental decoding.
+Match rotary output at the ROPE operation before any separate scaling step.</p>
+<pre><code>CK_NUM_THREADS=4 OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=1 CK_FIRST_TOKEN_GGUFS="$GGUF_DIR" python -m pytest -q tests/test_v8_provisioned_first_token.py</code></pre>
+<p>Build the native libraries and the pinned llama.cpp CPU oracle first. The case list
+in <code>version/v8/testing/first_token_cases.json</code> pins model digests and input IDs.
+Inspect the first failed boundary even when both engines select the same token.</p>
+
 <h2>X-Ray in the Wider Architecture</h2>
 
 <p>

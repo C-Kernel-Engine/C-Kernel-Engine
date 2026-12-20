@@ -2403,7 +2403,7 @@ def _compile_generated_model(
         compiler_argv = [inputs["compiler"]["path"]]
     compiler = _engine_compiler_descriptor(argv=compiler_argv)
     build_fingerprint = {
-        "version": 5,
+        "version": 6,
         "source_path": str(c_path.resolve()),
         "source_sha256": source_hash,
         "source_size": source_size,
@@ -2436,8 +2436,9 @@ def _compile_generated_model(
         "version/v8/src/ck_parallel_decode_v8.c",
         "version/v8/src/ck_parallel_prefill_v8.c",
         "-Lbuild" if runtime_dependencies is None else f"-L{dependency_dir.resolve()}",
-        "-lckernel_engine",
+        # Match ck_run_v8. The legacy engine exports an incompatible tokenizer ABI.
         "-lckernel_tokenizer",
+        "-lckernel_engine",
         "-Wl,-rpath,$ORIGIN",
         "-o",
         str(so_path),
@@ -3319,7 +3320,7 @@ def _load_encoder_lib(model_so: Path, *, engine_so: Path | None = None) -> ctype
                 "generated encoder has a different adjacent CK engine than requested: "
                 f"requested={requested_engine} adjacent={adjacent_engine}"
             )
-    ctypes.CDLL(str(requested_engine), mode=ctypes.RTLD_GLOBAL)
+    ctypes.CDLL(str(requested_engine), mode=ctypes.RTLD_LOCAL)
     lib = ctypes.CDLL(str(model_so))
     lib.ck_model_init_with_manifest.argtypes = [ctypes.c_char_p, ctypes.c_char_p]
     lib.ck_model_init_with_manifest.restype = ctypes.c_int
@@ -3428,7 +3429,7 @@ def _load_decoder_lib(model_so: Path, *, engine_so: Path | None = None) -> ctype
     # Use one canonical engine object for the process. Generated runtimes keep
     # a byte-identical $ORIGIN copy for standalone deployment; the engine
     # SONAME makes their dependency resolve to this explicitly selected object.
-    ctypes.CDLL(str(requested_engine), mode=ctypes.RTLD_GLOBAL)
+    ctypes.CDLL(str(requested_engine), mode=ctypes.RTLD_LOCAL)
     tokenizer_candidates = [
         model_so.resolve().parent / "libckernel_tokenizer.so",
         BUILD_DIR / "libckernel_tokenizer.so",
@@ -3439,8 +3440,12 @@ def _load_decoder_lib(model_so: Path, *, engine_so: Path | None = None) -> ctype
             "generated decoder requires libckernel_tokenizer.so; checked "
             + ", ".join(str(path) for path in tokenizer_candidates)
         )
-    ctypes.CDLL(str(tokenizer_path), mode=ctypes.RTLD_GLOBAL)
-    lib = ctypes.CDLL(str(model_so))
+    ctypes.CDLL(str(tokenizer_path), mode=ctypes.RTLD_LOCAL)
+    # Already-loaded global plugins may still interpose the legacy symbols.
+    lib = ctypes.CDLL(str(model_so), mode=getattr(os, "RTLD_DEEPBIND", 0))
+    resolved_tokenizer = _resolved_symbol_library(lib, "ck_tokenizer_lookup")
+    if resolved_tokenizer == requested_engine or _sha256_path(resolved_tokenizer) != _sha256_path(tokenizer_path):
+        raise RuntimeError("decoder uses the legacy tokenizer ABI, rebuild the generated library")
     resolved_engine = _resolved_symbol_library(lib, "ck_set_num_threads")
     if resolved_engine != requested_engine:
         raise RuntimeError(
@@ -3829,6 +3834,22 @@ def _summarize_profile_csv(path: Path, *, top_n: int = 12) -> dict[str, Any]:
     }
 
 
+def _replay_text_ids(lib, tokens, logits):
+    """Validate the causal position after reset and each generated decode step."""
+    if not tokens:
+        raise ValueError("empty sequential replay")
+    reset = lib.ck_model_kv_cache_reset
+    reset.argtypes, reset.restype = [], None
+    reset()
+    if lib.ck_model_get_active_tokens() != 0:
+        raise RuntimeError("decoder cache reset left active tokens")
+    for pos, token in enumerate(tokens):
+        rc = lib.ck_model_decode(ctypes.c_int32(token), logits)
+        if rc or lib.ck_model_get_active_tokens() != pos + 1:
+            raise RuntimeError(f"decoder failed at position {pos} with rc={rc}")
+    return 0
+
+
 def _run_decoder(
     runtime: dict[str, Any],
     prefix_embeddings: array,
@@ -3860,6 +3881,7 @@ def _run_decoder(
     forced_generation_token_ids: list[int] | None = None,
     generation_trace_top_k: int = 0,
     visual_spans: list[tuple[int, int, int]] | None = None,
+    sequential_text: bool = False,
     resident: _ResidentBridgeModels | None = None,
 ) -> dict[str, Any]:
     # Mixed image/text prefill normally uses the prefill-capable staged decoder:
@@ -3870,7 +3892,9 @@ def _run_decoder(
     generation_mode = str(bridge_generation_mode or "mixed-replay").strip().lower().replace("-", "_")
     if generation_mode not in {"incremental_decode", "mixed_replay"}:
         raise ValueError(f"unsupported bridge_generation_mode={bridge_generation_mode!r}")
-    if bridge_runtime_name in {"decode", "staged", "decode-staged"}:
+    if sequential_text and (prefix_tokens or tokens_before or visual_spans is not None or max_tokens):
+        raise ValueError("sequential replay requires a single text prompt without generation")
+    if sequential_text or bridge_runtime_name in {"decode", "staged", "decode-staged"}:
         model_so = Path(runtime["so_path"])
     else:
         model_so = Path(runtime.get("prefill_so_path") or runtime["so_path"])
@@ -3969,7 +3993,9 @@ def _run_decoder(
             os.environ.pop("CK_PROFILE_JSON", None)
         forward_t0 = time.perf_counter()
         try:
-            if visual_spans is not None:
+            if sequential_text:
+                rc = _replay_text_ids(lib, after_token_ids, logits)
+            elif visual_spans is not None:
                 span_values = [value for span in visual_spans for value in span]
                 span_array = (ctypes.c_int32 * len(span_values))(*span_values)
                 rc = lib.ck_model_forward_visual_spans(

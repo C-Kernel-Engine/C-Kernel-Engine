@@ -731,11 +731,14 @@ def _load_llama_dump_dir(
                 continue
             rows.append(json.loads(line))
 
+    rope_keys = set()
     max_occurrence: dict[tuple[str, int], int] = {}
     for row in rows:
         base_name = str(row.get("base_name", row.get("name", "")))
         token_id = int(row.get("token_id", 0) or 0)
         key = (base_name, token_id)
+        if row.get("operation") == "ROPE":
+            rope_keys.add(key)
         max_occurrence[key] = max(
             max_occurrence.get(key, 0),
             int(row.get("occurrence", 0) or 0),
@@ -820,7 +823,15 @@ def _load_llama_dump_dir(
         base_name = str(row.get("base_name", row.get("name", "")))
         token_id = int(row.get("token_id", 0) or 0)
         final_occurrence = max_occurrence.get((base_name, token_id), occurrence)
-        if norm_op in {"q_proj", "k_proj"} and occurrence > 0:
+        # Qcur may be reused after rotary encoding by a separate scale op.
+        # Preserve the projection and compare the rotary node itself, never
+        # the scaled alias. Older dumps lack operation metadata.
+        if norm_op in {"q_proj", "k_proj"} and (base_name, token_id) in rope_keys:
+            if row.get("operation") == "ROPE":
+                norm_op = "qcur_rope" if norm_op == "q_proj" else "kcur_rope"
+            elif occurrence or row.get("operation") == "SCALE":
+                continue
+        elif norm_op in {"q_proj", "k_proj"} and occurrence > 0:
             stem = "qcur" if norm_op == "q_proj" else "kcur"
             if occurrence < final_occurrence:
                 # llama.cpp reuses Qcur/Kcur for graph aliases that are not a
@@ -1998,6 +2009,7 @@ def _capture_ck_dump(
     prefix_grid: tuple[int, int] | None = None,
     prefix_text_pos: int | None = None,
     prefix_decode_policy: str = "causal_mixed_prefix",
+    sequential_text: bool = False,
     ck_strict_parity: bool = True,
 ) -> dict[str, Any]:
     target = dump_dir / "dump.bin"
@@ -2035,6 +2047,7 @@ def _capture_ck_dump(
             prefix_grid=prefix_grid,
             prefix_text_pos=prefix_text_pos,
             prefix_decode_policy=prefix_decode_policy,
+            sequential_text=sequential_text,
             strict_parity=ck_strict_parity,
         )
         fallback = fallback_dir / "dump.bin"
@@ -2084,6 +2097,7 @@ def _capture_dump_compare(
     prefix_grid: tuple[int, int] | None = None,
     prefix_text_pos: int | None = None,
     prefix_decode_policy: str = "causal_mixed_prefix",
+    sequential_text: bool = False,
     ck_strict_parity: bool = True,
     llama_prefix_decode_mode: str = "batched",
     llama_decode_mode: str = "sequential",
@@ -2179,6 +2193,7 @@ def _capture_dump_compare(
             prefix_grid=prefix_grid,
             prefix_text_pos=prefix_text_pos,
             prefix_decode_policy=prefix_decode_policy,
+            sequential_text=sequential_text,
             ck_strict_parity=ck_strict_parity,
         )
     finally:
@@ -2368,6 +2383,7 @@ def main(argv: list[str] | None = None) -> int:
         default="Qcur-0,Kcur-0,Vcur-0,Qcur_normed-0,Kcur_normed-0,kqv_out-0",
         help="Comma-separated llama dump names for sequential decoder dump capture",
     )
+    ap.add_argument("--sequential-text", action="store_true", help="Replay text IDs one at a time on both backends")
     ap.add_argument("--dump-pass", choices=("all", "prefill", "decode"), default="decode")
     ap.add_argument("--dump-nonflash-inputs", action="store_true",
                     help="Capture actual non-flash Q/K/V/mask operands with oracle attention outputs")
@@ -2522,6 +2538,8 @@ def main(argv: list[str] | None = None) -> int:
             )
         )
     )
+    if args.sequential_text and (prefix_tokens or token_ids_before or (args.dump_dir and args.dump_pass != "decode")):
+        ap.error("--sequential-text requires one text segment and decode dumps")
     ll = _run_llama_capture(
         gguf_path,
         token_ids_after,
@@ -2534,6 +2552,7 @@ def main(argv: list[str] | None = None) -> int:
         prefix_row_dim=int(prefix_row_dim),
         prefix_text_pos=resolved_prefix_text_pos,
         prefix_decode_policy=prefix_decode_policy,
+        decode_mode="sequential" if args.sequential_text else "batched",
         flash_attention=str(args.llama_flash_attention),
     )
     if separate_prefixes and hashlib.sha256(llama_prefix_path.read_bytes()).hexdigest() != llama_prefix_sha256:
@@ -2564,6 +2583,7 @@ def main(argv: list[str] | None = None) -> int:
             dump_names=str(args.dump_names),
             ck_extra_dump_names=str(args.ck_extra_dump_names),
             dump_pass=str(args.dump_pass),
+            llama_decode_mode="batched" if args.dump_pass == "prefill" and not prefix_tokens else "sequential",
             dump_atol=float(args.dump_atol),
             dump_rtol=float(args.dump_rtol),
             prefix_grid=resolved_prefix_grid,
@@ -2571,6 +2591,7 @@ def main(argv: list[str] | None = None) -> int:
             prefix_decode_policy=prefix_decode_policy,
             llama_flash_attention=str(args.llama_flash_attention),
             dump_nonflash_inputs=bool(args.dump_nonflash_inputs),
+            sequential_text=args.sequential_text,
             ck_strict_parity=bool(args.ck_strict_parity),
         )
     else:
@@ -2584,6 +2605,7 @@ def main(argv: list[str] | None = None) -> int:
             prefix_grid=resolved_prefix_grid,
             prefix_text_pos=resolved_prefix_text_pos,
             prefix_decode_policy=prefix_decode_policy,
+            sequential_text=args.sequential_text,
             strict_parity=bool(args.ck_strict_parity),
         )
 
@@ -2616,6 +2638,7 @@ def main(argv: list[str] | None = None) -> int:
             prefix_provenance.get("encoder_prefix_status") if prefix_provenance else None
         ),
         "diagnostic_comparison_pass": passed if separate_prefixes else None,
+        "sequential_text": args.sequential_text,
         "comparison_scope": "independent_image_to_first_logit" if separate_prefixes else "shared_prefix_decoder_first_logit",
         "gguf_path": str(gguf_path),
         "workdir": str(workdir),

@@ -111,3 +111,24 @@ the final position of each requested prefix. This oracle checks the declared
 BF16 execution path. Dynamic MXFP8 activation parity remains unverified.
 Preserve the first storage difference and first tolerance failure separately.
 Contexts exceeding the KV allocation remain blocked.
+
+### First-token ranking on provisioned GGUFs
+
+The case manifest records CKE prompt IDs and exact checkpoint digests. It
+contains no expected logits. Build the native libraries and the pinned CPU
+llama.cpp oracle, then run both schedules against the same arrays.
+
+```sh
+make build/libckernel_engine.so build/libckernel_tokenizer.so
+cmake -S llama.cpp -B llama.cpp/build -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=ON
+cmake --build llama.cpp/build --target llama -j4
+CK_NUM_THREADS=4 OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=1 \
+  CK_FIRST_TOKEN_GGUFS="$GGUF_DIR" python -m pytest -q tests/test_v8_provisioned_first_token.py
+```
+
+The provisioned test fails when ranking or a requested layer boundary diverges.
+Retain the report JSON in each test directory. Record the oracle revision,
+compiler flags and ISA. For manual inspection use `--dump-pass prefill` for a
+batched text prompt or `--sequential-text --dump-pass decode` to advance
+one position per ID on both backends. A decode-filtered dump alone can split
+a single prefill into rows. It cannot establish incremental execution.

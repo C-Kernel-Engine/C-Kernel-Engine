@@ -719,6 +719,7 @@ static bool append_index_entry(
           << "\"name\":\"" << json_escape(dump_name) << "\","
           << "\"base_name\":\"" << json_escape(base_name) << "\","
           << "\"token_id\":" << std::max<int32_t>(0, state->current_token_id) << ","
+          << "\"operation\":\"" << json_escape(ggml_op_name(t->op)) << "\","
           << "\"occurrence\":" << std::max(0, occurrence) << ","
           << "\"dtype\":" << static_cast<int>(t->type) << ","
           << "\"rank\":" << ggml_n_dims(t) << ","
