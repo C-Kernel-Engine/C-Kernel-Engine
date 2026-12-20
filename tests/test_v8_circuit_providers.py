@@ -175,7 +175,7 @@ def test_invalid_decode_stride(engine):
     assert not y.any()
 
 
-@pytest.mark.parametrize("op", ["gemv", "gemm"])
+@pytest.mark.parametrize("op", ["gemv", "gemm", "gemv_q8", "gemm_q8", "bias", "packed"])
 def test_q8_product(engine, op):
     rng = np.random.default_rng(24)
     codes = rng.integers(-100, 101, (7, 2, 32), dtype=np.int8)
@@ -187,11 +187,19 @@ def test_q8_product(engine, op):
     x[:, ::32] = 127
     bias = np.arange(7, dtype="f4")
     y = np.full((3, 7), np.nan, dtype="f4")
-    if op == "gemm":
-        invoke(engine, "gemm_nt_q8_0_q8_0_contract", x, packed, bias, y, 3, 7, 64)
+    if op in ("gemm", "gemm_q8"):
+        name = "gemm_nt_q8_0_q8_0_contract" if op == "gemm" else "gemm_nt_q8_0"
+        invoke(engine, name, x, packed, bias, y, 3, 7, 64)
         np.testing.assert_array_equal(y, x @ w.T + bias)
+    elif op == "packed":
+        invoke(engine, "gemv_q8_0_q8_0_parallel_omp", y[0], packed, packed[2], 7, 64)
+        np.testing.assert_array_equal(y[0], w @ w[2])
+    elif op == "bias":
+        invoke(engine, "gemv_fused_q8_0_bias_dispatch", y[0], packed, x[0], bias, 7, 64)
+        np.testing.assert_array_equal(y[0], w @ x[0] + bias)
     else:
-        invoke(engine, "gemv_q8_0_q8_0_contract", y[0], packed, x[0], 7, 64)
+        name = "gemv_q8_0_q8_0_contract" if op == "gemv" else "gemv_q8_0"
+        invoke(engine, name, y[0], packed, x[0], 7, 64)
         np.testing.assert_array_equal(y[0], w @ x[0])
 
 
@@ -212,3 +220,197 @@ def test_q5_dispatch(engine):
     invoke(engine, "gemm_nt_q5_k_parallel_dispatch_with_scratch",
            x, packed, bias, y, 3, 7, 256, scratch, ct.c_size_t(scratch.nbytes))
     np.testing.assert_array_equal(y, x.sum(1, keepdims=True) * codes * 0.25 + bias)
+
+
+@pytest.mark.parametrize("op", ["kv_cache_store", "kv_cache_store_f16",
+                                "kv_cache_store_batch_f16", "kv_cache_store_batch_f32"])
+def test_cache_storage(engine, op):
+    batch = "batch" in op
+    n = 3 if batch else 1
+    dtype = np.float16 if op.endswith("f16") else np.float32
+    data = np.random.default_rng(7).normal(size=(2, 3, n, 19)).astype("f4")
+    cache = np.full((2, 3, 7, 19), -10, dtype=dtype)
+    ref = cache.copy()
+    ref[:, :, 7-n:] = data
+    for pos in (7-n, 8-n):
+        offsets = (pos, n) if batch else (0, pos)
+        invoke(engine, op, *cache, *data, *offsets, 3, 19, 7)
+        np.testing.assert_array_equal(cache, ref)
+
+
+@pytest.mark.parametrize("op", ["final_logit_scale_f32", "final_logit_scale_muse_pytorch_bf16_storage",
+                                "final_logit_softcap_muse_pytorch_bf16_storage",
+                                "gemma4_final_logit_softcap_forward"])
+def test_logits(engine, op):
+    x = torch.linspace(-12, 12, 153).reshape(3, 51)
+    source = x.bfloat16() if "muse" in op else x
+    scale = 2.75
+    ref = (source / scale).tanh() * scale if "softcap" in op else source * scale
+    invoke(engine, op, x, 3, 51, scale)
+    if "muse" in op:
+        exact(x, ref)
+    else:
+        torch.testing.assert_close(x, ref, rtol=1e-6, atol=1e-6)
+
+
+def test_logits_position(engine):
+    x = values(37)
+    dst = torch.zeros(5, 37)
+    invoke(engine, "logits_copy_to_position", x, dst, 3, 37)
+    expected = torch.zeros_like(dst)
+    expected[3] = x
+    assert torch.equal(dst, expected)
+
+
+@pytest.mark.parametrize("op", ["add_stream_inplace", "add_inplace_f32"])
+def test_add(engine, op):
+    a, b = values(277), values(277, seed=5)
+    expected = a + b
+    invoke(engine, op, a, b, ct.c_size_t(a.numel()))
+    assert torch.equal(a, expected)
+
+
+def test_vision_tiles(engine):
+    x = values(5, 7, 9)
+    aux = values(*x.shape, seed=3)
+    ref = x + aux
+    tiles = [part.reshape(-1, 9) for row in ref.split(2) for part in row.split(2, dim=1)]
+    invoke(engine, "add_stream_reorder_2d", x, aux, 5, 7, 9, 2)
+    assert torch.equal(x.view(-1, 9), torch.cat(tiles))
+
+
+def test_vision_pool(engine):
+    x = values(5, 7, 9)
+    out = torch.full((2, 3, 9), torch.nan)
+    invoke(engine, "spatial_average_pool_contiguous", x, out, 5, 7, 9, 2)
+    ref = torch.nn.functional.avg_pool2d(x.permute(2, 0, 1), 2)
+    torch.testing.assert_close(out, ref.permute(1, 2, 0))
+
+
+@pytest.mark.parametrize("mode", ["centered", "weighted", "unweighted"])
+def test_muse_norm(engine, mode):
+    x, w = values(5, 32), values(32, seed=8)
+    y = torch.full_like(x, torch.nan)
+    args = () if mode == "unweighted" else (w,)
+    invoke(engine, f"rmsnorm_forward_muse_{mode}_pytorch_bf16_storage",
+           x, *args, y, None, 5, 32, 32, 1e-6)
+    weight = {"centered": 1 + w, "weighted": w, "unweighted": None}[mode]
+    exact(y, torch.nn.functional.rms_norm(x, (32,), weight, 1e-6))
+
+
+@pytest.mark.parametrize("mode", ["strided_f32", "fp64_sum", "kv_lora"])
+def test_rms(engine, mode):
+    stride = mode == "strided_f32"
+    x = values(5, 41 if stride else 32)
+    w = values(32, seed=4)
+    y = torch.full((5, 37 if stride else 32), torch.nan)
+    inv = torch.full((5,), torch.nan)
+    shape = (41, 37) if stride else (32,)
+    invoke(engine, "rmsnorm_forward_" + mode, x, w, y, inv, 5, 32, *shape, 1e-6)
+    expected = (x[:, :32].double().square().mean(-1) + 1e-6).rsqrt()
+    torch.testing.assert_close(inv, expected.float(), rtol=2e-6, atol=1e-7)
+    torch.testing.assert_close(y[:, :32], (x[:, :32] * expected[:, None] * w).float(),
+                               rtol=2e-6, atol=1e-7)
+
+
+def test_gemma_v_norm(engine):
+    x = values(2, 5, 32)
+    y = torch.full_like(x, torch.nan)
+    invoke(engine, "gemma4_v_norm_forward_parallel_dispatch", x, y, None, 5, 2, 32, 1e-6)
+    torch.testing.assert_close(y, torch.nn.functional.rms_norm(x, (32,), eps=1e-6))
+
+
+def test_qk_double_sum(engine):
+    q, k = values(4, 3, 32), values(2, 3, 32, seed=3)
+    qw, kw = values(32, seed=7), values(32, seed=9)
+    before = q.clone(), k.clone()
+    invoke(engine, "qk_norm_forward_fp64_sum", q, k, qw, kw, 4, 2, 3, 32, 1e-6)
+    for x, w, y in zip(before, (qw, kw), (q, k)):
+        ref = torch.nn.functional.rms_norm(x.double(), (32,), w.double(), 1e-6)
+        torch.testing.assert_close(y, ref.float(), rtol=2e-6, atol=1e-7)
+
+
+def test_adamw(engine):
+    w = values(71)
+    m, v = torch.zeros_like(w), torch.zeros_like(w)
+    param = torch.nn.Parameter(w.clone())
+    opt = torch.optim.AdamW([param], lr=0.003, weight_decay=0.01, foreach=False)
+    for step in range(1, 4):
+        grad = values(71, seed=step + 7)
+        param.grad = grad.clone()
+        opt.step()
+        invoke(engine, "adamw_update_f32", grad, w, m, v, ct.c_size_t(71),
+               0.003, 0.9, 0.999, 1e-8, 0.01, step)
+        torch.testing.assert_close(w, param.detach())
+        torch.testing.assert_close(m, opt.state[param]["exp_avg"])
+        torch.testing.assert_close(v, opt.state[param]["exp_avg_sq"])
+
+
+def test_checked_gelu(engine):
+    x = torch.linspace(-8, 8, 132).view(4, 33)
+    out = torch.full((4, 35), -9.)
+    scratch = torch.empty(4, 31)
+    size = ct.c_size_t
+    for capacity, status in [(123, -3), (124, 0)]:
+        rc = invoke(engine, "gelu_rows_erf_piecewise_checked_f32",
+                    x, size(132), size(33), out, size(140), size(35), scratch,
+                    size(capacity), size(4), size(31), status=True)
+        assert rc == status
+        if status:
+            assert (out == -9).all()
+    assert (out[:, 31:] == -9).all()
+    ref = torch.nn.functional.gelu(x[:, :31].double()).float()
+    torch.testing.assert_close(out[:, :31], ref, atol=1e-6, rtol=1e-6)
+
+
+def test_projector(engine):
+    x = values(3, 47)
+    y = torch.full_like(x, torch.nan)
+    invoke(engine, "gemma4_vision_projector_prep_forward", x, y, 3, 47, 0.001, 1e-6)
+    torch.testing.assert_close(y, torch.nn.functional.rms_norm(x * 0.001, (47,), eps=1e-6))
+
+
+def test_decision_gate(engine):
+    x = torch.linspace(-40, 40, 85).reshape(5, 17)
+    bias, a = values(17), values(17, seed=4)
+    out = torch.full_like(x, torch.nan)
+    name = "recurrent_dt_gate_decision_f32"
+    assert invoke(engine, name, x, bias, a, out, 5, 17, 2, status=True) == -1
+    assert out.isnan().all()
+    assert invoke(engine, name, x, bias, a, out, 5, 17, 1, status=True) == 0
+    torch.testing.assert_close(out, torch.nn.functional.softplus(x + bias) * a)
+
+
+def test_muse_qk(engine):
+    q, k = values(4, 3, 32), values(2, 3, 32, seed=3)
+    before = q.clone(), k.clone()
+    invoke(engine, "qk_norm_forward_muse_unweighted_scaled_pytorch_bf16_storage",
+           q, k, 4, 2, 3, 32, 1e-6, 0.375)
+    for x, y, scale in zip(before, (q, k), (0.375, 1.)):
+        ref = torch.nn.functional.rms_norm(x, (32,), eps=1e-6).bfloat16()
+        exact(y, ref.float() * scale)
+
+
+@pytest.mark.parametrize("mode", ["fp32", "bf16"])
+def test_bf16_gemv(engine, mode):
+    x = values(64)
+    w = values(13, 64, seed=7)
+    out = torch.full((13,), torch.nan)
+    storage = w.bfloat16().view(torch.int16).numpy()
+    name = "gemv_bf16" if mode == "fp32" else "gemv_bf16_bf16_storage"
+    invoke(engine, name + "_parallel_dispatch", out, storage, x, 13, 64)
+    if mode == "bf16":
+        exact(out, w @ x)
+    else:
+        torch.testing.assert_close(out, w @ x)
+
+
+def test_memcpy(engine):
+    x = np.arange(1027, dtype=np.uint8)
+    out = np.zeros_like(x)
+    fn = engine.ck_memcpy_parallel_dispatch
+    fn.argtypes = [ct.c_void_p, ct.c_void_p, ct.c_size_t]
+    fn.restype = ct.c_void_p
+    assert fn(out.ctypes.data, x.ctypes.data, x.nbytes - 1) == out.ctypes.data
+    np.testing.assert_array_equal(out[:-1], x[:-1])
+    assert out[-1] == 0
