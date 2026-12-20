@@ -10,7 +10,7 @@ from __future__ import annotations
 import copy
 
 if __package__:
-    from .diagnostic_circuit import emit_diagnostic
+    from .diagnostic_circuit import emit_diagnostic, snapshot_sha256
     from .build_qwen3_tts_runtime_prompt_cache_circuit import (
         ROOT, build_circuit as runtime_prefill,
     )
@@ -18,7 +18,7 @@ if __package__:
         build_circuit as generated_frames,
     )
 else:
-    from diagnostic_circuit import emit_diagnostic
+    from diagnostic_circuit import emit_diagnostic, snapshot_sha256
     from build_qwen3_tts_runtime_prompt_cache_circuit import (
         ROOT, build_circuit as runtime_prefill,
     )
@@ -27,8 +27,8 @@ else:
     )
 
 
-SNAPSHOT_SHA256 = "978b51129624a7ff7a0c539ceac3ef57d59ef6b1c80dce0322959105c14a92c7"
 OUTPUT = ROOT / "version/v8/circuits/generated/qwen3_tts_runtime_second_frame_bounded_generated.json"
+SNAPSHOT_SHA256 = snapshot_sha256(OUTPUT)
 
 
 def _copy_runtime_bindings(target: list[dict], source: list[dict]) -> None:

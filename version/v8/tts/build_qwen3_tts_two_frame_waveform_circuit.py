@@ -9,20 +9,20 @@ from __future__ import annotations
 
 
 if __package__:
-    from .diagnostic_circuit import emit_diagnostic
+    from .diagnostic_circuit import emit_diagnostic, snapshot_sha256
     from .build_qwen3_tts_second_generated_frame_circuit import (
         ROOT, build_circuit as generated_frames,
     )
     from .build_qwen3_tts_first_frame_waveform_circuit import attach_codec
 else:
-    from diagnostic_circuit import emit_diagnostic
+    from diagnostic_circuit import emit_diagnostic, snapshot_sha256
     from build_qwen3_tts_second_generated_frame_circuit import (
         ROOT, build_circuit as generated_frames,
     )
     from build_qwen3_tts_first_frame_waveform_circuit import attach_codec
 
-SNAPSHOT_SHA256 = "4781443eedc84106f7c9921f1b215e72bb09f3471a7fce9af7d6fb316b0a64ad"
 OUTPUT = ROOT / "build/qwen3-tts-diagnostics/qwen3_tts_two_frame_waveform_bounded.json"
+SNAPSHOT_SHA256 = snapshot_sha256(OUTPUT)
 FRAMES = 2
 SAMPLES = 3840
 

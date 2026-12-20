@@ -206,3 +206,5 @@ def test_diagnostic_builders_declare_shared_reductions(monkeypatch, shared_plans
                     f"without declaring one of {sorted(operations[provider])}"
                 )
         verify_snapshot(graph, name)
+        if hasattr(builder, "SNAPSHOT_SHA256"):
+            assert builder.SNAPSHOT_SHA256 == recipe["sha256"], name
