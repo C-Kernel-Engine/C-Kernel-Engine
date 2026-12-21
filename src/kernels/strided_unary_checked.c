@@ -133,7 +133,7 @@ int leaky_relu_strided_f32_checked(
 }
 
 /* Explicit alternative to the system tanhf contract. For |x| <= 1/4
- * the first omitted Taylor term is below 2.1e-9. Keep the arithmetic
+ * the first omitted Taylor term is below 2.2e-9. Keep the arithmetic
  * independent across elements, including the scalar tail. */
 #if defined(__GNUC__) && !defined(__clang__)
 __attribute__((optimize("fp-contract=off")))
@@ -142,6 +142,9 @@ int tanh_strided_poly9_f32_checked(
     const float *input, size_t input_elements, size_t input_stride,
     float *output, size_t output_elements, size_t output_stride,
     size_t rows, size_t columns) {
+#if defined(__clang__)
+#pragma clang fp contract(off)
+#endif
     size_t ni, no;
     if (!ck_checked_span(rows, columns, input_stride, &ni) ||
         !ck_checked_span(rows, columns, output_stride, &no) ||
@@ -149,9 +152,6 @@ int tanh_strided_poly9_f32_checked(
         return -2;
     if (!ck_checked_region(input, ni) || !ck_checked_region(output, no) ||
         ck_checked_overlap(input, ni, output, no)) return -1;
-#if defined(__clang__)
-#pragma clang fp contract(off)
-#endif
     if (input_stride != columns || output_stride != columns)
         return tanh_strided_f32_checked(input, input_elements, input_stride,
                                         output, output_elements, output_stride, rows, columns);

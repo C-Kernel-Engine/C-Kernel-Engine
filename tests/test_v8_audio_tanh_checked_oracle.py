@@ -2,6 +2,7 @@
 
 import ctypes
 import json
+import shutil
 from pathlib import Path
 import subprocess
 import tempfile
@@ -45,13 +46,15 @@ class CheckedTanhOracleTest(unittest.TestCase):
             out_stride, rows, columns)
 
     def test_opt_in_polynomial_bound_fallback_and_atomicity(self):
-        flags = [()]
+        flags = [('cc', ())]
         cpu = Path('/proc/cpuinfo')
         if cpu.exists() and 'avx2' in cpu.read_text().split():
-            flags.append(('-mavx2',))
-        for variant, extra in enumerate(flags):
+            flags.append(('cc', ('-mavx2',)))
+        if shutil.which('clang'):
+            flags.append(('clang', flags[-1][1]))
+        for variant, (compiler, extra) in enumerate(flags):
             path = Path(self.temporary.name) / f'poly{variant}.so'
-            subprocess.run(['cc', '-std=c11', '-O3', '-ffp-contract=off', *extra,
+            subprocess.run([compiler, '-std=c11', '-O3', '-ffp-contract=off', *extra,
                 '-shared', '-fPIC', '-I', str(ROOT / 'include'),
                 str(ROOT / 'src/kernels/strided_unary_checked.c'),
                 '-lm', '-o', str(path)], check=True)
