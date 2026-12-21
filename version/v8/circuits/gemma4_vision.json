@@ -1,5 +1,23 @@
 {
   "required_numerical_contracts": {
+    "vision.encoder.rmsnorm": {
+      "operation_interface": "rmsnorm.fp32.v1",
+      "op": "rmsnorm",
+      "template_ops": ["rmsnorm", "post_attention_norm", "post_ffn_norm"],
+      "phases": {
+        "prefill": {
+          "contract_id": "rmsnorm_llama_cpu_production_fp32_output",
+          "validation": "validated",
+          "evidence": "tests/test_v8_gemma4_provider_contracts.py and unittest/test_rmsnorm_llama_production.cpp"
+        }
+      },
+      "checkpoint": {
+        "id": "vision.layer.{layer}.rmsnorm.output",
+        "producer": "rmsnorm",
+        "logical_layout": "token_major",
+        "axis_names": ["token", "channel"]
+      }
+    },
     "vision.frontend.patch_projection.fp16": {
       "op": "gemm",
       "template_ops": [
@@ -155,7 +173,9 @@
     "projector_fc2": "gemm_nt_f16_clipped_n8",
     "attn_prefill": "attention_forward_full_head_major_gqa_flash_strided_gemma4",
     "rope_qk": "rope_forward_qk_gemma4v_vision_xy",
-    "rmsnorm": "rmsnorm_forward",
+    "rmsnorm": "rmsnorm_forward_llama_production",
+    "post_attention_norm": "rmsnorm_forward_llama_production",
+    "post_ffn_norm": "rmsnorm_forward_llama_production",
     "q_proj": "gemm_nt_f16_clipped_n8",
     "k_proj": "gemm_nt_f16_clipped_n8",
     "v_proj": "gemm_nt_f16_clipped_n8",
