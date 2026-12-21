@@ -273,3 +273,12 @@ def test_supplemental_platform_results_only_fill_explicit_skips(monkeypatch):
     extra["run_identity"]["repository_commit"] = "old"
     with pytest.raises(ValueError, match="commits differ"):
         state()
+
+
+def test_new_circuit_providers_require_independent_comparisons():
+    """Fail at registration time even on hosts without the target CPU."""
+    report = audit.audit({})
+    missing = {name: row["unreviewed"]
+               for group in ("declared_circuit_providers", "composite_circuit_providers")
+               for name, row in report[group].items() if row["unreviewed"]}
+    assert not missing, f"Register independent cases in kernel_oracles.json for {missing}"
