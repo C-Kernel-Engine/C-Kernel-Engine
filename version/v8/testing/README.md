@@ -390,3 +390,5 @@ serving declarations do not establish full checkpoint parity. The numerical
 report excludes the separate Make prerequisite and composition test results.
 
 Short FP16 cache append checks cover the automatic fallback and single range. Gemma tests select unit-scale regular decode and short prefill with and without a window.
+
+The recurrent gate cases compare serial and parallel dispatch independently to PyTorch, including zero and low variance inputs. The GELU case exercises the large-input dispatch boundary.
