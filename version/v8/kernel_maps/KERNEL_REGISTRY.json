@@ -1562,6 +1562,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_provider_gradients.py",
           "tests/test_v8_clef_full_training.py"
         ],
         "oracle": "Pinned PyTorch head autograd and independent gather/scatter arithmetic, capacity and recovery checks."
@@ -1697,6 +1698,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_provider_gradients.py",
           "tests/test_v8_qwen3_tts_first_block.py",
           "tests/test_v8_decision_scoring_backward.py",
           "tests/test_v8_scoring_training.py"
@@ -2186,6 +2188,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_provider_gradients.py",
           "tests/test_v8_intellect3_decoder_block.py"
         ]
       },
@@ -4989,6 +4992,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_provider_gradients.py",
           "unittest/test_attention_backward.py"
         ],
         "parity": [
@@ -7819,7 +7823,8 @@
     {
       "tests": {
         "unit": [
-          "unittest/test_kv_cache_attention.py"
+          "unittest/test_kv_cache_attention.py",
+          "tests/test_v8_circuit_providers.py"
         ]
       },
       "id": "attention_forward_decode_head_major_gqa_flash",
@@ -9608,7 +9613,8 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_attention.py"
+          "unittest/test_attention.py",
+          "tests/test_v8_circuit_providers.py"
         ],
         "parity": [
           {
@@ -41112,7 +41118,8 @@
       },
       "tests": {
         "unit": [
-          "tests/test_v8_cohere_asr_v2_frontend.py"
+          "tests/test_v8_cohere_asr_v2_frontend.py",
+          "unittest/test_audio_encoder.py"
         ]
       },
       "name": "audio_mel_filters_slaney_round_triangle_f32",
@@ -61304,6 +61311,9 @@
         ]
       },
       "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ],
         "parity": [
           {
             "kind": "pytorch",
@@ -73447,6 +73457,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_provider_gradients.py",
           "tests/check_gemm_backward_parity_v8.py",
           "unittest/test_mlp.py"
         ],
@@ -75339,7 +75350,8 @@
       ],
       "tests": {
         "unit": [
-          "unittest/test_f16_gemm_llama_contract.py"
+          "unittest/test_f16_gemm_llama_contract.py",
+          "tests/test_v8_circuit_providers.py"
         ]
       },
       "call_abi": {
@@ -78852,7 +78864,7 @@
             "kind": "numpy",
             "command": "python unittest/test_gemm_batch_int8.py",
             "tolerance": "1e-4",
-            "notes": "Compare against numpy matmul"
+            "notes": "NumPy dequantized reference using ordered eight-lane accumulation on AVX2 and AVX-512."
           },
           {
             "kind": "llamacpp",
@@ -93922,6 +93934,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_provider_gradients.py",
           "tests/test_v8_indexed_rows_training.py",
           "tests/test_v8_clef_full_training.py"
         ],
@@ -94115,6 +94128,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_provider_gradients.py",
           "tests/test_v8_indexed_rows_training.py",
           "tests/test_v8_clef_full_training.py"
         ],
@@ -94309,6 +94323,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_provider_gradients.py",
           "tests/test_v8_indexed_rows_training.py",
           "tests/test_v8_clef_full_training.py"
         ],
@@ -98313,7 +98328,8 @@
       "tests": {
         "unit": [
           "unittest/test_layernorm.py",
-          "tests/test_v8_encoder_row_parallel.py"
+          "tests/test_v8_encoder_row_parallel.py",
+          "tests/test_v8_circuit_providers.py"
         ]
       },
       "notes": "GGML-compatible contracted LayerNorm used for parity-sensitive FP32 graphs. AVX-512 hosts retain the declared ordered AVX reduction instead of selecting a wider reduction implicitly. Large disjoint tensors use independent row/head dispatch; small, nested, overlapping and unsupported head geometry calls preserve serial execution. Per-output arithmetic is unchanged.",
@@ -100869,6 +100885,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_provider_gradients.py",
           "tests/test_v8_clef_full_training.py"
         ],
         "oracle": "Pinned PyTorch head autograd and independent gather/scatter arithmetic, capacity and recovery checks."
@@ -111547,6 +111564,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_provider_gradients.py",
           "unittest/test_moe_relu2_expert.py"
         ],
         "parity": [
@@ -112802,6 +112820,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_provider_gradients.py",
           "unittest/test_moe_swiglu_expert.py"
         ],
         "parity": [
@@ -116859,6 +116878,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_provider_gradients.py",
           "unittest/test_moe_swiglu_expert.py"
         ],
         "parity": [
@@ -129774,6 +129794,7 @@
       ],
       "tests": {
         "unit": [
+          "tests/test_v8_provider_gradients.py",
           "tests/test_projection_bf16_train_kernel.py",
           "tests/test_v8_bf16_projection_training.py",
           "tests/test_v8_clef_mixed_training.py"
@@ -137906,6 +137927,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_provider_gradients.py",
           "unittest/test_relu2.py"
         ],
         "parity": [
@@ -138653,6 +138675,9 @@
         ]
       },
       "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ],
         "parity": [
           {
             "kind": "pytorch",
@@ -142756,6 +142781,9 @@
         ]
       },
       "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ],
         "parity": [
           {
             "kind": "pytorch",
@@ -143022,6 +143050,9 @@
         ]
       },
       "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ],
         "parity": [
           {
             "kind": "pytorch",
@@ -166417,6 +166448,7 @@
       "tests": {
         "oracle": "tests/test_v8_rwkv7_channelmix_bf16.py bitwise parity against the FP32 provider for exact BF16-upcast weights; serial vs row-parallel parity.",
         "unit": [
+          "tests/test_v8_rwkv7_providers.py",
           "tests/test_v8_rwkv7_channelmix_bf16.py"
         ]
       },
@@ -166691,6 +166723,7 @@
       "tests": {
         "oracle": "unittest/test_rwkv_decode.py and unittest/test_rwkv7_block.py vs torch reference; scalar serial contract.",
         "unit": [
+          "tests/test_v8_rwkv7_providers.py",
           "unittest/test_rwkv7_block.py"
         ]
       },
@@ -166859,6 +166892,7 @@
       "tests": {
         "oracle": "unittest/test_rwkv_decode.py and unittest/test_rwkv7_block.py vs torch reference; scalar serial contract.",
         "unit": [
+          "tests/test_v8_rwkv7_providers.py",
           "unittest/test_rwkv_decode.py"
         ]
       },
@@ -167265,6 +167299,7 @@
       "tests": {
         "oracle": "unittest/test_rwkv_decode.py and unittest/test_rwkv7_block.py vs torch reference; scalar serial contract.",
         "unit": [
+          "tests/test_v8_rwkv7_providers.py",
           "unittest/test_rwkv_decode.py"
         ]
       },
@@ -167613,6 +167648,7 @@
       "tests": {
         "oracle": "unittest/test_rwkv_decode.py and unittest/test_rwkv7_block.py vs torch reference; scalar serial contract.",
         "unit": [
+          "tests/test_v8_rwkv7_providers.py",
           "unittest/test_rwkv_decode.py"
         ]
       },
@@ -168021,6 +168057,7 @@
       "tests": {
         "oracle": "unittest/test_rwkv_decode.py and unittest/test_rwkv7_block.py vs torch reference; scalar serial contract.",
         "unit": [
+          "tests/test_v8_rwkv7_providers.py",
           "unittest/test_rwkv_decode.py"
         ]
       },
@@ -168235,6 +168272,7 @@
       "tests": {
         "oracle": "unittest/test_rwkv_decode.py and unittest/test_rwkv7_block.py vs torch reference; scalar serial contract.",
         "unit": [
+          "tests/test_v8_rwkv7_providers.py",
           "unittest/test_rwkv7_block.py"
         ]
       },
@@ -168530,6 +168568,7 @@
       "tests": {
         "oracle": "unittest/test_rwkv_decode.py and unittest/test_rwkv7_block.py vs torch reference; scalar serial contract.",
         "unit": [
+          "tests/test_v8_rwkv7_providers.py",
           "unittest/test_rwkv7_block.py"
         ]
       },
@@ -176800,6 +176839,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_provider_gradients.py",
           "unittest/test_swiglu.py"
         ],
         "parity": [
@@ -177410,7 +177450,8 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_swiglu.py::GGML production-shape oracle"
+          "unittest/test_swiglu.py::GGML production-shape oracle",
+          "tests/test_v8_circuit_providers.py"
         ],
         "bench": [],
         "parity": [

@@ -903,8 +903,13 @@ $(BUILD_DIR):
 FORCE_BUILD_FLAGS:
 
 $(BUILD_STAMP): FORCE_BUILD_FLAGS | $(BUILD_DIR)
-	@printf 'CC=%s\nCFLAGS=%s\nLDFLAGS=%s\n' "$(CC)" "$(CFLAGS)" "$(LDFLAGS)" > $@.tmp
-	@if [ ! -f $@ ] || ! $(PYTHON) -c 'import pathlib, sys; sys.exit(pathlib.Path(sys.argv[1]).read_bytes() != pathlib.Path(sys.argv[2]).read_bytes())' $@.tmp $@; then mv $@.tmp $@; else rm $@.tmp; fi
+	@set -e; \
+	tmp=$$(mktemp "$@.XXXXXX"); \
+	trap 'rm -f "$$tmp"' EXIT; \
+	printf 'CC=%s\nCFLAGS=%s\nLDFLAGS=%s\n' "$(CC)" "$(CFLAGS)" "$(LDFLAGS)" > "$$tmp"; \
+	if [ ! -f "$@" ] || ! $(PYTHON) -c 'import pathlib, sys; sys.exit(pathlib.Path(sys.argv[1]).read_bytes() != pathlib.Path(sys.argv[2]).read_bytes())' "$$tmp" "$@"; then \
+		mv "$$tmp" "$@"; \
+	fi
 
 # A separate numerical contract for newer GGML. Never overwrite the default library.
 WIDE_F16_LIB := $(BUILD_DIR)/fp32-input/libckernel_engine.so
@@ -4577,7 +4582,7 @@ test-numerical-contracts: $(LIB)
 	@echo "Running v8 numerical contract validation..."
 	@$(PYTHON) unittest/test_nvfp4_q8_0.py
 	@$(PYTHON) unittest/test_moe_swiglu_q4k_mixed_parallel.py
-	@$(PYTHON) unittest/test_attn_gate_softplus_mul.py
+	@CK_BUILD_DIR="$(BUILD_DIR)" $(PYTHON) -m pytest -q unittest/test_attn_gate_softplus_mul.py
 	@$(PYTHON) tests/test_v8_rope_split_direct_parallel.py
 	@$(PYTHON) unittest/bf16/test_vision_position_fp32_interp_bf16.py
 	@$(MAKE) --no-print-directory test-q4k-exact-prefill-4m

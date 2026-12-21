@@ -30,7 +30,7 @@ int main() {
                 ggml_free(ctx);
                 return 1;
             }
-            std::printf("PASS bit-exact rows=%d inplace=%d\n", rows, inplace);
+            std::printf("geglu_rows%d_inplace%d max_diff=0 tol=0 [PASS] bit_exact\n", rows, inplace);
         }
         ggml_free(ctx);
     }

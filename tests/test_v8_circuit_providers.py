@@ -1,7 +1,6 @@
 """Standalone comparisons for providers in the v8 circuit resolver snapshot."""
 
 import ctypes as ct
-import os
 import subprocess
 from pathlib import Path
 
@@ -9,40 +8,7 @@ import numpy as np
 import pytest
 import torch
 
-
-@pytest.fixture(scope="module")
-def engine():
-    os.environ.setdefault("CK_SLEEF_LIBRARY", str(Path(torch.__file__).parent / "lib/libtorch_cpu.so"))
-    return ct.CDLL(str(Path(__file__).resolve().parents[1] / "build/libckernel_engine.so"))
-
-
-def invoke(engine, name, *args, status=False):
-    fn = getattr(engine, name)
-    params = []
-    for arg in args:
-        if isinstance(arg, torch.Tensor):
-            assert arg.is_contiguous() and arg.dtype == torch.float32
-            params.append(ct.c_void_p(arg.data_ptr()))
-        elif isinstance(arg, np.ndarray):
-            assert arg.flags.c_contiguous
-            params.append(ct.c_void_p(arg.ctypes.data))
-        elif arg is None:
-            params.append(ct.c_void_p())
-        elif isinstance(arg, float):
-            params.append(ct.c_float(arg))
-        elif isinstance(arg, int):
-            params.append(ct.c_int(arg))
-        else:
-            assert isinstance(arg, ct.c_size_t)
-            params.append(arg)
-    fn.argtypes = list(map(type, params))
-    fn.restype = ct.c_int if status else None
-    return fn(*params)
-
-
-def values(*shape, seed=1):
-    rng = torch.Generator().manual_seed(seed)
-    return torch.randn(shape, generator=rng).bfloat16().float()
+from tests.v8_provider_helpers import bf16_bits, engine, invoke, values
 
 
 def exact(actual, expected):
@@ -124,6 +90,19 @@ def test_mrope(engine, variant):
         torch.testing.assert_close(actual, ref, atol=3e-6, rtol=1e-6)
 
 
+def f16kv_reference(q, keys, vals):
+    # Prefix maxima give the rescaling coefficients independently of the
+    # kernel's running softmax. Round each value update to FP16.
+    scores = (q[:, None] * keys).sum(-1, keepdim=True) / 4
+    peaks = scores.cummax(1).values
+    weights = (scores - peaks).exp()
+    acc = vals[:, 0]
+    for i in range(1, keys.shape[1]):
+        acc = (acc * (peaks[:, i - 1] - peaks[:, i]).exp()).half().float()
+        acc = (acc + weights[:, i] * vals[:, i]).half().float()
+    return acc / (scores - peaks[:, -1:]).exp().sum(1)
+
+
 DECODE = "attention_forward_decode_head_major_gqa_flash_"
 
 
@@ -143,18 +122,7 @@ def test_decode(engine, cache):
                     out, *shape, 0, status=True)
         assert rc == 0
     if cache == "f16kv":
-        # Prefix maxima give the rescaling coefficients independently of the
-        # kernel's running softmax. Round each value update to FP16.
-        keys = k[:, :3].repeat_interleave(2, 0)
-        vals = v[:, :3].repeat_interleave(2, 0)
-        scores = (q[:, None] * keys).sum(-1, keepdim=True) / 4
-        peaks = scores.cummax(1).values
-        weights = (scores - peaks).exp()
-        acc = vals[:, 0]
-        for i in range(1, 3):
-            acc = (acc * (peaks[:, i - 1] - peaks[:, i]).exp()).half().float()
-            acc = (acc + weights[:, i] * vals[:, i]).half().float()
-        ref = acc / (scores - peaks[:, -1:]).exp().sum(1)
+        ref = f16kv_reference(q, k[:, :3].repeat_interleave(2, 0), v[:, :3].repeat_interleave(2, 0))
         torch.testing.assert_close(out, ref, atol=2e-6, rtol=1e-6)
         return
     ref = torch.nn.functional.scaled_dot_product_attention(
@@ -451,16 +419,16 @@ def test_shared_sliding(engine, decode):
     torch.testing.assert_close(y, ref)
 
 
-@pytest.mark.parametrize("variant", ["regular", "token", "block", "append"])
+@pytest.mark.parametrize("variant", ["regular", "flash", "token", "block", "append"])
 def test_gqa_layout(engine, variant):
     q = values(4, 3, 16)
     k = values(2, 6, 16, seed=2)
     v = values(2, 6, 16, seed=3)
     out = torch.full_like(q, torch.nan)
-    if variant == "regular":
+    if variant in ("regular", "flash"):
         q = q[:, -1:].contiguous()
         out = torch.full_like(q, torch.nan)
-        invoke(engine, "attention_forward_decode_head_major_gqa_regular",
+        invoke(engine, "attention_forward_decode_head_major_gqa_" + variant,
                q, k, v, out, 4, 2, 5, 6, 16, 16)
     elif variant == "token":
         out = torch.full((3, 4, 16), torch.nan)
@@ -732,10 +700,6 @@ def test_tokenizer_trie():
         lib.ck_tokenizer_free(handle)
 
 
-def bf16_bits(tensor):
-    return tensor.bfloat16().view(torch.int16).numpy()
-
-
 @pytest.mark.parametrize("mode", ["shared", "farskip", "storage"])
 def test_shared_expert(engine, mode):
     x = values(5, 16) / 2
@@ -782,3 +746,60 @@ def test_routed_expert(engine):
             act = torch.nn.functional.silu(gate[e] @ x[r]) * (up[e] @ x[r])
             ref[r] += weight * (down[e] @ act)
     torch.testing.assert_close(actual, ref)
+
+
+@pytest.mark.parametrize("rows,width", [(1, 17), (257, 73)])
+def test_layernorm_dispatch(engine, rows, width):
+    x = values(rows, width)
+    x[0].fill_(2.0)  # zero variance still requires epsilon and beta
+    gamma, beta = values(width, seed=2), values(width, seed=3)
+    y = torch.full_like(x, torch.nan)
+    mean = torch.full((rows,), torch.nan)
+    rstd = torch.full_like(mean, torch.nan)
+    invoke(engine, "layernorm_fp32_exact_parallel_dispatch",
+           x, gamma, beta, y, mean, rstd, rows, width, 1e-5)
+    ref = torch.native_layer_norm(x.double(), (width,), gamma.double(), beta.double(), 1e-5)
+    for actual, expected in zip((y, mean, rstd), ref):
+        torch.testing.assert_close(actual, expected.reshape_as(actual).float(), rtol=2e-6, atol=1e-6)
+
+
+@pytest.mark.parametrize("inplace", [False, True])
+def test_ggml_swiglu(engine, inplace):
+    rows, width = 65, 257
+    x = values(rows, 2 * width)
+    gate, up = x.double().chunk(2, dim=1)
+    expected = (torch.nn.functional.silu(gate) * up).float()
+    out = x.view(-1)[:rows * width].view(rows, width) if inplace else torch.full_like(expected, torch.nan)
+    invoke(engine, "swiglu_forward_ggml", x, out, rows, width)
+    torch.testing.assert_close(out, expected, rtol=2e-6, atol=1e-6)
+
+
+@pytest.mark.parametrize("biased", [False, True])
+def test_fp16_projection(engine, biased):
+    m, n, k = 5, 7, 65
+    # Exact half inputs isolate dot products, row tails and bias broadcasting.
+    x = values(m, k)
+    weight = values(n, k, seed=2).half()
+    bias = values(n, seed=3) if biased else None
+    out = torch.full((m, n), torch.nan)
+    invoke(engine, "gemm_nt_f16", x, weight.numpy(), bias, out, m, n, k)
+    ref = x.double() @ weight.double().T
+    if biased:
+        ref += bias.double()
+    torch.testing.assert_close(out, ref.float(), rtol=2e-6, atol=3e-6)
+
+
+def test_f16kv_prefill_workspace(engine):
+    q = values(4, 3, 16)
+    k = values(2, 5, 16, seed=2) + 0.0031
+    v = values(2, 5, 16, seed=3) - 0.0067
+    scratch = torch.full((2, *k.shape), torch.nan)
+    out = torch.full_like(q, torch.nan)
+    invoke(engine, "attention_forward_causal_head_major_gqa_flash_strided_f16kv_workspace",
+           q, k, v, out, 4, 2, 3, 16, 16, 5, scratch, ct.c_size_t(scratch.nbytes))
+    rounded = torch.stack([k, v]).half().float()
+    torch.testing.assert_close(scratch, rounded, atol=0, rtol=0)
+    keys, vals = rounded.repeat_interleave(2, dim=1)
+    for t in range(3):
+        ref = f16kv_reference(q[:, t], keys[:, :t + 1], vals[:, :t + 1])
+        torch.testing.assert_close(out[:, t], ref, atol=2e-6, rtol=1e-6)

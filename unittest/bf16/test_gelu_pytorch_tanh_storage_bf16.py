@@ -38,7 +38,7 @@ def main() -> int:
                 f"{name}: {mismatch.size}/{actual.size} mismatches; first={i} "
                 f"input={source[i]!r} actual={actual[i]!r} expected={expected[i]!r}"
             )
-        print(f"{name}: {actual.size}/{actual.size} byte-exact")
+        print(f"tanh_gelu_{name} max_diff=0 tol=0 [PASS] count={actual.size}")
     print(f"BF16 PyTorch-tanh GELU storage parity: {len(cases)}/{len(cases)} exact")
     return 0
 

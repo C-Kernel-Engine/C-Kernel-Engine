@@ -610,6 +610,15 @@ def _ref_spatial_merge_contiguous_tiled(x: torch.Tensor, merge_size: int) -> tor
     rows, embed_dim = x.shape
     return x.view(rows // merge_factor, merge_factor, embed_dim).reshape(rows // merge_factor, merge_factor * embed_dim)
 
+def require_difference(name: str, diff: float, tolerance: float) -> None:
+    """Emit an explicit case verdict independently of timing-only diagnostics."""
+    passed = math.isfinite(diff) and 0 <= diff <= tolerance
+    status = "PASS" if passed else "FAIL"
+    print(f"{name} max_diff={diff!r} tol={tolerance!r} [{status}]")
+    if not passed:
+        raise AssertionError(f"{name}: maximum difference {diff} exceeds {tolerance}")
+
+
 def test_im2patch(C=3, H=224, W=224, P=16):
     print(f"\n--- Testing im2patch (Image {H}x{W}, Patch {P}) ---")
     torch.manual_seed(42)
@@ -637,8 +646,7 @@ def test_im2patch(C=3, H=224, W=224, P=16):
     print(f"C Kernel time: {t_c*1000:.3f} ms")
     print(f"Max diff: {diff:.2e}")
 
-    if diff > 1e-7:
-        raise AssertionError("im2patch forward mismatch!")
+    require_difference(f"im2patch_{H}x{W}_p{P}", diff, 1e-7)
 
 
 def test_im2patch_fp16_round_f32():
@@ -668,6 +676,7 @@ def test_im2patch_fp16_round_f32():
     )
     np.testing.assert_array_equal(legacy.view(np.uint32), patches.reshape(-1).view(np.uint32))
     assert np.any(out.view(np.uint32) != legacy.view(np.uint32))
+    print("im2patch_fp16_round_f32 max_diff=0 tol=0 [PASS]")
 
 
 def test_patch2im(C=3, H=224, W=224, P=16):
@@ -695,8 +704,7 @@ def test_patch2im(C=3, H=224, W=224, P=16):
     print(f"C Kernel time: {t_c*1000:.3f} ms")
     print(f"Max diff: {diff:.2e}")
 
-    if diff > 1e-7:
-        raise AssertionError("patch2im backward mismatch!")
+    require_difference(f"patch2im_{H}x{W}_p{P}", diff, 1e-7)
 
 
 def test_position_embeddings_add(tokens=2304, embed_dim=1152):
@@ -718,8 +726,7 @@ def test_position_embeddings_add(tokens=2304, embed_dim=1152):
     print(f"C Kernel time: {t_c*1000:.3f} ms")
     print(f"Max diff: {diff:.2e}")
 
-    if diff > 1e-7:
-        raise AssertionError("position_embeddings_add mismatch!")
+    require_difference("position_embeddings_add", diff, 1e-7)
 
 
 def test_position_embeddings_add_at_offset():
@@ -729,6 +736,7 @@ def test_position_embeddings_add_at_offset():
     ref = x + pos[start_position:start_position + x.shape[0]]
     out = run_c_position_embeddings_add_at_offset(x, pos, start_position)
     torch.testing.assert_close(out, ref, rtol=0.0, atol=0.0)
+    print("position_embeddings_add_at_offset max_diff=0 tol=0 [PASS]")
 
 
 def test_position_embeddings_add_tiled_2d(grid_h=6, grid_w=6, embed_dim=8, merge_size=3):
@@ -750,8 +758,7 @@ def test_position_embeddings_add_tiled_2d(grid_h=6, grid_w=6, embed_dim=8, merge
     print(f"C Kernel time: {t_c*1000:.3f} ms")
     print(f"Max diff: {diff:.2e}")
 
-    if diff > 1e-7:
-        raise AssertionError("position_embeddings_add_tiled_2d mismatch!")
+    require_difference("position_embeddings_add_tiled_2d", diff, 1e-7)
 
 
 def test_position_embeddings_add_tiled_2d_qwen3vl_resize_order(
@@ -793,8 +800,7 @@ def test_position_embeddings_add_tiled_2d_qwen3vl_resize_order(
 
     # This is the production Qwen3-VL geometry. The kernel uses an explicit
     # ordered FMA contract, so compiler-dependent reassociation is a failure.
-    if diff != 0.0:
-        raise AssertionError("position_embeddings_add_tiled_2d Qwen3-VL resize order mismatch!")
+    require_difference("position_embeddings_add_tiled_2d_qwen3vl_resize_order", diff, 0.0)
 
 
 def test_position_embeddings_add_tiled_2d_ragged_edges():
@@ -814,8 +820,7 @@ def test_position_embeddings_add_tiled_2d_ragged_edges():
     )
     diff = max_diff(out_c, ref)
     print(f"Max diff: {diff:.2e}")
-    if diff > 2.5e-5:
-        raise AssertionError("position_embeddings_add_tiled_2d ragged edge mismatch!")
+    require_difference("position_embeddings_add_tiled_2d_ragged_edges", diff, 2.5e-5)
 
 
 def test_position_embeddings_add_tiled_2d_align_corners():
@@ -831,8 +836,7 @@ def test_position_embeddings_add_tiled_2d_align_corners():
     )
     diff = max_diff(out_c, ref)
     print(f"\n--- Testing align-corners tiled position embeddings (max diff {diff:.2e}) ---")
-    if diff > 2e-6:
-        raise AssertionError("align-corners tiled position embeddings mismatch")
+    require_difference("position_embeddings_add_tiled_2d_align_corners", diff, 2e-6)
 
 
 def test_rowwise_bias_add(tokens=2304, embed_dim=1152):
@@ -854,8 +858,7 @@ def test_rowwise_bias_add(tokens=2304, embed_dim=1152):
     print(f"C Kernel time: {t_c*1000:.3f} ms")
     print(f"Max diff: {diff:.2e}")
 
-    if diff > 1e-7:
-        raise AssertionError("rowwise_bias_add mismatch!")
+    require_difference("rowwise_bias_add", diff, 1e-7)
 
 
 def test_add_stream_reorder_2d(grid_h=6, grid_w=6, embed_dim=8, merge_size=3):
@@ -877,8 +880,7 @@ def test_add_stream_reorder_2d(grid_h=6, grid_w=6, embed_dim=8, merge_size=3):
     print(f"C Kernel time: {t_c*1000:.3f} ms")
     print(f"Max diff: {diff:.2e}")
 
-    if diff > 1e-7:
-        raise AssertionError("add_stream_reorder_2d mismatch!")
+    require_difference("add_stream_reorder_2d", diff, 1e-7)
 
 
 def test_spatial_merge_2x2(grid_h=48, grid_w=48, embed_dim=64):
@@ -902,8 +904,7 @@ def test_spatial_merge_2x2(grid_h=48, grid_w=48, embed_dim=64):
     print(f"C Kernel time: {t_c*1000:.3f} ms")
     print(f"Max diff: {diff:.2e}")
 
-    if diff > 1e-7:
-        raise AssertionError("spatial_merge_2x2 mismatch!")
+    require_difference("spatial_merge_2x2", diff, 1e-7)
 
 
 def test_spatial_merge_contiguous_tiled(grid_h=6, grid_w=6, embed_dim=5, merge_size=3):
@@ -924,8 +925,7 @@ def test_spatial_merge_contiguous_tiled(grid_h=6, grid_w=6, embed_dim=5, merge_s
     print(f"C Kernel time: {t_c*1000:.3f} ms")
     print(f"Max diff: {diff:.2e}")
 
-    if diff > 1e-7:
-        raise AssertionError("spatial_merge_contiguous_tiled mismatch!")
+    require_difference("spatial_merge_contiguous_tiled", diff, 1e-7)
 
 
 def test_feature_concat_2way(rows=576, main_dim=4096, branch_dim=12288):
@@ -947,8 +947,7 @@ def test_feature_concat_2way(rows=576, main_dim=4096, branch_dim=12288):
     print(f"C Kernel time: {t_c*1000:.3f} ms")
     print(f"Max diff: {diff:.2e}")
 
-    if diff > 1e-7:
-        raise AssertionError("feature_concat_2way mismatch!")
+    require_difference("feature_concat_2way", diff, 1e-7)
 
 
 def test_feature_slice_copy(rows=6, src_dim=4, dst_dim=11, dst_feature_offset=3):
@@ -966,8 +965,7 @@ def test_feature_slice_copy(rows=6, src_dim=4, dst_dim=11, dst_feature_offset=3)
     print(f"C Kernel time: {t_c*1000:.3f} ms")
     print(f"Max diff: {diff:.2e}")
 
-    if diff > 1e-7:
-        raise AssertionError("feature_slice_copy mismatch!")
+    require_difference("feature_slice_copy", diff, 1e-7)
 
 
 def test_feature_concat(rows=5, main_dim=3, branch_slice_dim=2, num_branch_slices=3):
@@ -991,8 +989,7 @@ def test_feature_concat(rows=5, main_dim=3, branch_slice_dim=2, num_branch_slice
     print(f"C Kernel time: {t_c*1000:.3f} ms")
     print(f"Max diff: {diff:.2e}")
 
-    if diff > 1e-7:
-        raise AssertionError("feature_concat mismatch!")
+    require_difference("feature_concat", diff, 1e-7)
 
 
 def test_feature_concat_inplace_expand(rows=5, main_dim=3, branch_slice_dim=2, num_branch_slices=3):
@@ -1023,8 +1020,7 @@ def test_feature_concat_inplace_expand(rows=5, main_dim=3, branch_slice_dim=2, n
 
     diff = max_diff(output, ref)
     print(f"Max diff: {diff:.2e}")
-    if diff > 1e-7:
-        raise AssertionError("feature_concat in-place expand mismatch!")
+    require_difference("feature_concat_inplace_expand", diff, 1e-7)
 
 
 def _ref_vision_position_ids(grid_h: int, grid_w: int, merge_size: int) -> torch.Tensor:
@@ -1200,8 +1196,7 @@ def test_vision_position_ids(grid_h=4, grid_w=4, merge_size=2):
     diff = (out_c - ref).abs().max().item()
     print(f"Max diff: {diff}")
 
-    if diff != 0:
-        raise AssertionError("vision_position_ids_2d_merge mismatch!")
+    require_difference(f"vision_position_ids_{grid_h}x{grid_w}_m{merge_size}", diff, 0)
 
 
 def test_mrope_qk_vision(num_heads=2, num_kv_heads=2, num_tokens=4, head_dim=8):
@@ -1308,6 +1303,7 @@ if __name__ == "__main__":
     test_add_stream_reorder_2d()
     test_spatial_merge_2x2()
     test_spatial_merge_contiguous_tiled()
+    test_feature_concat_2way()
     test_feature_slice_copy()
     test_feature_concat()
     test_feature_concat_inplace_expand()

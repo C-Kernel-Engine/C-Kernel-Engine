@@ -100,12 +100,15 @@ class V8DSLNightlyRegistrationTests(unittest.TestCase):
         makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
         for test_file in (
             "unittest/test_moe_swiglu_q4k_mixed_parallel.py",
-            "unittest/test_attn_gate_softplus_mul.py",
             "tests/test_v8_rope_split_direct_parallel.py",
             "unittest/bf16/test_vision_position_fp32_interp_bf16.py",
         ):
             with self.subTest(test_file=test_file):
                 self.assertIn(f"@$(PYTHON) {test_file}", makefile)
+
+        self.assertIn(
+            "$(PYTHON) -m pytest -q unittest/test_attn_gate_softplus_mul.py", makefile
+        )
 
     def test_muse_compiler_and_numerical_contracts_are_a_visible_nightly_row(self) -> None:
         entry = nightly.MAKE_TARGETS.get("v8_muse_glimmer_contracts")

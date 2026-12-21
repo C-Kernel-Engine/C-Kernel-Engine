@@ -11,6 +11,7 @@ from collections import Counter, defaultdict
 import json
 from pathlib import Path
 import re
+import sys
 
 if __package__:
     from . import nightly_runner as runner
@@ -18,6 +19,10 @@ else:
     import nightly_runner as runner
 
 ROOT = runner.ROOT
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from version.v8.dsl_compiler.reduction_preflight import component_references
+
 REGISTRY = ROOT / "version/v8/kernel_maps/KERNEL_REGISTRY.json"
 CONTRACTS = ROOT / "version/v8/testing/kernel_oracles.json"
 
@@ -115,6 +120,81 @@ def evidence(contract, executions, symbol=None):
         ):
             return "missing_case"
     return "pass"
+
+
+def bridge_providers(doc, providers):
+    """Read explicit stitch and speculative kernel bindings, excluding child internals."""
+    bindings = set()
+    for stitch in doc.get("stitch", []):
+        contract = stitch["required_contract"]
+        for ref in contract["providers"].values():
+            key = ref["kernel_id"]
+            provider = providers.get(key, {})
+            if (ref["op"], ref["operation_interface"]) != (
+                provider.get("op"), provider.get("operation_interface")
+            ):
+                raise ValueError(f"{doc['name']}: incompatible bridge provider {key}")
+            bindings.add(key)
+        injection = contract.get("prefill_schedule", {}).get("deepstack_injection")
+        if contract.get("deepstack_injections", 0) and not injection:
+            raise ValueError(f"{doc['name']}: missing deepstack injection")
+        if injection:
+            key = injection["kernel_id"]
+            if not any(cap["contract_id"] == injection["contract_id"]
+                       for cap in providers.get(key, {}).get("numerical_capabilities", [])):
+                raise ValueError(f"{doc['name']}: incompatible injection arithmetic {key}")
+            bindings.add(key)
+
+    steps = set()
+    for block in doc.get("block_types", {}).values():
+        if block.get("type") == "composite_sequence":
+            for step in block["ops"]:
+                if "kernel" in step:
+                    steps.add((step["op"], step["kernel"]))
+    for ref in doc.get("contract", {}).values():
+        if isinstance(ref, dict) and "kernel" in ref:
+            key = ref["kernel"]
+            if (ref["op"], key) not in steps or providers.get(key, {}).get("op") != ref["op"]:
+                raise ValueError(f"{doc['name']}: unmatched composite operation {key}")
+    bindings.update(key for _, key in steps)
+    if not bindings or bindings - providers.keys():
+        raise ValueError(f"{doc['name']}: missing or unknown bridge providers {bindings}")
+    return sorted(bindings)
+
+
+def composite_inventory(documents, direct, providers, rows):
+    """Report inherited candidates separately from explicit bridge operations."""
+    result = {}
+
+    def visit(name, ancestors):
+        if name in ancestors:
+            raise ValueError(f"composite circuit cycle at {name}")
+        if name not in documents:
+            raise ValueError(f"unknown component circuit {name}")
+        if name in result:
+            return set(result[name]["providers"])
+        children = component_references(documents[name])
+        if not children:
+            if not direct.get(name):
+                raise ValueError(f"{name}: no declared providers or components")
+            return set(direct[name])
+        links = bridge_providers(documents[name], providers)
+        ids = set(links).union(direct.get(name, ()))
+        for child in children:
+            ids.update(visit(child, ancestors | {name}))
+        result[name] = dict(
+            components=children,
+            bridge_providers=links,
+            bridge_evidence={k: rows[k]["evidence"] for k in links},
+            providers=sorted(ids),
+            unreviewed=sorted(k for k in ids if not rows[k]["oracle"]),
+            evidence=dict(Counter(rows[k]["evidence"] for k in sorted(ids))),
+        )
+        return ids
+
+    for name in sorted(documents):
+        visit(name, set())
+    return result
 
 
 def audit(report):
@@ -231,6 +311,12 @@ def audit(report):
             else:
                 circuits[binding["circuit"]].add(binding["provider"])
 
+    documents = {p.stem: json.loads(p.read_bytes())
+                 for p in (ROOT / "version/v8/circuits").glob("*.json")}
+    if set(documents) != set(circuits).union(undeclared):
+        raise ValueError("circuit coverage snapshot disagrees with built-in circuit files")
+    composites = composite_inventory(documents, circuits, {k["id"]: k for k in kernels}, by_id)
+
     def counts(group):
         return dict(
             total=len(group),
@@ -257,6 +343,7 @@ def audit(report):
             )
             for name, names in sorted(circuits.items())
         },
+        composite_circuit_providers=composites,
         circuits_without_direct_contracts=sorted(undeclared),
         backward=counts([r for r in rows if r["backward"]]),
         packed_adjoints=adjoints,

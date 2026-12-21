@@ -162,15 +162,17 @@ def run_patch16_case() -> None:
     if not np.all(np.isfinite(actual)):
         raise AssertionError("native patch-16 projection produced non-finite output")
     max_abs = float(np.max(np.abs(actual - expected)))
-    if max_abs > 0.5:
+    if not max_abs <= 0.5:
         raise AssertionError(
             "native patch-16 projection exceeds the BF16 reduction envelope; "
             f"max_abs={max_abs}"
         )
+    print(f"patch16 max_diff={max_abs:.9g} tol=0.5 [PASS]")
 
 
 def main() -> int:
     run_scalar_case()
+    print("patch_scalar max_diff=0 tol=0 [PASS]")
     run_patch16_case()
     print("native BF16 image patch projection: scalar exact; patch-16 within envelope")
     return 0

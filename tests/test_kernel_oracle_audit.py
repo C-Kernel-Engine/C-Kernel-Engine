@@ -1,6 +1,8 @@
 """Regression guards for the nightly provider comparison inventory."""
 
 import json
+import pytest
+
 from scripts import audit_kernel_oracles as audit
 
 
@@ -41,6 +43,7 @@ def test_deltanet_and_existing_backward_routes():
             assert kernel["oracle"], kernel["id"]
             assert kernel["evidence"] == "not_run"
         if kernel["backward"]:
+            assert kernel["oracle"], kernel["id"]
             assert kernel["route"] != "unresolved", kernel["id"]
 
 
@@ -74,3 +77,92 @@ def test_every_provider_has_a_route_without_claiming_execution():
         assert sum(row["evidence"].values()) == len(row["providers"])
         assert "pass" not in row["evidence"]
         assert len(row["unreviewed"]) == row["evidence"].get("unreviewed", 0)
+
+
+def test_backward_map_selection_includes_each_reviewed_comparison():
+    for row in audit.audit({})["kernels"]:
+        if not row["backward"]:
+            continue
+        path = str(audit.REGISTRY.parent / row["source"])
+        suites, targets = audit.runner.select_kernel_map_tests([path])
+        expected = audit.runner.select_reviewed_oracles({row["id"]: row["oracle"]})
+        assert set(expected[0]) <= set(suites), row["id"]
+        assert set(expected[1]) <= set(targets), row["id"]
+
+
+def test_numerical_contracts_collect_the_softplus_gate():
+    makefile = (audit.ROOT / "Makefile").read_text()
+    recipe = makefile.split("\ntest-numerical-contracts:", 1)[1].split("\n\n", 1)[0]
+    assert "-m pytest -q unittest/test_attn_gate_softplus_mul.py" in recipe
+    assert audit.runner.TEST_SUITES["softplus_gate"].pytest
+
+
+def test_all_maps_select_registered_executions():
+    runner = audit.runner
+    paths = [str(audit.REGISTRY.parent / row["source"]) for row in audit.audit({})["kernels"]]
+    # Selection rejects each empty or unknown map, including in a mixed batch.
+    suites, targets = runner.select_kernel_map_tests(paths + paths)
+    assert len(suites) == len(set(suites))
+    assert len(targets) == len(set(targets))
+    assert runner.MAP_SUITE_KEYS <= set(suites)
+    assert set(runner.MAP_MAKE.values()) <= {runner.MAKE_TARGETS[k]["target"] for k in targets}
+    for key in runner.MAP_SUITE_KEYS:
+        suite = runner.TEST_SUITES[key]
+        assert suite.explicit_only
+        assert suite.test_file.is_file()
+        if not suite.pytest:
+            assert "__main__" in suite.test_file.read_text(), key
+    assert not any(key.startswith("map_") for key in runner._select_make_targets())
+
+
+def test_composite_bindings_are_separate_from_direct_contracts():
+    report = audit.audit({})
+    parents = report["composite_circuit_providers"]
+    direct = report["declared_circuit_providers"]
+    assert set(report["circuits_without_direct_contracts"]) <= parents.keys()
+    assert set(parents) | set(direct) == {
+        p.stem for p in (audit.ROOT / "version/v8/circuits").glob("*.json")
+    }
+    for parent in parents.values():
+        assert parent["components"]
+        assert set(parent["bridge_evidence"].values()) == {"not_run"}
+        assert sum(parent["evidence"].values()) == len(parent["providers"])
+    cohere = parents["cohere_compass"]
+    qwen = parents["qwen36vl"]
+    assert set(cohere["bridge_providers"]) - set(qwen["bridge_providers"]) == {
+        "ck_residual_add_token_major_bf16_storage"
+    }
+    assert set(parents["gemma4_speculative_pair"]["bridge_providers"]) == {
+        "memcpy", "speculative_commit_one_i32", "speculative_verify_greedy_f32"
+    }
+
+
+def test_composite_rejects_invalid_links_and_cycles():
+    root = audit.ROOT / "version/v8/circuits"
+    maps = {k["id"]: k for k in json.loads(audit.REGISTRY.read_bytes())["kernels"]}
+    cohere = json.loads((root / "cohere_compass.json").read_bytes())
+    contract = cohere["stitch"][0]["required_contract"]
+    prefix = contract["providers"]["prefix_insert"]
+    original = prefix["operation_interface"]
+    prefix["operation_interface"] = "invalid"
+    with pytest.raises(ValueError, match="incompatible bridge"):
+        audit.bridge_providers(cohere, maps)
+    prefix["operation_interface"] = original
+    injection = contract["prefill_schedule"]["deepstack_injection"]
+    injection["contract_id"] = "wrong_order"
+    with pytest.raises(ValueError, match="incompatible injection"):
+        audit.bridge_providers(cohere, maps)
+    del contract["prefill_schedule"]["deepstack_injection"]
+    with pytest.raises(ValueError, match="missing deepstack"):
+        audit.bridge_providers(cohere, maps)
+
+    pair = json.loads((root / "gemma4_speculative_pair.json").read_bytes())
+    pair["contract"]["committer"]["kernel"] = "speculative_verify_greedy_f32"
+    with pytest.raises(ValueError, match="unmatched composite"):
+        audit.bridge_providers(pair, maps)
+
+    qwen = json.loads((root / "qwen36vl.json").read_bytes())
+    for ref in qwen["components"].values():
+        ref["circuit"] = "qwen36vl"
+    with pytest.raises(ValueError, match="cycle"):
+        audit.composite_inventory({"qwen36vl": qwen}, {}, maps, {})
