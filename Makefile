@@ -6213,7 +6213,7 @@ coverage-inventory:
 	@$(PYTHON) scripts/audit_kernel_oracles.py --out "$(COVERAGE_DIR)/inventory/audit.json" --coverage-dir "$(COVERAGE_DIR)/inventory"
 
 coverage-report:
-	@$(PYTHON) scripts/audit_kernel_oracles.py --report "$(COVERAGE_REPORT)" --out "$(COVERAGE_DIR)/audit.json" --coverage-dir "$(COVERAGE_DIR)" --require-reviewed --scope "$(COVERAGE_SCOPE)"
+	@$(PYTHON) scripts/audit_kernel_oracles.py --report "$(COVERAGE_REPORT)" $(foreach path,$(COVERAGE_PLATFORM_REPORTS),--platform-report "$(path)") --out "$(COVERAGE_DIR)/audit.json" --coverage-dir "$(COVERAGE_DIR)" --require-reviewed --scope "$(COVERAGE_SCOPE)"
 
 COVERAGE_MKL ?= $(if $(MKL_AVAILABLE),1,0)
 coverage: coverage-inventory $(LIB) $(LIB_AUDIO) $(LIB_TOKENIZER)

@@ -87,7 +87,8 @@ def render(result, directory, runner, require="reviewed"):
     failures = sorted(k for k in required if maps[k]["evidence"] != "pass")
     unavailable = {k: r["oracle"]["requires"] for k, r in maps.items()
                    if r["evidence"] == "unavailable"}
-    summary = dict(unavailable=unavailable, commit=result["registry_commit"], run=result["run"],
+    summary = dict(platform_reports=result.get("platform_reports", []),
+                   unavailable=unavailable, commit=result["registry_commit"], run=result["run"],
                    scopes={name: dict(zip(("total", "reviewed", "passed"), metrics(ids)))
                            for name, ids in sections.items()},
                    evidence=result["summary"]["evidence"], packed_adjoints=result["packed_adjoints"],
