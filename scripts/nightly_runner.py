@@ -2929,6 +2929,10 @@ TEST_SUITES = {
     "ssm_conv": TestSuite("SSM Conv Forward and Backward", "training", UNITTEST_DIR / "test_ssm_conv.py"),
     "attn_gate_sigmoid_mul": TestSuite("Attn Gate Sigmoid Mul Forward and Backward", "training", UNITTEST_DIR / "test_attn_gate_sigmoid_mul.py", pytest=True),
     "split_q_gate": TestSuite("Split Q Gate Forward and Backward", "training", UNITTEST_DIR / "test_split_q_gate.py", pytest=True),
+    "concurrent_build_stamp": TestSuite(
+        "Concurrent Make flag stamp updates", "kernels",
+        ROOT / "tests/test_nightly_build_stamp.py", pytest=True,
+    ),
     "kernel_oracle_audit": TestSuite(
         "Kernel Oracle Audit Contracts", "kernels",
         ROOT / "tests/test_kernel_oracle_audit.py", pytest=True,
