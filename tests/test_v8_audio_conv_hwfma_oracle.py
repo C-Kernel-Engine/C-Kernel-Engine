@@ -21,6 +21,46 @@ Z = ctypes.c_size_t
 ARGTYPES = [F, Z, Z, F, Z, F, Z, F, Z, Z, F, Z] + [Z] * 7
 
 
+class Conv1dGeometryTest(unittest.TestCase):
+    """Check map ownership separately from the native numerical replays below."""
+
+    @classmethod
+    def setUpClass(cls):
+        from jsonschema import Draft202012Validator
+
+        schema = ROOT / 'version/v8/schemas/conv1d_frame_geometry.schema.json'
+        cls.validator = Draft202012Validator(json.loads(schema.read_text()))
+        maps = ROOT / 'version/v8/kernel_maps'
+        cls.providers = {}
+        for op in ('audio_conv1d', 'audio_conv1d_dilated'):
+            for suffix in ('avx2_fma', 'avx2_parallel'):
+                name = f'{op}_checked_channel_major_f32_{suffix}'
+                cls.providers[name] = json.loads((maps / f'{name}.json').read_text())
+
+    def test_geometry_matches_registered_provider_and_arithmetic(self):
+        for name, provider in self.providers.items():
+            with self.subTest(provider=name):
+                geometry = provider['execution_geometry']
+                self.validator.validate(geometry)
+                self.assertEqual(provider['impl']['function'], name)
+                capability, = [cap for cap in provider['numerical_capabilities']
+                               if cap['contract_id'] == geometry['numerical_contract']]
+                self.assertEqual(capability['function'], name)
+                self.assertEqual(capability['arithmetic']['merge_order'], 'none')
+                self.assertFalse(capability['arithmetic']['thread_count_changes_arithmetic_order'])
+                threading = capability['implementation']['threading']
+                self.assertEqual('parallel' in geometry, name.endswith('_parallel'))
+                self.assertEqual('parallel' in geometry, threading['runtime'] == 'ck_threadpool')
+
+    def test_geometry_rejects_unimplemented_schedules(self):
+        original = self.providers['audio_conv1d_checked_channel_major_f32_avx2_parallel']['execution_geometry']
+        for change in ({'interior_tiles': [64, 8]}, {'vector_stride': 2},
+                       {'split_reduction': True}, {'selection': 'compiler'},
+                       {'parallel': dict(original['parallel'], axis='input_channels')}):
+            with self.subTest(change=change):
+                self.assertFalse(self.validator.is_valid(dict(original, **change)))
+
+
 class CheckedConvHardwareFmaTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
