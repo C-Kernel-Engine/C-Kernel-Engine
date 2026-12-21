@@ -1,14 +1,4 @@
 {
-  "audio_transformer_decoder": {
-    "decoder.body cross_attn_norm -": 1,
-    "decoder.body layernorm -": 2,
-    "decoder.footer layernorm -": 1,
-    "decoder.header layernorm -": 1
-  },
-  "audio_transformer_encoder": {
-    "audio_encoder.body layernorm -": 2,
-    "audio_encoder.footer layernorm -": 1
-  },
   "cohere2": {
     "decoder.body.full_attention mlp_down -": 1,
     "decoder.body.full_attention mlp_gate_up -": 1,
@@ -263,19 +253,15 @@
     "decoder.body.sparse_attention_ple moe_swiglu_expert_mlp -": 1
   },
   "rwkv7": {
-    "decoder.body.layer_0 layernorm -": 2,
     "decoder.body.layer_0 rwkv7_k_proj -": 1,
     "decoder.body.layer_0 rwkv7_out_proj -": 1,
     "decoder.body.layer_0 rwkv7_r_proj -": 1,
     "decoder.body.layer_0 rwkv7_v_proj -": 1,
-    "decoder.body.layer_gt0 layernorm -": 2,
     "decoder.body.layer_gt0 rwkv7_k_proj -": 1,
     "decoder.body.layer_gt0 rwkv7_out_proj -": 1,
     "decoder.body.layer_gt0 rwkv7_r_proj -": 1,
     "decoder.body.layer_gt0 rwkv7_v_proj -": 1,
-    "decoder.footer layernorm -": 1,
-    "decoder.footer logits -": 1,
-    "decoder.header rwkv7_ln0 -": 1
+    "decoder.footer logits -": 1
   },
   "siglip_vit": {
     "vision_encoder.body attn -": 1,

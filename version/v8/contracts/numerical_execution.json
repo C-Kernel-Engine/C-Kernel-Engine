@@ -3,6 +3,40 @@
   "schema_version": 1,
   "engine_contract_version": "8",
   "contracts": {
+    "layernorm_native_unrolled_fp32_two_pass": {
+      "status": "validated",
+      "operator_family": "layernorm",
+      "storage": {
+        "input": "fp32",
+        "weight": "fp32",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "enabled",
+        "evaluation_order": "fp32_mean_centered_population_variance_epsilon_inverse_std_affine"
+      },
+      "rounding": {
+        "mode": "none",
+        "points": []
+      },
+      "reduction": {
+        "kind": "normalization",
+        "order": "contract_defined_chunks",
+        "partial_accumulator": "fp32",
+        "merge_order": "pairwise_tree"
+      },
+      "threading": {
+        "work_partition": "independent_rows",
+        "split_strategy": "independent_outputs",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Contiguous FP32 rows. AVX and AVX2 use four 8-lane accumulators, AVX-512 uses four 16-lane accumulators, combined pairwise before horizontal reduction and a scalar tail. Variance uses FMA where supported. Strict parity and scalar builds use the ordered GGML routine. Numerical tolerance applies across ISA paths."
+    },
     "muse_weighted_rmsnorm_fp32_cascade_rsqrt_bf16_output": {
       "operator_family": "rmsnorm",
       "status": "validated",

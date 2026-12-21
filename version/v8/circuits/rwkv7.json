@@ -297,6 +297,35 @@
     }
   },
   "required_numerical_contracts": {
+    "layernorm": {
+      "op": "layernorm",
+      "operation_interface": "layernorm.fp32.contiguous.v1",
+      "template_ops": [
+        "layernorm",
+        "rwkv7_ln0"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "layernorm_native_unrolled_fp32_two_pass",
+          "validation": "validated",
+          "evidence": "tests/test_v8_circuit_providers.py::test_layernorm_unrolled_slice"
+        },
+        "decode": {
+          "contract_id": "layernorm_native_unrolled_fp32_two_pass",
+          "validation": "validated",
+          "evidence": "tests/test_v8_circuit_providers.py::test_layernorm_unrolled_slice"
+        }
+      },
+      "checkpoint": {
+        "id": "rwkv7.layernorm.output",
+        "producer": "layernorm",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      }
+    },
     "decoder.rwkv7_shifts": {
       "op": "rwkv7_time_mix_shifts",
       "template_ops": ["rwkv7_time_mix_shifts"],

@@ -11,22 +11,41 @@
     {
       "name": "input",
       "dtype": "fp32",
-      "shape": ["T", "E"],
-      "desc": "Input activations [tokens, embed_dim]"
+      "shape": [
+        "T",
+        "E"
+      ],
+      "desc": "Input activations [tokens, embed_dim]",
+      "layout": "token_major_contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
     }
   ],
   "weights": [
     {
       "name": "gamma",
       "dtype": "fp32",
-      "shape": ["E"],
-      "desc": "LayerNorm scale weight"
+      "shape": [
+        "E"
+      ],
+      "desc": "LayerNorm scale weight",
+      "layout": "feature_contiguous",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
     },
     {
       "name": "beta",
       "dtype": "fp32",
-      "shape": ["E"],
-      "desc": "LayerNorm bias weight"
+      "shape": [
+        "E"
+      ],
+      "desc": "LayerNorm bias weight",
+      "layout": "feature_contiguous",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
     }
   ],
   "activations": [],
@@ -34,12 +53,44 @@
     {
       "name": "output",
       "dtype": "fp32",
-      "shape": ["T", "E"],
-      "desc": "Normalized output"
+      "shape": [
+        "T",
+        "E"
+      ],
+      "desc": "Normalized output",
+      "layout": "token_major_contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "mean",
+      "dtype": "fp32",
+      "shape": [
+        "T"
+      ],
+      "layout": "token_contiguous",
+      "access": "write",
+      "storage_class": "scratch",
+      "consumption": "optional"
+    },
+    {
+      "name": "rstd",
+      "dtype": "fp32",
+      "shape": [
+        "T"
+      ],
+      "layout": "token_contiguous",
+      "access": "write",
+      "storage_class": "scratch",
+      "consumption": "optional"
     }
   ],
   "scratch": [],
-  "dims": ["T", "E"],
+  "dims": [
+    "T",
+    "E"
+  ],
   "params": [
     {
       "name": "eps",
@@ -53,10 +104,126 @@
   "impl": {
     "function": "layernorm_forward_unrolled_slice",
     "c_declaration": "void layernorm_forward_unrolled_slice(const float *input_slice_base, const float *gamma, const float *beta, float *output_slice_base, float *mean_cache_slice, float *rstd_cache_slice, int num_tokens_in_slice, int d_model, float eps);",
-    "sources": ["src/kernels/layernorm_kernels.c"]
+    "sources": [
+      "src/kernels/layernorm_kernels.c"
+    ]
   },
   "tests": {
-    "unit": ["unittest/test_layernorm.py"]
+    "unit": [
+      "unittest/test_layernorm.py",
+      "tests/test_v8_circuit_providers.py"
+    ]
   },
-  "notes": "LayerNorm. Computes: output = ((input - mean) / sqrt(var + eps)) * gamma + beta"
+  "notes": "LayerNorm. Computes: output = ((input - mean) / sqrt(var + eps)) * gamma + beta",
+  "operation_interface": "layernorm.fp32.contiguous.v1",
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "cast": "const float*",
+        "name": "input",
+        "source": "activation:input",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "alt": [
+          "ln1_gamma",
+          "ln2_gamma",
+          "final_ln_weight",
+          "branch_norm_gamma"
+        ],
+        "name": "gamma",
+        "source": "weight_f:gamma",
+        "ports": [
+          "weight:gamma"
+        ]
+      },
+      {
+        "alt": [
+          "ln1_beta",
+          "ln2_beta",
+          "final_ln_bias",
+          "branch_norm_beta"
+        ],
+        "name": "beta",
+        "source": "weight_f:beta",
+        "ports": [
+          "weight:beta"
+        ]
+      },
+      {
+        "cast": "float*",
+        "name": "output",
+        "source": "output:output",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "mean_cache_slice",
+        "source": "null",
+        "ports": [
+          "output:mean"
+        ]
+      },
+      {
+        "name": "rstd_cache_slice",
+        "source": "null",
+        "ports": [
+          "output:rstd"
+        ]
+      },
+      {
+        "name": "num_tokens_in_slice",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "d_model",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "eps",
+        "source": "dim:rms_eps"
+      }
+    ]
+  },
+  "numerical_capabilities": [
+    {
+      "contract_id": "layernorm_native_unrolled_fp32_two_pass",
+      "status": "validated",
+      "phases": [
+        "prefill",
+        "decode"
+      ],
+      "function": "layernorm_forward_unrolled_slice",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "compile_time",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "independent_rows"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "none"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "fp32",
+        "merge_order": "pairwise_tree",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "independent_outputs"
+      }
+    }
+  ]
 }
