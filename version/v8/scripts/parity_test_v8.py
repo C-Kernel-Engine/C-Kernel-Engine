@@ -387,6 +387,31 @@ def compare_row_replay(taps, rows, inputs, outputs, replay):
                 out[:, offset:offset + width], matrix(side, key, width))
             offset += width
 
+    # A replay-vs-replay match can hide two differing captures. Keep the
+    # observed delta and attribute rows only when both local replays agree
+    # bitwise with their own capture. Row-local operations cannot propagate
+    # an input change across rows.
+    def changed_rows(left, right):
+        return (left.view(np.uint32) != right.view(np.uint32)).any(axis=1)
+
+    changed_input = np.zeros(rows, dtype=bool)
+    for key in inputs:
+        changed_input |= changed_rows(operands[0][key], operands[1][key])
+    observed = {}
+    offset = 0
+    for key, width in outputs.items():
+        captured = [matrix(side, key, width) for side in taps]
+        changed = changed_rows(*captured)
+        local = np.zeros(rows, dtype=bool)
+        for out, expected in zip(packed, captured):
+            local |= changed_rows(out[:, offset:offset + width], expected)
+        observed[key] = {
+            **_replay_difference(*captured),
+            "changed_with_identical_inputs": int((changed & ~changed_input).sum()),
+            "changed_with_exact_replays_and_different_inputs": int((changed & changed_input & ~local).sum()),
+        }
+        offset += width
+
     between = _replay_difference(*packed)
     mismatch = any(m["different_elements"] for side in comparisons.values() for m in side.values())
     return {
@@ -394,6 +419,7 @@ def compare_row_replay(taps, rows, inputs, outputs, replay):
         "same_input_exact": not mismatch,
         "rows": rows,
         "input_differences": {k: _replay_difference(operands[0][k], operands[1][k]) for k in inputs},
+        "captured_output_differences": observed,
         "output_difference": between,
         "changed_rows_between_inputs": between["changed_rows"],
     }

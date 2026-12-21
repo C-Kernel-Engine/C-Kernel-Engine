@@ -1,0 +1,47 @@
+name: Open PR health
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+  checks: read
+  statuses: read
+  actions: read
+
+concurrency:
+  group: open-pr-health
+  cancel-in-progress: true
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Inspect open PRs and retry unresolved merge states
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for delay in 0 10 30; do
+            sleep "$delay"
+            status=0
+            python3 scripts/coverage_prs.py --out build/pull-requests.json || status=$?
+            test -s build/pull-requests.json
+            jq -e '.by_flag["unknown-merge"] > 0' build/pull-requests.json || break
+          done
+          python3 -m scripts.pr_queue_summary build/pull-requests.json >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: open-pr-health
+          path: build/pull-requests.json
+          retention-days: 7
