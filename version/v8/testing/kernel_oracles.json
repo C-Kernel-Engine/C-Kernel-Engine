@@ -2915,6 +2915,13 @@
     "oracle": "pytorch",
     "python": "bf16_gemm_storage"
   },
+  "layernorm_forward": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_layernorm_unrolled_slice"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_circuit_providers"
+  },
   "layernorm_fp32_exact": {
     "cases": [
       "tests/test_v8_circuit_providers.py::test_layernorm_dispatch[1-17]",

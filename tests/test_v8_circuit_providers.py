@@ -1028,3 +1028,18 @@ def test_mixed_fp16_projection(engine):
             torch.testing.assert_close(out, expected, rtol=3e-6, atol=5e-6)
             assert torch.equal(out[:, 0], expected[:, 0])
             assert not torch.equal(x[:, 0], x[:, 0].half().float())
+
+
+def test_layernorm_unrolled_slice(engine):
+    for width in (32, 65, 768):
+        x = values(3, width)
+        x[0].fill_(2.0)
+        gamma, beta = values(width, seed=2), values(width, seed=3)
+        y = torch.full_like(x, torch.nan)
+        mean = torch.full((3,), torch.nan)
+        rstd = torch.full_like(mean, torch.nan)
+        invoke(engine, "layernorm_forward_unrolled_slice",
+               x, gamma, beta, y, mean, rstd, 3, width, 1e-5)
+        ref = torch.native_layer_norm(x.double(), (width,), gamma.double(), beta.double(), 1e-5)
+        for actual, expected in zip((y, mean, rstd), ref):
+            torch.testing.assert_close(actual, expected.reshape_as(actual).float(), rtol=2e-6, atol=1e-6)
