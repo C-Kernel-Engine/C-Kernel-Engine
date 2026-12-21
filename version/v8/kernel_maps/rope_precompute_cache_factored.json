@@ -67,14 +67,14 @@
     ]
   },
   "tests": {
-    "unit": ["unittest/test_rope.py"],
+    "unit": ["tests/test_v8_provider_leaf_parity.py"],
     "bench": [],
     "parity": [
       {
-        "kind": "pytorch",
-        "command": "python unittest/test_rope.py",
-        "tolerance": "5e-5",
-        "notes": "Verify cos/sin cache matches PyTorch reference for multiple theta values (10K, 500K, 1M)"
+        "kind": "numpy",
+        "command": "python -m pytest tests/test_v8_provider_leaf_parity.py::test_factored_rope",
+        "tolerance": "2e-6",
+        "notes": "Check linear scaling and per-frequency factors against NumPy at theta 10K, 500K and 1M"
       }
     ]
   },
