@@ -9,6 +9,8 @@ on:
   push:
     branches: [main]
   pull_request:
+    # Retargeting a stacked PR to main emits edited.
+    types: [opened, synchronize, reopened, edited, ready_for_review]
     branches: [main]
 
   # Allow manual trigger
