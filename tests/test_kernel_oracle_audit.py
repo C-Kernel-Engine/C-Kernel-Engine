@@ -1,6 +1,8 @@
 """Regression guards for the nightly provider comparison inventory."""
 
 import json
+import pytest
+
 from scripts import audit_kernel_oracles as audit
 
 
@@ -111,3 +113,89 @@ def test_all_maps_select_registered_executions():
         if not suite.pytest:
             assert "__main__" in suite.test_file.read_text(), key
     assert not any(key.startswith("map_") for key in runner._select_make_targets())
+
+
+def test_composite_bindings_are_separate_from_direct_contracts():
+    report = audit.audit({})
+    parents = report["composite_circuit_providers"]
+    direct = report["declared_circuit_providers"]
+    assert set(report["circuits_without_direct_contracts"]) <= parents.keys()
+    assert set(parents) | set(direct) == {
+        p.stem for p in (audit.ROOT / "version/v8/circuits").glob("*.json")
+    }
+    for parent in parents.values():
+        assert parent["components"]
+        assert set(parent["bridge_evidence"].values()) == {"not_run"}
+        assert sum(parent["evidence"].values()) == len(parent["providers"])
+    cohere = parents["cohere_compass"]
+    qwen = parents["qwen36vl"]
+    assert set(cohere["bridge_providers"]) - set(qwen["bridge_providers"]) == {
+        "ck_residual_add_token_major_bf16_storage"
+    }
+    assert set(parents["gemma4_speculative_pair"]["bridge_providers"]) == {
+        "memcpy", "speculative_commit_one_i32", "speculative_verify_greedy_f32"
+    }
+
+
+def test_composite_rejects_invalid_links_and_cycles():
+    root = audit.ROOT / "version/v8/circuits"
+    maps = {k["id"]: k for k in json.loads(audit.REGISTRY.read_bytes())["kernels"]}
+    cohere = json.loads((root / "cohere_compass.json").read_bytes())
+    contract = cohere["stitch"][0]["required_contract"]
+    prefix = contract["providers"]["prefix_insert"]
+    original = prefix["operation_interface"]
+    prefix["operation_interface"] = "invalid"
+    with pytest.raises(ValueError, match="incompatible bridge"):
+        audit.bridge_providers(cohere, maps)
+    prefix["operation_interface"] = original
+    injection = contract["prefill_schedule"]["deepstack_injection"]
+    injection["contract_id"] = "wrong_order"
+    with pytest.raises(ValueError, match="incompatible injection"):
+        audit.bridge_providers(cohere, maps)
+    del contract["prefill_schedule"]["deepstack_injection"]
+    with pytest.raises(ValueError, match="missing deepstack"):
+        audit.bridge_providers(cohere, maps)
+
+    pair = json.loads((root / "gemma4_speculative_pair.json").read_bytes())
+    pair["contract"]["committer"]["kernel"] = "speculative_verify_greedy_f32"
+    with pytest.raises(ValueError, match="unmatched composite"):
+        audit.bridge_providers(pair, maps)
+
+    qwen = json.loads((root / "qwen36vl.json").read_bytes())
+    for ref in qwen["components"].values():
+        ref["circuit"] = "qwen36vl"
+    with pytest.raises(ValueError, match="cycle"):
+        audit.composite_inventory({"qwen36vl": qwen}, {}, maps, {})
+
+
+def test_provider_coverage_scopes_and_current_evidence(tmp_path, monkeypatch):
+    import csv
+    from version.v8.scripts import ck_run_v8
+
+    result = audit.audit({})
+    # Exercise actual selectors once in test_all_maps_select_registered_executions.
+    monkeypatch.setattr(audit.runner, "select_kernel_map_tests", lambda paths: (["suite"], []))
+    render = audit.provider_coverage.render
+    reviewed = set(render(result, tmp_path, audit.runner))
+    assert reviewed == {k["id"] for k in result["kernels"] if k["oracle"]}
+    summary = json.loads((tmp_path / "summary.json").read_text())
+    assert summary["scopes"]["All maps"]["passed"] == 0
+    assert summary["direct_complete"] == 0
+    assert len((tmp_path / "gaps.csv").read_text().splitlines()) == len(result["kernels"]) + 1
+
+    providers = set()
+    for row in result["declared_circuit_providers"].values():
+        providers.update(row["providers"])
+    for row in result["composite_circuit_providers"].values():
+        providers.update(row["bridge_providers"])
+    assert set(render(result, tmp_path, audit.runner, "direct")) == providers
+    first = next(k for k in result["kernels"] if k["oracle"])
+    first["evidence"] = "pass"
+    missing = render(result, tmp_path, audit.runner, "all")
+    assert len(missing) == len(result["kernels"]) - 1
+    with (tmp_path / "gaps.csv").open() as f:
+        assert {row["map"] for row in csv.DictReader(f)} == set(missing)
+
+    monkeypatch.setattr(ck_run_v8, "build_kernel_registry", lambda: {})
+    with pytest.raises(ValueError, match="Stale kernel registry"):
+        render(result, tmp_path, audit.runner)
