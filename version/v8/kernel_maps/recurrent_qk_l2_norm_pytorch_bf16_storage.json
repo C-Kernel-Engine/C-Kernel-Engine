@@ -58,6 +58,7 @@
     {"name": "eps", "source": "dim:rms_eps"}
   ]},
   "tests": {
+    "unit": ["tests/test_v8_circuit_providers.py"],
     "parity": ["PyTorch 2.8 CPU BF16 l2norm at R=1,2,3,31,32,33,353; byte-exact."]
   },
   "notes": "Compact grouped recurrent Q/K normalization carried in FP32 buffers with explicit BF16 operation boundaries."
