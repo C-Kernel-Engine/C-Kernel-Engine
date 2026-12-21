@@ -265,3 +265,19 @@ def test_native_case_split_before_mapping():
             assert encode(bad) == -1
     finally:
         lib.ck_true_bpe_free(h)
+
+
+def test_case_split_unicode_triples_group_from_left():
+    from version.v8.scripts.true_bpe_v8 import ByteBPE
+
+    subprocess.run(["make", "build/libckernel_tokenizer.so"], cwd=ROOT, check=True)
+    data = {"added_tokens": [{"id": 4, "special": True, "content": "<s>"}], "model": {
+        "vocab": {"1": 0, "11": 1, "111": 2, "1111": 3},
+        "merges": [["1", "1"], ["11", "1"], ["11", "11"]],
+    }}
+    assert ByteBPE(data).encode("1111").ids == [0, 0, 0, 0]
+    codec = ByteBPE(data, digit_triples=True)
+    assert codec.encode("1111").ids == [2, 0]
+    assert codec.encode("11111111").ids == [2, 2, 1]
+    assert codec.decode([2, 2, 1]) == "11111111"
+    assert codec.decode([2, 4, 1]) == "11111"

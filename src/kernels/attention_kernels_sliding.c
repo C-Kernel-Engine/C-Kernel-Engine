@@ -582,7 +582,7 @@ void attention_forward_causal_head_major_gqa_flash_strided_sliding(
     if (num_heads <= 0 || num_kv_heads <= 0 || num_tokens <= 0) {
         return;
     }
-    if (kv_stride_tokens < num_tokens) {
+    if (kv_stride_tokens < num_tokens || head_dim <= 0 || aligned_head_dim < head_dim) {
         return;
     }
 
@@ -685,7 +685,7 @@ static void attention_forward_causal_head_major_gqa_flash_strided_sliding_gemma4
     if (num_heads <= 0 || num_kv_heads <= 0 || num_tokens <= 0) {
         return;
     }
-    if (kv_stride_tokens < num_tokens) {
+    if (kv_stride_tokens < num_tokens || head_dim <= 0 || aligned_head_dim < head_dim) {
         return;
     }
 
@@ -833,7 +833,7 @@ void attention_forward_decode_head_major_gqa_flash_sliding(
     if (num_heads <= 0 || num_kv_heads <= 0 || cache_capacity <= 0) {
         return;
     }
-    if (kv_tokens <= 0 || kv_tokens > cache_capacity || head_dim <= 0 || aligned_head_dim <= 0) {
+    if (kv_tokens <= 0 || kv_tokens > cache_capacity || head_dim <= 0 || aligned_head_dim < head_dim) {
         return;
     }
 
@@ -919,7 +919,7 @@ void attention_forward_decode_head_major_gqa_flash_sliding_gemma4(
     if (num_heads <= 0 || num_kv_heads <= 0 || cache_capacity <= 0) {
         return;
     }
-    if (kv_tokens <= 0 || kv_tokens > cache_capacity || head_dim <= 0 || aligned_head_dim <= 0) {
+    if (kv_tokens <= 0 || kv_tokens > cache_capacity || head_dim <= 0 || aligned_head_dim < head_dim) {
         return;
     }
 

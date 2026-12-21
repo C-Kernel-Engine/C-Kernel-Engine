@@ -1034,6 +1034,13 @@
 The <a href="https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16/tree/23d5cfcfa6df559b92b1d4be81c7d980055f829e">pinned BF16 release</a>
 uses a bidirectional Ministral 3 backbone. It returns probabilities without
 decoding any text tokens.</p>
+<h2>Check native Decision support before downloading weights</h2>
+<p>For the CLI, REPL or HTTP host, install <code>pkg-config</code> and development
+files for libmicrohttpd, json-c and OpenSSL libcrypto. Run this check from the
+repository root. It rebuilds the host and checks for <code>--decision DIR</code>
+in its usage output. The general text and speech build can omit Decision support.
+The offline invoice replay can run independently.</p>
+<pre><code class="language-sh">make ck-decision-host-v8</code></pre>
 <h2>Offline invoice replay</h2>
 <p>Start from the repository root in a CKE Python environment with Python 3.11+
 and an AVX2 Linux host, a C compiler and an LP64 BLAS library exporting
@@ -1117,7 +1124,7 @@ The offline replay timings above apply only to the BLAS configuration. Budget an
 two minutes for some CPU requests. The first command packages the graph
 and the entire embedding table. Reuse the resulting directory for subsequent
 requests. The CLI, line-based REPL and loopback HTTP endpoint run in C.</p>
-<pre><code class="language-sh">make ck-host-v8
+<pre><code class="language-sh">make ck-decision-host-v8
 python -m tests.package_nemotron_decision &quot;$CK_NEMOTRON_DECISION&quot; \
   tests/fixtures/nemotron_decision/request.json build/invoice-package
 build/ck-host-v8 --decision build/invoice-package --request &quot;$(cat build/invoice-package/reads.json)&quot;

@@ -41,6 +41,7 @@ def main() -> int:
             raise AssertionError(
                 f"BF16 residual mismatch T={tokens} D={dim}: max={diff.max()}"
             )
+        print(f"residual_{tokens}x{dim}_separate max_diff=0 tol=0 [PASS]")
         in_place = a.copy()
         KERNEL(in_place.ctypes.data_as(FLOAT_P), b.ctypes.data_as(FLOAT_P),
                in_place.ctypes.data_as(FLOAT_P), tokens, dim)
@@ -49,7 +50,7 @@ def main() -> int:
             raise AssertionError(
                 f"BF16 in-place residual mismatch T={tokens} D={dim}: max={diff.max()}"
             )
-        print(f"T={tokens} D={dim} exact (out-of-place and in-place)")
+        print(f"residual_{tokens}x{dim}_alias max_diff=0 tol=0 [PASS]")
     print(f"BF16 residual storage parity: {len(cases)}/{len(cases)} exact")
     return 0
 
