@@ -110,6 +110,24 @@ def declare(blocks, order, *, tokens=7, width=16, heads=4, inner=32, window=3, v
         name="mixed_prefix",
         family="bounded_graph",
         checked_native_entry=True,
+        required_numerical_contracts={
+            "linear_rows_checked": dict(
+                op="linear_rows_checked",
+                template_ops=["linear_rows_checked"],
+                operation_interface="linear.row_major.checked.fp32.v1",
+                phases=dict(prefill=dict(
+                    contract_id="linear_rows_checked_f32_scalar_fp64_accumulation",
+                    validation="validated",
+                    evidence="version/v8/kernel_maps/linear_rows_checked_f32.json",
+                )),
+                checkpoint=dict(
+                    id="mixed_prefix.linear_rows_checked.output",
+                    producer="linear_rows_checked",
+                    logical_layout="token_major",
+                    axis_names=["token", "channel"],
+                ),
+            )
+        },
         contract=dict(
             runtime_invariants=dict(
                 inference_only=True,

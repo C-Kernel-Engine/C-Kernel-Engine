@@ -324,6 +324,21 @@ class Rwkv7DecodeOracleTest(unittest.TestCase):
             )
         )
 
+    def test_norm_kk_independent_heads(self):
+        import numpy as np
+
+        kk = np.random.default_rng(909).normal(size=(4, 17)).astype(np.float32)
+        kk[0] = 0
+        kk[1] *= 1e-14
+        norm = np.linalg.norm(kk.astype(np.float64), axis=1, keepdims=True)
+        expected = kk / np.maximum(norm, 1e-12)
+        for inplace in (False, True):
+            source = kk.copy()
+            out = source if inplace else np.full_like(kk, np.nan)
+            self.assertEqual(self.fn.ck_rwkv7_norm_kk(
+                source.ctypes.data_as(P), out.ctypes.data_as(P), *kk.shape), 0)
+            np.testing.assert_allclose(out, expected, rtol=1e-6, atol=1e-8)
+
     def test_saturation_zero_norms(self):
         import numpy as np
 

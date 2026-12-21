@@ -50,6 +50,7 @@
     {"name": "src", "source": "activation:src", "cast": "const void*", "ports": ["input:src"]},
     {"name": "size", "source": "dim:_memcpy_bytes"}
   ]},
-  "tests": {},
+  "tests": {
+    "unit": ["tests/test_v8_circuit_providers.py"]},
   "notes": "Memory copy for saving residual before RMSNorm for skip connections. Pure byte copy; large prefill buffers use the shared thread pool."
 }
