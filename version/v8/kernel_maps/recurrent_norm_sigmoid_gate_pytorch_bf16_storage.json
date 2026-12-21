@@ -42,5 +42,6 @@
     {"name": "head_dim", "source": "dim:recurrent_head_dim"},
     {"name": "eps", "source": "dim:rms_eps"}
   ]},
-  "tests": {"parity": ["Qwen4-Exp BF16 layer-0 RMSNormGated sigmoid call boundary is byte-exact against PyTorch CPU."]}
+  "tests": {
+    "unit": ["tests/test_v8_circuit_providers.py"],"parity": ["Qwen4-Exp BF16 layer-0 RMSNormGated sigmoid call boundary is byte-exact against PyTorch CPU."]}
 }
