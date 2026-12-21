@@ -1,29 +1,22 @@
 #!/usr/bin/env python3
 import ctypes
 import math
-import subprocess
+import os
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_softplus_head_gate_broadcasts_over_channels(tmp_path: Path) -> None:
-    lib_path = tmp_path / "libsoftplus_gate.so"
-    subprocess.run(
-        [
-            "cc", "-shared", "-fPIC", "-O2", "-I", str(ROOT / "include"),
-            str(ROOT / "src/kernels/hybrid_attention_kernels.c"),
-            "-lm", "-o", str(lib_path),
-        ],
-        check=True,
-    )
-    lib = ctypes.CDLL(str(lib_path))
+def test_softplus_head_gate_broadcasts_over_channels() -> None:
+    library = Path(os.environ.get("CK_BUILD_DIR", ROOT / "build")) / "libckernel_engine.so"
+    lib = ctypes.CDLL(str(library))
     fn = lib.attn_gate_softplus_mul_forward
     fn.argtypes = [
         ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float),
         ctypes.POINTER(ctypes.c_float), ctypes.c_int, ctypes.c_int, ctypes.c_int,
     ]
+    fn.restype = None
     x = (ctypes.c_float * 12)(*range(1, 13))
     gate_values = [-2.0, 0.0, 3.0, 21.0]
     gate = (ctypes.c_float * 4)(*gate_values)

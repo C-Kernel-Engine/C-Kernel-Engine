@@ -228,6 +228,20 @@ class KernelOracleReportingTest(unittest.TestCase):
             self.assertIn(str(report.resolve()), command)
             self.assertIn(str(report.resolve().with_suffix(".audit.json")), command)
 
+    def test_selected_neighbor_cannot_mask_an_empty_map(self):
+        with mock.patch.object(nightly.ROOT.__class__, "read_text", side_effect=[
+            json.dumps({"tests": {"unit": ["unittest/test_swiglu.py::case"]}}),
+            json.dumps({"tests": {"unit": []}}),
+        ]):
+            with self.assertRaisesRegex(ValueError, "empty.json: no executable"):
+                nightly.select_kernel_map_tests(["valid.json", "empty.json"])
+
+    def test_native_files_use_only_registered_make_targets(self):
+        path = "version/v8/kernel_maps/ssm_conv1d_forward_llama_production.json"
+        _, targets = nightly.select_kernel_map_tests([path, path])
+        self.assertEqual([nightly.MAKE_TARGETS[key]["target"] for key in targets],
+                         ["test-ssm-conv-llama-production"])
+
     def test_unregistered_map_test_fails_selection(self):
         with mock.patch.object(nightly.ROOT.__class__, "read_text", return_value=json.dumps({
                 "tests": {"unit": ["tests/no_nightly_registration.py"]}})):
