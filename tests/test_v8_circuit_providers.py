@@ -414,3 +414,128 @@ def test_memcpy(engine):
     assert fn(out.ctypes.data, x.ctypes.data, x.nbytes - 1) == out.ctypes.data
     np.testing.assert_array_equal(out[:-1], x[:-1])
     assert out[-1] == 0
+
+
+@pytest.mark.parametrize("variant", ["regular", "flash_sliding", "flash_sliding_gemma4",
+                                     "prefill", "prefill_gemma4"])
+def test_reject_short_stride(engine, variant):
+    x = values(4, 16)
+    y = torch.zeros_like(x)
+    if variant.startswith("prefill"):
+        name = "attention_forward_causal_head_major_gqa_flash_strided_sliding"
+        invoke(engine, name + variant[7:], x, x, x, y, 2, 1, 2, 16, 8, 2, 2)
+    else:
+        extra = () if variant == "regular" else (2,)
+        invoke(engine, "attention_forward_decode_head_major_gqa_" + variant,
+               x, x, x, y, 2, 1, 1, 1, 16, 8, *extra)
+    assert not y.any()
+
+
+@pytest.mark.parametrize("decode", [False, True])
+def test_shared_sliding(engine, decode):
+    x = values(2, 5, 16) / 4
+    if decode:
+        q = x[:, -1:].contiguous()
+        y = torch.full_like(q, torch.nan)
+        invoke(engine, "attention_forward_decode_head_major_shared_kv_sliding_gemma4",
+               q, x, x, y, 2, 5, 5, 16, 16, 3)
+    else:
+        q = x
+        y = torch.full_like(x, torch.nan)
+        invoke(engine, "attention_forward_causal_head_major_shared_kv_sliding_gemma4",
+               q, y, 2, 5, 16, 16, 5, 3)
+    distance = torch.arange(5)[:, None] - torch.arange(5)
+    mask = ((distance >= 0) & (distance < 3))[-q.shape[1]:]
+    ref = torch.nn.functional.scaled_dot_product_attention(q, x, x, attn_mask=mask, scale=1.)
+    torch.testing.assert_close(y, ref)
+
+
+@pytest.mark.parametrize("variant", ["regular", "token", "block", "append"])
+def test_gqa_layout(engine, variant):
+    q = values(4, 3, 16)
+    k = values(2, 6, 16, seed=2)
+    v = values(2, 6, 16, seed=3)
+    out = torch.full_like(q, torch.nan)
+    if variant == "regular":
+        q = q[:, -1:].contiguous()
+        out = torch.full_like(q, torch.nan)
+        invoke(engine, "attention_forward_decode_head_major_gqa_regular",
+               q, k, v, out, 4, 2, 5, 6, 16, 16)
+    elif variant == "token":
+        out = torch.full((3, 4, 16), torch.nan)
+        invoke(engine, "attention_forward_causal_head_major_gqa_flash_strided_token_output",
+               q, k, v, out, 4, 2, 3, 16, 16, 6)
+        out = out.transpose(0, 1)
+    else:
+        kb, vb = [x.bfloat16().view(torch.int16).numpy() for x in (k, v)]
+        if variant == "block":
+            assert invoke(engine, "ck_attention_decision_block", q, kb, vb, out,
+                          4, 2, 3, 2, 6, 16, 16, status=True) == 0
+        else:
+            name = "attention_forward_causal_head_major_gqa_prefill_append_bf16cache_pytorch_contract_workspace"
+            workspace = torch.empty(2, 4, 16)
+            for past in (2**31 - 1, 2):
+                rc = invoke(engine, name, q, kb, vb, out, 4, 2, 3, past, 6, 16, 16, 4,
+                            workspace, ct.c_size_t(workspace.nbytes), status=True)
+                if past == 2:
+                    assert rc == 0
+                else:
+                    assert rc != 0 and out.isnan().all()
+    end = 3 if variant == "token" else 5
+    mask = torch.ones(q.shape[1], end, dtype=torch.bool)
+    if variant in ("token", "append"):
+        mask = mask.tril(end - q.shape[1])
+    ref = torch.nn.functional.scaled_dot_product_attention(
+        q, k[:, :end].repeat_interleave(2, 0), v[:, :end].repeat_interleave(2, 0), attn_mask=mask)
+    if variant in ("block", "append"):
+        exact(out, ref)
+    else:
+        torch.testing.assert_close(out, ref)
+
+
+@pytest.mark.parametrize("mode", ["batch", "store", "prefill", "decode"])
+def test_mla(engine, mode):
+    q = values(5, 4, 16)
+    k = values(5, 2, 16, seed=3)
+    v = values(5, 2, 9, seed=4)
+    kc, vc = torch.full((2, 7, 20), -7.), torch.full((2, 7, 20), -8.)
+    kr, vr = kc.clone(), vc.clone()
+    for ref, src in ((kr, k), (vr, v)):
+        ref[:, :5] = torch.nn.functional.pad(src.transpose(0, 1), (0, 20 - src.shape[-1]))
+    if mode in ("batch", "store"):
+        if mode == "batch":
+            invoke(engine, "deepseek_mla_kv_cache_batch_store_f32",
+                   kc, vc, k, v, 5, 2, 16, 9, 7, 20)
+        else:
+            for pos in range(5):
+                invoke(engine, "deepseek_mla_kv_cache_store_f32",
+                       kc, vc, k[pos], v[pos], pos, 2, 16, 9, 7, 20)
+        assert torch.equal(kr, kc) and torch.equal(vr, vc)
+        return
+    scores = torch.empty(1024)
+    out = torch.full((5, 4, 9), torch.nan)
+    if mode == "prefill":
+        invoke(engine, "deepseek_mla_attention_f32_parallel_dispatch", q, k, v, out,
+               4, 2, 5, 16, 9, 0.375, scores, ct.c_size_t(scores.nbytes))
+    else:
+        for pos in range(5):
+            invoke(engine, "deepseek_mla_attention_decode_f32_workspace",
+                   q[pos], kr, vr, out[pos], 4, 2, pos+1, 16, 9, 7, 20,
+                   0.375, scores, ct.c_size_t(scores.nbytes))
+    ref = torch.nn.functional.scaled_dot_product_attention(
+        q.transpose(0, 1), k.transpose(0, 1).repeat_interleave(2, 0),
+        v.transpose(0, 1).repeat_interleave(2, 0), is_causal=True, scale=0.375)
+    torch.testing.assert_close(out, ref.transpose(0, 1))
+
+
+def test_decision_slots(engine):
+    x = values(32)
+    head = values(31, 32, seed=2)
+    slots = np.array([13, 2, 0, 17], dtype=np.int32)
+    logits, prob = torch.full((4,), torch.nan), torch.full((4,), torch.nan)
+    assert invoke(engine, "ck_decision_slot_lm_bf16_f32", x,
+                  head.bfloat16().view(torch.int16).numpy(), 32, 31, slots,
+                  4, 4, logits, prob, status=True) == 0
+    ref = head[slots] @ x
+    torch.testing.assert_close(logits, ref)
+    torch.testing.assert_close(prob, ref.softmax(0))

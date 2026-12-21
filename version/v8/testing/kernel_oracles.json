@@ -1557,5 +1557,82 @@
     ],
     "oracle": "pytorch",
     "python": "v8_circuit_providers"
+  },
+  "attention_forward_block_bidir_head_major_gqa_bf16cache": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_gqa_layout[block]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_circuit_providers"
+  },
+  "attention_forward_causal_head_major_gqa_flash_compact_token_output": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_gqa_layout[token]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_circuit_providers"
+  },
+  "attention_forward_causal_head_major_gqa_prefill_append_bf16cache_pytorch_contract": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_gqa_layout[append]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_circuit_providers"
+  },
+  "attention_forward_causal_head_major_shared_kv_sliding_gemma4": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_shared_sliding[False]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_circuit_providers"
+  },
+  "attention_forward_decode_head_major_gqa_regular": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_gqa_layout[regular]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_circuit_providers"
+  },
+  "attention_forward_decode_head_major_shared_kv_sliding_gemma4": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_shared_sliding[True]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_circuit_providers"
+  },
+  "decision_slot_lm_bf16_f32": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_decision_slots"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_circuit_providers"
+  },
+  "deepseek_mla_attention_decode_f32": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_mla[decode]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_circuit_providers"
+  },
+  "deepseek_mla_attention_f32": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_mla[prefill]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_circuit_providers"
+  },
+  "deepseek_mla_kv_cache_batch_store_f32": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_mla[batch]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_circuit_providers"
+  },
+  "deepseek_mla_kv_cache_store_f32": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_mla[store]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_circuit_providers"
   }
 }
