@@ -1788,6 +1788,42 @@ def describe_layer_contract(tensors: Dict[str, "TensorInfo"], layer: int, arch: 
     return None
 
 
+def packed_vector_views(arch, metadata, tensors):
+    """Bind contiguous FP32 lanes to canonical names without changing source inventory.
+
+    GGUF stores the embedding axis first. Singleton axes separate the vector
+    width from the lane count. Offsets remain relative to the GGUF data start.
+    """
+    bindings = gguf_ck_arch_contract(arch).get("packed_vectors")
+    if not bindings:
+        return {}
+    width = metadata.get(gguf_ck_metadata_key(arch, "embedding_length"))
+    depth = metadata.get(gguf_ck_metadata_key(arch, "block_count"))
+    if any(type(n) is not int or n <= 0 for n in (width, depth)) or depth > len(tensors):
+        raise GGUFError(f"{arch}: invalid packed vector geometry")
+    views = {}
+    for pattern, targets in bindings.items():
+        if not isinstance(targets, list) or not targets:
+            raise GGUFError(f"{arch}: invalid packed vector targets")
+        for layer in range(depth):
+            name = pattern.format(L=layer)
+            src = tensors.get(name)
+            if (src is None or src.dims != (width, 1, 1, len(targets))
+                    or src.ggml_type != GGML_TYPE_F32 or src.offset < 0):
+                raise GGUFError(f"{name}: expected {len(targets)} contiguous FP32 lanes of width {width}")
+            offset = src.offset
+            for target in targets:
+                key = target.format(L=layer)
+                if key in views or key in tensors:
+                    raise GGUFError(f"{key}: ambiguous packed vector")
+                view = TensorInfo(key, (width,), src.ggml_type, offset)
+                views[key] = view
+                offset += ggml_tensor_bytes(view)
+            if offset != src.offset + ggml_tensor_bytes(src):
+                raise GGUFError(f"{name}: incomplete packed vector coverage")
+    return views
+
+
 def split_qwen35_projections(tensors, layer):
     """Expose contiguous packed matrix rows without requantizing or copying."""
     prefix = f'blk.{layer}.'
@@ -4472,6 +4508,11 @@ def main() -> None:
                     values = inventory_report[label]
                     if values:
                         print(f"  - {label}: {values[:10]}")
+
+            if inventory_report and inventory_report["status"] == "complete":
+                vector_views = packed_vector_views(arch, meta, tensors)
+                if vector_views:
+                    print(f"[gguf] validated packed vector views={len(vector_views)}")
 
             if arch == "inkling2_loop":
                 inkling = audit_inkling2_loop_gguf_contract(
