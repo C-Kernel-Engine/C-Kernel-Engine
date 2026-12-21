@@ -1,0 +1,139 @@
+{
+  "argmax_last_row_checked": {
+    "op": "argmax_last_row_checked",
+    "operation_interface": "tensor.argmax.last_valid_row.checked.fp32.v1",
+    "template_ops": [
+      "argmax_last_row_checked"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "argmax_last_row_finite_first_index_fp32",
+        "validation": "validated",
+        "evidence": "version/v8/kernel_maps/audio_argmax_last_row_checked_f32.json"
+      }
+    },
+    "checkpoint": {
+      "id": "lightning.argmax_last_row_checked",
+      "producer": "argmax_last_row_checked",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token"
+      ]
+    }
+  },
+  "attention_decode_append_checked": {
+    "op": "attention_decode_append_checked",
+    "operation_interface": "attention.decode_append.entry_position.checked.f32.v1",
+    "template_ops": [
+      "attention_decode_append_checked"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "attention_decode_fp32_scores_fp64_reduction",
+        "validation": "validated",
+        "evidence": "version/v8/kernel_maps/attention_decode_append_entry_position_checked_f32.json"
+      }
+    },
+    "checkpoint": {
+      "id": "lightning.attention_decode_append_checked",
+      "producer": "attention_decode_append_checked",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  },
+  "attention_ranges_checked": {
+    "op": "attention_ranges_checked",
+    "operation_interface": "attention.two_ranges.token_major.gqa.fp32.checked.v1",
+    "template_ops": [
+      "attention_ranges_checked"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "attention_ranges_scalar_fp64_dot_fp32_scores_fp64_softmax",
+        "validation": "validated",
+        "evidence": "version/v8/kernel_maps/attention_ranges_checked_f32.json"
+      }
+    },
+    "checkpoint": {
+      "id": "lightning.attention_ranges_checked",
+      "producer": "attention_ranges_checked",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  },
+  "linear_rows_checked_no_bias": {
+    "op": "linear_rows_checked_no_bias",
+    "operation_interface": "linear.row_major.checked.bf16_fp32_activation.fp64_lanes.v1",
+    "template_ops": [
+      "linear_rows_checked_no_bias"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "linear_bf16_fp32_eight_fp64_lanes",
+        "validation": "validated",
+        "evidence": "version/v8/kernel_maps/linear_rows_bf16_lanes_checked_f32.json"
+      }
+    },
+    "checkpoint": {
+      "id": "lightning.linear_rows_checked_no_bias",
+      "producer": "linear_rows_checked_no_bias",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  },
+  "routed_relu2_experts_checked": {
+    "op": "routed_relu2_experts_checked",
+    "operation_interface": "moe.routed_relu2.bf16_fp32_ordered.v1",
+    "template_ops": [
+      "routed_relu2_experts_checked"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "routed_relu2_bf16_fp64_lanes_fp32_route_ordered",
+        "validation": "validated",
+        "evidence": "version/v8/kernel_maps/routed_relu2_experts_checked_bf16.json"
+      }
+    },
+    "checkpoint": {
+      "id": "lightning.routed_relu2_experts_checked",
+      "producer": "routed_relu2_experts_checked",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  },
+  "attention_decode_append_pair": {
+    "op": "attention_decode_append_checked",
+    "operation_interface": "attention.decode_append.pair.checked.f32.v1",
+    "template_ops": [
+      "attention_decode_append_checked"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "attention_decode_fp32_scores_fp64_reduction",
+        "validation": "validated",
+        "evidence": "version/v8/kernel_maps/attention_decode_append_pair_checked_f32.json"
+      }
+    },
+    "checkpoint": {
+      "id": "lightning.attention_decode_append_checked",
+      "producer": "attention_decode_append_checked",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  }
+}

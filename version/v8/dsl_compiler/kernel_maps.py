@@ -70,6 +70,8 @@ TEMPLATE_TO_KERNEL_OP = {
     "rope_pairwise_explicit_tables_fp32": "rope_pairwise_rows_checked",
     "attention_full_token_major_scalar_fp64": "attention_full_token_major_checked",
     "linear_rows_no_bias_scalar_fp64": "linear_rows_checked_no_bias",
+    "linear_modelopt_e4m3fn_fp64": "linear_rows_checked_no_bias",
+    "linear_modelopt_nvfp4_fp64": "linear_rows_checked_no_bias",
     "token_head_layout_checked": "token_head_layout_checked",
     "add_rows_checked": "add_rows_checked",
     "threshold_rows_checked": "threshold_rows_checked",

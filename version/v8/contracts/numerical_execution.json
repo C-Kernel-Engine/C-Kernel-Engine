@@ -1759,6 +1759,39 @@
       "position_transform": null,
       "description": "Splits channel-major log magnitude and raw phase into separate frame-bin-contiguous tensors, applying expf to magnitude channels and sinf to phase channels. Full validation preserves both outputs on failure."
     },
+    "linear_modelopt_e4m3fn_fp64": {
+      "operator_family": "linear_rows_checked_no_bias",
+      "status": "validated",
+      "storage": {"input": "fp32", "weight": "e4m3fn", "output": "fp32"},
+      "compute": {"input": "fp32", "weight": "fp32", "accumulator": "fp64", "contraction": "disabled", "evaluation_order": "static_e4m3fn_activation_and_scaled_e4m3fn_weights_ascending_k"},
+      "rounding": {"mode": "rne", "points": ["activation_intermediate_store", "output_store"]},
+      "reduction": {"kind": "dot_product", "order": "ascending_k", "partial_accumulator": "fp64", "merge_order": "none"},
+      "threading": {"work_partition": "output_tiles", "split_strategy": "independent_outputs", "deterministic": true, "thread_count_changes_arithmetic_order": false},
+      "position_transform": null,
+      "description": "Scale and round the input before an ascending FP64 dot with dequantized FP32 weights. Each output is independent."
+    },
+    "linear_modelopt_nvfp4_fp64": {
+      "operator_family": "linear_rows_checked_no_bias",
+      "status": "validated",
+      "storage": {"input": "fp32", "weight": "nvfp4", "output": "fp32"},
+      "compute": {"input": "fp32", "weight": "fp32", "accumulator": "fp64", "contraction": "disabled", "evaluation_order": "bf16_activation_and_e2m1_weights_with_e4m3fn_block_scales_ascending_k"},
+      "rounding": {"mode": "rne", "points": ["activation_intermediate_store", "output_store"]},
+      "reduction": {"kind": "dot_product", "order": "ascending_k", "partial_accumulator": "fp64", "merge_order": "none"},
+      "threading": {"work_partition": "output_tiles", "split_strategy": "independent_outputs", "deterministic": true, "thread_count_changes_arithmetic_order": false},
+      "position_transform": null,
+      "description": "Scale and round the input before an ascending FP64 dot with dequantized FP32 weights. Each output is independent."
+    },
+    "linear_bf16_fp32_eight_fp64_lanes": {
+      "operator_family": "linear_rows_checked_no_bias",
+      "status": "validated",
+      "storage": {"input": "fp32", "weight": "bf16", "output": "fp32"},
+      "compute": {"input": "fp32", "weight": "fp32", "accumulator": "fp64", "contraction": "disabled", "evaluation_order": "eight_fp64_lanes_k_mod_8_then_ascending_lane"},
+      "rounding": {"mode": "rne", "points": ["output_store"]},
+      "reduction": {"kind": "dot_product", "order": "contract_defined_chunks", "partial_accumulator": "fp64", "merge_order": "ascending_chunk"},
+      "threading": {"work_partition": "independent_columns", "split_strategy": "independent_outputs", "deterministic": true, "thread_count_changes_arithmetic_order": false},
+      "position_transform": null,
+      "description": "Expand BF16 exactly. Accumulate each k in FP64 lane k modulo eight in ascending k order including tails. Add lanes zero through seven in FP64 and store FP32. The paired verifier shares weight loads only."
+    },
     "routed_relu2_bf16_fp64_lanes_fp32_route_ordered": {
       "operator_family": "routed_relu2_experts_checked",
       "status": "validated",
