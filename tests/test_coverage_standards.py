@@ -1,0 +1,68 @@
+"""Regression checks for the standards report and its identity-based gate."""
+
+import json
+import sys
+
+from jsonschema import Draft202012Validator
+import pytest
+
+from scripts import coverage_standards as standards
+
+
+def sample():
+    return dict(maps=[dict(id="a", owned_abi=True, interface=True, oracle="numpy",
+                           reduction="outside inventory")],
+                circuits=[dict(id="c", explicit=1, missing_edges=[], missing_reductions={},
+                               components=[], providers=["a"], unreviewed=[], production=1, bringup=0)])
+
+
+def test_identity_and_multiplicity():
+    report = sample()
+    report["maps"][0]["interface"] = False
+    report["circuits"][0]["missing_edges"] = ["body.x", "body.x"]
+    known = list(standards.gaps(report))
+    assert not standards.check(report, known)
+    assert standards.check(report, known, strict=True)
+    report["maps"][0]["id"] = "b"
+    report["circuits"][0]["missing_edges"][1] = "body.y"
+    errors = standards.check(report, known)
+    assert len(errors) == 4
+    assert any("map\tb\tinterface" in e for e in errors)
+    assert any("body.y" in e for e in errors)
+
+
+def test_strict_separates_explicit_none_from_unbound_and_bringup():
+    report = sample()
+    row = report["maps"][0]
+    row["reduction"] = "no_reduction:copy/prefill/validated"
+    assert not standards.check(report, [], True)
+    row["reduction"] = "undeclared"
+    assert standards.check(report, [], True)
+    row["reduction"] = "outside inventory"
+    report["circuits"][0]["bringup"] = 1
+    assert standards.check(report, [], True)
+    assert "| Declared reduction or explicit none in tracked families | 0 | 0 | 0 |" in standards.markdown(report, [])
+
+
+def test_parameter_and_port_checks():
+    schema = standards.V8 / "schemas/kernel_call_abi.schema.json"
+    validator = Draft202012Validator(json.loads(schema.read_text()))
+    doc = dict(id="probe", op="copy", _source_file="probe.json", operation_interface="copy.v1",
+               inputs=[dict(name="x")], call_abi=dict(version=1, params=[dict(name="x")]))
+    with pytest.raises(ValueError, match="probe.*source"):
+        standards.map_row(doc, None, "outside inventory", validator)
+    doc["call_abi"]["params"][0].update(source="activation:x", ports=["input:y"])
+    with pytest.raises(ValueError, match="ports"):
+        standards.map_row(doc, None, "outside inventory", validator)
+
+
+def test_failed_scan_replaces_previous_report(tmp_path, monkeypatch):
+    def broken(errors):
+        raise ValueError("stale registry")
+    monkeypatch.setattr(standards, "scan", broken)
+    monkeypatch.setattr(sys, "argv", ["standards", "--out", str(tmp_path)])
+    (tmp_path / "maps.csv").write_text("old")
+    assert standards.main() == 1
+    assert not (tmp_path / "maps.csv").exists()
+    assert "stale registry" in (tmp_path / "summary.md").read_text()
+    assert json.loads((tmp_path / "standards.json").read_text())["errors"]

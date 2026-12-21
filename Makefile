@@ -6206,7 +6206,10 @@ test-gate-contracts:
 COVERAGE_DIR ?= $(BUILD_DIR)/coverage
 COVERAGE_SCOPE ?= reviewed
 COVERAGE_REPORT ?= $(COVERAGE_DIR)/run.json
-.PHONY: coverage coverage-inventory coverage-report coverage-prs
+.PHONY: coverage coverage-inventory coverage-report coverage-prs coverage-standards
+coverage-standards:
+	@$(PYTHON) scripts/coverage_standards.py --out "$(COVERAGE_DIR)/standards" $(if $(filter 1,$(STANDARDS_STRICT)),--strict)
+
 coverage-prs:
 	@$(PYTHON) scripts/coverage_prs.py --out "$(COVERAGE_DIR)/pull-requests.json"
 
@@ -6227,7 +6230,7 @@ else
 endif
 
 COVERAGE_MKL ?= $(if $(MKL_AVAILABLE),1,0)
-coverage: coverage-inventory $(LIB) $(LIB_AUDIO) $(LIB_TOKENIZER)
+coverage: coverage-standards coverage-inventory $(LIB) $(LIB_AUDIO) $(LIB_TOKENIZER)
 ifeq ($(COVERAGE_MKL),1)
 	@$(MAKE) USE_MKL=1 BUILD_DIR="$(BUILD_DIR)/mkl" "$(BUILD_DIR)/mkl/libckernel_engine.so"
 endif
