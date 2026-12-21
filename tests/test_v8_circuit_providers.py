@@ -1047,6 +1047,15 @@ def test_layernorm_unrolled_slice(engine):
 
 @pytest.mark.parametrize("strict", [False, True])
 def test_gemma4_full_unit_scale(engine, strict):
+    _check_full_attention(engine, strict, "attention_forward_full_head_major_gqa_flash_strided_gemma4", 1.0)
+
+
+@pytest.mark.parametrize("strict", [False, True])
+def test_siglip_full_attention(engine, strict):
+    _check_full_attention(engine, strict, "attention_forward_full_head_major_gqa_flash_strided", 32 ** -0.5)
+
+
+def _check_full_attention(engine, strict, symbol, scale):
     rng = torch.Generator().manual_seed(330)
     q = torch.randn(4, 7, 32, generator=rng) * 0.25
     k, v = torch.randn(2, 2, 11, 32, generator=rng)
@@ -1054,12 +1063,12 @@ def test_gemma4_full_unit_scale(engine, strict):
     original = engine.ck_strict_parity_enabled()
     try:
         engine.ck_set_strict_parity(int(strict))
-        invoke(engine, "attention_forward_full_head_major_gqa_flash_strided_gemma4",
+        invoke(engine, symbol,
                q, k, v, out, 4, 2, 7, 32, 32, 11)
     finally:
         engine.ck_set_strict_parity(original)
     keys, values = (x[:, :7].half().float().repeat_interleave(2, dim=0) for x in (k, v))
-    expected = (q @ keys.transpose(-1, -2)).softmax(-1) @ values
+    expected = ((q @ keys.transpose(-1, -2)) * scale).softmax(-1) @ values
     torch.testing.assert_close(out, expected, atol=2e-6, rtol=2e-6)
 
 
@@ -1162,3 +1171,73 @@ def test_native_rmsnorm_dispatch(engine, strict, strided):
     torch.testing.assert_close(inv, reference.float(), atol=2e-6, rtol=2e-6)
     torch.testing.assert_close(out, (active * reference[:, None] * gamma).float(),
                                atol=2e-6, rtol=2e-6)
+
+
+@pytest.mark.parametrize("shared", [False, True])
+def test_nvfp4_swiglu(engine, shared):
+    rng = np.random.default_rng(411)
+    rows, width, experts = 3, 64, 3
+    hidden = rng.standard_normal((rows, width), dtype=np.float32)
+    # One NVFP4 block per row. The low and high nibbles each encode eight
+    # values within every group of sixteen. UE4M3 codes 48/56/64 give
+    # scales 1/4, 1/2 and 1 for the doubled E2M1 lookup table.
+    lut = np.array([0, 1, 2, 3, 4, 6, 8, 12, 0, -1, -2, -3, -4, -6, -8, -12], np.float32)
+    args, matrices = [], []
+    for _ in range(3):
+        codes = rng.integers(0, 16, (experts, width, 4, 16), dtype=np.uint8)
+        packed = (codes[..., :8] | (codes[..., 8:] << 4)).reshape(experts, width, 32)
+        powers = rng.integers(0, 3, (experts, width, 4), dtype=np.uint8)
+        scales = np.array([1/64, 1/32, 1/16], np.float32)
+        args.extend([np.concatenate((48 + 8*powers, packed), axis=-1), scales])
+        decoded = lut[codes] * np.exp2(powers.astype(np.float32) - 2)[..., None]
+        matrices.append(decoded.reshape(experts, width, width) * scales[:, None, None])
+
+    def q8(x):
+        blocks = x.reshape(-1, 32)
+        peak = np.abs(blocks).max(axis=1, keepdims=True)
+        factor = np.divide(127, peak, out=np.zeros_like(peak), where=peak != 0)
+        return (np.rint(blocks * factor) * (peak / 127).astype(np.float16)).reshape(x.shape)
+
+    avx2 = engine.ck_nvfp4_uses_avx2()
+
+    def dot(matrix, vector):
+        if not avx2:
+            # The portable kernel rounds once per sixteen-value subgroup.
+            groups = (matrix.astype(np.float64) * vector).reshape(width, 4, 16).sum(-1)
+            result = np.zeros(width, np.float32)
+            for block in groups.T:
+                result += block.astype(np.float32)
+            return result
+        # Each group of four products is exactly representable for this
+        # dyadic fixture. Sum the two halves before reducing the eight lanes.
+        partials = (matrix.astype(np.float64) * vector).reshape(width, 2, 8, 4).sum(-1)
+        lanes = partials.sum(1).astype(np.float32)
+        pairs = lanes[:, :4] + lanes[:, 4:]
+        return (pairs[:, 0] + pairs[:, 1]) + (pairs[:, 2] + pairs[:, 3])
+
+    def expert(x, index):
+        gate, up, down = (w[index] for w in matrices)
+        h = q8(x)
+        g = dot(gate, h)
+        return dot(down, q8((g / (1 + np.exp(-g))) * dot(up, h)))
+
+    query = engine.moe_swiglu_nvfp4_workspace_bytes
+    query.argtypes, query.restype = [ct.c_int, ct.c_int], ct.c_size_t
+    scratch = np.empty(query(width, width), np.uint8)
+    out = np.full_like(hidden, np.nan)
+    if shared:
+        routed = rng.standard_normal(hidden.shape, dtype=np.float32)
+        expected = 0.75 * (routed + np.stack([expert(x, 0) for x in hidden]))
+        symbol = "moe_swiglu_shared_forward_nvfp4_workspace"
+        inputs = [hidden, routed, *args, out, rows, width, width, 0.75]
+    else:
+        indices = np.array([[2, 0], [1, 2], [0, 1]], np.int32)
+        weights = np.array([[0.25, 0.75], [0.5, 0.5], [0.875, 0.125]], np.float32)
+        expected = np.stack([sum(w * expert(x, i) for i, w in zip(ids, probs))
+                             for x, ids, probs in zip(hidden, indices, weights)])
+        symbol = "moe_swiglu_expert_forward_nvfp4_workspace"
+        inputs = [hidden, indices, weights, *args, out, rows, width, width, experts, 2]
+    assert invoke(engine, symbol, *inputs, scratch, ct.c_size_t(scratch.nbytes - 1), status=True) != 0
+    assert np.isnan(out).all()
+    assert invoke(engine, symbol, *inputs, scratch, ct.c_size_t(scratch.nbytes), status=True) == 0
+    np.testing.assert_array_equal(out, expected)

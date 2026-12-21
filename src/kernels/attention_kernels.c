@@ -10208,6 +10208,15 @@ static size_t ck_muse_attention_checked_product(
  * prompts of at most this many tokens. */
 #define CK_MUSE_PREFILL_QUERY_TILE 1024
 
+int ck_muse_attention_compiled(void)
+{
+#if defined(__AVX512F__) && defined(USE_ONEDNN)
+    return 1;
+#else
+    return 0;
+#endif
+}
+
 static void ck_attention_muse_eager_bf16_storage_impl(
     const float *q,
     const float *k,

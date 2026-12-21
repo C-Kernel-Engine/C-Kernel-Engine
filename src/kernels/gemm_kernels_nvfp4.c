@@ -287,6 +287,15 @@ static void gemv_nvfp4_q8_0_uniform(float *output, const void *weights,
         pool, active_threads, 0, rows, grain, ck_nvfp4_gemv_rows, &args);
 }
 
+int ck_nvfp4_uses_avx2(void)
+{
+#if defined(__AVX2__)
+    return 1;
+#else
+    return 0;
+#endif
+}
+
 size_t moe_swiglu_nvfp4_workspace_bytes(int hidden_dim, int intermediate_dim)
 {
     if (hidden_dim <= 0 || intermediate_dim <= 0 || hidden_dim % 64 != 0 ||
