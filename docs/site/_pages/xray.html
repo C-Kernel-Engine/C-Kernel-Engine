@@ -24,6 +24,14 @@ make xray-discover XRAY_QUERY=performance XRAY_FORMAT=json
 python version/v8/scripts/discover_xray_v8.py --query attention --json</pre>
 <p>The inventory reads this checkout without importing the tools or loading weights. It lists CLIs, Python library symbols, Make targets and guides. Command examples use placeholders. Run the listed help command for current requirements. JSON includes literal flags declared in source. A listing alone cannot establish dependency availability, checkpoint compatibility or parity. Unmatched searches return a nonzero status.</p>
 <p>For decoder drift, start with <code>decoder_pytorch</code> and the same CKE token IDs. Check that your architecture exposes the expected hooks. Compare aligned captures with <code>numerical_parity</code>. For a slow call, use <code>performance_attribution</code> with the same call IR and numerical report. For compiler inspection search for <code>aot</code>. A guide explains the procedure, while a benchmark appears only where its script exists. Never use a matching top token as evidence of identical logits.</p>
+<h3 id="reduction-policy">Preserve valid reductions across machines</h3>
+<p>Run <code>make xray-discover XRAY_QUERY=geometry</code>. Keep every numerically valid reduction as a named kernel-map option. Never remove or silently replace one to match a particular PyTorch build. Keep the circuit contract and tolerances intact. A failed ranking or parity gate stays visible.</p>
+<ol>
+<li>Pin weights, token IDs, input tensors, state, dtype, shape and layout. Record CPU, ISA, cache domains, thread count and affinity, library versions, compiler flags and actual backend dispatch on both hosts.</li>
+<li>Replay the first divergent operation with identical operands. Compare an ordered replay of each arithmetic contract and an independent higher-precision calculation. Check whether the next residual agrees again. A closer answer to one oracle alone cannot establish accuracy.</li>
+<li>Vary one factor at a time. A different tile size, SIMD width or thread partition can change the order of floating-point sums. A P3/Ryzen discrepancy alone cannot establish that cause. Check input, state and layout errors too. Mark unavailable dispatch evidence as unknown.</li>
+<li>Filter by the circuit's required arithmetic before benchmarking compatible implementations for each geometry. Report kernel timing and end-to-end timing separately.</li>
+</ol>
 
 <div class="alert alert-info">
     <div class="alert-icon">

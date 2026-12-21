@@ -8,6 +8,19 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPTS = Path("version/v8/scripts")
+
+REDUCTION_POLICY = (
+    "Preserve every numerically valid reduction as a named kernel-map variant. "
+    "Never replace or delete one solely to match a particular oracle build or CPU.",
+    "Replay identical inputs at the first divergent operation. Record dtype, accumulation order, "
+    "shape, layout, threads, affinity, CPU/ISA, cache topology, backend version and actual dispatch.",
+    "Different geometry can change tiling or reduction order. A cross-host mismatch alone proves "
+    "neither the cause nor which result is more accurate. Check an ordered replay and an "
+    "independent higher-precision reference. Keep existing tolerances and report failed gates.",
+    "Filter providers by circuit arithmetic first. Benchmark compatible variants on each target "
+    "before selecting for performance.",
+)
+
 # Stable identifiers and search terms. Read descriptions and arguments from source.
 TOPICS = {
     "decoder_pytorch": "pytorch transformers generic decoder text activations first divergence",
@@ -113,6 +126,8 @@ def inventory(root=ROOT):
     ]:
         if (root / path).is_file() and f'id="{anchor}"' in (root / path).read_text():
             entries.append(dict(id=name, kind="guide", path=path + "#" + anchor, summary=summary))
+    entries.append(dict(id="reduction-policy", kind="guidance", path="docs/site/xray.html#reduction-policy",
+                        summary=" ".join(REDUCTION_POLICY), tags=["geometry", "pytorch", "parity"]))
     return entries
 
 
@@ -125,7 +140,7 @@ def main():
     items = [e for e in inventory() if all(word in json.dumps(e).casefold() for word in words)]
     scope = "Source inventory only. Check dependencies, model support and trusted artifacts before execution."
     if args.json or os.environ.get("XRAY_FORMAT") == "json":
-        print(json.dumps(dict(schema="cke.xray.discovery.v1", scope=scope, entries=items), indent=2))
+        print(json.dumps(dict(schema="cke.xray.discovery.v1", scope=scope, reduction_policy=REDUCTION_POLICY, entries=items), indent=2))
     else:
         print(scope)
         for entry in items:

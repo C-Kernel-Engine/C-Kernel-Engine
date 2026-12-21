@@ -36,7 +36,7 @@ class Discovery(unittest.TestCase):
             tool = root / SCRIPTS / "xray_future_v8.py"
             tool.write_text('"""Future replay."""\nraise RuntimeError("never import")\n')
             self.assertEqual(inventory(root)[0]["kind"], "library")
-            self.assertEqual(len(inventory(root)), 1)
+            self.assertEqual(len(inventory(root)), 2)
             (root / "Makefile").write_text("xray-prefix:\n")
             self.assertEqual(inventory(root)[1]["id"], "xray-prefix")
             (root / "tests").mkdir()
@@ -48,6 +48,12 @@ class Discovery(unittest.TestCase):
                "XRAY_FORMAT=json"]
         raw = subprocess.check_output(cmd + ["XRAY_QUERY=generic pytorch"], cwd=ROOT)
         self.assertIn("decoder_pytorch", {r["id"] for r in json.loads(raw)["entries"]})
+        policy = json.loads(raw)["reduction_policy"]
+        self.assertIn("Preserve every numerically valid reduction", policy[0])
+        self.assertIn("actual dispatch", policy[1])
+        self.assertIn("higher-precision", policy[2])
+        geometry = subprocess.check_output(cmd + ["XRAY_QUERY=geometry"], cwd=ROOT)
+        self.assertIn("reduction-policy", {e["id"] for e in json.loads(geometry)["entries"]})
         result = subprocess.run(cmd + ["XRAY_QUERY=nosuchtool"], cwd=ROOT, capture_output=True)
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(json.loads(result.stdout)["entries"], [])
