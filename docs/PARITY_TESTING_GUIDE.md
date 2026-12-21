@@ -1,5 +1,7 @@
 # Activation Parity Testing Guide: CK vs llama.cpp
 
+For numerical mismatches or slow generated code, follow the [oracle replay procedure for contributors and agents](site/v8-runbook.html#oracle-replay).
+
 For v8, start with the [X-Ray workflow](site/_pages/xray.html) and
 [layered checks](LAYERED_TEST_STRATEGY.md). Record the exact checkpoint,
 tensor type, kernel, shape and reference revision. The manual dump example

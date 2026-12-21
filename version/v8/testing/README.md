@@ -1,5 +1,7 @@
 # v8 Capability Cases
 
+For numerical mismatches or slow generated code, follow the [oracle replay procedure for contributors and agents](../../../docs/site/v8-runbook.html#oracle-replay).
+
 `capability_cases.json` records how a model capability reaches executable
 evidence. The registration audit verifies that circuits, evidence files,
 model catalog entries, Make targets, and required nightly routes remain
