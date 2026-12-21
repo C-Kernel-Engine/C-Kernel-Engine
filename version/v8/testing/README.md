@@ -183,6 +183,14 @@ batched text prompt or `--sequential-text --dump-pass decode` to advance
 one position per ID on both backends. A decode-filtered dump alone can split
 a single prefill into rows. It cannot establish incremental execution.
 
+### Checked vision arithmetic
+
+Use Pixtral as an example of local numerical requirements. Before expanding
+a checked graph, resolve all local aliases and reject shared-name collisions,
+unused entries and provider overrides. Exercise the registered FP32 pairwise
+rotary provider at width 128 with `tests/test_v8_rope_pairwise_rows.py` and run
+`tests/test_v8_vision_declarations.py` to check the graph structure.
+
 ## Provider coverage by circuit
 
 Run the following from the repository root to check the circuit snapshot and
@@ -215,10 +223,35 @@ that nightly runs the intended case. Use the exact case ID from the nightly
 report in `kernel_oracles.json`. A required comparison must run on the
 target runner, including any required ISA, library or fixture.
 
-### Checked vision arithmetic
+### Replay reviewed providers
 
-Use Pixtral as an example of local numerical requirements. Before expanding
-a checked graph, resolve all local aliases and reject shared-name collisions,
-unused entries and provider overrides. Exercise the registered FP32 pairwise
-rotary provider at width 128 with `tests/test_v8_rope_pairwise_rows.py` and run
-`tests/test_v8_vision_declarations.py` to check the graph structure.
+From the repository root, use the same Python environment and native dependencies
+as nightly, including the llama.cpp checkout and its built libraries. Build the
+engine, tokenizer and CLI before replaying.
+
+```sh
+make build/libckernel_engine.so build/libckernel_tokenizer.so ck-cli-v8
+python scripts/nightly_runner.py --reviewed-oracles --json build/reviewed.json
+```
+
+The runner reads `kernel_oracles.json`, selects each Python suite and Make
+target once, and writes the normal execution report. It then runs the required
+comparison audit and writes `build/reviewed.audit.json`. A suite may have
+optional cases. Missing or skipped **required** comparisons fail the audit,
+as do stale reports and ambiguous execution records. Review the per-provider
+evidence and the separate packed adjoint results.
+
+The registry test also requires a reachable test path for every map. A Make
+candidate can be conditional on local dependencies. A route alone says nothing
+about the outcome of a comparison. Reviewed coverage counts only registered
+checks and excludes unreviewed implementations, even when their suite passed.
+
+### Backward coverage
+
+The audit groups maps with a backward mode or `backward` in the ID. This
+includes helpers shared with the forward pass. Each requires a registered
+comparison, and the replay checks the named cases. For example, indexed rows
+check repeated IDs against PyTorch autograd and grouped attention checks all
+three input gradients. Generated training tests also exercise connected
+operators. One passing shape does not establish coverage of every shape,
+precision, dispatch path or full training run.

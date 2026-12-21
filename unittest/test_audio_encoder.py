@@ -687,6 +687,14 @@ def check_precomputed_stft() -> None:
     assert lib.audio_stft_precompute_tables_f32(
         n_fft, _fptr(window), _fptr(cos_table), _fptr(sin_table)
     ) == 0
+    angle = -2 * np.pi * np.outer(np.arange(bins), np.arange(n_fft)) / n_fft
+    hann = np.hanning(n_fft + 1)[:-1]
+    table_error = max(float(np.abs(window - hann).max()),
+                      float(np.abs(cos_table - np.cos(angle)).max()),
+                      float(np.abs(sin_table - np.sin(angle)).max()))
+    # Allow the FP32 phase rounding of a 400-sample DFT.
+    assert table_error <= 1.5e-4, table_error
+    print(f"audio_stft_tables max_diff={table_error:.8e} tol=1.5e-04 [PASS]")
     direct = np.empty((frames, bins), dtype=np.float32)
     table = np.empty_like(direct)
     assert lib.audio_whisper_stft_power_reference_f32(
@@ -705,6 +713,13 @@ def check_precomputed_stft() -> None:
         _fptr(samples), samples.size, _fptr(window), _fptr(cos_table),
         _fptr(sin_table), hop, _fptr(fft_power), frames, _fptr(fft_scratch),
     ) == 0
+    padded = np.pad(samples, n_fft // 2, mode="reflect")
+    segments = np.lib.stride_tricks.sliding_window_view(padded, n_fft)[::hop][:frames]
+    reference = np.abs(np.fft.rfft(segments * hann)) ** 2
+    for label, result in (("table", table), ("fft400", fft_power)):
+        delta = float(np.abs(result - reference).max())
+        assert delta <= 4e-4, (label, delta)
+        print(f"audio_stft_{label}_numpy max_diff={delta:.8e} tol=4.0e-04 [PASS]")
     max_diff = float(np.max(np.abs(fft_power - direct)))
     rmse = float(np.sqrt(np.mean((fft_power - direct) ** 2)))
     assert max_diff <= 4.0e-4, max_diff
@@ -765,6 +780,7 @@ def check_centered_window_stft_and_log_mel() -> None:
     expected_mel = np.log(actual @ filters.T + epsilon).astype(np.float32)
     mel_diff = float(np.max(np.abs(actual_mel - expected_mel)))
     assert mel_diff <= 1.0e-6, mel_diff
+    print(f"audio_log_mel_time_major max_diff={mel_diff:.8e} tol=1.0e-06 [PASS]")
     print(
         f"audio_centered_window_stft max_diff={max_diff:.8e} tol=2.0e-06 [PASS] "
         f"log_mel_max_diff={mel_diff:.8e} tol=1.0e-06"
@@ -888,8 +904,12 @@ def check_grouped_conv2d() -> None:
             stride_width=1, stride_height=1)
         for output_width in (7, 8, 9, 15, 16, 17)
     ]
+    maximum = max(regular, depthwise, pointwise_tail, *grouped_pointwise,
+                  *stride_two_width, depthwise_width, stride_one_general,
+                  grouped_stride_one, asymmetric, *threshold_diffs)
+    assert maximum <= 3.0e-7
     print(
-        "audio_grouped_conv2d "
+        f"audio_grouped_conv2d max_diff={maximum:.8e} tol=3.0e-07 [PASS] "
         f"regular_max_diff={regular:.8e} depthwise_max_diff={depthwise:.8e} "
         f"pointwise_tail_max_diff={pointwise_tail:.8e} "
         f"grouped_pointwise_max_diff={max(grouped_pointwise):.8e} "
@@ -898,8 +918,7 @@ def check_grouped_conv2d() -> None:
         f"stride_one_general_max_diff={stride_one_general:.8e} "
         f"grouped_stride_one_max_diff={grouped_stride_one:.8e} "
         f"asymmetric_max_diff={asymmetric:.8e} "
-        f"threshold_max_diff={max(threshold_diffs):.8e} "
-        "tol=3.0e-07 [PASS]"
+        f"threshold_max_diff={max(threshold_diffs):.8e}"
     )
 
 
@@ -1220,7 +1239,7 @@ def check_relative_shift() -> None:
         for key in range(frames):
             expected[:, query, key] = raw[:, query, frames - 1 + key - query]
     assert np.array_equal(actual, expected)
-    print("audio_relative_shift exact_index_mapping [PASS]")
+    print("audio_relative_shift max_diff=0 tol=0 [PASS] exact_index_mapping")
 
 
 def check_conformer_relative_attention() -> None:
@@ -1388,6 +1407,30 @@ def check_global_log_mel_window() -> None:
     assert lib.audio_whisper_mel_filters_slaney_f32(
         sample_rate, 400, filters.shape[0], _fptr(filters)
     ) == 0
+    # Triangular Slaney filters with area normalization, computed independently.
+    top = 15 + 27 * np.log(8.) / np.log(6.4)
+    mel = np.linspace(0, top, filters.shape[0] + 2)
+    hz = np.where(mel < 15, mel * 1000 / 15, 1000 * 6.4 ** ((mel - 15) / 27))
+    bins = np.fft.rfftfreq(400, 1 / sample_rate)
+    slopes = (bins - hz[:-1, None]) / np.diff(hz)[:, None]
+    triangles = np.maximum(0, np.minimum(slopes[:-1], 1 - slopes[1:]))
+    normalization = (2 / (hz[2:] - hz[:-2]))[:, None]
+    reference = triangles * normalization
+    delta = float(np.abs(filters - reference).max())
+    assert delta < 1e-9, delta
+    assert not np.signbit(filters[0, 0])
+    print(f"audio_slaney_filters max_diff={delta:.8e} tol=1e-09 [PASS]")
+
+    rounded = np.empty_like(filters)
+    triangle = lib.audio_mel_filters_slaney_round_triangle_f32
+    triangle.argtypes = lib.audio_whisper_mel_filters_slaney_f32.argtypes
+    triangle.restype = ctypes.c_int
+    assert triangle(sample_rate, 400, rounded.shape[0], _fptr(rounded)) == 0
+    rounded_ref = (triangles.astype(np.float32) * normalization).astype(np.float32)
+    rounded_ref[0, 0] = -0.0
+    np.testing.assert_array_equal(rounded.view(np.uint32), rounded_ref.view(np.uint32))
+    print("audio_slaney_rounded max_diff=0 tol=0 [PASS]")
+
     power = np.empty((12, 201), dtype=np.float32)
     scratch = np.empty(800, dtype=np.float32)
     assert lib.audio_stft_power_fft400_f32(
@@ -1400,6 +1443,12 @@ def check_global_log_mel_window() -> None:
         _fptr(complete)
     ) == 0
 
+    raw = np.log10(np.maximum(1e-10, filters.astype(np.float64) @ power.T))
+    reference = (np.maximum(raw, raw.max() - 8) + 4) / 4
+    delta = float(np.abs(reference - complete).max())
+    assert delta <= 1e-6, delta
+    print(f"audio_whisper_log_mel max_diff={delta:.8e} tol=1e-06 [PASS]")
+
     actual = np.full((4, 12), 99.0, dtype=np.float32)
     valid = lib.audio_whisper_log_mel_window_wav_pcm16_f32(
         wav.ctypes.data_as(_U8_P), wav.size, 4 * 160, sample_rate,
@@ -1410,7 +1459,7 @@ def check_global_log_mel_window() -> None:
     expected[:, :8] = complete[:, 4:]
     assert valid == 8
     assert np.array_equal(actual, expected)
-    print("audio_global_log_mel_window max_diff=0 tol=0 tail_zero=1 [PASS]")
+    print("audio_global_log_mel_window max_diff=0 tol=0 [PASS] tail_zero=1")
 
 
 def _check_conv(name: str, cin: int, cout: int, frames: int, stride: int) -> None:
@@ -1440,6 +1489,7 @@ def _check_conv(name: str, cin: int, cout: int, frames: int, stride: int) -> Non
 
 def check_grouped_conv1d() -> None:
     rng = np.random.default_rng(20260912)
+    maximum = 0.0
     for cin, cout, groups in ((8, 12, 4), (16, 16, 16)):
         frames, kernel, stride, padding = 19, 5, 1, 2
         output_frames = (frames + 2 * padding - kernel) // stride + 1
@@ -1456,6 +1506,7 @@ def check_grouped_conv1d() -> None:
             torch.from_numpy(bias), stride=stride, padding=padding, groups=groups,
         )[0].numpy()
         difference = np.abs(actual - expected)
+        maximum = max(maximum, float(difference.max()))
         assert float(difference.max()) <= 3.0e-7, (groups, float(difference.max()))
     invalid = np.empty((12, 19), dtype=np.float32)
     assert lib.audio_conv1d_channel_major_grouped_f32(
@@ -1466,7 +1517,7 @@ def check_grouped_conv1d() -> None:
         _fptr(source), _fptr(weight), _fptr(bias), _fptr(invalid), 16, 12,
         frames, kernel, stride, 2**30, 4, output_frames,
     ) == -3
-    print("audio_grouped_conv1d groups=4,depthwise max_diff<=3.0e-07 invalid_group_rejected=1 [PASS]")
+    print(f"audio_grouped_conv1d max_diff={maximum:.8e} tol=3.0e-07 [PASS] groups=4,depthwise invalid_group_rejected=1")
 
 
 def check_conv_stride2_production_equivalence() -> None:
@@ -1688,6 +1739,19 @@ def main() -> None:
     capability = torch.backends.cpu.get_cpu_capability()
     assert capability in {"DEFAULT", "NO AVX"}, capability
     torch.set_num_threads(1)
+    test_scaled_residual_add_preserves_separate_fp32_operations()
+    print("audio_scaled_residual_add max_diff=0 tol=0 [PASS]")
+    test_argmax_first_matches_numpy_across_vector_lane_ties()
+    test_argmax_first_rejects_nonfinite_input()
+    print("audio_argmax_first max_diff=0 tol=0 [PASS]")
+    relu = load_lib("libckernel_engine.so").relu_forward_inplace
+    relu.argtypes = [_FLOAT_P, ctypes.c_size_t]
+    relu.restype = None
+    source = np.linspace(-4, 4, 259, dtype=np.float32)
+    expected = np.maximum(source, 0)
+    relu(_fptr(source), source.size)
+    np.testing.assert_array_equal(source, expected)
+    print("audio_relu_inplace max_diff=0 tol=0 [PASS]")
     check_wav_pcm16()
     check_pcm()
     check_pad_or_truncate()
@@ -1719,7 +1783,7 @@ def main() -> None:
     _check_cross_attention("audio_cross_attention_worker_and_key_tails", 5, 33, 31, 17)
     _check_cross_attention("audio_cross_attention_whisper_decode", 6, 1, 1500, 64)
     check_tiled_f16kv_encoder_attention()
-    print("ALL TESTS PASSED (32/32)")
+    print("ALL TESTS PASSED")
 
 
 if __name__ == "__main__":
