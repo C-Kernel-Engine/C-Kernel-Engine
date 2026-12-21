@@ -41,6 +41,7 @@ def test_deltanet_and_existing_backward_routes():
             assert kernel["oracle"], kernel["id"]
             assert kernel["evidence"] == "not_run"
         if kernel["backward"]:
+            assert kernel["oracle"], kernel["id"]
             assert kernel["route"] != "unresolved", kernel["id"]
 
 
