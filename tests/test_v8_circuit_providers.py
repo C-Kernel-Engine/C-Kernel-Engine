@@ -803,3 +803,95 @@ def test_f16kv_prefill_workspace(engine):
     for t in range(3):
         ref = f16kv_reference(q[:, t], keys[:, :t + 1], vals[:, :t + 1])
         torch.testing.assert_close(out[:, t], ref, atol=2e-6, rtol=1e-6)
+
+
+@pytest.mark.parametrize("route", ["single", "auto"])
+def test_fp16_cache_append(engine, route):
+    q = values(4, 3, 16)
+    k, v = (values(2, 8, 16, seed=i) for i in (2, 3))
+    out = torch.full_like(q, torch.nan)
+    token = torch.empty(2, 4, 16)
+    args = [2, token, ct.c_size_t(token.nbytes)]
+    suffix = "contract"
+    if route == "auto":
+        # Short append below the reuse threshold takes the single-range path.
+        suffix = "auto"
+        args = [7, token, ct.c_size_t(token.nbytes), None, ct.c_size_t(0),
+                4, 2, 16, 64, 128, 2, 64, 1]
+    symbol = "attention_forward_causal_head_major_gqa_prefill_append_f16cache_" + suffix + "_workspace"
+    for past in (2**31 - 1, 6, 2):
+        rc = invoke(engine, symbol, q, k.half().numpy(), v.half().numpy(), out,
+                    4, 2, 3, past, 8, 16, 16, *args, status=True)
+        if past != 2:
+            assert rc == -1 and out.isnan().all()
+        else:
+            assert rc == 0
+    for t in range(3):
+        keys, vals = (x[:, :3 + t].repeat_interleave(2, 0) for x in (k, v))
+        ref = f16kv_reference(q[:, t], keys, vals)
+        torch.testing.assert_close(out[:, t], ref, atol=2e-6, rtol=1e-6)
+
+
+def test_bf16_cache_decode(engine):
+    q = values(4, 16)
+    k, v = (values(2, 8, 16, seed=i) for i in (2, 3))
+    out = torch.full_like(q, torch.nan)
+    assert invoke(engine, "attention_forward_decode_head_major_gqa_bf16cache_pytorch_contract",
+                  q, bf16_bits(k), bf16_bits(v), out, 4, 2, 5, 8, 16, 16, 4, status=True) == 0
+    keys, vals = (x[:, :5].repeat_interleave(2, 0) for x in (k, v))
+    exact(out, torch.nn.functional.scaled_dot_product_attention(q[:, None], keys, vals)[:, 0])
+
+
+def test_bf16_prefill_rejects_overflow(engine):
+    q = values(4, 3, 16)
+    kv = bf16_bits(values(2, 8, 16))
+    out = torch.full_like(q, torch.nan)
+    assert invoke(engine, "attention_forward_causal_head_major_gqa_prefill_full_bf16cache_pytorch_contract",
+                  q, kv, kv, out, 4, 2, 3, 2**31 - 1, 8, 16, 16, 4, status=True) == -1
+    assert out.isnan().all()
+
+
+@pytest.mark.parametrize("storage", ["bf16", "f16kv"])
+def test_full_grouped_attention(engine, storage):
+    q = values(4, 5, 16)
+    k, v = (values(2, 8, 16, seed=i) for i in (2, 3))
+    out = torch.full_like(q, torch.nan)
+    name = "sdpa_bf16_storage" if storage == "bf16" else "tiled_f16kv_fp32_strided"
+    invoke(engine, "attention_forward_full_head_major_gqa_" + name,
+           q, k, v, out, 4, 2, 5, 16, 16, 8)
+    keys, vals = (x[:, :5].repeat_interleave(2, 0) for x in (k, v))
+    scores = (q @ keys.transpose(1, 2)) / 4
+    weights = (scores - scores.amax(-1, keepdim=True)).exp()
+    if storage == "bf16":
+        # The unnormalized probabilities are stored in BF16 before the value dot.
+        exact(out, (weights.bfloat16().float() @ vals) / weights.sum(-1, keepdim=True))
+    else:
+        torch.testing.assert_close(out, scores.softmax(-1) @ vals, rtol=2e-5, atol=2e-5)
+
+
+@pytest.mark.parametrize("phase", ["prefill", "decode"])
+@pytest.mark.parametrize("window", [0, 2])
+def test_gemma_cache(engine, phase, window):
+    """Exercise the mapped no-scale selectors with a prior prefix and unused cache rows."""
+    count = 3 if phase == "prefill" else 1
+    q = values(4, count, 16) / 4
+    k, v = (values(2, 8, 16, seed=i) for i in (2, 3))
+    out = torch.full_like(q, torch.nan)
+    extra = [window] if window else []
+    variant = "sliding_gemma4" if window else "gemma4"
+    if phase == "prefill":
+        name = "attention_forward_causal_head_major_gqa_prefill_append_f16cache_" + variant + "_workspace"
+        token = torch.empty(2, 4, 16)
+        args = [count, 5 - count, 8, 16, 16, *extra, 6, token, ct.c_size_t(token.nbytes)]
+    else:
+        name = "attention_forward_decode_head_major_gqa_f16cache_" + variant + "_contract"
+        args = [5, 8, 16, 16, *extra, 5]
+    assert invoke(engine, name, q, k.half().numpy(), v.half().numpy(), out,
+                  4, 2, *args, status=True) == 0
+    for row in range(count):
+        end = 5 - count + row + 1
+        start = max(0, end - window) if window else 0
+        keys, vals = (x[:, start:end].repeat_interleave(2, 0) for x in (k, v))
+        logits = (q[:, row:row + 1] * keys).sum(-1, keepdim=True)
+        ref = (logits.softmax(1).half().float() * vals).sum(1)
+        torch.testing.assert_close(out[:, row], ref, atol=2e-6, rtol=2e-6)
