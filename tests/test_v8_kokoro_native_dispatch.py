@@ -319,7 +319,7 @@ class KokoroNativeDispatchTest(unittest.TestCase):
     def test_waveform_provider_contracts_pass_compiler_preflight(self):
         v8 = ROOT / "version/v8"
         with mock.patch.object(sys, "path", [str(v8), str(v8 / "scripts"), *sys.path]):
-            from dsl_compiler.reduction_preflight import check_circuit_reductions
+            from dsl_compiler.reduction_preflight import check_circuit_reductions, missing_reductions
 
             providers = json.loads((v8 / "kernel_maps/KERNEL_REGISTRY.json").read_text())["kernels"]
             registry = {item["id"]: item for item in providers}
@@ -329,6 +329,7 @@ class KokoroNativeDispatchTest(unittest.TestCase):
                         graph = build()
                         select_conv_provider(graph, provider, workers=8)
                         check_circuit_reductions(graph, providers, phase="prefill")
+                        self.assertEqual(missing_reductions(graph, providers, phase="prefill"), {})
                         contracts = graph["required_numerical_contracts"]
                         seen = set()
                         for block in graph["block_types"].values():

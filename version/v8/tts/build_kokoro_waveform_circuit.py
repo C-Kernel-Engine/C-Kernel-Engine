@@ -17,21 +17,62 @@ WAVEFORM_CAPACITY = 76800
 ISTFT_SCRATCH = 2 * (WAVEFORM_CAPACITY + 20) + 20
 
 
-def add_waveform(graph):
-    # The residual blocks use a separate interface from the ordinary Conv1D path.
-    graph['required_numerical_contracts']['audio_conv1d_dilated_checked'] = {
-        'op': 'audio_conv1d_dilated_checked',
-        'template_ops': ['audio_conv1d_dilated_checked'],
-        'operation_interface': 'audio.conv1d.dilated.checked.channel_major.fp32.v1',
-        'phases': {'prefill': {
-            'contract_id': 'audio_conv1d_dilated_checked_scalar_fma_fp32',
-            'validation': 'validated',
-            'evidence': 'tests/test_v8_kokoro_source_residual_prefix.py',
-        }},
-        'checkpoint': {'id': 'kokoro.source_residual.source_res0_conv0',
-                       'producer': 'source_res0_conv0', 'logical_layout': 'channel_major',
-                       'axis_names': ['channel', 'frame']},
-    }
+def declare_waveform_reductions(graph, runtime_lengths):
+    # One semantic checkpoint anchors each shared operation, including repeated blocks.
+    exports = graph['semantic_checkpoints']['exports']
+    contracts = graph['required_numerical_contracts']
+
+    def require(op, interface, arithmetic, evidence, point):
+        contracts[op] = {
+            'op': op, 'template_ops': [op], 'operation_interface': interface,
+            'phases': {'prefill': {'contract_id': arithmetic, 'validation': 'validated',
+                                   'evidence': 'tests/' + evidence}},
+            'checkpoint': {key: point[key] for key in
+                           ('id', 'producer', 'logical_layout', 'axis_names')},
+        }
+
+    require('audio_conv1d_dilated_checked',
+            'audio.conv1d.dilated.checked.channel_major.fp32.v1',
+            'audio_conv1d_dilated_checked_scalar_fma_fp32',
+            'test_v8_kokoro_source_residual_prefix.py', exports['source_res0_conv0']['checkpoints'][0])
+    require('audio_adain_instance_norm',
+            'audio.adain_instance_norm.channel_major.fp32.v1',
+            'audio_adain_instance_norm_biased_channel_fp64_stats_fp32_affine',
+            'test_v8_audio_adain_instance_norm_oracle.py', exports['f0_norm0_output']['checkpoints'][0])
+    require('audio_conv_transpose1d_dense_checked',
+            'audio.conv_transpose1d.dense.checked.channel_major.fp32.v1',
+            'audio_conv_transpose1d_dense_input_frame_tap_fma_fp32',
+            'test_v8_audio_dense_deconv_oracle.py', exports['generator_stage0_upsample']['checkpoints'][0])
+    require('audio_conv_transpose1d_depthwise_checked',
+            'audio.conv_transpose1d.depthwise.checked.channel_major.fp32.v1',
+            'audio_conv_transpose1d_depthwise_ascending_fma_fp32',
+            'test_v8_audio_prosody_upsample_oracle.py', exports['f0_block1_pool']['checkpoints'][0])
+    require('audio_harmonic_source_checked',
+            'audio.harmonic_source.frame_f0.gaussian.fp32.v1',
+            'audio_harmonic_source_wide_cumsum_weighted_fma_phase_fp32',
+            'test_v8_audio_harmonic_source_weighted_fma_oracle.py', exports['source_harmonics']['checkpoints'][0])
+    require('audio_stft_mag_phase_checked',
+            'audio.stft.magnitude_phase.centered_reflect_hann.fp32.v1',
+            'audio_stft_mag_phase_direct_f64_accum_fp32',
+            'test_v8_audio_stft_mag_phase_oracle.py', exports['source_stft_channels']['checkpoints'][0])
+    require('audio_istft_mag_phase',
+            'audio.istft.magnitude_phase.centered_hann.fp32.v1',
+            'audio_istft_mag_phase_centered_hann_ola_fp32',
+            'test_v8_audio_istft_oracle.py', exports['generator_waveform']['checkpoints'][0])
+    require('audio_duration_logits_to_frames',
+            'audio.duration_logits.sigmoid_sum_round_even.checked.fp32.v1',
+            'audio_duration_logits_sigmoid_sum_round_even_fp32',
+            'test_v8_audio_duration_logits_oracle.py', {'id': 'kokoro.duration.frames', 'producer': 'duration_frames',
+             'logical_layout': 'token_major', 'axis_names': ['token']})
+    if runtime_lengths:
+        require('runtime_extent_sum',
+                'runtime.extent.sum_checked.i32.v1',
+                'runtime_extent_sum_checked_i32',
+                'test_v8_runtime_extent_kernel.py', {'id': 'kokoro.runtime.valid_length', 'producer': 'check_tokens',
+                 'logical_layout': 'scalar', 'axis_names': ['length']})
+
+
+def add_waveform(graph, *, runtime_lengths=False):
     for name, shape in (
         ('generator_conv_post', [POST_CHANNELS, PADDED_CAPACITY]),
         ('generator_magnitude', [PADDED_CAPACITY, BINS]),
@@ -135,6 +176,7 @@ def add_waveform(graph):
                     ['sample'] if tensor == 'generator_waveform' else
                     ['channel', 'frame'],
                 'storage_dtype': 'fp32'} for tensor in tensors]}
+    declare_waveform_reductions(graph, runtime_lengths)
     return graph
 
 
