@@ -10561,7 +10561,7 @@ ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_append_bf1
 {
     if (!q || !k_cache || !v_cache || !output ||
         num_heads <= 0 || num_kv_heads <= 0 || q_tokens <= 0 ||
-        past_tokens < 0 || past_tokens + q_tokens > cache_capacity ||
+        past_tokens < 0 || cache_capacity < q_tokens || past_tokens > cache_capacity - q_tokens ||
         head_dim <= 0 || aligned_head_dim < head_dim) {
         return CK_ATTENTION_STATUS_INVALID_ARGUMENT;
     }
@@ -10846,7 +10846,7 @@ void attention_forward_decode_head_major_gqa_regular(const float *q_token,
     if (num_heads <= 0 || num_kv_heads <= 0 || kv_tokens <= 0 || cache_capacity <= 0) {
         return;
     }
-    if (kv_tokens > cache_capacity) {
+    if (kv_tokens > cache_capacity || head_dim <= 0 || aligned_head_dim < head_dim) {
         return;
     }
 

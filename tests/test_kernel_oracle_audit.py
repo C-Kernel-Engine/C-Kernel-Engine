@@ -41,6 +41,7 @@ def test_deltanet_and_existing_backward_routes():
             assert kernel["oracle"], kernel["id"]
             assert kernel["evidence"] == "not_run"
         if kernel["backward"]:
+            assert kernel["oracle"], kernel["id"]
             assert kernel["route"] != "unresolved", kernel["id"]
 
 
@@ -57,12 +58,12 @@ def test_provider_error_and_timing_are_independent():
     assert parse(error="native call failed").status == "fail"
 
 
-def test_named_provider_tests_are_reachable_without_claiming_execution():
+def test_every_provider_has_a_route_without_claiming_execution():
     inventory = audit.audit({})
     for kernel in inventory["kernels"]:
         assert not kernel["missing_files"], kernel["id"]
-        if kernel["files"]:
-            assert kernel["route"] != "unresolved", kernel["id"]
+        assert kernel["files"], kernel["id"]
+        assert kernel["route"] != "unresolved", kernel["id"]
     _, make, _ = audit.routes()
     assert "test-qwen3vl-bf16-kernel-oracles" in make["unittest/bf16/test_text_mrope_pytorch_bf16.py"]
     assert "test-numerical-contracts" in make["unittest/test_rmsnorm_llama_production.cpp"]

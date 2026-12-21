@@ -737,6 +737,18 @@ TEST_SUITES = {
         "Cohere ASR Cross Attention", "kernels",
         ROOT / "tests" / "test_v8_cohere_asr_v2_attention.py", pytest=True,
     ),
+    "v8_provider_gradients": TestSuite(
+        "Provider Gradients vs PyTorch", "training",
+        ROOT / "tests" / "test_v8_provider_gradients.py", pytest=True,
+    ),
+    "v8_hyper_training": TestSuite(
+        "Hyper-Connection Training vs PyTorch", "training",
+        ROOT / "tests" / "test_v8_hyper_training.py", pytest=True,
+    ),
+    "v8_packed_adjoint": TestSuite(
+        "Generated Packed Projection and LoRA Training", "training",
+        ROOT / "tests" / "test_v8_packed_lora_training.py", pytest=True,
+    ),
     "v8_circuit_providers": TestSuite(
         "Circuit Provider Numerical Comparisons", "kernels",
         ROOT / "tests" / "test_v8_circuit_providers.py", pytest=True,
@@ -2854,7 +2866,7 @@ TEST_SUITES = {
         "Routed MoE BF16 Stage Storage",
         "inference",
         ROOT / "tests" / "test_v8_moe_bf16_stage_storage.py",
-        timeout_sec=300,
+        timeout_sec=300, pytest=True,
     ),
     "v8_farskip_bf16_stage_storage": TestSuite(
         "FarSkip Shared BF16 Stage Storage",
@@ -3134,6 +3146,13 @@ MAKE_TARGETS = {
     #     "target": "smollm-train-parity",
     #     "timeout_sec": 600,
     # },
+    "rmsnorm_llama_production": {
+        "name": "RMSNorm and grouped QK wrappers vs llama.cpp",
+        "category": "parity",
+        "target": "test-rmsnorm-llama-production",
+        "env": {"CK_RMSNORM_ORACLE_THREADS": "1 16 20 24"},
+        "timeout_sec": 300,
+    },
     "deltanet_llama_production": {
         "name": "DeltaNet Production Decode and Prefill vs llama.cpp",
         "category": "parity",
@@ -3857,6 +3876,28 @@ def check_replayed_cases(result: TestResult, expected: list[str]) -> None:
     if missing:
         result.status = "skip"
         result.error_msg = "Hosted skipped cases without a local PASS: " + ", ".join(missing)
+
+
+def select_reviewed_oracles(contracts: dict) -> tuple[list[str], list[str]]:
+    """Schedule each registered suite or native target once for the oracle audit."""
+    if not isinstance(contracts, dict) or not contracts:
+        raise ValueError("empty oracle inventory")
+    suites, targets = {}, {}
+    for provider, contract in contracts.items():
+        if not isinstance(contract, dict) or ("python" in contract) == ("make" in contract):
+            raise ValueError(f"{provider}: expected one oracle route")
+        if "python" in contract:
+            key = contract["python"]
+            if not isinstance(key, str) or key not in TEST_SUITES:
+                raise ValueError(f"{provider}: unknown Python suite {key}")
+            suites[key] = None
+        else:
+            target = contract["make"]
+            matches = [key for key, spec in MAKE_TARGETS.items() if spec["target"] == target]
+            if len(matches) != 1:
+                raise ValueError(f"{provider}: unknown or ambiguous Make target {target}")
+            targets[matches[0]] = None
+    return list(suites), list(targets)
 
 
 def select_kernel_map_tests(map_paths: list[str]) -> list[str]:
@@ -4963,6 +5004,8 @@ def main():
     parser = argparse.ArgumentParser(description="C-Kernel-Engine Nightly Test Runner")
     parser.add_argument("--github-gaps", type=Path, help="List replayable gaps from a hosted nightly JSON")
     parser.add_argument("--replay-gap", help="Execute one listed registry key; requires --github-gaps and --json")
+    parser.add_argument("--reviewed-oracles", action="store_true",
+                        help="Run registered provider comparisons and audit exact cases against --json")
     parser.add_argument("--quick", action="store_true", help="Run quick subset only")
     parser.add_argument("--merge-reports", type=Path, help="Attach independent environment reports to --json")
     parser.add_argument("--expected-reports", type=int, help="Require this many environment reports")
@@ -5004,6 +5047,11 @@ def main():
     parser.add_argument("--update-index", action="store_true", help="Update nightly results index (for CI)")
     parser.add_argument("--results-dir", type=str, help="Directory for nightly results (used with --update-index)")
     args = parser.parse_args()
+    if args.reviewed_oracles:
+        if not args.json or any((args.tests, args.quick, args.category, args.profile,
+                                 args.kernel_map_tests, args.ci, args.no_fail, args.merge_reports,
+                                 args.list, args.update_index, args.github_gaps, args.capability_components)):
+            parser.error("--reviewed-oracles requires --json and a standalone selection")
 
     if args.capability_components:
         if not args.json or any((args.tests, args.quick, args.category, args.profile,
@@ -5077,6 +5125,12 @@ def main():
             tests_to_run = [args.replay_gap]
         else:
             make_targets_to_run = [args.replay_gap]
+    elif args.reviewed_oracles:
+        try:
+            inventory = ROOT / "version/v8/testing/kernel_oracles.json"
+            tests_to_run, make_targets_to_run = select_reviewed_oracles(json.loads(inventory.read_bytes()))
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
     elif args.tests:
         tests_to_run = list(dict.fromkeys(args.tests))
     elif args.kernel_map_tests:
@@ -5137,6 +5191,7 @@ def main():
         "mode": (
             f"profile:{args.profile}"
             if args.profile
+            else "reviewed-oracles" if args.reviewed_oracles
             else "registered-tests" if args.tests else "kernel-map-tests" if args.kernel_map_tests
             else "quick" if args.quick else f"category:{args.category}" if args.category else "full"
         ),
@@ -5264,6 +5319,15 @@ def main():
     # Save JSON if requested
     if args.json:
         evidence = save_json_report(results, Path(args.json), start_time, selection=selection)
+        if args.reviewed_oracles:
+            report = Path(args.json).resolve()
+            audit = subprocess.run([
+                sys.executable, str(ROOT / "scripts/audit_kernel_oracles.py"),
+                "--report", str(report), "--require-reviewed",
+                "--out", str(report.with_suffix(".audit.json")),
+            ], cwd=ROOT, check=False)
+            if audit.returncode:
+                exit_code = 1
         if args.capability_components:
             passed = {case["id"] for case in evidence["cases"] if case["status"] == "pass"}
             missing = required.keys() - passed
