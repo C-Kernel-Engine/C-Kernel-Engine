@@ -63930,6 +63930,11 @@
       "_source_file": "expand_group_row_indices_checked_i32.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "farskip_swiglu_shared_combine_bf16",
       "op": "farskip_routed_shared_combine",
       "operation_interface": "farskip.shared_swiglu.bf16_weights.fp32_two_stream.v1",
@@ -64233,6 +64238,11 @@
       "_source_file": "farskip_swiglu_shared_combine_bf16.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "farskip_swiglu_shared_combine_pytorch_bf16_storage",
       "op": "farskip_routed_shared_combine",
       "operation_interface": "farskip.shared_swiglu.bf16_weights.bf16_storage_two_stream.v1",
@@ -64536,6 +64546,11 @@
       "_source_file": "farskip_swiglu_shared_combine_pytorch_bf16_storage.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_instella_onednn_shared_contract.py"
+        ]
+      },
       "id": "farskip_swiglu_shared_combine_pytorch_onednn_3_12_bf16_storage",
       "op": "farskip_routed_shared_combine",
       "operation_interface": "farskip.shared_swiglu.bf16_weights.bf16_storage_two_stream.v1",
@@ -73431,6 +73446,10 @@
         ]
       },
       "tests": {
+        "unit": [
+          "tests/check_gemm_backward_parity_v8.py",
+          "unittest/test_mlp.py"
+        ],
         "parity": [
           {
             "kind": "numpy",
@@ -112798,6 +112817,11 @@
       "_source_file": "moe_swiglu_expert_backward_f32.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "moe_swiglu_expert_forward_bf16",
       "op": "moe_swiglu_expert_mlp",
       "variant": "bf16_weight_fp32_activation",
@@ -112975,6 +112999,11 @@
       "_source_file": "moe_swiglu_expert_forward_bf16.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_moe_bf16_stage_storage.py"
+        ]
+      },
       "id": "moe_swiglu_expert_forward_bf16_stages_f32_accum",
       "op": "moe_swiglu_expert_mlp",
       "variant": "bf16_weight_bf16_stage_storage_fp32_accum",
@@ -113299,6 +113328,11 @@
       "_source_file": "moe_swiglu_expert_forward_f32.json"
     },
     {
+      "tests": {
+        "unit": [
+          "unittest/test_nvfp4_q8_0.py"
+        ]
+      },
       "id": "moe_swiglu_expert_forward_nvfp4",
       "op": "moe_swiglu_expert_mlp",
       "operation_interface": "moe_swiglu_expert.nvfp4_q8_0.fp32.v1",
@@ -113656,6 +113690,11 @@
       "_source_file": "moe_swiglu_expert_forward_nvfp4.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_moe_bf16_stage_storage.py"
+        ]
+      },
       "id": "moe_swiglu_expert_forward_pytorch_bf16_storage",
       "op": "moe_swiglu_expert_mlp",
       "variant": "bf16_weight_bf16_stage_storage_fp32_route",
@@ -114951,6 +114990,11 @@
       "_source_file": "moe_swiglu_expert_forward_q4k_q5_0_reuse.json"
     },
     {
+      "tests": {
+        "unit": [
+          "unittest/test_moe_swiglu_q4k_q5k.py"
+        ]
+      },
       "id": "moe_swiglu_expert_forward_q4k_q5k",
       "op": "moe_swiglu_expert_mlp",
       "operation_interface": "moe_swiglu_expert.q4_k_gate_up.q5_k_down.fp32_output.v1",
@@ -115265,6 +115309,11 @@
       "_source_file": "moe_swiglu_expert_forward_q4k_q5k.json"
     },
     {
+      "tests": {
+        "unit": [
+          "unittest/test_moe_swiglu_q4k_q5k.py"
+        ]
+      },
       "id": "moe_swiglu_expert_forward_q4k_q5k_bucketed",
       "op": "moe_swiglu_expert_mlp",
       "operation_interface": "moe_swiglu_expert.q4_k_gate_up.q5_k_down.fp32_output.v1",
@@ -116825,6 +116874,11 @@
       "_source_file": "moe_swiglu_shared_backward_f32.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "moe_swiglu_shared_forward_bf16",
       "op": "shared_swiglu_expert_mlp",
       "variant": "bf16_weight_fp32_activation",
@@ -117325,6 +117379,11 @@
       "_source_file": "moe_swiglu_shared_forward_f32.json"
     },
     {
+      "tests": {
+        "unit": [
+          "unittest/test_nvfp4_q8_0.py"
+        ]
+      },
       "id": "moe_swiglu_shared_forward_nvfp4",
       "op": "shared_swiglu_expert_mlp",
       "operation_interface": "moe_swiglu_shared.nvfp4_q8_0.fp32.v1",
@@ -117652,6 +117711,11 @@
       "_source_file": "moe_swiglu_shared_forward_nvfp4.json"
     },
     {
+      "tests": {
+        "unit": [
+          "unittest/test_moe_swiglu_q4k_mixed_parallel.py"
+        ]
+      },
       "id": "moe_swiglu_shared_forward_q4k_q4k",
       "op": "shared_swiglu_expert_mlp",
       "operation_interface": "moe_swiglu_shared.q4_k_gate_up.q4_k_down.fp32_output.v1",
@@ -118423,6 +118487,11 @@
       "_source_file": "moe_swiglu_shared_forward_q4k_q5_0_gated.json"
     },
     {
+      "tests": {
+        "unit": [
+          "unittest/test_moe_swiglu_q4k_mixed_parallel.py"
+        ]
+      },
       "id": "moe_swiglu_shared_forward_q4k_q6k",
       "op": "shared_swiglu_expert_mlp",
       "operation_interface": "moe_swiglu_shared.q4_k_gate_up.q6_k_down.fp32_output.v1",

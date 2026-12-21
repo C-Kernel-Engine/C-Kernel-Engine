@@ -1746,5 +1746,47 @@
     ],
     "oracle": "known_answer",
     "python": "v8_circuit_providers"
+  },
+  "farskip_swiglu_shared_combine_bf16": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_shared_expert[farskip]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_circuit_providers"
+  },
+  "farskip_swiglu_shared_combine_pytorch_bf16_storage": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_shared_expert[storage]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_circuit_providers"
+  },
+  "moe_swiglu_expert_forward_bf16": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_routed_expert"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_circuit_providers"
+  },
+  "moe_swiglu_shared_forward_bf16": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_shared_expert[shared]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_circuit_providers"
+  },
+  "moe_swiglu_expert_forward_bf16_stages_f32_accum": {
+    "cases": [
+      "tests/test_v8_moe_bf16_stage_storage.py::MoEBf16StageStorageTest::test_stages_and_expert_order"
+    ],
+    "oracle": "numpy",
+    "python": "v8_moe_bf16_stage_storage"
+  },
+  "moe_swiglu_expert_forward_pytorch_bf16_storage": {
+    "cases": [
+      "tests/test_v8_moe_bf16_stage_storage.py::MoEBf16StageStorageTest::test_stages_and_expert_order"
+    ],
+    "oracle": "numpy",
+    "python": "v8_moe_bf16_stage_storage"
   }
 }
