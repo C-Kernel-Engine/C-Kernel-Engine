@@ -930,7 +930,7 @@ TEST_SUITES = {
     "cross_entropy": TestSuite("Cross Entropy", "kernels", UNITTEST_DIR / "test_cross_entropy.py"),
     "optimizer": TestSuite("Optimizer (AdamW/SGD)", "training", UNITTEST_DIR / "test_optimizer.py"),
     "lm_head_litmus": TestSuite("LM Head Litmus", "kernels", UNITTEST_DIR / "test_lm_head_litmus.py"),
-    "deepseek_reference": TestSuite("DeepSeek Reference Kernels", "kernels", UNITTEST_DIR / "test_deepseek_reference_kernels.py"),
+    "deepseek_reference": TestSuite("DeepSeek Reference Kernels", "kernels", UNITTEST_DIR / "test_deepseek_reference_kernels.py", pytest=True),
     "yarn_rope_explicit_positions": TestSuite("YaRN RoPE Position Providers", "kernels", UNITTEST_DIR / "test_instella_yarn_rope.py"),
     "relu2": TestSuite("ReLU2", "kernels", UNITTEST_DIR / "test_relu2.py"),
     "nemotron_router": TestSuite("Nemotron Group-Limited Router", "kernels", UNITTEST_DIR / "test_nemotron_router.py"),
