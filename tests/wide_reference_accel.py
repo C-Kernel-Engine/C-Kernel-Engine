@@ -51,3 +51,26 @@ def mx(x, codes, exponents, nrows):
             acc += np.ldexp(partial, np.int32(exponents[i * groups + b]) - np.int32(127))
         y[i] = acc
     return y
+
+
+@njit(parallel=True)
+def attention_scores(query, keys):
+    """Accumulate head-by-head without a [heads, context, width] product."""
+    scores = np.empty((query.shape[0], keys.shape[0]), dtype=np.float32)
+    for t in prange(keys.shape[0]):
+        for h in range(query.shape[0]):
+            total = np.float32(0)
+            for j in range(keys.shape[1]):
+                total += query[h, j] * keys[t, j]
+            scores[h, t] = total
+    return scores
+
+
+@njit(parallel=True)
+def attention_values(weights, values):
+    output = np.zeros((weights.shape[0], values.shape[1]), dtype=np.float32)
+    for h in prange(weights.shape[0]):
+        for t in range(values.shape[0]):
+            for j in range(values.shape[1]):
+                output[h, j] += weights[h, t] * values[t, j]
+    return output

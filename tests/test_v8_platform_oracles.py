@@ -4,8 +4,10 @@ import ctypes as ct
 import os
 from pathlib import Path
 import platform
+import runpy
 import subprocess
 import sys
+from unittest.mock import patch
 
 import numpy as np
 import pytest
@@ -44,6 +46,16 @@ def test_erf_storage():
     if torch.backends.cpu.get_cpu_capability() != "AVX512":
         pytest.skip("AVX-512 unavailable")
     compare("test_gelu_pytorch_erf_sleef_storage_bf16.py", "2/2 exact")
+
+
+def test_flash_version_dispatch(engine):
+    # Exercise selection even on hosts without AVX-512. Arithmetic is tested separately.
+    script = ROOT / "unittest/bf16/test_attention_decode_gqa_pytorch_math_bf16.py"
+    with patch.dict(os.environ):
+        select = runpy.run_path(str(script))["flash_reduction"]
+    assert select("2.8.0+cpu") == 13
+    assert select("2.12.1+cpu") == 12
+    assert select("2.13.0") == 11
 
 
 def test_prefill_gqa():
