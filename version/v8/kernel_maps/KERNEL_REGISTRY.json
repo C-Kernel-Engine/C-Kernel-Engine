@@ -7823,7 +7823,8 @@
     {
       "tests": {
         "unit": [
-          "unittest/test_kv_cache_attention.py"
+          "unittest/test_kv_cache_attention.py",
+          "tests/test_v8_circuit_providers.py"
         ]
       },
       "id": "attention_forward_decode_head_major_gqa_flash",
@@ -9612,7 +9613,8 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_attention.py"
+          "unittest/test_attention.py",
+          "tests/test_v8_circuit_providers.py"
         ],
         "parity": [
           {
@@ -14027,6 +14029,7 @@
     {
       "tests": {
         "unit": [
+          "tests/test_v8_circuit_providers.py",
           "tests/test_v8_direct_layout_attention.py"
         ]
       },
@@ -14569,6 +14572,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_circuit_providers.py",
           "tests/test_v8_direct_layout_attention.py"
         ]
       },
@@ -14920,6 +14924,7 @@
     {
       "tests": {
         "unit": [
+          "tests/test_v8_circuit_providers.py",
           "tests/test_v8_direct_layout_attention.py"
         ]
       },
@@ -15303,6 +15308,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_circuit_providers.py",
           "tests/test_v8_direct_layout_attention.py"
         ]
       },
@@ -16700,6 +16706,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_circuit_providers.py",
           "unittest/bf16/test_attention_decode_gqa_pytorch_math_bf16.py"
         ],
         "production_shapes": [
@@ -16849,6 +16856,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_circuit_providers.py",
           "tests/test_v8_direct_layout_attention.py"
         ]
       },
@@ -17507,6 +17515,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_circuit_providers.py",
           "tests/test_v8_direct_layout_attention.py"
         ]
       },
@@ -21695,6 +21704,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_circuit_providers.py",
           "unittest/bf16/test_attention_storage_contract_bf16.py"
         ]
       },
@@ -21984,6 +21994,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_circuit_providers.py",
           "unittest/test_attention_full.py"
         ],
         "oracle": [
@@ -27142,6 +27153,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_gate_providers.py",
           "unittest/bf16/test_attn_gate_sigmoid_pytorch_storage_bf16.py"
         ],
         "oracle": "torch.sigmoid(BF16) followed by BF16 multiplication"
@@ -71923,6 +71935,7 @@
       ],
       "tests": {
         "unit": [
+          "tests/test_v8_gate_providers.py",
           "unittest/test_gelu.py::GGML Qwen3-VL boundary",
           "tests/test_v8_gelu_ggml_parallel.py"
         ]
@@ -75456,7 +75469,8 @@
       ],
       "tests": {
         "unit": [
-          "unittest/test_f16_gemm_llama_contract.py"
+          "unittest/test_f16_gemm_llama_contract.py",
+          "tests/test_v8_circuit_providers.py"
         ]
       },
       "call_abi": {
@@ -89851,6 +89865,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_gate_providers.py",
           "unittest/test_hyper_connection_bf16.py"
         ],
         "parity": [
@@ -98433,7 +98448,8 @@
       "tests": {
         "unit": [
           "unittest/test_layernorm.py",
-          "tests/test_v8_encoder_row_parallel.py"
+          "tests/test_v8_encoder_row_parallel.py",
+          "tests/test_v8_circuit_providers.py"
         ]
       },
       "notes": "GGML-compatible contracted LayerNorm used for parity-sensitive FP32 graphs. AVX-512 hosts retain the declared ordered AVX reduction instead of selecting a wider reduction implicitly. Large disjoint tensors use independent row/head dispatch; small, nested, overlapping and unsupported head geometry calls preserve serial execution. Per-output arithmetic is unchanged.",
@@ -134848,6 +134864,7 @@
       ],
       "tests": {
         "unit": [
+          "tests/test_v8_gate_providers.py",
           "unittest/test_recurrent_norm_gate.py"
         ],
         "parity": [
@@ -135060,6 +135077,7 @@
       ],
       "tests": {
         "unit": [
+          "tests/test_v8_gate_providers.py",
           "tests/test_v8_prefill_independent_row_parallel.py",
           "unittest/test_recurrent_norm_gate.py"
         ],
@@ -135468,6 +135486,7 @@
       ],
       "tests": {
         "unit": [
+          "tests/test_v8_gate_providers.py",
           "unittest/test_recurrent_norm_sigmoid_gate_llama.py"
         ],
         "parity": [
@@ -135680,6 +135699,7 @@
       ],
       "tests": {
         "unit": [
+          "tests/test_v8_gate_providers.py",
           "tests/test_v8_prefill_independent_row_parallel.py",
           "unittest/test_recurrent_norm_sigmoid_gate_llama.py"
         ],
@@ -137068,6 +137088,7 @@
       ],
       "tests": {
         "unit": [
+          "tests/test_v8_gate_providers.py",
           "unittest/test_recurrent_silu.py"
         ],
         "parity": [
@@ -166552,6 +166573,7 @@
       "tests": {
         "oracle": "tests/test_v8_rwkv7_channelmix_bf16.py bitwise parity against the FP32 provider for exact BF16-upcast weights; serial vs row-parallel parity.",
         "unit": [
+          "tests/test_v8_rwkv7_providers.py",
           "tests/test_v8_rwkv7_channelmix_bf16.py"
         ]
       },
@@ -166826,6 +166848,7 @@
       "tests": {
         "oracle": "unittest/test_rwkv_decode.py and unittest/test_rwkv7_block.py vs torch reference; scalar serial contract.",
         "unit": [
+          "tests/test_v8_rwkv7_providers.py",
           "unittest/test_rwkv7_block.py"
         ]
       },
@@ -166994,6 +167017,7 @@
       "tests": {
         "oracle": "unittest/test_rwkv_decode.py and unittest/test_rwkv7_block.py vs torch reference; scalar serial contract.",
         "unit": [
+          "tests/test_v8_rwkv7_providers.py",
           "unittest/test_rwkv_decode.py"
         ]
       },
@@ -167400,6 +167424,7 @@
       "tests": {
         "oracle": "unittest/test_rwkv_decode.py and unittest/test_rwkv7_block.py vs torch reference; scalar serial contract.",
         "unit": [
+          "tests/test_v8_rwkv7_providers.py",
           "unittest/test_rwkv_decode.py"
         ]
       },
@@ -167748,6 +167773,7 @@
       "tests": {
         "oracle": "unittest/test_rwkv_decode.py and unittest/test_rwkv7_block.py vs torch reference; scalar serial contract.",
         "unit": [
+          "tests/test_v8_rwkv7_providers.py",
           "unittest/test_rwkv_decode.py"
         ]
       },
@@ -168156,6 +168182,7 @@
       "tests": {
         "oracle": "unittest/test_rwkv_decode.py and unittest/test_rwkv7_block.py vs torch reference; scalar serial contract.",
         "unit": [
+          "tests/test_v8_rwkv7_providers.py",
           "unittest/test_rwkv_decode.py"
         ]
       },
@@ -168370,6 +168397,7 @@
       "tests": {
         "oracle": "unittest/test_rwkv_decode.py and unittest/test_rwkv7_block.py vs torch reference; scalar serial contract.",
         "unit": [
+          "tests/test_v8_rwkv7_providers.py",
           "unittest/test_rwkv7_block.py"
         ]
       },
@@ -168665,6 +168693,7 @@
       "tests": {
         "oracle": "unittest/test_rwkv_decode.py and unittest/test_rwkv7_block.py vs torch reference; scalar serial contract.",
         "unit": [
+          "tests/test_v8_rwkv7_providers.py",
           "unittest/test_rwkv7_block.py"
         ]
       },
@@ -177546,7 +177575,8 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_swiglu.py::GGML production-shape oracle"
+          "unittest/test_swiglu.py::GGML production-shape oracle",
+          "tests/test_v8_circuit_providers.py"
         ],
         "bench": [],
         "parity": [

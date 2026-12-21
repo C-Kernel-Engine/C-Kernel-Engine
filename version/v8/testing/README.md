@@ -160,6 +160,8 @@ against the source shards and links the base and draft arenas. New activation
 pages are private. Keep the source files immutable for the duration of use.
 Rebuild without the flag for a portable bundle.
 
+See the [vision stitching review](https://c-kernel-engine.github.io/C-Kernel-Engine/xray.html#vision-stitching-review) for the Qwen3-VL and Gemma 4 evidence, existing coverage and proposed regression.
+
 ### First-token ranking on provisioned GGUFs
 
 The case manifest records CKE prompt IDs and exact checkpoint digests. It
@@ -293,3 +295,118 @@ hosts compare boundaries, dilation and worker counts with ordered references.
 Those comparisons check output semantics. They do not trace which interior
 branch ran. Require route evidence before using geometry to tune dispatch.
 Keep host timings and cache topology in profiling artifacts outside these maps.
+
+### Native comparison boundaries
+
+The SSM convolution test compares each output independently against scalar
+separate multiply/add and fused multiply-add references. The ggml graph
+identifies which arithmetic the installed build uses. Passing that graph
+alone cannot certify both implementations.
+
+FP32 GEMM uses the original floating-point fixtures for the ten ggml
+projection shapes. The 18 biased tile and tail fixtures also check
+serial, range and parallel results and verify that bias is added once
+after the dot product. Those dimensions can select different reduction
+orders in ggml. A second comparison uses binary fractions whose partial
+sums are exactly representable, then adds the original bias to the ggml
+result. It checks layout and bias without claiming bit equality on
+arbitrary inputs at these dimensions.
+
+### Mixed-prefix composition
+
+`python scripts/nightly_runner.py --tests v8_block_compositions` exercises
+all 16 ordered pairs drawn from the mixed-prefix notebook's four block types.
+Four five-visit schedules cover every pair once. Each schedule runs with
+distinct weights and with the first two visits sharing a weight slot.
+The generated C, call arguments, arena offsets and intermediate values are
+checked against the declaration and independent NumPy equations.
+
+Training uses the tutorial's supported GQA, DeltaNet, window, full, full
+schedule with a tied final block. PyTorch checks the first loss, scores and
+all parameter gradients. The test also requires finite updates after one
+epoch. This does not establish convergence or arbitrary backward scheduling.
+
+The mixed-prefix declaration now names its checked linear reduction.
+Recreate previously serialized graph declarations with `declare` before
+using the exact graph validator. Weight shapes and initialization are unchanged.
+
+### Composite circuits
+
+The audit keeps the resolver's direct contracts in
+`declared_circuit_providers`. Look under `composite_circuit_providers` for
+component names, explicit bridge providers and their individual evidence.
+The parent provider list is a deduplicated union of direct, inherited and
+bridge candidates. The validator checks stitch interfaces, DeepStack
+arithmetic and the verifier and committer bindings. A child or bridge test
+cannot certify the parent's full execution, cache transitions or checkpoints.
+
+Standalone BF16 probes may exit successfully when hardware or a library is
+unavailable. The runner records explicit skip markers as incomplete suites.
+A failing assertion still takes precedence. The reviewed BF16 cases require
+individual error measurements and tolerances, including separate checks
+for strided storage, rounding variants and the two LayerNorm providers.
+
+BF16 GEMM tail cases report the largest absolute error divided by
+`0.02 + 0.01 * abs(reference)` across the output. Values above one fail.
+Storage cases check both maximum absolute error and RMSE. The shape-safe
+workspace is exercised on short and aligned segments. A named optional
+AMX check remains `not_tested` when AMX is unavailable, even if all
+portable checks passed.
+
+### Shared row and attention providers
+
+The v8_circuit_providers suite compares LayerNorm dispatch (including cached
+statistics), SwiGLU compaction, FP16 projection, flash decode and strided
+FP16 prefill against PyTorch. The FP16 prefill case checks the rounded
+workspace and every causal prefix. Projection inputs are representable in
+FP16, so the case isolates row tails and bias handling. These tolerance
+checks complement the separate llama.cpp exactness tests.
+
+### Audio, normalization and RWKV evidence
+
+Pinned PyTorch captures and independent NumPy calculations are separate
+reference types in the provider audit. The parameterized LayerNorm case
+calls both serial and pool entry points on low-variance rows with two
+epsilon values. The RWKV key normalization comparison uses distinct
+heads, including zero and below-floor norms, with and without aliasing.
+The runner lists that case explicitly alongside the recurrent state checks.
+
+The RWKV-7 provider suite checks all six shift outputs and the state carry,
+key scaling, low-rank gates of different ranks, first-layer value creation,
+later-layer mixing and both channel mixing weight types. Select the full
+set with the following command.
+
+```sh
+python scripts/nightly_runner.py --kernel-map-tests version/v8/kernel_maps/rwkv7_*.json --json build/rwkv.json
+```
+
+## One-command coverage
+
+Run `make coverage` from the root with the nightly Python environment,
+native build toolchain and pinned reference libraries installed. The command
+builds the engine, tokenizer and audio libraries, checks the kernel registry,
+circuit resolver snapshot, serving and training inventories and capability
+contracts, exercises generated block pairs and training, then runs the
+reviewed numerical suites. The default gate requires all reviewed comparisons
+and packed adjoints. A failing test or missing dependency can fail this command.
+
+| Command | Purpose |
+|---|---|
+| `make coverage-inventory` | Inspect selection and contract gaps without running kernels. All execution counts start at zero. |
+| `make coverage-report COVERAGE_REPORT=build/nightly_report.json` | Apply the same numerical audit to a runner report at this commit. |
+| `make coverage COVERAGE_SCOPE=direct` | Also require evidence for every declared direct and bridge provider. |
+| `make coverage COVERAGE_SCOPE=all` | Also require evidence for every kernel map. |
+
+Strict scopes intentionally fail while their gaps remain. Find the latest
+numerical results in `build/coverage/` and static results in its `inventory/`
+subdirectory. Inspect `summary.json`, `maps.csv`, `gaps.csv`, `operations.csv`,
+`circuits.csv` and the full `audit.json`. Gaps are ordered by the number of
+direct circuits using each map. A reviewed contract is a registered independent
+comparison. Only a matching passing report proves execution. Reports use Git
+commit identity, so rerun after local edits. Circuit provider coverage and
+serving declarations do not establish full checkpoint parity. The numerical
+report excludes the separate Make prerequisite and composition test results.
+
+Short FP16 cache append checks cover the automatic fallback and single range. Gemma tests select unit-scale regular decode and short prefill with and without a window.
+
+The recurrent gate cases compare serial and parallel dispatch independently to PyTorch, including zero and low variance inputs. The GELU case exercises the large-input dispatch boundary.
