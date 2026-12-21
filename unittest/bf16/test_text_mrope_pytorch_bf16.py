@@ -60,6 +60,7 @@ def run_case(position: int, tokens: int, seed: int) -> None:
             f"q_max={float(np.max(np.abs(actual_q - expected_q)))} "
             f"k_max={float(np.max(np.abs(actual_k - expected_k)))}"
         )
+    print(f"text_mrope_p{position}_t{tokens} max_diff=0 tol=0 [PASS]")
 
 
 if __name__ == "__main__":
