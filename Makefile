@@ -5796,6 +5796,23 @@ ck-host-bundle-v8: ck-host-v8
 
 ck-host-v8: $(BUILD_DIR)/ck-host-v8
 
+# Keep libcrypto optional for ordinary text/speech builds. Decision readers
+# need a positive capability check before downloading weights or packing an arena.
+.PHONY: ck-decision-host-v8
+# Explicit include and linker flags also support unpacked HTTP dependencies.
+CK_DECISION_PKGS := libcrypto
+ifeq ($(and $(value CK_HOST_CFLAGS),$(value CK_HOST_LIBS)),)
+CK_DECISION_PKGS += libmicrohttpd json-c
+endif
+ck-decision-host-v8:
+	@command -v pkg-config >/dev/null || { echo "Decision host requires pkg-config" >&2; exit 1; }
+	@for package in $(CK_DECISION_PKGS); do \
+		pkg-config --print-errors --exists "$$package" || { echo "Decision host requires $$package development files. Check PKG_CONFIG_PATH." >&2; exit 1; }; \
+	done
+	@$(MAKE) --no-print-directory -W version/v8/src/ck_decision_host_v8.c ck-host-v8
+	@"$(BUILD_DIR)/ck-host-v8" --help 2>&1 | grep -F -- '--decision DIR' || { \
+		echo "Cannot load the native Decision host or find --decision. Check runtime library paths." >&2; exit 1; }
+
 CK_HOST_CFLAGS ?= $(shell pkg-config --cflags libmicrohttpd json-c)
 CK_HOST_LIBS ?= $(shell pkg-config --libs libmicrohttpd json-c)
 # The decision package verifier is optional for audio and text-only installations.
