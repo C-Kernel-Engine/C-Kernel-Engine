@@ -192,6 +192,25 @@ static bool run_case(const case_spec & spec) {
     ssm_conv1d_forward_llama_fma(
             input.data(), kernel.data(), fused.data(),
             spec.kernel_size, spec.channels, spec.tokens, spec.sequences);
+    // The installed ggml graph uses one arithmetic contract. Check both
+    // providers independently, even when only one can match that graph.
+    for (size_t i = 0; i < output_count; ++i) {
+        const size_t ch = i % spec.channels;
+        const size_t token = (i / spec.channels) % spec.tokens;
+        const size_t seq = i / spec.channels / spec.tokens;
+        const float * row = input.data()
+                + (seq * spec.channels + ch) * sequence_width + token;
+        const float * taps = kernel.data() + ch * spec.kernel_size;
+        const float expected = separated_mul_add(row, taps, spec.kernel_size);
+        const float expected_fma = fused_mul_add(row, taps, spec.kernel_size);
+        if (std::memcmp(&separated[i], &expected, sizeof(float)) != 0 ||
+                std::memcmp(&fused[i], &expected_fma, sizeof(float)) != 0) {
+            std::fprintf(stderr, "%s: arithmetic mismatch at %zu, "
+                    "separated=%a expected=%a fused=%a expected=%a\n",
+                    spec.name, i, separated[i], expected, fused[i], expected_fma);
+            return false;
+        }
+    }
     if (!llama_ssm_conv(input, kernel, llama, spec)) {
         std::fprintf(stderr, "%s: llama.cpp graph execution failed\n", spec.name);
         return false;
@@ -228,6 +247,11 @@ static bool run_case(const case_spec & spec) {
     std::printf(
             "%-24s bit_exact (%zu values) oracle=%s [PASS]\n",
             spec.name, output_count, oracle_arithmetic);
+    const char * threads = std::getenv("CK_NUM_THREADS");
+    for (const char * variant : {"separated", "fused"}) {
+        std::printf("ssm_%s_%s_t%s max_diff=0 tol=0 [PASS]\n",
+                variant, spec.name, threads ? threads : "1");
+    }
     return true;
 }
 

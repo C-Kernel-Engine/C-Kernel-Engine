@@ -28,6 +28,7 @@ EXACT_PARALLEL_KERNEL = LIB.gemm_nt_bf16_parallel_dispatch
 NATIVE_KERNEL = LIB.gemm_nt_bf16_native_bf16_storage
 AMX_KERNEL = LIB.gemm_nt_bf16_amx_bf16_storage
 AMX_WORKSPACE_KERNEL = LIB.gemm_nt_bf16_amx_bf16_storage_workspace
+SHAPE_WORKSPACE = LIB.gemm_nt_bf16_prefill_shape_safe_bf16_storage_workspace
 SHAPE_SAFE_KERNEL = LIB.gemm_nt_bf16_prefill_shape_safe_bf16_storage
 FLOAT_P = ctypes.POINTER(ctypes.c_float)
 UINT16_P = ctypes.POINTER(ctypes.c_uint16)
@@ -52,6 +53,8 @@ AMX_KERNEL.argtypes = KERNEL.argtypes
 AMX_KERNEL.restype = None
 AMX_WORKSPACE_KERNEL.argtypes = KERNEL.argtypes + [UINT16_P, ctypes.c_size_t]
 AMX_WORKSPACE_KERNEL.restype = None
+SHAPE_WORKSPACE.argtypes = AMX_WORKSPACE_KERNEL.argtypes
+SHAPE_WORKSPACE.restype = None
 SHAPE_SAFE_KERNEL.argtypes = KERNEL.argtypes
 SHAPE_SAFE_KERNEL.restype = None
 AMX_AVAILABLE = LIB.ck_gemm_bf16_amx_available
@@ -100,11 +103,12 @@ def run_case_detailed(m: int, n: int, k: int, seed: int, *, kernel=KERNEL) -> di
     }
 
 
-def run_amx_workspace_case(m: int, n: int, k: int, seed: int) -> dict[str, float]:
+def run_amx_workspace_case(m: int, n: int, k: int, seed: int, *,
+                           kernel=AMX_WORKSPACE_KERNEL) -> dict[str, float]:
     workspace = np.empty(m * k, dtype=np.uint16)
 
     def invoke(a, b, bias, output, rows, cols, reduction):
-        AMX_WORKSPACE_KERNEL(
+        kernel(
             a, b, bias, output, rows, cols, reduction,
             workspace.ctypes.data_as(UINT16_P), ctypes.c_size_t(workspace.nbytes),
         )
@@ -164,6 +168,13 @@ def check_exact_tails() -> None:
             ).numpy()
             if not np.allclose(results[0], expected, rtol=0.01, atol=0.02):
                 raise AssertionError(f"BF16 exact GEMM oracle mismatch M={m} N={n} K={k}")
+            # Report the maximum fraction of the allowed absolute + relative
+            # error. Compute in float64 to avoid rounding at the boundary.
+            error = np.abs(results[0].astype(np.float64) - expected)
+            bound = 0.02 + 0.01 * np.abs(expected.astype(np.float64))
+            ratio = float((error / bound).max())
+            if not ratio <= 1:
+                raise AssertionError(f"BF16 tail outside tolerance: {ratio}")
             if (m, n, k) == (3, 9, 257):
                 fused = np.empty_like(results[0])
                 separate = np.empty_like(results[0])
@@ -191,6 +202,16 @@ def check_exact_tails() -> None:
                 )
                 if changed.tobytes() == results[0].tobytes():
                     raise AssertionError("BF16 exact GEMM ignored a changed weight")
+
+            print(f"tail_ratio_{m}x{n}x{k}_bias{int(with_bias)} max_diff={ratio:.17g} tol=1 [PASS]")
+
+
+def check_storage(name, metrics):
+    error = metrics["max_abs"]
+    rmse = metrics["rmse"]
+    if not (error <= 0.5 and rmse <= 0.03):
+        raise AssertionError(f"{name}: BF16 storage mismatch {metrics}")
+    print(f"{name} max_diff={error:.9g} tol=0.5 [PASS] rmse={rmse:.9g}")
 
 
 def main() -> int:
@@ -238,40 +259,24 @@ def main() -> int:
 
     cases = [(2, 24, 16, 1), (3, 144, 72, 2), (1, 3456, 1152, 3)]
     for m, n, k, seed in cases:
-        max_abs, rmse = run_case(m, n, k, seed)
-        if max_abs > 0.5 or rmse > 0.03:
-            raise AssertionError(
-                f"BF16 GEMM storage mismatch M={m} N={n} K={k}: "
-                f"max_abs={max_abs:.9g} rmse={rmse:.9g}"
-            )
-        print(f"M={m} N={n} K={k} max_abs={max_abs:.9g} rmse={rmse:.9g}")
-    tested = len(cases)
-    native_cases = [(4, 24, 16, 11), (5, 24, 16, 12), (7, 36, 32, 13)]
-    for m, n, k, seed in native_cases:
-        metrics = run_case_detailed(m, n, k, seed, kernel=NATIVE_KERNEL)
-        if metrics["max_abs"] > 0.5 or metrics["rmse"] > 0.03:
-            raise AssertionError(
-                f"native BF16 row-tile mismatch M={m} N={n} K={k}: {metrics}"
-            )
+        for name, kernel in (("storage", KERNEL), ("parallel", STORAGE_PARALLEL_KERNEL)):
+            check_storage(f"{name}_{m}x{n}x{k}", run_case_detailed(m, n, k, seed, kernel=kernel))
+    tested = 2 * len(cases)
+    for m, n, k, seed in [(4, 24, 16, 11), (5, 24, 16, 12), (7, 36, 32, 13)]:
+        check_storage(f"native_{m}x{n}x{k}", run_case_detailed(m, n, k, seed, kernel=NATIVE_KERNEL))
         tested += 1
-        print(
-            f"native M={m} N={n} K={k} max_abs={metrics['max_abs']:.9g} "
-            f"rmse={metrics['rmse']:.9g}"
-        )
-    segmented = run_case_detailed(4, 32, 32, 14, kernel=SHAPE_SAFE_KERNEL)
-    if segmented["max_abs"] > 0.5 or segmented["rmse"] > 0.03:
-        raise AssertionError(f"shape-safe short-segment mismatch: {segmented}")
+    check_storage("short_segment", run_case_detailed(4, 32, 32, 14, kernel=SHAPE_SAFE_KERNEL))
     tested += 1
-    print(
-        "shape-safe short segment M=4 N=32 K=32 "
-        f"max_abs={segmented['max_abs']:.9g} rmse={segmented['rmse']:.9g}"
-    )
+    for rows in (4, 16):
+        metrics = run_amx_workspace_case(rows, 32, 32, 14, kernel=SHAPE_WORKSPACE)
+        check_storage(f"workspace_{rows}x32x32", metrics)
+        tested += 1
     if amx_bf16_supported():
         amx = run_amx_workspace_case(16, 32, 32, 4)
         if amx["max_abs"] != 0.0 or amx["rmse"] != 0.0:
             raise AssertionError(f"AMX BF16 storage mismatch: {amx}")
         tested += 1
-        print("AMX M=16 N=32 K=32 exact")
+        print("amx_16x32x32 max_diff=0 tol=0 [PASS]")
         shape_aligned = run_case_detailed(16, 32, 32, 4, kernel=SHAPE_SAFE_KERNEL)
         if shape_aligned != amx:
             raise AssertionError(
@@ -281,7 +286,7 @@ def main() -> int:
         tested += 1
         print("shape-safe aligned M=16 N=32 K=32 exact")
     else:
-        print("AMX M=16 N=32 K=32 SKIP (AMX BF16 unavailable)")
+        print("amx_16x32x32 [SKIP] AMX BF16 unavailable")
     print(f"BF16 GEMM output storage parity: {tested}/{tested}")
     return 0
 

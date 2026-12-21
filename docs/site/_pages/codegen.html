@@ -404,6 +404,19 @@ rmsnorm_forward_llama_production(
     is the whole v8 codegen story in one function.
 </p>
 
+<h2 id="inspect-cpu-code">Comparing generated CPU code</h2>
+<p>Start with the same inputs, weights and tensor shapes. Compare the operation graph first, then inspect the code that executes each operation. A graph can show a fusion while leaving the underlying loops hidden.</p>
+<p>For example, we isolated the final projection from <code>tests/fixtures/tts/kokoro_source_pinned.npz</code>. Each of 61,800 rows contains nine FP32 values. A linear layer with one output and a bias feeds a tanh activation. We ran this slice on an Intel Core i7-14700T and an AMD Ryzen 9 9950X3D.</p>
+<table class="cg-table">
+<thead><tr><th>CPU path</th><th>What to open</th><th>What we observed</th></tr></thead>
+<tbody>
+<tr><td>CKE v8 checked graph</td><td>Compare <code>call.json</code> and <code>layout.json</code> with <code>generated.c</code>. Follow the symbols into the kernel sources.</td><td>Both builds emitted identical C. <code>linear_rows_checked_f32</code> writes a projected buffer that <code>tanh_strided_f32_checked</code> reads. The linear provider accumulates in FP64. Inspect the compiled provider and trace dispatch to establish which instructions ran.</td></tr>
+<tr><td>PyTorch 2.8.0+cpu</td><td>Read the <a href="https://docs.pytorch.org/docs/stable/user_guide/torch_compiler/torch.compiler_aot_inductor.html">AOTInductor</a> export graph, then inspect <code>*.wrapper.cpp</code> and <code>*.kernel.cpp</code>.</td><td>The wrapper calls <code>aoti_torch_cpu_addmm_out</code> and then an in-place tanh kernel. The generated tanh loop advances by eight floats on Intel (AVX2) and sixteen on AMD (AVX-512), with eight values in the final partial vector on AMD. The wrapper leaves the matrix arithmetic to the library.</td></tr>
+<tr><td>ONNX Runtime 1.31.1 CPU</td><td>Compare the original ONNX graph with the <a href="https://onnxruntime.ai/docs/performance/model-optimizations/graph-optimizations.html">optimized graph</a> saved with all graph optimizations enabled.</td><td>Both hosts replaced Gemm and Tanh with <code>com.microsoft::FusedGemm</code> carrying a Tanh activation. The serialized graph exposes the rewrite. It leaves the CPU implementation and number of memory passes unspecified.</td></tr>
+</tbody>
+</table>
+<p>These observations apply to this shape and these builds. They establish neither a speed ranking nor the accuracy of the full speech model. For another workload, record the compiler version, CPU target, thread settings and provider choices. Compare intermediate values before attributing output differences to a particular reduction.</p>
+
 <h2>How the Pieces Stitch</h2>
 
 <div class="cg-grid">
