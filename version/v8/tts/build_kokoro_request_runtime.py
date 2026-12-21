@@ -53,11 +53,10 @@ def select_conv_provider(graph: dict, provider: str, workers: int = 4) -> int:
                 selected += 1
     if selected == 0:
         raise ValueError("Kokoro circuit contains no selectable Conv1D operations")
-    graph["required_numerical_contracts"]["audio_conv1d_checked"][
-        "phases"]["prefill"]["contract_id"] = (
-            "audio_conv1d_checked_x86_avx2_parallel_fp32" if
-            provider == "avx2_parallel" else
-            "audio_conv1d_checked_x86_avx2_fma_fp32")
+    for name in ("audio_conv1d_checked", "audio_conv1d_dilated_checked"):
+        phase = graph["required_numerical_contracts"][name]["phases"]["prefill"]
+        phase["contract_id"] = f"{name}_x86_{provider}_fp32"
+        phase["evidence"] = "tests/test_v8_audio_conv_parallel_oracle.py"
     if provider == "avx2_parallel":
         graph["native_entry"]["params"].append(
             {"c_type": "void *", "name": "worker_pool"})

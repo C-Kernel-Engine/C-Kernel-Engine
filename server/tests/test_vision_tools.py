@@ -132,6 +132,25 @@ def test_live_color_tool():
             done["choices"][0]["message"] = message
             return done
 
+    def cancel_in_flight(payload):
+        # Wait for actual native progress so the test exercises worker teardown.
+        req = Request(url.rstrip("/") + "/v1/chat/completions",
+                      json.dumps(dict(payload, stream=True)).encode(),
+                      {"Content-Type":"application/json"})
+        with urlopen(req, timeout=600) as stream:
+            rid = stream.headers["X-Request-ID"]
+            assert stream.readline().strip() == b": native stage"
+            delete = Request(url.rstrip("/") + "/v1/requests/" + rid, method="DELETE")
+            with urlopen(delete, timeout=30) as response:
+                assert json.load(response) == {"request_id":rid, "status":"cancellation_requested"}
+            events = [json.loads(line[6:]) for line in stream if line.startswith(b"data: ")]
+            assert len(events) == 1 and "error" in events[0]
+        with urlopen(url.rstrip("/") + "/health", timeout=30) as response:
+            assert json.load(response)["busy"] is False
+
+    with urlopen(url.rstrip("/") + "/v1/capabilities", timeout=60) as response:
+        identity = json.load(response)["bundle_identity"]
+    assert identity
     for filename, color, code in (("red-blue.png","red","K482"), ("blue-red.png","blue","N713")):
         uri = "data:image/png;base64," + base64.b64encode((fixtures / filename).read_bytes()).decode()
         messages = [{"role":"user", "content":[{"type":"image_url","image_url":{"url":uri}},
@@ -140,6 +159,12 @@ def test_live_color_tool():
         payload = dict(model=model, temperature=0, max_tokens=96, messages=messages, tools=[tool])
         if color == "blue":
             payload.update(stream=True, stream_options={"include_usage": True})
+        else:
+            # A text-only cache cannot represent the image or its position history.
+            with pytest.raises(HTTPError) as rejected:
+                send(dict(payload, prefix_cache=True))
+            assert rejected.value.code == 400
+            cancel_in_flight(payload)
         first = send(payload)
         choice, = first["choices"]
         assert choice["finish_reason"] == "tool_calls"
@@ -155,6 +180,6 @@ def test_live_color_tool():
         assert rejected.value.code == 400
         messages[-1]["tool_call_id"] = call["id"]
         second = send(payload)
-        assert first["cke_evidence"]["bundle_identity"] == second["cke_evidence"]["bundle_identity"]
+        assert first["cke_evidence"]["bundle_identity"] == second["cke_evidence"]["bundle_identity"] == identity
         assert second["choices"][0]["finish_reason"] == "stop"
         assert second["choices"][0]["message"]["content"].strip() == code
