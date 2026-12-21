@@ -2,7 +2,6 @@
 
 from collections import Counter
 from pathlib import Path
-import warnings
 
 from strict_json_v8 import load_unique_json
 from template_operation_normalization_v8 import _template_item_is_active
@@ -64,8 +63,8 @@ def missing_reductions(circuit, providers, *, phase=None, config=None):
     return dict(sorted(missing.items()))
 
 
-def check_circuit_reductions(circuit, providers, *, embedded=False, phase=None, config=None, parents=()):
-    """Legacy entries are ceilings. New bindings must declare their arithmetic."""
+def check_circuit_reductions(circuit, providers, *, phase=None, config=None, parents=()):
+    """Reject every active reduction without an explicit arithmetic declaration."""
     name = circuit.get("name", "<embedded>")
     from .configuration import _load_builtin_template_doc, _expand_numerical_operations
 
@@ -86,23 +85,13 @@ def check_circuit_reductions(circuit, providers, *, embedded=False, phase=None, 
             )
         check_circuit_reductions(doc, providers, parents=(*parents, name))
     missing = missing_reductions(circuit, providers, phase=phase, config=config)
-    legacy = load_unique_json(V8 / "contracts/legacy_reduction_sites.json").get(name, {})
-    new = [site for site, count in missing.items() if count > legacy.get(site, 0)]
-    if new:
-        message = (
-            f"HARD CIRCUIT REDUCTION FAULT: {name}: {', '.join(new)}. "
+    if missing:
+        raise RuntimeError(
+            f"HARD CIRCUIT REDUCTION FAULT: {name}: {', '.join(missing)}. "
             "Declare required_numerical_contracts with template_ops, phase, exact contract_id, "
             "operation_interface and checkpoint, or use a shared numerical operation. "
             "Register matching arithmetic in the kernel map before lowering."
         )
-        if embedded:
-            warnings.warn(
-                message.replace("HARD CIRCUIT REDUCTION FAULT", "BRING-UP REDUCTION GAP"),
-                RuntimeWarning,
-                stacklevel=2,
-            )
-        else:
-            raise RuntimeError(message)
 
 
 def component_references(circuit):

@@ -9,7 +9,6 @@ import pytest
 from version.v8.scripts.run_indra_tiny_v8 import ROOT, convert, footer, stage
 
 
-pytestmark = pytest.mark.filterwarnings("error:BRING-UP REDUCTION GAP:RuntimeWarning")
 
 
 def test_wrong_checkpoint_fails_before_session_creation(tmp_path):

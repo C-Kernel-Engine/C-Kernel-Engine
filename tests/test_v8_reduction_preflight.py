@@ -9,7 +9,7 @@ import pytest
 V8 = Path(__file__).resolve().parents[1] / "version/v8"
 sys.path[:0] = [str(V8.parent.parent), str(V8), str(V8 / "scripts")]
 from dsl_compiler.configuration import _load_builtin_template_doc, _expand_numerical_operations
-from dsl_compiler.reduction_preflight import check_circuit_reductions, missing_reductions
+from dsl_compiler.reduction_preflight import check_circuit_reductions
 from version.v8.scripts import resolve_numerical_execution_contracts_v8 as resolver
 
 
@@ -18,15 +18,10 @@ def catalog():
     return json.loads((V8 / "kernel_maps/KERNEL_REGISTRY.json").read_text())["kernels"]
 
 
-def test_all_builtin_circuit_sites(catalog):
-    actual = {}
-    for path in sorted((V8 / "circuits").glob("*.json")):
-        circuit = _expand_numerical_operations(_load_builtin_template_doc(path.stem))
-        missing = missing_reductions(circuit, catalog)
-        if missing:
-            actual[path.stem] = missing
-        check_circuit_reductions(circuit, catalog)
-    assert actual == resolver.load_json(V8 / "contracts/legacy_reduction_sites.json")
+@pytest.mark.parametrize("name", sorted(path.stem for path in (V8 / "circuits").glob("*.json")))
+def test_all_builtin_circuit_sites(catalog, name):
+    circuit = _expand_numerical_operations(_load_builtin_template_doc(name))
+    check_circuit_reductions(circuit, catalog)
 
 
 @pytest.mark.parametrize("name", ["unknown_architecture", "another_new_family"])
@@ -64,10 +59,12 @@ def test_attention_variants_select_uniquely(op):
     assert plan["kernel"]["interface_call_abi"] == "validated"
 
 
-def test_unbound_reduction_fails_during_lowering(tmp_path):
+@pytest.mark.parametrize("name", ["audio_transformer_encoder", "embedded_probe"])
+def test_unbound_reduction_fails_during_lowering(tmp_path, name):
     from tests.test_v8_audio_encoder_contract import build_ir, _make_audio_encoder_manifest
 
     manifest = _make_audio_encoder_manifest()
+    manifest["template"].update(name=name, checked_native_entry=True)
     manifest["template"]["block_types"]["audio_encoder"]["body"]["ops"].append(
         {"id": "rogue", "op": "unbound_projection", "kernel": "gemm_nt_f32_llama_production"}
     )

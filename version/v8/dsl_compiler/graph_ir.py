@@ -390,15 +390,11 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
         raise RuntimeError("checked_native_entry must be boolean")
     from .reduction_preflight import check_circuit_reductions
 
-    builtin = template.get("name") in {p.stem for p in (V8_ROOT / "circuits").glob("*.json")}
     check_circuit_reductions(
         _expand_numerical_operations(template, config),
         registry["kernels"],
-        phase=None if builtin else mode,
-        config=_manifest_contract_config(manifest) if not builtin else config,
-        embedded=(template.get("checked_native_entry") is True
-                  and config.get("numerical_contract_mode") != "production"
-                  and not builtin),
+        phase=mode,
+        config=_manifest_contract_config(manifest),
     )
     numerical_contract_plans = (
         _resolve_manifest_numerical_contracts(manifest, mode)

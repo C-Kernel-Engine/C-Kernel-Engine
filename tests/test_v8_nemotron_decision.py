@@ -12,7 +12,6 @@ from version.v8.decision.packed_question_layout import PackedQuestionLayout
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 
 
-@pytest.mark.filterwarnings("error:BRING-UP REDUCTION GAP:RuntimeWarning")
 def test_isolated_reads(tmp_path):
     torch = pytest.importorskip("torch")
     torch.manual_seed(91)
@@ -423,7 +422,6 @@ def test_candidate_score_alignment():
         _active_scores(matrix[:1], [4, 7], names, reads)
 
 
-@pytest.mark.filterwarnings("error:BRING-UP REDUCTION GAP:RuntimeWarning")
 def test_static_invoice_from_text(tmp_path):
     """Full-weight deployment with no shared library, Python or tokenizer files at runtime."""
     import hashlib
