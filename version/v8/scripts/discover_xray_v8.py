@@ -72,6 +72,8 @@ def inventory(root=ROOT):
     entries = [describe(root, path.relative_to(root))
                for path in sorted((root / SCRIPTS).glob("*xray*_v8.py"))
                if path.name != Path(__file__).name]
+    entries.extend(describe(root, path.relative_to(root))
+                   for path in sorted((root / "tests").glob("xray_*_v8.py")))
     for path in ("benchmarks/xray_kv_decode.py", "scripts/test_llamacpp_xray_callback_v8.py"):
         if (root / path).is_file():
             entries.append(describe(root, Path(path)))

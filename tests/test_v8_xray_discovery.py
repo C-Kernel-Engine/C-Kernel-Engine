@@ -39,6 +39,9 @@ class Discovery(unittest.TestCase):
             self.assertEqual(len(inventory(root)), 1)
             (root / "Makefile").write_text("xray-prefix:\n")
             self.assertEqual(inventory(root)[1]["id"], "xray-prefix")
+            (root / "tests").mkdir()
+            (root / "tests/xray_oracle_v8.py").write_text("raise RuntimeError()")
+            self.assertEqual(inventory(root)[1]["id"], "oracle")
 
     def test_machine_readable_make_and_no_match(self):
         cmd = ["make", "--no-print-directory", "xray-discover", "PYTHON=" + sys.executable,
