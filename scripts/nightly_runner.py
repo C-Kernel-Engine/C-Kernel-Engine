@@ -3286,6 +3286,12 @@ MAKE_TARGETS = {
         "target": "test-flash-attention",
         "timeout_sec": 1800,
     },
+    "v8_f16_gemm_fp32_input": {
+        "name": "F16 GEMM llama.cpp Contract (FP32 input)",
+        "category": "kernels",
+        "target": "test-f16-gemm-llama-contract",
+        "timeout_sec": 600,
+    },
     "attention_f16_split_kv": {
         "name": "FP16 Prefill/Decode Attention Contracts",
         "category": "kernels",
