@@ -1,0 +1,51 @@
+"""Contiguous native buffers for numerical provider comparisons."""
+
+import ctypes as ct
+import os
+from pathlib import Path
+
+import numpy as np
+import pytest
+import torch
+
+
+@pytest.fixture(scope="module")
+def engine():
+    torch_cpu = Path(torch.__file__).parent / "lib/libtorch_cpu.so"
+    with pytest.MonkeyPatch.context() as patch:
+        if "CK_SLEEF_LIBRARY" not in os.environ and torch_cpu.is_file():
+            patch.setenv("CK_SLEEF_LIBRARY", str(torch_cpu))
+        yield ct.CDLL(str(Path(__file__).resolve().parents[1] / "build/libckernel_engine.so"))
+
+
+def invoke(engine, name, *args, status=False):
+    fn = getattr(engine, name)
+    params = []
+    for arg in args:
+        if isinstance(arg, torch.Tensor):
+            assert arg.is_contiguous() and arg.dtype == torch.float32
+            params.append(ct.c_void_p(arg.data_ptr()))
+        elif isinstance(arg, np.ndarray):
+            assert arg.flags.c_contiguous
+            params.append(ct.c_void_p(arg.ctypes.data))
+        elif arg is None:
+            params.append(ct.c_void_p())
+        elif isinstance(arg, float):
+            params.append(ct.c_float(arg))
+        elif isinstance(arg, int):
+            params.append(ct.c_int(arg))
+        else:
+            assert isinstance(arg, ct.c_size_t)
+            params.append(arg)
+    fn.argtypes = list(map(type, params))
+    fn.restype = ct.c_int if status else None
+    return fn(*params)
+
+
+def values(*shape, seed=1):
+    rng = torch.Generator().manual_seed(seed)
+    return torch.randn(shape, generator=rng).bfloat16().float()
+
+
+def bf16_bits(tensor):
+    return tensor.bfloat16().view(torch.int16).numpy()

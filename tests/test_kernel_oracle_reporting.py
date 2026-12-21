@@ -179,7 +179,8 @@ class KernelOracleReportingTest(unittest.TestCase):
 
     def test_map_selects_existing_registration_without_duplicates(self):
         path = "version/v8/kernel_maps/audio_adaptive_layer_norm_f32.json"
-        selected = nightly.select_kernel_map_tests([path, path])
+        selected, targets = nightly.select_kernel_map_tests([path, path])
+        self.assertEqual(targets, [])
         self.assertEqual(selected, ["tts_kokoro_generated_duration",
                                     "tts_adaptive_layer_norm_oracle", "tts_adaptive_layer_norm_live"])
         self.assertNotIn("tts_live_torch_oracles", nightly.TEST_SUITES)
@@ -187,11 +188,91 @@ class KernelOracleReportingTest(unittest.TestCase):
         self.assertEqual(len(targets), len(set(targets)))
         self.assertEqual(len(targets), 7)
 
+    def test_reviewed_selection_runs_each_route_once(self):
+        selected = nightly.select_reviewed_oracles({
+            "first": {"python": "gelu"},
+            "second": {"python": "gelu"},
+            "third": {"make": "test-provider-matrix"},
+            "fourth": {"make": "test-provider-matrix"},
+        })
+        self.assertEqual(selected, (["gelu"], ["provider_matrix"]))
+        for invalid in ({}, {"a": {}}, {"a": {"python": "missing"}},
+                        {"a": {"make": "missing"}},
+                        {"a": {"make": "test-provider-matrix", "python": "gelu"}}):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                nightly.select_reviewed_oracles(invalid)
+
+    def test_reviewed_selection_rejects_incomplete_modes(self):
+        for args in ([], ["--json", "x", "--no-fail"], ["--json", "x", "--quick"],
+                     ["--json", "x", "--ci"], ["--json", "x", "--tests", "gelu"]):
+            with self.subTest(args=args), mock.patch.object(
+                sys, "argv", ["runner", "--reviewed-oracles", *args]
+            ), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as exc:
+                nightly.main()
+            self.assertEqual(exc.exception.code, 2)
+
+    def test_reviewed_selection_requires_audit_after_successful_suite(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            report = Path(tmp) / "run.json"
+            passed = nightly.TestResult("GELU", "kernels", "pass", 0.1)
+            with mock.patch.object(sys, "argv", ["runner", "--reviewed-oracles", "--json", str(report)]), \
+                 mock.patch.object(nightly, "select_reviewed_oracles", return_value=(["gelu"], [])), \
+                 mock.patch.object(nightly, "run_python_test", return_value=passed), \
+                 mock.patch.object(nightly, "save_json_report") as save, \
+                 mock.patch.object(nightly.subprocess, "run", return_value=types.SimpleNamespace(returncode=2)) as audit, \
+                 contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(nightly.main(), 1)
+            self.assertEqual(save.call_args.kwargs["selection"]["mode"], "reviewed-oracles")
+            command = audit.call_args.args[0]
+            self.assertIn("--require-reviewed", command)
+            self.assertIn(str(report.resolve()), command)
+            self.assertIn(str(report.resolve().with_suffix(".audit.json")), command)
+
+    def test_selected_neighbor_cannot_mask_an_empty_map(self):
+        with mock.patch.object(nightly.ROOT.__class__, "read_text", side_effect=[
+            json.dumps({"tests": {"unit": ["unittest/test_swiglu.py::case"]}}),
+            json.dumps({"tests": {"unit": []}}),
+        ]):
+            with self.assertRaisesRegex(ValueError, "empty.json: no executable"):
+                nightly.select_kernel_map_tests(["valid.json", "empty.json"])
+
+    def test_native_files_use_only_registered_make_targets(self):
+        path = "version/v8/kernel_maps/ssm_conv1d_forward_llama_production.json"
+        _, targets = nightly.select_kernel_map_tests([path, path])
+        self.assertEqual([nightly.MAKE_TARGETS[key]["target"] for key in targets],
+                         ["test-ssm-conv-llama-production"])
+
     def test_unregistered_map_test_fails_selection(self):
         with mock.patch.object(nightly.ROOT.__class__, "read_text", return_value=json.dumps({
                 "tests": {"unit": ["tests/no_nightly_registration.py"]}})):
             with self.assertRaisesRegex(ValueError, "missing nightly registration"):
                 nightly.select_kernel_map_tests(["version/v8/kernel_maps/audio_adaptive_layer_norm_f32.json"])
+
+    def test_bf16_script_skips_cannot_pass_or_hide_failures(self):
+        suite = nightly.TEST_SUITES["bf16_rmsnorm_pytorch_storage"]
+        for message in ("SKIP: MKL unavailable", "attention [SKIP: AVX-512 unavailable]",
+                        "parity: SKIP (AMX-BF16 unavailable)"):
+            with self.subTest(message=message):
+                for code, expected in [(0, "skip"), (1, "fail")]:
+                    result = types.SimpleNamespace(returncode=code, stdout=message, stderr="")
+                    with mock.patch.object(nightly.subprocess, "run", return_value=result):
+                        self.assertEqual(nightly.run_python_test(suite).status, expected)
+        result = types.SimpleNamespace(
+            returncode=0, stdout="bad max_diff=1 tol=0 [FAIL]\nSKIP: other case", stderr=""
+        )
+        with mock.patch.object(nightly.subprocess, "run", return_value=result):
+            self.assertEqual(nightly.run_python_test(suite).status, "fail")
+
+    def test_named_optional_bf16_case_keeps_its_own_status(self):
+        suite = nightly.TEST_SUITES["bf16_gemm_storage"]
+        for prefix, status in [("", "skip"), ("native max_diff=0 tol=0 [PASS]\n", "pass")]:
+            output = prefix + "amx_16x32x32 [SKIP] AMX unavailable"
+            completed = types.SimpleNamespace(returncode=0, stdout=output, stderr="")
+            with mock.patch.object(nightly.subprocess, "run", return_value=completed):
+                result = nightly.run_python_test(suite)
+            self.assertEqual(result.status, status)
+            self.assertEqual(result.sub_tests[-1].case_id, "amx_16x32x32")
+            self.assertEqual(result.sub_tests[-1].status, "not_tested")
 
     def test_missing_oracle_is_skip_not_pass(self):
         completed = types.SimpleNamespace(returncode=0, stdout="", stderr="Ran 2 tests in 0.01s\n\nOK (skipped=2)\n")

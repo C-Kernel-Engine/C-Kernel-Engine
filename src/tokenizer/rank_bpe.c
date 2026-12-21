@@ -8,9 +8,9 @@
 #include <string.h>
 
 #ifdef CK_O200K
-enum { SIZE = 524288, FIRST = 0, LIMIT = 199998, END = 200019, NUMBERS = -1 };
+enum { SIZE = 524288, FIRST = 0, LIMIT = 199998, END = 200019, NUMBERS = CK_NUM_O200K };
 #else
-enum { SIZE = 524288, FIRST = 1000, LIMIT = 262144, END = 262144, NUMBERS = 1 };
+enum { SIZE = 524288, FIRST = 1000, LIMIT = 262144, END = 262144, NUMBERS = CK_NUM_RIGHT_TRIPLES };
 #endif
 static int table[SIZE];
 static struct {
