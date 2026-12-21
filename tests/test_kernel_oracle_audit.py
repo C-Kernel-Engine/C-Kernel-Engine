@@ -55,3 +55,22 @@ def test_provider_error_and_timing_are_independent():
     assert parse(max_abs=1e-4).status == "fail"
     assert parse(max_abs=float("nan")).status == "fail"
     assert parse(error="native call failed").status == "fail"
+
+
+def test_named_provider_tests_are_reachable_without_claiming_execution():
+    inventory = audit.audit({})
+    for kernel in inventory["kernels"]:
+        assert not kernel["missing_files"], kernel["id"]
+        if kernel["files"]:
+            assert kernel["route"] != "unresolved", kernel["id"]
+    _, make, _ = audit.routes()
+    assert "test-qwen3vl-bf16-kernel-oracles" in make["unittest/bf16/test_text_mrope_pytorch_bf16.py"]
+    assert "test-numerical-contracts" in make["unittest/test_rmsnorm_llama_production.cpp"]
+    circuits = inventory["declared_circuit_providers"]
+    assert "qwen35" in circuits
+    assert not set(circuits).intersection(inventory["circuits_without_direct_contracts"])
+    for row in circuits.values():
+        assert not row["unresolved"], row["unresolved"]
+        assert sum(row["evidence"].values()) == len(row["providers"])
+        assert "pass" not in row["evidence"]
+        assert len(row["unreviewed"]) == row["evidence"].get("unreviewed", 0)
