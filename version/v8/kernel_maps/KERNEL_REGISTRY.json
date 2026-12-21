@@ -20649,12 +20649,12 @@
             "T",
             "D"
           ],
-          "desc": "Query tensor [heads, tokens, head_dim]"
-        }
-      ],
-      "weights": [],
-      "activations": [],
-      "runtime_buffers": [
+          "desc": "Query tensor [heads, tokens, head_dim]",
+          "layout": "head_major_contiguous",
+          "storage_class": "activation",
+          "access": "read",
+          "consumption": "required"
+        },
         {
           "name": "k",
           "dtype": "fp32",
@@ -20663,7 +20663,11 @@
             "S",
             "D"
           ],
-          "desc": "Key tensor [kv_heads, seq_len, head_dim], strided layout"
+          "desc": "Key tensor [kv_heads, seq_len, head_dim], strided layout",
+          "layout": "head_major_strided",
+          "storage_class": "activation",
+          "access": "read",
+          "consumption": "required"
         },
         {
           "name": "v",
@@ -20673,9 +20677,15 @@
             "S",
             "D"
           ],
-          "desc": "Value tensor [kv_heads, seq_len, head_dim], strided layout"
+          "desc": "Value tensor [kv_heads, seq_len, head_dim], strided layout",
+          "layout": "head_major_strided",
+          "storage_class": "activation",
+          "access": "read",
+          "consumption": "required"
         }
       ],
+      "weights": [],
+      "activations": [],
       "outputs": [
         {
           "name": "out",
@@ -20685,7 +20695,11 @@
             "T",
             "D"
           ],
-          "desc": "Attention output [heads, tokens, head_dim]"
+          "desc": "Attention output [heads, tokens, head_dim]",
+          "layout": "head_major_contiguous",
+          "storage_class": "activation",
+          "access": "write",
+          "consumption": "required"
         }
       ],
       "scratch": [
@@ -20806,7 +20820,114 @@
       },
       "notes": "Gemma4 no-scale full multi-head attention. Gemma4 uses attention_scale=1.0 in llama.cpp, not 1/sqrt(head_dim).",
       "name": "attention_forward_full_head_major_gqa_flash_strided_gemma4",
-      "_source_file": "attention_forward_full_head_major_gqa_flash_strided_gemma4.json"
+      "_source_file": "attention_forward_full_head_major_gqa_flash_strided_gemma4.json",
+      "contract_schema_version": 1,
+      "mode": "prefill",
+      "implementation": {
+        "isa_dispatch": "runtime",
+        "threading": {
+          "runtime": "ck_threadpool",
+          "work_partition": [
+            "independent_query_blocks"
+          ],
+          "dispatch": [
+            "ck_threadpool_dispatch_n"
+          ],
+          "reduction_order_effect": "none"
+        }
+      },
+      "provides": {
+        "execution.phase": [
+          "prefill"
+        ],
+        "tensor.q.dtype": [
+          "fp32"
+        ],
+        "tensor.kv.dtype": [
+          "fp32"
+        ],
+        "tensor.layout": [
+          "head_major"
+        ],
+        "numerics.attention_reduction": [
+          "f16_kv_fp32_online_noscale"
+        ]
+      },
+      "supported_reductions": {
+        "f16_kv_fp32_online_noscale": {
+          "status": "validated",
+          "function": "attention_forward_full_head_major_gqa_flash_strided_gemma4",
+          "explicit_selector": true,
+          "notes": "Bidirectional unit-scale scores with FP32 Q and FP16-rounded K and V. FP32 softmax and value accumulation."
+        }
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "cast": "float*",
+            "name": "q",
+            "source": "scratch:q_scratch",
+            "ports": [
+              "input:q"
+            ]
+          },
+          {
+            "cast": "float*",
+            "name": "k",
+            "source": "scratch:k_scratch",
+            "ports": [
+              "input:k"
+            ]
+          },
+          {
+            "cast": "float*",
+            "name": "v",
+            "source": "scratch:v_scratch",
+            "ports": [
+              "input:v"
+            ]
+          },
+          {
+            "cast": "float*",
+            "name": "output",
+            "source": "output:out",
+            "ports": [
+              "output:out"
+            ]
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:num_heads"
+          },
+          {
+            "name": "num_kv_heads",
+            "source": "dim:num_kv_heads"
+          },
+          {
+            "name": "num_tokens",
+            "source": "dim:seq_len"
+          },
+          {
+            "name": "head_dim",
+            "source": "dim:head_dim"
+          },
+          {
+            "name": "aligned_head_dim",
+            "source": "dim:head_dim"
+          },
+          {
+            "name": "kv_stride_tokens",
+            "source": "dim:max_seq_len"
+          }
+        ]
+      },
+      "operation_interface": "attention.full.head_major.fp32.strided_kv.v1"
     },
     {
       "id": "attention_forward_full_head_major_gqa_ggml_strided",
@@ -75800,6 +75921,42 @@
         ]
       },
       "notes": "Tile eight independent output channels while retaining each channel's original K reduction order, input/output clamps, FP16 activation rounding, and FP32 output. No workspace.",
+      "numerical_capabilities": [
+        {
+          "contract_id": "fp16_weight_clipped_fp16_input_bias_first_ascending_k_fp32_clipped_output",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "gemm_nt_f16_clipped_n8",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "compile_time",
+            "threading": {
+              "runtime": "ck_threadpool",
+              "work_partition": [
+                "independent_rows"
+              ],
+              "dispatch": [
+                "ck_threadpool_parallel_for_n"
+              ],
+              "reduction_order_effect": "none"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
       "name": "gemm_nt_f16_clipped_n8",
       "_source_file": "gemm_nt_f16_clipped_n8.json"
     },

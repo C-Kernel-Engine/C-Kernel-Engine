@@ -121,8 +121,13 @@
   "implementation": {
     "threading": {
       "runtime": "ck_threadpool",
-      "work_partition": ["independent_rows"],
-      "dispatch": ["inline", "ck_threadpool_parallel_for_n"],
+      "work_partition": [
+        "independent_rows"
+      ],
+      "dispatch": [
+        "inline",
+        "ck_threadpool_parallel_for_n"
+      ],
       "reduction_order_effect": "contract_defined"
     }
   },
@@ -136,17 +141,120 @@
   "call_abi": {
     "version": 1,
     "params": [
-      {"name": "A", "source": "activation:a", "cast": "const float*", "ports": ["input:A"]},
-      {"name": "B", "source": "weight:_first_weight", "ports": ["weight:B"]},
-      {"name": "bias", "source": "weight_f:_bias", "ports": ["weight:bias"]},
-      {"name": "input_min", "source": "weight_f:_input_min", "cast": "const float*", "ports": ["weight:input_min"], "alt": ["wq_input_min", "wk_input_min", "wv_input_min", "wo_input_min", "w1_input_min", "w2_input_min", "w3_input_min", "mm1_w_input_min"]},
-      {"name": "input_max", "source": "weight_f:_input_max", "cast": "const float*", "ports": ["weight:input_max"], "alt": ["wq_input_max", "wk_input_max", "wv_input_max", "wo_input_max", "w1_input_max", "w2_input_max", "w3_input_max", "mm1_w_input_max"]},
-      {"name": "output_min", "source": "weight_f:_output_min", "cast": "const float*", "ports": ["weight:output_min"], "alt": ["wq_output_min", "wk_output_min", "wv_output_min", "wo_output_min", "w1_output_min", "w2_output_min", "w3_output_min", "mm1_w_output_min"]},
-      {"name": "output_max", "source": "weight_f:_output_max", "cast": "const float*", "ports": ["weight:output_max"], "alt": ["wq_output_max", "wk_output_max", "wv_output_max", "wo_output_max", "w1_output_max", "w2_output_max", "w3_output_max", "mm1_w_output_max"]},
-      {"name": "C", "source": "output:c", "cast": "float*", "ports": ["output:C"]},
-      {"name": "M", "source": "dim:_m"},
-      {"name": "N", "source": "dim:_output_dim"},
-      {"name": "K", "source": "dim:_input_dim"}
+      {
+        "name": "A",
+        "source": "activation:a",
+        "cast": "const float*",
+        "ports": [
+          "input:A"
+        ]
+      },
+      {
+        "name": "B",
+        "source": "weight:_first_weight",
+        "ports": [
+          "weight:B"
+        ]
+      },
+      {
+        "name": "bias",
+        "source": "weight_f:_bias",
+        "ports": [
+          "weight:bias"
+        ]
+      },
+      {
+        "name": "input_min",
+        "source": "weight_f:_input_min",
+        "cast": "const float*",
+        "ports": [
+          "weight:input_min"
+        ],
+        "alt": [
+          "wq_input_min",
+          "wk_input_min",
+          "wv_input_min",
+          "wo_input_min",
+          "w1_input_min",
+          "w2_input_min",
+          "w3_input_min",
+          "mm1_w_input_min"
+        ]
+      },
+      {
+        "name": "input_max",
+        "source": "weight_f:_input_max",
+        "cast": "const float*",
+        "ports": [
+          "weight:input_max"
+        ],
+        "alt": [
+          "wq_input_max",
+          "wk_input_max",
+          "wv_input_max",
+          "wo_input_max",
+          "w1_input_max",
+          "w2_input_max",
+          "w3_input_max",
+          "mm1_w_input_max"
+        ]
+      },
+      {
+        "name": "output_min",
+        "source": "weight_f:_output_min",
+        "cast": "const float*",
+        "ports": [
+          "weight:output_min"
+        ],
+        "alt": [
+          "wq_output_min",
+          "wk_output_min",
+          "wv_output_min",
+          "wo_output_min",
+          "w1_output_min",
+          "w2_output_min",
+          "w3_output_min",
+          "mm1_w_output_min"
+        ]
+      },
+      {
+        "name": "output_max",
+        "source": "weight_f:_output_max",
+        "cast": "const float*",
+        "ports": [
+          "weight:output_max"
+        ],
+        "alt": [
+          "wq_output_max",
+          "wk_output_max",
+          "wv_output_max",
+          "wo_output_max",
+          "w1_output_max",
+          "w2_output_max",
+          "w3_output_max",
+          "mm1_w_output_max"
+        ]
+      },
+      {
+        "name": "C",
+        "source": "output:c",
+        "cast": "float*",
+        "ports": [
+          "output:C"
+        ]
+      },
+      {
+        "name": "M",
+        "source": "dim:_m"
+      },
+      {
+        "name": "N",
+        "source": "dim:_output_dim"
+      },
+      {
+        "name": "K",
+        "source": "dim:_input_dim"
+      }
     ]
   },
   "tests": {
@@ -155,5 +263,41 @@
       "tests/test_v8_circuit_providers.py"
     ]
   },
-  "notes": "Tile eight independent output channels while retaining each channel's original K reduction order, input/output clamps, FP16 activation rounding, and FP32 output. No workspace."
+  "notes": "Tile eight independent output channels while retaining each channel's original K reduction order, input/output clamps, FP16 activation rounding, and FP32 output. No workspace.",
+  "numerical_capabilities": [
+    {
+      "contract_id": "fp16_weight_clipped_fp16_input_bias_first_ascending_k_fp32_clipped_output",
+      "status": "validated",
+      "phases": [
+        "prefill"
+      ],
+      "function": "gemm_nt_f16_clipped_n8",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "compile_time",
+        "threading": {
+          "runtime": "ck_threadpool",
+          "work_partition": [
+            "independent_rows"
+          ],
+          "dispatch": [
+            "ck_threadpool_parallel_for_n"
+          ],
+          "reduction_order_effect": "none"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "fp32",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "independent_outputs"
+      }
+    }
+  ],
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

@@ -3,6 +3,43 @@
   "schema_version": 1,
   "engine_contract_version": "8",
   "contracts": {
+    "fp16_weight_clipped_fp16_input_bias_first_ascending_k_fp32_clipped_output": {
+      "operator_family": "gemm",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "weight": "fp16",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp16_rne",
+        "weight": "fp16",
+        "accumulator": "fp32",
+        "contraction": "enabled",
+        "evaluation_order": "bias_then_input_clip_fp16_round_then_ascending_k_fp32_mac_then_output_clip"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "input_load",
+          "reduction_finalize"
+        ]
+      },
+      "reduction": {
+        "kind": "dot_product",
+        "order": "ascending_k",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "independent_rows",
+        "split_strategy": "independent_outputs",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Up to eight independent outputs per tile. Seed each FP32 sum with bias or zero, clip input before binary16 conversion, accumulate ascending K and clamp once before storing."
+    },
     "layernorm_native_unrolled_fp32_two_pass": {
       "status": "validated",
       "operator_family": "layernorm",
