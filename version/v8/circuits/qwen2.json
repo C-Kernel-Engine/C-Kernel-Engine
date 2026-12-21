@@ -91,6 +91,7 @@
           "evidence": "v8 Qwen2 E2E regression and causal attention parity pass."
         },
         "decode": {
+          "provider_id": "attention_forward_decode_head_major_gqa_flash",
           "requires": {"execution.phase": "decode", "tensor.q.dtype": "fp32", "tensor.kv.dtype": "fp32", "tensor.layout": "head_major", "numerics.attention_reduction": "fp32_online"},
           "validation": "validated",
           "evidence": "v8 Qwen2 E2E regression and decode attention parity pass."

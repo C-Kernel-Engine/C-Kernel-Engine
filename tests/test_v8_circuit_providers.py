@@ -1241,3 +1241,21 @@ def test_nvfp4_swiglu(engine, shared):
     assert np.isnan(out).all()
     assert invoke(engine, symbol, *inputs, scratch, ct.c_size_t(scratch.nbytes), status=True) == 0
     np.testing.assert_array_equal(out, expected)
+
+
+def test_regular_decode_strict_cache(engine):
+    rng = torch.Generator().manual_seed(861)
+    q = torch.randn(4, 16, generator=rng)
+    k, v = torch.randn(2, 2, 9, 16, generator=rng)
+    k[:, 5:] = v[:, 5:] = torch.nan
+    out = torch.full_like(q, torch.nan)
+    original = engine.ck_strict_parity_enabled()
+    try:
+        engine.ck_set_strict_parity(1)
+        invoke(engine, "attention_forward_decode_head_major_gqa_regular",
+               q, k, v, out, 4, 2, 5, 9, 16, 16)
+    finally:
+        engine.ck_set_strict_parity(original)
+    keys, vals = (t[:, :5].half().float().repeat_interleave(2, 0) for t in (k, v))
+    ref = f16kv_reference(q.half().float(), keys, vals)
+    torch.testing.assert_close(out, ref, atol=2e-6, rtol=1e-6)
