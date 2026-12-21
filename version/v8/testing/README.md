@@ -402,3 +402,5 @@ Vision comparisons check distinct axis positions for grouped query and key heads
 When MKL headers are detected, make coverage builds a separate MKL engine for vision rotary checks. Set COVERAGE_MKL=0 to disable it. Platform cases with an explicit named skip are unavailable in the default scope and cannot pass the direct or all scopes.
 
 Build the engine against the pinned OpenMP oneDNN 3.7.1 for vision and legacy BRGEMM or 3.12.0 for workspace BRGEMM and ASR. Run v8_platform_oracles on each build. Short workspace checks run separately and never certify numerical output. The encoder case isolates residual biases and the decoder tests uniform cross attention.
+
+Run make coverage COVERAGE_PRS=1 for the combined replay and GitHub audit or make coverage-prs alone with authenticated gh. Inspect build/coverage/pull-requests.json for head commits and job URLs. Failed checks and conflicts return nonzero. Pending, missing and excluded checks remain visible and require follow-up.
