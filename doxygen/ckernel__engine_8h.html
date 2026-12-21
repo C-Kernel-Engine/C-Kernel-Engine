@@ -4210,7 +4210,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  582</span>    <span class="keywordflow">if</span> (num_heads &lt;= 0 || num_kv_heads &lt;= 0 || num_tokens &lt;= 0) {</div>
 <div class="line"><span class="lineno">  583</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno">  584</span>    }</div>
-<div class="line"><span class="lineno">  585</span>    <span class="keywordflow">if</span> (kv_stride_tokens &lt; num_tokens) {</div>
+<div class="line"><span class="lineno">  585</span>    <span class="keywordflow">if</span> (kv_stride_tokens &lt; num_tokens || head_dim &lt;= 0 || aligned_head_dim &lt; head_dim) {</div>
 <div class="line"><span class="lineno">  586</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno">  587</span>    }</div>
 <div class="line"><span class="lineno">  588</span> </div>
@@ -5315,7 +5315,7 @@ Functions</h2></td></tr>
 <div class="fragment"><div class="line"><span class="lineno">10561</span>{</div>
 <div class="line"><span class="lineno">10562</span>    <span class="keywordflow">if</span> (!q || !k_cache || !v_cache || !output ||</div>
 <div class="line"><span class="lineno">10563</span>        num_heads &lt;= 0 || num_kv_heads &lt;= 0 || q_tokens &lt;= 0 ||</div>
-<div class="line"><span class="lineno">10564</span>        past_tokens &lt; 0 || past_tokens + q_tokens &gt; cache_capacity ||</div>
+<div class="line"><span class="lineno">10564</span>        past_tokens &lt; 0 || cache_capacity &lt; q_tokens || past_tokens &gt; cache_capacity - q_tokens ||</div>
 <div class="line"><span class="lineno">10565</span>        head_dim &lt;= 0 || aligned_head_dim &lt; head_dim) {</div>
 <div class="line"><span class="lineno">10566</span>        <span class="keywordflow">return</span> <a class="code hl_enumvalue" href="#adcb33ce8a8fd7acd821411605a3baf67ad2afe3d323b8a120f969ba979c34a8df">CK_ATTENTION_STATUS_INVALID_ARGUMENT</a>;</div>
 <div class="line"><span class="lineno">10567</span>    }</div>
@@ -8561,7 +8561,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  833</span>    <span class="keywordflow">if</span> (num_heads &lt;= 0 || num_kv_heads &lt;= 0 || cache_capacity &lt;= 0) {</div>
 <div class="line"><span class="lineno">  834</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno">  835</span>    }</div>
-<div class="line"><span class="lineno">  836</span>    <span class="keywordflow">if</span> (kv_tokens &lt;= 0 || kv_tokens &gt; cache_capacity || head_dim &lt;= 0 || aligned_head_dim &lt;= 0) {</div>
+<div class="line"><span class="lineno">  836</span>    <span class="keywordflow">if</span> (kv_tokens &lt;= 0 || kv_tokens &gt; cache_capacity || head_dim &lt;= 0 || aligned_head_dim &lt; head_dim) {</div>
 <div class="line"><span class="lineno">  837</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno">  838</span>    }</div>
 <div class="line"><span class="lineno">  839</span> </div>
@@ -8706,7 +8706,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  919</span>    <span class="keywordflow">if</span> (num_heads &lt;= 0 || num_kv_heads &lt;= 0 || cache_capacity &lt;= 0) {</div>
 <div class="line"><span class="lineno">  920</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno">  921</span>    }</div>
-<div class="line"><span class="lineno">  922</span>    <span class="keywordflow">if</span> (kv_tokens &lt;= 0 || kv_tokens &gt; cache_capacity || head_dim &lt;= 0 || aligned_head_dim &lt;= 0) {</div>
+<div class="line"><span class="lineno">  922</span>    <span class="keywordflow">if</span> (kv_tokens &lt;= 0 || kv_tokens &gt; cache_capacity || head_dim &lt;= 0 || aligned_head_dim &lt; head_dim) {</div>
 <div class="line"><span class="lineno">  923</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno">  924</span>    }</div>
 <div class="line"><span class="lineno">  925</span> </div>
@@ -9308,7 +9308,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">10846</span>    <span class="keywordflow">if</span> (num_heads &lt;= 0 || num_kv_heads &lt;= 0 || kv_tokens &lt;= 0 || cache_capacity &lt;= 0) {</div>
 <div class="line"><span class="lineno">10847</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno">10848</span>    }</div>
-<div class="line"><span class="lineno">10849</span>    <span class="keywordflow">if</span> (kv_tokens &gt; cache_capacity) {</div>
+<div class="line"><span class="lineno">10849</span>    <span class="keywordflow">if</span> (kv_tokens &gt; cache_capacity || head_dim &lt;= 0 || aligned_head_dim &lt; head_dim) {</div>
 <div class="line"><span class="lineno">10850</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno">10851</span>    }</div>
 <div class="line"><span class="lineno">10852</span> </div>

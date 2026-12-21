@@ -11038,7 +11038,7 @@ $(function(){initNavTree('attention__kernels_8c_source.html','',''); });
 <div class="line"><a id="l10561" name="l10561"></a><span class="lineno">10561</span>{</div>
 <div class="line"><a id="l10562" name="l10562"></a><span class="lineno">10562</span>    <span class="keywordflow">if</span> (!q || !k_cache || !v_cache || !output ||</div>
 <div class="line"><a id="l10563" name="l10563"></a><span class="lineno">10563</span>        num_heads &lt;= 0 || num_kv_heads &lt;= 0 || q_tokens &lt;= 0 ||</div>
-<div class="line"><a id="l10564" name="l10564"></a><span class="lineno">10564</span>        past_tokens &lt; 0 || past_tokens + q_tokens &gt; cache_capacity ||</div>
+<div class="line"><a id="l10564" name="l10564"></a><span class="lineno">10564</span>        past_tokens &lt; 0 || cache_capacity &lt; q_tokens || past_tokens &gt; cache_capacity - q_tokens ||</div>
 <div class="line"><a id="l10565" name="l10565"></a><span class="lineno">10565</span>        head_dim &lt;= 0 || aligned_head_dim &lt; head_dim) {</div>
 <div class="line"><a id="l10566" name="l10566"></a><span class="lineno">10566</span>        <span class="keywordflow">return</span> <a class="code hl_enumvalue" href="ckernel__engine_8h.html#adcb33ce8a8fd7acd821411605a3baf67ad2afe3d323b8a120f969ba979c34a8df">CK_ATTENTION_STATUS_INVALID_ARGUMENT</a>;</div>
 <div class="line"><a id="l10567" name="l10567"></a><span class="lineno">10567</span>    }</div>
@@ -11331,7 +11331,7 @@ $(function(){initNavTree('attention__kernels_8c_source.html','',''); });
 <div class="line"><a id="l10846" name="l10846"></a><span class="lineno">10846</span>    <span class="keywordflow">if</span> (num_heads &lt;= 0 || num_kv_heads &lt;= 0 || kv_tokens &lt;= 0 || cache_capacity &lt;= 0) {</div>
 <div class="line"><a id="l10847" name="l10847"></a><span class="lineno">10847</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><a id="l10848" name="l10848"></a><span class="lineno">10848</span>    }</div>
-<div class="line"><a id="l10849" name="l10849"></a><span class="lineno">10849</span>    <span class="keywordflow">if</span> (kv_tokens &gt; cache_capacity) {</div>
+<div class="line"><a id="l10849" name="l10849"></a><span class="lineno">10849</span>    <span class="keywordflow">if</span> (kv_tokens &gt; cache_capacity || head_dim &lt;= 0 || aligned_head_dim &lt; head_dim) {</div>
 <div class="line"><a id="l10850" name="l10850"></a><span class="lineno">10850</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><a id="l10851" name="l10851"></a><span class="lineno">10851</span>    }</div>
 <div class="line"><a id="l10852" name="l10852"></a><span class="lineno">10852</span> </div>
