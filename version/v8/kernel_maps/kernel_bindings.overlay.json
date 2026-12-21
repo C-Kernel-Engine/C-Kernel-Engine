@@ -1644,49 +1644,6 @@
         }
       ]
     },
-    "rmsnorm_forward_strided_f32": {
-      "note": "Generic RMSNorm with independent physical input and output row strides.",
-      "params": [
-        {
-          "name": "input",
-          "source": "activation:input",
-          "cast": "const float*"
-        },
-        {
-          "name": "gamma",
-          "source": "weight_f:mla_kv_a_norm"
-        },
-        {
-          "name": "output",
-          "source": "output:output",
-          "cast": "float*"
-        },
-        {
-          "name": "rstd_cache",
-          "source": "null"
-        },
-        {
-          "name": "tokens",
-          "source": "dim:seq_len"
-        },
-        {
-          "name": "d_model",
-          "source": "dim:kv_lora_rank"
-        },
-        {
-          "name": "input_stride",
-          "source": "dim:kv_lora_input_dim"
-        },
-        {
-          "name": "output_stride",
-          "source": "dim:kv_lora_rank"
-        },
-        {
-          "name": "eps",
-          "source": "dim:rms_eps"
-        }
-      ]
-    },
     "deepseek_mla_kv_cache_store_f32": {
       "params": [
         {

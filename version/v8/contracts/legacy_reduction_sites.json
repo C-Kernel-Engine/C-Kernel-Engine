@@ -97,11 +97,7 @@
     "decoder.body mlp_down -": 1,
     "decoder.body mlp_gate_up -": 1,
     "decoder.body out_proj -": 1,
-    "decoder.body post_attention_norm -": 1,
-    "decoder.body post_ffn_norm rmsnorm_forward_llama_production": 1,
-    "decoder.body rmsnorm rmsnorm_forward_llama_production": 2,
-    "decoder.footer logits -": 1,
-    "decoder.footer rmsnorm rmsnorm_forward_llama_production": 1
+    "decoder.footer logits -": 1
   },
   "instella_moe": {
     "decoder.body.mla_gated_farskip_moe farskip_routed_shared_combine farskip_swiglu_shared_combine_bf16": 1,
@@ -111,14 +107,12 @@
     "decoder.footer logits -": 1
   },
   "kimi_vl": {
-    "decoder.body.mla_dense_mlp kv_a_layernorm rmsnorm_forward_strided_f32": 1,
     "decoder.body.mla_dense_mlp kv_a_proj -": 1,
     "decoder.body.mla_dense_mlp mla_attention -": 1,
     "decoder.body.mla_dense_mlp mlp_down -": 1,
     "decoder.body.mla_dense_mlp mlp_gate_up -": 1,
     "decoder.body.mla_dense_mlp out_proj -": 1,
     "decoder.body.mla_dense_mlp q_proj -": 1,
-    "decoder.body.mla_moe kv_a_layernorm rmsnorm_forward_strided_f32": 1,
     "decoder.body.mla_moe kv_a_proj -": 1,
     "decoder.body.mla_moe mla_attention -": 1,
     "decoder.body.mla_moe moe_swiglu_expert_mlp -": 1,

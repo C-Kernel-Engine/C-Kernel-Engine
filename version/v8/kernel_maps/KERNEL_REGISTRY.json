@@ -140254,7 +140254,11 @@
             "T",
             "E"
           ],
-          "desc": "Input activations [tokens, embed_dim]"
+          "desc": "Input activations [tokens, embed_dim]",
+          "layout": "token_major_contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
         }
       ],
       "weights": [
@@ -140264,7 +140268,11 @@
           "shape": [
             "E"
           ],
-          "desc": "RMSNorm scale weight"
+          "desc": "RMSNorm scale weight",
+          "layout": "feature_contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
         }
       ],
       "activations": [],
@@ -140276,7 +140284,11 @@
             "T",
             "E"
           ],
-          "desc": "Normalized output"
+          "desc": "Normalized output",
+          "layout": "token_major_contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
         },
         {
           "name": "rstd",
@@ -140284,7 +140296,12 @@
           "shape": [
             "T"
           ],
-          "desc": "Running stddev (can be used for backward pass)"
+          "desc": "Running stddev (can be used for backward pass)",
+          "layout": "token_contiguous",
+          "access": "write",
+          "storage_class": "scratch",
+          "consumption": "optional",
+          "optional": true
         }
       ],
       "scratch": [
@@ -140462,6 +140479,44 @@
         ]
       },
       "notes": "Root Mean Square Layer Normalization. Computes: output = input / sqrt(mean(x^2) + eps) * gamma",
+      "operation_interface": "rmsnorm.fp32.v1",
+      "modes": {
+        "inference": true,
+        "training": true,
+        "backward": false
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "rmsnorm_native_fp32_lane_sum_strict_scalar",
+          "status": "validated",
+          "phases": [
+            "prefill",
+            "decode"
+          ],
+          "function": "rmsnorm_forward_parallel_dispatch",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "compile_time",
+            "threading": {
+              "runtime": "ck_threadpool",
+              "work_partition": [
+                "independent_rows"
+              ],
+              "dispatch": [
+                "ck_threadpool_parallel_for_n"
+              ],
+              "reduction_order_effect": "none"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "implementation_defined",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
       "name": "rmsnorm_forward",
       "_source_file": "rmsnorm_forward.json"
     },
@@ -140823,6 +140878,35 @@
             "thread_count_changes_arithmetic_order": false,
             "split_strategy": "independent_outputs"
           }
+        },
+        {
+          "contract_id": "rmsnorm_llama_cpu_serial_fp32_output",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "rmsnorm_forward_llama_production",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "compile_time",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "independent_rows"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "none"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp64",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
         }
       ],
       "call_abi": {
@@ -140895,6 +140979,11 @@
       },
       "notes": "FP32 RMSNorm matching llama.cpp CPU production with ordered FP32 square, FP64 scalar accumulation, scalar sqrt then scalar divide, and fused left-associative scale multiplication. The explicit sqrt/divide boundary prevents ICX from substituting vrsqrt14ss plus Newton refinement.",
       "name": "rmsnorm_forward_llama_production",
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
       "_source_file": "rmsnorm_forward_llama_production.json"
     },
     {
@@ -141485,7 +141574,11 @@
           "shape": [
             "T",
             "INPUT_STRIDE"
-          ]
+          ],
+          "layout": "row_major_strided",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
         }
       ],
       "weights": [
@@ -141494,7 +141587,11 @@
           "dtype": "fp32",
           "shape": [
             "D"
-          ]
+          ],
+          "layout": "feature_contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
         }
       ],
       "outputs": [
@@ -141504,7 +141601,11 @@
           "shape": [
             "T",
             "OUTPUT_STRIDE"
-          ]
+          ],
+          "layout": "row_major_strided",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
         },
         {
           "name": "rstd",
@@ -141512,7 +141613,11 @@
           "shape": [
             "T"
           ],
-          "optional": true
+          "optional": true,
+          "layout": "token_contiguous",
+          "access": "write",
+          "storage_class": "scratch",
+          "consumption": "optional"
         }
       ],
       "dims": [
@@ -141535,6 +141640,99 @@
         ]
       },
       "notes": "RMSNorm over D logical values with independent physical input and output row strides.",
+      "operation_interface": "rmsnorm.fp32.strided.v1",
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "gamma",
+            "source": "weight_f:mla_kv_a_norm",
+            "ports": [
+              "weight:gamma"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "rstd_cache",
+            "source": "null",
+            "ports": [
+              "output:rstd"
+            ]
+          },
+          {
+            "name": "tokens",
+            "source": "dim:seq_len"
+          },
+          {
+            "name": "d_model",
+            "source": "dim:kv_lora_rank"
+          },
+          {
+            "name": "input_stride",
+            "source": "dim:kv_lora_input_dim"
+          },
+          {
+            "name": "output_stride",
+            "source": "dim:kv_lora_rank"
+          },
+          {
+            "name": "eps",
+            "source": "dim:rms_eps"
+          }
+        ]
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "rmsnorm_native_fp32_lane_sum_strict_scalar",
+          "status": "validated",
+          "phases": [
+            "prefill",
+            "decode"
+          ],
+          "function": "rmsnorm_forward_strided_f32",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "compile_time",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "independent_rows"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "none"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "implementation_defined",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
       "name": "rmsnorm_forward_strided_f32",
       "_source_file": "rmsnorm_forward_strided_f32.json"
     },

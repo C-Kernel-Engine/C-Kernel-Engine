@@ -1134,3 +1134,31 @@ def test_exact_router_bias_order(engine, strict):
     finally:
         engine.ck_set_strict_parity(original)
     np.testing.assert_array_equal(out, expected)
+
+
+@pytest.mark.parametrize("strict", [False, True])
+@pytest.mark.parametrize("strided", [False, True])
+def test_native_rmsnorm_dispatch(engine, strict, strided):
+    rows, width = 33, 67
+    pitch = width + 5 if strided else width
+    x = values(rows, pitch)
+    x[:, width:] = torch.nan
+    gamma = values(width, seed=2)
+    out = torch.full((rows, width), torch.nan)
+    inv = torch.full((rows,), torch.nan)
+    original = engine.ck_strict_parity_enabled()
+    try:
+        engine.ck_set_strict_parity(int(strict))
+        if strided:
+            invoke(engine, "rmsnorm_forward_strided_f32", x, gamma, out, inv,
+                   rows, width, pitch, width, 1e-6)
+        else:
+            invoke(engine, "rmsnorm_forward_parallel_dispatch", x, gamma, out, inv,
+                   rows, width, width, 1e-6)
+    finally:
+        engine.ck_set_strict_parity(original)
+    active = x[:, :width].double()
+    reference = (active.square().mean(-1) + 1e-6).rsqrt()
+    torch.testing.assert_close(inv, reference.float(), atol=2e-6, rtol=2e-6)
+    torch.testing.assert_close(out, (active * reference[:, None] * gamma).float(),
+                               atol=2e-6, rtol=2e-6)
