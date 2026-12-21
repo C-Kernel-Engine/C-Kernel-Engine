@@ -249,3 +249,45 @@ def test_verified_timing_replays_fresh_native_state(tmp_path):
     expected[-1] = "0" * 64
     with pytest.raises(ValueError, match="timed logits differ at prefix 4"):
         time_checked_sequence(tmp_path, seq, ir, tokens, expected, 1)
+
+
+def test_glm_publisher_edge_order_and_missing_capture():
+    from tests.xray_glm4v_pytorch_v8 import BLOCK, bindings
+
+    keys = [suffix for suffix, _ in BLOCK] + ["rms_then_scale_hidden", "bf16_matvec_predictions"]
+    items = [{"checkpoint_id": f"step{i}_{key}"} for i, key in enumerate(keys)]
+    mapping = bindings(items, 1)
+    assert len(mapping) == 15
+    assert "<layers.0.post_attention_layernorm" in mapping.values()
+    assert "layers.0" in mapping.values()
+    with pytest.raises(ValueError):
+        bindings(items[:-1], 1)
+    items[1], items[2] = items[2], items[1]
+    with pytest.raises(ValueError, match="unexpected checkpoint"):
+        bindings(items, 1)
+
+
+def test_glm_publisher_transient_drift_and_bad_inputs(tmp_path):
+    import hashlib
+    import numpy as np
+    from tests.xray_glm4v_pytorch_v8 import diagnose
+
+    path = tmp_path / "tensor"
+    path.write_bytes(np.array([1, 2], dtype=np.float32).tobytes())
+    mapping = {"step2_bf16_affine_q": "q", "step9_residual_add_bf16_x": "attn",
+               "step15_residual_add_bf16_x": "block"}
+    items = [dict(checkpoint_id=k, tensor_path=str(path), exported_dtype="fp32",
+                  physical_shape=[2], logical_shape=[2], physical_axis_names=["channel"],
+                  axis_names=["channel"], sha256=hashlib.sha256(path.read_bytes()).hexdigest())
+             for k in mapping]
+    values = dict(q=np.array([[1, 3]]), attn=np.array([[1, 2]]), block=np.array([[0, 2]]))
+    result = diagnose(items, mapping, values, 1)
+    assert result["first_difference"]["edge"] == "q"
+    assert result["first_residual_difference"]["edge"] == "block"
+    assert result["exact_residuals"] == ["step9_residual_add_bf16_x"]
+    for bad in ([[1]], [[1, np.nan]]):
+        with pytest.raises(ValueError, match="invalid tensors"):
+            diagnose(items, mapping, dict(values, q=np.array(bad)), 1)
+    path.write_bytes(b"bad")
+    with pytest.raises(ValueError, match="checksum"):
+        diagnose(items, mapping, values, 1)

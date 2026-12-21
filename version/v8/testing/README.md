@@ -423,3 +423,25 @@ Use the checked prefix procedure with `flash` and
 `build/bringup/glm4v_flash_text`. The nightly `v8_glm4v` suite checks
 four synthetic positions, including cache state, partial rotary pairing
 and BF16 gate order, and verifies a native prompt at its token limit.
+
+### GLM-4.6V-Flash text publisher diagnostics
+
+After checked prefix capture and independent BF16 eager export, use the
+same PyTorch build, backend and thread count as the export. Use trusted
+local artifacts. The capture plan supplies both checkpoint and CKE token IDs.
+
+```sh
+python -m tests.xray_glm4v_pytorch_v8 \
+  --artifacts build/bringup/glm4v_flash_text --threads 4 \
+  --upstream build/bringup/glm4v_flash_text/upstream.npz --output glm-trace.json
+```
+
+The adapter checks ordered replay, then requires the live full-prompt
+publisher logits to equal the export. Read each prompt position's
+`first_difference`, `exact_residuals` and `first_residual_difference` in
+sequence. A local difference can disappear after rounding. Compare the
+first position with `single` to isolate sensitivity to input shape.
+The report includes 13 aligned boundaries per block plus final norm and
+logits. Packed rotary and attention internals are outside this comparison.
+The command writes a new report and exits nonzero on any upstream winner
+disagreement. Matching winners alone do not certify numerical parity.
