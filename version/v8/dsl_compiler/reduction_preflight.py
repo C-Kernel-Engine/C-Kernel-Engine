@@ -53,7 +53,25 @@ def missing_reductions(circuit, providers, *, phase=None, config=None):
     }
     missing = Counter()
     bindings = circuit.get("kernels", {})
+    # Hydration copies each component block, not its circuit-wide arithmetic
+    # rules. Resolve the copied block in its original declaration namespace.
+    components = circuit.get("components", {})
+    for block, ref in components.items():
+        from .configuration import _load_builtin_template_doc, _expand_numerical_operations
+
+        child = _load_builtin_template_doc(ref["circuit"])
+        source = (child or {}).get("block_types", {}).get(ref["block"])
+        if not source or source != circuit.get("block_types", {}).get(block):
+            raise RuntimeError(f"HARD CIRCUIT REDUCTION FAULT: component block drift: {block}")
+        scoped = {**child, "block_types": {block: source}}
+        child_config = (config or {}).get("component_configs", {}).get(block)
+        missing.update(missing_reductions(
+            _expand_numerical_operations(scoped, child_config), providers,
+            phase=phase, config=child_config,
+        ))
     for block, section, item in operation_sites(circuit, config):
+        if block in components:
+            continue
         op = item["op"]
         kernel = item.get("kernel") or bindings.get(op)
         family = by_id.get(kernel) if isinstance(kernel, str) else None
