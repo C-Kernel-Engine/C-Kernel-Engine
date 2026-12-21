@@ -91,7 +91,7 @@
     ]
   },
   "tests": {
-    "unit": ["unittest/test_attention_full.py"],
+    "unit": ["tests/test_v8_circuit_providers.py", "unittest/test_attention_full.py"],
     "oracle": ["version/v8/scripts/replay_attention_from_dumps_v8.py --mode tiled_f16kv"]
   },
   "notes": "Contract-selected GGML-compatible tiled full attention. Query batching uses a measured token threshold that has no numerical effect. This provider is additive and does not replace online or BF16 SDPA contracts.",

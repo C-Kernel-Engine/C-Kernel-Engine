@@ -14,8 +14,10 @@ import re
 import sys
 
 if __package__:
+    from . import provider_coverage
     from . import nightly_runner as runner
 else:
+    import provider_coverage
     import nightly_runner as runner
 
 ROOT = runner.ROOT
@@ -359,11 +361,18 @@ def main():
         "--out", type=Path, default=ROOT / "build/kernel-oracle-audit.json"
     )
     parser.add_argument("--require-reviewed", action="store_true")
+    parser.add_argument("--coverage-dir", type=Path)
+    parser.add_argument("--scope", choices=("reviewed", "direct", "all"), default="reviewed")
     args = parser.parse_args()
+    if args.scope != "reviewed" and not (args.coverage_dir and args.require_reviewed):
+        parser.error("--scope requires --coverage-dir and --require-reviewed")
     result = audit(json.loads(args.report.read_text()) if args.report else {})
     args.out.parent.mkdir(exist_ok=True, parents=True)
     args.out.write_text(json.dumps(result, indent=2) + "\n")
     print(result["summary"], result["backward"])
+    missing = []
+    if args.coverage_dir:
+        missing = provider_coverage.render(result, args.coverage_dir, runner, args.scope)
     if args.require_reviewed:
         if (
             not result["run"]
@@ -376,8 +385,9 @@ def main():
             if r["oracle"] and r["evidence"] != "pass"
         ]
         gaps.extend(k for k, v in result["packed_adjoints"].items() if v != "pass")
+        gaps.extend(sorted(set(missing) - set(gaps)))
         if gaps:
-            parser.error("Missing reviewed kernel comparisons: " + ", ".join(gaps))
+            parser.error("Missing required kernel comparisons: " + ", ".join(gaps))
 
 
 if __name__ == "__main__":

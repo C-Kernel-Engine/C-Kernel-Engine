@@ -166,3 +166,36 @@ def test_composite_rejects_invalid_links_and_cycles():
         ref["circuit"] = "qwen36vl"
     with pytest.raises(ValueError, match="cycle"):
         audit.composite_inventory({"qwen36vl": qwen}, {}, maps, {})
+
+
+def test_provider_coverage_scopes_and_current_evidence(tmp_path, monkeypatch):
+    import csv
+    from version.v8.scripts import ck_run_v8
+
+    result = audit.audit({})
+    # Exercise actual selectors once in test_all_maps_select_registered_executions.
+    monkeypatch.setattr(audit.runner, "select_kernel_map_tests", lambda paths: (["suite"], []))
+    render = audit.provider_coverage.render
+    reviewed = set(render(result, tmp_path, audit.runner))
+    assert reviewed == {k["id"] for k in result["kernels"] if k["oracle"]}
+    summary = json.loads((tmp_path / "summary.json").read_text())
+    assert summary["scopes"]["All maps"]["passed"] == 0
+    assert summary["direct_complete"] == 0
+    assert len((tmp_path / "gaps.csv").read_text().splitlines()) == len(result["kernels"]) + 1
+
+    providers = set()
+    for row in result["declared_circuit_providers"].values():
+        providers.update(row["providers"])
+    for row in result["composite_circuit_providers"].values():
+        providers.update(row["bridge_providers"])
+    assert set(render(result, tmp_path, audit.runner, "direct")) == providers
+    first = next(k for k in result["kernels"] if k["oracle"])
+    first["evidence"] = "pass"
+    missing = render(result, tmp_path, audit.runner, "all")
+    assert len(missing) == len(result["kernels"]) - 1
+    with (tmp_path / "gaps.csv").open() as f:
+        assert {row["map"] for row in csv.DictReader(f)} == set(missing)
+
+    monkeypatch.setattr(ck_run_v8, "build_kernel_registry", lambda: {})
+    with pytest.raises(ValueError, match="Stale kernel registry"):
+        render(result, tmp_path, audit.runner)

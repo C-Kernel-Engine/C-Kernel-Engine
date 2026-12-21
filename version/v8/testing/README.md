@@ -363,3 +363,34 @@ set with the following command.
 ```sh
 python scripts/nightly_runner.py --kernel-map-tests version/v8/kernel_maps/rwkv7_*.json --json build/rwkv.json
 ```
+
+## One-command coverage
+
+Run `make coverage` from the root with the nightly Python environment,
+native build toolchain and pinned reference libraries installed. The command
+builds the engine, tokenizer and audio libraries, checks the kernel registry,
+circuit resolver snapshot, serving and training inventories and capability
+contracts, exercises generated block pairs and training, then runs the
+reviewed numerical suites. The default gate requires all reviewed comparisons
+and packed adjoints. A failing test or missing dependency can fail this command.
+
+| Command | Purpose |
+|---|---|
+| `make coverage-inventory` | Inspect selection and contract gaps without running kernels. All execution counts start at zero. |
+| `make coverage-report COVERAGE_REPORT=build/nightly_report.json` | Apply the same numerical audit to a runner report at this commit. |
+| `make coverage COVERAGE_SCOPE=direct` | Also require evidence for every declared direct and bridge provider. |
+| `make coverage COVERAGE_SCOPE=all` | Also require evidence for every kernel map. |
+
+Strict scopes intentionally fail while their gaps remain. Find the latest
+numerical results in `build/coverage/` and static results in its `inventory/`
+subdirectory. Inspect `summary.json`, `maps.csv`, `gaps.csv`, `operations.csv`,
+`circuits.csv` and the full `audit.json`. Gaps are ordered by the number of
+direct circuits using each map. A reviewed contract is a registered independent
+comparison. Only a matching passing report proves execution. Reports use Git
+commit identity, so rerun after local edits. Circuit provider coverage and
+serving declarations do not establish full checkpoint parity. The numerical
+report excludes the separate Make prerequisite and composition test results.
+
+Short FP16 cache append checks cover the automatic fallback and single range. Gemma tests select unit-scale regular decode and short prefill with and without a window.
+
+The recurrent gate cases compare serial and parallel dispatch independently to PyTorch, including zero and low variance inputs. The GELU case exercises the large-input dispatch boundary.
