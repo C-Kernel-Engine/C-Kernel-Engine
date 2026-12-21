@@ -90,6 +90,65 @@
     "group_limited_topk_router": "group_limited_topk_router_sigmoid_f32"
   },
   "required_numerical_contracts": {
+    "rmsnorm": {
+      "op": "rmsnorm",
+      "operation_interface": "rmsnorm.fp32.v1",
+      "template_ops": [
+        "rmsnorm",
+        "ffn_norm",
+        "final_rmsnorm"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "rmsnorm_llama_cpu_production_fp32_output",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/rmsnorm_forward_llama_production_parallel_prefill.json"
+        },
+        "decode": {
+          "contract_id": "rmsnorm_llama_cpu_production_fp32_output",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/rmsnorm_forward_llama_production.json"
+        }
+      },
+      "checkpoint": {
+        "id": "laguna.rmsnorm.output",
+        "producer": "rmsnorm",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      }
+    },
+    "qk_norm": {
+      "op": "qk_norm",
+      "operation_interface": "qk_norm.fp32_inplace.v1",
+      "template_ops": [
+        "qk_norm"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "rmsnorm_llama_cpu_production_fp32_output",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/qk_norm_forward_llama_production_parallel_prefill.json"
+        },
+        "decode": {
+          "contract_id": "rmsnorm_llama_cpu_production_fp32_output",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/qk_norm_forward_llama_production.json"
+        }
+      },
+      "checkpoint": {
+        "id": "laguna.qk_norm.output",
+        "producer": "qk_norm",
+        "logical_layout": "head_major",
+        "axis_names": [
+          "head",
+          "token",
+          "channel"
+        ]
+      }
+    },
     "decoder.attention_gate": {
       "op": "attn_gate_softplus_mul",
       "operation_interface": "attn_gate_softplus_mul.fp32.v1",
