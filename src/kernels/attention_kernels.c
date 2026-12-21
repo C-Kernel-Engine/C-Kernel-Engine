@@ -4354,8 +4354,40 @@ static void attention_forward_head_major_gqa_flash_impl(const float *q,
     const int T = num_tokens;
     const size_t kv_head_stride = (size_t)kv_stride_tokens * (size_t)aligned_head_dim;
 
+    /*
+     * Full GGML-style attention consumes FP32 Q with K/V rounded through
+     * FP16.  Materialize that semantic input once so serial, threaded, and
+     * ISA-specific implementations all see the same values.  Causal callers
+     * retain their existing FP32 K/V contract.
+     */
+    float *rounded_kv = NULL;
+    const float *compute_k = k;
+    const float *compute_v = v;
+    if (!causal && round_full_kv_fp16) {
+        if ((size_t) kv_stride_tokens > SIZE_MAX / (size_t) num_kv_heads) {
+            return;
+        }
+        const size_t rows = (size_t) num_kv_heads * (size_t) kv_stride_tokens;
+        if ((size_t) aligned_head_dim > SIZE_MAX / rows) {
+            return;
+        }
+        const size_t elements = rows * (size_t) aligned_head_dim;
+        if (elements > SIZE_MAX / (2 * sizeof(float))) {
+            return;
+        }
+        rounded_kv = (float *) malloc(2 * elements * sizeof(float));
+        if (!rounded_kv) {
+            return;
+        }
+        compute_k = rounded_kv;
+        compute_v = rounded_kv + elements;
+        ck_round_fp16_buffer(k, rounded_kv, elements);
+        ck_round_fp16_buffer(v, rounded_kv + elements, elements);
+    }
+
     if (ck_strict_parity_enabled()) {
-        const float strict_scale = ck_attention_strict_scale_f32(head_dim);
+        /* Unit-scale callers must retain their explicit score semantics. */
+        const float strict_scale = scale == 1.0f ? scale : ck_attention_strict_scale_f32(head_dim);
         const int debug_layer_id = ck_attention_vec_dump_enabled()
             ? ck_attention_vec_dump_next_layer_id()
             : -1;
@@ -4371,8 +4403,8 @@ static void attention_forward_head_major_gqa_flash_impl(const float *q,
 #if CK_ENABLE_LLAMA_CPP_PARITY
         if (!causal && !output_token_major &&
             ck_attention_full_ggml_graph_oracle_multihead(q,
-                                                          k,
-                                                          v,
+                                                          compute_k,
+                                                          compute_v,
                                                           output,
                                                           num_heads,
                                                           num_kv_heads,
@@ -4381,6 +4413,7 @@ static void attention_forward_head_major_gqa_flash_impl(const float *q,
                                                           aligned_head_dim,
                                                           kv_stride_tokens,
                                                           strict_scale)) {
+            free(rounded_kv);
             return;
         }
 #endif
@@ -4389,8 +4422,8 @@ static void attention_forward_head_major_gqa_flash_impl(const float *q,
         float *v_cols = (float *) alloca((size_t) head_dim * (size_t) T * sizeof(float));
         for (int h = 0; h < num_heads; ++h) {
             int kv_head = (int)((long long)h * (long long)num_kv_heads / (long long)num_heads);
-            const float *k_head = k + (size_t)kv_head * kv_head_stride;
-            const float *v_head = v + (size_t)kv_head * kv_head_stride;
+            const float *k_head = compute_k + (size_t)kv_head * kv_head_stride;
+            const float *v_head = compute_v + (size_t)kv_head * kv_head_stride;
 
             for (int d = 0; d < head_dim; ++d) {
                 float *dst_col = v_cols + (size_t) d * (size_t) T;
@@ -4401,7 +4434,8 @@ static void attention_forward_head_major_gqa_flash_impl(const float *q,
 
             for (int i = 0; i < T; ++i) {
                 const float *q_vec = q + qkv_index(h, i, 0, T, aligned_head_dim);
-                float *out_vec = output + qkv_index(h, i, 0, T, aligned_head_dim);
+                float *out_vec = output + attention_output_index(
+                    h, i, num_heads, T, aligned_head_dim, output_token_major);
                 const int kv_tokens = causal ? (i + 1) : T;
                 if (kv_tokens <= 0) {
                     for (int d = 0; d < aligned_head_dim; ++d) {
@@ -4444,38 +4478,8 @@ static void attention_forward_head_major_gqa_flash_impl(const float *q,
                 }
             }
         }
+        free(rounded_kv);
         return;
-    }
-
-    /*
-     * Full GGML-style attention consumes FP32 Q with K/V rounded through
-     * FP16.  Materialize that semantic input once so serial, threaded, and
-     * ISA-specific implementations all see the same values.  Causal callers
-     * retain their existing FP32 K/V contract.
-     */
-    float *rounded_kv = NULL;
-    const float *compute_k = k;
-    const float *compute_v = v;
-    if (!causal && round_full_kv_fp16) {
-        if ((size_t) kv_stride_tokens > SIZE_MAX / (size_t) num_kv_heads) {
-            return;
-        }
-        const size_t rows = (size_t) num_kv_heads * (size_t) kv_stride_tokens;
-        if ((size_t) aligned_head_dim > SIZE_MAX / rows) {
-            return;
-        }
-        const size_t elements = rows * (size_t) aligned_head_dim;
-        if (elements > SIZE_MAX / (2 * sizeof(float))) {
-            return;
-        }
-        rounded_kv = (float *) malloc(2 * elements * sizeof(float));
-        if (!rounded_kv) {
-            return;
-        }
-        compute_k = rounded_kv;
-        compute_v = rounded_kv + elements;
-        ck_round_fp16_buffer(k, rounded_kv, elements);
-        ck_round_fp16_buffer(v, rounded_kv + elements, elements);
     }
 
     // Select SIMD implementation based on compile-time CPU features

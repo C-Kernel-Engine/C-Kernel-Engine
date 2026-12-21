@@ -4026,5 +4026,28 @@
     ],
     "oracle": "pytorch",
     "python": "decision_tensor_ops"
+  },
+  "attention_forward_full_head_major_gqa_flash_strided_gemma4": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_gemma4_full_unit_scale[True]",
+      "tests/test_v8_circuit_providers.py::test_gemma4_full_unit_scale[False]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_circuit_providers"
+  },
+  "gemm_nt_f16_clipped_n8": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_gemma4_clipped_projection"
+    ],
+    "oracle": "numpy",
+    "python": "v8_circuit_providers"
+  },
+  "attention_forward_causal_head_major_gqa_flash_strided_gemma4_token_output": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_gemma4_strict_causal_token_output[False]",
+      "tests/test_v8_circuit_providers.py::test_gemma4_strict_causal_token_output[True]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_circuit_providers"
   }
 }

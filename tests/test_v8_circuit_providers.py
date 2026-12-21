@@ -1043,3 +1043,62 @@ def test_layernorm_unrolled_slice(engine):
         ref = torch.native_layer_norm(x.double(), (width,), gamma.double(), beta.double(), 1e-5)
         for actual, expected in zip((y, mean, rstd), ref):
             torch.testing.assert_close(actual, expected.reshape_as(actual).float(), rtol=2e-6, atol=1e-6)
+
+
+@pytest.mark.parametrize("strict", [False, True])
+def test_gemma4_full_unit_scale(engine, strict):
+    rng = torch.Generator().manual_seed(330)
+    q = torch.randn(4, 7, 32, generator=rng) * 0.25
+    k, v = torch.randn(2, 2, 11, 32, generator=rng)
+    out = torch.full_like(q, torch.nan)
+    original = engine.ck_strict_parity_enabled()
+    try:
+        engine.ck_set_strict_parity(int(strict))
+        invoke(engine, "attention_forward_full_head_major_gqa_flash_strided_gemma4",
+               q, k, v, out, 4, 2, 7, 32, 32, 11)
+    finally:
+        engine.ck_set_strict_parity(original)
+    keys, values = (x[:, :7].half().float().repeat_interleave(2, dim=0) for x in (k, v))
+    expected = (q @ keys.transpose(-1, -2)).softmax(-1) @ values
+    torch.testing.assert_close(out, expected, atol=2e-6, rtol=2e-6)
+
+
+def test_gemma4_clipped_projection(engine):
+    rng = np.random.default_rng(312)
+    x = rng.normal(size=(5, 37)).astype("f4")
+    w = rng.normal(size=(11, 37)).astype("f2")
+    bias = rng.normal(size=11).astype("f4")
+    limits = np.array([-1.25, 1.0, -2.0, 2.5], dtype="f4")
+    y = np.full((5, 11), np.nan, dtype="f4")
+    invoke(engine, "gemm_nt_f16_clipped_n8", x, w, bias,
+           *(limits[i:i+1] for i in range(4)), y, 5, 11, 37)
+    ref = np.broadcast_to(bias, y.shape).copy()
+    rounded = x.clip(*limits[:2]).astype("f2").astype("f4")
+    for i in range(37):
+        ref += rounded[:, i, None] * w[None, :, i].astype("f4")
+    np.testing.assert_array_equal(y, ref.clip(*limits[2:]))
+
+
+@pytest.mark.parametrize("half", [False, True])
+def test_gemma4_strict_causal_token_output(engine, monkeypatch, half):
+    monkeypatch.setenv("CK_STRICT_ATTN_F16_UNFUSED", "1" if half else "0")
+    rng = torch.Generator().manual_seed(331)
+    q = torch.randn(4, 5, 32, generator=rng) * 0.25
+    k, v = torch.randn(2, 2, 5, 32, generator=rng)
+    out = torch.full((5, 4, 32), torch.nan)
+    original = engine.ck_strict_parity_enabled()
+    try:
+        engine.ck_set_strict_parity(1)
+        invoke(engine, "attention_forward_causal_head_major_gqa_flash_strided_gemma4_token_output",
+               q, k, v, out, 4, 2, 5, 32, 32, 5)
+    finally:
+        engine.ck_set_strict_parity(original)
+    if half:
+        q, k, v = (x.half().float() for x in (q, k, v))
+    scores = q @ k.repeat_interleave(2, dim=0).transpose(-1, -2)
+    scores.masked_fill_(torch.ones(5, 5, dtype=torch.bool).triu(1), -torch.inf)
+    probabilities = scores.softmax(-1)
+    if half:
+        probabilities = probabilities.half().float()
+    expected = probabilities @ v.repeat_interleave(2, dim=0)
+    torch.testing.assert_close(out, expected.transpose(0, 1), atol=2e-6, rtol=2e-6)
