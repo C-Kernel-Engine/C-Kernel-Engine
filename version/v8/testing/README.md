@@ -132,7 +132,22 @@ BF16 execution path. Dynamic MXFP8 activation parity remains unverified.
 Preserve the first storage difference and first tolerance failure separately.
 Contexts exceeding the KV allocation remain blocked.
 
-Capture both boundaries in one forward traversal. Only the final vocabulary
+For the complete text sweep, build a fresh bundle with
+`python -m version.v8.scripts.build_nano_v8 "$SHARDS" "$BUNDLE" --context 65536`.
+Use local paths on the replay host and provide 65,536 CKE IDs. Run
+
+```sh
+python version/v8/scripts/bringup_checklist_v8.py verify --model nemochonk_nano \
+  --nano-bundle "$BUNDLE" --nano-context 65536 --nano-worker \
+  --capture-pytorch --artifacts "$OUT" --output "$OUT/report.json"
+```
+
+Check the worker and each of 1024, 2048, 4096, 8192, 10240, 32768 and 65536.
+The generated base and draft tests exercise populated caches at these lengths
+and at 2049. Only the sequential base replay verifies the actual prefix states.
+Budget for a long CPU run and retain the reports even on failure.
+
+Capture the requested boundaries in one forward traversal. Only the final vocabulary
 projection can be omitted from intermediate reference rows. Router projections
 always use independent scores. The ordered FP32 reference defaults to PyTorch
 and NumPy. Optional verification-only acceleration with Numba uses
@@ -167,6 +182,14 @@ compiler flags and ISA. For manual inspection use `--dump-pass prefill` for a
 batched text prompt or `--sequential-text --dump-pass decode` to advance
 one position per ID on both backends. A decode-filtered dump alone can split
 a single prefill into rows. It cannot establish incremental execution.
+
+### Checked vision arithmetic
+
+Use Pixtral as an example of local numerical requirements. Before expanding
+a checked graph, resolve all local aliases and reject shared-name collisions,
+unused entries and provider overrides. Exercise the registered FP32 pairwise
+rotary provider at width 128 with `tests/test_v8_rope_pairwise_rows.py` and run
+`tests/test_v8_vision_declarations.py` to check the graph structure.
 
 ## Provider coverage by circuit
 
