@@ -4,8 +4,10 @@ import ctypes as ct
 import os
 from pathlib import Path
 import platform
+import runpy
 import subprocess
 import sys
+from unittest.mock import patch
 
 import numpy as np
 import pytest
@@ -46,20 +48,38 @@ def test_erf_storage():
     compare("test_gelu_pytorch_erf_sleef_storage_bf16.py", "2/2 exact")
 
 
+def test_flash_version_dispatch(engine):
+    # Exercise selection even on hosts without AVX-512. Arithmetic is tested separately.
+    script = ROOT / "unittest/bf16/test_attention_decode_gqa_pytorch_math_bf16.py"
+    with patch.dict(os.environ):
+        select = runpy.run_path(str(script))["flash_reduction"]
+    assert select("2.8.0+cpu") == 13
+    assert select("2.12.1+cpu") == 12
+    assert select("2.13.0") == 11
+
+
 def test_prefill_gqa():
     compare("test_attention_decode_gqa_pytorch_math_bf16.py", "native-GQA decode/prefill parity:")
 
 
-def test_amx_full_attention(engine):
+def test_amx_full_attention(engine, tmp_path):
     if not engine.ck_gemm_bf16_amx_available():
         pytest.skip("AMX-BF16 unavailable")
     q, k, v = [values(2, 16, 72, seed=i) for i in (1, 2, 3)]
     out = torch.full_like(q, torch.nan)
     invoke(engine, "attention_forward_full_head_major_gqa_pytorch_cpu_flash_bf16_storage",
            q, k, v, out, 2, 2, 16, 72, 72, 16)
-    expected = torch.nn.functional.scaled_dot_product_attention(
-        q[None].bfloat16(), k[None].bfloat16(), v[None].bfloat16())
-    torch.testing.assert_close(out, expected[0].float(), atol=0, rtol=0)
+    # The map specifies the 2.8 exp_u20 schedule. Run that oracle even on
+    # the newer oneDNN job, on the same CPU and with the same three inputs.
+    inputs, result = tmp_path / "qkv.npy", tmp_path / "expected.npy"
+    np.save(inputs, torch.stack((q, k, v)).numpy(), allow_pickle=False)
+    subprocess.run([
+        os.environ.get("CK_TORCH28_PYTHON", sys.executable),
+        str(ROOT / "unittest/bf16/pytorch28_flash_reference.py"),
+        str(inputs), str(result),
+    ], check=True)
+    expected = torch.from_numpy(np.load(result, allow_pickle=False))
+    torch.testing.assert_close(out, expected, atol=0, rtol=0)
 
 
 def test_amx_gemm(engine):
@@ -88,18 +108,33 @@ def test_dnnl_bf16_support(isa, supported):
     assert dnnl_x64_bf16(isa) is supported
 
 
+def unavailable_runtime(version, reason):
+    # A missing provisioned library is a setup failure, even on an AVX2 host.
+    if os.environ.get("CK_REQUIRED_DNNL_VERSION") == version:
+        pytest.fail(reason)
+    pytest.skip(reason)
+
+
+def test_provisioned_runtime_is_required(monkeypatch):
+    monkeypatch.setenv("CK_REQUIRED_DNNL_VERSION", "3.12.0")
+    with pytest.raises(pytest.fail.Exception):
+        require_dnnl(object(), "3.12.0")
+    with pytest.raises(pytest.skip.Exception):
+        require_dnnl(object(), "3.7.1")
+
+
 def require_dnnl(engine, version):
     # The native providers abort on any other runtime identity.
     hashes = {"3.7.1": b"8d263e693366ef8db40acc569cc7d8edf644556d",
               "3.12.0": b"80afa71049cd69a3df32adcccb623b12cd7baa22"}
     if not hasattr(engine, "dnnl_version"):
-        pytest.skip(f"requires oneDNN {version}")
+        unavailable_runtime(version, f"requires oneDNN {version}")
     engine.dnnl_version.argtypes = []
     engine.dnnl_version.restype = ct.POINTER(DnnlVersion)
     info = engine.dnnl_version().contents
     actual = f"{info.major}.{info.minor}.{info.patch}"
     if actual != version or info.cpu_runtime != 2 or info.hash != hashes[version]:
-        pytest.skip(f"requires pinned OpenMP oneDNN {version}, found {actual}")
+        unavailable_runtime(version, f"requires pinned OpenMP oneDNN {version}, found {actual}")
     if platform.machine().lower() in {"x86_64", "amd64"}:
         engine.dnnl_get_effective_cpu_isa.argtypes = []
         engine.dnnl_get_effective_cpu_isa.restype = ct.c_int
