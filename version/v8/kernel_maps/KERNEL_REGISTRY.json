@@ -7804,6 +7804,11 @@
       "_source_file": "attention_decode_append_pair_checked_f32.json"
     },
     {
+      "tests": {
+        "unit": [
+          "unittest/test_kv_cache_attention.py"
+        ]
+      },
       "id": "attention_forward_decode_head_major_gqa_flash",
       "op": "attention",
       "variant": "decode_head_major_gqa_flash",
@@ -7974,6 +7979,11 @@
       "_source_file": "attention_decode_flash.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "attention_forward_decode_head_major_gqa_flash_f16kv",
       "op": "attention",
       "variant": "decode_head_major_gqa_flash_f16kv",
@@ -8560,6 +8570,11 @@
       "_source_file": "attention_decode_flash_f16kv_fp32_prescale.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "attention_forward_decode_head_major_gqa_flash_gemma4",
       "op": "attention",
       "variant": "decode_head_major_gqa_flash_gemma4_noscale",
@@ -13780,6 +13795,11 @@
       "_source_file": "attention_forward_causal_head_major_gqa_prefill_append_bf16cache_pytorch_contract.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_direct_layout_attention.py"
+        ]
+      },
       "id": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_contract",
       "op": "attention",
       "variant": "causal_head_major_gqa_prefill_append_f16cache_contract",
@@ -13973,6 +13993,11 @@
       "_source_file": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_contract.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_direct_layout_attention.py"
+        ]
+      },
       "id": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_flash_auto_qtile64",
       "op": "attention",
       "operation_interface": "attention.causal_gqa.fp32_f16_cache.fp32_output.v1",
@@ -14861,6 +14886,11 @@
       "_source_file": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_gemma4_fp16_q_prob.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_direct_layout_attention.py"
+        ]
+      },
       "id": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_single_range",
       "op": "attention",
       "variant": "causal_head_major_gqa_prefill_append_f16cache_single_range",
@@ -17974,6 +18004,11 @@
       "_source_file": "attention_forward_decode_head_major_gqa_f16cache_sliding_gemma4_contract_regular_fp32_input.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "attention_forward_decode_head_major_gqa_flash_f16cache",
       "op": "attention",
       "variant": "decode_head_major_gqa_flash_f16cache",
@@ -18132,6 +18167,11 @@
       "_source_file": "attention_forward_decode_head_major_gqa_flash_f16cache.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "attention_forward_decode_head_major_gqa_flash_f16cache_contract",
       "op": "attention",
       "variant": "decode_head_major_gqa_flash_f16cache_contract",
@@ -55937,6 +55977,11 @@
       "_source_file": "decoder_features_sequence_checked_f32.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_instella_mla_bf16_phases.py"
+        ]
+      },
       "id": "deepseek_mla_attention_bf16_phases",
       "op": "mla_attention",
       "variant": "prefill_bf16_phases",
@@ -56161,6 +56206,11 @@
       "_source_file": "deepseek_mla_attention_bf16_phases.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_instella_mla_bf16_phases.py"
+        ]
+      },
       "id": "deepseek_mla_attention_decode_bf16_phases",
       "op": "mla_attention",
       "variant": "decode_cache_bf16_phases",
@@ -59980,6 +60030,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_provider_leaf_parity.py",
           "tests/test_v8_sigma_native_session.py"
         ]
       },
@@ -73576,6 +73627,11 @@
       "_source_file": "gemm_blocked_serial.json"
     },
     {
+      "tests": {
+        "unit": [
+          "unittest/bf16/test_gemm_storage_contract_bf16.py"
+        ]
+      },
       "id": "gemm_nt_bf16",
       "op": "gemm",
       "variant": "bf16_w_fp32_a_fp32_out",
@@ -77716,6 +77772,9 @@
         ]
       },
       "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ],
         "parity": [
           {
             "kind": "llamacpp",
@@ -78717,6 +78776,11 @@
       "_source_file": "gemm_nt_q8_0_q8_0.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "gemm_nt_q8_0_q8_0_contract",
       "numerical_contract": "q8_0_weight_fp32_input_internal_q8_0_llama_fp32_output",
       "batch_decode_two_rows": {
@@ -81637,6 +81701,9 @@
         ]
       },
       "tests": {
+        "unit": [
+          "unittest/test_q5k_q8k_llama_production.cpp"
+        ],
         "parity": [
           {
             "kind": "llamacpp",
@@ -82178,6 +82245,11 @@
       "_source_file": "gemv_q8_0_q8_0.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "gemv_q8_0_q8_0_contract",
       "batch_decode_two_rows": {
         "provider_id": "gemm_nt_q8_0_q8_0_contract"
@@ -119507,6 +119579,11 @@
       "_source_file": "mrope_qk_imrope_positions.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "mrope_qk_text",
       "op": "rope",
       "operation_interface": "mrope.text.fp32.v1",
@@ -119808,6 +119885,11 @@
       "_source_file": "mrope_qk_text.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "mrope_qk_text_imrope",
       "op": "rope",
       "operation_interface": "mrope.text_imrope.fp32.v1",
@@ -127259,6 +127341,11 @@
       "_source_file": "position_embeddings_add_gemma4v_xy.json"
     },
     {
+      "tests": {
+        "unit": [
+          "unittest/test_vision.py"
+        ]
+      },
       "id": "position_embeddings_add_tiled_2d",
       "op": "position_embeddings",
       "variant": "absolute_learned_inplace_tiled_2d_fp32",
@@ -127390,6 +127477,11 @@
       "_source_file": "position_embeddings_add_tiled_2d.json"
     },
     {
+      "tests": {
+        "unit": [
+          "unittest/test_vision.py"
+        ]
+      },
       "id": "position_embeddings_add_tiled_2d_align_corners",
       "op": "position_embeddings",
       "variant": "absolute_learned_inplace_tiled_2d_align_corners_fp32",
@@ -133938,6 +134030,9 @@
         ]
       },
       "tests": {
+        "unit": [
+          "unittest/bf16/test_recurrent_dt_gate_pytorch_fp32.py"
+        ],
         "parity": [
           "PyTorch 2.13 CPU AVX-512 F.softplus(alpha + dt_bias) * -exp(A_log), exact FP32 output."
         ]
@@ -134798,6 +134893,9 @@
         ]
       },
       "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ],
         "parity": [
           "Real Qwen3.6-27B BF16 layer-0 RMSNormGated call boundary."
         ]
@@ -135415,6 +135513,9 @@
         ]
       },
       "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ],
         "parity": [
           "Qwen4-Exp BF16 layer-0 RMSNormGated sigmoid call boundary is byte-exact against PyTorch CPU."
         ]
@@ -136001,6 +136102,9 @@
         ]
       },
       "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ],
         "parity": [
           "PyTorch 2.8 CPU BF16 l2norm at R=1,2,3,31,32,33,353; byte-exact."
         ]
@@ -136197,6 +136301,9 @@
         ]
       },
       "tests": {
+        "unit": [
+          "unittest/test_recurrent_qk_l2_norm.py"
+        ],
         "parity": [
           "PyTorch CPU FP32 l2norm at Qwen4-Exp compact Q/K head width 128."
         ]
@@ -136735,6 +136842,9 @@
         ]
       },
       "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ],
         "parity": [
           "PyTorch BF16 recurrent SiLU on the real Qwen3.6-27B layer-0 convolution output."
         ]
@@ -139117,6 +139227,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_provider_leaf_parity.py",
           "tests/test_v8_inkling2_text_loop.py"
         ]
       },
@@ -140401,6 +140512,9 @@
         ]
       },
       "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ],
         "parity": [
           "Qwen3Next PyTorch BF16 RMSNorm call boundary."
         ]
@@ -141777,6 +141891,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_provider_leaf_parity.py",
           "tests/test_v8_qwen3_tts_first_block.py"
         ]
       },
@@ -145569,15 +145684,15 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_rope.py"
+          "tests/test_v8_provider_leaf_parity.py"
         ],
         "bench": [],
         "parity": [
           {
-            "kind": "pytorch",
-            "command": "python unittest/test_rope.py",
-            "tolerance": "5e-5",
-            "notes": "Verify cos/sin cache matches PyTorch reference for multiple theta values (10K, 500K, 1M)"
+            "kind": "numpy",
+            "command": "python -m pytest tests/test_v8_provider_leaf_parity.py::test_factored_rope",
+            "tolerance": "2e-6",
+            "notes": "Check linear scaling and per-frequency factors against NumPy at theta 10K, 500K and 1M"
           }
         ]
       },
@@ -171722,6 +171837,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_wide_decoder.py",
           "tests/test_v8_inkling2_router.py",
           "tests/test_v8_inkling_decision_bf16_ingress.py"
         ]
@@ -176058,6 +176174,9 @@
         ]
       },
       "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ],
         "parity": [
           "Real Qwen3.6-27B layer-0 raw convolution output is byte-exact after BF16 storage."
         ]

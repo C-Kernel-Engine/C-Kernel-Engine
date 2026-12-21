@@ -693,6 +693,86 @@ TEST_SUITES = {
         "QK Scale Gradient Block Boundaries", "training",
         ROOT / "tests" / "test_v8_qk_backward_blocks.py", pytest=True,
     ),
+    "v8_f16_gemm_contract": TestSuite(
+        "F16 GEMM llama.cpp Contract", "kernels",
+        ROOT / "unittest" / "test_f16_gemm_llama_contract.py",
+    ),
+    "v8_speculative_topk": TestSuite(
+        "Speculative Greedy Verification and Commit", "kernels",
+        ROOT / "unittest" / "test_topk.py",
+    ),
+    "v8_kv_storage_bf16": TestSuite(
+        "BF16 KV Cache Storage", "kernels",
+        ROOT / "unittest" / "bf16" / "test_kv_cache_storage_bf16.py",
+    ),
+    "v8_moe_softmax_topk": TestSuite(
+        "MoE Softmax Router", "kernels",
+        ROOT / "unittest" / "test_moe_softmax_topk_router.py", pytest=True,
+    ),
+    "v8_shared_moe_q8": TestSuite(
+        "Q8 Shared Expert Workspace", "kernels",
+        ROOT / "unittest" / "test_moe_swiglu_shared_q8_0.py", pytest=True,
+    ),
+    "v8_multimodal_bridge_kernels": TestSuite(
+        "Multimodal Position and Prefix Kernels", "kernels",
+        ROOT / "unittest" / "test_multimodal_bridge_kernels.py", pytest=True,
+    ),
+    "v8_split_qkv_packed": TestSuite(
+        "Packed QKV Head Layout", "kernels",
+        ROOT / "unittest" / "test_split_qkv_packed_head_major.py", pytest=True,
+    ),
+    "v8_q5_1_prefill_m4": TestSuite(
+        "Q5_1 Prefill Tile and Tails", "kernels",
+        ROOT / "unittest" / "test_q5_1_q8_1_prefill_m4.py", pytest=True,
+    ),
+    "v8_attention_llama_regular": TestSuite(
+        "Gemma Regular Attention", "kernels",
+        ROOT / "unittest" / "test_attention_llama_regular.py", pytest=True,
+    ),
+    "v8_granite_docling_encoder": TestSuite(
+        "Granite Docling Online Attention", "kernels",
+        ROOT / "tests" / "test_v8_granite_docling_encoder.py", pytest=True,
+    ),
+    "v8_cohere_asr_v2_attention": TestSuite(
+        "Cohere ASR Cross Attention", "kernels",
+        ROOT / "tests" / "test_v8_cohere_asr_v2_attention.py", pytest=True,
+    ),
+    "v8_circuit_providers": TestSuite(
+        "Circuit Provider Numerical Comparisons", "kernels",
+        ROOT / "tests" / "test_v8_circuit_providers.py", pytest=True,
+    ),
+    "v8_provider_leaf_parity": TestSuite(
+        "RMS Reduction, Factored RoPE and Unit Guidance", "kernels",
+        ROOT / "tests" / "test_v8_provider_leaf_parity.py", pytest=True,
+    ),
+    "v8_decoder_reductions": TestSuite(
+        "Tree64 Decoder and Routed Expert Reductions", "parity",
+        ROOT / "tests" / "test_v8_decoder_reductions.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_mixed_prefix": TestSuite(
+        "Mixed Prefix Generated FP32 Parity", "parity",
+        ROOT / "tests" / "test_mixed_prefix_v8.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_wide_decoder": TestSuite(
+        "Nano Wide Decoder Operation Parity", "parity",
+        ROOT / "tests" / "test_v8_wide_decoder.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_checked_bf16_projection": TestSuite(
+        "Checked BF16 Projection and Replay", "parity",
+        ROOT / "tests" / "test_v8_linear_rows_bf16_checked.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_direct_layout_attention": TestSuite(
+        "Direct Layout Attention and Cache Contracts", "parity",
+        ROOT / "tests" / "test_v8_direct_layout_attention.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_grid_encoder": TestSuite(
+        "Grid Encoder Generated Parity", "parity",
+        ROOT / "tests" / "test_v8_grid_encoder.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_clip_grid": TestSuite(
+        "CLIP Grid Generated Parity", "parity",
+        ROOT / "tests" / "test_v8_clip_grid.py", timeout_sec=420, pytest=True,
+    ),
     # Core kernel tests (FP32)
     "gemm": TestSuite("GEMM", "kernels", UNITTEST_DIR / "test_gemm.py"),
     "gemm_variants": TestSuite("GEMM Variants", "kernels", UNITTEST_DIR / "test_gemm_variants.py"),
@@ -2758,7 +2838,7 @@ TEST_SUITES = {
         "Instella MLA BF16 Arithmetic",
         "inference",
         ROOT / "tests" / "test_v8_instella_mla_bf16_phases.py",
-        timeout_sec=300,
+        timeout_sec=300, pytest=True,
     ),
     "v8_instella_pointwise_bf16": TestSuite(
         "Instella Pointwise BF16 Boundaries",
