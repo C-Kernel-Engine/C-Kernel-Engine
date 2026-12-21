@@ -130530,7 +130530,7 @@
         ]
       },
       "constraints": {
-        "notes": "Reference backward for qk_norm in v7 fp32 mode."
+        "notes": "RMSNorm backward in consecutive blocks of 64 flattened rows. Shared gamma gradients merge FP32 block sums in FP64 in row order, then round once to FP32."
       },
       "impl": {
         "function": "qk_norm_backward",
@@ -130547,6 +130547,10 @@
         ]
       },
       "tests": {
+        "unit": [
+          "tests/test_v8_qk_backward_blocks.py",
+          "unittest/test_qk_norm.py"
+        ],
         "parity": [
           {
             "kind": "pytorch",
