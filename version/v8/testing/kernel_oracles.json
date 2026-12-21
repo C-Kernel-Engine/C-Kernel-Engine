@@ -3474,5 +3474,26 @@
     ],
     "oracle": "pytorch",
     "python": "deepseek_reference"
+  },
+  "mrope_qk_vision": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_vision_rotary_dispatch[fp32]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_circuit_providers"
+  },
+  "mrope_qk_vision_bf16_storage": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_vision_rotary_dispatch[bf16]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_circuit_providers"
+  },
+  "position_embeddings_add_tiled_2d_align_corners_bf16": {
+    "cases": [
+      "unittest/bf16/test_vision_position_storage_bf16.py::test_align_corners_storage"
+    ],
+    "oracle": "pytorch",
+    "python": "vision_position_storage_bf16"
   }
 }

@@ -2751,7 +2751,7 @@ TEST_SUITES = {
     "vision_position_storage_bf16": TestSuite(
         "Vision Position Storage BF16",
         "bf16",
-        BF16_DIR / "test_vision_position_storage_bf16.py",
+        BF16_DIR / "test_vision_position_storage_bf16.py", pytest=True,
     ),
     "v8_bf16_safetensors_lowering": TestSuite(
         "v8 BF16 safetensors lowering",
