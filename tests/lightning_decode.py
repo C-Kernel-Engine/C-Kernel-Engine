@@ -1,6 +1,7 @@
 """Single-session incremental Lightning target and MTP execution through generated C."""
 
 import re
+import sys
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
@@ -47,6 +48,7 @@ def checkpoint_loader(root, c, schema):
             ):
                 raise ValueError(f"missing or invalid Lightning shard for {name}")
             if shard not in handles:
+                print(f"Opening Lightning shard {len(handles)+1}: {shard}", file=sys.stderr, flush=True)
                 handles[shard] = stack.enter_context(safe_open(root / shard, framework="np", device="cpu"))
             f = handles[shard]
             meta = f.get_slice(name)
