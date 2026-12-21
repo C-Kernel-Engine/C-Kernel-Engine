@@ -293,3 +293,10 @@ unavailable. The runner records explicit skip markers as incomplete suites.
 A failing assertion still takes precedence. The reviewed BF16 cases require
 individual error measurements and tolerances, including separate checks
 for strided storage, rounding variants and the two LayerNorm providers.
+
+BF16 GEMM tail cases report the largest absolute error divided by
+`0.02 + 0.01 * abs(reference)` across the output. Values above one fail.
+Storage cases check both maximum absolute error and RMSE. The shape-safe
+workspace is exercised on short and aligned segments. A named optional
+AMX check remains `not_tested` when AMX is unavailable, even if all
+portable checks passed.

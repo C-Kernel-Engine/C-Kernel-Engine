@@ -67,7 +67,6 @@ MAP_SCRIPTS = [
     "unittest/bf16/test_attention_storage_contract_bf16.py",
     "unittest/bf16/test_attn_gate_sigmoid_pytorch_storage_bf16.py",
     "unittest/bf16/test_embedding_bf16_fp32.py",
-    "unittest/bf16/test_gemm_storage_contract_bf16.py",
     "unittest/bf16/test_recurrent_dt_gate_pytorch_fp32.py",
     "unittest/bf16/test_text_mrope_positions_pytorch_bf16.py",
     "unittest/bf16/test_vision_mrope_pytorch_bf16.py",
