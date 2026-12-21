@@ -47,8 +47,9 @@ static bool llama_rmsnorm_mul(
         const std::vector<float> & gamma,
         std::vector<float> & output,
         int rows, int width, float eps) {
+    // GGML retains both the normalized tensor and the scaled output.
     const size_t arena_size = 16u * 1024u * 1024u
-            + (input.size() + gamma.size() + output.size()) * sizeof(float);
+            + (input.size() + gamma.size() + 2 * output.size()) * sizeof(float);
     ggml_init_params params = {arena_size, nullptr, false};
     ggml_context * ctx = ggml_init(params);
     if (!ctx) {
@@ -97,6 +98,15 @@ static bool run_case(const case_spec & spec, bool parallel) {
             spec.rows, spec.width, spec.width, spec.eps);
     if (!llama_rmsnorm_mul(input, gamma, llama, spec.rows, spec.width, spec.eps)) {
         std::fprintf(stderr, "%s: llama.cpp graph execution failed\n", spec.name);
+        return false;
+    }
+
+    // Generated vision encoders can normalize in place before projecting Q/K/V.
+    rmsnorm_forward_llama_production(
+            input.data(), gamma.data(), input.data(), nullptr,
+            spec.rows, spec.width, spec.width, spec.eps);
+    if (std::memcmp(input.data(), ck.data(), count * sizeof(float)) != 0) {
+        std::fprintf(stderr, "%s: in-place RMSNorm differs from separate output\n", spec.name);
         return false;
     }
 
@@ -172,6 +182,7 @@ int main() {
     const case_spec cases[] = {
         {"qk_norm_decode", 40, 128, 1.0e-6f},
         {"qk_norm_prefill", 40 * 17, 128, 1.0e-6f},
+        {"vision_rmsnorm", 87 * 114, 768, 1.0e-6f},
         {"decoder_rmsnorm", 4, 4096, 1.0e-6f},
         {"qwen36_rmsnorm", 4, 5120, 1.0e-6f},
     };
