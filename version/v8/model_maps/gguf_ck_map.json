@@ -4,6 +4,13 @@
   "architectures": {
     "rwkv7": {
       "template": "rwkv7",
+      "packed_vectors": {
+        "blk.{L}.time_mix_lerp_fused.weight": [
+          "rwkv7.blocks.{L}.att.x_r", "rwkv7.blocks.{L}.att.x_w",
+          "rwkv7.blocks.{L}.att.x_k", "rwkv7.blocks.{L}.att.x_v",
+          "rwkv7.blocks.{L}.att.x_a", "rwkv7.blocks.{L}.att.x_g"
+        ]
+      },
       "family": "rwkv7",
       "conversion_status": "inventory_only",
       "conversion_blocker": "GGUF fused time-mix lanes, World trie vocabulary and packed channel-mix weights still require conversion and runtime bindings. Use --inspect to check the tensor directory.",
