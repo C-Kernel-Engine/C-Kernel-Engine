@@ -29,7 +29,7 @@
     "implementation": {"isa_dispatch": "compile_time", "threading": {"runtime": "serial", "work_partition": ["independent_rows"], "dispatch": ["inline"], "reduction_order_effect": "none"}},
     "arithmetic": {"partial_accumulator": "fp64", "merge_order": "none", "deterministic": true, "thread_count_changes_arithmetic_order": false, "split_strategy": "independent_outputs"}
   }],
-  "tests": {"unit": ["unittest/test_recurrent_norm_gate.py"], "parity": [{"kind": "llama.cpp_production_graph", "command": "make test-deltanet-llamacpp-production", "tolerance": "0"}]},
+  "tests": {"unit": ["tests/test_v8_gate_providers.py", "unittest/test_recurrent_norm_gate.py"], "parity": [{"kind": "llama.cpp_production_graph", "command": "make test-deltanet-llamacpp-production", "tolerance": "0"}]},
   "call_abi": {"version": 1, "params": [
     {"name": "x", "source": "activation:x", "cast": "const float*", "ports": ["input:x"]},
     {"name": "gate", "source": "activation:gate", "cast": "const float*", "ports": ["input:gate"]},
