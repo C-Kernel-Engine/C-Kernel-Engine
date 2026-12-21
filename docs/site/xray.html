@@ -1043,6 +1043,14 @@
     failure class, one named fix owner, and one recommended action</strong>.
 </p>
 
+<h2 id="discovery">Find a diagnostic before writing one</h2>
+<pre>make xray-discover
+make xray-discover XRAY_QUERY="generic pytorch"
+make xray-discover XRAY_QUERY=performance XRAY_FORMAT=json
+python version/v8/scripts/discover_xray_v8.py --query attention --json</pre>
+<p>The inventory reads this checkout without importing the tools or loading weights. It lists CLIs, Python library symbols, Make targets and guides. Command examples use placeholders. Run the listed help command for current requirements. JSON includes literal flags declared in source. A listing alone cannot establish dependency availability, checkpoint compatibility or parity. Unmatched searches return a nonzero status.</p>
+<p>For decoder drift, start with <code>decoder_pytorch</code> and the same CKE token IDs. Check that your architecture exposes the expected hooks. Compare aligned captures with <code>numerical_parity</code>. For a slow call, use <code>performance_attribution</code> with the same call IR and numerical report. For compiler inspection search for <code>aot</code>. A guide explains the procedure, while a benchmark appears only where its script exists. Never use a matching top token as evidence of identical logits.</p>
+
 <div class="alert alert-info">
     <div class="alert-icon">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>

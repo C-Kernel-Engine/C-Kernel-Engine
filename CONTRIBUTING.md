@@ -2,6 +2,10 @@
 
 For model changes, follow the [agent bring-up checklist](docs/site/v8-runbook.html#model-bringup) and record the evidence in your PR.
 
+Run `make xray-discover` before adding a diagnostic. Search with
+`make xray-discover XRAY_QUERY=pytorch` or use `XRAY_FORMAT=json` for agents.
+The [X-Ray guide](docs/site/xray.html#discovery) explains coverage and evidence.
+
 ## Git Workflow (v6.6+)
 
 All code changes must go through branches and pass tests before merging to `main`.
