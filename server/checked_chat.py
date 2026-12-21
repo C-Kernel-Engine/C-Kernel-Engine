@@ -54,6 +54,8 @@ class Worker:
             elif self.profile == "glm4v_flash_text":
                 self.stop_tokens = (151329, 151336, 151338)
                 self.vocab = 151365
+            elif self.profile == "lfm2_350m":
+                self.vocab = 64400
             elif self.profile != "lfm2":
                 raise ValueError("unknown chat profile")
         self.process = subprocess.Popen(

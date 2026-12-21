@@ -13,15 +13,19 @@ import time
 from server.checked_chat import Handler, session_chat, Worker
 
 
-def verify(bundle):
-    prompt = "What is 2 + 3? Reply with one digit."
+def verify(bundle, *, task="arithmetic"):
+    cases = {
+        "arithmetic": ("What is 2 + 3? Reply with one digit.", ("5", "2 + 3 = 5")),
+        "capital": ("What is the capital of France? Reply with one word.", ("Paris", "Paris.")),
+    }
+    prompt, accepted = cases[task]
     limit = 96
     report = {}
     args = ["./ck-chat", "--tokens", str(limit)]
     for name, tail, data in (("cli", [prompt], None), ("repl", [], prompt + "\n/exit\n")):
         start = time.monotonic()
         output = subprocess.check_output(args + tail, cwd=bundle, input=data, text=True, timeout=1800)
-        if output.strip() not in ("5", "2 + 3 = 5"):
+        if output.strip() not in accepted:
             raise ValueError(f"{name} answer mismatch")
         report[name] = dict(seconds=time.monotonic() - start, answer=output.strip())
         print(name, report[name], flush=True)
@@ -56,4 +60,5 @@ def verify(bundle):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("bundle", type=Path)
-    print(json.dumps(verify(parser.parse_args().bundle)))
+    parser.add_argument("--task", choices=("arithmetic", "capital"), default="arithmetic")
+    print(json.dumps(verify(**vars(parser.parse_args()))))

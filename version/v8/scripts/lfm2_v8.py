@@ -3,9 +3,16 @@
 from version.v8.scripts.checked_sequence_v8 import V8, Sequence, read
 
 
-def decoder(context=512, *, template=None):
+def decoder(context=512, *, template=None, model=None):
     root = V8 / "circuits"
     spec = template or read(root / "components/lfm2.json")
+    if model is not None and model != spec["name"]:
+        variant = spec.get("variants", {}).get(model)
+        if variant is None:
+            raise ValueError(f"unknown LFM2 checkpoint {model}")
+        spec = dict(spec, name=model, revision=variant["revision"],
+                    artifacts=variant["artifacts"],
+                    dimensions={**spec["dimensions"], **variant["dimensions"]})
     if type(context) is not int or not 1 <= context <= spec["capacity"]:
         raise ValueError("context outside checked budget")
     d = dict(spec["dimensions"])
