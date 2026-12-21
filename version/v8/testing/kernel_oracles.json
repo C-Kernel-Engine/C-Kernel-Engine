@@ -1,4 +1,11 @@
 {
+  "attn_gate_softplus_mul_forward": {
+    "cases": [
+      "unittest/test_attn_gate_softplus_mul.py::test_softplus_head_gate_broadcasts_over_channels"
+    ],
+    "oracle": "python_math",
+    "python": "softplus_gate"
+  },
   "attention_forward_causal_head_major_gqa_flash_strided": {
     "cases": [
       "attention_forward_causal_head_major_gqa_flash_strided"
@@ -1277,6 +1284,25 @@
     ],
     "oracle": "numpy",
     "python": "v8_circuit_providers"
+  },
+  "gemm_nt_q8_0_q8_0": {
+    "cases": [
+      "Q8_0_Q8_0_tiny",
+      "Q8_0_Q8_0_small_sq",
+      "Q8_0_Q8_0_small_batch",
+      "Q8_0_Q8_0_medium",
+      "Q8_0_Q8_0_qwen_qkv",
+      "Q8_0_Q8_0_qwen_mlp_up",
+      "Q8_0_Q8_0_qwen_mlp_down",
+      "Q8_0_Q8_0_large",
+      "Q8_0_Q8_0_single_block",
+      "Q8_0_Q8_0_two_blocks",
+      "Q8_0_Q8_0_wide",
+      "Q8_0_Q8_0_tall",
+      "Q8_0_Q8_0_uneven_k"
+    ],
+    "oracle": "numpy",
+    "python": "gemm_batch_int8"
   },
   "gemm_nt_q8_0_q8_0_contract": {
     "cases": [
