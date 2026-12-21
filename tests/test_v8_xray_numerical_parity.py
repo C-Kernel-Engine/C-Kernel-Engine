@@ -378,6 +378,8 @@ class XRayNumericalParityTests(unittest.TestCase):
                                                 self.manifest("pytorch", [right]),
                                                 self.profile, checkpoint_order=[name])
                 self.assertEqual(report["first_divergence"]["classification"], "REDUCTION_CONTRACT_MISMATCH")
+                self.assertIn("Preserve valid reduction variants", report["first_divergence"]["recommended_action"])
+                self.assertIn("CPU/ISA", report["architecture_policy"]["reduction_policy"])
 
     def test_storage_mismatch_is_classified_before_value_comparison(self):
         a = self.root / "a.f32"; b = self.root / "b.f32"

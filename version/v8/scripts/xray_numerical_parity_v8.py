@@ -204,7 +204,11 @@ REMEDIATIONS = {
     "CIRCUIT_PRODUCER_MISMATCH": "Fix the circuit producer/consumer edge or stale backend mapping.",
     "LAYOUT_MISMATCH": "Correct named-axis canonicalization or the declared logical tensor layout.",
     "STORAGE_CONTRACT_MISMATCH": "Declare and implement the backend-matched storage/rounding boundary through the circuit and kernel map.",
-    "REDUCTION_CONTRACT_MISMATCH": "Select or implement a kernel with the required accumulator, reduction, merge, and threading order.",
+    "REDUCTION_CONTRACT_MISMATCH": (
+        "Preserve valid reduction variants. Compare identical operands under the requested accumulator, "
+        "reduction, merge and threading order. Check actual backend dispatch before attributing drift "
+        "to CPU geometry. See make xray-discover XRAY_QUERY=geometry."
+    ),
     "POSITION_CONTRACT_MISMATCH": "Align RoPE/M-RoPE pairing, width, axes, frequency precision, and rounding contract.",
     "NUMERICAL_CONTRACT_MISMATCH": "Register the measured semantic contract and resolve exactly one compatible kernel.",
     "KERNEL_BINDING_MISMATCH": "Fix resolver/lowering propagation; generated IR must retain the exact kernel ID and function.",
@@ -243,6 +247,12 @@ ARCHITECTURE_POLICY = {
         "removal of implicit assumptions",
     ],
     "forbidden_fix": "Do not add model-name or checkpoint-specific kernel-selection branches to DSL/codegen.",
+    "reduction_policy": (
+        "Never delete a numerically valid variant solely to match one oracle. Record shape, dtype, "
+        "layout, CPU/ISA, cache topology, affinity, threads and backend version. Compare ordered "
+        "replay and independent higher-precision results. Benchmark only compatible providers. "
+        "Preserve tolerances and report unresolved disagreements."
+    ),
     "required_kernel_validation": "Kernel arithmetic fixes require isolated scalar/reference parity plus the applicable llama.cpp or PyTorch parity gate.",
 }
 
