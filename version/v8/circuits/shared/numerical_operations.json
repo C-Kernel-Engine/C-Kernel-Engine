@@ -182,5 +182,28 @@
         "channel"
       ]
     }
+  },
+  "attention_ranges_bf16_output_only": {
+    "op": "attention_ranges_checked",
+    "operation_interface": "attention.two_ranges.token_major.gqa.bf16_math.checked.v1",
+    "template_ops": [
+      "attention_ranges_bf16_output_only"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "attention_ranges_scalar_fp64_reduction_bf16_output_only",
+        "validation": "validated",
+        "evidence": "tests/test_v8_cosmos_camera_policy_step.py"
+      }
+    },
+    "checkpoint": {
+      "id": "checked.attention_ranges_bf16_output_only",
+      "producer": "attention_ranges_bf16_output_only",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
   }
 }
