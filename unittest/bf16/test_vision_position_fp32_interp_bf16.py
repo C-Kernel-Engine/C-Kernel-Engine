@@ -91,6 +91,7 @@ def _run_case(grid_h: int, grid_w: int, source: int, dim: int, seed: int) -> Non
             f"mixed position mismatch shape={grid_h}x{grid_w} dim={dim} "
             f"max_abs={float(diff[index])} index={index} got={actual[index]} ref={expected[index]}"
         )
+    print(f"position_{grid_h}x{grid_w}_d{dim} max_diff=0 tol=0 [PASS]")
 
 
 if __name__ == "__main__":

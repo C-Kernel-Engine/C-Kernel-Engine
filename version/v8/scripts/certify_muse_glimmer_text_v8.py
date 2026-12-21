@@ -18,6 +18,9 @@ from pathlib import Path
 
 import numpy as np
 
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+
 
 CASES = {
     "c_code": "Write a complete C function that returns the larger of two integers.",
@@ -75,15 +78,86 @@ def _execution_environment() -> dict:
     }
 
 
-def _prompt_ids(tokenizer, prompt: str, date_string: str) -> list[int]:
-    encoded = tokenizer.apply_chat_template(
-        [{"role": "user", "content": prompt}],
-        tokenize=True,
-        add_generation_prompt=True,
-        current_date=date_string,
+def _native_tokenizer(directory: Path):
+    from version.v8.scripts.true_bpe_v8 import ByteBPE
+
+    blob = (directory / "tokenizer.json").read_bytes()
+    if hashlib.sha256(blob).hexdigest() != "c9dbee66967b58f31a7c27f723c3760da3526ccd0427578e8905b0abb0031c4d":
+        raise ValueError("unverified Muse tokenizer")
+    return ByteBPE(json.loads(blob), digit_triples=True)
+
+
+def _render_prompt(directory: Path, prompt: str, date_string: str) -> str:
+    from datetime import datetime
+    from server.chat_render import render_selected_template
+
+    template = directory / "chat_template.jinja"
+    if _sha256(template) != "cfc67e5f349f37690dfd31ed1f18bc4442a9dd32fe39a648f993cb4eb3cae678":
+        raise ValueError("unverified Muse chat template")
+    rendered = render_selected_template(
+        template.read_text(encoding="utf-8"), [{"role": "user", "content": prompt}],
+        renderer_tokens={"bos_token": "<|begin_of_text|>", "eos_token": "<|end_of_text|>"},
+        render_time=datetime.strptime(date_string, "%Y-%m-%d"),
     )
-    values = encoded["input_ids"] if hasattr(encoded, "keys") else encoded
-    return [int(value) for value in values]
+    if not rendered or not rendered.endswith("<|start|>assistant"):
+        raise ValueError("incomplete Muse generation prompt")
+    return rendered
+
+
+def _prompt_ids(tokenizer, directory, prompt, date_string):
+    return tokenizer.encode(_render_prompt(directory, prompt, date_string)).ids
+
+
+def _check_ids(actual, expected, name):
+    if list(actual) != list(expected):
+        raise ValueError(f"CKE prompt IDs disagree with reference for {name}")
+
+
+def _delivery(tokenizer, ids):
+    """Only publish a complete, addressed answer. Preserve framing during decoding."""
+    from server.muse_atem_protocol import MuseSyntaxError, parse_muse_turn
+
+    added = tokenizer.get_added_tokens_decoder()
+    parts, controls = [], []
+    start = 0
+    for index, token in enumerate(ids):
+        if token in added:
+            parts.append(tokenizer.decode(ids[start:index]))
+            marker = added[token].content
+            parts.append(marker)
+            controls.append([index, int(token)])
+            start = index + 1
+    result = {"control_ids": controls, "status": "incomplete", "answer": ""}
+    if start != len(ids) or not parts or parts[-1] not in ("<|eot|>", "<|end_of_text|>"):
+        return result
+    raw = "".join(parts)
+    if not raw.lstrip().startswith(("to=", "<|start|>assistant")):
+        result["status"] = "unframed"
+        return result
+    try:
+        turn = parse_muse_turn(raw)
+    except MuseSyntaxError:
+        result["status"] = "invalid"
+        return result
+    if turn.final_text:
+        result.update(status="answered", answer=turn.final_text)
+    elif turn.tool_calls:
+        result["status"] = "tool_call"
+    return result
+
+
+def verify_prompts(directory, reference_dir):
+    """Check archived inputs without loading model weights or decoding private output."""
+    tokenizer = _native_tokenizer(directory)
+    reference = json.loads((reference_dir / "reference.json").read_text())
+    for case in _validate_reference_manifest(reference):
+        name = case["name"]
+        text = _render_prompt(directory, CASES[name], reference["date_string"])
+        ids = tokenizer.encode(text).ids
+        with np.load(reference_dir / f"{name}.npz", allow_pickle=False) as data:
+            _check_ids(ids, data["prompt_ids"], name)
+        print(json.dumps({"name": name, "prompt_bytes_sha256": hashlib.sha256(text.encode()).hexdigest(),
+                          "prompt_tokens": len(ids), "exact_ids": True}))
 
 
 def _resolved_symbol_library(lib: ctypes.CDLL, symbol: str) -> Path:
@@ -263,12 +337,12 @@ def create_reference(
     date_string: str,
 ) -> None:
     import torch
-    from transformers import AutoTokenizer, MuseGlimmerForConditionalGeneration
+    from transformers import MuseGlimmerForConditionalGeneration
 
     overall_started = time.perf_counter_ns()
     output_dir.mkdir(parents=True, exist_ok=True)
     started = time.perf_counter_ns()
-    tokenizer = AutoTokenizer.from_pretrained(model_dir, fix_mistral_regex=True)
+    tokenizer = _native_tokenizer(model_dir)
     tokenizer_load_ms = (time.perf_counter_ns() - started) / 1.0e6
     started = time.perf_counter_ns()
     model = MuseGlimmerForConditionalGeneration.from_pretrained(
@@ -311,7 +385,7 @@ def create_reference(
     with torch.inference_mode():
         for name, prompt in CASES.items():
             case_started = time.perf_counter_ns()
-            prompt_ids = _prompt_ids(tokenizer, prompt, date_string)
+            prompt_ids = _prompt_ids(tokenizer, model_dir, prompt, date_string)
             started = time.perf_counter_ns()
             result = model(
                 input_ids=torch.tensor([prompt_ids], dtype=torch.long),
@@ -350,13 +424,15 @@ def create_reference(
                 generated_ids=np.asarray(generated, dtype=np.int32),
                 logits=np.stack(logits_rows),
             )
+            delivery = _delivery(tokenizer, generated)
             manifest["cases"].append(
                 {
                     "name": name,
                     "prompt": prompt,
                     "prompt_tokens": len(prompt_ids),
                     "generated_tokens": len(generated),
-                    "output": tokenizer.decode(generated, skip_special_tokens=True),
+                    "output": delivery["answer"],
+                    "delivery": delivery,
                     "timing": {
                         "prefill_ms": prefill_ms,
                         "prefill_tokens_per_second": (
@@ -425,8 +501,6 @@ def compare_cke(
     scripts_dir = Path(__file__).resolve().parent
     sys.path.insert(0, str(scripts_dir))
     from compare_ck_prefill_decode_logits_v8 import _extract_logits, _init_model
-
-    from transformers import AutoTokenizer
 
     report = {
         "schema": "cke.v8.muse_glimmer_text_parity",
@@ -550,8 +624,7 @@ def compare_cke(
         decode_calls = max(0, len(expected_ids) - 1)
         wall_ms = (time.perf_counter_ns() - path_started) / 1.0e6
         return {
-            "actual_ids": actual_ids,
-            "actual_output": tokenizer.decode(actual_ids, skip_special_tokens=True),
+            "delivery": _delivery(tokenizer, actual_ids) if not forced else None,
             "bit_exact_logit_rows": exact_rows,
             "finite_logit_rows": finite_rows,
             "first_nonfinite_step": first_nonfinite_step,
@@ -597,9 +670,7 @@ def compare_cke(
         report["provenance"]["loaded_engine_sha256"] = _sha256(loaded_engine)
         report["status"] = "running"
         publish()
-        tokenizer = AutoTokenizer.from_pretrained(
-            runtime_dir, fix_mistral_regex=True
-        )
+        tokenizer = _native_tokenizer(runtime_dir)
         started = time.perf_counter_ns()
         _init_model(lib, runtime_dir)
         report["timing"]["model_init_ms"] = (
@@ -638,28 +709,18 @@ def compare_cke(
                     prompt_ids, expected_ids, expected_logits = (
                         _validate_reference_arrays(case, arrays, vocab)
                     )
-                free = run_path(
-                    prompt_ids, expected_ids, expected_logits, case["name"], False
-                )
-                if free["first_token_divergence"] is None:
-                    forced = dict(free)
-                    forced["execution_reused"] = True
-                    forced["reuse_reason"] = (
-                        "Free-running tokens equal the reference, so both histories are identical."
-                    )
-                else:
-                    forced = run_path(
-                        prompt_ids, expected_ids, expected_logits, case["name"], True
-                    )
-                    forced["execution_reused"] = False
+                _check_ids(_prompt_ids(tokenizer, runtime_dir, CASES[case["name"]],
+                                       reference["date_string"]), prompt_ids, case["name"])
+                free = run_path(prompt_ids, expected_ids, expected_logits, case["name"], False)
+                forced = run_path(prompt_ids, expected_ids, expected_logits, case["name"], True)
+                forced["execution_reused"] = False
                 case_passed = _case_passes(free, forced, len(expected_ids))
                 result.update(
                     {
                         "status": "pass" if case_passed else "fail",
                         "prompt_tokens": len(prompt_ids),
                         "generated_tokens": len(expected_ids),
-                        "reference_ids": expected_ids.tolist(),
-                        "reference_output": case["output"],
+                        "reference_delivery": _delivery(tokenizer, expected_ids.tolist()),
                         "forced_reference_history": forced,
                         "free_running_history": free,
                     }
@@ -741,7 +802,13 @@ def main() -> int:
         type=Path,
         help="Shared library exporting Sleef_expf16_u10 (for example PyTorch libtorch_cpu.so)",
     )
+    prompts = subparsers.add_parser("prompts")
+    prompts.add_argument("--model-dir", required=True, type=Path)
+    prompts.add_argument("--reference-dir", required=True, type=Path)
     args = parser.parse_args()
+    if args.command == "prompts":
+        verify_prompts(args.model_dir, args.reference_dir)
+        return 0
     if args.command == "reference":
         create_reference(args.model_dir, args.output_dir, args.max_tokens, args.date_string)
         return 0

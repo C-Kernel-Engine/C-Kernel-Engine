@@ -71,6 +71,26 @@ class NormalizationCheckedOracleTest(unittest.TestCase):
         return [ptr(x),x.size,x.shape[1],ptr(g),g.size,ptr(b),b.size,
                 ptr(y),y.size,y.shape[1],ptr(scratch),scratch.size,x.shape[0],g.size,1e-12]
 
+    def test_parameterized_epsilon_serial_and_pool(self):
+        pool = self.lib.ck_layernorm_rows_pool_f32
+        pool.argtypes, pool.restype = self.norm.argtypes, self.norm.restype
+        rng = np.random.default_rng(938)
+        x = rng.normal(0, 0.002, (33, 19)).astype('f')
+        gamma = rng.normal(size=19).astype('f')
+        beta = rng.normal(size=19).astype('f')
+        scratch = np.empty(33 * 21, 'f')
+        centered = x.astype('d') - x.mean(axis=1, keepdims=True, dtype='d')
+        for epsilon in (1e-6, 1e-3):
+            denom = np.sqrt((centered ** 2).mean(axis=1, keepdims=True) + epsilon)
+            expected = centered / denom * gamma + beta
+            for fn in (self.norm, pool):
+                with self.subTest(epsilon=epsilon, fn=fn.__name__):
+                    y = np.full_like(x, np.nan)
+                    args = self.norm_args(x, gamma, beta, y, scratch)
+                    args[-1] = epsilon
+                    self.assertEqual(fn(*args), 0)
+                    np.testing.assert_allclose(y, expected, rtol=2e-6, atol=1e-6)
+
     def test_pinned_layernorm_and_repeated_padded_rows(self):
         # The established FP32 LayerNorm family uses a 1e-5 absolute oracle bound.
         # This adapter preserves its reduction, not the AdaLN fixture-reproduction contract.
