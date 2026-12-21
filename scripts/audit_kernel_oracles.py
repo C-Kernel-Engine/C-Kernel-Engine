@@ -6,6 +6,7 @@ prevent a particular provider from running even when the suite succeeds.
 """
 
 import argparse
+import csv
 from collections import Counter, defaultdict
 import json
 from pathlib import Path
@@ -38,15 +39,21 @@ def routes():
     # executing arbitrary commands from kernel metadata.
     recipes = defaultdict(str)
     targets = []
-    makefile = (ROOT / "Makefile").read_text()
+    makefile = (ROOT / "Makefile").read_text().replace("\\\n", " ")
     # Literal command variables, including PROVIDER_MATRIX_RUN.
     variables = dict(re.findall(r"^(\w+)\s*:?=\s*(.*)$", makefile, re.M))
-    for line in makefile.replace("\\\n", " ").splitlines():
+    # Follow literal binary prerequisites such as $(RMSNORM_LLAMA_PRODUCTION_BIN)
+    # through the recipe compiling their C++ source. Keep symbolic names intact.
+
+    def expand(line):
+        return re.sub(r"\$\((\w+)\)", lambda m: variables.get(m[1], m[0]), line)
+
+    for line in makefile.splitlines():
         if line.startswith("\t"):
             for key in targets:
                 recipes[key] += "\n" + line
         elif line.strip() and not line.startswith("#"):
-            match = re.match(r"^([\w. -]+):(?!=)(.*)", line)
+            match = re.match(r"^([\w. $()-]+):(?!=)(.*)", line)
             targets = match[1].split() if match else []
             for key in targets:
                 recipes[key] += "\n" + match[2]
@@ -62,18 +69,15 @@ def routes():
             if target in seen:
                 continue
             seen.add(target)
-            body = re.sub(
-                r"\$\((\w+)\)",
-                lambda m: variables.get(m[1], m[0]),
-                recipes.get(target, ""),
-            )
+            recipe = recipes.get(target, "")
+            body = expand(recipe)
             for path in re.findall(
                 r"(?:tests|unittest)/[\w/.-]+\.(?:py|cpp|c)\b", body
             ):
                 via_make[path].add(root)
             for module in re.findall(r"\btests\.(test_\w+)", body):
                 via_make[f"tests/{module}.py"].add(root)
-            for line in body.splitlines():
+            for line in (recipe + "\n" + body).splitlines():
                 if not line.startswith("\t") or "$(MAKE)" in line:
                     pending.extend(set(line.split()).intersection(recipes))
     return direct, via_make, scheduled
@@ -215,6 +219,18 @@ def audit(report):
             )
         )
 
+    # These are the resolver snapshots checked by test_v8_numerical_contract_coverage.
+    # They cover declared operations only. Provider evidence never certifies a circuit.
+    by_id = {row["id"]: row for row in rows}
+    circuits = defaultdict(set)
+    undeclared = []
+    with (ROOT / "tests/fixtures/v8_numerical_coverage.tsv").open() as file:
+        for binding in csv.DictReader(file, delimiter="\t"):
+            if binding["mode"] == "undeclared":
+                undeclared.append(binding["circuit"])
+            else:
+                circuits[binding["circuit"]].add(binding["provider"])
+
     def counts(group):
         return dict(
             total=len(group),
@@ -232,6 +248,16 @@ def audit(report):
         run=report.get("run_identity"),
         hardware=report.get("runner_hardware"),
         summary=counts(rows),
+        declared_circuit_providers={
+            name: dict(
+                providers=sorted(names),
+                unresolved=sorted(k for k in names if by_id[k]["route"] == "unresolved"),
+                unreviewed=sorted(k for k in names if not by_id[k]["oracle"]),
+                evidence=dict(Counter(by_id[k]["evidence"] for k in sorted(names))),
+            )
+            for name, names in sorted(circuits.items())
+        },
+        circuits_without_direct_contracts=sorted(undeclared),
         backward=counts([r for r in rows if r["backward"]]),
         packed_adjoints=adjoints,
         timing_samples=timings,
