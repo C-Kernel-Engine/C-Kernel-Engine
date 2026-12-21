@@ -2177,5 +2177,77 @@
     ],
     "oracle": "pytorch",
     "python": "vision"
+  },
+  "rmsnorm_forward_llama_production": {
+    "cases": [
+      "qk_norm_decode_serial_t1",
+      "qk_norm_prefill_serial_t1",
+      "decoder_rmsnorm_serial_t1",
+      "qwen36_rmsnorm_serial_t1",
+      "qk_norm_decode_serial_t16",
+      "qk_norm_prefill_serial_t16",
+      "decoder_rmsnorm_serial_t16",
+      "qwen36_rmsnorm_serial_t16",
+      "qk_norm_decode_serial_t20",
+      "qk_norm_prefill_serial_t20",
+      "decoder_rmsnorm_serial_t20",
+      "qwen36_rmsnorm_serial_t20",
+      "qk_norm_decode_serial_t24",
+      "qk_norm_prefill_serial_t24",
+      "decoder_rmsnorm_serial_t24",
+      "qwen36_rmsnorm_serial_t24"
+    ],
+    "make": "test-rmsnorm-llama-production",
+    "oracle": "llama.cpp"
+  },
+  "qk_norm_forward_llama_production": {
+    "cases": [
+      "grouped_qk_1_serial_t1",
+      "grouped_qk_17_serial_t1",
+      "grouped_qk_1_serial_t16",
+      "grouped_qk_17_serial_t16",
+      "grouped_qk_1_serial_t20",
+      "grouped_qk_17_serial_t20",
+      "grouped_qk_1_serial_t24",
+      "grouped_qk_17_serial_t24"
+    ],
+    "make": "test-rmsnorm-llama-production",
+    "oracle": "llama.cpp"
+  },
+  "rmsnorm_forward_llama_production_parallel_prefill": {
+    "cases": [
+      "qk_norm_decode_parallel_t1",
+      "qk_norm_prefill_parallel_t1",
+      "decoder_rmsnorm_parallel_t1",
+      "qwen36_rmsnorm_parallel_t1",
+      "qk_norm_decode_parallel_t16",
+      "qk_norm_prefill_parallel_t16",
+      "decoder_rmsnorm_parallel_t16",
+      "qwen36_rmsnorm_parallel_t16",
+      "qk_norm_decode_parallel_t20",
+      "qk_norm_prefill_parallel_t20",
+      "decoder_rmsnorm_parallel_t20",
+      "qwen36_rmsnorm_parallel_t20",
+      "qk_norm_decode_parallel_t24",
+      "qk_norm_prefill_parallel_t24",
+      "decoder_rmsnorm_parallel_t24",
+      "qwen36_rmsnorm_parallel_t24"
+    ],
+    "make": "test-rmsnorm-llama-production",
+    "oracle": "llama.cpp"
+  },
+  "qk_norm_forward_llama_production_parallel_prefill": {
+    "cases": [
+      "grouped_qk_1_parallel_t1",
+      "grouped_qk_17_parallel_t1",
+      "grouped_qk_1_parallel_t16",
+      "grouped_qk_17_parallel_t16",
+      "grouped_qk_1_parallel_t20",
+      "grouped_qk_17_parallel_t20",
+      "grouped_qk_1_parallel_t24",
+      "grouped_qk_17_parallel_t24"
+    ],
+    "make": "test-rmsnorm-llama-production",
+    "oracle": "llama.cpp"
   }
 }
