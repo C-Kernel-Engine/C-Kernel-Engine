@@ -329,32 +329,45 @@ int ck_causal_mqa_step_checked(const float *query, size_t query_elements, const 
     if (!disjoint(spans, sizeof spans / sizeof spans[0], 2))
         return -1;
 
-    if (r_dim != 1 || t_dim > 2048 || position[0] < 0 || (size_t)position[0] >= t_dim || c_dim != 2 * k_dim ||
+    if (r_dim != 1 || t_dim > 65536 || position[0] < 0 || (size_t)position[0] >= t_dim || c_dim != 2 * k_dim ||
         o_dim != h_dim * k_dim)
         return -1;
     const size_t pos = (size_t)position[0];
     memcpy(next_cache, cache, cache_elements * sizeof(float));
     memcpy(next_cache + pos * c_dim, key, k_dim * sizeof(float));
     memcpy(next_cache + pos * c_dim + k_dim, value, k_dim * sizeof(float));
-    float scores[2048];
+    /* Bound local scratch independently of context. Keep the short prefix
+     * and recompute later scores in the same order after finding the max. */
+    enum { SCORE_TILE = 2048 };
+    float scores[SCORE_TILE];
     for (size_t h = 0; h < h_dim; h++) {
         float max = -INFINITY, sum = 0;
         for (size_t i = 0; i <= pos; i++) {
             float v = 0;
             for (size_t j = 0; j < k_dim; j++)
                 v += query[h * k_dim + j] * next_cache[i * c_dim + j];
-            scores[i] = v / sqrtf((float)k_dim);
-            max = fmaxf(max, scores[i]);
-        }
-        for (size_t i = 0; i <= pos; i++) {
-            scores[i] = expf(scores[i] - max);
-            sum += scores[i];
+            float score = v / sqrtf((float)k_dim);
+            if (i < SCORE_TILE)
+                scores[i] = score;
+            max = fmaxf(max, score);
         }
         float *o = output + h * k_dim;
         memset(o, 0, k_dim * sizeof(float));
-        for (size_t i = 0; i <= pos; i++)
+        for (size_t i = 0; i <= pos; i++) {
+            float score;
+            if (i < SCORE_TILE) {
+                score = scores[i];
+            } else {
+                float v = 0;
+                for (size_t j = 0; j < k_dim; j++)
+                    v += query[h * k_dim + j] * next_cache[i * c_dim + j];
+                score = v / sqrtf((float)k_dim);
+            }
+            float weight = expf(score - max);
+            sum += weight;
             for (size_t j = 0; j < k_dim; j++)
-                o[j] += scores[i] * next_cache[i * c_dim + k_dim + j];
+                o[j] += weight * next_cache[i * c_dim + k_dim + j];
+        }
         for (size_t j = 0; j < k_dim; j++)
             o[j] = rn(o[j] / sum);
     }
