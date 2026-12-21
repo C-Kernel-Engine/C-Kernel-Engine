@@ -51,7 +51,7 @@
     ]
   },
   "tests": {
-    "unit": ["unittest/bf16/test_attn_gate_sigmoid_pytorch_storage_bf16.py"],
+    "unit": ["tests/test_v8_gate_providers.py", "unittest/bf16/test_attn_gate_sigmoid_pytorch_storage_bf16.py"],
     "oracle": "torch.sigmoid(BF16) followed by BF16 multiplication"
   },
   "notes": "Requires Sleef_expf16_u10 from CK_SLEEF_LIBRARY or the process symbol table on AVX-512 hosts."

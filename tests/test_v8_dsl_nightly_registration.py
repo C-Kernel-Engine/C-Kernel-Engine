@@ -30,6 +30,15 @@ class V8DSLNightlyRegistrationTests(unittest.TestCase):
         "test-v8-template-circuit-audit": "v8 Template Circuit/Dataflow Audit",
     }
 
+    def test_f16_gemm_checks_both_activation_contracts(self) -> None:
+        default = nightly.TEST_SUITES["v8_f16_gemm_contract"]
+        self.assertEqual(default.test_file, ROOT / "unittest/test_f16_gemm_llama_contract.py")
+        self.assertFalse(default.explicit_only)
+        key = "v8_f16_gemm_fp32_input"
+        self.assertIn(key, nightly._select_make_targets(category="kernels"))
+        self.assertIn(key, nightly._select_make_targets())
+        self.assertEqual(nightly.MAKE_TARGETS[key]["target"], "test-f16-gemm-llama-contract")
+
     def test_instella_circuit_codegen_is_a_visible_nightly_row(self) -> None:
         suite = nightly.TEST_SUITES.get("v8_instella_moe_circuit_contracts")
         self.assertIsNotNone(suite)
@@ -91,12 +100,15 @@ class V8DSLNightlyRegistrationTests(unittest.TestCase):
         makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
         for test_file in (
             "unittest/test_moe_swiglu_q4k_mixed_parallel.py",
-            "unittest/test_attn_gate_softplus_mul.py",
             "tests/test_v8_rope_split_direct_parallel.py",
             "unittest/bf16/test_vision_position_fp32_interp_bf16.py",
         ):
             with self.subTest(test_file=test_file):
                 self.assertIn(f"@$(PYTHON) {test_file}", makefile)
+
+        self.assertIn(
+            "$(PYTHON) -m pytest -q unittest/test_attn_gate_softplus_mul.py", makefile
+        )
 
     def test_muse_compiler_and_numerical_contracts_are_a_visible_nightly_row(self) -> None:
         entry = nightly.MAKE_TARGETS.get("v8_muse_glimmer_contracts")

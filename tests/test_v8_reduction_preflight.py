@@ -9,7 +9,7 @@ import pytest
 V8 = Path(__file__).resolve().parents[1] / "version/v8"
 sys.path[:0] = [str(V8.parent.parent), str(V8), str(V8 / "scripts")]
 from dsl_compiler.configuration import _load_builtin_template_doc, _expand_numerical_operations
-from dsl_compiler.reduction_preflight import check_circuit_reductions
+from dsl_compiler.reduction_preflight import check_circuit_reductions, missing_reductions
 from version.v8.scripts import resolve_numerical_execution_contracts_v8 as resolver
 
 
@@ -34,6 +34,7 @@ def test_new_circuit_cannot_inherit_an_unbound_provider(name, catalog):
             }
         },
     }
+    assert missing_reductions(circuit, catalog) == {"layer.body.dense custom_norm rmsnorm_forward": 1}
     with pytest.raises(RuntimeError, match=r"custom_norm.*rmsnorm_forward.*required_numerical_contracts"):
         check_circuit_reductions(circuit, catalog)
 
