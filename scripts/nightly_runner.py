@@ -742,6 +742,10 @@ TEST_SUITES = {
         "Noncausal attention VJP vs ordered reference", "training",
         ROOT / "tests" / "test_v8_attention_cross_backward.py", pytest=True,
     ),
+    "bf16_residual_storage": TestSuite(
+        "BF16 residual storage and aliases vs PyTorch", "bf16",
+        BF16_DIR / "test_residual_storage_contract_bf16.py",
+    ),
     "softplus_gate": TestSuite(
         "Softplus head gate broadcast", "kernels",
         UNITTEST_DIR / "test_attn_gate_softplus_mul.py", pytest=True,
@@ -793,6 +797,10 @@ TEST_SUITES = {
     "v8_decoder_reductions": TestSuite(
         "Tree64 Decoder and Routed Expert Reductions", "parity",
         ROOT / "tests" / "test_v8_decoder_reductions.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_block_compositions": TestSuite(
+        "Mixed prefix ordered pairs and tied training", "training",
+        ROOT / "tests/test_v8_block_compositions.py", timeout_sec=420, pytest=True,
     ),
     "v8_mixed_prefix": TestSuite(
         "Mixed Prefix Generated FP32 Parity", "parity",

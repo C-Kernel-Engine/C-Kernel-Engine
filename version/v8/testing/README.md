@@ -293,3 +293,31 @@ orders in ggml. A second comparison uses binary fractions whose partial
 sums are exactly representable, then adds the original bias to the ggml
 result. It checks layout and bias without claiming bit equality on
 arbitrary inputs at these dimensions.
+
+### Mixed-prefix composition
+
+`python scripts/nightly_runner.py --tests v8_block_compositions` exercises
+all 16 ordered pairs drawn from the mixed-prefix notebook's four block types.
+Four five-visit schedules cover every pair once. Each schedule runs with
+distinct weights and with the first two visits sharing a weight slot.
+The generated C, call arguments, arena offsets and intermediate values are
+checked against the declaration and independent NumPy equations.
+
+Training uses the tutorial's supported GQA, DeltaNet, window, full, full
+schedule with a tied final block. PyTorch checks the first loss, scores and
+all parameter gradients. The test also requires finite updates after one
+epoch. This does not establish convergence or arbitrary backward scheduling.
+
+The mixed-prefix declaration now names its checked linear reduction.
+Recreate previously serialized graph declarations with `declare` before
+using the exact graph validator. Weight shapes and initialization are unchanged.
+
+### Composite circuits
+
+The audit keeps the resolver's direct contracts in
+`declared_circuit_providers`. Look under `composite_circuit_providers` for
+component names, explicit bridge providers and their individual evidence.
+The parent provider list is a deduplicated union of direct, inherited and
+bridge candidates. The validator checks stitch interfaces, DeepStack
+arithmetic and the verifier and committer bindings. A child or bridge test
+cannot certify the parent's full execution, cache transitions or checkpoints.
