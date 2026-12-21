@@ -867,6 +867,40 @@ def resolve_explicit_kernel_override(
     return explicit_kernel
 
 
+SWIGLU_WEIGHT_PREFIXES = {
+    "moe_swiglu_expert_mlp": "moe_expert",
+    "shared_swiglu_expert_mlp": "moe_shared",
+    "gated_shared_swiglu_expert_mlp": "moe_shared",
+}
+
+
+def _swiglu_storage_matches(provider: Dict, prefix: str, layer_quant: Dict) -> bool:
+    quant = provider.get("quant", {})
+    weights = {
+        role: str(layer_quant.get(f"{prefix}_{role}", "")).strip().lower()
+        for role in ("gate", "up", "down")
+    }
+    if any(dtype in {"", "none"} for dtype in weights.values()):
+        return False
+    if any(f"{role}_weight" in quant for role in weights):
+        return all(dtype in str(quant.get(f"{role}_weight", "")).split("|")
+                   for role, dtype in weights.items())
+    return (len(set(weights.values())) == 1
+            and weights["gate"] in str(quant.get("weight", "")).split("|"))
+
+
+def validate_resolved_expert_storage(op: str, provider: Dict, layer_quant: Dict) -> None:
+    """A resolved arithmetic plan must still accept the current layer's weights."""
+    prefix = ("moe_shared" if op == "farskip_routed_shared_combine"
+              else SWIGLU_WEIGHT_PREFIXES.get(op))
+    if prefix and not _swiglu_storage_matches(provider, prefix, layer_quant):
+        storage = {role: layer_quant.get(f"{prefix}_{role}") for role in ("gate", "up", "down")}
+        raise RuntimeError(
+            f"HARD PROVIDER STORAGE FAULT: {op} selected {provider.get('id')} "
+            f"with incompatible expert weights {storage}"
+        )
+
+
 def resolve_storage_aware_circuit_provider(
     registry: Dict,
     *,
@@ -881,17 +915,8 @@ def resolve_storage_aware_circuit_provider(
     bf16_dense_matmul: bool,
 ) -> Optional[str]:
     """Resolve storage-sensitive composites before circuit provider defaults."""
-    swiglu_prefixes = {
-        "moe_swiglu_expert_mlp": "moe_expert",
-        "shared_swiglu_expert_mlp": "moe_shared",
-        "gated_shared_swiglu_expert_mlp": "moe_shared",
-    }
-    weight_prefix = swiglu_prefixes.get(template_op)
+    weight_prefix = SWIGLU_WEIGHT_PREFIXES.get(template_op)
     if weight_prefix and kernel_op and isinstance(weight_keys, list) and weight_keys:
-        gate_dtype = str(layer_quant.get(f"{weight_prefix}_gate", "")).lower()
-        up_dtype = str(layer_quant.get(f"{weight_prefix}_up", "")).lower()
-        down_dtype = str(layer_quant.get(f"{weight_prefix}_down", "")).lower()
-
         if explicit_kernel:
             provider = next(
                 (
@@ -908,22 +933,7 @@ def resolve_storage_aware_circuit_provider(
                 phase=mode,
                 fault="HARD CIRCUIT KERNEL FAULT",
             )
-            provider_quant = provider.get("quant", {})
-            requested = {
-                "gate_weight": gate_dtype,
-                "up_weight": up_dtype,
-                "down_weight": down_dtype,
-            }
-            roles_match = all(
-                dtype in str(provider_quant.get(role, "none")).split("|")
-                for role, dtype in requested.items()
-            )
-            generic_weight = str(provider_quant.get("weight", "none"))
-            generic_match = (
-                gate_dtype == up_dtype == down_dtype
-                and gate_dtype in generic_weight.split("|")
-            )
-            if roles_match or generic_match:
+            if _swiglu_storage_matches(provider, weight_prefix, layer_quant):
                 return explicit_kernel
 
         return resolve_swiglu_moe_provider(
