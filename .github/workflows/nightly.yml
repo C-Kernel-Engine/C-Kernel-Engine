@@ -223,6 +223,12 @@ jobs:
           python-version: '3.11'
           cache: 'pip'
 
+      - name: Provide LP64 CBLAS for the checked TabPFN projection
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libblas3
+          python -c "import ctypes, ctypes.util; ctypes.CDLL(ctypes.util.find_library('blas')).cblas_sgemm"
+
       - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip

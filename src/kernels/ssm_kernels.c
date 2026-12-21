@@ -304,6 +304,15 @@ void ssm_conv1d_forward_pytorch_bf16_storage(const float *conv_x,
                                               int num_tokens,
                                               int num_seqs)
 {
+    if (!conv_x || !kernel || !out || kernel_size <= 0 ||
+        num_channels <= 0 || num_tokens <= 0 || num_seqs <= 0) {
+        return;
+    }
+    /* The input span bounds both the kernel and output spans. */
+    const size_t width = (size_t)kernel_size - 1u + (size_t)num_tokens;
+    if (width > SIZE_MAX / sizeof(float) / (size_t)num_channels / (size_t)num_seqs) {
+        return;
+    }
     ssm_conv1d_forward_ref(
         conv_x, kernel, out, kernel_size, num_channels, num_tokens, num_seqs);
     const size_t count =

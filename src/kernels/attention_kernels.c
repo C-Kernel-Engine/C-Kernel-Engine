@@ -6558,7 +6558,7 @@ void attention_forward_decode_head_major_gqa_flash(const float *q_token,
     if (num_heads <= 0 || num_kv_heads <= 0 || kv_tokens <= 0 || cache_capacity <= 0) {
         return;
     }
-    if (kv_tokens > cache_capacity || head_dim <= 0 || aligned_head_dim <= 0) {
+    if (kv_tokens > cache_capacity || head_dim <= 0 || aligned_head_dim < head_dim) {
         return;
     }
 
@@ -6634,7 +6634,7 @@ void attention_forward_decode_head_major_gqa_flash_gemma4(const float *q_token,
     if (num_heads <= 0 || num_kv_heads <= 0 || kv_tokens <= 0 || cache_capacity <= 0) {
         return;
     }
-    if (kv_tokens > cache_capacity || head_dim <= 0 || aligned_head_dim <= 0) {
+    if (kv_tokens > cache_capacity || head_dim <= 0 || aligned_head_dim < head_dim) {
         return;
     }
 
@@ -6678,7 +6678,7 @@ void attention_forward_chunk_head_major_gqa_flash_gemma4(const float *q_chunk,
     if (num_heads <= 0 || num_kv_heads <= 0 || q_tokens <= 0 || kv_tokens <= 0 || cache_capacity <= 0) {
         return;
     }
-    if (kv_tokens > cache_capacity || head_dim <= 0 || aligned_head_dim <= 0) {
+    if (kv_tokens > cache_capacity || head_dim <= 0 || aligned_head_dim < head_dim) {
         return;
     }
 
@@ -10723,7 +10723,7 @@ void attention_forward_decode_head_major_gqa_flash_f16cache(const float *q_token
     if (num_heads <= 0 || num_kv_heads <= 0 || kv_tokens <= 0 || cache_capacity <= 0) {
         return;
     }
-    if (kv_tokens > cache_capacity || head_dim <= 0 || aligned_head_dim <= 0) {
+    if (kv_tokens > cache_capacity || head_dim <= 0 || aligned_head_dim < head_dim) {
         return;
     }
 
