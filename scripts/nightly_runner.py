@@ -742,6 +742,50 @@ TEST_SUITES = {
         "Noncausal attention VJP vs ordered reference", "training",
         ROOT / "tests" / "test_v8_attention_cross_backward.py", pytest=True,
     ),
+    "bf16_gemm_storage": TestSuite(
+        "BF16 GEMM dispatch and workspace vs PyTorch", "bf16",
+        BF16_DIR / "test_gemm_storage_contract_bf16.py",
+    ),
+    "bf16_gelu_erf_storage": TestSuite(
+        "BF16 gelu erf storage", "bf16",
+        BF16_DIR / "test_gelu_erf_storage_bf16.py",
+    ),
+    "bf16_gelu_pytorch_tanh_storage": TestSuite(
+        "BF16 gelu pytorch tanh storage", "bf16",
+        BF16_DIR / "test_gelu_pytorch_tanh_storage_bf16.py",
+    ),
+    "bf16_layernorm_storage_contract": TestSuite(
+        "BF16 layernorm storage contract", "bf16",
+        BF16_DIR / "test_layernorm_storage_contract_bf16.py",
+    ),
+    "bf16_patch_projection_native": TestSuite(
+        "BF16 patch projection native", "bf16",
+        BF16_DIR / "test_patch_projection_native_bf16.py",
+    ),
+    "bf16_qk_norm_pytorch_storage": TestSuite(
+        "BF16 qk norm pytorch storage", "bf16",
+        BF16_DIR / "test_qk_norm_pytorch_storage_bf16.py",
+    ),
+    "bf16_rmsnorm_pytorch_storage": TestSuite(
+        "BF16 rmsnorm pytorch storage", "bf16",
+        BF16_DIR / "test_rmsnorm_pytorch_storage_bf16.py",
+    ),
+    "bf16_swiglu_pytorch_storage": TestSuite(
+        "BF16 swiglu pytorch storage", "bf16",
+        BF16_DIR / "test_swiglu_pytorch_storage_bf16.py",
+    ),
+    "bf16_text_mrope_pytorch": TestSuite(
+        "BF16 text mrope pytorch", "bf16",
+        BF16_DIR / "test_text_mrope_pytorch_bf16.py",
+    ),
+    "bf16_vision_position_fp32_interp": TestSuite(
+        "BF16 vision position fp32 interp", "bf16",
+        BF16_DIR / "test_vision_position_fp32_interp_bf16.py",
+    ),
+    "bf16_residual_storage": TestSuite(
+        "BF16 residual storage and aliases vs PyTorch", "bf16",
+        BF16_DIR / "test_residual_storage_contract_bf16.py",
+    ),
     "softplus_gate": TestSuite(
         "Softplus head gate broadcast", "kernels",
         UNITTEST_DIR / "test_attn_gate_softplus_mul.py", pytest=True,
@@ -782,6 +826,10 @@ TEST_SUITES = {
         "Generated Packed Projection and LoRA Training", "training",
         ROOT / "tests" / "test_v8_packed_lora_training.py", pytest=True,
     ),
+    "v8_gate_providers": TestSuite(
+        "Recurrent Gates and Activation Providers vs PyTorch", "kernels",
+        ROOT / "tests/test_v8_gate_providers.py", pytest=True,
+    ),
     "v8_circuit_providers": TestSuite(
         "Circuit Provider Numerical Comparisons", "kernels",
         ROOT / "tests" / "test_v8_circuit_providers.py", pytest=True,
@@ -793,6 +841,10 @@ TEST_SUITES = {
     "v8_decoder_reductions": TestSuite(
         "Tree64 Decoder and Routed Expert Reductions", "parity",
         ROOT / "tests" / "test_v8_decoder_reductions.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_block_compositions": TestSuite(
+        "Mixed prefix ordered pairs and tied training", "training",
+        ROOT / "tests/test_v8_block_compositions.py", timeout_sec=420, pytest=True,
     ),
     "v8_mixed_prefix": TestSuite(
         "Mixed Prefix Generated FP32 Parity", "parity",
@@ -2625,11 +2677,15 @@ TEST_SUITES = {
         unittest_targets=("tests.test_v8_audio_adaptive_layer_norm_oracle.AdaptiveLayerNormOracleTest.test_fixture_vs_live_oracle",),
         explicit_only=True,
     ),
+    "rwkv7_providers": TestSuite(
+        "RWKV-7 Block Providers vs PyTorch", "kernels",
+        ROOT / "tests" / "test_v8_rwkv7_providers.py", pytest=True,
+    ),
     "rwkv7_decode_oracle": TestSuite(
         "RWKV-7 Decode Pinned Fixture and Robustness", "kernels",
         ROOT / "tests" / "test_v8_rwkv7_decode_oracle.py",
         unittest_targets=tuple("tests.test_v8_rwkv7_decode_oracle.Rwkv7DecodeOracleTest." + name for name in (
-            "test_tail_alias_contract",
+            "test_tail_alias_contract", "test_norm_kk_independent_heads",
             "test_committed_torch_fixture", "test_optimized_matches_scalar",
             "test_finite_overflow", "test_boundary_odd_dims",
             "test_saturation_zero_norms", "test_long_recurrence_changing_inputs",
@@ -2937,6 +2993,10 @@ TEST_SUITES = {
     "ssm_conv": TestSuite("SSM Conv Forward and Backward", "training", UNITTEST_DIR / "test_ssm_conv.py"),
     "attn_gate_sigmoid_mul": TestSuite("Attn Gate Sigmoid Mul Forward and Backward", "training", UNITTEST_DIR / "test_attn_gate_sigmoid_mul.py", pytest=True),
     "split_q_gate": TestSuite("Split Q Gate Forward and Backward", "training", UNITTEST_DIR / "test_split_q_gate.py", pytest=True),
+    "concurrent_build_stamp": TestSuite(
+        "Concurrent Make flag stamp updates", "kernels",
+        ROOT / "tests/test_nightly_build_stamp.py", pytest=True,
+    ),
     "kernel_oracle_audit": TestSuite(
         "Kernel Oracle Audit Contracts", "kernels",
         ROOT / "tests/test_kernel_oracle_audit.py", pytest=True,
@@ -3183,6 +3243,26 @@ MAKE_TARGETS = {
     #     "target": "smollm-train-parity",
     #     "timeout_sec": 600,
     # },
+    "f32_gemm_llama_production": {
+        "name": "FP32 GEMM and bias vs ggml",
+        "category": "parity",
+        "target": "test-f32-gemm-llama-production",
+        "env": {"CK_F32_GEMM_ORACLE_THREADS": "1 16 20 24"},
+        "timeout_sec": 300,
+    },
+    "ssm_conv_llama_production": {
+        "name": "SSM convolution arithmetic and ggml classification",
+        "category": "parity",
+        "target": "test-ssm-conv-llama-production",
+        "env": {"CK_SSM_CONV_ORACLE_THREADS": "1 16 20 24"},
+        "timeout_sec": 300,
+    },
+    "geglu_ggml_native": {
+        "name": "GeGLU aliases vs ggml",
+        "category": "parity",
+        "target": "test-geglu-ggml-native",
+        "timeout_sec": 300,
+    },
     "rmsnorm_llama_production": {
         "name": "RMSNorm and grouped QK wrappers vs llama.cpp",
         "category": "parity",
@@ -4323,6 +4403,24 @@ def run_python_test(suite: TestSuite, verbose: bool = False) -> TestResult:
             ),
             "",
         )
+
+        # Standalone BF16 probes use a zero exit code for unsupported ISAs
+        # and libraries. A partial run cannot certify the complete suite.
+        if suite.test_file.parent == BF16_DIR and not suite.pytest:
+            for line in combined_output.splitlines():
+                optional = re.fullmatch(r"(\S+) \[SKIP\] (.+)", line.strip())
+                if optional:
+                    name, reason = optional.groups()
+                    sub_tests.append(SubTestResult(
+                        name=name, case_id=name, status="not_tested",
+                        evidence_kind="test_execution", metadata={"outcome": reason},
+                    ))
+                    if not any(case.status == "pass" for case in sub_tests):
+                        explicit_skip = reason
+                    continue
+                if re.search(r"(?:^|\[|:\s*)SKIP(?:\s*:|\s*\()", line.strip(), re.I):
+                    explicit_skip = line.strip()
+                    break
 
         counts = re.search(r"Ran (\d+) tests?", combined_output)
         skips = re.search(r"OK \(skipped=(\d+)\)", combined_output)

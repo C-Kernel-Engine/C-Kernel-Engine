@@ -8331,7 +8331,7 @@ ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_append_f16
     if (!q || !k_cache || !v_cache || !output || !workspace || num_heads <= 0 ||
         num_kv_heads <= 0 || num_heads % num_kv_heads != 0 ||
         query_tile_size <= 0 || q_tokens < query_tile_size || past_tokens < 0 ||
-        past_tokens + q_tokens > cache_capacity || head_dim <= 0 ||
+        past_tokens > cache_capacity || q_tokens > cache_capacity - past_tokens || head_dim <= 0 ||
         aligned_head_dim < head_dim || query_tile_size < 16 ||
         query_tile_size > 128 || query_tile_size % 16 != 0 ||
         concurrent_query_tiles <= 0 || concurrent_query_tiles > 4) {
@@ -8438,6 +8438,10 @@ ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_append_f16
     int route_query_tile_size,
     int route_concurrent_query_tiles)
 {
+    if (q_tokens <= 0 || past_tokens < 0 || past_tokens > cache_capacity ||
+        q_tokens > cache_capacity - past_tokens) {
+        return CK_ATTENTION_STATUS_INVALID_ARGUMENT;
+    }
     if (route_num_heads <= 0 || route_num_kv_heads <= 0 ||
         route_num_heads % route_num_kv_heads != 0 || route_head_dim <= 0 ||
         route_query_tokens <= 0 || route_min_kv_tokens < route_query_tokens ||
@@ -8486,7 +8490,7 @@ ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_append_f16
 {
     if (!q || !k_cache || !v_cache || !output || num_heads <= 0 ||
         num_kv_heads <= 0 || q_tokens < CK_GGML_FA_TILE_Q || past_tokens < 0 ||
-        past_tokens + q_tokens > cache_capacity || head_dim <= 0 ||
+        past_tokens > cache_capacity || q_tokens > cache_capacity - past_tokens || head_dim <= 0 ||
         aligned_head_dim < head_dim) {
         return CK_ATTENTION_STATUS_INVALID_ARGUMENT;
     }
@@ -8515,7 +8519,7 @@ ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_append_f16
 {
     if (!q || !k_cache || !v_cache || !output ||
         num_heads <= 0 || num_kv_heads <= 0 || q_tokens <= 0 ||
-        past_tokens < 0 || past_tokens + q_tokens > cache_capacity ||
+        past_tokens < 0 || past_tokens > cache_capacity || q_tokens > cache_capacity - past_tokens ||
         head_dim <= 0 || aligned_head_dim < head_dim) {
         return CK_ATTENTION_STATUS_INVALID_ARGUMENT;
     }
@@ -8903,7 +8907,7 @@ static ck_attention_status_t ck_attention_forward_causal_head_major_gqa_prefill_
 {
     if (!q || !k_cache || !v_cache || !output || !segment_lengths ||
         num_segments <= 0 || num_heads <= 0 || num_kv_heads <= 0 ||
-        q_tokens <= 0 || past_tokens < 0 || past_tokens + q_tokens > cache_capacity ||
+        q_tokens <= 0 || past_tokens < 0 || past_tokens > cache_capacity || q_tokens > cache_capacity - past_tokens ||
         head_dim <= 0 || aligned_head_dim < head_dim) {
         return CK_ATTENTION_STATUS_INVALID_ARGUMENT;
     }
@@ -10678,7 +10682,7 @@ ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_full_bf16c
         num_heads <= 0 || num_kv_heads <= 0 ||
         num_heads % num_kv_heads != 0 ||
         q_tokens <= 0 || past_tokens < 0 ||
-        past_tokens + q_tokens > cache_capacity ||
+        past_tokens > cache_capacity || q_tokens > cache_capacity - past_tokens ||
         head_dim <= 0 || aligned_head_dim < head_dim) {
         return CK_ATTENTION_STATUS_INVALID_ARGUMENT;
     }

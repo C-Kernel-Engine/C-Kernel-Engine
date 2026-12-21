@@ -38,7 +38,7 @@
     "arithmetic": {"partial_accumulator": "fp64", "merge_order": "none", "deterministic": true, "thread_count_changes_arithmetic_order": false, "split_strategy": "independent_outputs"}
   }],
   "tests": {
-    "unit": ["tests/test_v8_prefill_independent_row_parallel.py", "unittest/test_recurrent_norm_gate.py"],
+    "unit": ["tests/test_v8_gate_providers.py", "tests/test_v8_prefill_independent_row_parallel.py", "unittest/test_recurrent_norm_gate.py"],
     "parity": [{"kind": "llama.cpp_production_graph", "command": "make test-deltanet-llamacpp-production", "tolerance": "0"}]
   },
   "call_abi": {"version": 1, "params": [
