@@ -61,7 +61,10 @@ def build_runtime(folder, queries, memory, *, heads=4, kv_heads=2, head_dim=3,
             },
         },
     }
-    if provider == "attention_ranges_checked_bf16":
+    if math_attention:
+        op["op"] = "attention_ranges_bf16_output_only"
+        del op["kernel"]
+    elif provider == "attention_ranges_checked_bf16":
         op["op"] = "attention_packed_scalar_fp64"
         del op["kernel"]
     elif tree64 or pv_fp32 or lanes_and_pairs:
@@ -95,6 +98,25 @@ def build_runtime(folder, queries, memory, *, heads=4, kv_heads=2, head_dim=3,
             "body": {"type": "dense", "ops": [op]}, "footer": [],
         }},
     }
+    if provider == "attention_ranges_checked_f32":
+        graph["required_numerical_contracts"] = {
+            "attention_ranges_checked": {
+                "op": "attention_ranges_checked",
+                "operation_interface": "attention.two_ranges.token_major.gqa.fp32.checked.v1",
+                "template_ops": ["attention_ranges_checked"],
+                "phases": {"prefill": {
+                    "contract_id": "attention_ranges_scalar_fp64_dot_fp32_scores_fp64_softmax",
+                    "validation": "validated",
+                    "evidence": "tests/test_v8_attention_ranges_checked.py::test_generated_clean_prefix_and_active_block_against_pytorch",
+                }},
+                "checkpoint": {
+                    "id": "checked.attention_ranges_checked",
+                    "producer": "attention_ranges_checked",
+                    "logical_layout": "token_major",
+                    "axis_names": ["token", "channel"],
+                },
+            },
+        }
     dtypes = {"ranges": "i32"}
     if bf16:
         dtypes.update(dict.fromkeys(("query", "key", "value", "output"), "bf16"))
@@ -108,11 +130,17 @@ def build_runtime(folder, queries, memory, *, heads=4, kv_heads=2, head_dim=3,
     path.write_text(json.dumps(graph))
     layout, calls, _, lib, invoke = compile_native_graph(folder, source, path)
     assert [row["function"] for row in calls["operations"]] == [f"ck_{provider}"]
-    if tree64 or pv_fp32 or lanes_and_pairs or provider == "attention_ranges_checked_bf16":
+    if provider == "attention_ranges_checked_f32":
+        assert calls["operations"][0]["resolved_contract"]["resolved_contract_id"] == (
+            "attention_ranges_scalar_fp64_dot_fp32_scores_fp64_softmax"
+        )
+    elif bf16 and relative_rows is None:
         from version.v8.scripts.codegen_checked_calls_v8 import CheckedCallCodegenError, emit_checked_calls
         row = calls["operations"][0]
-        expected = ("attention_ranges_scalar_fp64_reduction_bf16_eager_boundaries"
-                    if provider == "attention_ranges_checked_bf16" else provider)
+        expected = {
+            "attention_ranges_checked_bf16": "attention_ranges_scalar_fp64_reduction_bf16_eager_boundaries",
+            "attention_ranges_checked_bf16_math": "attention_ranges_scalar_fp64_reduction_bf16_output_only",
+        }.get(provider, provider)
         assert row["resolved_contract"]["resolved_contract_id"] == expected
         stale = {**calls, "operations": [{**row, "op": "attention_ranges_checked"}]}
         with pytest.raises(CheckedCallCodegenError, match="numerical contract"):

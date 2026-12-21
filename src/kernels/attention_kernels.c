@@ -4413,8 +4413,7 @@ static void attention_forward_head_major_gqa_flash_impl(const float *q,
                                                           aligned_head_dim,
                                                           kv_stride_tokens,
                                                           strict_scale)) {
-            free(rounded_kv);
-            return;
+            goto release_rounded_kv;
         }
 #endif
         float *score_row = (float *) alloca((size_t) T * sizeof(float));
@@ -4478,8 +4477,7 @@ static void attention_forward_head_major_gqa_flash_impl(const float *q,
                 }
             }
         }
-        free(rounded_kv);
-        return;
+        goto release_rounded_kv;
     }
 
     // Select SIMD implementation based on compile-time CPU features
@@ -4514,8 +4512,7 @@ static void attention_forward_head_major_gqa_flash_impl(const float *q,
                 .scale = scale,
             };
             ck_threadpool_dispatch_n(pool, active, ck_attention_full_qblock8_work, &args);
-            free(rounded_kv);
-            return;
+            goto release_rounded_kv;
         }
     }
 
@@ -4538,8 +4535,7 @@ static void attention_forward_head_major_gqa_flash_impl(const float *q,
                 .scale = scale,
             };
             ck_threadpool_dispatch_n(pool, active, ck_attention_full_qblock4_work, &args);
-            free(rounded_kv);
-            return;
+            goto release_rounded_kv;
         }
     }
 #endif
@@ -4563,8 +4559,7 @@ static void attention_forward_head_major_gqa_flash_impl(const float *q,
                 .scale = scale,
             };
             ck_threadpool_dispatch_n(pool, active, ck_attention_full_grid_work, &args);
-            free(rounded_kv);
-            return;
+            goto release_rounded_kv;
         }
     }
 
@@ -4585,6 +4580,7 @@ static void attention_forward_head_major_gqa_flash_impl(const float *q,
         }
     }
 
+release_rounded_kv:
     free(rounded_kv);
 
 #undef FLASH_QUERY_IMPL
