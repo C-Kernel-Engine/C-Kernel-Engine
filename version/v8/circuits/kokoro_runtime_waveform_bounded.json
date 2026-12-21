@@ -36417,6 +36417,210 @@
           "frame"
         ]
       }
+    },
+    "audio_conv1d_dilated_checked": {
+      "op": "audio_conv1d_dilated_checked",
+      "template_ops": [
+        "audio_conv1d_dilated_checked"
+      ],
+      "operation_interface": "audio.conv1d.dilated.checked.channel_major.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_conv1d_dilated_checked_scalar_fma_fp32",
+          "validation": "validated",
+          "evidence": "tests/test_v8_kokoro_source_residual_prefix.py"
+        }
+      },
+      "checkpoint": {
+        "id": "kokoro.source.source_res0_conv0",
+        "producer": "source_res0_conv0",
+        "logical_layout": "channel_major",
+        "axis_names": [
+          "channel",
+          "frame"
+        ]
+      }
+    },
+    "audio_adain_instance_norm": {
+      "op": "audio_adain_instance_norm",
+      "template_ops": [
+        "audio_adain_instance_norm"
+      ],
+      "operation_interface": "audio.adain_instance_norm.channel_major.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_adain_instance_norm_biased_channel_fp64_stats_fp32_affine",
+          "validation": "validated",
+          "evidence": "tests/test_v8_audio_adain_instance_norm_oracle.py"
+        }
+      },
+      "checkpoint": {
+        "id": "kokoro.prosody.f0_norm0_output",
+        "producer": "f0_norm0_output",
+        "logical_layout": "channel_major",
+        "axis_names": [
+          "channel",
+          "frame"
+        ]
+      }
+    },
+    "audio_conv_transpose1d_dense_checked": {
+      "op": "audio_conv_transpose1d_dense_checked",
+      "template_ops": [
+        "audio_conv_transpose1d_dense_checked"
+      ],
+      "operation_interface": "audio.conv_transpose1d.dense.checked.channel_major.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_conv_transpose1d_dense_input_frame_tap_fma_fp32",
+          "validation": "validated",
+          "evidence": "tests/test_v8_audio_dense_deconv_oracle.py"
+        }
+      },
+      "checkpoint": {
+        "id": "kokoro.generator.generator_stage0_upsample",
+        "producer": "generator_stage0_upsample",
+        "logical_layout": "channel_major",
+        "axis_names": [
+          "channel",
+          "frame"
+        ]
+      }
+    },
+    "audio_conv_transpose1d_depthwise_checked": {
+      "op": "audio_conv_transpose1d_depthwise_checked",
+      "template_ops": [
+        "audio_conv_transpose1d_depthwise_checked"
+      ],
+      "operation_interface": "audio.conv_transpose1d.depthwise.checked.channel_major.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_conv_transpose1d_depthwise_ascending_fma_fp32",
+          "validation": "validated",
+          "evidence": "tests/test_v8_audio_prosody_upsample_oracle.py"
+        }
+      },
+      "checkpoint": {
+        "id": "kokoro.prosody.f0_block1_pool",
+        "producer": "f0_block1_pool",
+        "logical_layout": "channel_major",
+        "axis_names": [
+          "channel",
+          "frame"
+        ]
+      }
+    },
+    "audio_harmonic_source_checked": {
+      "op": "audio_harmonic_source_checked",
+      "template_ops": [
+        "audio_harmonic_source_checked"
+      ],
+      "operation_interface": "audio.harmonic_source.frame_f0.gaussian.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_harmonic_source_wide_cumsum_weighted_fma_phase_fp32",
+          "validation": "validated",
+          "evidence": "tests/test_v8_audio_harmonic_source_weighted_fma_oracle.py"
+        }
+      },
+      "checkpoint": {
+        "id": "kokoro.source.source_harmonics",
+        "producer": "source_harmonics",
+        "logical_layout": "sample_major",
+        "axis_names": [
+          "sample",
+          "harmonic"
+        ]
+      }
+    },
+    "audio_stft_mag_phase_checked": {
+      "op": "audio_stft_mag_phase_checked",
+      "template_ops": [
+        "audio_stft_mag_phase_checked"
+      ],
+      "operation_interface": "audio.stft.magnitude_phase.centered_reflect_hann.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_stft_mag_phase_direct_f64_accum_fp32",
+          "validation": "validated",
+          "evidence": "tests/test_v8_audio_stft_mag_phase_oracle.py"
+        }
+      },
+      "checkpoint": {
+        "id": "kokoro.source.source_stft_channels",
+        "producer": "source_stft_channels",
+        "logical_layout": "channel_major",
+        "axis_names": [
+          "channel",
+          "frame"
+        ]
+      }
+    },
+    "audio_istft_mag_phase": {
+      "op": "audio_istft_mag_phase",
+      "template_ops": [
+        "audio_istft_mag_phase"
+      ],
+      "operation_interface": "audio.istft.magnitude_phase.centered_hann.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_istft_mag_phase_centered_hann_ola_fp32",
+          "validation": "validated",
+          "evidence": "tests/test_v8_audio_istft_oracle.py"
+        }
+      },
+      "checkpoint": {
+        "id": "kokoro.generator.generator_waveform",
+        "producer": "generator_waveform",
+        "logical_layout": "sample_contiguous",
+        "axis_names": [
+          "sample"
+        ]
+      }
+    },
+    "audio_duration_logits_to_frames": {
+      "op": "audio_duration_logits_to_frames",
+      "template_ops": [
+        "audio_duration_logits_to_frames"
+      ],
+      "operation_interface": "audio.duration_logits.sigmoid_sum_round_even.checked.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_duration_logits_sigmoid_sum_round_even_fp32",
+          "validation": "validated",
+          "evidence": "tests/test_v8_audio_duration_logits_oracle.py"
+        }
+      },
+      "checkpoint": {
+        "id": "kokoro.duration.frames",
+        "producer": "duration_frames",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token"
+        ]
+      }
+    },
+    "runtime_extent_sum": {
+      "op": "runtime_extent_sum",
+      "template_ops": [
+        "runtime_extent_sum"
+      ],
+      "operation_interface": "runtime.extent.sum_checked.i32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "runtime_extent_sum_checked_i32",
+          "validation": "validated",
+          "evidence": "tests/test_v8_runtime_extent_kernel.py"
+        }
+      },
+      "checkpoint": {
+        "id": "kokoro.runtime.valid_length",
+        "producer": "check_tokens",
+        "logical_layout": "scalar",
+        "axis_names": [
+          "length"
+        ]
+      }
     }
   },
   "runtime_lengths": {
