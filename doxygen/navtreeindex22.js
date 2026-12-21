@@ -1,14 +1,15 @@
 var NAVTREEINDEX22 =
 {
-"qk__norm__kernels_8c.html#a78420e30999558da045c41f3a26f6a7e":[2,0,1,1,178,7],
-"qk__norm__kernels_8c.html#a84e08713e6234a99c0559a1538fa7a0c":[2,0,1,1,178,20],
-"qk__norm__kernels_8c.html#a9a068ed02d809a81a23f09e61b820baf":[2,0,1,1,178,16],
-"qk__norm__kernels_8c.html#a9d288461faa85bf5221bd23ec71650f1":[2,0,1,1,178,22],
+"qk__norm__kernels_8c.html#a7520c628ab3cdfbb8b5d6303a2db125a":[2,0,1,1,178,7],
+"qk__norm__kernels_8c.html#a78420e30999558da045c41f3a26f6a7e":[2,0,1,1,178,8],
+"qk__norm__kernels_8c.html#a84e08713e6234a99c0559a1538fa7a0c":[2,0,1,1,178,21],
+"qk__norm__kernels_8c.html#a9a068ed02d809a81a23f09e61b820baf":[2,0,1,1,178,17],
+"qk__norm__kernels_8c.html#a9d288461faa85bf5221bd23ec71650f1":[2,0,1,1,178,23],
 "qk__norm__kernels_8c.html#aa2928cdac0b208401493b0b4ba405785":[2,0,1,1,178,1],
 "qk__norm__kernels_8c.html#ac094b4db531cfe6007a2a579eea9fa2e":[2,0,1,1,178,3],
-"qk__norm__kernels_8c.html#aca68d7dda1a7de9ff926920804751db0":[2,0,1,1,178,15],
-"qk__norm__kernels_8c.html#ae67acb71f1be377608b0f2ccc63361c7":[2,0,1,1,178,13],
-"qk__norm__kernels_8c.html#af86dc450313b9669b3fff9d6b3f01e71":[2,0,1,1,178,14],
+"qk__norm__kernels_8c.html#aca68d7dda1a7de9ff926920804751db0":[2,0,1,1,178,16],
+"qk__norm__kernels_8c.html#ae67acb71f1be377608b0f2ccc63361c7":[2,0,1,1,178,14],
+"qk__norm__kernels_8c.html#af86dc450313b9669b3fff9d6b3f01e71":[2,0,1,1,178,15],
 "qk__norm__kernels_8c_source.html":[2,0,1,1,178],
 "quantize__row__q8__k__avx2_8c.html":[2,0,1,1,180],
 "quantize__row__q8__k__avx2_8c.html#a4dcada19df0f80a18a9c5ebd2c4b9a35":[2,0,1,1,180,0],
@@ -248,6 +249,5 @@ var NAVTREEINDEX22 =
 "rope__kernels_8c.html#a4c97ae3ae0420f432396fbccba6f8fb7":[2,0,1,1,198,36],
 "rope__kernels_8c.html#a4ca7194feba7c685c785745f11434517":[2,0,1,1,198,20],
 "rope__kernels_8c.html#a4ddd6e3d631adc6053c270ac1679063a":[2,0,1,1,198,77],
-"rope__kernels_8c.html#a4ef11be6ebef160544f26df8389e273a":[2,0,1,1,198,27],
-"rope__kernels_8c.html#a529fb6b3009986d799425b374d6f644f":[2,0,1,1,198,45]
+"rope__kernels_8c.html#a4ef11be6ebef160544f26df8389e273a":[2,0,1,1,198,27]
 };

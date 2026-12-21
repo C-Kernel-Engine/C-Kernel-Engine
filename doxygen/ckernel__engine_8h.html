@@ -47432,36 +47432,17 @@ Functions</h2></td></tr>
         </tr>
       </table>
 </div><div class="memdoc">
-<p>Backward pass for per-head QK RMSNorm.</p>
-<p>This computes:</p><ul>
-<li>d_q / d_k for the Q and K activations</li>
-<li>d_q_gamma / d_k_gamma for shared per-head gamma vectors</li>
-</ul>
-<p>Implementation is reference-first and deterministic: 1) recompute row rstd values from saved q/k inputs 2) call rmsnorm_backward on flattened [rows, head_dim] views </p>
 
-<p class="definition">Definition at line <a class="el" href="qk__norm__kernels_8c_source.html#l00456">456</a> of file <a class="el" href="qk__norm__kernels_8c_source.html">qk_norm_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  463</span>{</div>
-<div class="line"><span class="lineno">  464</span>    <span class="keywordtype">int</span> q_rows = num_heads * num_tokens;</div>
-<div class="line"><span class="lineno">  465</span>    <span class="keywordtype">int</span> k_rows = num_kv_heads * num_tokens;</div>
-<div class="line"><span class="lineno">  466</span> </div>
-<div class="line"><span class="lineno">  467</span>    <span class="keywordflow">if</span> (q_rows &gt; 0) {</div>
-<div class="line"><span class="lineno">  468</span>        <span class="keywordtype">float</span> q_rstd_cache[q_rows];</div>
-<div class="line"><span class="lineno">  469</span>        <a class="code hl_function" href="qk__norm__kernels_8c.html#a48e379366322fa62710bcaf06de7b816">qk_norm_compute_rstd</a>(q_in, q_rstd_cache, q_rows, head_dim, eps);</div>
-<div class="line"><span class="lineno">  470</span>        <a class="code hl_function" href="qk__norm__kernels_8c.html#aca68d7dda1a7de9ff926920804751db0">rmsnorm_backward</a>(d_q_out, q_in, q_gamma, q_rstd_cache,</div>
-<div class="line"><span class="lineno">  471</span>                         d_q_in, d_q_gamma, q_rows, head_dim, head_dim);</div>
-<div class="line"><span class="lineno">  472</span>    }</div>
-<div class="line"><span class="lineno">  473</span> </div>
-<div class="line"><span class="lineno">  474</span>    <span class="keywordflow">if</span> (k_rows &gt; 0) {</div>
-<div class="line"><span class="lineno">  475</span>        <span class="keywordtype">float</span> k_rstd_cache[k_rows];</div>
-<div class="line"><span class="lineno">  476</span>        <a class="code hl_function" href="qk__norm__kernels_8c.html#a48e379366322fa62710bcaf06de7b816">qk_norm_compute_rstd</a>(k_in, k_rstd_cache, k_rows, head_dim, eps);</div>
-<div class="line"><span class="lineno">  477</span>        <a class="code hl_function" href="qk__norm__kernels_8c.html#aca68d7dda1a7de9ff926920804751db0">rmsnorm_backward</a>(d_k_out, k_in, k_gamma, k_rstd_cache,</div>
-<div class="line"><span class="lineno">  478</span>                         d_k_in, d_k_gamma, k_rows, head_dim, head_dim);</div>
-<div class="line"><span class="lineno">  479</span>    }</div>
-<div class="line"><span class="lineno">  480</span>}</div>
-<div class="ttc" id="aqk__norm__kernels_8c_html_a48e379366322fa62710bcaf06de7b816"><div class="ttname"><a href="qk__norm__kernels_8c.html#a48e379366322fa62710bcaf06de7b816">qk_norm_compute_rstd</a></div><div class="ttdeci">static void qk_norm_compute_rstd(const float *input, float *rstd_cache, int rows, int head_dim, float eps)</div><div class="ttdef"><b>Definition</b> <a href="qk__norm__kernels_8c_source.html#l00288">qk_norm_kernels.c:288</a></div></div>
-<div class="ttc" id="aqk__norm__kernels_8c_html_aca68d7dda1a7de9ff926920804751db0"><div class="ttname"><a href="qk__norm__kernels_8c.html#aca68d7dda1a7de9ff926920804751db0">rmsnorm_backward</a></div><div class="ttdeci">void rmsnorm_backward(const float *d_output, const float *input, const float *gamma, const float *rstd_cache, float *d_input, float *d_gamma, int tokens, int d_model, int aligned_embed_dim)</div><div class="ttdef"><b>Definition</b> <a href="rmsnorm__kernels_8c_source.html#l00936">rmsnorm_kernels.c:936</a></div></div>
+<p class="definition">Definition at line <a class="el" href="qk__norm__kernels_8c_source.html#l00476">476</a> of file <a class="el" href="qk__norm__kernels_8c_source.html">qk_norm_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  483</span>{</div>
+<div class="line"><span class="lineno">  484</span>    <a class="code hl_function" href="qk__norm__kernels_8c.html#a11c0d26904686f5b1ada7f682911370a">qk_norm_backward_rows</a>(d_q_out, q_in, q_gamma, d_q_in, d_q_gamma,</div>
+<div class="line"><span class="lineno">  485</span>                          num_heads * num_tokens, head_dim, eps);</div>
+<div class="line"><span class="lineno">  486</span>    <a class="code hl_function" href="qk__norm__kernels_8c.html#a11c0d26904686f5b1ada7f682911370a">qk_norm_backward_rows</a>(d_k_out, k_in, k_gamma, d_k_in, d_k_gamma,</div>
+<div class="line"><span class="lineno">  487</span>                          num_kv_heads * num_tokens, head_dim, eps);</div>
+<div class="line"><span class="lineno">  488</span>}</div>
+<div class="ttc" id="aqk__norm__kernels_8c_html_a11c0d26904686f5b1ada7f682911370a"><div class="ttname"><a href="qk__norm__kernels_8c.html#a11c0d26904686f5b1ada7f682911370a">qk_norm_backward_rows</a></div><div class="ttdeci">static void qk_norm_backward_rows(const float *dy, const float *x, const float *gamma, float *dx, float *dg, int rows, int width, float eps)</div><div class="ttdef"><b>Definition</b> <a href="qk__norm__kernels_8c_source.html#l00448">qk_norm_kernels.c:448</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="qk__norm__kernels_8c_source.html#l00288">qk_norm_compute_rstd()</a>, and <a class="el" href="rmsnorm__kernels_8c_source.html#l00936">rmsnorm_backward()</a>.</p>
+<p class="reference">References <a class="el" href="qk__norm__kernels_8c_source.html#l00448">qk_norm_backward_rows()</a>.</p>
 
 </div>
 </div>

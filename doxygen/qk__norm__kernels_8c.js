@@ -10,6 +10,7 @@ var qk__norm__kernels_8c =
     [ "q_norm_forward", "qk__norm__kernels_8c.html#aa2928cdac0b208401493b0b4ba405785", null ],
     [ "qk_norm_backward", "qk__norm__kernels_8c.html#a65aaed2762fb5c6959701a6f6971ea08", null ],
     [ "qk_norm_backward_last_isa", "qk__norm__kernels_8c.html#ac094b4db531cfe6007a2a579eea9fa2e", null ],
+    [ "qk_norm_backward_rows", "qk__norm__kernels_8c.html#a11c0d26904686f5b1ada7f682911370a", null ],
     [ "qk_norm_compute_rstd", "qk__norm__kernels_8c.html#a48e379366322fa62710bcaf06de7b816", null ],
     [ "qk_norm_compute_rstd_scalar", "qk__norm__kernels_8c.html#a1510a0e84bb99232ccce7b8198d2855f", null ],
     [ "qk_norm_forward", "qk__norm__kernels_8c.html#a7520c628ab3cdfbb8b5d6303a2db125a", null ],

@@ -1,5 +1,6 @@
 var NAVTREEINDEX28 =
 {
+"structMemoryInfo.html":[1,0,108],
 "structMemoryInfo.html#a0ff8aa8993baa2138de40490c4545fff":[1,0,108,10],
 "structMemoryInfo.html#a2409920ad9ccdec3d75c1d81f1a664d2":[1,0,108,11],
 "structMemoryInfo.html#a3f07269515a43e096aa98be0daa48f46":[1,0,108,7],
@@ -248,6 +249,5 @@ var NAVTREEINDEX28 =
 "structck__block__iq3__s.html#af9759cc62ffccc6eabdab5ee7e3e4513":[1,0,18,0],
 "structck__block__iq3__xxs.html":[1,0,19],
 "structck__block__iq3__xxs.html#a6464d1cd317719299ea7b198d5b70f6a":[1,0,19,0],
-"structck__block__iq3__xxs.html#a7a1ec10d83bebe98ba53e6652dd30307":[1,0,19,2],
-"structck__block__iq3__xxs.html#ada55438929900fc2e26502f546a85746":[1,0,19,1]
+"structck__block__iq3__xxs.html#a7a1ec10d83bebe98ba53e6652dd30307":[1,0,19,2]
 };
