@@ -47,6 +47,7 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 from capability_evidence import build_report as build_capability_evidence_report
+from kernel_map_tests import MAP_MAKE, MAP_PYTEST, MAP_SCRIPTS
 from verify_nightly_results import execution_errors, invalid_measurement
 
 UNITTEST_DIR = ROOT / "unittest"
@@ -736,6 +737,38 @@ TEST_SUITES = {
     "v8_cohere_asr_v2_attention": TestSuite(
         "Cohere ASR Cross Attention", "kernels",
         ROOT / "tests" / "test_v8_cohere_asr_v2_attention.py", pytest=True,
+    ),
+    "v8_cross_backward": TestSuite(
+        "Noncausal attention VJP vs ordered reference", "training",
+        ROOT / "tests" / "test_v8_attention_cross_backward.py", pytest=True,
+    ),
+    "softplus_gate": TestSuite(
+        "Softplus head gate broadcast", "kernels",
+        UNITTEST_DIR / "test_attn_gate_softplus_mul.py", pytest=True,
+    ),
+    "gemm_batch_int8": TestSuite(
+        "INT8 batch GEMM vs NumPy", "kernels", UNITTEST_DIR / "test_gemm_batch_int8.py",
+        timeout_sec=300,
+    ),
+    "v8_gemm_backward": TestSuite(
+        "GEMM backward shape sweep", "training",
+        ROOT / "tests" / "check_gemm_backward_parity_v8.py", pytest=False,
+    ),
+    "v8_indexed_rows": TestSuite(
+        "Indexed rows training", "training",
+        ROOT / "tests" / "test_v8_indexed_rows_training.py", pytest=True,
+    ),
+    "moe_swiglu_expert": TestSuite(
+        "SwiGLU expert gradients", "training",
+        ROOT / "unittest" / "test_moe_swiglu_expert.py", pytest=True,
+    ),
+    "projection_train_kernel": TestSuite(
+        "BF16 projection kernel gradients", "training",
+        ROOT / "tests" / "test_projection_bf16_train_kernel.py", pytest=True,
+    ),
+    "v8_clef_mixed": TestSuite(
+        "Mixed CLEF training", "training",
+        ROOT / "tests" / "test_v8_clef_mixed_training.py", pytest=True,
     ),
     "v8_provider_gradients": TestSuite(
         "Provider Gradients vs PyTorch", "training",
@@ -3654,6 +3687,27 @@ MAKE_TARGETS = {
     },
 }
 
+# Keep narrow replays out of default nightly and category runs. Their parent
+# targets remain scheduled, including hardware-dependent Make recipes.
+MAP_SUITE_KEYS = set()
+for _file in MAP_PYTEST + MAP_SCRIPTS:
+    _key = "map_" + Path(_file).stem
+    if _key in TEST_SUITES:
+        raise ValueError(f"duplicate kernel map suite: {_key}")
+    TEST_SUITES[_key] = TestSuite(
+        Path(_file).stem, "kernels", ROOT / _file,
+        timeout_sec=360, pytest=_file in MAP_PYTEST, explicit_only=True,
+    )
+    MAP_SUITE_KEYS.add(_key)
+
+for _target in sorted(set(MAP_MAKE.values())):
+    if not any(info["target"] == _target for info in MAKE_TARGETS.values()):
+        MAKE_TARGETS["map_" + _target.replace("-", "_")] = {
+            "target": _target, "name": _target, "category": "kernels",
+            "profile_only": "kernel-map-tests", "timeout_sec": 600,
+        }
+
+
 # Benchmark targets with perf extraction
 BENCH_TARGETS = {
     "bench_gemm": {
@@ -3896,24 +3950,44 @@ def select_reviewed_oracles(contracts: dict) -> tuple[list[str], list[str]]:
     return list(suites), list(targets)
 
 
-def select_kernel_map_tests(map_paths: list[str]) -> list[str]:
-    paths = set()
+def select_kernel_map_tests(map_paths: list[str]) -> tuple[list[str], list[str]]:
+    """Run declared unit files and reviewed routes without evaluating map commands."""
+    inventory = json.loads((ROOT / "version/v8/testing/kernel_oracles.json").read_bytes())
+    registered = {}
+    for key, suite in TEST_SUITES.items():
+        if not suite.explicit_only or key in MAP_SUITE_KEYS:
+            registered.setdefault(suite.test_file.resolve(), []).append(key)
+    selected, native = {}, {}
     for name in map_paths:
         path = (ROOT / name).resolve()
         if not path.is_relative_to(ROOT.resolve()):
             raise ValueError(f"map outside repository: {name}")
         payload = json.loads(path.read_text())
-        for unit in payload.get("tests", {}).get("unit", []):
-            if unit.endswith(".py"):
-                paths.add((ROOT / unit).resolve())
-    registered = {suite.test_file.resolve() for suite in TEST_SUITES.values()}
-    missing = paths - registered
-    if missing:
-        raise ValueError("map test missing nightly registration: " + ", ".join(map(str, sorted(missing))))
-    selected = [key for key, suite in TEST_SUITES.items() if suite.test_file.resolve() in paths and not suite.explicit_only]
-    if not selected:
-        raise ValueError("maps select no executable Python suites")
-    return selected
+        provider = payload.get("id")
+        tests = payload.get("tests", {})
+        files = [entry.split("::", 1)[0] for entry in tests.get("unit", [])]
+        if not files:
+            for case in tests.get("parity", []):
+                if isinstance(case, dict):
+                    files.extend(re.findall(r"(?:tests|unittest)/[\w/.-]+\.py\b", case.get("command", "")))
+        contracts = {provider: inventory[provider]} if provider in inventory else {}
+        suites = []
+        for file in files:
+            if file in MAP_MAKE:
+                contracts[file] = {"make": MAP_MAKE[file]}
+            elif file.endswith(".py"):
+                matches = registered.get((ROOT / file).resolve())
+                if not matches:
+                    raise ValueError(f"map test missing nightly registration: {file}")
+                suites.extend(matches)
+        if contracts:
+            reviewed, targets = select_reviewed_oracles(contracts)
+            suites.extend(reviewed)
+            native.update(dict.fromkeys(targets))
+        if not (suites or contracts):
+            raise ValueError(f"{name}: no executable suites or targets")
+        selected.update(dict.fromkeys(suites))
+    return list(selected), list(native)
 
 
 def _select_make_targets(*, category: Optional[str] = None) -> list[str]:
@@ -5008,7 +5082,7 @@ def main():
     parser.add_argument("--tests", nargs="+", choices=sorted(TEST_SUITES),
                         help="Select registered Python suites; no make/performance targets")
     parser.add_argument("--kernel-map-tests", nargs="+",
-                        help="Select registered suites from canonical map tests.unit paths")
+                        help="Select registered unit files and reviewed comparison routes for maps")
     parser.add_argument(
         "--profile",
         choices=sorted(NIGHTLY_PROFILES),
@@ -5131,7 +5205,7 @@ def main():
         tests_to_run = list(dict.fromkeys(args.tests))
     elif args.kernel_map_tests:
         try:
-            tests_to_run = select_kernel_map_tests(args.kernel_map_tests)
+            tests_to_run, make_targets_to_run = select_kernel_map_tests(args.kernel_map_tests)
         except (ValueError, OSError) as exc:
             parser.error(str(exc))
     elif args.profile:
