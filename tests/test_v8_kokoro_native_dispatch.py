@@ -19,7 +19,7 @@ SOURCE = ROOT / "version/v8/tts/native_kokoro_dispatch.c"
 sys.path.insert(0, str(ROOT / "version/v8/tts"))
 import build_kokoro_dispatch_bundle as bundle_builder
 import prepare_kokoro_accessibility_text as text_planner
-from build_kokoro_request_runtime import select_conv_provider
+from build_kokoro_request_runtime import build_runtime_circuit, select_conv_provider
 from build_kokoro_waveform_circuit import build_circuit
 
 
@@ -315,6 +315,33 @@ class KokoroNativeDispatchTest(unittest.TestCase):
                 capture_output=True, text=True)
             self.assertEqual(run.returncode, 2)
             self.assertFalse(wav.exists())
+
+    def test_waveform_provider_contracts_pass_compiler_preflight(self):
+        v8 = ROOT / "version/v8"
+        with mock.patch.object(sys, "path", [str(v8), str(v8 / "scripts"), *sys.path]):
+            from dsl_compiler.reduction_preflight import check_circuit_reductions
+
+            providers = json.loads((v8 / "kernel_maps/KERNEL_REGISTRY.json").read_text())["kernels"]
+            registry = {item["id"]: item for item in providers}
+            for build in (build_circuit, build_runtime_circuit):
+                for provider in ("scalar", "avx2_fma", "avx2_parallel"):
+                    with self.subTest(builder=build.__module__, provider=provider):
+                        graph = build()
+                        select_conv_provider(graph, provider, workers=8)
+                        check_circuit_reductions(graph, providers, phase="prefill")
+                        contracts = graph["required_numerical_contracts"]
+                        seen = set()
+                        for block in graph["block_types"].values():
+                            for op in block["header"] + block["body"]["ops"] + block["footer"]:
+                                if op["op"] not in ("audio_conv1d_checked", "audio_conv1d_dilated_checked"):
+                                    continue
+                                seen.add(op["op"])
+                                phase = contracts[op["op"]]["phases"]["prefill"]
+                                caps = registry[op["kernel"]]["numerical_capabilities"]
+                                self.assertIn(phase["contract_id"], {
+                                    cap["contract_id"] for cap in caps if "prefill" in cap["phases"]
+                                })
+                        self.assertEqual(seen, {"audio_conv1d_checked", "audio_conv1d_dilated_checked"})
 
     def test_explicit_avx2_selection_preserves_graph_ownership(self):
         scalar = build_circuit(8)

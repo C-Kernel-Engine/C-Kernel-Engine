@@ -18,6 +18,20 @@ ISTFT_SCRATCH = 2 * (WAVEFORM_CAPACITY + 20) + 20
 
 
 def add_waveform(graph):
+    # The residual blocks use a separate interface from the ordinary Conv1D path.
+    graph['required_numerical_contracts']['audio_conv1d_dilated_checked'] = {
+        'op': 'audio_conv1d_dilated_checked',
+        'template_ops': ['audio_conv1d_dilated_checked'],
+        'operation_interface': 'audio.conv1d.dilated.checked.channel_major.fp32.v1',
+        'phases': {'prefill': {
+            'contract_id': 'audio_conv1d_dilated_checked_scalar_fma_fp32',
+            'validation': 'validated',
+            'evidence': 'tests/test_v8_kokoro_source_residual_prefix.py',
+        }},
+        'checkpoint': {'id': 'kokoro.source_residual.source_res0_conv0',
+                       'producer': 'source_res0_conv0', 'logical_layout': 'channel_major',
+                       'axis_names': ['channel', 'frame']},
+    }
     for name, shape in (
         ('generator_conv_post', [POST_CHANNELS, PADDED_CAPACITY]),
         ('generator_magnitude', [PADDED_CAPACITY, BINS]),
