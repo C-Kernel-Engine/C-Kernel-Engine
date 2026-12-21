@@ -1,5 +1,26 @@
 {
   "required_numerical_contracts": {
+    "audio.frontend.decode": {
+      "op": "audio_wav_decode",
+      "template_ops": [
+        "audio_wav_decode"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_wav_pcm16_parse_channel_mean_fp32",
+          "validation": "validated",
+          "evidence": "unittest/test_audio_encoder.py RIFF bounds, PCM16 mono, and channel-mean oracle"
+        }
+      },
+      "checkpoint": {
+        "id": "audio.frontend.decode.output",
+        "producer": "audio_wav_decode",
+        "logical_layout": "sample_major",
+        "axis_names": [
+          "sample"
+        ]
+      }
+    },
     "audio_fastconformer_block": {
       "op": "audio_fastconformer_block",
       "template_ops": [

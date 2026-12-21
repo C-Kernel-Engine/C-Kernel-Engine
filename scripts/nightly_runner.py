@@ -686,6 +686,13 @@ CI_SKIP_TESTS = set()
 
 # Define all test suites
 TEST_SUITES = {
+    "v8_qk_normalization": TestSuite(
+        "Query and Key Normalization", "kernels", UNITTEST_DIR / "test_qk_norm.py",
+    ),
+    "v8_qk_backward_blocks": TestSuite(
+        "QK Scale Gradient Block Boundaries", "training",
+        ROOT / "tests" / "test_v8_qk_backward_blocks.py", pytest=True,
+    ),
     # Core kernel tests (FP32)
     "gemm": TestSuite("GEMM", "kernels", UNITTEST_DIR / "test_gemm.py"),
     "gemm_variants": TestSuite("GEMM Variants", "kernels", UNITTEST_DIR / "test_gemm_variants.py"),
@@ -1004,6 +1011,10 @@ TEST_SUITES = {
     "bf16_packed_bias": TestSuite(
         "Checked Packed BF16 Projection Bias and Rounding", "kernels",
         ROOT / "tests" / "test_v8_bf16_packed_bias.py", pytest=True,
+    ),
+    "causal_fp32_attention": TestSuite(
+        "Causal FP32 queries, rounded KV and factored rotary cache", "kernels",
+        ROOT / "tests" / "test_v8_causal_fp32_attention.py", pytest=True,
     ),
     "checked_attention_ranges": TestSuite(
         "Checked Attention Ranges and BF16 Value Reduction", "kernels",
