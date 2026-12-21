@@ -165,7 +165,8 @@
   "tests": {
     "unit": [
       "unittest/test_layernorm.py",
-      "tests/test_v8_encoder_row_parallel.py"
+      "tests/test_v8_encoder_row_parallel.py",
+      "tests/test_v8_circuit_providers.py"
     ]
   },
   "notes": "GGML-compatible contracted LayerNorm used for parity-sensitive FP32 graphs. AVX-512 hosts retain the declared ordered AVX reduction instead of selecting a wider reduction implicitly. Large disjoint tensors use independent row/head dispatch; small, nested, overlapping and unsupported head geometry calls preserve serial execution. Per-output arithmetic is unchanged."

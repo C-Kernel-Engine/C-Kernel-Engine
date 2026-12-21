@@ -279,3 +279,87 @@ scripts and files requiring a specific Make recipe. These narrow replays
 are available on demand. Default nightly keeps its broader targets to avoid
 running the same work twice. A selected suite can still skip on missing
 hardware or assets. Use the audit report for provider-level evidence.
+
+### Native comparison boundaries
+
+The SSM convolution test compares each output independently against scalar
+separate multiply/add and fused multiply-add references. The ggml graph
+identifies which arithmetic the installed build uses. Passing that graph
+alone cannot certify both implementations.
+
+FP32 GEMM uses the original floating-point fixtures for the ten ggml
+projection shapes. The 18 biased tile and tail fixtures also check
+serial, range and parallel results and verify that bias is added once
+after the dot product. Those dimensions can select different reduction
+orders in ggml. A second comparison uses binary fractions whose partial
+sums are exactly representable, then adds the original bias to the ggml
+result. It checks layout and bias without claiming bit equality on
+arbitrary inputs at these dimensions.
+
+### Mixed-prefix composition
+
+`python scripts/nightly_runner.py --tests v8_block_compositions` exercises
+all 16 ordered pairs drawn from the mixed-prefix notebook's four block types.
+Four five-visit schedules cover every pair once. Each schedule runs with
+distinct weights and with the first two visits sharing a weight slot.
+The generated C, call arguments, arena offsets and intermediate values are
+checked against the declaration and independent NumPy equations.
+
+Training uses the tutorial's supported GQA, DeltaNet, window, full, full
+schedule with a tied final block. PyTorch checks the first loss, scores and
+all parameter gradients. The test also requires finite updates after one
+epoch. This does not establish convergence or arbitrary backward scheduling.
+
+The mixed-prefix declaration now names its checked linear reduction.
+Recreate previously serialized graph declarations with `declare` before
+using the exact graph validator. Weight shapes and initialization are unchanged.
+
+### Composite circuits
+
+The audit keeps the resolver's direct contracts in
+`declared_circuit_providers`. Look under `composite_circuit_providers` for
+component names, explicit bridge providers and their individual evidence.
+The parent provider list is a deduplicated union of direct, inherited and
+bridge candidates. The validator checks stitch interfaces, DeepStack
+arithmetic and the verifier and committer bindings. A child or bridge test
+cannot certify the parent's full execution, cache transitions or checkpoints.
+
+Standalone BF16 probes may exit successfully when hardware or a library is
+unavailable. The runner records explicit skip markers as incomplete suites.
+A failing assertion still takes precedence. The reviewed BF16 cases require
+individual error measurements and tolerances, including separate checks
+for strided storage, rounding variants and the two LayerNorm providers.
+
+BF16 GEMM tail cases report the largest absolute error divided by
+`0.02 + 0.01 * abs(reference)` across the output. Values above one fail.
+Storage cases check both maximum absolute error and RMSE. The shape-safe
+workspace is exercised on short and aligned segments. A named optional
+AMX check remains `not_tested` when AMX is unavailable, even if all
+portable checks passed.
+
+### Shared row and attention providers
+
+The v8_circuit_providers suite compares LayerNorm dispatch (including cached
+statistics), SwiGLU compaction, FP16 projection, flash decode and strided
+FP16 prefill against PyTorch. The FP16 prefill case checks the rounded
+workspace and every causal prefix. Projection inputs are representable in
+FP16, so the case isolates row tails and bias handling. These tolerance
+checks complement the separate llama.cpp exactness tests.
+
+### Audio, normalization and RWKV evidence
+
+Pinned PyTorch captures and independent NumPy calculations are separate
+reference types in the provider audit. The parameterized LayerNorm case
+calls both serial and pool entry points on low-variance rows with two
+epsilon values. The RWKV key normalization comparison uses distinct
+heads, including zero and below-floor norms, with and without aliasing.
+The runner lists that case explicitly alongside the recurrent state checks.
+
+The RWKV-7 provider suite checks all six shift outputs and the state carry,
+key scaling, low-rank gates of different ranks, first-layer value creation,
+later-layer mixing and both channel mixing weight types. Select the full
+set with the following command.
+
+```sh
+python scripts/nightly_runner.py --kernel-map-tests version/v8/kernel_maps/rwkv7_*.json --json build/rwkv.json
+```
