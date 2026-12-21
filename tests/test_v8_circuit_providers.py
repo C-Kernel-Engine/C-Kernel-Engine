@@ -1102,3 +1102,35 @@ def test_gemma4_strict_causal_token_output(engine, monkeypatch, half):
         probabilities = probabilities.half().float()
     expected = probabilities @ v.repeat_interleave(2, dim=0)
     torch.testing.assert_close(out, expected.transpose(0, 1), atol=2e-6, rtol=2e-6)
+
+
+@pytest.mark.parametrize("strict", [False, True])
+def test_exact_router_bias_order(engine, strict):
+    # Cross the dispatch threshold. Integer factors keep every product exact,
+    # while the first two terms expose when the bias enters the FP32 sum.
+    rows, width, channels = 33, 19, 129
+    rng = np.random.default_rng(49)
+    a = rng.integers(-8, 9, (rows, width)).astype(np.float32)
+    b = rng.integers(-8, 9, (channels, width)).astype(np.float32)
+    bias = rng.integers(-4, 5, channels).astype(np.float32)
+    a[0] = 0
+    a[0, :2] = (2**24, -(2**24))
+    b[0, :2] = 1
+    bias[0] = 1
+    out = np.full((rows, channels), np.nan, dtype=np.float32)
+    expected = np.zeros_like(out)
+    if strict:
+        expected += bias
+    for k in range(width):
+        expected += np.outer(a[:, k], b[:, k])
+    if not strict:
+        expected += bias
+    assert expected[0, 0] == (0 if strict else 1)
+    original = engine.ck_strict_parity_enabled()
+    try:
+        engine.ck_set_strict_parity(int(strict))
+        invoke(engine, "gemm_nt_fp32_exact_parallel_dispatch",
+               a, b, bias, out, rows, channels, width)
+    finally:
+        engine.ck_set_strict_parity(original)
+    np.testing.assert_array_equal(out, expected)

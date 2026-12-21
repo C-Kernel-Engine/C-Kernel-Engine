@@ -119,6 +119,34 @@
     "runtime_invariants": {"required_call_args": {}}
   },
   "required_numerical_contracts": {
+    "decoder.router.logits": {
+      "op": "gemm",
+      "operation_interface": "gemm.fp32_activation.fp32_weight.fp32_output.v1",
+      "template_ops": [
+        "moe_router"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "fp32_nt_ascending_k_strict_bias_first_default_bias_last",
+          "validation": "validated",
+          "evidence": "tests/test_v8_circuit_providers.py::test_exact_router_bias_order"
+        },
+        "decode": {
+          "contract_id": "fp32_nt_ascending_k_strict_bias_first_default_bias_last",
+          "validation": "validated",
+          "evidence": "tests/test_v8_circuit_providers.py::test_exact_router_bias_order"
+        }
+      },
+      "checkpoint": {
+        "id": "decoder.layer.{layer}.router.logits",
+        "producer": "moe_router",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "expert"
+        ]
+      }
+    },
     "rmsnorm": {
       "op": "rmsnorm",
       "operation_interface": "rmsnorm.fp32_bf16_values.v1",
