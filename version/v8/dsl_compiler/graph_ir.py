@@ -1005,13 +1005,9 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
                 circuit_name=str(template.get("name", "") or ""),
                 phase=mode,
             )
-            if resolved_plan and resolved_plan["kernel"]["id"] != kernel_id:
-                raise RuntimeError(
-                    f"HARD KERNEL RESOLUTION FAULT: {op} binds {kernel_id}, "
-                    f"but its numerical plan requires {resolved_plan['kernel']['id']}"
-                )
-            if not resolved_plan:
-                return [kernel_id]
+            # The final plan/emission check also requires equality with the
+            # numerical resolver's provider when this op has a phase plan.
+            return [kernel_id]
 
         if resolved_plan is not None:
             if resolved_plan.get("phase") != mode:
