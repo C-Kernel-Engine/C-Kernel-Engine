@@ -363,3 +363,49 @@ set with the following command.
 ```sh
 python scripts/nightly_runner.py --kernel-map-tests version/v8/kernel_maps/rwkv7_*.json --json build/rwkv.json
 ```
+
+## Replay a checked CPU projection
+
+The pinned Kokoro source fixture supplies 61,800 nine-element FP32 rows,
+one weight row and a bias. The benchmark builds two generated C entries
+through the same circuit, kernel maps and checked compiler as the regression.
+Each entry consumes precomputed harmonic values. Time covers the Python
+call boundary, input validation, linear projection and activation. Compilation,
+harmonic generation and the rest of the waveform are outside the measurement.
+
+Run from the checkout with a free physical core. Choose an ISA supported by
+the host and set CORE to an allowed logical CPU. The default target is portable.
+PyTorch is optional and only used as an external reference.
+
+```sh
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+python scripts/benchmark_checked_projection.py --out /tmp/portable.json
+CORE=8
+taskset -c "$CORE" python scripts/benchmark_checked_projection.py \
+    --target-isa avx2_fma --torch --out /tmp/projection.json
+python -m pytest -q tests/test_v8_audio_source_projection_generated.py \
+    tests/test_v8_audio_tanh_checked_oracle.py tests/test_v8_linear_rows_oracle.py
+```
+
+Use PyTorch 2.8 CPU for the optional run. The JSON contains build identities,
+an input hash, CPU affinity, output errors and individual round timings. The
+benchmark warms each path 40 times and interleaves 31 rounds of 100 calls in
+a seeded order. Compare medians within each run. Keep raw samples, record
+other CPU activity and repeat on an idle host before generalizing. Timing is
+diagnostic. Nightly checks the provider math and generated connections.
+
+Both paths retain bias-first ordered FP64 accumulation and a float store.
+The default activation uses the system tanhf contract. A circuit can explicitly
+request `tanh_strided_poly9_f32_checked_small` and bind the registered
+`tanh_strided_poly9_f32_checked` provider as in the generated test. This is
+a distinct arithmetic choice with an absolute tolerance of 2e-7. Only contiguous
+spans wholly within [-0.25, 0.25] use the degree-nine polynomial. All other
+spans go through the original checked provider. Never substitute this contract
+for a caller requiring the system result.
+
+To diagnose a regression, hold the activation fixed and compare linear outputs
+against an ordered independent replay. Then swap just the activation and check
+the first differing output. Time the connected entry separately from isolated
+providers and inspect assembly for actual packed operations. Test padded and
+partial rows, late nonfinite values, overflow and unchanged output on rejection.
+Use the full waveform and application checks before making deployment claims.

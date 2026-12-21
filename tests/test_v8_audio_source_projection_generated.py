@@ -18,6 +18,15 @@ from tests.v8_checked_graph_test_support import compile_native_graph
 
 class GeneratedSourceProjectionTest(unittest.TestCase):
     def test_pinned_source_projection(self):
+        self.check_projection()
+
+    def test_opt_in_source_projection(self):
+        self.check_projection(poly9=True)
+
+    def check_projection(self, *, poly9=False, projection_only=False,
+                         target_isa='portable', measure=None):
+        activation = ('tanh_strided_poly9_f32_checked' if poly9 else
+                      'tanh_strided_f32_checked')
         fixture = ROOT / 'tests/fixtures/tts/kokoro_source_pinned.npz'
         meta = json.loads(fixture.with_suffix('.json').read_text())
         self.assertEqual(hashlib.sha256(fixture.read_bytes()).hexdigest(),
@@ -79,7 +88,7 @@ class GeneratedSourceProjectionTest(unittest.TestCase):
                          'linear_input_channels': harmonics,
                          'linear_output_channels': 1}}},
                 {'id': 'tanh', 'op': 'tanh_strided_checked',
-                 'kernel': 'tanh_strided_f32_checked', 'returns_status': True,
+                 'kernel': activation, 'returns_status': True,
                  'graph_slots': {'inputs': {'input': 'projected'},
                      'outputs': {'output': 'source'}},
                  'params': {'R': samples, 'C': 1,
@@ -87,10 +96,34 @@ class GeneratedSourceProjectionTest(unittest.TestCase):
                          'tanh_input_stride': 1, 'tanh_output_elements': samples,
                          'tanh_output_stride': 1, 'tanh_rows': samples,
                          'tanh_columns': 1}}}]
+            if projection_only:
+                ops = ops[1:]
+                ops[0]['graph_slots']['inputs']['input'] = 'external:harmonics'
+                del buffers['f0'], buffers['gaussian']
+            linear = 'linear_rows_checked_f32'
+            requirements = {}
+            for op, provider, contract, interface in (
+                    ('audio_harmonic_source_checked', 'audio_harmonic_source_checked_f32',
+                     'audio_harmonic_source_wide_cumsum_linear_phase_fp32',
+                     'audio.harmonic_source.frame_f0.gaussian.fp32.v1'),
+                    ('linear_rows_checked', linear, linear + '_scalar_fp64_accumulation',
+                     'linear.row_major.checked.fp32.v1'),
+                    ('tanh_strided_checked', activation,
+                     activation + ('_small' if poly9 else '_system_tanhf'),
+                     'activation.tanh.checked.strided.fp32.v1')):
+                if op not in {step['op'] for step in ops}:
+                    continue
+                requirements[op] = {
+                    'op': op, 'template_ops': [op], 'operation_interface': interface,
+                    'phases': {'prefill': {'contract_id': contract, 'validation': 'validated',
+                        'evidence': f'version/v8/kernel_maps/{provider}.json'}},
+                    'checkpoint': {'id': f'kokoro_source_projection_fixed.{op}.output',
+                        'producer': op, 'logical_layout': 'token_major',
+                        'axis_names': ['token', 'channel']}}
             circuit = {'version': 3, 'name': 'kokoro_source_projection_fixed',
                 'family': 'bounded_graph', 'checked_native_entry': True,
                 'contract': {'runtime_invariants': {'inference_only': True}},
-                'activation_buffers': buffers,
+                'activation_buffers': buffers, 'required_numerical_contracts': requirements,
                 'activation_bindings': {name: name for name in buffers},
                 'native_entry': {'function': 'ck_kokoro_source_projection_fixed',
                     'params': [{'c_type': 'uint8_t *', 'name': 'arena'},
@@ -110,11 +143,11 @@ class GeneratedSourceProjectionTest(unittest.TestCase):
                 'entries': bundle['entries'], 'quant_summary': {},
                 'template': circuit}
             layout, calls, _library, _loaded, fn = compile_native_graph(
-                root, source, path)
+                root, source, path, target_isa=target_isa)
             self.assertEqual(calls['errors'], [])
             self.assertEqual([op['function'] for op in calls['operations']],
-                ['audio_harmonic_source_checked_f32', 'linear_rows_checked_f32',
-                 'tanh_strided_f32_checked'])
+                ([] if projection_only else ['audio_harmonic_source_checked_f32']) +
+                [linear, activation])
             size = layout['memory']['arena']['total_size']
             raw = (ctypes.c_uint8 * (size + 63))()
             arena = (ctypes.c_uint8 * size).from_buffer(
@@ -129,6 +162,25 @@ class GeneratedSourceProjectionTest(unittest.TestCase):
             def view(name, shape):
                 return np.ndarray(shape, np.float32, buffer=arena,
                     offset=locations[name]['abs_offset'])
+            if projection_only:
+                x = view('harmonics', (samples, harmonics))
+                x[:] = arrays['sine_waves'].reshape(x.shape)
+                w = arrays['linear_weight'].reshape(1, harmonics)
+                b = arrays['linear_bias'].reshape(1)
+                output = view('source', (samples,))
+                def execute():
+                    self.assertEqual(fn(arena, len(arena)), 0)
+                execute()
+                projected = view('projected', (samples,))
+                ref = np.full(samples, b[0], dtype=np.float64)
+                for column, weight in zip(x.T, w[0]):
+                    ref += column.astype(np.float64) * float(weight)
+                np.testing.assert_array_equal(projected.view('u4'), ref.astype('f').view('u4'))
+                np.testing.assert_allclose(output, np.tanh(projected.astype('d')),
+                                           rtol=0, atol=2e-7)
+                if measure:
+                    measure(execute, x, w, b, output, root)
+                return
             view('f0', (frames,))[:] = arrays['f0'].reshape(-1)
             view('gaussian', (samples, harmonics))[:] = arrays['gaussian'].reshape(samples, harmonics)
             output = view('source', (samples,))

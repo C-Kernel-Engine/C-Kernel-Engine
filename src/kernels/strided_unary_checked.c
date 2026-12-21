@@ -132,6 +132,74 @@ int leaky_relu_strided_f32_checked(
     return 0;
 }
 
+/* Explicit alternative to the system tanhf contract. For |x| <= 1/4
+ * the first omitted Taylor term is below 2.1e-9. Keep the arithmetic
+ * independent across elements, including the scalar tail. */
+#if defined(__GNUC__) && !defined(__clang__)
+__attribute__((optimize("fp-contract=off")))
+#endif
+int tanh_strided_poly9_f32_checked(
+    const float *input, size_t input_elements, size_t input_stride,
+    float *output, size_t output_elements, size_t output_stride,
+    size_t rows, size_t columns) {
+    size_t ni, no;
+    if (!ck_checked_span(rows, columns, input_stride, &ni) ||
+        !ck_checked_span(rows, columns, output_stride, &no) ||
+        input_elements < ni || output_elements < no)
+        return -2;
+    if (!ck_checked_region(input, ni) || !ck_checked_region(output, no) ||
+        ck_checked_overlap(input, ni, output, no)) return -1;
+#if defined(__clang__)
+#pragma clang fp contract(off)
+#endif
+    if (input_stride != columns || output_stride != columns)
+        return tanh_strided_f32_checked(input, input_elements, input_stride,
+                                        output, output_elements, output_stride, rows, columns);
+    unsigned outside = 0;
+    size_t i = 0;
+#if defined(__AVX2__)
+    const __m256i mask = _mm256_set1_epi32(INT32_MAX);
+    __m256i maximum = _mm256_setzero_si256();
+    for (; ni - i >= 8; i += 8) {
+        const __m256i bits = _mm256_castps_si256(_mm256_loadu_ps(input + i));
+        maximum = _mm256_max_epi32(maximum, _mm256_and_si256(bits, mask));
+    }
+    outside = _mm256_movemask_ps(_mm256_castsi256_ps(
+        _mm256_cmpgt_epi32(maximum, _mm256_set1_epi32(0x3e800000))));
+#endif
+    for (; i < ni; ++i) {
+        uint32_t bits;
+        memcpy(&bits, input + i, sizeof(bits));
+        outside |= (bits & 0x7fffffffU) > 0x3e800000U;
+    }
+    /* The checked fallback rejects nonfinite values before any store. */
+    if (outside)
+        return tanh_strided_f32_checked(input, input_elements, input_stride,
+                                        output, output_elements, output_stride, rows, columns);
+    i = 0;
+#if defined(__AVX2__)
+    for (; ni - i >= 8; i += 8) {
+        const __m256 x = _mm256_loadu_ps(input + i);
+        const __m256 z = _mm256_mul_ps(x, x);
+        __m256 p = _mm256_set1_ps(62.0f / 2835.0f);
+        p = _mm256_sub_ps(_mm256_mul_ps(p, z), _mm256_set1_ps(17.0f / 315.0f));
+        p = _mm256_add_ps(_mm256_mul_ps(p, z), _mm256_set1_ps(2.0f / 15.0f));
+        p = _mm256_sub_ps(_mm256_mul_ps(p, z), _mm256_set1_ps(1.0f / 3.0f));
+        p = _mm256_add_ps(_mm256_mul_ps(p, z), _mm256_set1_ps(1.0f));
+        _mm256_storeu_ps(output + i, _mm256_mul_ps(x, p));
+    }
+#endif
+    for (; i < ni; ++i) {
+        const float x = input[i], z = x * x;
+        float p = 62.0f / 2835.0f;
+        p = p * z - 17.0f / 315.0f;
+        p = p * z + 2.0f / 15.0f;
+        p = p * z - 1.0f / 3.0f;
+        output[i] = x * (1.0f + z * p);
+    }
+    return 0;
+}
+
 int tanh_strided_f32_checked(
     const float *input, size_t input_elements, size_t input_stride,
     float *output, size_t output_elements, size_t output_stride,
