@@ -2995,6 +2995,34 @@
     "oracle": "numpy",
     "python": "normalization_checked_oracle"
   },
+  "audio_conv1d_dilated_checked_channel_major_f32": {
+    "cases": [
+      "tests.test_v8_audio_dilated_conv_oracle.CheckedDilatedConvOracleTest.test_pinned_pytorch_cases_padding_and_optimization"
+    ],
+    "oracle": "pytorch_fixture",
+    "python": "tts_audio_dilated_conv"
+  },
+  "audio_harmonic_source_weighted_fma_checked_f32": {
+    "cases": [
+      "tests.test_v8_audio_harmonic_source_weighted_fma_oracle.HarmonicWeightedFmaOracleTest.test_full_pinned_source"
+    ],
+    "oracle": "pytorch_fixture",
+    "python": "tts_audio_harmonic_source_weighted_fma"
+  },
+  "audio_stft_mag_phase_checked_f32": {
+    "cases": [
+      "tests.test_v8_audio_stft_mag_phase_oracle.AudioStftMagnitudePhaseTest.test_committed_pinned_pytorch_fixture"
+    ],
+    "oracle": "pytorch_fixture",
+    "python": "tts_audio_stft_mag_phase"
+  },
+  "runtime_extent_sum_i32": {
+    "cases": [
+      "tests.test_v8_runtime_extent_kernel.RuntimeExtentKernelTest.test_python_integer_oracle_and_repeated_lengths"
+    ],
+    "oracle": "python_math",
+    "python": "tts_runtime_extent"
+  },
   "audio_adaptive_layer_norm_f32": {
     "cases": [
       "tests.test_v8_audio_adaptive_layer_norm_oracle.AdaptiveLayerNormOracleTest.test_committed_torch_fixture"
