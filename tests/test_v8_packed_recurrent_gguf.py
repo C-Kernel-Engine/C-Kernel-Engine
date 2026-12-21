@@ -62,3 +62,32 @@ def test_rwkv_world_gguf_inventory_and_missing_fused_lanes(layers, total):
     assert broken["missing_tensors"] == [last]
     assert len(broken["undeclared_tensors"]) == 1
     assert "inventory_only" in gguf.gguf_ck_conversion_blocker(arch)
+
+
+def test_world_packed_shifts_follow_publisher_lane_order():
+    meta = {"rwkv7.embedding_length": 768, "rwkv7.block_count": 2}
+    tensors = {}
+    for layer in range(2):
+        name = f"blk.{layer}.time_mix_lerp_fused.weight"
+        tensors[name] = gguf.TensorInfo(name, (768, 1, 1, 6), gguf.GGML_TYPE_F32, 256 + 32768 * layer)
+    views = gguf.packed_vector_views("rwkv7", meta, tensors)
+    assert len(views) == 12
+    for layer in range(2):
+        for lane, suffix in enumerate("rwkvag"):
+            view = views[f"rwkv7.blocks.{layer}.att.x_{suffix}"]
+            assert view.dims == (768,)
+            assert view.offset == 256 + 32768 * layer + lane * 3072
+    assert len(tensors) == 2
+
+
+@pytest.mark.parametrize("defect", ["width", "order", "dtype", "collision", "offset"])
+def test_world_packed_shifts_reject_invalid_binding(defect):
+    meta = {"rwkv7.embedding_length": 768, "rwkv7.block_count": 1}
+    name = "blk.0.time_mix_lerp_fused.weight"
+    dims = {"width": (512, 1, 1, 6), "order": (6, 1, 1, 768)}.get(defect, (768, 1, 1, 6))
+    dtype = gguf.GGML_TYPE_F16 if defect == "dtype" else gguf.GGML_TYPE_F32
+    tensors = {name: gguf.TensorInfo(name, dims, dtype, -1 if defect == "offset" else 0)}
+    if defect == "collision":
+        tensors["rwkv7.blocks.0.att.x_a"] = tensors[name]
+    with pytest.raises(gguf.GGUFError):
+        gguf.packed_vector_views("rwkv7", meta, tensors)

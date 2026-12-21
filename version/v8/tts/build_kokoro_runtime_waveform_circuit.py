@@ -17,7 +17,7 @@ OUTPUT = ROOT / 'version/v8/circuits/kokoro_runtime_waveform_bounded.json'
 
 
 def build_circuit():
-    graph = add_waveform(add_stage1_pool(runtime_join_circuit()))
+    graph = add_waveform(add_stage1_pool(runtime_join_circuit()), runtime_lengths=True)
     graph['name'] = 'kokoro_runtime_waveform_bounded'
     graph['native_entry']['function'] = 'ck_kokoro_runtime_waveform_bounded'
     graph['contract']['runtime_invariants'].update(
