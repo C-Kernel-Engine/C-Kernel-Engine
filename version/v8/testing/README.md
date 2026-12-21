@@ -414,6 +414,8 @@ publishes separate platform JSON reports. A wrong runtime fails its job.
 Unsupported CPU instructions remain unavailable in the summary. Dispatch with
 `require_complete` to require every comparison on the combined runners.
 
+The full AMX attention kernel requires the PyTorch 2.8.0 CPU flash reference. If your main interpreter uses another release, set `CK_TORCH28_PYTHON` to a Python executable with that pinned CPU build and NumPy. Both jobs compare the same input tensors on the same host with zero tolerance.
+
 On each compatible build run python scripts/nightly_runner.py --tests v8_platform_oracles --json platform.json. Copy the reports to distinct paths and use make coverage-report COVERAGE_SCOPE=direct COVERAGE_PLATFORM_REPORTS="avx.json onednn371.json onednn312.json" with the primary build/coverage/run.json. The same variable works with make coverage. Only explicit platform skips can be filled. Inspect platform_reports in summary.json for provenance.
 
 Check the loaded library with ldd on build/libckernel_engine.so. Set LD_LIBRARY_PATH to the pinned lib directory first if another oneDNN installation overrides RUNPATH. On x64 these BF16 cases require AVX2 VNNI 2 or AVX-512 Core. AVX2 VNNI alone remains unavailable.
