@@ -856,5 +856,15 @@
     ],
     "oracle": "numpy",
     "python": "v8_indra_tiny"
+  },
+  "qk_norm_backward_f32": {
+    "python": "v8_qk_backward_blocks",
+    "oracle": "pytorch",
+    "cases": [
+      "tests/test_v8_qk_backward_blocks.py::test_qk_backward_block_boundaries[1-63]",
+      "tests/test_v8_qk_backward_blocks.py::test_qk_backward_block_boundaries[1-64]",
+      "tests/test_v8_qk_backward_blocks.py::test_qk_backward_block_boundaries[1-65]",
+      "tests/test_v8_qk_backward_blocks.py::test_qk_backward_block_boundaries[32-64]"
+    ]
   }
 }
