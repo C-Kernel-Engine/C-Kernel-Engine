@@ -593,6 +593,9 @@
         ]
       },
       "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ],
         "parity": [
           {
             "kind": "pytorch",
@@ -1573,6 +1576,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_provider_gradients.py",
           "tests/test_v8_clef_full_training.py"
         ],
         "oracle": "Pinned PyTorch head autograd and independent gather/scatter arithmetic, capacity and recovery checks."
@@ -1708,6 +1712,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_provider_gradients.py",
           "tests/test_v8_qwen3_tts_first_block.py",
           "tests/test_v8_decision_scoring_backward.py",
           "tests/test_v8_scoring_training.py"
@@ -1782,6 +1787,11 @@
       "_source_file": "add_rows_checked_f32.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "add_stream_inplace",
       "op": "add_stream",
       "variant": "fp32_flat_inplace",
@@ -1833,6 +1843,11 @@
       "_source_file": "add_stream_inplace.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "add_stream_reorder_2d",
       "op": "add_stream",
       "variant": "fp32_tile_reorder_2d",
@@ -2187,6 +2202,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_provider_gradients.py",
           "tests/test_v8_intellect3_decoder_block.py"
         ]
       },
@@ -4990,6 +5006,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_provider_gradients.py",
           "unittest/test_attention_backward.py"
         ],
         "parity": [
@@ -7820,7 +7837,8 @@
     {
       "tests": {
         "unit": [
-          "unittest/test_kv_cache_attention.py"
+          "unittest/test_kv_cache_attention.py",
+          "tests/test_v8_circuit_providers.py"
         ]
       },
       "id": "attention_forward_decode_head_major_gqa_flash",
@@ -8659,6 +8677,11 @@
       "_source_file": "attention_decode_flash_gemma4.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "attention_forward_block_bidir_head_major_gqa_bf16cache",
       "op": "attention",
       "operation_interface": "attention.block_bidirectional.head_major.gqa.bf16_cache.v1",
@@ -8873,6 +8896,11 @@
       "_source_file": "attention_forward_block_bidir_head_major_gqa_bf16cache.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "attention_forward_causal_head_major_gqa_flash_compact_token_output",
       "name": "Causal GQA flash attention with compact K/V and token-major output",
       "op": "attention",
@@ -9599,7 +9627,8 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_attention.py"
+          "unittest/test_attention.py",
+          "tests/test_v8_circuit_providers.py"
         ],
         "parity": [
           {
@@ -13666,6 +13695,11 @@
       "_source_file": "attention_forward_causal_head_major_gqa_muse_eager_bf16_storage_sliding_append.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "attention_forward_causal_head_major_gqa_prefill_append_bf16cache_pytorch_contract",
       "op": "attention",
       "variant": "causal_head_major_gqa_prefill_append_bf16cache_pytorch",
@@ -14009,6 +14043,7 @@
     {
       "tests": {
         "unit": [
+          "tests/test_v8_circuit_providers.py",
           "tests/test_v8_direct_layout_attention.py"
         ]
       },
@@ -14551,6 +14586,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_circuit_providers.py",
           "tests/test_v8_direct_layout_attention.py"
         ]
       },
@@ -14902,6 +14938,7 @@
     {
       "tests": {
         "unit": [
+          "tests/test_v8_circuit_providers.py",
           "tests/test_v8_direct_layout_attention.py"
         ]
       },
@@ -15285,6 +15322,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_circuit_providers.py",
           "tests/test_v8_direct_layout_attention.py"
         ]
       },
@@ -15937,6 +15975,11 @@
       "_source_file": "attention_forward_causal_head_major_shared_kv_gemma4.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "attention_forward_causal_head_major_shared_kv_sliding_gemma4",
       "op": "attention_sliding",
       "variant": "fp32_prefill_head_major_shared_kv_sliding",
@@ -16677,6 +16720,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_circuit_providers.py",
           "unittest/bf16/test_attention_decode_gqa_pytorch_math_bf16.py"
         ],
         "production_shapes": [
@@ -16826,6 +16870,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_circuit_providers.py",
           "tests/test_v8_direct_layout_attention.py"
         ]
       },
@@ -17484,6 +17529,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_circuit_providers.py",
           "tests/test_v8_direct_layout_attention.py"
         ]
       },
@@ -19671,6 +19717,11 @@
       "_source_file": "attention_forward_decode_head_major_gqa_muse_eager_bf16_storage_sliding.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "attention_forward_decode_head_major_gqa_regular",
       "op": "attention",
       "variant": "decode_head_major_gqa_regular",
@@ -19815,6 +19866,11 @@
       "_source_file": "attention_forward_decode_head_major_shared_kv_gemma4.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "attention_forward_decode_head_major_shared_kv_sliding_gemma4",
       "op": "attention_sliding",
       "variant": "fp32_decode_head_major_shared_kv_sliding",
@@ -21662,6 +21718,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_circuit_providers.py",
           "unittest/bf16/test_attention_storage_contract_bf16.py"
         ]
       },
@@ -21951,6 +22008,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_circuit_providers.py",
           "unittest/test_attention_full.py"
         ],
         "oracle": [
@@ -27109,6 +27167,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_gate_providers.py",
           "unittest/bf16/test_attn_gate_sigmoid_pytorch_storage_bf16.py"
         ],
         "oracle": "torch.sigmoid(BF16) followed by BF16 multiplication"
@@ -41083,7 +41142,8 @@
       },
       "tests": {
         "unit": [
-          "tests/test_v8_cohere_asr_v2_frontend.py"
+          "tests/test_v8_cohere_asr_v2_frontend.py",
+          "unittest/test_audio_encoder.py"
         ]
       },
       "name": "audio_mel_filters_slaney_round_triangle_f32",
@@ -49658,6 +49718,11 @@
       "_source_file": "bf16_token_lookup_checked.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "bias_add",
       "op": "bias_add",
       "variant": "fp32_inplace",
@@ -55685,6 +55750,9 @@
         ]
       },
       "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ],
         "contract": [
           "tests/test_v8_runtime_kernel_build_requirements.py"
         ]
@@ -55995,6 +56063,11 @@
       "_source_file": "ctc_top1_confidence_f32.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "decision_slot_lm_bf16_f32",
       "op": "decision_slot_readout",
       "operation_interface": "decision.slot_lm.bf16_weight.fp32.v1",
@@ -56918,6 +56991,11 @@
       "_source_file": "deepseek_mla_attention_decode_bf16_phases.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "deepseek_mla_attention_decode_f32",
       "op": "mla_attention",
       "variant": "decode_cache_ref_f32",
@@ -57097,6 +57175,11 @@
       "_source_file": "deepseek_mla_attention_decode_f32.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "deepseek_mla_attention_f32",
       "op": "mla_attention",
       "variant": "prefill_ref_f32",
@@ -57254,6 +57337,11 @@
       "_source_file": "deepseek_mla_attention_f32.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "deepseek_mla_kv_cache_batch_store_f32",
       "op": "mla_kv_cache_batch_store",
       "variant": "prefill_cache_store_f32",
@@ -57348,6 +57436,11 @@
       "_source_file": "deepseek_mla_kv_cache_batch_store_f32.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "deepseek_mla_kv_cache_store_f32",
       "op": "mla_kv_cache_store",
       "variant": "decode_cache_store_f32",
@@ -58665,6 +58758,11 @@
       "_source_file": "deltanet_rows_checked_f32.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "dense_embedding_lookup",
       "kernel": "dense_embedding_lookup",
       "op": "embedding",
@@ -61684,6 +61782,9 @@
         ]
       },
       "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ],
         "parity": [
           {
             "kind": "pytorch",
@@ -64310,6 +64411,11 @@
       "_source_file": "expand_group_row_indices_checked_i32.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "farskip_swiglu_shared_combine_bf16",
       "op": "farskip_routed_shared_combine",
       "operation_interface": "farskip.shared_swiglu.bf16_weights.fp32_two_stream.v1",
@@ -64613,6 +64719,11 @@
       "_source_file": "farskip_swiglu_shared_combine_bf16.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "farskip_swiglu_shared_combine_pytorch_bf16_storage",
       "op": "farskip_routed_shared_combine",
       "operation_interface": "farskip.shared_swiglu.bf16_weights.bf16_storage_two_stream.v1",
@@ -64916,6 +65027,11 @@
       "_source_file": "farskip_swiglu_shared_combine_pytorch_bf16_storage.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_instella_onednn_shared_contract.py"
+        ]
+      },
       "id": "farskip_swiglu_shared_combine_pytorch_onednn_3_12_bf16_storage",
       "op": "farskip_routed_shared_combine",
       "operation_interface": "farskip.shared_swiglu.bf16_weights.bf16_storage_two_stream.v1",
@@ -65849,6 +65965,11 @@
       "_source_file": "feature_slice_copy.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "final_logit_scale_f32",
       "op": "final_logit_scale",
       "operation_interface": "logits.scale.fp32_inplace.v1",
@@ -65977,6 +66098,11 @@
       "_source_file": "final_logit_scale_f32.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "final_logit_scale_muse_pytorch_bf16_storage",
       "op": "final_logit_scale",
       "operation_interface": "logits.scale.bf16_storage_inplace.v1",
@@ -66070,6 +66196,11 @@
       "_source_file": "final_logit_scale_muse_pytorch_bf16_storage.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "final_logit_softcap_muse_pytorch_bf16_storage",
       "op": "final_logit_softcap",
       "operation_interface": "logits.softcap.bf16_storage_inplace.v1",
@@ -72651,6 +72782,7 @@
       ],
       "tests": {
         "unit": [
+          "tests/test_v8_gate_providers.py",
           "unittest/test_gelu.py::GGML Qwen3-VL boundary",
           "tests/test_v8_gelu_ggml_parallel.py"
         ]
@@ -73345,6 +73477,9 @@
         ]
       },
       "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ],
         "files": [
           "tests/test_v8_zaya_reference_arithmetic.py"
         ]
@@ -74287,6 +74422,11 @@
         ]
       },
       "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py",
+          "tests/check_gemm_backward_parity_v8.py",
+          "unittest/test_mlp.py"
+        ],
         "parity": [
           {
             "kind": "numpy",
@@ -76176,7 +76316,8 @@
       ],
       "tests": {
         "unit": [
-          "unittest/test_f16_gemm_llama_contract.py"
+          "unittest/test_f16_gemm_llama_contract.py",
+          "tests/test_v8_circuit_providers.py"
         ]
       },
       "call_abi": {
@@ -77007,6 +77148,11 @@
       "_source_file": "gemm_nt_fp32_exact.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "gemm_nt_q4_k",
       "op": "gemm",
       "variant": "q4_k_w_fp32_a_fp32_out",
@@ -77782,6 +77928,11 @@
       "_source_file": "gemm_nt_q4_k_q8_k_decode_m2.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "gemm_nt_q5_0",
       "op": "gemm",
       "variant": "q5_0_w_fp32_a_fp32_out",
@@ -78743,6 +78894,11 @@
       "_source_file": "gemm_nt_q5_k.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "gemm_nt_q6_k",
       "op": "gemm",
       "variant": "q6_k_w_fp32_a_fp32_out",
@@ -79276,6 +79432,11 @@
       "_source_file": "gemm_nt_q6_k_q8_k.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "gemm_nt_q8_0",
       "op": "gemm",
       "variant": "q8_0_w_fp32_a_fp32_out",
@@ -79669,7 +79830,7 @@
             "kind": "numpy",
             "command": "python unittest/test_gemm_batch_int8.py",
             "tolerance": "1e-4",
-            "notes": "Compare against numpy matmul"
+            "notes": "NumPy dequantized reference using ordered eight-lane accumulation on AVX2 and AVX-512."
           },
           {
             "kind": "llamacpp",
@@ -79886,6 +80047,11 @@
       "_source_file": "gemm_nt_q8_0_q8_0_contract.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "gemma4_final_logit_softcap_forward",
       "op": "final_logit_softcap",
       "variant": "gemma4_scalar_correctness",
@@ -79961,6 +80127,11 @@
       "_source_file": "gemma4_final_logit_softcap_forward.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "gemma4_per_layer_embed_forward",
       "op": "gemma4_per_layer_embed",
       "operation_interface": "per_layer_input.apply.fp32.v1",
@@ -81206,6 +81377,11 @@
       "_source_file": "gemma4_per_layer_prepare_q8_0_forward.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "gemma4_vision_projector_prep_forward",
       "op": "projector_prep",
       "variant": "fp32_scale_unit_rmsnorm",
@@ -81264,6 +81440,11 @@
       "_source_file": "gemma4_vision_projector_prep_forward.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "gemv_bf16",
       "op": "gemv",
       "variant": "bf16_w_fp32_a_fp32_out",
@@ -81384,6 +81565,11 @@
       "_source_file": "gemv_bf16.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "gemv_bf16_bf16_storage",
       "op": "gemv",
       "operation_interface": "gemv.bf16_weight.bf16_values.bf16_output.v1",
@@ -81526,6 +81712,11 @@
       "_source_file": "gemv_bf16_bf16_storage.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "gemv_fused_q5_0_bias",
       "op": "fused_linear_bias",
       "variant": "q5_0_w_fp32_a_bias",
@@ -81607,6 +81798,11 @@
       "_source_file": "gemv_fused_q5_0_bias.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "gemv_fused_q5_0_bias_parallel_omp",
       "op": "fused_linear_bias",
       "variant": "q5_0_w_fp32_a_bias_parallel_omp",
@@ -81691,6 +81887,11 @@
       "_source_file": "gemv_fused_q5_0_bias_parallel_omp.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "gemv_fused_q8_0_bias",
       "op": "fused_linear_bias",
       "variant": "q8_0_w_fp32_a_bias",
@@ -81758,6 +81959,11 @@
       "_source_file": "gemv_fused_q8_0_bias.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "gemv_q4_k",
       "op": "gemv",
       "variant": "q4_k_w_fp32_a_fp32_out",
@@ -82338,6 +82544,11 @@
       "_source_file": "gemv_q5_0_q8_0.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "gemv_q5_0_q8_0_parallel_omp",
       "op": "gemv",
       "variant": "q5_0_w_q8_0_a_fp32_out_parallel_omp",
@@ -82672,6 +82883,11 @@
       "_source_file": "gemv_q5_k.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "gemv_q6_k",
       "op": "gemv",
       "variant": "q6_k_w_fp32_a_fp32_out",
@@ -82995,6 +83211,11 @@
       "_source_file": "gemv_q6_k_q8_k.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "gemv_q8_0",
       "op": "gemv",
       "variant": "q8_0_w_fp32_a_fp32_out",
@@ -83329,6 +83550,11 @@
       "_source_file": "gemv_q8_0_q8_0_contract.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "gemv_q8_0_q8_0_parallel_omp",
       "op": "gemv",
       "variant": "q8_0_w_q8_0_a_fp32_out_parallel_omp",
@@ -85175,6 +85401,11 @@
       "_source_file": "gradient_scale_f32.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "group_limited_topk_router_sigmoid_f32",
       "op": "group_limited_topk_router",
       "variant": "sigmoid_noaux_tc_fp32",
@@ -90481,6 +90712,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_gate_providers.py",
           "unittest/test_hyper_connection_bf16.py"
         ],
         "parity": [
@@ -94669,6 +94901,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_provider_gradients.py",
           "tests/test_v8_indexed_rows_training.py",
           "tests/test_v8_clef_full_training.py"
         ],
@@ -94862,6 +95095,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_provider_gradients.py",
           "tests/test_v8_indexed_rows_training.py",
           "tests/test_v8_clef_full_training.py"
         ],
@@ -95056,6 +95290,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_provider_gradients.py",
           "tests/test_v8_indexed_rows_training.py",
           "tests/test_v8_clef_full_training.py"
         ],
@@ -96762,6 +96997,11 @@
       "_source_file": "kv_cache_seed_checked_f32.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "kv_cache_store",
       "op": "kv_cache_store",
       "operation_interface": "kv_cache_store.fp32.head_major.v1",
@@ -97080,6 +97320,11 @@
       "_source_file": "kv_cache_store_batch_bf16.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "kv_cache_store_batch_f16",
       "op": "kv_cache_store_batch_f16",
       "operation_interface": "kv_cache_store_batch.f16.head_major.v1",
@@ -97253,6 +97498,11 @@
       "_source_file": "kv_cache_store_batch_f16.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "kv_cache_store_batch_f32",
       "op": "kv_cache_store_batch_f32",
       "operation_interface": "kv_cache_store_batch.fp32.head_major.v1",
@@ -97587,6 +97837,11 @@
       "_source_file": "kv_cache_store_bf16.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "kv_cache_store_f16",
       "op": "kv_cache_store",
       "operation_interface": "kv_cache_store.f16.head_major.v1",
@@ -99040,7 +99295,8 @@
       "tests": {
         "unit": [
           "unittest/test_layernorm.py",
-          "tests/test_v8_encoder_row_parallel.py"
+          "tests/test_v8_encoder_row_parallel.py",
+          "tests/test_v8_circuit_providers.py"
         ]
       },
       "notes": "GGML-compatible contracted LayerNorm used for parity-sensitive FP32 graphs. AVX-512 hosts retain the declared ordered AVX reduction instead of selecting a wider reduction implicitly. Large disjoint tensors use independent row/head dispatch; small, nested, overlapping and unsupported head geometry calls preserve serial execution. Per-output arithmetic is unchanged.",
@@ -101596,6 +101852,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_provider_gradients.py",
           "tests/test_v8_clef_full_training.py"
         ],
         "oracle": "Pinned PyTorch head autograd and independent gather/scatter arithmetic, capacity and recovery checks."
@@ -109107,6 +109364,11 @@
       "_source_file": "log_position_scale_rows_checked_f32.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "logits_copy_to_position",
       "op": "logits_store_indexed",
       "operation_interface": "logits_store_indexed.fp32.v1",
@@ -111886,7 +112148,11 @@
           }
         ]
       },
-      "tests": {},
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "notes": "Memory copy for saving residual before RMSNorm for skip connections. Pure byte copy; large prefill buffers use the shared thread pool.",
       "name": "memcpy",
       "_source_file": "memcpy.json"
@@ -112692,6 +112958,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_provider_gradients.py",
           "unittest/test_moe_relu2_expert.py"
         ],
         "parity": [
@@ -113947,6 +114214,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_provider_gradients.py",
           "unittest/test_moe_swiglu_expert.py"
         ],
         "parity": [
@@ -113962,6 +114230,11 @@
       "_source_file": "moe_swiglu_expert_backward_f32.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "moe_swiglu_expert_forward_bf16",
       "op": "moe_swiglu_expert_mlp",
       "variant": "bf16_weight_fp32_activation",
@@ -114139,6 +114412,11 @@
       "_source_file": "moe_swiglu_expert_forward_bf16.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_moe_bf16_stage_storage.py"
+        ]
+      },
       "id": "moe_swiglu_expert_forward_bf16_stages_f32_accum",
       "op": "moe_swiglu_expert_mlp",
       "variant": "bf16_weight_bf16_stage_storage_fp32_accum",
@@ -114463,6 +114741,11 @@
       "_source_file": "moe_swiglu_expert_forward_f32.json"
     },
     {
+      "tests": {
+        "unit": [
+          "unittest/test_nvfp4_q8_0.py"
+        ]
+      },
       "id": "moe_swiglu_expert_forward_nvfp4",
       "op": "moe_swiglu_expert_mlp",
       "operation_interface": "moe_swiglu_expert.nvfp4_q8_0.fp32.v1",
@@ -114820,6 +115103,11 @@
       "_source_file": "moe_swiglu_expert_forward_nvfp4.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_moe_bf16_stage_storage.py"
+        ]
+      },
       "id": "moe_swiglu_expert_forward_pytorch_bf16_storage",
       "op": "moe_swiglu_expert_mlp",
       "variant": "bf16_weight_bf16_stage_storage_fp32_route",
@@ -116115,6 +116403,11 @@
       "_source_file": "moe_swiglu_expert_forward_q4k_q5_0_reuse.json"
     },
     {
+      "tests": {
+        "unit": [
+          "unittest/test_moe_swiglu_q4k_q5k.py"
+        ]
+      },
       "id": "moe_swiglu_expert_forward_q4k_q5k",
       "op": "moe_swiglu_expert_mlp",
       "operation_interface": "moe_swiglu_expert.q4_k_gate_up.q5_k_down.fp32_output.v1",
@@ -116429,6 +116722,11 @@
       "_source_file": "moe_swiglu_expert_forward_q4k_q5k.json"
     },
     {
+      "tests": {
+        "unit": [
+          "unittest/test_moe_swiglu_q4k_q5k.py"
+        ]
+      },
       "id": "moe_swiglu_expert_forward_q4k_q5k_bucketed",
       "op": "moe_swiglu_expert_mlp",
       "operation_interface": "moe_swiglu_expert.q4_k_gate_up.q5_k_down.fp32_output.v1",
@@ -117974,6 +118272,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_provider_gradients.py",
           "unittest/test_moe_swiglu_expert.py"
         ],
         "parity": [
@@ -117989,6 +118288,11 @@
       "_source_file": "moe_swiglu_shared_backward_f32.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "moe_swiglu_shared_forward_bf16",
       "op": "shared_swiglu_expert_mlp",
       "variant": "bf16_weight_fp32_activation",
@@ -118489,6 +118793,11 @@
       "_source_file": "moe_swiglu_shared_forward_f32.json"
     },
     {
+      "tests": {
+        "unit": [
+          "unittest/test_nvfp4_q8_0.py"
+        ]
+      },
       "id": "moe_swiglu_shared_forward_nvfp4",
       "op": "shared_swiglu_expert_mlp",
       "operation_interface": "moe_swiglu_shared.nvfp4_q8_0.fp32.v1",
@@ -118816,6 +119125,11 @@
       "_source_file": "moe_swiglu_shared_forward_nvfp4.json"
     },
     {
+      "tests": {
+        "unit": [
+          "unittest/test_moe_swiglu_q4k_mixed_parallel.py"
+        ]
+      },
       "id": "moe_swiglu_shared_forward_q4k_q4k",
       "op": "shared_swiglu_expert_mlp",
       "operation_interface": "moe_swiglu_shared.q4_k_gate_up.q4_k_down.fp32_output.v1",
@@ -119587,6 +119901,11 @@
       "_source_file": "moe_swiglu_shared_forward_q4k_q5_0_gated.json"
     },
     {
+      "tests": {
+        "unit": [
+          "unittest/test_moe_swiglu_q4k_mixed_parallel.py"
+        ]
+      },
       "id": "moe_swiglu_shared_forward_q4k_q6k",
       "op": "shared_swiglu_expert_mlp",
       "operation_interface": "moe_swiglu_shared.q4_k_gate_up.q6_k_down.fp32_output.v1",
@@ -131173,6 +131492,7 @@
       ],
       "tests": {
         "unit": [
+          "tests/test_v8_provider_gradients.py",
           "tests/test_projection_bf16_train_kernel.py",
           "tests/test_v8_bf16_projection_training.py",
           "tests/test_v8_clef_mixed_training.py"
@@ -132299,6 +132619,11 @@
       "_source_file": "qk_norm_forward.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "qk_norm_forward_fp64_sum",
       "op": "qk_norm",
       "operation_interface": "qk_norm.fp32_inplace.v1",
@@ -133397,6 +133722,11 @@
       "_source_file": "qk_norm_forward_qwen4_pytorch_bf16_storage.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "qk_norm_muse_unweighted_scaled_pytorch_bf16_storage",
       "op": "qk_norm_no_weight_scaled",
       "variant": "muse_pow_q_scale_pytorch_bf16_storage",
@@ -135207,6 +135537,11 @@
       "_source_file": "recurrent_dt_gate_backward.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "recurrent_dt_gate_decision_f32",
       "op": "recurrent_dt_gate",
       "operation_interface": "recurrent_dt_gate.fp32.v1",
@@ -136107,6 +136442,7 @@
       ],
       "tests": {
         "unit": [
+          "tests/test_v8_gate_providers.py",
           "unittest/test_recurrent_norm_gate.py"
         ],
         "parity": [
@@ -136319,6 +136655,7 @@
       ],
       "tests": {
         "unit": [
+          "tests/test_v8_gate_providers.py",
           "tests/test_v8_prefill_independent_row_parallel.py",
           "unittest/test_recurrent_norm_gate.py"
         ],
@@ -136727,6 +137064,7 @@
       ],
       "tests": {
         "unit": [
+          "tests/test_v8_gate_providers.py",
           "unittest/test_recurrent_norm_sigmoid_gate_llama.py"
         ],
         "parity": [
@@ -136939,6 +137277,7 @@
       ],
       "tests": {
         "unit": [
+          "tests/test_v8_gate_providers.py",
           "tests/test_v8_prefill_independent_row_parallel.py",
           "unittest/test_recurrent_norm_sigmoid_gate_llama.py"
         ],
@@ -138327,6 +138666,7 @@
       ],
       "tests": {
         "unit": [
+          "tests/test_v8_gate_providers.py",
           "unittest/test_recurrent_silu.py"
         ],
         "parity": [
@@ -139290,6 +139630,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_provider_gradients.py",
           "unittest/test_relu2.py"
         ],
         "parity": [
@@ -140037,6 +140378,9 @@
         ]
       },
       "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ],
         "parity": [
           {
             "kind": "pytorch",
@@ -141642,6 +141986,11 @@
       "_source_file": "rmsnorm_forward.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "rmsnorm_forward_fp64_sum",
       "op": "rmsnorm",
       "operation_interface": "rmsnorm.fp32.v1",
@@ -141814,6 +142163,11 @@
       "_source_file": "rmsnorm_forward_fp64_sum.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "rmsnorm_forward_kv_lora",
       "op": "rmsnorm",
       "variant": "mla_kv_lora_fp32",
@@ -142631,6 +142985,11 @@
       "_source_file": "rmsnorm_forward_qwen3next_pytorch_bf16_storage.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "rmsnorm_forward_strided_f32",
       "op": "rmsnorm",
       "variant": "fp32_independent_row_strides",
@@ -142910,6 +143269,11 @@
       "_source_file": "rmsnorm_forward_strided_pytorch_bf16_storage.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "rmsnorm_muse_centered_pytorch_bf16_storage",
       "op": "rmsnorm",
       "operation_interface": "rmsnorm.fp32_bf16_values.v1",
@@ -143062,6 +143426,11 @@
       "_source_file": "rmsnorm_muse_centered_pytorch_bf16_storage.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "rmsnorm_muse_unweighted_pytorch_bf16_storage",
       "op": "unweighted_rmsnorm",
       "variant": "muse_pow_pytorch_bf16_storage",
@@ -143173,6 +143542,11 @@
       "_source_file": "rmsnorm_muse_unweighted_pytorch_bf16_storage.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "rmsnorm_muse_weighted_pytorch_bf16_storage",
       "op": "rmsnorm",
       "operation_interface": "rmsnorm.fp32_bf16_values.v1",
@@ -143322,6 +143696,11 @@
       "_source_file": "rmsnorm_muse_weighted_pytorch_bf16_storage.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "v_norm",
       "op": "v_norm",
       "variant": "llama_cpu_production_fp32_no_gamma",
@@ -144527,6 +144906,9 @@
         ]
       },
       "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ],
         "parity": [
           {
             "kind": "pytorch",
@@ -144793,6 +145175,9 @@
         ]
       },
       "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ],
         "parity": [
           {
             "kind": "pytorch",
@@ -144807,6 +145192,11 @@
       "_source_file": "rope_backward_qk_pairwise_f32.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "rope_forward_q_gemma4",
       "op": "rope",
       "variant": "fp32_head_major_q_only_recursive_cpu",
@@ -145383,6 +145773,11 @@
       "_source_file": "rope_forward_qk_gemma4.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "rope_forward_qk_gemma4v_vision_xy",
       "op": "rope",
       "operation_interface": "rope.vision_xy_neox.fp32.v1",
@@ -146571,6 +146966,11 @@
       "_source_file": "rope_forward_qk_split_direct.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "rope_forward_qk_split_direct_muse_pytorch_bf16_storage",
       "op": "rope",
       "operation_interface": "rope.split_direct.pytorch_bf16_storage.v1",
@@ -169021,6 +169421,7 @@
       "tests": {
         "oracle": "tests/test_v8_rwkv7_channelmix_bf16.py bitwise parity against the FP32 provider for exact BF16-upcast weights; serial vs row-parallel parity.",
         "unit": [
+          "tests/test_v8_rwkv7_providers.py",
           "tests/test_v8_rwkv7_channelmix_bf16.py"
         ]
       },
@@ -169295,6 +169696,7 @@
       "tests": {
         "oracle": "unittest/test_rwkv_decode.py and unittest/test_rwkv7_block.py vs torch reference; scalar serial contract.",
         "unit": [
+          "tests/test_v8_rwkv7_providers.py",
           "unittest/test_rwkv7_block.py"
         ]
       },
@@ -169463,6 +169865,7 @@
       "tests": {
         "oracle": "unittest/test_rwkv_decode.py and unittest/test_rwkv7_block.py vs torch reference; scalar serial contract.",
         "unit": [
+          "tests/test_v8_rwkv7_providers.py",
           "unittest/test_rwkv_decode.py"
         ]
       },
@@ -169869,6 +170272,7 @@
       "tests": {
         "oracle": "unittest/test_rwkv_decode.py and unittest/test_rwkv7_block.py vs torch reference; scalar serial contract.",
         "unit": [
+          "tests/test_v8_rwkv7_providers.py",
           "unittest/test_rwkv_decode.py"
         ]
       },
@@ -170217,6 +170621,7 @@
       "tests": {
         "oracle": "unittest/test_rwkv_decode.py and unittest/test_rwkv7_block.py vs torch reference; scalar serial contract.",
         "unit": [
+          "tests/test_v8_rwkv7_providers.py",
           "unittest/test_rwkv_decode.py"
         ]
       },
@@ -170625,6 +171030,7 @@
       "tests": {
         "oracle": "unittest/test_rwkv_decode.py and unittest/test_rwkv7_block.py vs torch reference; scalar serial contract.",
         "unit": [
+          "tests/test_v8_rwkv7_providers.py",
           "unittest/test_rwkv_decode.py"
         ]
       },
@@ -170839,6 +171245,7 @@
       "tests": {
         "oracle": "unittest/test_rwkv_decode.py and unittest/test_rwkv7_block.py vs torch reference; scalar serial contract.",
         "unit": [
+          "tests/test_v8_rwkv7_providers.py",
           "unittest/test_rwkv7_block.py"
         ]
       },
@@ -171134,6 +171541,7 @@
       "tests": {
         "oracle": "unittest/test_rwkv_decode.py and unittest/test_rwkv7_block.py vs torch reference; scalar serial contract.",
         "unit": [
+          "tests/test_v8_rwkv7_providers.py",
           "unittest/test_rwkv7_block.py"
         ]
       },
@@ -177403,6 +177811,11 @@
       "_source_file": "softmax_top1_router_bf16_checked.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "spatial_average_pool_contiguous",
       "op": "spatial_merge",
       "variant": "fp32_spatial_average_pool",
@@ -180258,6 +180671,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_provider_gradients.py",
           "unittest/test_swiglu.py"
         ],
         "parity": [
@@ -180868,7 +181282,8 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_swiglu.py::GGML production-shape oracle"
+          "unittest/test_swiglu.py::GGML production-shape oracle",
+          "tests/test_v8_circuit_providers.py"
         ],
         "bench": [],
         "parity": [
@@ -183661,6 +184076,11 @@
       "_source_file": "token_span_mean_checked_f32.json"
     },
     {
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
       "id": "tokenizer_bpe_trie",
       "kernel": "tokenizer_bpe_trie",
       "op": "tokenizer",

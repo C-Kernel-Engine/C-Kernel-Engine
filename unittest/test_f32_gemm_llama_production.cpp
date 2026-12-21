@@ -155,9 +155,27 @@ static bool run_case(const case_spec & spec) {
         }
     }
     if (spec.with_bias) {
-        std::printf("%-24s internal_serial_range_parallel=bit_exact [PASS]\n",
-                spec.name);
-        return true;
+        // The small tile/tail fixtures can select a different ggml reduction
+        // tree. Require the original non-dyadic outputs to equal an unbiased
+        // dot followed by exactly one FP32 bias addition.
+        gemm_nt_f32_llama_production(
+                input.data(), weight.data(), nullptr, grouped.data(),
+                spec.rows, spec.outputs, spec.width);
+        for (size_t i = 0; i < ck.size(); ++i) {
+            const float expected = grouped[i] + bias[i % spec.outputs];
+            if (std::memcmp(&ck[i], &expected, sizeof(float)) != 0) {
+                std::fprintf(stderr, "%s: bias mismatch at %zu\n", spec.name, i);
+                return false;
+            }
+        }
+
+        // Exercise the same dimensions against ggml with binary fractions.
+        // Products and every partial sum fit in 24 bits for these widths.
+        for (float & value : input) value = std::round(value * 32.0f) / 32.0f;
+        for (float & value : weight) value = std::round(value * 512.0f) / 512.0f;
+        gemm_nt_f32_llama_production(
+                input.data(), weight.data(), bias_data, ck.data(),
+                spec.rows, spec.outputs, spec.width);
     }
     if (!llama_matmul(input, weight, llama, spec)) {
         std::fprintf(stderr, "%s: llama.cpp graph execution failed\n", spec.name);
@@ -166,12 +184,19 @@ static bool run_case(const case_spec & spec) {
     size_t different = 0;
     float max_abs = 0.0f;
     for (size_t i = 0; i < ck.size(); ++i) {
+        if (spec.with_bias) llama[i] += bias[i % spec.outputs];
         different += std::memcmp(&ck[i], &llama[i], sizeof(float)) != 0;
         max_abs = std::max(max_abs, std::fabs(ck[i] - llama[i]));
     }
     std::printf("%-24s different=%zu/%zu max_abs=%.9g [%s]\n",
             spec.name, different, ck.size(), max_abs,
             different == 0 ? "PASS" : "FAIL");
+    if (different == 0) {
+        const char * threads = std::getenv("CK_NUM_THREADS");
+        std::printf("gemm_%s_%s_t%s max_diff=0 tol=0 [PASS]\n",
+                spec.with_bias ? "dyadic_bias" : "graph", spec.name,
+                threads ? threads : "1");
+    }
     return different == 0;
 }
 

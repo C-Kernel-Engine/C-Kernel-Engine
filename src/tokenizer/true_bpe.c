@@ -817,7 +817,6 @@ static bool is_digit(unsigned char c) {
     return c >= '0' && c <= '9';
 }
 
-
 /* Check if this is the GPT-2 Ġ character (0xC4 0xA0) */
 static bool is_gpt2_space(const char *s, int len) {
     return len >= 2 && (unsigned char)s[0] == 0xC4 && (unsigned char)s[1] == 0xA0;
@@ -1417,11 +1416,16 @@ int ck_true_bpe_encode_byte_spans(CKTrueBPE *bpe, const char *text, int text_len
 
 int ck_true_bpe_case_split_policy(void) { return CK_BPE_PRETOKENIZER_CASE_SPLIT; }
 
+int ck_true_bpe_case_split_triples_policy(void) { return CK_BPE_PRETOKENIZER_CASE_SPLIT_TRIPLES; }
+
 static int encode_case_split(CKTrueBPE *bpe, const char *text, int len,
                              int32_t *ids, int capacity) {
     if ((size_t)len > SIZE_MAX / sizeof(int32_t)) return -1;
     int32_t *ends = malloc((size_t)len * sizeof(*ends));
-    int count = ck_case_spans(text, len, ends, bpe->config.pretokenizer == CK_BPE_PRETOKENIZER_CL100K ? 2 : 0);
+    int policy = bpe->config.pretokenizer == CK_BPE_PRETOKENIZER_CASE_SPLIT_TRIPLES
+        ? CK_NUM_LEFT_TRIPLES : bpe->config.pretokenizer == CK_BPE_PRETOKENIZER_CL100K
+        ? CK_NUM_CL100K : CK_NUM_SINGLE;
+    int count = ck_case_spans(text, len, ends, policy);
     int result = count < 0 ? -1 : ck_true_bpe_encode_byte_spans(bpe, text, len, ends, count, ids, capacity);
     free(ends);
     return result;
@@ -1432,7 +1436,8 @@ static int encode_text_segment(CKTrueBPE *bpe, const char *text, int text_len,
     if (text_len <= 0) return 0;
 
     if (bpe->config.pretokenizer == CK_BPE_PRETOKENIZER_CASE_SPLIT ||
-        bpe->config.pretokenizer == CK_BPE_PRETOKENIZER_CL100K)
+        bpe->config.pretokenizer == CK_BPE_PRETOKENIZER_CL100K ||
+        bpe->config.pretokenizer == CK_BPE_PRETOKENIZER_CASE_SPLIT_TRIPLES)
         return encode_case_split(bpe, text, text_len, ids, max_ids);
 
     /* Preprocess text (byte-level encoding) */
