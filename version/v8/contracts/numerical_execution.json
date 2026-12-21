@@ -2970,7 +2970,7 @@
         "source_layout": "row_major",
         "output_traversal": "merged_tile_order"
       },
-      "description": "Align-corners tiled 2D position interpolation with FP32 rational coordinates and contracted float32 evaluation order."
+      "description": "Align-corners tiled 2D interpolation divides by the rounded FP32 destination/source scale. Round horizontal products first, then combine the top pair with the top-right contribution rounded before FMA. Accumulate bottom-left and bottom-right with FMA before the FP32 residual add."
     },
     "recurrent_dt_gate_libm_fp32_output": {
       "operator_family": "recurrent_dt_gate",

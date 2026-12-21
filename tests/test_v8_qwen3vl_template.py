@@ -161,11 +161,19 @@ class V8Qwen3VLTemplateTests(unittest.TestCase):
         ops = build_ir_v8.build_ir1_direct(manifest, path, mode="prefill")
         self.assertEqual(next(op["kernel"] for op in ops if op["op"] == "patchify"),
                          "im2patch_fp16_round_f32")
+        self.assertEqual(
+            [op["kernel"] for op in ops if op["op"] in ("patch_proj", "patch_proj_aux")],
+            ["gemm_nt_f32_llama_production"] * 2,
+        )
 
         manifest["config"]["vision_patch_operand_storage"] = "fp32"
         ops = build_ir_v8.build_ir1_direct(manifest, path, mode="prefill")
         self.assertEqual(next(op["kernel"] for op in ops if op["op"] == "patchify"),
                          "im2patch")
+        self.assertEqual(
+            [op["kernel"] for op in ops if op["op"] in ("patch_proj", "patch_proj_aux")],
+            ["gemm_nt_fp32_exact"] * 2,
+        )
 
         manifest["config"]["vision_patch_operand_storage"] = "bf16"
         with self.assertRaisesRegex(RuntimeError, "no circuit provider"):
@@ -1540,12 +1548,12 @@ class V8Qwen3VLTemplateTests(unittest.TestCase):
             self.assertEqual(patchify.get("function"), "im2patch_fp16_round_f32")
             self.assertEqual(
                 patch_proj.get("function"),
-                "gemm_nt_fp32_exact_parallel_dispatch",
+                "gemm_nt_f32_llama_production_parallel_dispatch",
             )
             patch_proj_aux = next(op for op in call_ops if op.get("op") == "patch_proj_aux")
             self.assertEqual(
                 patch_proj_aux.get("function"),
-                "gemm_nt_fp32_exact_parallel_dispatch",
+                "gemm_nt_f32_llama_production_parallel_dispatch",
             )
             attn_norm = next(op for op in call_ops if op.get("op") == "layernorm")
             self.assertEqual(attn_norm.get("function"), "layernorm_fp32_exact_parallel_dispatch")
@@ -1596,7 +1604,7 @@ class V8Qwen3VLTemplateTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, msg=result.stderr)
             self.assertTrue(c_path.exists())
             text = c_path.read_text(encoding="utf-8")
-            self.assertIn("gemm_nt_fp32_exact_parallel_dispatch", text)
+            self.assertIn("gemm_nt_f32_llama_production_parallel_dispatch", text)
             self.assertIn("position_embeddings_add_tiled_2d", text)
             self.assertIn("spatial_merge_contiguous_tiled", text)
             self.assertIn("gemm_nt_q8_0_q8_0_contract", text)

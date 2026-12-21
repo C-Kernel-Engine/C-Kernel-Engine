@@ -213,6 +213,7 @@ def _invalidate_generated_runtime_artifacts(output_dir: Path) -> None:
         "weights_manifest.map",
         "qwen3_vl_mmproj_v8.c",
         "libqwen3vl_mmproj_v8.so",
+        "libqwen3vl_mmproj_v8_parity_dump.so",
     ):
         path = output_dir / name
         if path.exists():
@@ -349,8 +350,10 @@ def _ensure_runtime_artifacts(
     runtime_config_overrides: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     report_path = output_dir / "report.json"
-    if not report_path.exists():
-        parity_harness.run_harness(gguf_path, output_dir)
+    # report.json has no identity for the circuit, provider maps or compiler.
+    # Reusing it after a change can replay an obsolete call graph for this GGUF.
+    _invalidate_generated_runtime_artifacts(output_dir)
+    parity_harness.run_harness(gguf_path, output_dir)
 
     runtime_manifest = output_dir / "weights_manifest.runtime.json"
     layout = output_dir / "layout.json"

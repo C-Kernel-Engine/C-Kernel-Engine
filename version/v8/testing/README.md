@@ -483,3 +483,10 @@ as they are repaired. New and stale entries fail by identity and multiplicity.
 Review each baseline change alongside the underlying declaration or test.
 Run `make coverage-standards STANDARDS_STRICT=1` to fail on all tracked
 declaration gaps, bring-up selections and unreviewed maps, including known ones.
+
+The Qwen3-VL GGUF parity harness regenerates conversion and call artifacts
+for each run, even when an earlier report exists. For the dual patch frontend
+with FP16 operands, both projections select the native llama-compatible GEMM.
+The align-corners test checks exact FP32 contraction order on the 56 by 72
+position grid. Inspect patch bias, position addition and the first divergent
+layer checkpoint separately in the X-ray report.
