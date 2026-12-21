@@ -208,3 +208,16 @@ def test_diagnostic_builders_declare_shared_reductions(monkeypatch, shared_plans
         verify_snapshot(graph, name)
         if hasattr(builder, "SNAPSHOT_SHA256"):
             assert builder.SNAPSHOT_SHA256 == recipe["sha256"], name
+
+
+@pytest.mark.parametrize("name", ["qwen36vl", "cohere_compass"])
+def test_component_reductions_use_exact_source_block(catalog, name):
+    parent = _load_builtin_template_doc(name)
+    expected = {}
+    for ref in parent["components"].values():
+        child = _expand_numerical_operations(_load_builtin_template_doc(ref["circuit"]))
+        expected.update(missing_reductions(child, catalog))
+    assert missing_reductions(parent, catalog) == expected
+    parent["block_types"]["decoder"]["footer"] = ["rmsnorm"]
+    with pytest.raises(RuntimeError, match="component block drift"):
+        missing_reductions(parent, catalog)

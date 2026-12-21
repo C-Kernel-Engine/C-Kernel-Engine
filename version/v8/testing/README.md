@@ -17,6 +17,10 @@ with FP16 weights. Run the mixed projection test in
 `tests/test_v8_circuit_providers.py` before comparing the full encoder.
 
 
+For case IDs of the form `path.py::Class::test`, enable pytest on the
+registered suite. The Mamba2 and Gemma assistant scripts use this route so
+native thread messages and quiet unittest output cannot hide named results.
+
 The nightly runner maps the Make and Python entry points it actually executes
 onto `cke.v8.capability_evidence_report`. Each current-run case is reported as
 `pass`, `fail`, `error`, `timeout`, or `not_tested`. A skipped, unavailable, or
