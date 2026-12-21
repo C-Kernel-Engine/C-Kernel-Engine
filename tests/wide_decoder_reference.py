@@ -337,39 +337,74 @@ def private_arena(folder, layout):
 
 def replay_checked_sequence(folder, seq, ir, tokens, observe, *, boundaries=None, completed=None, route=None):
     """Compare trusted generated steps against independent PyTorch state."""
-    import ctypes
-
     if boundaries is None:
         boundaries = {len(tokens): observe}
     if not tokens or not boundaries or max(boundaries) != len(tokens) or min(boundaries) < 1:
         raise ValueError("invalid capture boundaries")
+    state = {}
+
+    def check(pos, memory, arena, regions, elapsed):
+        compare(seq, memory, arena, propagate=True, state=state,
+                capture=boundaries.get(pos + 1), route=route)
+        if completed is not None and pos + 1 in boundaries:
+            completed(pos + 1)
+
+    _walk_native(folder, seq, ir, tokens, check)
+
+
+def time_checked_sequence(folder, seq, ir, tokens, expected, rounds):
+    """Reset state on every walk and bind each observed output to its X-Ray hash."""
+    import hashlib
+
+    if not tokens or len(tokens) != len(expected):
+        raise ValueError("incomplete timing prefix")
+    samples = []
+    size = seq.d["vocab"] * 4
+
+    def check(pos, memory, arena, regions, elapsed):
+        region = regions[seq.values["predictions"]]
+        offset = region["abs_offset"]
+        if region["size"] < size or hashlib.sha256(arena[offset:offset + size]).hexdigest() != expected[pos]:
+            raise ValueError(f"timed logits differ at prefix {pos + 1}")
+        if pos == 0:
+            samples.append([])
+        samples[-1].append(elapsed / 1000)
+
+    _walk_native(folder, seq, ir, tokens, check, repeats=rounds + 1)
+    return samples[1:]
+
+
+def _walk_native(folder, seq, ir, tokens, check, repeats=1):
+    import ctypes
+    import time
+    import sys
+
     memory = ir["memory"]
     size = memory["arena"]["total_size"]
     regions = {b["name"]: b for b in memory["activations"]["buffers"]}
     entry = seq.graph.circuit["native_entry"]["function"]
     fn = getattr(ctypes.CDLL(str((folder / "generated.so").resolve())), entry)
     fn.argtypes = [ctypes.c_void_p, ctypes.c_size_t]
-    state = {}
     with private_arena(folder, memory["arena"]) as arena:
         if len(arena) != size:
             raise ValueError("incorrect arena size")
         address = ctypes.addressof(ctypes.c_uint8.from_buffer(arena))
         start = memory["arena"]["activations_base"]
-        ctypes.memset(address + start, 0, size - start)
-        with torch.inference_mode():
-            for pos, token in enumerate(tokens):
-                if pos >= seq.d["context"] or type(token) is not int or not 0 <= token < seq.d["vocab"]:
-                    raise ValueError("invalid capture token or position")
-                for key, value in (("token", token), ("position", pos)):
-                    ctypes.c_int32.from_address(address + regions[key]["abs_offset"]).value = value
-                if fn(address, size):
-                    raise ValueError(f"generated step failed at position {pos}")
-                compare(seq, memory, arena, propagate=True, state=state,
-                        capture=boundaries.get(pos + 1), route=route)
-                if completed is not None and pos + 1 in boundaries:
-                    completed(pos + 1)
-                if len(tokens) >= 64 and (pos + 1) % 64 == 0:
-                    print(f"Checked replay {pos + 1}/{len(tokens)}", flush=True)
-                for old, new in seq.states.items():
-                    a, b = regions[old], regions[new]
-                    ctypes.memmove(address + a["abs_offset"], address + b["abs_offset"], a["size"])
+        for _ in range(repeats):
+            ctypes.memset(address + start, 0, size - start)
+            with torch.inference_mode():
+                for pos, token in enumerate(tokens):
+                    if pos >= seq.d["context"] or type(token) is not int or not 0 <= token < seq.d["vocab"]:
+                        raise ValueError("invalid capture token or position")
+                    for key, value in (("token", token), ("position", pos)):
+                        ctypes.c_int32.from_address(address + regions[key]["abs_offset"]).value = value
+                    before = time.perf_counter_ns()
+                    if fn(address, size):
+                        raise ValueError(f"generated step failed at position {pos}")
+                    elapsed = time.perf_counter_ns() - before
+                    check(pos, memory, arena, regions, elapsed)
+                    if len(tokens) >= 64 and (pos + 1) % 64 == 0:
+                        print(f"Checked replay {pos + 1}/{len(tokens)}", file=sys.stderr, flush=True)
+                    for old, new in seq.states.items():
+                        a, b = regions[old], regions[new]
+                        ctypes.memmove(address + a["abs_offset"], address + b["abs_offset"], a["size"])

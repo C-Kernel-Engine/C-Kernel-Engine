@@ -3,6 +3,9 @@
 import argparse
 from contextlib import closing
 import json
+import os
+import platform
+import statistics
 from pathlib import Path
 
 import numpy as np
@@ -69,16 +72,50 @@ def compare(root, name, path):
         delta = native.astype(np.float64) - scores
         rows.append(dict(position=n, native=top, upstream=expected, match=top == expected,
                          max_abs=float(np.max(abs(delta))), rmse=float(np.sqrt(np.mean(delta**2))),
+                         native_sha256=item["sha256"], checkpoints=result.get("checkpoints"),
+                         native_margin=float(native[top]) - float(np.partition(native, -2)[-2]),
+                         native_ties=int(np.count_nonzero(native == native[top])),
+                         upstream_ties=int(np.count_nonzero(scores == scores[expected])),
+                         native_gap=float(native[top]) - float(native[expected]),
+                         upstream_gap=float(scores[expected]) - float(scores[top]),
                          upstream_margin=float(scores[expected]) - float(np.partition(scores, -2)[-2])))
     first = next((row["position"] for row in rows if not row["match"]), None)
     return dict(model=name, source=source, build_identity_sha256=build, ordered_bit_exact=True,
                 export_sha256=sha256_file(path), first_rank_difference=first, positions=rows)
 
 
+def profile(root, name, path, rounds):
+    """Time verified generated steps only. Upstream disagreement stays a failure."""
+    from tests.wide_decoder_reference import time_checked_sequence
+    from version.v8.scripts.xray_checked_sequence_v8 import inspect_sequence, verify_weights
+
+    if not 1 <= rounds <= 100:
+        raise ValueError("rounds must be between 1 and 100")
+    report = compare(root, name, path)
+    plan = checklist.load(root / "capture.json")
+    runtime = Path(plan["runtime"]).resolve()
+    if (runtime / "base").is_dir():
+        runtime /= "base"
+    seq, ir, build = inspect_sequence(runtime, lambda context: checklist.checked_decoder(name, context))
+    if build != report["build_identity_sha256"]:
+        raise ValueError("profile build differs from archived build")
+    verify_weights(runtime, seq, ir["memory"], Path(plan["checkpoint"]).resolve())
+    expected = [r["native_sha256"] for r in report["positions"]]
+    samples = time_checked_sequence(runtime, seq, ir, plan["tokens"], expected, rounds)
+    for row, times in zip(report["positions"], zip(*samples, strict=True), strict=True):
+        row["median_entry_us"] = statistics.median(times)
+    report["timing"] = dict(scope="generated entry only, teacher forced", warmups=1,
+                            samples_us=samples, machine=platform.machine(),
+                            affinity=sorted(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else None,
+                            median_sequence_us=statistics.median(map(sum, samples)))
+    return report
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", choices=sorted(checklist.CHECKED), required=True)
     parser.add_argument("--artifacts", type=Path, required=True, help="trusted per-model capture directory")
+    parser.add_argument("--report", type=Path, help="write a new JSON report for compare or profile")
     mode = parser.add_subparsers(dest="action", required=True)
     run = mode.add_parser("capture", help="capture every prefix of a short raw prompt")
     run.add_argument("bundle", type=Path)
@@ -86,11 +123,21 @@ def main():
     run.add_argument("prompt")
     audit = mode.add_parser("compare", help="audit a preexisting capture against an upstream NPZ")
     audit.add_argument("export", type=Path)
+    bench = mode.add_parser("profile", help="revalidate and time a trusted generated bundle")
+    bench.add_argument("export", type=Path)
+    bench.add_argument("--rounds", type=int, default=5)
     args = parser.parse_args()
-    if args.action == "compare":
-        report = compare(args.artifacts, args.model, args.export)
-        print(json.dumps(report, indent=2, allow_nan=False))
+    if args.action in ("compare", "profile"):
+        inputs = args.artifacts, args.model, args.export
+        report = profile(*inputs, args.rounds) if args.action == "profile" else compare(*inputs)
+        payload = json.dumps(report, indent=2, allow_nan=False)
+        if args.report:
+            with args.report.open("x") as target:
+                print(payload, file=target)
+        print(payload)
         return int(report["first_rank_difference"] is not None)
+    if args.report:
+        parser.error("--report requires compare or profile")
     rows = capture(args.artifacts, args.model, args.bundle, args.checkpoint, args.prompt)
     print(json.dumps(rows, indent=2, allow_nan=False))
     return int(not rows or any(r["status"] != "pass" or not r.get("bit_exact") or

@@ -194,6 +194,13 @@ def test_ordered_exact_does_not_imply_upstream_ranking(tmp_path, monkeypatch):
     report = compare(tmp_path, "toy", path)
     assert report["ordered_bit_exact"] and report["first_rank_difference"] == 2
     assert report["positions"][1]["upstream_margin"] == 1.0
+    assert report["positions"][1]["native_gap"] == report["positions"][1]["upstream_gap"] == 1
+    tied = args["logits"].copy()
+    tied[1] = [2, 2, 0]
+    np.savez(path, **(args | dict(logits=tied)))
+    row = compare(tmp_path, "toy", path)["positions"][1]
+    assert row["upstream_ties"] == 2 and row["upstream_margin"] == 0
+    assert row["native_ties"] == 1 and row["native_margin"] == 1
     for change, message in [
         (dict(model="another"), "model"),
         (dict(tokens=[2, 1]), "token mismatch"),
@@ -211,3 +218,34 @@ def test_ordered_exact_does_not_imply_upstream_ranking(tmp_path, monkeypatch):
     logits.write_bytes(b"bad")
     with pytest.raises(ValueError, match="checksum mismatch"):
         compare(tmp_path, "toy", path)
+
+
+def test_verified_timing_replays_fresh_native_state(tmp_path):
+    import hashlib
+    from tests.test_v8_lfm2 import miniature
+    from tests.test_v8_wide_decoder import fill_miniature
+    from tests.wide_decoder_reference import replay_checked_sequence, time_checked_sequence
+    from version.v8.scripts.checked_sequence_v8 import compile_sequence
+
+    seq = miniature()
+    layout, ir, *_ = compile_sequence(tmp_path, seq)
+    memory = layout["memory"]
+    arena = bytearray(memory["arena"]["total_size"])
+    fill_miniature(memory, arena)
+    (tmp_path / "arena.bin").write_bytes(arena)
+    tokens = [7, 19, 8, 1]
+    expected = []
+
+    def record(key, native, reference):
+        if key == seq.values["predictions"]:
+            assert native.equal(reference)
+            expected.append(hashlib.sha256(native.numpy().tobytes()).hexdigest())
+
+    replay_checked_sequence(tmp_path, seq, ir, tokens, None,
+                            boundaries={i: record for i in range(1, 5)})
+    assert len(expected) == 4
+    samples = time_checked_sequence(tmp_path, seq, ir, tokens, expected, 2)
+    assert len(samples) == 2 and all(len(row) == 4 and min(row) >= 0 for row in samples)
+    expected[-1] = "0" * 64
+    with pytest.raises(ValueError, match="timed logits differ at prefix 4"):
+        time_checked_sequence(tmp_path, seq, ir, tokens, expected, 1)
