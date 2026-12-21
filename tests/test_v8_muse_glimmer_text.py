@@ -686,3 +686,43 @@ def test_muse_certifier_publishes_failure_for_empty_reference(
     assert published["status"] == "fail"
     assert "nonempty cases" in published["error"]
     capsys.readouterr()
+
+
+def test_checked_muse_prompt_bytes_and_mismatched_ids():
+    template = ROOT / "server/tests/fixtures/muse_glimmer_publisher_chat_template.jinja"
+    import hashlib
+    with tempfile.TemporaryDirectory() as folder:
+        directory = Path(folder)
+        shutil.copy(template, directory / "chat_template.jinja")
+        rendered = certifier._render_prompt(directory, certifier.CASES["c_code"], "2026-09-09")
+        assert hashlib.sha256(rendered.encode()).hexdigest() == (
+            "a9cae91edec143ac5c4cd5c9413783511e947a24128a8396f3c0d4d628f2af59"
+        )
+        (directory / "chat_template.jinja").write_text("wrong")
+        with pytest.raises(ValueError, match="unverified"):
+            certifier._render_prompt(directory, "Hello", "2026-09-09")
+    with pytest.raises(ValueError, match="prompt IDs"):
+        certifier._check_ids([1, 2], [1, 3], "c_code")
+
+
+def test_muse_certification_reports_only_complete_public_text():
+    from types import SimpleNamespace
+
+    class Tokens:
+        def get_added_tokens_decoder(self):
+            return {i: SimpleNamespace(content=text) for i, text in enumerate(
+                ["<|message|>", "<|eom|>", "<|start|>", "<|eot|>"]
+            )}
+
+        def decode(self, ids):
+            return "".join({4: " to=self", 5: "private fixture", 6: "assistant to=user",
+                            7: "Ready."}[i] for i in ids)
+
+    ids = [4, 0, 5, 1, 2, 6, 0, 7, 3]
+    for limit in range(len(ids)):
+        result = certifier._delivery(Tokens(), ids[:limit])
+        assert result["answer"] == ""
+        assert "private fixture" not in json.dumps(result)
+    result = certifier._delivery(Tokens(), ids)
+    assert result["answer"] == "Ready."
+    assert "private fixture" not in json.dumps(result)
