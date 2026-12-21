@@ -686,6 +686,13 @@ CI_SKIP_TESTS = set()
 
 # Define all test suites
 TEST_SUITES = {
+    "v8_qk_normalization": TestSuite(
+        "Query and Key Normalization", "kernels", UNITTEST_DIR / "test_qk_norm.py",
+    ),
+    "v8_qk_backward_blocks": TestSuite(
+        "QK Scale Gradient Block Boundaries", "training",
+        ROOT / "tests" / "test_v8_qk_backward_blocks.py", pytest=True,
+    ),
     # Core kernel tests (FP32)
     "gemm": TestSuite("GEMM", "kernels", UNITTEST_DIR / "test_gemm.py"),
     "gemm_variants": TestSuite("GEMM Variants", "kernels", UNITTEST_DIR / "test_gemm_variants.py"),
