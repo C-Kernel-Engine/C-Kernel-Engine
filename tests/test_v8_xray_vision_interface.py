@@ -495,6 +495,31 @@ class QkvReplayTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Invalid oracle y"):
             check()
 
+    def test_replay_distinguishes_inherited_drift_from_hidden_capture_error(self):
+        import numpy as np
+        from parity_test_v8 import compare_row_replay
+
+        def project(values, out):
+            out[:, 0] = values["x"][:, 0] * 2
+            out[:, 1] = 0
+
+        # One inherited row, one corrupt capture with unchanged input, and
+        # one corrupt capture where the input also changed.
+        taps = {
+            "ck": dict(x=[1, 1, 1], q=[2, 2, 2], k=[0, 0, 0]),
+            "oracle": dict(x=[2, 1, 2], q=[4, 9, 8], k=[0, 0, 0]),
+        }
+        arrays = {s: {k: np.array(v, np.float32) for k, v in t.items()} for s, t in taps.items()}
+        report = compare_row_replay(arrays, 3, {"x": 1}, {"q": 1, "k": 1}, project)
+        self.assertFalse(report["same_input_exact"])
+        self.assertEqual(report["changed_rows_between_inputs"], 2)
+        q = report["captured_output_differences"]["q"]
+        self.assertEqual(q["changed_rows"], 3)
+        self.assertEqual(q["changed_with_identical_inputs"], 1)
+        self.assertEqual(q["changed_with_exact_replays_and_different_inputs"], 1)
+        self.assertEqual(q["peak"], [1, 0])
+        self.assertEqual(report["captured_output_differences"]["k"]["changed_rows"], 0)
+
     def test_strict_replay_does_not_override_failed_graph(self):
         args = ["--gguf", "unused.gguf", "--require-exact-replay"]
         for status, exact, expected in (("pass", True, 0), ("pass", False, 1),

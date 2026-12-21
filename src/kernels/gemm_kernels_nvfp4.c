@@ -114,11 +114,14 @@ void vec_dot_nvfp4_q8_0_ref(int n, float *output, const void *weights,
 #if defined(__AVX2__)
 static inline __m256i ck_nvfp4_dot_i8_groups4(__m256i weights, __m256i activations)
 {
-    const __m256i absolute_weights = _mm256_abs_epi8(weights);
-    const __m256i signed_activations = _mm256_sign_epi8(activations, weights);
+    /* maddubs treats its first operand as unsigned, so abs(INT8_MIN)
+     * represents 128 there. Only negate E2M1 weights, whose magnitudes
+     * fit in a signed byte even after doubling. */
+    const __m256i absolute_activations = _mm256_abs_epi8(activations);
+    const __m256i signed_weights = _mm256_sign_epi8(weights, activations);
     /* Two products of magnitude at most 12 * 128 cannot saturate i16. */
     return _mm256_madd_epi16(
-        _mm256_maddubs_epi16(absolute_weights, signed_activations), _mm256_set1_epi16(1));
+        _mm256_maddubs_epi16(absolute_activations, signed_weights), _mm256_set1_epi16(1));
 }
 
 static inline __m256 ck_nvfp4_block_accumulate(
