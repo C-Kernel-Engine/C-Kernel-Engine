@@ -3,6 +3,90 @@
   "schema_version": 1,
   "engine_contract_version": "8",
   "contracts": {
+    "muse_weighted_rmsnorm_fp32_cascade_rsqrt_bf16_output": {
+      "operator_family": "rmsnorm",
+      "status": "validated",
+      "storage": {
+        "input": "bf16",
+        "weight": "fp32",
+        "output": "bf16"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "bf16_values_fp32_square_avx2_cascade_mean_rsqrt_then_fp32_normalize_times_gamma_then_bf16"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "input_load",
+          "square_product",
+          "reduction_update",
+          "reciprocal_sqrt",
+          "normalization_scale",
+          "weight_scale",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "normalization",
+        "order": "contract_defined_chunks",
+        "partial_accumulator": "fp32",
+        "merge_order": "hierarchical_cascade"
+      },
+      "threading": {
+        "work_partition": "independent_rows",
+        "split_strategy": "independent_outputs",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Muse RMSNorm uses FP32 arithmetic through multiplication by gamma. Only the final weighted output is stored as BF16."
+    },
+    "muse_centered_rmsnorm_fp32_cascade_rsqrt_bf16_output": {
+      "operator_family": "rmsnorm",
+      "status": "validated",
+      "storage": {
+        "input": "bf16",
+        "weight": "fp32",
+        "output": "bf16"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "bf16_values_fp32_square_avx2_cascade_mean_rsqrt_then_fp32_normalize_times_one_plus_gamma_then_bf16"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "input_load",
+          "square_product",
+          "reduction_update",
+          "reciprocal_sqrt",
+          "normalization_scale",
+          "weight_scale",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "normalization",
+        "order": "contract_defined_chunks",
+        "partial_accumulator": "fp32",
+        "merge_order": "hierarchical_cascade"
+      },
+      "threading": {
+        "work_partition": "independent_rows",
+        "split_strategy": "independent_outputs",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Muse RMSNorm uses FP32 arithmetic through multiplication by 1 + gamma. Only the final weighted output is stored as BF16."
+    },
     "decision_slot_lm_bf16_weight_fp32_fma_softmax": {
       "operator_family": "decision_slot_readout",
       "status": "observed",

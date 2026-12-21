@@ -270,13 +270,16 @@ def test_vision_pool(engine):
 
 @pytest.mark.parametrize("mode", ["centered", "weighted", "unweighted"])
 def test_muse_norm(engine, mode):
-    x, w = values(5, 32), values(32, seed=8)
-    y = torch.full_like(x, torch.nan)
-    args = () if mode == "unweighted" else (w,)
-    invoke(engine, f"rmsnorm_forward_muse_{mode}_pytorch_bf16_storage",
-           x, *args, y, None, 5, 32, 32, 1e-6)
-    weight = {"centered": 1 + w, "weighted": w, "unweighted": None}[mode]
-    exact(y, torch.nn.functional.rms_norm(x, (32,), weight, 1e-6))
+    for width in (32, 257, 2048):
+        x, w = values(5, width), values(width, seed=8)
+        # Distinguish FP32 affine parameters from prematurely rounded BF16.
+        w = w + 0.0013
+        y = torch.full_like(x, torch.nan)
+        args = () if mode == "unweighted" else (w,)
+        invoke(engine, f"rmsnorm_forward_muse_{mode}_pytorch_bf16_storage",
+               x, *args, y, None, 5, width, width, 1e-6)
+        weight = {"centered": 1 + w, "weighted": w, "unweighted": None}[mode]
+        exact(y, torch.nn.functional.rms_norm(x, (width,), weight, 1e-6))
 
 
 @pytest.mark.parametrize("mode", ["strided_f32", "fp64_sum", "kv_lora"])
