@@ -7035,7 +7035,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno"> 6678</span>    <span class="keywordflow">if</span> (num_heads &lt;= 0 || num_kv_heads &lt;= 0 || q_tokens &lt;= 0 || kv_tokens &lt;= 0 || cache_capacity &lt;= 0) {</div>
 <div class="line"><span class="lineno"> 6679</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno"> 6680</span>    }</div>
-<div class="line"><span class="lineno"> 6681</span>    <span class="keywordflow">if</span> (kv_tokens &gt; cache_capacity || head_dim &lt;= 0 || aligned_head_dim &lt;= 0) {</div>
+<div class="line"><span class="lineno"> 6681</span>    <span class="keywordflow">if</span> (kv_tokens &gt; cache_capacity || head_dim &lt;= 0 || aligned_head_dim &lt; head_dim) {</div>
 <div class="line"><span class="lineno"> 6682</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno"> 6683</span>    }</div>
 <div class="line"><span class="lineno"> 6684</span> </div>
@@ -7698,7 +7698,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno"> 6558</span>    <span class="keywordflow">if</span> (num_heads &lt;= 0 || num_kv_heads &lt;= 0 || kv_tokens &lt;= 0 || cache_capacity &lt;= 0) {</div>
 <div class="line"><span class="lineno"> 6559</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno"> 6560</span>    }</div>
-<div class="line"><span class="lineno"> 6561</span>    <span class="keywordflow">if</span> (kv_tokens &gt; cache_capacity || head_dim &lt;= 0 || aligned_head_dim &lt;= 0) {</div>
+<div class="line"><span class="lineno"> 6561</span>    <span class="keywordflow">if</span> (kv_tokens &gt; cache_capacity || head_dim &lt;= 0 || aligned_head_dim &lt; head_dim) {</div>
 <div class="line"><span class="lineno"> 6562</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno"> 6563</span>    }</div>
 <div class="line"><span class="lineno"> 6564</span> </div>
@@ -7797,7 +7797,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">10723</span>    <span class="keywordflow">if</span> (num_heads &lt;= 0 || num_kv_heads &lt;= 0 || kv_tokens &lt;= 0 || cache_capacity &lt;= 0) {</div>
 <div class="line"><span class="lineno">10724</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno">10725</span>    }</div>
-<div class="line"><span class="lineno">10726</span>    <span class="keywordflow">if</span> (kv_tokens &gt; cache_capacity || head_dim &lt;= 0 || aligned_head_dim &lt;= 0) {</div>
+<div class="line"><span class="lineno">10726</span>    <span class="keywordflow">if</span> (kv_tokens &gt; cache_capacity || head_dim &lt;= 0 || aligned_head_dim &lt; head_dim) {</div>
 <div class="line"><span class="lineno">10727</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno">10728</span>    }</div>
 <div class="line"><span class="lineno">10729</span> </div>
@@ -8367,7 +8367,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno"> 6634</span>    <span class="keywordflow">if</span> (num_heads &lt;= 0 || num_kv_heads &lt;= 0 || kv_tokens &lt;= 0 || cache_capacity &lt;= 0) {</div>
 <div class="line"><span class="lineno"> 6635</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno"> 6636</span>    }</div>
-<div class="line"><span class="lineno"> 6637</span>    <span class="keywordflow">if</span> (kv_tokens &gt; cache_capacity || head_dim &lt;= 0 || aligned_head_dim &lt;= 0) {</div>
+<div class="line"><span class="lineno"> 6637</span>    <span class="keywordflow">if</span> (kv_tokens &gt; cache_capacity || head_dim &lt;= 0 || aligned_head_dim &lt; head_dim) {</div>
 <div class="line"><span class="lineno"> 6638</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno"> 6639</span>    }</div>
 <div class="line"><span class="lineno"> 6640</span> </div>
@@ -48466,7 +48466,7 @@ Functions</h2></td></tr>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="ckernel__quant_8h_source.html#l00475">CK_FP32_TO_FP16</a>, <a class="el" href="gemm__kernels__q8__0_8c_source.html#l00077">ck_nearest_int_q8_0()</a>, <a class="el" href="ckernel__quant_8h_source.html#l00105">block_q8_0::d</a>, <a class="el" href="tokenizer_8h_source.html#l00320">id</a>, <a class="el" href="head__backward_8c_source.html#l00007">mul()</a>, <a class="el" href="ckernel__quant_8h_source.html#l00102">QK8_0</a>, and <a class="el" href="ckernel__quant_8h_source.html#l00106">block_q8_0::qs</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="axpy__kernels_8c_source.html#l01857">ck_moe_q4k_mixed_route_work()</a>, <a class="el" href="axpy__kernels_8c_source.html#l02967">ck_moe_q4k_reuse_worker()</a>, <a class="el" href="axpy__kernels_8c_source.html#l03295">ck_moe_shared_q4k_gated_workspace()</a>, <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00302">ck_moe_swiglu_nvfp4_projection()</a>, <a class="el" href="prefill__fused__gemm_8c_source.html#l00964">fused_mlp_swiglu_prefill_w1w2_quant()</a>, <a class="el" href="prefill__fused__gemm_8c_source.html#l00519">fused_rmsnorm_qkv_prefill_head_major_quant()</a>, <a class="el" href="gemm__kernels__q8__0__q8__0__contract_8c_source.html#l00418">gemm_nt_q8_0_q8_0_contract_m2()</a>, <a class="el" href="gemm__kernels__q8__0__q8__0__contract_8c_source.html#l00385">gemv_q8_0_q8_0_contract()</a>, <a class="el" href="hyper__connection__kernels_8c_source.html#l00210">hyper_connection_mix_quantized()</a>, <a class="el" href="axpy__kernels_8c_source.html#l01268">moe_swiglu_expert_forward_q4k_q5_0_workspace()</a>, <a class="el" href="axpy__kernels_8c_source.html#l01187">moe_swiglu_expert_forward_q4k_q8_0_workspace()</a>, <a class="el" href="axpy__kernels_8c_source.html#l03228">moe_swiglu_shared_forward_q8_0_gated_workspace()</a>, <a class="el" href="mega__fused__attention__prefill_8c_source.html#l00084">quantize_attn_out_head_major_q8_0()</a>, <a class="el" href="mega__fused__attention__prefill__q8__0_8c_source.html#l00029">quantize_attn_out_head_major_q8_0()</a>, and <a class="el" href="mega__fused__outproj__mlp__prefill_8c_source.html#l00037">quantize_attn_out_head_major_q8_0()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="axpy__kernels_8c_source.html#l01857">ck_moe_q4k_mixed_route_work()</a>, <a class="el" href="axpy__kernels_8c_source.html#l02967">ck_moe_q4k_reuse_worker()</a>, <a class="el" href="axpy__kernels_8c_source.html#l03295">ck_moe_shared_q4k_gated_workspace()</a>, <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00305">ck_moe_swiglu_nvfp4_projection()</a>, <a class="el" href="prefill__fused__gemm_8c_source.html#l00964">fused_mlp_swiglu_prefill_w1w2_quant()</a>, <a class="el" href="prefill__fused__gemm_8c_source.html#l00519">fused_rmsnorm_qkv_prefill_head_major_quant()</a>, <a class="el" href="gemm__kernels__q8__0__q8__0__contract_8c_source.html#l00418">gemm_nt_q8_0_q8_0_contract_m2()</a>, <a class="el" href="gemm__kernels__q8__0__q8__0__contract_8c_source.html#l00385">gemv_q8_0_q8_0_contract()</a>, <a class="el" href="hyper__connection__kernels_8c_source.html#l00210">hyper_connection_mix_quantized()</a>, <a class="el" href="axpy__kernels_8c_source.html#l01268">moe_swiglu_expert_forward_q4k_q5_0_workspace()</a>, <a class="el" href="axpy__kernels_8c_source.html#l01187">moe_swiglu_expert_forward_q4k_q8_0_workspace()</a>, <a class="el" href="axpy__kernels_8c_source.html#l03228">moe_swiglu_shared_forward_q8_0_gated_workspace()</a>, <a class="el" href="mega__fused__attention__prefill_8c_source.html#l00084">quantize_attn_out_head_major_q8_0()</a>, <a class="el" href="mega__fused__attention__prefill__q8__0_8c_source.html#l00029">quantize_attn_out_head_major_q8_0()</a>, and <a class="el" href="mega__fused__outproj__mlp__prefill_8c_source.html#l00037">quantize_attn_out_head_major_q8_0()</a>.</p>
 
 </div>
 </div>
@@ -58498,10 +58498,10 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="ssm__kernels_8c_source.html#l00316">316</a> of file <a class="el" href="ssm__kernels_8c_source.html">ssm_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  325</span>{</div>
-<div class="line"><span class="lineno">  326</span>    <a class="code hl_function" href="ssm__kernels_8c.html#a946087306bce247ac00d4c24f3ec9439">ssm_conv1d_backward_ref</a>(d_out, conv_x, kernel, d_conv_x, d_kernel, kernel_size, num_channels, num_tokens, num_seqs);</div>
-<div class="line"><span class="lineno">  327</span>}</div>
+<p class="definition">Definition at line <a class="el" href="ssm__kernels_8c_source.html#l00325">325</a> of file <a class="el" href="ssm__kernels_8c_source.html">ssm_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  334</span>{</div>
+<div class="line"><span class="lineno">  335</span>    <a class="code hl_function" href="ssm__kernels_8c.html#a946087306bce247ac00d4c24f3ec9439">ssm_conv1d_backward_ref</a>(d_out, conv_x, kernel, d_conv_x, d_kernel, kernel_size, num_channels, num_tokens, num_seqs);</div>
+<div class="line"><span class="lineno">  336</span>}</div>
 <div class="ttc" id="assm__kernels_8c_html_a946087306bce247ac00d4c24f3ec9439"><div class="ttname"><a href="ssm__kernels_8c.html#a946087306bce247ac00d4c24f3ec9439">ssm_conv1d_backward_ref</a></div><div class="ttdeci">void ssm_conv1d_backward_ref(const float *d_out, const float *conv_x, const float *kernel, float *d_conv_x, float *d_kernel, int kernel_size, int num_channels, int num_tokens, int num_seqs)</div><div class="ttdef"><b>Definition</b> <a href="ssm__kernels_8c_source.html#l00078">ssm_kernels.c:78</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="ssm__kernels_8c_source.html#l00078">ssm_conv1d_backward_ref()</a>.</p>
@@ -58808,14 +58808,23 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="ssm__kernels_8c_source.html#l00299">299</a> of file <a class="el" href="ssm__kernels_8c_source.html">ssm_kernels.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">  306</span>{</div>
-<div class="line"><span class="lineno">  307</span>    <a class="code hl_function" href="ssm__kernels_8c.html#a6e84239cff90dfd33ba8a31438ce5054">ssm_conv1d_forward_ref</a>(</div>
-<div class="line"><span class="lineno">  308</span>        conv_x, kernel, out, kernel_size, num_channels, num_tokens, num_seqs);</div>
-<div class="line"><span class="lineno">  309</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> =</div>
-<div class="line"><span class="lineno">  310</span>        (size_t)num_seqs * (<span class="keywordtype">size_t</span>)num_tokens * (size_t)num_channels;</div>
-<div class="line"><span class="lineno">  311</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++i) {</div>
-<div class="line"><span class="lineno">  312</span>        out[i] = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(out[i]));</div>
-<div class="line"><span class="lineno">  313</span>    }</div>
-<div class="line"><span class="lineno">  314</span>}</div>
+<div class="line"><span class="lineno">  307</span>    <span class="keywordflow">if</span> (!conv_x || !kernel || !out || kernel_size &lt;= 0 ||</div>
+<div class="line"><span class="lineno">  308</span>        num_channels &lt;= 0 || num_tokens &lt;= 0 || num_seqs &lt;= 0) {</div>
+<div class="line"><span class="lineno">  309</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">  310</span>    }</div>
+<div class="line"><span class="lineno">  311</span>    <span class="comment">/* The input span bounds both the kernel and output spans. */</span></div>
+<div class="line"><span class="lineno">  312</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> width = (size_t)kernel_size - 1u + (<span class="keywordtype">size_t</span>)num_tokens;</div>
+<div class="line"><span class="lineno">  313</span>    <span class="keywordflow">if</span> (width &gt; SIZE_MAX / <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>) / (<span class="keywordtype">size_t</span>)num_channels / (<span class="keywordtype">size_t</span>)num_seqs) {</div>
+<div class="line"><span class="lineno">  314</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">  315</span>    }</div>
+<div class="line"><span class="lineno">  316</span>    <a class="code hl_function" href="ssm__kernels_8c.html#a6e84239cff90dfd33ba8a31438ce5054">ssm_conv1d_forward_ref</a>(</div>
+<div class="line"><span class="lineno">  317</span>        conv_x, kernel, out, kernel_size, num_channels, num_tokens, num_seqs);</div>
+<div class="line"><span class="lineno">  318</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> =</div>
+<div class="line"><span class="lineno">  319</span>        (size_t)num_seqs * (<span class="keywordtype">size_t</span>)num_tokens * (size_t)num_channels;</div>
+<div class="line"><span class="lineno">  320</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++i) {</div>
+<div class="line"><span class="lineno">  321</span>        out[i] = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(out[i]));</div>
+<div class="line"><span class="lineno">  322</span>    }</div>
+<div class="line"><span class="lineno">  323</span>}</div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, <a class="el" href="true__bpe_8h_source.html#l00216">count</a>, <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>, and <a class="el" href="ssm__kernels_8c_source.html#l00039">ssm_conv1d_forward_ref()</a>.</p>
 

@@ -352,7 +352,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno"> 6558</span>    <span class="keywordflow">if</span> (num_heads &lt;= 0 || num_kv_heads &lt;= 0 || kv_tokens &lt;= 0 || cache_capacity &lt;= 0) {</div>
 <div class="line"><span class="lineno"> 6559</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno"> 6560</span>    }</div>
-<div class="line"><span class="lineno"> 6561</span>    <span class="keywordflow">if</span> (kv_tokens &gt; cache_capacity || head_dim &lt;= 0 || aligned_head_dim &lt;= 0) {</div>
+<div class="line"><span class="lineno"> 6561</span>    <span class="keywordflow">if</span> (kv_tokens &gt; cache_capacity || head_dim &lt;= 0 || aligned_head_dim &lt; head_dim) {</div>
 <div class="line"><span class="lineno"> 6562</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno"> 6563</span>    }</div>
 <div class="line"><span class="lineno"> 6564</span> </div>

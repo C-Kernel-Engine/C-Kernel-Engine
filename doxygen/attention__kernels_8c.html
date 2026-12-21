@@ -5672,7 +5672,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno"> 6678</span>    <span class="keywordflow">if</span> (num_heads &lt;= 0 || num_kv_heads &lt;= 0 || q_tokens &lt;= 0 || kv_tokens &lt;= 0 || cache_capacity &lt;= 0) {</div>
 <div class="line"><span class="lineno"> 6679</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno"> 6680</span>    }</div>
-<div class="line"><span class="lineno"> 6681</span>    <span class="keywordflow">if</span> (kv_tokens &gt; cache_capacity || head_dim &lt;= 0 || aligned_head_dim &lt;= 0) {</div>
+<div class="line"><span class="lineno"> 6681</span>    <span class="keywordflow">if</span> (kv_tokens &gt; cache_capacity || head_dim &lt;= 0 || aligned_head_dim &lt; head_dim) {</div>
 <div class="line"><span class="lineno"> 6682</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno"> 6683</span>    }</div>
 <div class="line"><span class="lineno"> 6684</span> </div>
@@ -6507,7 +6507,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno"> 6558</span>    <span class="keywordflow">if</span> (num_heads &lt;= 0 || num_kv_heads &lt;= 0 || kv_tokens &lt;= 0 || cache_capacity &lt;= 0) {</div>
 <div class="line"><span class="lineno"> 6559</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno"> 6560</span>    }</div>
-<div class="line"><span class="lineno"> 6561</span>    <span class="keywordflow">if</span> (kv_tokens &gt; cache_capacity || head_dim &lt;= 0 || aligned_head_dim &lt;= 0) {</div>
+<div class="line"><span class="lineno"> 6561</span>    <span class="keywordflow">if</span> (kv_tokens &gt; cache_capacity || head_dim &lt;= 0 || aligned_head_dim &lt; head_dim) {</div>
 <div class="line"><span class="lineno"> 6562</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno"> 6563</span>    }</div>
 <div class="line"><span class="lineno"> 6564</span> </div>
@@ -6606,7 +6606,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">10723</span>    <span class="keywordflow">if</span> (num_heads &lt;= 0 || num_kv_heads &lt;= 0 || kv_tokens &lt;= 0 || cache_capacity &lt;= 0) {</div>
 <div class="line"><span class="lineno">10724</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno">10725</span>    }</div>
-<div class="line"><span class="lineno">10726</span>    <span class="keywordflow">if</span> (kv_tokens &gt; cache_capacity || head_dim &lt;= 0 || aligned_head_dim &lt;= 0) {</div>
+<div class="line"><span class="lineno">10726</span>    <span class="keywordflow">if</span> (kv_tokens &gt; cache_capacity || head_dim &lt;= 0 || aligned_head_dim &lt; head_dim) {</div>
 <div class="line"><span class="lineno">10727</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno">10728</span>    }</div>
 <div class="line"><span class="lineno">10729</span> </div>
@@ -7497,7 +7497,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno"> 6634</span>    <span class="keywordflow">if</span> (num_heads &lt;= 0 || num_kv_heads &lt;= 0 || kv_tokens &lt;= 0 || cache_capacity &lt;= 0) {</div>
 <div class="line"><span class="lineno"> 6635</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno"> 6636</span>    }</div>
-<div class="line"><span class="lineno"> 6637</span>    <span class="keywordflow">if</span> (kv_tokens &gt; cache_capacity || head_dim &lt;= 0 || aligned_head_dim &lt;= 0) {</div>
+<div class="line"><span class="lineno"> 6637</span>    <span class="keywordflow">if</span> (kv_tokens &gt; cache_capacity || head_dim &lt;= 0 || aligned_head_dim &lt; head_dim) {</div>
 <div class="line"><span class="lineno"> 6638</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno"> 6639</span>    }</div>
 <div class="line"><span class="lineno"> 6640</span> </div>
