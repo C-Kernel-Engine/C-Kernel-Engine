@@ -277,3 +277,13 @@ epoch. This does not establish convergence or arbitrary backward scheduling.
 The mixed-prefix declaration now names its checked linear reduction.
 Recreate previously serialized graph declarations with `declare` before
 using the exact graph validator. Weight shapes and initialization are unchanged.
+
+### Composite circuits
+
+The audit keeps the resolver's direct contracts in
+`declared_circuit_providers`. Look under `composite_circuit_providers` for
+component names, explicit bridge providers and their individual evidence.
+The parent provider list is a deduplicated union of direct, inherited and
+bridge candidates. The validator checks stitch interfaces, DeepStack
+arithmetic and the verifier and committer bindings. A child or bridge test
+cannot certify the parent's full execution, cache transitions or checkpoints.
