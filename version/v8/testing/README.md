@@ -160,6 +160,8 @@ against the source shards and links the base and draft arenas. New activation
 pages are private. Keep the source files immutable for the duration of use.
 Rebuild without the flag for a portable bundle.
 
+See the [vision stitching review](https://c-kernel-engine.github.io/C-Kernel-Engine/xray.html#vision-stitching-review) for the Qwen3-VL and Gemma 4 evidence, existing coverage and proposed regression.
+
 ### First-token ranking on provisioned GGUFs
 
 The case manifest records CKE prompt IDs and exact checkpoint digests. It
