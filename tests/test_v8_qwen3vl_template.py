@@ -22,6 +22,37 @@ V8_CONVERT_PATH = ROOT / "version" / "v8" / "scripts" / "convert_gguf_to_bump_v8
 V8_BRIDGE_PATH = ROOT / "version" / "v8" / "scripts" / "run_multimodal_bridge_v8.py"
 
 
+def test_generated_mixed_vision_projection(tmp_path):
+    """A down projection must preserve FP32 residuals smaller than one FP16 ULP."""
+    import numpy as np
+    from tests.test_v8_decision_provider_replay import _provider_call
+    from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_provider_replay
+
+    # Exact dyadic inputs isolate premature conversion from reduction rounding.
+    m, n, k = 3, 11, 81
+    rng = np.random.default_rng(703)
+    x = rng.integers(-4, 5, (m, k)).astype("f4") / 8
+    x[:, 0] = 1 + np.arange(1, m + 1) / 8192
+    w = rng.integers(-4, 5, (n, k)).astype("f2") / 8
+    w[0] = 0
+    w[0, 0] = 1
+    bias = np.arange(n, dtype="f4") / 16
+    out = np.full((m, n), np.nan, dtype="f4")
+    params = []
+    call, args = _provider_call("down", "gemm_nt_f16_fp32_input", dict(
+        A=("const float *", x), B=("const void *", w.ctypes.data),
+        bias=("const float *", bias), C=("float *", out),
+        M=("int", m), N=("int", n), K=("int", k),
+    ), params)
+    *_, run = compile_checked_provider_replay(
+        tmp_path, {"function": "ck_replay_vision_down", "params": params},
+        [call], mode="prefill", provider_warnings="report",
+    )
+    assert run(*args) == 0
+    np.testing.assert_array_equal(out, x.astype("f8") @ w.astype("f8").T + bias)
+    assert np.all(out[:, 0] != x[:, 0].astype("f2"))
+
+
 def _load_module(name: str, path: Path):
     if str(path.parent) not in sys.path:
         sys.path.insert(0, str(path.parent))

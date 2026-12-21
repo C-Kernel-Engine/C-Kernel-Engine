@@ -26,7 +26,7 @@ class PairwiseTests(unittest.TestCase):
             kw.get('tokens',x.shape[0]),x.shape[1],kw.get('head_dim',x.shape[2]))
     def test_reference_modes_shapes(self):
         rng=np.random.default_rng(731)
-        for shape in ((1,1,2),(3,2,8),(7,16,64)):
+        for shape in ((1,1,2),(3,2,8),(7,16,64),(4,16,128)):
             raw=rng.normal(size=shape).astype('f4');phase=rng.normal(size=(shape[0],shape[2]//2)).astype('f4')
             for mode,fn in enumerate(self.functions):
                 cast=bf16 if mode else lambda x:x
