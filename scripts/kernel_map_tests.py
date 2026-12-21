@@ -1,0 +1,97 @@
+"""Additional entry points for --kernel-map-tests.
+
+These files already participate in broader targets or provider tests.
+The map selector can request them individually. Only statically registered
+paths may run. Never copy shell arguments from provider metadata.
+"""
+
+MAP_PYTEST = [
+    "tests/test_v8_bf16_panel_projection.py",
+    "tests/test_v8_bison_backbone_ingress.py",
+    "tests/test_v8_bison_generated_layer.py",
+    "tests/test_v8_cohere_asr_v2_decoder.py",
+    "tests/test_v8_cohere_asr_v2_encoder_block.py",
+    "tests/test_v8_cohere_asr_v2_subsampling.py",
+    "tests/test_v8_decoder_feature_sequence.py",
+    "tests/test_v8_drama3_bf16_codebook_frame.py",
+    "tests/test_v8_drama3_bf16_tower.py",
+    "tests/test_v8_gemma4_provider_contracts.py",
+    "tests/test_v8_glm4_template.py",
+    "tests/test_v8_groundhog_moe.py",
+    "tests/test_v8_groundhog_score_providers.py",
+    "tests/test_v8_inkling2_cross_pass.py",
+    "tests/test_v8_kernel_call_abi.py",
+    "tests/test_v8_muon_training.py",
+    "tests/test_v8_ocria_byte_activations.py",
+    "tests/test_v8_ocria_detector_hwc.py",
+    "tests/test_v8_ocria_generated_latin.py",
+    "tests/test_v8_ocria_packed_pointwise.py",
+    "tests/test_v8_packed_question_layout.py",
+    "tests/test_v8_prefill_independent_row_parallel.py",
+    "tests/test_v8_q4k_decode_m2.py",
+    "tests/test_v8_qwen3vl_template.py",
+    "tests/test_v8_relative_position_terms.py",
+    "tests/test_v8_rope_split_direct_parallel.py",
+    "tests/test_v8_rwkv7_channelmix_bf16.py",
+    "tests/test_v8_sam_connected_attention.py",
+    "tests/test_v8_sam_full_stack.py",
+    "tests/test_v8_sigma_bf16_block.py",
+    "tests/test_v8_sigma_native_session.py",
+    "tests/test_v8_two_row_batch_decode.py",
+    "tests/test_v8_unlimited_ocr_bridge.py",
+    "tests/test_v8_unlimited_ocr_clip.py",
+    "tests/test_v8_unlimited_ocr_routed_prefill.py",
+    "unittest/bf16/test_moe_softmax_topk_router_bf16.py",
+    "unittest/test_attention_full.py",
+    "unittest/test_hyper_connection_bf16.py",
+    "unittest/test_hyper_connection_quantized.py",
+    "unittest/test_moe_q4k_expert_reuse.py",
+    "unittest/test_moe_swiglu_q4k_k_gated.py",
+    "unittest/test_moe_swiglu_q4k_mixed_parallel.py",
+    "unittest/test_moe_swiglu_q4k_q5_0.py",
+    "unittest/test_moe_swiglu_q4k_q5k.py",
+    "unittest/test_moe_swiglu_q4k_q8_0.py",
+    "unittest/test_moe_swiglu_shared_bf16_gated.py",
+    "unittest/test_q5_0_q8_0_prefill_tiles.py",
+    "unittest/test_q5_1_q8_1_neon_parity.py",
+    "unittest/test_q8_0_q8_0_x4.py",
+    "unittest/test_qwen4_exp_packed_moe_bf16.py",
+    "unittest/test_qwen4_exp_ple_bf16.py",
+    "unittest/test_qwen4_exp_ple_quantized.py",
+    "unittest/test_qwen4_exp_qsa_bf16.py",
+    "unittest/test_recurrent_norm_sigmoid_gate_llama.py"
+]
+
+MAP_SCRIPTS = [
+    "unittest/bf16/test_attention_decode_gqa_pytorch_math_bf16.py",
+    "unittest/bf16/test_attention_storage_contract_bf16.py",
+    "unittest/bf16/test_attn_gate_sigmoid_pytorch_storage_bf16.py",
+    "unittest/bf16/test_embedding_bf16_fp32.py",
+    "unittest/bf16/test_recurrent_dt_gate_pytorch_fp32.py",
+    "unittest/bf16/test_text_mrope_positions_pytorch_bf16.py",
+    "unittest/bf16/test_vision_mrope_pytorch_bf16.py",
+    "unittest/fusion/test_gemv_fused_quant_bias.py",
+    "unittest/fusion/test_mega_fused_attention_prefill.py",
+    "unittest/fusion/test_mega_fused_outproj_mlp_prefill.py",
+    "unittest/test_attention_sliding.py",
+    "unittest/test_fused_rmsnorm_qkv.py",
+    "unittest/test_nvfp4_q8_0.py",
+    "unittest/test_q6k_q8k_parity.py",
+    "unittest/test_q8_k_quantize_parity.py",
+    "unittest/test_quant_kernels.py",
+    "unittest/test_quantize_batch_parity.py"
+]
+
+MAP_MAKE = {
+    "unittest/bf16/test_gelu_pytorch_erf_sleef_storage_bf16.py": "test-qwen3vl-bf16-kernel-oracles",
+    "unittest/bf16/test_muse_glimmer_norms_bf16.py": "test-v8-muse-glimmer-contracts",
+    "unittest/bf16/test_patch_projection_pytorch_onednn_bf16.py": "test-qwen3vl-bf16-kernel-oracles",
+    "unittest/fusion/test_mega_fused_attention.py": "test-mega-fused-correctness",
+    "unittest/test_f32_gemm_llama_production.cpp": "test-f32-gemm-llama-production",
+    "unittest/test_geglu_ggml_native.cpp": "test-geglu-ggml-native",
+    "unittest/test_gemv_kernels_comprehensive.py": "test-gemv-comprehensive-quick",
+    "unittest/test_provider_matrix.py": "test-provider-matrix",
+    "unittest/test_q4k_q8k_llama_packed.cpp": "test-q4k-q8k-llama-packed",
+    "unittest/test_q5k_q8k_llama_production.cpp": "test-q5k-q8k-llama-production",
+    "unittest/test_ssm_conv_llama_production.cpp": "test-ssm-conv-llama-production"
+}

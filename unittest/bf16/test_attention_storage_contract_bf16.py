@@ -194,8 +194,8 @@ def main() -> int:
             heads, kv_heads, tokens, dim, aligned_dim, seed
         )
         if (
-            metrics["max_abs"] > 0.03125
-            or metrics["rmse"] > 0.004
+            not metrics["max_abs"] <= 0.03125
+            or not metrics["rmse"] <= 0.004
             or metrics["padding_max"] != 0.0
         ):
             raise AssertionError(

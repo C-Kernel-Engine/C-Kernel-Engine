@@ -2,25 +2,16 @@
 """
 Comprehensive GEMM Batch INT8 Kernel Tests
 
-Tests gemm_nt_q5_0_q8_0 and gemm_nt_q8_0_q8_0 batch kernels against:
-1. Scalar reference (within same library)
-2. llama.cpp reference implementation
-3. NumPy reference (for FP32 comparison)
-
-Test Categories:
-- Correctness: Exact parity with reference implementations
-- Edge cases: Small sizes, non-aligned, boundary conditions
-- Stress tests: Large matrices, many iterations
-- Instruction-specific: Tests for AVX, AVX-512, AMX paths
-
-Philosophy: C-Kernel-Engine means kernels CANNOT fail.
-Every test must pass before code is considered correct.
+Compare Q5_0 and Q8_0 weights with Q8_0 activations against NumPy.
+Use the production eight-lane reduction on AVX2 and AVX-512 hosts.
+Inputs are deterministic across Python processes.
 
 Usage:
     python unittest/test_gemm_batch_int8.py [--quick] [--stress] [--amx]
 """
 
 import argparse
+import zlib
 import ctypes
 import numpy as np
 import sys
@@ -50,7 +41,7 @@ BLOCK_Q5_0_SIZE = 22  # 2 (FP16 d) + 4 (qh) + 16 (qs)
 TOLERANCES = {
     "scalar": 1e-6,
     "avx": 1e-5,
-    "avx2": 5e-4,
+    "avx2": 1e-4,
     "avx512": 1e-5,
     "amx": 1e-4,  # AMX may have different accumulation order
 }
@@ -296,6 +287,26 @@ STRESS_TESTS = [
 # Test Functions
 # ═══════════════════════════════════════════════════════════════════════════════
 
+def ordered_reference(a, b):
+    """Evaluate dequantized products with the eight-lane AVX2 reduction."""
+    cpu = get_cpu_info()
+    if not (cpu.avx2 or cpu.avx512f):
+        return a @ b.T
+    # Four products share a scale in each lane. Accumulate the products
+    # in double precision before the single FP32 rounding of a fused add.
+    x = a.astype(np.float64).reshape(len(a), -1, 8, 4)
+    y = b.astype(np.float64).reshape(len(b), -1, 8, 4)
+    acc = np.zeros((len(a), len(b), 8), dtype=np.float32)
+    for block in range(x.shape[1]):
+        products = np.einsum("mij,nij->mni", x[:, block], y[:, block])
+        if not cpu.fma:
+            products = products.astype(np.float32)
+        acc = (products + acc).astype(np.float32)
+    half = acc[..., :4] + acc[..., 4:]
+    pair = half[..., :2] + half[..., 2:]
+    return pair[..., 0] + pair[..., 1]
+
+
 def run_gemm_q8_0_q8_0_test(
     libck,
     test: TestCase,
@@ -309,11 +320,11 @@ def run_gemm_q8_0_q8_0_test(
     """
     M, N, K = test.M, test.N, test.K
 
-    np.random.seed(42 + hash(test.name) % 1000)
+    rng = np.random.default_rng(zlib.crc32(test.name.encode()))
 
     # Generate random FP32 data
-    A_fp32 = np.random.randn(M, K).astype(np.float32) * 2.0
-    B_fp32 = np.random.randn(N, K).astype(np.float32) * 2.0
+    A_fp32 = rng.standard_normal((M, K)).astype(np.float32) * 2.0
+    B_fp32 = rng.standard_normal((N, K)).astype(np.float32) * 2.0
 
     # Quantize
     A_q8 = bytearray()
@@ -357,11 +368,10 @@ def run_gemm_q8_0_q8_0_test(
     for n in range(N):
         B_deq[n] = dequantize_q8_0(bytes(B_q8[n*BLOCK_Q8_0_SIZE*(K//QK8_0):(n+1)*BLOCK_Q8_0_SIZE*(K//QK8_0)]), K)
 
-    C_ref = A_deq @ B_deq.T
+    C_ref = ordered_reference(A_deq, B_deq)
 
     # Compare
     max_diff = np.max(np.abs(C_ck - C_ref))
-    mean_diff = np.mean(np.abs(C_ck - C_ref))
     passed = max_diff <= tolerance
 
     if verbose and not passed:
@@ -393,11 +403,11 @@ def run_gemm_q5_0_q8_0_test(
     """
     M, N, K = test.M, test.N, test.K
 
-    np.random.seed(42 + hash(test.name) % 1000)
+    rng = np.random.default_rng(zlib.crc32(test.name.encode()))
 
     # Generate random FP32 data
-    A_fp32 = np.random.randn(M, K).astype(np.float32) * 2.0
-    B_fp32 = np.random.randn(N, K).astype(np.float32) * 2.0
+    A_fp32 = rng.standard_normal((M, K)).astype(np.float32) * 2.0
+    B_fp32 = rng.standard_normal((N, K)).astype(np.float32) * 2.0
 
     # Quantize A to Q8_0
     A_q8 = bytearray()
@@ -448,7 +458,7 @@ def run_gemm_q5_0_q8_0_test(
         end = (n + 1) * BLOCK_Q5_0_SIZE * nb_b
         B_deq[n] = dequantize_q5_0(bytes(B_q5[start:end]), K)
 
-    C_ref = A_deq @ B_deq.T
+    C_ref = ordered_reference(A_deq, B_deq)
 
     # Compare
     max_diff = np.max(np.abs(C_ck - C_ref))
@@ -473,6 +483,12 @@ def run_gemm_q5_0_q8_0_test(
 # ═══════════════════════════════════════════════════════════════════════════════
 # Main
 # ═══════════════════════════════════════════════════════════════════════════════
+
+def print_case(result, test):
+    status = "PASS" if result.passed else "FAIL"
+    print(f"  {result.name:30s} max_diff={result.max_diff:.9g} "
+          f"tol={result.tolerance:.9g} [{status}] {test.M}x{test.N}x{test.K}")
+
 
 def main():
     parser = argparse.ArgumentParser(description="GEMM Batch INT8 Kernel Tests")
@@ -551,9 +567,7 @@ def main():
     for test in tests:
         result = run_gemm_q8_0_q8_0_test(libck, test, tol, args.verbose)
         q8_results.append(result)
-        status = "\033[92mPASS\033[0m" if result.passed else "\033[91mFAIL\033[0m"
-        print(f"  {result.name:30s} {test.M:4d}x{test.N:4d}x{test.K:4d}  "
-              f"max_diff={result.max_diff:.2e}  {status}")
+        print_case(result, test)
 
     # Run Q5_0 x Q8_0 tests
     print()
@@ -565,9 +579,7 @@ def main():
     for test in tests:
         result = run_gemm_q5_0_q8_0_test(libck, test, tol, args.verbose)
         q5_results.append(result)
-        status = "\033[92mPASS\033[0m" if result.passed else "\033[91mFAIL\033[0m"
-        print(f"  {result.name:30s} {test.M:4d}x{test.N:4d}x{test.K:4d}  "
-              f"max_diff={result.max_diff:.2e}  {status}")
+        print_case(result, test)
 
     # Summary
     all_results = q8_results + q5_results

@@ -62,7 +62,7 @@ def run_case(tokens: int, dim: int, seed: int, scale: float = 0.03) -> None:
             f"PyTorch BF16 RMSNorm mismatch T={tokens} D={dim}: "
             f"differing={differing} max_abs={float(diff.max()):.9g}"
         )
-    print(f"T={tokens} D={dim} exact={actual.size}/{actual.size}")
+    print(f"rmsnorm_{tokens}x{dim}_seed{seed} max_diff=0 tol=0 [PASS]")
 
 
 def run_strided_case(
@@ -102,7 +102,7 @@ def run_strided_case(
     if output_stride > dim and np.count_nonzero(actual[:, dim:]):
         raise AssertionError("strided RMSNorm did not zero output-row padding")
     print(
-        f"T={tokens} D={dim} input_stride={input_stride} "
+        f"strided_rmsnorm_{tokens}x{dim}_seed{seed} max_diff=0 tol=0 [PASS] input_stride={input_stride} "
         f"output_stride={output_stride} exact={expected.size}/{expected.size}"
     )
 

@@ -65,12 +65,12 @@ def main() -> int:
     cases = [(3, 8, 1e-5, 1), (4, 72, 1e-6, 2), (2, 1152, 1e-6, 3)]
     for tokens, dim, eps, seed in cases:
         max_abs, rmse = run_case(tokens, dim, eps, seed)
-        if max_abs > 0.03125 or rmse > 0.003:
+        if not (max_abs <= 0.03125 and rmse <= 0.003):
             raise AssertionError(
                 f"LayerNorm BF16 storage mismatch T={tokens} D={dim}: "
                 f"max_abs={max_abs:.9g} rmse={rmse:.9g}"
             )
-        print(f"T={tokens} D={dim} max_abs={max_abs:.9g} rmse={rmse:.9g}")
+        print(f"layernorm_{tokens}x{dim} max_diff={max_abs:.9g} tol=0.03125 [PASS] rmse={rmse:.9g}")
     for seed in (3, 107, 211):
         max_abs, rmse = run_case(4032, 1152, 1e-6, seed, kernel=PYTORCH_KERNEL)
         if max_abs != 0.0 or rmse != 0.0:
@@ -79,7 +79,7 @@ def main() -> int:
                 f"seed={seed} max_abs={max_abs:.9g} rmse={rmse:.9g}"
             )
         print(
-            f"T=4032 D=1152 seed={seed} pytorch_welford "
+            f"welford_4032x1152_seed{seed} max_diff=0 tol=0 [PASS] "
             f"max_abs={max_abs:.9g} rmse={rmse:.9g}"
         )
     print(f"BF16 LayerNorm storage contract parity: {len(cases)}/{len(cases)}")

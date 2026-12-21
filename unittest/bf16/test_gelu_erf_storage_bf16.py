@@ -54,7 +54,7 @@ def main() -> int:
             f"first={index} input={source[index]!r} actual={actual[index]!r} "
             f"expected={expected[index]!r}"
         )
-    print(f"portable BF16 erf GELU: {actual.size}/{actual.size} exact")
+    print(f"erf_gelu max_diff=0 tol=0 [PASS] count={actual.size}")
     return 0
 
 
