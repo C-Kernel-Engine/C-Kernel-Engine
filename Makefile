@@ -903,8 +903,13 @@ $(BUILD_DIR):
 FORCE_BUILD_FLAGS:
 
 $(BUILD_STAMP): FORCE_BUILD_FLAGS | $(BUILD_DIR)
-	@printf 'CC=%s\nCFLAGS=%s\nLDFLAGS=%s\n' "$(CC)" "$(CFLAGS)" "$(LDFLAGS)" > $@.tmp
-	@if [ ! -f $@ ] || ! $(PYTHON) -c 'import pathlib, sys; sys.exit(pathlib.Path(sys.argv[1]).read_bytes() != pathlib.Path(sys.argv[2]).read_bytes())' $@.tmp $@; then mv $@.tmp $@; else rm $@.tmp; fi
+	@set -e; \
+	tmp=$$(mktemp "$@.XXXXXX"); \
+	trap 'rm -f "$$tmp"' EXIT; \
+	printf 'CC=%s\nCFLAGS=%s\nLDFLAGS=%s\n' "$(CC)" "$(CFLAGS)" "$(LDFLAGS)" > "$$tmp"; \
+	if [ ! -f "$@" ] || ! $(PYTHON) -c 'import pathlib, sys; sys.exit(pathlib.Path(sys.argv[1]).read_bytes() != pathlib.Path(sys.argv[2]).read_bytes())' "$$tmp" "$@"; then \
+		mv "$$tmp" "$@"; \
+	fi
 
 # A separate numerical contract for newer GGML. Never overwrite the default library.
 WIDE_F16_LIB := $(BUILD_DIR)/fp32-input/libckernel_engine.so
@@ -4577,7 +4582,7 @@ test-numerical-contracts: $(LIB)
 	@echo "Running v8 numerical contract validation..."
 	@$(PYTHON) unittest/test_nvfp4_q8_0.py
 	@$(PYTHON) unittest/test_moe_swiglu_q4k_mixed_parallel.py
-	@$(PYTHON) unittest/test_attn_gate_softplus_mul.py
+	@CK_BUILD_DIR="$(BUILD_DIR)" $(PYTHON) -m pytest -q unittest/test_attn_gate_softplus_mul.py
 	@$(PYTHON) tests/test_v8_rope_split_direct_parallel.py
 	@$(PYTHON) unittest/bf16/test_vision_position_fp32_interp_bf16.py
 	@$(MAKE) --no-print-directory test-q4k-exact-prefill-4m
@@ -5791,6 +5796,23 @@ ck-host-bundle-v8: ck-host-v8
 
 ck-host-v8: $(BUILD_DIR)/ck-host-v8
 
+# Keep libcrypto optional for ordinary text/speech builds. Decision readers
+# need a positive capability check before downloading weights or packing an arena.
+.PHONY: ck-decision-host-v8
+# Explicit include and linker flags also support unpacked HTTP dependencies.
+CK_DECISION_PKGS := libcrypto
+ifeq ($(and $(value CK_HOST_CFLAGS),$(value CK_HOST_LIBS)),)
+CK_DECISION_PKGS += libmicrohttpd json-c
+endif
+ck-decision-host-v8:
+	@command -v pkg-config >/dev/null || { echo "Decision host requires pkg-config" >&2; exit 1; }
+	@for package in $(CK_DECISION_PKGS); do \
+		pkg-config --print-errors --exists "$$package" || { echo "Decision host requires $$package development files. Check PKG_CONFIG_PATH." >&2; exit 1; }; \
+	done
+	@$(MAKE) --no-print-directory -W version/v8/src/ck_decision_host_v8.c ck-host-v8
+	@"$(BUILD_DIR)/ck-host-v8" --help 2>&1 | grep -F -- '--decision DIR' || { \
+		echo "Cannot load the native Decision host or find --decision. Check runtime library paths." >&2; exit 1; }
+
 CK_HOST_CFLAGS ?= $(shell pkg-config --cflags libmicrohttpd json-c)
 CK_HOST_LIBS ?= $(shell pkg-config --libs libmicrohttpd json-c)
 # The decision package verifier is optional for audio and text-only installations.
@@ -6195,6 +6217,24 @@ test-gate-contracts:
 	@$(PYTHON) scripts/test_coverage.py --audit $(BUILD_DIR)/test-coverage.json $(if $(COVERAGE_BASE),--base $(COVERAGE_BASE))
 	@env -u MAKEFLAGS -u MFLAGS -u MAKEOVERRIDES -u PYTHON $(PYTHON) -m unittest tests.test_repository_hygiene tests.test_kernel_oracle_reporting \
 		tests.test_verify_nightly_results tests.test_nightly_runner_artifact_status
+
+# Live provider inventory, numerical comparisons and compiler composition.
+COVERAGE_DIR ?= $(BUILD_DIR)/coverage
+COVERAGE_SCOPE ?= reviewed
+COVERAGE_REPORT ?= $(COVERAGE_DIR)/run.json
+.PHONY: coverage coverage-inventory coverage-report
+coverage-inventory:
+	@$(PYTHON) scripts/audit_kernel_oracles.py --out "$(COVERAGE_DIR)/inventory/audit.json" --coverage-dir "$(COVERAGE_DIR)/inventory"
+
+coverage-report:
+	@$(PYTHON) scripts/audit_kernel_oracles.py --report "$(COVERAGE_REPORT)" --out "$(COVERAGE_DIR)/audit.json" --coverage-dir "$(COVERAGE_DIR)" --require-reviewed --scope "$(COVERAGE_SCOPE)"
+
+coverage: coverage-inventory $(LIB) $(LIB_AUDIO) $(LIB_TOKENIZER)
+	@$(MAKE) test-v8-serving-coverage-inventory test-v8-capability-cases v8-training-capability-ledger-check
+	@$(PYTHON) -m pytest -q tests/test_kernel_oracle_audit.py tests/test_kernel_oracle_reporting.py tests/test_v8_numerical_contract_coverage.py tests/test_v8_block_compositions.py tests/test_mixed_prefix_v8.py
+	@rm -f "$(COVERAGE_DIR)/run.json"
+	@status=0; $(PYTHON) scripts/nightly_runner.py --reviewed-oracles --json "$(COVERAGE_DIR)/run.json" || status=$$?; \
+		$(MAKE) coverage-report COVERAGE_REPORT="$(COVERAGE_DIR)/run.json" || status=1; exit $$status
 
 test-coverage:
 	@$(PYTHON) scripts/test_coverage.py
