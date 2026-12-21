@@ -10672,7 +10672,8 @@
       },
       "tests": {
         "unit": [
-          "tests/test_v8_direct_layout_attention.py"
+          "tests/test_v8_direct_layout_attention.py",
+          "tests/test_v8_circuit_providers.py"
         ]
       },
       "notes": "Direct token-major physical provider for Gemma4 no-scale causal prefill attention.",
@@ -20796,7 +20797,8 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_attention_full.py"
+          "unittest/test_attention_full.py",
+          "tests/test_v8_circuit_providers.py"
         ],
         "bench": [
           "unittest/test_attention.py"
@@ -75793,7 +75795,8 @@
       },
       "tests": {
         "unit": [
-          "tests/test_v8_gemm_f16_clipped_n8.py"
+          "tests/test_v8_gemm_f16_clipped_n8.py",
+          "tests/test_v8_circuit_providers.py"
         ]
       },
       "notes": "Tile eight independent output channels while retaining each channel's original K reduction order, input/output clamps, FP16 activation rounding, and FP32 output. No workspace.",
