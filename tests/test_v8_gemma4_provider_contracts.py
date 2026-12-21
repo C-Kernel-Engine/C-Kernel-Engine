@@ -41,6 +41,29 @@ class Gemma4ProviderContractTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             return build_ir1_direct(manifest, ROOT / "synthetic-gemma4.json", mode=mode)
 
+    def test_vision_residual_norms_require_oracle_reduction(self) -> None:
+        circuit = json.loads((ROOT / "version/v8/circuits/gemma4_vision.json").read_text())
+        for op in ("rmsnorm", "post_attention_norm", "post_ffn_norm"):
+            with self.subTest(op=op):
+                manifest = _manifest("", op, "", 768)
+                template = manifest["template"]
+                template.pop("contract")
+                template["kernels"] = circuit["kernels"].copy()
+                template["required_numerical_contracts"] = {
+                    key: rule for key, rule in circuit["required_numerical_contracts"].items()
+                    if op in rule["template_ops"]
+                }
+                lowered = next(item for item in self._lower(manifest, "prefill") if item["op"] == op)
+                self.assertEqual(lowered["kernel"], "rmsnorm_forward_llama_production_parallel_prefill", lowered)
+                self.assertEqual(lowered["resolved_contract"]["kernel_id"], lowered["kernel"])
+                # A stale hint must never override the circuit reduction contract.
+                template["kernels"][op] = "rmsnorm_forward"
+                resolved = next(item for item in self._lower(manifest, "prefill") if item["op"] == op)
+                self.assertEqual(resolved["kernel"], lowered["kernel"])
+                template["required_numerical_contracts"] = {}
+                with self.assertRaisesRegex(RuntimeError, "HARD CIRCUIT REDUCTION FAULT"):
+                    self._lower(manifest, "prefill")
+
     def test_vision_patch_projection_follows_stored_weight_dtype(self) -> None:
         circuit = json.loads((ROOT / "version/v8/circuits/gemma4_vision.json").read_text())
         for dtype, provider_prefix in (("fp32", "gemm_nt_f32"), ("fp16", "gemm_nt_f16")):
