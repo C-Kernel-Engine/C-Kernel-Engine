@@ -3,6 +3,45 @@
   "schema_version": 1,
   "engine_contract_version": "8",
   "contracts": {
+    "fp32_nt_ascending_k_strict_bias_first_default_bias_last": {
+      "operator_family": "gemm",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "weight": "fp32",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "enabled",
+        "evaluation_order": "ascending_k_strict_bias_first_default_bias_last"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "weighted_product",
+          "reduction_update",
+          "reduction_finalize",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "dot_product",
+        "order": "ascending_k",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "independent_rows",
+        "split_strategy": "independent_outputs",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Each row is independent. FP32 bias seeds the ascending K accumulation in strict parity mode and is added after the sum otherwise. Absent bias contributes zero."
+    },
     "fp16_weight_clipped_fp16_input_bias_first_ascending_k_fp32_clipped_output": {
       "operator_family": "gemm",
       "status": "validated",
