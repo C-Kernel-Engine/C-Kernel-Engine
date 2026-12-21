@@ -79,6 +79,40 @@
     "quant_contract": {"kernel_select": "weight_dtype_registry", "per_tensor_mixed_quant": true},
     "runtime_invariants": {"required_call_args": {}}
   },
+  "required_contracts": {
+    "decoder.attention_sliding": {
+      "op": "attention_sliding",
+      "template_ops": [
+        "attn_sliding"
+      ],
+      "phases": {
+        "prefill": {
+          "provider_id": "attention_forward_causal_head_major_gqa_flash_strided_sliding",
+          "requires": {
+            "execution.phase": "prefill",
+            "tensor.q.dtype": "fp32",
+            "tensor.kv.dtype": "fp32",
+            "tensor.layout": "head_major",
+            "numerics.attention_reduction": "fp32_online"
+          },
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/KERNEL_REGISTRY.json#attention_forward_causal_head_major_gqa_flash_strided_sliding"
+        },
+        "decode": {
+          "provider_id": "attention_forward_decode_head_major_gqa_flash_sliding",
+          "requires": {
+            "execution.phase": "decode",
+            "tensor.q.dtype": "fp32",
+            "tensor.kv.dtype": "fp32",
+            "tensor.layout": "head_major",
+            "numerics.attention_reduction": "fp32_online"
+          },
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/KERNEL_REGISTRY.json#attention_forward_decode_head_major_gqa_flash_sliding"
+        }
+      }
+    }
+  },
   "kernels": {
     "rope_init": "yarn_rope_cache_contiguous_positions_f32",
     "rope_qk": "rope_forward_qk",
