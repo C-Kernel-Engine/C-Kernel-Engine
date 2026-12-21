@@ -22,6 +22,7 @@ from convert_gguf_to_bump_v8 import (  # type: ignore
 from build_ir_v8 import (  # type: ignore
     TEMPLATE_OP_WEIGHTS,
     _apply_prefill_policy_override,
+    _resolve_manifest_execution_contracts,
     _kernel_port_size_bytes,
     _required_kernel_call_arena_bytes,
     _required_kernel_call_scratch_bytes,
@@ -94,6 +95,27 @@ def fixture(layer_count: int = 4) -> tuple[dict[str, TensorInfo], dict[str, obje
 
 
 class Qwen35MoeContractTests(unittest.TestCase):
+    def test_router_contracts_follow_moe_selection(self):
+        for name, config, active in (
+            ("qwen35", {}, False),
+            ("qwen35", {"mlp_execution_mode": "qwen35moe"}, True),
+            ("mixtral", {}, True),
+        ):
+            template = json.loads((REPO_ROOT / "version/v8/circuits" / f"{name}.json").read_text())
+            for phase in ("prefill", "decode"):
+                with self.subTest(name=name, phase=phase, active=active):
+                    plans = _resolve_manifest_execution_contracts(
+                        {"template": template, "config": config}, phase
+                    )
+                    selected = {
+                        op: plan["kernel"]["id"] for plan in plans for op in plan["template_ops"]
+                        if op in {"moe_router", "full_softmax_topk_router"}
+                    }
+                    self.assertEqual(selected, {
+                        "moe_router": "gemm_nt_f32_llama_production",
+                        "full_softmax_topk_router": "moe_softmax_topk_router_llama_f32",
+                    } if active else {})
+
     def test_moe_conversion_owns_safe_prefill_policy(self) -> None:
         self.assertEqual(resolve_qwen35_prefill_policy(moe=True), "sequential_decode")
         self.assertEqual(resolve_qwen35_prefill_policy(moe=False), "batched")
