@@ -78861,7 +78861,7 @@
             "kind": "numpy",
             "command": "python unittest/test_gemm_batch_int8.py",
             "tolerance": "1e-4",
-            "notes": "Compare against numpy matmul"
+            "notes": "NumPy dequantized reference using ordered eight-lane accumulation on AVX2 and AVX-512."
           },
           {
             "kind": "llamacpp",
@@ -145565,7 +145565,7 @@
       "numerical_capabilities": [
         {
           "contract_id": "rope_pairwise_explicit_tables_fp32",
-          "status": "observed",
+          "status": "validated",
           "phases": [
             "prefill"
           ],
