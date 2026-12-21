@@ -62,16 +62,24 @@ def test_prefill_gqa():
     compare("test_attention_decode_gqa_pytorch_math_bf16.py", "native-GQA decode/prefill parity:")
 
 
-def test_amx_full_attention(engine):
+def test_amx_full_attention(engine, tmp_path):
     if not engine.ck_gemm_bf16_amx_available():
         pytest.skip("AMX-BF16 unavailable")
     q, k, v = [values(2, 16, 72, seed=i) for i in (1, 2, 3)]
     out = torch.full_like(q, torch.nan)
     invoke(engine, "attention_forward_full_head_major_gqa_pytorch_cpu_flash_bf16_storage",
            q, k, v, out, 2, 2, 16, 72, 72, 16)
-    expected = torch.nn.functional.scaled_dot_product_attention(
-        q[None].bfloat16(), k[None].bfloat16(), v[None].bfloat16())
-    torch.testing.assert_close(out, expected[0].float(), atol=0, rtol=0)
+    # The map specifies the 2.8 exp_u20 schedule. Run that oracle even on
+    # the newer oneDNN job, on the same CPU and with the same three inputs.
+    inputs, result = tmp_path / "qkv.npy", tmp_path / "expected.npy"
+    np.save(inputs, torch.stack((q, k, v)).numpy(), allow_pickle=False)
+    subprocess.run([
+        os.environ.get("CK_TORCH28_PYTHON", sys.executable),
+        str(ROOT / "unittest/bf16/pytorch28_flash_reference.py"),
+        str(inputs), str(result),
+    ], check=True)
+    expected = torch.from_numpy(np.load(result, allow_pickle=False))
+    torch.testing.assert_close(out, expected, atol=0, rtol=0)
 
 
 def test_amx_gemm(engine):

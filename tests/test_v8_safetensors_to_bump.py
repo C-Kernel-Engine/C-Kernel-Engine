@@ -4137,6 +4137,14 @@ def test_rwkv7_lower_3_binds_layer0_vgate_nulls_and_channelmix_scratch(
         marker = expr.find("A_")
         return expr[marker:].split(")", 1)[0].strip() if marker >= 0 else expr
 
+    embedding = args_of("dense_embedding_lookup", -1)
+    ln0 = args_of("rwkv7_ln0", -1)
+    ln1 = args_of("layernorm", 0)
+    assert buffer_of(embedding["token_ids"]) == "A_TOKEN_IDS"
+    assert buffer_of(embedding["output"]) == buffer_of(ln0["input"]) == "A_LAYER_INPUT"
+    assert buffer_of(ln0["output"]) == buffer_of(ln1["input"]) == "A_EMBEDDED_INPUT"
+    assert buffer_of(ln1["output"]) == "A_LAYER_INPUT"
+
     layer0_vgate = args_of("rwkv7_vgate_produce", 0)
     for port in ("v_first", "xv", "v1", "v2", "v0"):
         assert layer0_vgate[port]["expr"] == "NULL", (port, layer0_vgate[port])

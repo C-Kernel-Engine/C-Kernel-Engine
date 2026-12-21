@@ -548,6 +548,9 @@ jobs:
           name: reverse-native-replay
           path: build/reverse-native
 
+      - name: Provision the pinned CPU flash reference on AMX runners
+        run: bash scripts/setup_flash_oracle.sh
+
       - name: Run Nightly Test Suite
         id: run_nightly
         continue-on-error: true
