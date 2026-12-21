@@ -442,17 +442,37 @@ void q_norm_forward(float *q,
                     num_heads * num_tokens, head_dim, head_dim, eps);
 }
 
-/**
- * Backward pass for per-head QK RMSNorm.
- *
- * This computes:
- * - d_q / d_k for the Q and K activations
- * - d_q_gamma / d_k_gamma for shared per-head gamma vectors
- *
- * Implementation is reference-first and deterministic:
- * 1) recompute row rstd values from saved q/k inputs
- * 2) call rmsnorm_backward on flattened [rows, head_dim] views
- */
+/* The scale gradient is shared across heads and tokens. Avoid one long
+ * FP32 reduction over the entire prefill. Keep the RMSNorm row math, then
+ * merge consecutive 64-row partials in order before rounding to FP32. */
+static void qk_norm_backward_rows(const float *dy, const float *x, const float *gamma,
+                                  float *dx, float *dg, int rows, int width, float eps)
+{
+    enum { BLOCK = 64 };
+    float rstd[BLOCK];
+    if (rows <= 0 || width <= 0) return;
+    if (rows <= BLOCK) {
+        qk_norm_compute_rstd(x, rstd, rows, width, eps);
+        rmsnorm_backward(dy, x, gamma, rstd, dx, dg, rows, width, width);
+        return;
+    }
+
+    double sum[width];
+    for (int d = 0; d < width; ++d) sum[d] = 0;
+    while (rows > 0) {
+        const int n = rows < BLOCK ? rows : BLOCK;
+        qk_norm_compute_rstd(x, rstd, n, width, eps);
+        rmsnorm_backward(dy, x, gamma, rstd, dx, dg, n, width, width);
+        for (int d = 0; d < width; ++d) sum[d] += dg[d];
+        const size_t count = (size_t)n * width;
+        x += count;
+        dy += count;
+        dx += count;
+        rows -= n;
+    }
+    for (int d = 0; d < width; ++d) dg[d] = (float)sum[d];
+}
+
 void qk_norm_backward(const float *d_q_out, const float *d_k_out,
                       const float *q_in, const float *k_in,
                       const float *q_gamma, const float *k_gamma,
@@ -461,20 +481,8 @@ void qk_norm_backward(const float *d_q_out, const float *d_k_out,
                       int num_heads, int num_kv_heads,
                       int num_tokens, int head_dim, float eps)
 {
-    int q_rows = num_heads * num_tokens;
-    int k_rows = num_kv_heads * num_tokens;
-
-    if (q_rows > 0) {
-        float q_rstd_cache[q_rows];
-        qk_norm_compute_rstd(q_in, q_rstd_cache, q_rows, head_dim, eps);
-        rmsnorm_backward(d_q_out, q_in, q_gamma, q_rstd_cache,
-                         d_q_in, d_q_gamma, q_rows, head_dim, head_dim);
-    }
-
-    if (k_rows > 0) {
-        float k_rstd_cache[k_rows];
-        qk_norm_compute_rstd(k_in, k_rstd_cache, k_rows, head_dim, eps);
-        rmsnorm_backward(d_k_out, k_in, k_gamma, k_rstd_cache,
-                         d_k_in, d_k_gamma, k_rows, head_dim, head_dim);
-    }
+    qk_norm_backward_rows(d_q_out, q_in, q_gamma, d_q_in, d_q_gamma,
+                          num_heads * num_tokens, head_dim, eps);
+    qk_norm_backward_rows(d_k_out, k_in, k_gamma, d_k_in, d_k_gamma,
+                          num_kv_heads * num_tokens, head_dim, eps);
 }
