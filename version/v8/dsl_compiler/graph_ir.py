@@ -74,6 +74,7 @@ from .providers import (
     get_quantize_kernel_for_activation,
     kernel_needs_q8_activation,
     resolve_storage_aware_circuit_provider,
+    validate_resolved_expert_storage,
     resolve_swiglu_moe_provider,
     resolve_weighted_composite_provider,
     unsupported_template_lowering_reason,
@@ -1015,7 +1016,9 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
                     f"HARD CONTRACT FAULT: resolved {op!r} plan is for "
                     f"{resolved_plan.get('phase')!r}, not active mode {mode!r}."
                 )
-            return [str(resolved_plan["kernel"]["id"])]
+            selected = str(resolved_plan["kernel"]["id"])
+            validate_resolved_expert_storage(op, registry_by_id.get(selected, {}), layer_quant)
+            return [selected]
         # Template-specified kernel overrides (keeps IR dumb and data-driven)
         if op == "rope_qk":
             return [_resolve_rope_qk_kernel(config, template_kernels, mode)]

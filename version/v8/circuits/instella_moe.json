@@ -119,6 +119,34 @@
     "runtime_invariants": {"required_call_args": {}}
   },
   "required_numerical_contracts": {
+    "decoder.farskip_routed_shared_combine": {
+      "op": "farskip_routed_shared_combine",
+      "operation_interface": "farskip.shared_swiglu.bf16_weights.fp32_two_stream.v1",
+      "template_ops": [
+        "farskip_routed_shared_combine"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "instella_farskip_bf16_shared_swiglu_fp32_two_stream",
+          "validation": "observed",
+          "evidence": "version/v8/kernel_maps/farskip_swiglu_shared_combine_bf16.json"
+        },
+        "decode": {
+          "contract_id": "instella_farskip_bf16_shared_swiglu_fp32_two_stream",
+          "validation": "observed",
+          "evidence": "version/v8/kernel_maps/farskip_swiglu_shared_combine_bf16.json"
+        }
+      },
+      "checkpoint": {
+        "id": "decoder.layer.{layer}.farskip_routed_shared_combine.output",
+        "producer": "farskip_routed_shared_combine",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      }
+    },
     "decoder.router.logits": {
       "op": "gemm",
       "operation_interface": "gemm.fp32_activation.fp32_weight.fp32_output.v1",
