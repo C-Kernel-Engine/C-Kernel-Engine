@@ -3,6 +3,7 @@
 import ctypes as ct
 import os
 from pathlib import Path
+import platform
 import subprocess
 import sys
 
@@ -72,6 +73,21 @@ class DnnlVersion(ct.Structure):
                 ("hash", ct.c_char_p), ("cpu_runtime", ct.c_uint)]
 
 
+def dnnl_x64_bf16(isa):
+    # oneDNN 3.7.1 and 3.12 platform::has_data_type_support(bf16).
+    # dnnl_cpu_isa_t encodes capabilities as bit masks, not a ranking.
+    avx2_vnni_2, avx512_core = 0x1F, 0x27
+    return any(isa & mask == mask for mask in (avx2_vnni_2, avx512_core))
+
+
+@pytest.mark.parametrize("isa, supported", [
+    (0, False), (0x07, False), (0x0F, False), (0x1F, True),
+    (0x27, True), (0x67, True), (0xFEF, True), (0x201FF, True),
+])
+def test_dnnl_bf16_support(isa, supported):
+    assert dnnl_x64_bf16(isa) is supported
+
+
 def require_dnnl(engine, version):
     # The native providers abort on any other runtime identity.
     hashes = {"3.7.1": b"8d263e693366ef8db40acc569cc7d8edf644556d",
@@ -84,6 +100,12 @@ def require_dnnl(engine, version):
     actual = f"{info.major}.{info.minor}.{info.patch}"
     if actual != version or info.cpu_runtime != 2 or info.hash != hashes[version]:
         pytest.skip(f"requires pinned OpenMP oneDNN {version}, found {actual}")
+    if platform.machine().lower() in {"x86_64", "amd64"}:
+        engine.dnnl_get_effective_cpu_isa.argtypes = []
+        engine.dnnl_get_effective_cpu_isa.restype = ct.c_int
+        isa = engine.dnnl_get_effective_cpu_isa()
+        if not dnnl_x64_bf16(isa):
+            pytest.skip(f"oneDNN {version} BF16 needs AVX2 VNNI 2 or AVX-512 Core, got {isa:#x}")
 
 
 @pytest.mark.parametrize("version", ["3.7.1", "3.12.0"])
