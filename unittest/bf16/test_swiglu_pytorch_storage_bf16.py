@@ -75,7 +75,7 @@ def main() -> int:
                 f"gate={gate[index]!r} up={up[index]!r} "
                 f"actual={actual[index]!r} expected={expected[index]!r}"
             )
-        print(f"{name}: {actual.size}/{actual.size} byte-exact")
+        print(f"swiglu_{name} max_diff=0 tol=0 [PASS] count={actual.size}")
 
     print("BF16 PyTorch/SLEEF SwiGLU storage parity: 2/2 exact")
     return 0

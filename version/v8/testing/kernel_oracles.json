@@ -2763,5 +2763,156 @@
     ],
     "oracle": "pytorch",
     "python": "bf16_residual_storage"
+  },
+  "gelu_erf_bf16_storage": {
+    "cases": [
+      "erf_gelu"
+    ],
+    "oracle": "numpy",
+    "python": "bf16_gelu_erf_storage"
+  },
+  "gelu_pytorch_tanh_bf16_storage": {
+    "cases": [
+      "tanh_gelu_all_finite_bf16",
+      "tanh_gelu_vision_mlp_width",
+      "tanh_gelu_tiled_odd_length"
+    ],
+    "oracle": "pytorch",
+    "python": "bf16_gelu_pytorch_tanh_storage"
+  },
+  "layernorm_bf16_storage": {
+    "cases": [
+      "layernorm_3x8",
+      "layernorm_4x72",
+      "layernorm_2x1152"
+    ],
+    "oracle": "pytorch",
+    "python": "bf16_layernorm_storage_contract"
+  },
+  "layernorm_bf16_pytorch_welford": {
+    "cases": [
+      "welford_4032x1152_seed3",
+      "welford_4032x1152_seed107",
+      "welford_4032x1152_seed211"
+    ],
+    "oracle": "pytorch",
+    "python": "bf16_layernorm_storage_contract"
+  },
+  "patch_projection_image_bf16_native_storage": {
+    "cases": [
+      "patch_scalar",
+      "patch16"
+    ],
+    "oracle": "numpy",
+    "python": "bf16_patch_projection_native"
+  },
+  "qk_norm_forward_pytorch_bf16_storage": {
+    "cases": [
+      "qk_4h_2kv_3t",
+      "qk_32h_8kv_177t"
+    ],
+    "oracle": "pytorch",
+    "python": "bf16_qk_norm_pytorch_storage"
+  },
+  "qk_norm_forward_qwen4_pytorch_bf16_storage": {
+    "cases": [
+      "qwen4_qk_8h_2kv_1t",
+      "qwen4_qk_8h_2kv_64t",
+      "qwen4_qk_24h_4kv_17t"
+    ],
+    "oracle": "pytorch",
+    "python": "bf16_qk_norm_pytorch_storage"
+  },
+  "rmsnorm_forward_pytorch_bf16_storage": {
+    "cases": [
+      "rmsnorm_1x128_seed11",
+      "rmsnorm_3x128_seed12",
+      "rmsnorm_1x4096_seed13",
+      "rmsnorm_4x4096_seed14",
+      "rmsnorm_1x4096_seed30"
+    ],
+    "oracle": "pytorch",
+    "python": "bf16_rmsnorm_pytorch_storage"
+  },
+  "rmsnorm_forward_strided_pytorch_bf16_storage": {
+    "cases": [
+      "strided_rmsnorm_1x512_seed31",
+      "strided_rmsnorm_16x512_seed32"
+    ],
+    "oracle": "pytorch",
+    "python": "bf16_rmsnorm_pytorch_storage"
+  },
+  "swiglu_forward_pytorch_bf16_storage": {
+    "cases": [
+      "swiglu_all_finite_bf16_gate",
+      "swiglu_qwen3vl_intermediate_12288"
+    ],
+    "oracle": "pytorch",
+    "python": "bf16_swiglu_pytorch_storage"
+  },
+  "mrope_qk_text_imrope_bf16_pytorch_storage": {
+    "cases": [
+      "text_mrope_p0_t4",
+      "text_mrope_p40_t14",
+      "text_mrope_p106_t1"
+    ],
+    "oracle": "pytorch",
+    "python": "bf16_text_mrope_pytorch"
+  },
+  "position_embeddings_add_tiled_2d_align_corners_fp32_interp_bf16": {
+    "cases": [
+      "position_6x10_d16",
+      "position_106x138_d32"
+    ],
+    "oracle": "pytorch",
+    "python": "bf16_vision_position_fp32_interp"
+  },
+  "gemm_nt_bf16": {
+    "cases": [
+      "tail_ratio_1x7x13_bias0",
+      "tail_ratio_1x7x13_bias1",
+      "tail_ratio_3x8x17_bias0",
+      "tail_ratio_3x8x17_bias1",
+      "tail_ratio_5x9x31_bias0",
+      "tail_ratio_5x9x31_bias1",
+      "tail_ratio_4x17x72_bias0",
+      "tail_ratio_4x17x72_bias1",
+      "tail_ratio_3x9x257_bias0",
+      "tail_ratio_3x9x257_bias1",
+      "tail_ratio_8x513x129_bias0",
+      "tail_ratio_8x513x129_bias1"
+    ],
+    "oracle": "pytorch",
+    "python": "bf16_gemm_storage"
+  },
+  "gemm_nt_bf16_bf16_storage": {
+    "cases": [
+      "storage_2x24x16",
+      "parallel_2x24x16",
+      "storage_3x144x72",
+      "parallel_3x144x72",
+      "storage_1x3456x1152",
+      "parallel_1x3456x1152"
+    ],
+    "oracle": "pytorch",
+    "python": "bf16_gemm_storage"
+  },
+  "gemm_nt_bf16_native_bf16_storage": {
+    "cases": [
+      "native_4x24x16",
+      "native_5x24x16",
+      "native_7x36x32"
+    ],
+    "oracle": "pytorch",
+    "python": "bf16_gemm_storage"
+  },
+  "gemm_nt_bf16_prefill_shape_safe_bf16_storage": {
+    "cases": [
+      "short_segment",
+      "workspace_4x32x32",
+      "workspace_16x32x32"
+    ],
+    "oracle": "pytorch",
+    "python": "bf16_gemm_storage"
   }
 }
