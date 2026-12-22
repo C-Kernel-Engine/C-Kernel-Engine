@@ -449,6 +449,62 @@
         "reference": "Transformers Qwen3.5 CPU SDPA with CPU Flash Attention"
       }
     },
+    "bf16_pytorch_cpu_flash_exp_u20_single": {
+      "status": "observed",
+      "q_compute": "bf16_rounded",
+      "k_compute": "bf16_rounded",
+      "score_accumulator": "fp32",
+      "softmax_statistics": "fp32",
+      "value_compute": "bf16_rounded",
+      "value_accumulator": "fp32",
+      "partial_storage": "fp32",
+      "partial_merge": "fp32_chunk_order",
+      "partition": {
+        "kind": "query_key_tiles",
+        "query_tile_size": 64,
+        "key_tile_size": 512,
+        "softmax_sum_update": "fp32_add",
+        "worker_partition": "contiguous_head_query_rows"
+      },
+      "description": "CPU flash BF16 with FP32 statistics, exp_u20, one AVX-512 sum vector and BF16 probabilities. Decode uses one query row.",
+      "validation": {
+        "test": "unittest/bf16/test_attention_decode_gqa_pytorch_math_bf16.py",
+        "cases": [
+          "causal prefill",
+          "cached prefill",
+          "decode"
+        ],
+        "reference": "PyTorch 2.8 CPU flash with oneDNN disabled"
+      }
+    },
+    "bf16_pytorch_cpu_flash_fexp_u20_single": {
+      "status": "observed",
+      "q_compute": "bf16_rounded",
+      "k_compute": "bf16_rounded",
+      "score_accumulator": "fp32",
+      "softmax_statistics": "fp32",
+      "value_compute": "bf16_rounded",
+      "value_accumulator": "fp32",
+      "partial_storage": "fp32",
+      "partial_merge": "fp32_chunk_order",
+      "partition": {
+        "kind": "query_key_tiles",
+        "query_tile_size": 64,
+        "key_tile_size": 512,
+        "softmax_sum_update": "fp32_add",
+        "worker_partition": "contiguous_head_query_rows"
+      },
+      "description": "CPU flash BF16 with FP32 statistics, fexp_u20, one AVX-512 sum vector and BF16 probabilities. Decode uses one query row.",
+      "validation": {
+        "test": "unittest/bf16/test_attention_decode_gqa_pytorch_math_bf16.py",
+        "cases": [
+          "causal prefill",
+          "cached prefill",
+          "decode"
+        ],
+        "reference": "PyTorch 2.12 CPU flash with oneDNN disabled"
+      }
+    },
     "bf16_pytorch_sdpa": {
       "status": "observed",
       "q_compute": "bf16_rounded",
