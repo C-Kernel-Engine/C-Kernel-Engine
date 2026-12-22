@@ -212,7 +212,14 @@ def import_byte_circuit(graph, shapes, stored):
                     'input_elements': classes*steps,'ids_elements': steps,'confidence_elements': steps,
                     'classes': classes,'steps': steps}}})
     circuit = checked_circuit('ocria_latin', buffers, ops)
-    circuit['required_numerical_contracts'] = {
+    circuit['required_numerical_contracts'] = byte_reduction_contracts()
+    return (circuit, weights, formats, classes,
+            {**LATIN_CONFIG, 'activation_buffer_dtypes': dtypes})
+
+
+def byte_reduction_contracts():
+    """Declare the two integer reductions shared by the recognizer and its fixture."""
+    return {
         f'byte.{kind}': {'op': f'affine_{kind}_u8_i8_u8_checked',
                          'operation_interface': f'affine_{kind}_u8_i8_u8_checked.v1',
                          'template_ops': [f'affine_{kind}_u8_i8_u8_checked'],
@@ -226,5 +233,3 @@ def import_byte_circuit(graph, shapes, stored):
                              'evidence': 'tests/test_v8_ocria_byte_activations.py'}}}
         for kind in ('pointwise', 'spatial')
     }
-    return (circuit, weights, formats, classes,
-            {**LATIN_CONFIG, 'activation_buffer_dtypes': dtypes})
