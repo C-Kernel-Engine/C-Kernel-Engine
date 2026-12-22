@@ -6223,7 +6223,10 @@ test-gate-contracts:
 COVERAGE_DIR ?= $(BUILD_DIR)/coverage
 COVERAGE_SCOPE ?= reviewed
 COVERAGE_REPORT ?= $(COVERAGE_DIR)/run.json
-.PHONY: coverage coverage-inventory coverage-report coverage-prs
+.PHONY: coverage coverage-inventory coverage-report coverage-prs coverage-standards
+coverage-standards:
+	@$(PYTHON) scripts/coverage_standards.py --out "$(COVERAGE_DIR)/standards" $(if $(filter 1,$(STANDARDS_STRICT)),--strict)
+
 coverage-prs:
 	@$(PYTHON) scripts/coverage_prs.py --out "$(COVERAGE_DIR)/pull-requests.json"
 
@@ -6236,7 +6239,7 @@ coverage-report:
 # Keep private model captures outside the published coverage artifacts.
 .PHONY: coverage-stitching
 coverage-stitching: $(if $(COVERAGE_VISION_GGUF),$(LIB)) v8-provider-edge-replay test-bf16-xray test-xray-validator-selftest
-	@$(PYTHON) -m pytest -q tests/test_v8_activation_xray.py tests/test_v8_xray_operation_bundle.py
+	@$(PYTHON) -m pytest -q tests/test_v8_activation_xray.py tests/test_v8_xray_operation_bundle.py tests/test_v8_xray_conv_operands.py
 ifneq ($(strip $(COVERAGE_VISION_GGUF)),)
 	@$(MAKE) xray-vision-parity BACKEND=llamacpp GGUF="$(COVERAGE_VISION_GGUF)" REQUIRE_EXACT_REPLAY=1 XRAY_EXECUTION_MODE="$(or $(XRAY_EXECUTION_MODE),production)"
 else
@@ -6244,7 +6247,7 @@ else
 endif
 
 COVERAGE_MKL ?= $(if $(MKL_AVAILABLE),1,0)
-coverage: coverage-inventory $(LIB) $(LIB_AUDIO) $(LIB_TOKENIZER)
+coverage: coverage-standards coverage-inventory $(LIB) $(LIB_AUDIO) $(LIB_TOKENIZER)
 ifeq ($(COVERAGE_MKL),1)
 	@$(MAKE) USE_MKL=1 BUILD_DIR="$(BUILD_DIR)/mkl" "$(BUILD_DIR)/mkl/libckernel_engine.so"
 endif

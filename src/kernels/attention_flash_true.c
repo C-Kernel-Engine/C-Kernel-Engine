@@ -729,6 +729,9 @@ void attention_flash_decode(
  * @brief Initialize flash attention buffers
  */
 void attention_flash_init(int max_context, int max_heads, int max_head_dim) {
+    (void)max_context;
+    (void)max_heads;
+    (void)max_head_dim;
     // For future optimization: pre-allocate scratch buffers
     // Currently using stack/heap allocation
 }

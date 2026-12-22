@@ -352,11 +352,13 @@ CK_VISION_NOINLINE void position_embeddings_add_tiled_2d(float *x,
         }
     }
 }
-#if defined(__clang__) || defined(__INTEL_LLVM_COMPILER)
-#pragma float_control(pop)
-#endif
 
-void position_embeddings_add_tiled_2d_align_corners(float *x,
+/* Rational scale and explicit FP32 corner weights. Keep this ABI
+ * independent of the GGML division and FMA schedule below. */
+#if defined(__GNUC__) && !defined(__clang__)
+__attribute__((optimize("fp-contract=off")))
+#endif
+CK_VISION_NOINLINE void position_embeddings_add_tiled_2d_align_corners(float *x,
                                                      const float *position_embd,
                                                      int grid_h,
                                                      int grid_w,
@@ -364,6 +366,9 @@ void position_embeddings_add_tiled_2d_align_corners(float *x,
                                                      int merge_size,
                                                      int source_grid_size)
 {
+#if defined(__clang__)
+#pragma clang fp contract(off)
+#endif
     if (x == NULL || position_embd == NULL || grid_h <= 0 || grid_w <= 0 ||
         embed_dim <= 0 || merge_size <= 0 || source_grid_size <= 0) {
         return;
@@ -404,6 +409,61 @@ void position_embeddings_add_tiled_2d_align_corners(float *x,
         }
     }
 }
+
+CK_VISION_NOINLINE void position_embeddings_add_tiled_2d_align_corners_ggml(float *x,
+                                                     const float *position_embd,
+                                                     int grid_h,
+                                                     int grid_w,
+                                                     int embed_dim,
+                                                     int merge_size,
+                                                     int source_grid_size)
+{
+    if (x == NULL || position_embd == NULL || grid_h <= 0 || grid_w <= 0 ||
+        embed_dim <= 0 || merge_size <= 0 || source_grid_size <= 0) {
+        return;
+    }
+
+    /* The GGML align-corners path rounds the destination/source ratio
+     * before dividing each coordinate. Multiplying by its reciprocal
+     * moves samples across quantization boundaries downstream. */
+    const float y_scale = grid_h > 1 && source_grid_size > 1
+        ? (float)(grid_h - 1) / (float)(source_grid_size - 1) : 1.0f;
+    const float x_scale = grid_w > 1 && source_grid_size > 1
+        ? (float)(grid_w - 1) / (float)(source_grid_size - 1) : 1.0f;
+
+    for (int tok = 0; tok < grid_h * grid_w; ++tok) {
+        const int row_major = tile_order_index_2d(tok, grid_h, grid_w, merge_size);
+        const int dst_y = row_major / grid_w;
+        const int dst_x = row_major % grid_w;
+        const float src_y = fminf((float)dst_y / y_scale, (float)(source_grid_size - 1));
+        const float src_x = fminf((float)dst_x / x_scale, (float)(source_grid_size - 1));
+        const int y0 = (int)src_y;
+        const int x0 = (int)src_x;
+        const int y1 = y0 + 1 < source_grid_size ? y0 + 1 : y0;
+        const int x1 = x0 + 1 < source_grid_size ? x0 + 1 : x0;
+        const float dy = src_y - (float)y0;
+        const float dx = src_x - (float)x0;
+        const float *p00 = position_embd + ((size_t)y0 * source_grid_size + x0) * embed_dim;
+        const float *p01 = position_embd + ((size_t)y0 * source_grid_size + x1) * embed_dim;
+        const float *p10 = position_embd + ((size_t)y1 * source_grid_size + x0) * embed_dim;
+        const float *p11 = position_embd + ((size_t)y1 * source_grid_size + x1) * embed_dim;
+        float *dst = x + (size_t)tok * embed_dim;
+
+        for (int d = 0; d < embed_dim; ++d) {
+            /* Round horizontal products first. The top-right contribution
+             * seeds the contracted top pair in the pinned CPU backend. */
+            const float right = (p01[d] * dx) * (1.0f - dy);
+            float pos = fmaf(p00[d] * (1.0f - dx), 1.0f - dy, right);
+            pos = fmaf(p10[d] * (1.0f - dx), dy, pos);
+            pos = fmaf(p11[d] * dx, dy, pos);
+            dst[d] += pos;
+        }
+    }
+}
+
+#if defined(__clang__) || defined(__INTEL_LLVM_COMPILER)
+#pragma float_control(pop)
+#endif
 
 /*
  * Match a backend that materializes this interpolation and residual-add edge

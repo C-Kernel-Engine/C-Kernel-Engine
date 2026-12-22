@@ -144,7 +144,8 @@ class ConvOperandTests(unittest.TestCase):
             compare_packets(cke, tampered, 0)
 
     def test_synthetic_ggml_graph_edge_capture(self):
-        build = Path(os.environ.get("CK_TEST_LLAMA_BUILD", str(ROOT / "llama.cpp" / "build")))
+        source_root = Path(os.environ.get("CK_LLAMA_CPP_ROOT", ROOT / "llama.cpp"))
+        build = Path(os.environ.get("CK_TEST_LLAMA_BUILD", source_root / "build"))
         lib_dir = build / "bin"
         if not (lib_dir / "libmtmd.so").is_file():
             self.skipTest("pinned llama.cpp mtmd build unavailable")
@@ -153,9 +154,9 @@ class ConvOperandTests(unittest.TestCase):
         cmd = ["g++", "-std=c++17", "-O1",
                "-DCK_MTMD_CLIP_OBJECT_API=1", "-DCK_MTMD_CLIP_VALUE_API=1",
                "-DCK_MTMD_IMAGE_PREPROC_API=1",
-               f"-I{ROOT / 'llama.cpp/tools/mtmd'}",
-               f"-I{ROOT / 'llama.cpp/ggml/include'}",
-               f"-I{ROOT / 'llama.cpp/include'}", str(source),
+               f"-I{source_root / 'tools/mtmd'}",
+               f"-I{source_root / 'ggml/include'}",
+               f"-I{source_root / 'include'}", str(source),
                f"-L{lib_dir}", "-lmtmd", "-lggml-cpu", "-lggml-base",
                f"-Wl,-rpath,{lib_dir}", "-o", str(binary)]
         subprocess.run(cmd, check=True)
@@ -177,7 +178,7 @@ class ConvOperandTests(unittest.TestCase):
         )
         replay = self.root / "projection_replay"
         replay_source = ROOT / "version/v8/scripts/ggml_conv_projection_packet_v8.c"
-        subprocess.run(["cc", "-std=c11", "-O2", f"-I{ROOT / 'llama.cpp/ggml/include'}",
+        subprocess.run(["cc", "-std=c11", "-O2", f"-I{source_root / 'ggml/include'}",
                         str(replay_source), f"-L{lib_dir}", "-lggml-cpu", "-lggml-base",
                         f"-Wl,-rpath,{lib_dir}", "-o", str(replay)], check=True,
                        capture_output=True, text=True)

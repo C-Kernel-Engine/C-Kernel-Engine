@@ -1,0 +1,109 @@
+{
+  "tests": {"unit": ["unittest/test_vision.py"]},
+  "id": "position_embeddings_add_tiled_2d_align_corners_ggml",
+  "op": "position_embeddings",
+  "operation_interface": "position_embeddings.tiled_2d.fp32.v1",
+  "variant": "absolute_learned_inplace_tiled_2d_align_corners_ggml_fp32",
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "x",
+      "dtype": "fp32",
+      "shape": ["T", "E"],
+      "layout": "token_major_contiguous",
+      "access": "read",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "desc": "Token-major activation stream already arranged in merged-tile order"
+    }
+  ],
+  "weights": [
+    {
+      "name": "pos_emb",
+      "dtype": "fp32",
+      "shape": ["P", "E"],
+      "layout": "row_major_contiguous",
+      "access": "read",
+      "storage_class": "parameter",
+      "consumption": "required",
+      "desc": "Learned position embeddings stored in row-major patch order"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "x",
+      "dtype": "fp32",
+      "shape": ["T", "E"],
+      "layout": "token_major_contiguous",
+      "access": "write",
+      "alias_of": "input:x",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "desc": "In-place updated activation stream"
+    }
+  ],
+  "dims": ["grid_h", "grid_w", "embed_dim", "merge_size", "source_grid_size"],
+  "impl": {
+    "function": "position_embeddings_add_tiled_2d_align_corners_ggml",
+    "c_declaration": "void position_embeddings_add_tiled_2d_align_corners_ggml(float *x, const float *position_embd, int grid_h, int grid_w, int embed_dim, int merge_size, int source_grid_size);",
+    "sources": ["src/kernels/vision_kernels.c"]
+  },
+  "modes": {"inference": true, "training": false, "backward": false},
+  "execution_geometry": {
+    "schema_version": 1,
+    "kind": "tiled_bilinear",
+    "selection": "internal",
+    "numerical_contract": "fp32_tiled_2d_align_corners_ggml_divide_fma",
+    "required_isa": [],
+    "traversal": "merged_tile_order",
+    "contiguous_axis": "embedding",
+    "reduction_axes": [
+      "corners"
+    ],
+    "split_reduction": false,
+    "coordinate_schedule": "divide_destination_ratio",
+    "corner_schedule": "horizontal_then_fma"
+  },
+  "numerical_capabilities": [
+    {
+      "contract_id": "fp32_tiled_2d_align_corners_ggml_divide_fma",
+      "status": "validated",
+      "phases": ["prefill"],
+      "function": "position_embeddings_add_tiled_2d_align_corners_ggml",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": ["serial"],
+          "dispatch": ["inline"],
+          "reduction_order_effect": "contract_defined"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "fp32",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "serial"
+      }
+    }
+  ],
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {"name": "x", "source": "output:x", "cast": "float*", "ports": ["input:x", "output:x"]},
+      {"name": "position_embd", "source": "weight:pos_emb", "cast": "const float*", "ports": ["weight:pos_emb"]},
+      {"name": "grid_h", "source": "dim:vision_grid_h"},
+      {"name": "grid_w", "source": "dim:vision_grid_w"},
+      {"name": "embed_dim", "source": "dim:embed_dim"},
+      {"name": "merge_size", "source": "dim:merge_size"},
+      {"name": "source_grid_size", "source": "dim:source_grid_size"}
+    ]
+  },
+  "notes": "Add align-corners bilinearly interpolated learned position embeddings to a stream in merged-tile traversal."
+}

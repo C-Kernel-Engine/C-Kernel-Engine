@@ -484,10 +484,58 @@ local. The existing report in `build/xray/qwen3vl_llamacpp/xray_summary.json`
 
 * `final_report` preserves the independent graph verdict and earliest observed drift.
 * `qkv_replay.same_input_exact` checks the projection on each backend's LN1.
-* `qkv_replay.input_edge` compares the completed CKE LN1 write with the actual
-  FP32 operand just before QKV reads it. The report identifies the layer,
-  operation IDs, allocation, operand and first changed coordinate.
+* `qkv_replay.input_edges` compares a completed CKE write with the actual
+  FP32 operand before each selected consumer. It checks the patch sum before
+  bias, the bias result before position addition and LN1 before packed QKV.
+  Each entry records operation IDs, allocation, operand and the first changed
+  coordinate. For in-place operations the second snapshot precedes the call,
+  so the consumer's own write cannot obscure it.
 
-Exact replay requires all three to pass. This check covers one adjacent
-contiguous read in the selected vision prefill. It does not certify packed
-Q8 blocks, earlier operations, arbitrary views or other consumers.
+Exact replay requires all three reads, the matched-input comparisons and
+graph parity to pass. This covers adjacent contiguous reads on the selected
+vision prefill. It does not certify packed Q8 blocks, arbitrary views or other
+consumers. The bounded run also exercises the existing convolution operand
+bundle tests and the synthetic GGML callback when MTMD is installed.
+
+### Nightly map and circuit standards
+
+Run `make coverage-standards` for the declaration stage of `make coverage`.
+It needs Python and jsonschema, with no native build or model weights.
+The independent nightly job publishes a GitHub summary and the
+`v8-declaration-standards` artifact, including on gate failure.
+
+| File under `build/coverage/standards/` | Contents |
+|---|---|
+| summary.md | Map counts and one row per built-in circuit |
+| maps.csv | Every provider with source file, parameter count, execution modes, ABI ownership, interface, reduction and comparison registration |
+| standards.json | Full map rows, selected providers, operation and phase bindings, missing ports, reduction sites and errors |
+
+The scan compares the live registry against the maps, validates owned ABIs
+with the compiler and schema, and checks declared interfaces against ABI ports.
+A missing owned ABI may still use a fallback binding. The modes column
+lists explicit inference, training and backward flags. A phase alone cannot
+authorize checked replay. Generated attention tests also compile isolated
+providers from their declared source lists and reject prefill calls in decode. A reduction outside
+the tracked operation families remains unclassified. Only a declared
+nonreducing contract is labelled `no_reduction`.
+
+Circuit rows cover top-level v8 built-ins after inheritance and operation
+expansion. Component providers and bridge providers count toward their
+composite, so totals across circuits can count a provider multiple times.
+The edge audit covers its defined critical ports. Neither explicit ports
+nor production selection prove correct runtime wiring. Use `make coverage`
+for executed comparisons and stitching, including the optional model replay.
+
+The existing exact selection and reduction fixtures remain authoritative.
+For other gaps, remove matching rows from `version/v8/contracts/declaration_gaps.tsv`
+as they are repaired. New and stale entries fail by identity and multiplicity.
+Review each baseline change alongside the underlying declaration or test.
+Run `make coverage-standards STANDARDS_STRICT=1` to fail on all tracked
+declaration gaps, bring-up selections and unreviewed maps, including known ones.
+
+The Qwen3-VL GGUF parity harness regenerates conversion and call artifacts
+for each run, even when an earlier report exists. For the dual patch frontend
+with FP16 operands, both projections select the native llama-compatible GEMM.
+The align-corners test checks exact FP32 contraction order on the 56 by 72
+position grid. Inspect patch bias, position addition and the first divergent
+layer checkpoint separately in the X-ray report.

@@ -79,6 +79,8 @@ lib.position_embeddings_add_tiled_2d_align_corners.argtypes = [
     ctypes.c_int,
 ]
 lib.position_embeddings_add_tiled_2d_align_corners.restype = None
+lib.position_embeddings_add_tiled_2d_align_corners_ggml.argtypes = lib.position_embeddings_add_tiled_2d_align_corners.argtypes
+lib.position_embeddings_add_tiled_2d_align_corners_ggml.restype = None
 
 lib.vision_position_ids_2d_merge.argtypes = [
     ctypes.POINTER(ctypes.c_int32),
@@ -286,10 +288,12 @@ def run_c_position_embeddings_add_tiled_2d_align_corners(
     grid_w: int,
     merge_size: int,
     source_grid_size: int,
+    *, ggml: bool,
 ) -> torch.Tensor:
     out = x.clone()
     _, embed_dim = out.shape
-    lib.position_embeddings_add_tiled_2d_align_corners(
+    kernel = lib.position_embeddings_add_tiled_2d_align_corners_ggml if ggml else lib.position_embeddings_add_tiled_2d_align_corners
+    kernel(
         tensor_to_ptr(out), tensor_to_ptr(pos), grid_h, grid_w, embed_dim, merge_size, source_grid_size
     )
     return out
@@ -574,9 +578,18 @@ def _ref_position_embeddings_add_tiled_2d_align_corners(
     grid_w: int,
     merge_size: int,
     source_grid_size: int,
+    *, ggml: bool,
 ) -> torch.Tensor:
-    ys = torch.linspace(0, source_grid_size - 1, grid_h, dtype=torch.float32)
-    xs = torch.linspace(0, source_grid_size - 1, grid_w, dtype=torch.float32)
+    def coords(extent):
+        if min(extent, source_grid_size) == 1:
+            return torch.zeros(extent)
+        if not ggml:
+            scale = torch.tensor((source_grid_size - 1) / (extent - 1), dtype=torch.float32)
+            return torch.arange(extent, dtype=torch.float32) * scale
+        scale = torch.tensor((extent - 1) / (source_grid_size - 1), dtype=torch.float32)
+        return (torch.arange(extent, dtype=torch.float32) / scale).clamp(max=source_grid_size - 1)
+
+    ys, xs = coords(grid_h), coords(grid_w)
     y0 = ys.to(torch.long)
     x0 = xs.to(torch.long)
     y1 = (y0 + 1).clamp(max=source_grid_size - 1)
@@ -584,12 +597,24 @@ def _ref_position_embeddings_add_tiled_2d_align_corners(
     dy = ys - y0
     dx = xs - x0
     table = pos.view(source_grid_size, source_grid_size, -1)
-    interp = (
-        table[y0[:, None], x0[None, :]] * ((1 - dy)[:, None] * (1 - dx)[None, :])[..., None]
-        + table[y0[:, None], x1[None, :]] * ((1 - dy)[:, None] * dx[None, :])[..., None]
-        + table[y1[:, None], x0[None, :]] * (dy[:, None] * (1 - dx)[None, :])[..., None]
-        + table[y1[:, None], x1[None, :]] * (dy[:, None] * dx[None, :])[..., None]
-    ).reshape(grid_h * grid_w, -1)
+    # Use FP64 for the product and sum, then round once at each FP32
+    # contraction boundary in the pinned CPU interpolation contract.
+    dx, dy = dx[None, :, None], dy[:, None, None]
+    if not ggml:
+        weighted = [table[row[:, None], col[None, :]] * (wy * wx)
+                    for row, wy in ((y0, 1 - dy), (y1, dy))
+                    for col, wx in ((x0, 1 - dx), (x1, dx))]
+        interp = sum(weighted).reshape(grid_h * grid_w, -1)
+        return x + interp.index_select(0, _tile_order_indices(grid_h, grid_w, merge_size))
+    top = table[y0[:, None], x1[None, :]] * dx * (1 - dy)
+    for row, col, wx, wy in (
+        (y0, x0, 1 - dx, 1 - dy),
+        (y1, x0, 1 - dx, dy),
+        (y1, x1, dx, dy),
+    ):
+        horizontal = table[row[:, None], col[None, :]] * wx
+        top = (horizontal.double() * wy + top).float()
+    interp = top.reshape(grid_h * grid_w, -1)
     return x + interp.index_select(0, _tile_order_indices(grid_h, grid_w, merge_size))
 
 
@@ -824,19 +849,27 @@ def test_position_embeddings_add_tiled_2d_ragged_edges():
 
 
 def test_position_embeddings_add_tiled_2d_align_corners():
-    grid_h, grid_w, source_grid_size, embed_dim, merge_size = 6, 10, 4, 8, 2
-    g = torch.Generator().manual_seed(4410)
-    x = torch.randn(grid_h * grid_w, embed_dim, generator=g)
-    pos = torch.randn(source_grid_size * source_grid_size, embed_dim, generator=g)
-    ref = _ref_position_embeddings_add_tiled_2d_align_corners(
-        x, pos, grid_h, grid_w, merge_size, source_grid_size
-    )
-    out_c = run_c_position_embeddings_add_tiled_2d_align_corners(
-        x, pos, grid_h, grid_w, merge_size, source_grid_size
-    )
-    diff = max_diff(out_c, ref)
-    print(f"\n--- Testing align-corners tiled position embeddings (max diff {diff:.2e}) ---")
-    require_difference("position_embeddings_add_tiled_2d_align_corners", diff, 2e-6)
+    differences = {False: 0.0, True: 0.0}
+    distinct = False
+    for h, w, source, width, merge in (
+        (6, 10, 4, 8, 2), (56, 72, 48, 17, 2), (1, 7, 5, 3, 1), (4, 2, 1, 4, 2),
+        (28, 36, 48, 32, 1), (16, 16, 16, 32, 1),
+    ):
+        g = torch.Generator().manual_seed(4410)
+        args = (torch.randn(h * w, width, generator=g),
+                torch.randn(source * source, width, generator=g), h, w, merge, source)
+        outputs = []
+        for ggml in (False, True):
+            ref = _ref_position_embeddings_add_tiled_2d_align_corners(*args, ggml=ggml)
+            out = run_c_position_embeddings_add_tiled_2d_align_corners(*args, ggml=ggml)
+            torch.testing.assert_close(out, ref, rtol=0, atol=0)
+            differences[ggml] = max(differences[ggml], max_diff(out, ref))
+            outputs.append(out)
+        distinct |= not torch.equal(*outputs)
+    if not distinct:
+        raise AssertionError("position probe did not distinguish the two schedules")
+    require_difference("position_embeddings_add_tiled_2d_align_corners", differences[False], 0.0)
+    require_difference("position_embeddings_add_tiled_2d_align_corners_ggml", differences[True], 0.0)
 
 
 def test_rowwise_bias_add(tokens=2304, embed_dim=1152):

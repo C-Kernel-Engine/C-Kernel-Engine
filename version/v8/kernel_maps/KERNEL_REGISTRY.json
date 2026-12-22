@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 838,
+      "total": 839,
       "by_op": {
         "adaptive_residual_rows_f32_checked": 1,
         "adaptive_rmsnorm_rows_bf16_checked": 1,
@@ -277,7 +277,7 @@
         "patch_projection": 2,
         "ple_gate_conv_inject": 4,
         "ple_ngram_embed": 2,
-        "position_embeddings": 7,
+        "position_embeddings": 8,
         "position_ids": 1,
         "prefix_softmax_rows_checked": 1,
         "prepend_weight_row_bf16_checked": 1,
@@ -13843,6 +13843,9 @@
       "op": "attention",
       "variant": "causal_head_major_gqa_prefill_append_f16cache_contract",
       "mode": "prefill",
+      "modes": {
+        "inference": true
+      },
       "contract_schema_version": 1,
       "provides": {
         "execution.phase": [
@@ -13959,7 +13962,10 @@
         "function": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_contract_workspace",
         "c_declaration": "ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_append_f16cache_contract_workspace(const float *q, const uint16_t *k_cache, const uint16_t *v_cache, float *output, int num_heads, int num_kv_heads, int q_tokens, int past_tokens, int cache_capacity, int head_dim, int aligned_head_dim, ck_attention_reduction_t reduction, float *token_workspace, size_t token_workspace_bytes);",
         "sources": [
-          "src/kernels/attention_kernels.c"
+          "src/kernels/attention_kernels.c",
+          "src/kernels/attention_flash_true.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "call_abi": {
@@ -14667,6 +14673,9 @@
       "op": "attention",
       "variant": "gemma4_prefill_append_f16cache_noscale_fp16_q_prob",
       "mode": "prefill",
+      "modes": {
+        "inference": true
+      },
       "contract_schema_version": 1,
       "provides": {
         "execution.phase": [
@@ -14837,7 +14846,9 @@
         "function": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_gemma4_workspace",
         "c_declaration": "ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_append_f16cache_gemma4_workspace(const float *q, const uint16_t *k_cache, const uint16_t *v_cache, float *output, int num_heads, int num_kv_heads, int q_tokens, int past_tokens, int cache_capacity, int head_dim, int aligned_head_dim, ck_attention_reduction_t reduction, float *token_workspace, size_t token_workspace_bytes);",
         "sources": [
-          "src/kernels/attention_kernels.c"
+          "src/kernels/attention_kernels.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "tests": {
@@ -15407,6 +15418,9 @@
       "op": "attention_sliding",
       "variant": "gemma4_prefill_append_f16cache_sliding_noscale_fp16_q_prob",
       "mode": "prefill",
+      "modes": {
+        "inference": true
+      },
       "contract_schema_version": 1,
       "provides": {
         "execution.phase": [
@@ -15579,7 +15593,9 @@
         "function": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_sliding_gemma4_workspace",
         "c_declaration": "ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_append_f16cache_sliding_gemma4_workspace(const float *q, const uint16_t *k_cache, const uint16_t *v_cache, float *output, int num_heads, int num_kv_heads, int q_tokens, int past_tokens, int cache_capacity, int head_dim, int aligned_head_dim, int sliding_window, ck_attention_reduction_t reduction, float *token_workspace, size_t token_workspace_bytes);",
         "sources": [
-          "src/kernels/attention_kernels.c"
+          "src/kernels/attention_kernels.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "tests": {
@@ -128072,6 +128088,7 @@
       },
       "id": "position_embeddings_add_tiled_2d_align_corners",
       "op": "position_embeddings",
+      "operation_interface": "position_embeddings.tiled_2d.fp32.v1",
       "variant": "absolute_learned_inplace_tiled_2d_align_corners_fp32",
       "quant": {
         "weight": "fp32",
@@ -128086,6 +128103,10 @@
             "T",
             "E"
           ],
+          "layout": "token_major_contiguous",
+          "access": "read",
+          "storage_class": "scratch",
+          "consumption": "required",
           "desc": "Token-major activation stream already arranged in merged-tile order"
         }
       ],
@@ -128097,6 +128118,10 @@
             "P",
             "E"
           ],
+          "layout": "row_major_contiguous",
+          "access": "read",
+          "storage_class": "parameter",
+          "consumption": "required",
           "desc": "Learned position embeddings stored in row-major patch order"
         }
       ],
@@ -128108,6 +128133,11 @@
             "T",
             "E"
           ],
+          "layout": "token_major_contiguous",
+          "access": "write",
+          "alias_of": "input:x",
+          "storage_class": "scratch",
+          "consumption": "required",
           "desc": "In-place updated activation stream"
         }
       ],
@@ -128129,6 +128159,21 @@
         "inference": true,
         "training": false,
         "backward": false
+      },
+      "execution_geometry": {
+        "schema_version": 1,
+        "kind": "tiled_bilinear",
+        "selection": "internal",
+        "numerical_contract": "fp32_tiled_2d_align_corners_contracted",
+        "required_isa": [],
+        "traversal": "merged_tile_order",
+        "contiguous_axis": "embedding",
+        "reduction_axes": [
+          "corners"
+        ],
+        "split_reduction": false,
+        "coordinate_schedule": "multiply_source_ratio",
+        "corner_schedule": "weighted_row_major"
       },
       "numerical_capabilities": [
         {
@@ -128167,12 +128212,19 @@
           {
             "name": "x",
             "source": "output:x",
-            "cast": "float*"
+            "cast": "float*",
+            "ports": [
+              "input:x",
+              "output:x"
+            ]
           },
           {
             "name": "position_embd",
             "source": "weight:pos_emb",
-            "cast": "const float*"
+            "cast": "const float*",
+            "ports": [
+              "weight:pos_emb"
+            ]
           },
           {
             "name": "grid_h",
@@ -128501,6 +128553,178 @@
       "notes": "Mixed-precision align-corners interpolation selected by the circuit numerical contract; no model-name dispatch is present in the compiler.",
       "name": "position_embeddings_add_tiled_2d_align_corners_fp32_interp_bf16",
       "_source_file": "position_embeddings_add_tiled_2d_align_corners_fp32_interp_bf16.json"
+    },
+    {
+      "tests": {
+        "unit": [
+          "unittest/test_vision.py"
+        ]
+      },
+      "id": "position_embeddings_add_tiled_2d_align_corners_ggml",
+      "op": "position_embeddings",
+      "operation_interface": "position_embeddings.tiled_2d.fp32.v1",
+      "variant": "absolute_learned_inplace_tiled_2d_align_corners_ggml_fp32",
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "E"
+          ],
+          "layout": "token_major_contiguous",
+          "access": "read",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "desc": "Token-major activation stream already arranged in merged-tile order"
+        }
+      ],
+      "weights": [
+        {
+          "name": "pos_emb",
+          "dtype": "fp32",
+          "shape": [
+            "P",
+            "E"
+          ],
+          "layout": "row_major_contiguous",
+          "access": "read",
+          "storage_class": "parameter",
+          "consumption": "required",
+          "desc": "Learned position embeddings stored in row-major patch order"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "E"
+          ],
+          "layout": "token_major_contiguous",
+          "access": "write",
+          "alias_of": "input:x",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "desc": "In-place updated activation stream"
+        }
+      ],
+      "dims": [
+        "grid_h",
+        "grid_w",
+        "embed_dim",
+        "merge_size",
+        "source_grid_size"
+      ],
+      "impl": {
+        "function": "position_embeddings_add_tiled_2d_align_corners_ggml",
+        "c_declaration": "void position_embeddings_add_tiled_2d_align_corners_ggml(float *x, const float *position_embd, int grid_h, int grid_w, int embed_dim, int merge_size, int source_grid_size);",
+        "sources": [
+          "src/kernels/vision_kernels.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "execution_geometry": {
+        "schema_version": 1,
+        "kind": "tiled_bilinear",
+        "selection": "internal",
+        "numerical_contract": "fp32_tiled_2d_align_corners_ggml_divide_fma",
+        "required_isa": [],
+        "traversal": "merged_tile_order",
+        "contiguous_axis": "embedding",
+        "reduction_axes": [
+          "corners"
+        ],
+        "split_reduction": false,
+        "coordinate_schedule": "divide_destination_ratio",
+        "corner_schedule": "horizontal_then_fma"
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "fp32_tiled_2d_align_corners_ggml_divide_fma",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "position_embeddings_add_tiled_2d_align_corners_ggml",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "x",
+            "source": "output:x",
+            "cast": "float*",
+            "ports": [
+              "input:x",
+              "output:x"
+            ]
+          },
+          {
+            "name": "position_embd",
+            "source": "weight:pos_emb",
+            "cast": "const float*",
+            "ports": [
+              "weight:pos_emb"
+            ]
+          },
+          {
+            "name": "grid_h",
+            "source": "dim:vision_grid_h"
+          },
+          {
+            "name": "grid_w",
+            "source": "dim:vision_grid_w"
+          },
+          {
+            "name": "embed_dim",
+            "source": "dim:embed_dim"
+          },
+          {
+            "name": "merge_size",
+            "source": "dim:merge_size"
+          },
+          {
+            "name": "source_grid_size",
+            "source": "dim:source_grid_size"
+          }
+        ]
+      },
+      "notes": "Add align-corners bilinearly interpolated learned position embeddings to a stream in merged-tile traversal.",
+      "name": "position_embeddings_add_tiled_2d_align_corners_ggml",
+      "_source_file": "position_embeddings_add_tiled_2d_align_corners_ggml.json"
     },
     {
       "id": "prefix_cross_entropy_checked_f32",
