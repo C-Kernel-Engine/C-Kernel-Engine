@@ -1,5 +1,9 @@
 var NAVTREEINDEX19 =
 {
+"globals_func_q.html":[2,1,1,17],
+"globals_func_r.html":[2,1,1,18],
+"globals_func_s.html":[2,1,1,19],
+"globals_func_t.html":[2,1,1,20],
 "globals_func_u.html":[2,1,1,21],
 "globals_func_v.html":[2,1,1,22],
 "globals_func_w.html":[2,1,1,23],
@@ -245,9 +249,5 @@ var NAVTREEINDEX19 =
 "kv__cache__kernels_8c.html#a5e0ee8642bcb3eb671d4e0bf08d09b7b":[2,0,1,1,135,6],
 "kv__cache__kernels_8c.html#a6add8eaed40b7a32a537cf4cffb39709":[2,0,1,1,135,10],
 "kv__cache__kernels_8c.html#a7a9a469a61f3fd75a4d60bef404efc82":[2,0,1,1,135,4],
-"kv__cache__kernels_8c.html#ae9fc8e88b12cec4fcfbdb30b602bf7ef":[2,0,1,1,135,3],
-"kv__cache__kernels_8c.html#aea95247a7e5d56f78b56f3d48bac580a":[2,0,1,1,135,11],
-"kv__cache__kernels_8c.html#aefe7591c26721dd0a0d5f44ce26620ab":[2,0,1,1,135,1],
-"kv__cache__kernels_8c_source.html":[2,0,1,1,135],
-"kv__cache__l2__rms__append__checked_8c.html":[2,0,1,1,136]
+"kv__cache__kernels_8c.html#ae9fc8e88b12cec4fcfbdb30b602bf7ef":[2,0,1,1,135,3]
 };
