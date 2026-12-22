@@ -2175,6 +2175,13 @@
     "oracle": "pytorch",
     "python": "vision"
   },
+  "position_embeddings_add_tiled_2d_align_corners_ggml": {
+    "cases": [
+      "position_embeddings_add_tiled_2d_align_corners_ggml"
+    ],
+    "oracle": "pytorch",
+    "python": "vision"
+  },
   "rowwise_bias_add": {
     "cases": [
       "rowwise_bias_add"
@@ -3533,7 +3540,7 @@
     "python": "v8_platform_oracles"
   },
   "attention_forward_full_head_major_gqa_pytorch_cpu_flash_bf16_storage": {
-    "requires": "AMX-BF16 and AVX-512",
+    "requires": "AMX-BF16, AVX-512 and PyTorch 2.8.0 CPU flash",
     "cases": [
       "tests/test_v8_platform_oracles.py::test_amx_full_attention"
     ],

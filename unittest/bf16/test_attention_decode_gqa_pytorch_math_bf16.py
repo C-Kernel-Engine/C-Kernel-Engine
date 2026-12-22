@@ -409,10 +409,15 @@ def run_qwen3vl_activation_case(checkpoint: Path, image_path: Path) -> None:
 def flash_reduction(torch_version: str) -> int:
     """Match the exponential and vector accumulation in the pinned CPU oracle."""
     version = tuple(map(int, torch_version.split(".")[:2]))
-    return {
+    profiles = {
         (2, 8): CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH_28,
         (2, 12): CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH_212,
-    }.get(version, CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH)
+        (2, 13): CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH,
+    }
+    if version not in profiles:
+        raise RuntimeError(f"Unverified CPU flash oracle {torch_version}. Replay existing reductions "
+                           "on identical inputs and record actual backend dispatch before binding a profile.")
+    return profiles[version]
 
 
 def run_flash_case(tokens: int, past: int = 0) -> None:
@@ -458,14 +463,43 @@ def run_flash_case(tokens: int, past: int = 0) -> None:
             v.view(torch.uint16).numpy().ctypes.data_as(U16_P), actual.ctypes.data_as(FLOAT_P),
             heads, groups)
     reduction = flash_reduction(torch.__version__)
+    print(f"CPU flash replay torch={torch.__version__} operator=aten._scaled_dot_product_flash_attention_for_cpu "
+          f"mkldnn_enabled_for_reference=False cpu={torch.backends.cpu.get_cpu_capability()} "
+          f"threads={torch.get_num_threads()} q={tokens} past={past} dim={dim} selector={reduction}")
     tail = (capacity, dim, dim, reduction)
-    if tokens == 1:
-        status = KERNEL(*args, length, *tail)
-    else:
-        status = FULL_PREFILL_KERNEL(*args, tokens, past, *tail)
-    assert status == CK_ATTENTION_STATUS_OK
-    np.testing.assert_array_equal(actual, expected.float().numpy())
-    print(f"PASS CPU flash MKL past={past} q={tokens}: byte-exact {actual.size}/{actual.size}")
+    def replay():
+        actual.fill(np.nan)
+        if tokens == 1:
+            status = KERNEL(*args, length, *tail)
+        else:
+            status = FULL_PREFILL_KERNEL(*args, tokens, past, *tail)
+        if status != CK_ATTENTION_STATUS_OK or not np.isfinite(actual).all():
+            raise RuntimeError(f"invalid flash replay status={status}")
+
+    target = expected.float().numpy()
+    replay()
+    inherited = actual.copy()
+    different = np.count_nonzero(inherited != target)
+    print(f"CPU flash inherited GEMM threads: different={different}/{actual.size} "
+          f"max_abs={np.max(np.abs(inherited - target)):.9g}")
+    # A controlled replay is additional evidence. Never retry a failed
+    # inherited-thread assertion to turn it into a pass.
+    setting = os.environ.get("CK_FLASH_REPLAY_INNER_THREADS", "inherited")
+    if setting == "1":
+        library = ctypes.CDLL(os.environ["CK_MKL_LIBRARY"])
+        limit = library.MKL_Set_Num_Threads_Local
+        limit.argtypes = [ctypes.c_int]
+        limit.restype = ctypes.c_int
+        previous = limit(1)
+        try:
+            replay()
+        finally:
+            limit(previous)
+        print(f"CPU flash inner GEMM threads=1: changed_vs_inherited={np.count_nonzero(actual != inherited)}")
+    elif setting != "inherited":
+        raise ValueError("CK_FLASH_REPLAY_INNER_THREADS must be inherited or 1")
+    np.testing.assert_array_equal(actual, target)
+    print(f"PASS CPU flash MKL inner={setting} past={past} q={tokens}: byte-exact {actual.size}/{actual.size}")
 
 
 def main() -> None:
