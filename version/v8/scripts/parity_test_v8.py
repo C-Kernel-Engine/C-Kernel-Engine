@@ -350,6 +350,15 @@ def _replay_difference(actual, expected):
                 first=coordinates(first), peak=coordinates(peak), max_abs=maximum)
 
 
+def replay_matrix(capture, rows, width):
+    """Validate a finite FP32 capture before interpreting its row layout."""
+    values = np.asarray(capture)
+    if (values.shape not in ((rows * width,), (rows, width)) or values.dtype != np.float32
+            or not np.isfinite(values).all()):
+        raise ValueError("Invalid FP32 replay matrix")
+    return np.ascontiguousarray(values.reshape(rows, width))
+
+
 def compare_row_replay(taps, rows, inputs, outputs, replay):
     """Run one provider on two captures of a row-preserving FP32 operation.
 
@@ -363,11 +372,10 @@ def compare_row_replay(taps, rows, inputs, outputs, replay):
         raise ValueError("Expected positive integer dimensions")
 
     def matrix(side, name, width):
-        values = np.asarray(taps[side].get(name))
-        if (values.shape not in ((rows * width,), (rows, width)) or values.dtype != np.float32
-                or not np.isfinite(values).all()):
-            raise ValueError(f"Invalid {side} {name} activation")
-        return np.ascontiguousarray(values.reshape(rows, width))
+        try:
+            return replay_matrix(taps[side].get(name), rows, width)
+        except ValueError as exc:
+            raise ValueError(f"Invalid {side} {name} activation") from exc
 
     comparisons = {}
     packed = []

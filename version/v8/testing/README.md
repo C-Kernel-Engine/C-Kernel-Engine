@@ -447,3 +447,47 @@ Checked audio and decision evidence includes padded channel concatenation, convo
 Projection evidence covers the BF16 tile and dispatch boundaries. Qwen4 PLE tests compare both storage variants, internal stages, outputs and carried history to PyTorch.
 
 Vision comparisons check distinct axis positions for grouped query and key heads. BF16 rotary storage and four tiled interpolation shapes require exact stored results.
+
+When MKL headers are detected, make coverage builds a separate MKL engine for vision rotary checks. Set COVERAGE_MKL=0 to disable it. Platform cases with an explicit named skip are unavailable in the default scope and cannot pass the direct or all scopes.
+
+Build the engine against the pinned OpenMP oneDNN 3.7.1 for vision and legacy BRGEMM or 3.12.0 for workspace BRGEMM and ASR. Run v8_platform_oracles on each build. Short workspace checks run separately and never certify numerical output. The encoder case isolates residual biases and the decoder tests uniform cross attention.
+
+Run make coverage COVERAGE_PRS=1 for the combined replay and GitHub audit or make coverage-prs alone with authenticated gh. Inspect build/coverage/pull-requests.json for head commits and job URLs. Failed checks and conflicts return nonzero. Pending, missing and excluded checks remain visible and require follow-up.
+
+On each compatible build run python scripts/nightly_runner.py --tests v8_platform_oracles --json platform.json. Copy the reports to distinct paths and use make coverage-report COVERAGE_SCOPE=direct COVERAGE_PLATFORM_REPORTS="avx.json onednn371.json onednn312.json" with the primary build/coverage/run.json. The same variable works with make coverage. Only explicit platform skips can be filled. Inspect platform_reports in summary.json for provenance.
+
+Check the loaded library with ldd on build/libckernel_engine.so. Set LD_LIBRARY_PATH to the pinned lib directory first if another oneDNN installation overrides RUNPATH. On x64 these BF16 cases require AVX2 VNNI 2 or AVX-512 Core. AVX2 VNNI alone remains unavailable.
+
+When a resolved circuit adds a provider, register an independent comparison in kernel_oracles.json. The provider audit reports missing cases by circuit. Run make coverage-inventory to inspect the current selection and make coverage for numerical evidence.
+
+### Circuit stitching in the unified coverage run
+
+`make coverage` includes `make coverage-stitching`. The latter runs existing
+camera and OCR generated consumers, X-ray fault injection, vision and decoder
+checks, saved backward activation checks and operation bundle tests. Without
+a projector it explicitly reports the model replay as unverified.
+
+With the nightly environment and matching llama.cpp headers and libraries,
+include the real Qwen3-VL Q8 encoder in the same gate. Set `CK_LLAMA_CPP_ROOT`
+to the pinned checkout containing `build/bin/libmtmd.so`.
+
+```sh
+make coverage COVERAGE_PRS=1 COVERAGE_VISION_GGUF=/path/to/mmproj-Q8_0.gguf \
+    IMAGE=/path/to/form.ppm LAYER=0 CK_NUM_THREADS=4
+```
+
+For a focused rerun, use `coverage-stitching` with the same arguments.
+Production flash mode is the default for this coverage fixture. Set
+`XRAY_EXECUTION_MODE=strict` for the strict reference path. Keep raw captures
+local. The existing report in `build/xray/qwen3vl_llamacpp/xray_summary.json`
+(or `XRAY_OUTPUT_DIR`) separates three questions.
+
+* `final_report` preserves the independent graph verdict and earliest observed drift.
+* `qkv_replay.same_input_exact` checks the projection on each backend's LN1.
+* `qkv_replay.input_edge` compares the completed CKE LN1 write with the actual
+  FP32 operand just before QKV reads it. The report identifies the layer,
+  operation IDs, allocation, operand and first changed coordinate.
+
+Exact replay requires all three to pass. This check covers one adjacent
+contiguous read in the selected vision prefill. It does not certify packed
+Q8 blocks, earlier operations, arbitrary views or other consumers.

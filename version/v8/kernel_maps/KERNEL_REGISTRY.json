@@ -15887,6 +15887,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "unittest/bf16/test_attention_decode_gqa_pytorch_math_bf16.py"
         ],
         "production_shapes": [
@@ -21241,6 +21242,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "unittest/bf16/test_attention_storage_contract_bf16.py"
         ]
       },
@@ -34998,6 +35000,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "tests/test_v8_cohere_asr_v2_encoder_block.py",
           "tests/test_v8_kernel_call_abi.py"
         ],
@@ -36823,6 +36826,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "tests/test_v8_cohere_asr_v2_encoder_block.py",
           "tests/test_v8_kernel_call_abi.py"
         ],
@@ -47008,6 +47012,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "tests/test_v8_cohere_asr_v2_decoder.py",
           "tests/test_v8_kernel_call_abi.py"
         ],
@@ -47250,6 +47255,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "tests/test_v8_cohere_asr_v2_decoder.py",
           "tests/test_v8_kernel_call_abi.py"
         ],
@@ -72157,6 +72163,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "unittest/bf16/test_gelu_pytorch_erf_sleef_storage_bf16.py"
         ]
       },
@@ -74509,6 +74516,7 @@
       "notes": "AMX BF16 16x16x32 tiled GEMM with four output accumulators per packed weight tile, CK threadpool 2D output-tile partitioning, and BF16 RNE output storage.",
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "unittest/bf16/test_gemm_storage_contract_bf16.py"
         ]
       },
@@ -75242,6 +75250,7 @@
       "notes": "PyTorch 2.13 BF16 Linear parity provider pinned to oneDNN 3.12.0 OpenMP at source commit 80afa71049cd69a3df32adcccb623b12cd7baa22. Exactness is defined at a fixed OpenMP thread count.",
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "tests/test_v8_cohere_asr_v2_encoder_block.py"
         ],
         "real_shapes": [
@@ -75455,6 +75464,7 @@
       "notes": "Optional PyTorch BF16 parity provider. Converts FP32 storage to BF16, executes oneDNN 3.7 BRGEMM with BF16 destination preloaded by BF16 bias and a sum post-op, then expands BF16 output to FP32 storage. Exactness is defined at a fixed OpenMP thread count because PyTorch/oneDNN changes K partition and BF16 results across thread counts.",
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "unittest/bf16/test_pytorch_onednn_oracle_contract_bf16.py"
         ],
         "production_oracle": "research/bf16/run_pytorch_onednn_real_shapes.py",
@@ -121916,6 +121926,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "unittest/bf16/test_vision_mrope_pytorch_bf16.py"
         ],
         "oracle": "PyTorch Qwen3-VL vision M-RoPE with BF16 storage at the practical 72-dimensional head width"
@@ -125263,6 +125274,7 @@
       ],
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "unittest/bf16/test_patch_projection_pytorch_onednn_bf16.py"
         ],
         "conversion": [
@@ -134623,6 +134635,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "unittest/bf16/test_recurrent_dt_gate_pytorch_fp32.py"
         ],
         "parity": [

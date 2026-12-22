@@ -2261,6 +2261,9 @@ size_t audio_fastconformer_block_pytorch_bf16_storage_workspace_bytes(
         heads <= 0 || head_dim <= 0 || conv_kernel_size <= 0 ||
         (conv_kernel_size & 1) == 0 || heads > INT_MAX / head_dim ||
         heads * head_dim != hidden_size) return 0;
+    /* GLU and packed gate/up widths are passed to signed-int kernels. */
+    if (hidden_size > INT_MAX / 2 || intermediate_size > INT_MAX / 2 ||
+        frames > INT_MAX / heads) return 0;
     size_t token_elements = 0, ff_elements = 0;
     if (!ck_fastconformer_size_product(
             (size_t)frames, (size_t)hidden_size, &token_elements) ||
@@ -2681,6 +2684,9 @@ size_t audio_transformer_decoder_block_pytorch_bf16_storage_workspace_bytes(
         head_dim <= 0 || heads > INT_MAX / head_dim ||
         kv_heads > INT_MAX / head_dim || heads * head_dim != hidden_size ||
         heads % kv_heads != 0) return 0;
+    /* Bound packed rows and flattened RMSNorm token counts before allocation. */
+    if (intermediate_size > INT_MAX / 2 || tokens > INT_MAX / heads ||
+        encoder_frames > INT_MAX / heads) return 0;
     size_t token_elements = 0, encoder_elements = 0, ff_elements = 0;
     size_t self_kv_elements = 0;
     if (!ck_fastconformer_size_product(

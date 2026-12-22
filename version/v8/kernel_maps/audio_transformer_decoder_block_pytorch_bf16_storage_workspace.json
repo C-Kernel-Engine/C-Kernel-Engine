@@ -107,7 +107,7 @@
     {"name": "position_offset", "source": "dim:position_offset"}
   ]},
   "tests": {
-    "unit": ["tests/test_v8_cohere_asr_v2_decoder.py", "tests/test_v8_kernel_call_abi.py"],
+    "unit": ["tests/test_v8_platform_oracles.py", "tests/test_v8_cohere_asr_v2_decoder.py", "tests/test_v8_kernel_call_abi.py"],
     "oracle": "Pinned Nano LibriSpeech forced history: all four decoder blocks and logits bit-exact"
   },
   "notes": "Consumes all 18 block tensors in source-native BF16. Tensor scratch is caller-owned and capacity checked; no explicit heap allocation occurs in this provider or selected tensor helpers. oneDNN object creation remains outside that claim. The initial generated schedule deliberately recomputes bounded causal history; incremental cache optimization is a separate numerically gated provider."

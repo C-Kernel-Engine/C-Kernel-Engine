@@ -57,7 +57,7 @@
     {"name": "state_dim", "source": "const:1"}
   ]},
   "tests": {
-    "unit": ["unittest/bf16/test_recurrent_dt_gate_pytorch_fp32.py"],
+    "unit": ["tests/test_v8_platform_oracles.py", "unittest/bf16/test_recurrent_dt_gate_pytorch_fp32.py"],
     "parity": ["PyTorch 2.13 CPU AVX-512 F.softplus(alpha + dt_bias) * -exp(A_log), exact FP32 output."]
   },
   "notes": "Versioned PyTorch recurrent decay provider; the generic llama-compatible scalar provider remains unchanged."

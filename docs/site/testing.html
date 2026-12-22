@@ -2095,6 +2095,13 @@ Both are mathematically valid RoPE, but weights are trained for one convention.
 </div>
 
 <section>
+<h2 id="coverage-prs">Check pull requests alongside local coverage</h2>
+<p>With GitHub CLI authenticated, run <code>make coverage-prs</code> to inspect
+open pull requests, or <code>make coverage COVERAGE_PRS=1</code> to include the
+check in a coverage run. Open <code>build/coverage/pull-requests.json</code> for
+the exact head commits and job links. Conflicts and failed checks return a nonzero
+exit code. Review pending, missing and excluded checks before merging.</p>
+
 <h2>High-Memory Model Smoke</h2>
 <p>The nightly inference lane includes <code>make test-v8-gemma4-highmem</code>. It skips unless enough RAM is available.</p>
 </section>

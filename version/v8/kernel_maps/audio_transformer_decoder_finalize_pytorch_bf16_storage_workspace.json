@@ -52,6 +52,6 @@
     {"name": "output_size", "source": "dim:vocab_size"},
     {"name": "rms_norm_epsilon", "source": "dim:rms_norm_epsilon"}
   ]},
-  "tests": {"unit": ["tests/test_v8_cohere_asr_v2_decoder.py", "tests/test_v8_kernel_call_abi.py"], "oracle": "Pinned Nano LibriSpeech forced-history final logits are bit-exact"},
+  "tests": {"unit": ["tests/test_v8_platform_oracles.py", "tests/test_v8_cohere_asr_v2_decoder.py", "tests/test_v8_kernel_call_abi.py"], "oracle": "Pinned Nano LibriSpeech forced-history final logits are bit-exact"},
   "notes": "Declarative decoder-semantic alias of the checked RMSNorm-plus-BF16-projection implementation. All tensor scratch is caller-owned and capacity checked. No explicit heap allocation occurs in the implementation; oneDNN object creation remains outside that claim."
 }
