@@ -2,6 +2,7 @@
   "tests": {"unit": ["unittest/test_vision.py"]},
   "id": "position_embeddings_add_tiled_2d_align_corners",
   "op": "position_embeddings",
+  "operation_interface": "position_embeddings.tiled_2d.fp32.v1",
   "variant": "absolute_learned_inplace_tiled_2d_align_corners_fp32",
   "quant": {
     "weight": "fp32",
@@ -13,6 +14,10 @@
       "name": "x",
       "dtype": "fp32",
       "shape": ["T", "E"],
+      "layout": "token_major_contiguous",
+      "access": "read",
+      "storage_class": "scratch",
+      "consumption": "required",
       "desc": "Token-major activation stream already arranged in merged-tile order"
     }
   ],
@@ -21,6 +26,10 @@
       "name": "pos_emb",
       "dtype": "fp32",
       "shape": ["P", "E"],
+      "layout": "row_major_contiguous",
+      "access": "read",
+      "storage_class": "parameter",
+      "consumption": "required",
       "desc": "Learned position embeddings stored in row-major patch order"
     }
   ],
@@ -29,6 +38,11 @@
       "name": "x",
       "dtype": "fp32",
       "shape": ["T", "E"],
+      "layout": "token_major_contiguous",
+      "access": "write",
+      "alias_of": "input:x",
+      "storage_class": "scratch",
+      "consumption": "required",
       "desc": "In-place updated activation stream"
     }
   ],
@@ -39,6 +53,21 @@
     "sources": ["src/kernels/vision_kernels.c"]
   },
   "modes": {"inference": true, "training": false, "backward": false},
+  "execution_geometry": {
+    "schema_version": 1,
+    "kind": "tiled_bilinear",
+    "selection": "internal",
+    "numerical_contract": "fp32_tiled_2d_align_corners_contracted",
+    "required_isa": [],
+    "traversal": "merged_tile_order",
+    "contiguous_axis": "embedding",
+    "reduction_axes": [
+      "corners"
+    ],
+    "split_reduction": false,
+    "coordinate_schedule": "multiply_source_ratio",
+    "corner_schedule": "weighted_row_major"
+  },
   "numerical_capabilities": [
     {
       "contract_id": "fp32_tiled_2d_align_corners_contracted",
@@ -67,8 +96,8 @@
   "call_abi": {
     "version": 1,
     "params": [
-      {"name": "x", "source": "output:x", "cast": "float*"},
-      {"name": "position_embd", "source": "weight:pos_emb", "cast": "const float*"},
+      {"name": "x", "source": "output:x", "cast": "float*", "ports": ["input:x", "output:x"]},
+      {"name": "position_embd", "source": "weight:pos_emb", "cast": "const float*", "ports": ["weight:pos_emb"]},
       {"name": "grid_h", "source": "dim:vision_grid_h"},
       {"name": "grid_w", "source": "dim:vision_grid_w"},
       {"name": "embed_dim", "source": "dim:embed_dim"},

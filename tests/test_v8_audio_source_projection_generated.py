@@ -217,12 +217,13 @@ class GeneratedSourceProjectionTest(unittest.TestCase):
             self.assertEqual(fn(arena, len(arena)), 0)
             np.testing.assert_array_equal(output, first)
             print('CKE_NUMERICAL_CASE ' + json.dumps({
-                'case_id': 'kokoro.source-projection.generated-vs-pinned',
+                'case_id': ('kokoro.source-projection.poly9.generated-vs-pinned' if poly9
+                            else 'kokoro.source-projection.generated-vs-pinned'),
                 'name': 'generated harmonics linear tanh versus direct full-model source',
                 'provider': 'generated_kokoro_source_projection',
                 'oracle': 'pinned-full-kmodel-pytorch28', 'status': 'pass',
                 'max_diff': float(error[worst]), 'tolerance': bound,
-                'worst_index': worst, 'configuration': '206 F0 frames; captured Gaussian'}))
+                'worst_index': worst, 'configuration': f'206 F0 frames; captured Gaussian; {activation}'}))
 
 
 if __name__ == '__main__':
