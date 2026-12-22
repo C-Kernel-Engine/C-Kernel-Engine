@@ -138,6 +138,13 @@ make test-pipeline-quick    # 6-layer pipeline validation
 make test-parity            # Kernel accuracy vs llama.cpp
 ```
 
+### Performance planner
+
+Run `make performance-planner-discovery` before profiling Q6 prefill. Agents can use
+`make performance-planner-discovery PLAN_QUERY=cache PLAN_FORMAT=json` to find
+calibration commands. Check [the guide](docs/site/q6-prefill-roofline.html#discovery)
+for placement and evidence requirements. Keep existing reductions and parity gates.
+
 ### Test Pyramid (6 Layers)
 
 When debugging failures, tests are ordered from low-level to high-level:
