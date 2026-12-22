@@ -243,6 +243,35 @@ def test_generated_reductions(tmp_path):
         compile_checked_weight_graph(tmp_path / "wrong", graph.circuit, {"gamma": gamma}, graph.weights)
 
 
+def test_generated_position_variants(tmp_path):
+    """Exercise both in-place ABIs on an affine grid with exact half steps."""
+    import numpy as np
+    from tests.test_v8_decision_provider_replay import _provider_call
+    from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_provider_replay
+
+    positions = np.arange(12, dtype="f4").reshape(4, 3)
+    expected = np.array([1 + 3*y + 1.5*x + c for y in range(3)
+                         for x in range(3) for c in range(3)], dtype="f4")
+    params, calls, args, outputs = [], [], [], []
+    for tag, suffix in (("ratio", ""), ("divide", "_ggml")):
+        x = np.ones(27, dtype="f4")
+        outputs.append(x)
+        call, operands = _provider_call(
+            tag, "position_embeddings_add_tiled_2d_align_corners" + suffix,
+            dict(x=("float *", x), position_embd=("const float *", positions),
+                 grid_h=("int", 3), grid_w=("int", 3), embed_dim=("int", 3),
+                 merge_size=("int", 1), source_grid_size=("int", 2)), params)
+        calls.append(call)
+        args.extend(operands)
+    *_, run = compile_checked_provider_replay(
+        tmp_path, {"function": "ck_replay_vision_position", "params": params},
+        calls, mode="prefill", provider_warnings="report",
+    )
+    assert run(*args) == 0
+    for output in outputs:
+        np.testing.assert_array_equal(output, expected)
+
+
 if __name__ == "__main__":
     import argparse
 
@@ -275,3 +304,62 @@ def test_normalization_phase_providers(catalog, name):
                 expected = f"{op}_forward_llama_production{suffix}"
             assert plan["kernel"]["id"] == expected
             assert plan["kernel"]["interface_call_abi"] == "validated"
+
+
+def test_position_geometry_follows_the_selected_arithmetic(catalog):
+    contracts, providers = catalog
+    circuit = json.loads((V8 / "circuits" / "qwen3_vl_vision.json").read_text())
+    operation = "vision.frontend.position.fp32.align_corners"
+    request = circuit["required_numerical_contracts"][operation]["phases"]["prefill"]
+    assert request["contract_id"] == "fp32_tiled_2d_align_corners_ggml_divide_fma"
+    base = "position_embeddings_add_tiled_2d_align_corners"
+    for contract, function, coordinate, corners in (
+        ("fp32_tiled_2d_align_corners_contracted", base, "multiply_source_ratio", "weighted_row_major"),
+        ("fp32_tiled_2d_align_corners_ggml_divide_fma", base + "_ggml",
+         "divide_destination_ratio", "horizontal_then_fma"),
+    ):
+        request["contract_id"] = contract
+        plan = resolver.resolve_contract(circuit, contracts, providers, operation, "prefill", mode="production")
+        assert plan["kernel"]["function"] == function
+        doc = json.loads((V8 / "kernel_maps" / (function + ".json")).read_text())
+        assert doc["execution_geometry"] == {
+            "schema_version": 1, "kind": "tiled_bilinear", "selection": "internal",
+            "numerical_contract": contract, "required_isa": [], "traversal": "merged_tile_order",
+            "contiguous_axis": "embedding", "reduction_axes": ["corners"], "split_reduction": False,
+            "coordinate_schedule": coordinate, "corner_schedule": corners,
+        }
+        # A different interpolation is never a fallback, even with an identical ABI.
+        unavailable = dict(providers, kernels={k: v for k, v in providers["kernels"].items()
+                                               if k != function})
+        with pytest.raises(resolver.ContractError, match="HARD CONTRACT FAULT"):
+            resolver.resolve_contract(circuit, contracts, unavailable, operation, "prefill", mode="production")
+
+
+def test_flash_schedules_are_explicit_and_do_not_replace_each_other():
+    from version.v8.scripts import resolve_attention_contracts_v8 as attention
+
+    circuit = json.loads((V8 / "circuits/qwen35.json").read_text())
+    registry = attention.load_json(attention.DEFAULT_CONTRACTS)
+    providers = attention.load_kernel_capabilities()
+    operation = "decoder.attention_bf16_pytorch"
+    original = "bf16_pytorch_cpu_flash"
+    for phase, rows in (("prefill", 64), ("decode", 1)):
+        requires = circuit["required_contracts"][operation]["phases"][phase]["requires"]
+        assert requires["numerics.attention_reduction"] == original
+        for suffix, selector, exponent, count in (
+            ("", "", "fexp_u20", 2),
+            ("_exp_u20_single", "_28", "exp_u20", 1),
+            ("_fexp_u20_single", "_212", "fexp_u20", 1),
+        ):
+            name = original + suffix
+            requires["numerics.attention_reduction"] = name
+            plan = attention.resolve_contract(circuit, registry, providers, operation=operation,
+                                              phase=phase, mode="bringup")
+            kernel = plan["kernel"]
+            assert kernel["selector"] == "CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH" + selector
+            doc = json.loads((V8 / "kernel_maps" / (kernel["id"] + ".json")).read_text())
+            geometry = doc["execution_geometry"]
+            assert (geometry["query_rows"], geometry["key_tile"], geometry["lanes"]) == (rows, 512, 16)
+            assert geometry["schedules"][name] == {"exponential": exponent, "sum_vectors": count}
+            assert geometry["selection"] == "internal"
+            assert kernel["implementation_status"] == "observed"

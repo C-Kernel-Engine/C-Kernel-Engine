@@ -761,6 +761,9 @@ def _infer_logits_layout(config: Dict, layout: Dict) -> str:
     return "last"
 
 
+VISION_DUMP_MODE = "vision_qwen3vl"
+
+
 def _is_vision_mrope_operation(op: Dict) -> bool:
     """Use resolved semantics for vision M-RoPE diagnostics, never function names."""
     resolved = op.get("resolved_contract")
@@ -789,6 +792,10 @@ class VisionInputProbe(NamedTuple):
     dimensions: tuple[str, ...]
     output_dimensions: tuple[str, ...]
     frontend: bool
+    alternatives: tuple[str, ...] = ()
+
+    def accepts(self, function: str) -> bool:
+        return function == self.function or function in self.alternatives
 
 
 # Diagnostic bindings only. Provider selection remains owned by the resolved IR.
@@ -798,8 +805,8 @@ VISION_INPUT_PROBES = {
         "rowwise_bias_add", ("rows", "dim"), ("grid_h", "grid_w", "embed_dim"), True),
     "position_input": VisionInputProbe(
         "patch_bias_add", "x", "patch_bias", "position_embeddings", "x",
-        "position_embeddings_add_tiled_2d_align_corners", ("grid_h", "grid_w", "embed_dim"),
-        ("rows", "dim"), True),
+        "position_embeddings_add_tiled_2d_align_corners_ggml", ("grid_h", "grid_w", "embed_dim"),
+        ("rows", "dim"), True, ("position_embeddings_add_tiled_2d_align_corners",)),
     "qkv_input": VisionInputProbe(
         "layernorm", "output", "ln1", "qkv_packed_proj", "A",
         "gemm_nt_q8_0_q8_0_contract", ("M", "K"), ("tokens", "d_model"), False),
@@ -1798,10 +1805,10 @@ def emit_op(
         return _return_lines(append_stop=True)
 
     # Capture before in-place consumers can modify the operand.
-    dump_vision = dump and dump_mode == "vision_qwen3vl"
+    dump_vision = dump and dump_mode == VISION_DUMP_MODE
     if dump_vision:
         for name, probe in VISION_INPUT_PROBES.items():
-            if (op_name, function) != (probe.consumer, probe.function):
+            if op_name != probe.consumer or not probe.accepts(function):
                 continue
             bound = {a["name"]: a["expr"] for a in args}
             count = " * ".join(f"({bound[key]})" for key in probe.dimensions)
@@ -3186,7 +3193,7 @@ static void __CK_DECODE_FUNCTION__(CKModel *model, int32_t token) {
 
     vision_dump_mode = None
     if any(_is_vision_mrope_operation(op) for op in ops):
-        vision_dump_mode = "vision_qwen3vl"
+        vision_dump_mode = VISION_DUMP_MODE
 
     embed_scale_emitted = False
     op_counts: Dict[tuple[int, str], int] = {}

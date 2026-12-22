@@ -56,6 +56,8 @@ def test_flash_version_dispatch(engine):
     assert select("2.8.0+cpu") == 13
     assert select("2.12.1+cpu") == 12
     assert select("2.13.0") == 11
+    with pytest.raises(RuntimeError, match="Unverified CPU flash oracle"):
+        select("2.99.0+cpu")
 
 
 def test_prefill_gqa():
