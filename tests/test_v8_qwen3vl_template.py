@@ -37,20 +37,32 @@ def test_generated_mixed_vision_projection(tmp_path):
     w[0] = 0
     w[0, 0] = 1
     bias = np.arange(n, dtype="f4") / 16
-    out = np.full((m, n), np.nan, dtype="f4")
-    params = []
-    call, args = _provider_call("down", "gemm_nt_f16_fp32_input", dict(
-        A=("const float *", x), B=("const void *", w.ctypes.data),
-        bias=("const float *", bias), C=("float *", out),
-        M=("int", m), N=("int", n), K=("int", k),
-    ), params)
+    params, calls, args, outputs = [], [], [], []
+    for tag, provider in (("rounded", "gemm_nt_f16"), ("wide", "gemm_nt_f16_fp32_input")):
+        out = np.full((m, n), np.nan, dtype="f4")
+        outputs.append(out)
+        call, operands = _provider_call(tag, provider, dict(
+            A=("const float *", x), B=("const void *", w.ctypes.data),
+            bias=("const float *", bias), C=("float *", out),
+            M=("int", m), N=("int", n), K=("int", k),
+        ), params)
+        calls.append(call)
+        args.extend(operands)
     *_, run = compile_checked_provider_replay(
         tmp_path, {"function": "ck_replay_vision_down", "params": params},
-        [call], mode="prefill", provider_warnings="report",
+        calls, mode="prefill", provider_warnings="report",
     )
     assert run(*args) == 0
-    np.testing.assert_array_equal(out, x.astype("f8") @ w.astype("f8").T + bias)
-    assert np.all(out[:, 0] != x[:, 0].astype("f2"))
+    for out, source in zip(outputs, (x.astype("f2"), x)):
+        np.testing.assert_array_equal(out, source.astype("f8") @ w.astype("f8").T + bias)
+    assert np.all(outputs[0][:, 0] != outputs[1][:, 0])
+
+    doc = json.loads((ROOT / "version/v8/kernel_maps/gemm_nt_f16_fp32_input.json").read_text())
+    geometry = doc["execution_geometry"]
+    assert geometry["numerical_contract"] == doc["numerical_capabilities"][0]["contract_id"]
+    assert geometry["selection"] == "internal" and not geometry["split_reduction"]
+    assert geometry["row_dispatch"]["exclusive_output_threshold"] == 4096
+    assert [path["lanes"] for path in geometry["compiled_paths"]] == [16, 8, 1]
 
 
 def _load_module(name: str, path: Path):
@@ -1544,7 +1556,7 @@ class V8Qwen3VLTemplateTests(unittest.TestCase):
             self.assertEqual(pos_grid.get("expr"), "48")
             self.assertEqual(
                 pos_embed.get("function"),
-                "position_embeddings_add_tiled_2d_align_corners",
+                "position_embeddings_add_tiled_2d_align_corners_ggml",
             )
             split_qkv = next(op for op in call_ops if op.get("op") == "split_qkv_packed")
             self.assertEqual(split_qkv.get("function"), "split_qkv_packed_head_major_forward")

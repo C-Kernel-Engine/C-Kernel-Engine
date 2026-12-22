@@ -3088,6 +3088,34 @@
         "source_layout": "row_major",
         "output_traversal": "merged_tile_order"
       },
+      "description": "Multiply coordinates by rounded FP32 source/destination scale. Form four FP32 weights and accumulate weighted corners in row-major order without contraction before adding the residual."
+    },
+    "fp32_tiled_2d_align_corners_ggml_divide_fma": {
+      "operator_family": "spatial_position_interpolation",
+      "status": "validated",
+      "storage": {"input": "fp32", "weight": "fp32", "output": "fp32"},
+      "compute": {"input": "fp32", "weight": "fp32", "accumulator": "fp32"},
+      "rounding": {"mode": "none", "points": []},
+      "reduction": {
+        "kind": "sum",
+        "order": "left_to_right",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "spatial_transform": {
+        "interpolation": "bilinear",
+        "coordinate_transform": "align_corners",
+        "coordinate_compute": "fp32_from_rational",
+        "source_layout": "row_major",
+        "output_traversal": "merged_tile_order"
+      },
       "description": "Align-corners tiled 2D interpolation divides by the rounded FP32 destination/source scale. Round horizontal products first, then combine the top pair with the top-right contribution rounded before FMA. Accumulate bottom-left and bottom-right with FMA before the FP32 residual add."
     },
     "recurrent_dt_gate_libm_fp32_output": {
