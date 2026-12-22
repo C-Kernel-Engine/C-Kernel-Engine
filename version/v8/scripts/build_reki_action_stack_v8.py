@@ -118,7 +118,7 @@ def build_circuit(rows, register_rows, prior_rows, source_rows, *, width, source
                     "query_tokens": rows, "memory_tokens": memory_rows,
                     "heads": heads, "kv_heads": heads, "head_dim": dim,
                 },
-            }, op="attention_ranges_checked")
+            }, op="attention_ranges_bf16_output_only")
         return name
 
     def tables(label, count):

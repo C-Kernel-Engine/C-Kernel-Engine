@@ -12,6 +12,7 @@ from version.v8.scripts.certify_independent_deployment_v8 import (
 from version.v8.scripts.compile_checked_bundle_v8 import compile_native_graph
 
 
+@pytest.mark.filterwarnings("error:BRING-UP REDUCTION GAP")
 def test_isolated_checked_graph(tmp_path):
     graph = circuit()
     config = dict(model=graph["name"], arch=graph["name"], num_layers=1, embed_dim=4,

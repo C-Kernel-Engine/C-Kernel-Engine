@@ -224,6 +224,7 @@ TEMPLATE_TO_KERNEL_OP = {
     "attention_ranges_checked": "attention_ranges_checked",
     "attention_packed_tree64": "attention_ranges_checked",
     "attention_packed_scalar_fp64": "attention_ranges_checked",
+    "attention_ranges_bf16_output_only": "attention_ranges_checked",
     "attention_pair_value": "attention_ranges_checked",
     "attention_ordered_value": "attention_ranges_checked",
     "attention_relative_ranges_checked": "attention_relative_ranges_checked",
