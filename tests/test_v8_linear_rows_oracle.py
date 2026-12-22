@@ -75,6 +75,17 @@ class LinearRowsOracleTest(unittest.TestCase):
                     self.assertTrue(np.all(out == -777.))
                     x.flat[idx] = old
 
+    def test_null_bias_projection(self):
+        rng = np.random.default_rng(329)
+        x = rng.standard_normal((7, 13), dtype=np.float32)
+        w = rng.standard_normal((5, 13), dtype=np.float32)
+        out = np.full((7, 5), np.nan, np.float32)
+        ptr = ctypes.POINTER(ctypes.c_float)
+        rc = self.fn(x.ctypes.data_as(ptr), x.size, 13, w.ctypes.data_as(ptr), w.size, 13,
+                     None, 0, out.ctypes.data_as(ptr), out.size, 5, 7, 13, 5)
+        self.assertEqual(rc, 0)
+        np.testing.assert_array_equal(out, (x.astype('d') @ w.astype('d').T).astype('f'))
+
     def test_channel_vector_keeps_ordered_fp64_cancellation(self):
         for rows in (1, 2, 3, 4, 5, 7):
             x = np.tile(np.array([2.0**60, 1.0, -2.0**60, 0.0], np.float32), (rows, 1))
