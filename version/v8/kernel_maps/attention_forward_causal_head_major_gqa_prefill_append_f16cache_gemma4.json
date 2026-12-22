@@ -52,7 +52,7 @@
     "c_declaration": "ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_append_f16cache_gemma4_workspace(const float *q, const uint16_t *k_cache, const uint16_t *v_cache, float *output, int num_heads, int num_kv_heads, int q_tokens, int past_tokens, int cache_capacity, int head_dim, int aligned_head_dim, ck_attention_reduction_t reduction, float *token_workspace, size_t token_workspace_bytes);",
     "sources": ["src/kernels/attention_kernels.c"]
   },
-  "tests": {"unit": ["tests/test_v8_direct_layout_attention.py"]},
+  "tests": {"unit": ["tests/test_v8_circuit_providers.py", "tests/test_v8_direct_layout_attention.py"]},
   "call_abi": {"version": 1, "params": [
     {"name": "q", "source": "scratch:q_scratch", "cast": "const float*", "ports": ["input:q"]},
     {"name": "k_cache", "source": "runtime:kv_cache_k_layer_f16", "cast": "const uint16_t*", "ports": ["input:k_cache"]},

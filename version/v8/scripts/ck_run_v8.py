@@ -809,6 +809,38 @@ def _is_map_file(name: str) -> bool:
     return not name.upper().startswith("KERNEL_")
 
 
+def build_kernel_registry() -> dict[str, Any]:
+    """Render the registry without modifying the checkout."""
+    maps: list[dict[str, Any]] = []
+    for path in sorted(KERNEL_MAPS_DIR.glob("*.json")):
+        if not _is_map_file(path.name):
+            continue
+        data = json.loads(path.read_text(encoding="utf-8"))
+        entry = dict(data)
+        entry.setdefault("id", data.get("id", path.stem))
+        entry.setdefault("name", entry["id"])
+        entry["_source_file"] = path.name
+        maps.append(entry)
+    if not maps:
+        raise RuntimeError(f"no kernel maps found in {KERNEL_MAPS_DIR}")
+
+    by_op: dict[str, int] = {}
+    for row in maps:
+        op = str(row.get("op", "unknown"))
+        by_op[op] = by_op.get(op, 0) + 1
+
+    return {
+        "_meta": {
+            "description": "Kernel registry generated from v8 kernel maps",
+            "version": "v8",
+            "generated_by": "ck_run_v8.py",
+            "source_dir": str(KERNEL_MAPS_DIR.relative_to(PROJECT_ROOT)),
+            "counts": {"total": len(maps), "by_op": dict(sorted(by_op.items()))},
+        },
+        "kernels": maps,
+    }
+
+
 def step_regenerate_kernel_registry(force: bool = False) -> Path:
     if not KERNEL_MAPS_DIR.exists():
         raise RuntimeError(f"kernel map directory not found: {KERNEL_MAPS_DIR}")
@@ -830,34 +862,7 @@ def step_regenerate_kernel_registry(force: bool = False) -> Path:
         return KERNEL_REGISTRY_PATH
 
     log("  Regenerating v8 kernel registry from local kernel maps", C_DIM)
-    maps: list[dict[str, Any]] = []
-    for path in sorted(KERNEL_MAPS_DIR.glob("*.json")):
-        if not _is_map_file(path.name):
-            continue
-        data = json.loads(path.read_text(encoding="utf-8"))
-        entry = dict(data)
-        entry.setdefault("id", data.get("id", path.stem))
-        entry.setdefault("name", entry["id"])
-        entry["_source_file"] = path.name
-        maps.append(entry)
-    if not maps:
-        raise RuntimeError(f"no kernel maps found in {KERNEL_MAPS_DIR}")
-
-    by_op: dict[str, int] = {}
-    for row in maps:
-        op = str(row.get("op", "unknown"))
-        by_op[op] = by_op.get(op, 0) + 1
-
-    registry = {
-        "_meta": {
-            "description": "Kernel registry generated from v8 kernel maps",
-            "version": "v8",
-            "generated_by": "ck_run_v8.py",
-            "source_dir": str(KERNEL_MAPS_DIR.relative_to(PROJECT_ROOT)),
-            "counts": {"total": len(maps), "by_op": dict(sorted(by_op.items()))},
-        },
-        "kernels": maps,
-    }
+    registry = build_kernel_registry()
     # Parallel lowering jobs must see a complete registry, even during a forced
     # rebuild. Keep the temporary file outside the *.json kernel map glob.
     with tempfile.NamedTemporaryFile(

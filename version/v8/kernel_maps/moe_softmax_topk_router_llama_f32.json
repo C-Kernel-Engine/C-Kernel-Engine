@@ -67,7 +67,7 @@
     ]
   },
   "tests": {
-    "unit": ["unittest/test_moe_softmax_topk_router.py"],
+    "unit": ["tests/test_v8_circuit_providers.py", "unittest/test_moe_softmax_topk_router.py"],
     "parity": [
       {"kind": "llama.cpp", "command": "CK_LLAMA_CPP_ROOT=llama.cpp .venv/bin/python -m pytest -q unittest/test_moe_softmax_topk_router.py", "tolerance": "bit-exact distinct-score rows"}
     ]
