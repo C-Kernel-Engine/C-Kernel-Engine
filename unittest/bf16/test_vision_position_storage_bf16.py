@@ -75,9 +75,13 @@ def run_case(grid_h: int, grid_w: int, source: int, dim: int, seed: int) -> None
         )
 
 
-if __name__ == "__main__":
+def test_align_corners_storage():
     run_case(6, 10, 4, 8, 4411)
     run_case(28, 36, 32, 16, 4412)
     run_case(36, 28, 32, 72, 4413)
     run_case(56, 72, 32, 1152, 4414)
+
+
+if __name__ == "__main__":
+    test_align_corners_storage()
     print("BF16 tiled position storage parity: 4/4 exact")
