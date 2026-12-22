@@ -14,7 +14,6 @@ var hash__table_8c =
     [ "ck_tokenizer_hash_table_keys", "hash__table_8c.html#a74ea90a2aeb358e8daa596041a081d12", null ],
     [ "ck_tokenizer_hash_table_lookup", "hash__table_8c.html#af81905a0c1fc31346ff3b77c555453f3", null ],
     [ "ck_tokenizer_hash_table_lookup_avx", "hash__table_8c.html#ac8630a38f4582c3ed7cda06a0c6f9cc0", null ],
-    [ "create_entry", "hash__table_8c.html#a983e15e7b082f5fd2601a1b2b639b44e", null ],
     [ "free_entry", "hash__table_8c.html#a9bb1b4c9ce9bba82bced8fd7ddb375ad", null ],
     [ "simd_strcmp", "hash__table_8c.html#aef91982d5e7f9ee528aa966b08badd03", null ]
 ];

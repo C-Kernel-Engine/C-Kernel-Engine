@@ -135,7 +135,7 @@ $(function(){initNavTree('embedding__three__table__layer__norm_8c.html','',''); 
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
-<tr class="memitem:a94ab7bf421a7020acd0b5607d5b7e0fe" id="r_a94ab7bf421a7020acd0b5607d5b7e0fe"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a94ab7bf421a7020acd0b5607d5b7e0fe">embedding_three_table_layer_norm_f32</a> (const int32_t *word_ids, const int32_t *type_ids, size_t id_elements, const float *word, size_t word_elements, size_t <a class="el" href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a>, const float *position, size_t position_elements, size_t position_count, const float *token_type, size_t type_elements, size_t type_count, const float *gamma, const float *beta, size_t norm_elements, float *output, size_t output_elements, size_t tokens, size_t channels, size_t weight_stride, size_t output_stride, float epsilon)</td></tr>
+<tr class="memitem:a94ab7bf421a7020acd0b5607d5b7e0fe" id="r_a94ab7bf421a7020acd0b5607d5b7e0fe"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a94ab7bf421a7020acd0b5607d5b7e0fe">embedding_three_table_layer_norm_f32</a> (const int32_t *word_ids, const int32_t *type_ids, size_t id_elements, const float *<a class="el" href="session__bpe_8c.html#af3b7253f1f94e15077fdf380500f40bc">word</a>, size_t word_elements, size_t <a class="el" href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a>, const float *position, size_t position_elements, size_t position_count, const float *token_type, size_t type_elements, size_t type_count, const float *gamma, const float *beta, size_t norm_elements, float *output, size_t output_elements, size_t tokens, size_t channels, size_t weight_stride, size_t output_stride, float epsilon)</td></tr>
 <tr class="memitem:a0e905b4259dafe335901d2ff632c8985" id="r_a0e905b4259dafe335901d2ff632c8985"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a0e905b4259dafe335901d2ff632c8985">span_fits</a> (size_t rows, size_t stride, size_t columns, size_t elements)</td></tr>
 </table>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
@@ -260,7 +260,7 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="embedding__three__table__layer__norm_8c_source.html#l00016">16</a> of file <a class="el" href="embedding__three__table__layer__norm_8c_source.html">embedding_three_table_layer_norm.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">   24</span>{</div>
-<div class="line"><span class="lineno">   25</span>    <span class="keywordflow">if</span> (!word_ids || !type_ids || !word || !position || !token_type ||</div>
+<div class="line"><span class="lineno">   25</span>    <span class="keywordflow">if</span> (!word_ids || !type_ids || !<a class="code hl_function" href="session__bpe_8c.html#af3b7253f1f94e15077fdf380500f40bc">word</a> || !position || !token_type ||</div>
 <div class="line"><span class="lineno">   26</span>        !gamma || !beta || !output || !tokens || !channels ||</div>
 <div class="line"><span class="lineno">   27</span>        id_elements &lt; tokens || norm_elements &lt; channels ||</div>
 <div class="line"><span class="lineno">   28</span>        !isfinite(epsilon) || epsilon &lt;= 0.0f ||</div>
@@ -282,12 +282,12 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   44</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> ti = (size_t)type_ids[t] * weight_stride;</div>
 <div class="line"><span class="lineno">   45</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> pi = t * weight_stride;</div>
 <div class="line"><span class="lineno">   46</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> c = 0; c &lt; channels; ++c)</div>
-<div class="line"><span class="lineno">   47</span>            <span class="keywordflow">if</span> (!isfinite(word[wi + c]) || !isfinite(token_type[ti + c]) ||</div>
+<div class="line"><span class="lineno">   47</span>            <span class="keywordflow">if</span> (!isfinite(<a class="code hl_function" href="session__bpe_8c.html#af3b7253f1f94e15077fdf380500f40bc">word</a>[wi + c]) || !isfinite(token_type[ti + c]) ||</div>
 <div class="line"><span class="lineno">   48</span>                !isfinite(position[pi + c])) <span class="keywordflow">return</span> -1;</div>
 <div class="line"><span class="lineno">   49</span>    }</div>
 <div class="line"><span class="lineno">   50</span> </div>
 <div class="line"><span class="lineno">   51</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> t = 0; t &lt; tokens; ++t) {</div>
-<div class="line"><span class="lineno">   52</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *w = word + (size_t)word_ids[t] * weight_stride;</div>
+<div class="line"><span class="lineno">   52</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *w = <a class="code hl_function" href="session__bpe_8c.html#af3b7253f1f94e15077fdf380500f40bc">word</a> + (size_t)word_ids[t] * weight_stride;</div>
 <div class="line"><span class="lineno">   53</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *ty = token_type + (size_t)type_ids[t] * weight_stride;</div>
 <div class="line"><span class="lineno">   54</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *p = position + t * weight_stride;</div>
 <div class="line"><span class="lineno">   55</span>        <span class="keywordtype">double</span> sum = 0.0, square_sum = 0.0;</div>
@@ -310,9 +310,10 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   72</span>    <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno">   73</span>}</div>
 <div class="ttc" id="aembedding__three__table__layer__norm_8c_html_a0e905b4259dafe335901d2ff632c8985"><div class="ttname"><a href="#a0e905b4259dafe335901d2ff632c8985">span_fits</a></div><div class="ttdeci">static int span_fits(size_t rows, size_t stride, size_t columns, size_t elements)</div><div class="ttdef"><b>Definition</b> <a href="embedding__three__table__layer__norm_8c_source.html#l00009">embedding_three_table_layer_norm.c:9</a></div></div>
-<div class="ttc" id="atrue__bpe_8h_html_aa47c8f70dd1f7e8ed4d6c282015f9697"><div class="ttname"><a href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a></div><div class="ttdeci">int vocab_size</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00206">true_bpe.h:206</a></div></div>
+<div class="ttc" id="asession__bpe_8c_html_af3b7253f1f94e15077fdf380500f40bc"><div class="ttname"><a href="session__bpe_8c.html#af3b7253f1f94e15077fdf380500f40bc">word</a></div><div class="ttdeci">static uint32_t word(FILE *f)</div><div class="ttdef"><b>Definition</b> <a href="session__bpe_8c_source.html#l00016">session_bpe.c:16</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_aa47c8f70dd1f7e8ed4d6c282015f9697"><div class="ttname"><a href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a></div><div class="ttdeci">int vocab_size</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00207">true_bpe.h:207</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="embedding__three__table__layer__norm_8c_source.html#l00009">span_fits()</a>, and <a class="el" href="true__bpe_8h_source.html#l00206">vocab_size</a>.</p>
+<p class="reference">References <a class="el" href="embedding__three__table__layer__norm_8c_source.html#l00009">span_fits()</a>, <a class="el" href="true__bpe_8h_source.html#l00207">vocab_size</a>, and <a class="el" href="session__bpe_8c_source.html#l00016">word()</a>.</p>
 
 </div>
 </div>

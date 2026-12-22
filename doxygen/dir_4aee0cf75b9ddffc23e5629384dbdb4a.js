@@ -5,6 +5,7 @@ var dir_4aee0cf75b9ddffc23e5629384dbdb4a =
     [ "memory_pool.c", "memory__pool_8c.html", "memory__pool_8c" ],
     [ "murmurhash3.c", "murmurhash3_8c.html", "murmurhash3_8c" ],
     [ "rank_bpe.c", "rank__bpe_8c.html", "rank__bpe_8c" ],
+    [ "session_bpe.c", "session__bpe_8c.html", "session__bpe_8c" ],
     [ "test_tokenizer.c", "test__tokenizer_8c.html", "test__tokenizer_8c" ],
     [ "tokenizer.c", "tokenizer_8c.html", "tokenizer_8c" ],
     [ "tokenizer_spm.c", "tokenizer__spm_8c.html", "tokenizer__spm_8c" ],

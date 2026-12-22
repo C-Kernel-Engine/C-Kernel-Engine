@@ -168,42 +168,44 @@ $(function(){initNavTree('murmurhash3_8c_source.html','',''); });
 <div class="line"><a id="l00039" name="l00039"></a><span class="lineno">   39</span>    <span class="keywordflow">switch</span> (len &amp; 3) {</div>
 <div class="line"><a id="l00040" name="l00040"></a><span class="lineno">   40</span>        <span class="keywordflow">case</span> 3:</div>
 <div class="line"><a id="l00041" name="l00041"></a><span class="lineno">   41</span>            k1 ^= tail[2] &lt;&lt; 16;</div>
-<div class="line"><a id="l00042" name="l00042"></a><span class="lineno">   42</span>        <span class="keywordflow">case</span> 2:</div>
-<div class="line"><a id="l00043" name="l00043"></a><span class="lineno">   43</span>            k1 ^= tail[1] &lt;&lt; 8;</div>
-<div class="line"><a id="l00044" name="l00044"></a><span class="lineno">   44</span>        <span class="keywordflow">case</span> 1:</div>
-<div class="line"><a id="l00045" name="l00045"></a><span class="lineno">   45</span>            k1 ^= tail[0];</div>
-<div class="line"><a id="l00046" name="l00046"></a><span class="lineno">   46</span>            k1 *= c1;</div>
-<div class="line"><a id="l00047" name="l00047"></a><span class="lineno">   47</span>            k1 = (k1 &lt;&lt; r1) | (k1 &gt;&gt; (32 - r1));</div>
-<div class="line"><a id="l00048" name="l00048"></a><span class="lineno">   48</span>            k1 *= c2;</div>
-<div class="line"><a id="l00049" name="l00049"></a><span class="lineno">   49</span>            hash ^= k1;</div>
-<div class="line"><a id="l00050" name="l00050"></a><span class="lineno">   50</span>    }</div>
-<div class="line"><a id="l00051" name="l00051"></a><span class="lineno">   51</span> </div>
-<div class="line"><a id="l00052" name="l00052"></a><span class="lineno">   52</span>    hash ^= len;</div>
-<div class="line"><a id="l00053" name="l00053"></a><span class="lineno">   53</span>    hash ^= hash &gt;&gt; 16;</div>
-<div class="line"><a id="l00054" name="l00054"></a><span class="lineno">   54</span>    hash *= 0x85ebca6b;</div>
-<div class="line"><a id="l00055" name="l00055"></a><span class="lineno">   55</span>    hash ^= hash &gt;&gt; 13;</div>
-<div class="line"><a id="l00056" name="l00056"></a><span class="lineno">   56</span>    hash *= 0xc2b2ae35;</div>
-<div class="line"><a id="l00057" name="l00057"></a><span class="lineno">   57</span>    hash ^= hash &gt;&gt; 16;</div>
-<div class="line"><a id="l00058" name="l00058"></a><span class="lineno">   58</span> </div>
-<div class="line"><a id="l00059" name="l00059"></a><span class="lineno">   59</span>    <span class="keywordflow">return</span> hash;</div>
-<div class="line"><a id="l00060" name="l00060"></a><span class="lineno">   60</span>}</div>
+<div class="line"><a id="l00042" name="l00042"></a><span class="lineno">   42</span>            <span class="comment">/* fall through */</span></div>
+<div class="line"><a id="l00043" name="l00043"></a><span class="lineno">   43</span>        <span class="keywordflow">case</span> 2:</div>
+<div class="line"><a id="l00044" name="l00044"></a><span class="lineno">   44</span>            k1 ^= tail[1] &lt;&lt; 8;</div>
+<div class="line"><a id="l00045" name="l00045"></a><span class="lineno">   45</span>            <span class="comment">/* fall through */</span></div>
+<div class="line"><a id="l00046" name="l00046"></a><span class="lineno">   46</span>        <span class="keywordflow">case</span> 1:</div>
+<div class="line"><a id="l00047" name="l00047"></a><span class="lineno">   47</span>            k1 ^= tail[0];</div>
+<div class="line"><a id="l00048" name="l00048"></a><span class="lineno">   48</span>            k1 *= c1;</div>
+<div class="line"><a id="l00049" name="l00049"></a><span class="lineno">   49</span>            k1 = (k1 &lt;&lt; r1) | (k1 &gt;&gt; (32 - r1));</div>
+<div class="line"><a id="l00050" name="l00050"></a><span class="lineno">   50</span>            k1 *= c2;</div>
+<div class="line"><a id="l00051" name="l00051"></a><span class="lineno">   51</span>            hash ^= k1;</div>
+<div class="line"><a id="l00052" name="l00052"></a><span class="lineno">   52</span>    }</div>
+<div class="line"><a id="l00053" name="l00053"></a><span class="lineno">   53</span> </div>
+<div class="line"><a id="l00054" name="l00054"></a><span class="lineno">   54</span>    hash ^= len;</div>
+<div class="line"><a id="l00055" name="l00055"></a><span class="lineno">   55</span>    hash ^= hash &gt;&gt; 16;</div>
+<div class="line"><a id="l00056" name="l00056"></a><span class="lineno">   56</span>    hash *= 0x85ebca6b;</div>
+<div class="line"><a id="l00057" name="l00057"></a><span class="lineno">   57</span>    hash ^= hash &gt;&gt; 13;</div>
+<div class="line"><a id="l00058" name="l00058"></a><span class="lineno">   58</span>    hash *= 0xc2b2ae35;</div>
+<div class="line"><a id="l00059" name="l00059"></a><span class="lineno">   59</span>    hash ^= hash &gt;&gt; 16;</div>
+<div class="line"><a id="l00060" name="l00060"></a><span class="lineno">   60</span> </div>
+<div class="line"><a id="l00061" name="l00061"></a><span class="lineno">   61</span>    <span class="keywordflow">return</span> hash;</div>
+<div class="line"><a id="l00062" name="l00062"></a><span class="lineno">   62</span>}</div>
 </div>
-<div class="line"><a id="l00061" name="l00061"></a><span class="lineno">   61</span> </div>
-<div class="line"><a id="l00062" name="l00062"></a><span class="lineno">   62</span><span class="comment">/* Convenience wrapper for null-terminated strings */</span></div>
-<div class="foldopen" id="foldopen00063" data-start="{" data-end="}">
-<div class="line"><a id="l00063" name="l00063"></a><span class="lineno"><a class="line" href="murmurhash3_8c.html#a5a3e48b90a419b3f7e1d1338a4283ac7">   63</a></span><span class="keyword">static</span> <span class="keyword">inline</span> uint32_t <a class="code hl_function" href="murmurhash3_8c.html#a5a3e48b90a419b3f7e1d1338a4283ac7">ck_murmurhash3_str</a>(<span class="keyword">const</span> <span class="keywordtype">char</span> *key, uint32_t seed) {</div>
-<div class="line"><a id="l00064" name="l00064"></a><span class="lineno">   64</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="murmurhash3_8c.html#ade6144552507c82df209f93a2543f85e">ck_murmurhash3</a>(key, (uint32_t)strlen(key), seed);</div>
-<div class="line"><a id="l00065" name="l00065"></a><span class="lineno">   65</span>}</div>
+<div class="line"><a id="l00063" name="l00063"></a><span class="lineno">   63</span> </div>
+<div class="line"><a id="l00064" name="l00064"></a><span class="lineno">   64</span><span class="comment">/* Convenience wrapper for null-terminated strings */</span></div>
+<div class="foldopen" id="foldopen00065" data-start="{" data-end="}">
+<div class="line"><a id="l00065" name="l00065"></a><span class="lineno"><a class="line" href="murmurhash3_8c.html#a5a3e48b90a419b3f7e1d1338a4283ac7">   65</a></span><span class="keyword">static</span> <span class="keyword">inline</span> uint32_t <a class="code hl_function" href="murmurhash3_8c.html#a5a3e48b90a419b3f7e1d1338a4283ac7">ck_murmurhash3_str</a>(<span class="keyword">const</span> <span class="keywordtype">char</span> *key, uint32_t seed) {</div>
+<div class="line"><a id="l00066" name="l00066"></a><span class="lineno">   66</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="murmurhash3_8c.html#ade6144552507c82df209f93a2543f85e">ck_murmurhash3</a>(key, (uint32_t)strlen(key), seed);</div>
+<div class="line"><a id="l00067" name="l00067"></a><span class="lineno">   67</span>}</div>
 </div>
-<div class="line"><a id="l00066" name="l00066"></a><span class="lineno">   66</span> </div>
-<div class="line"><a id="l00067" name="l00067"></a><span class="lineno">   67</span><span class="comment">/* Alias for ck_murmurhash3_32 compatibility */</span></div>
-<div class="foldopen" id="foldopen00068" data-start="{" data-end="}">
-<div class="line"><a id="l00068" name="l00068"></a><span class="lineno"><a class="line" href="murmurhash3_8h.html#a85422d9b050958858d7d0dcbdaeba4a4">   68</a></span>uint32_t <a class="code hl_function" href="murmurhash3_8c.html#a85422d9b050958858d7d0dcbdaeba4a4">ck_murmurhash3_32</a>(<span class="keyword">const</span> <span class="keywordtype">void</span> *key, <span class="keywordtype">size_t</span> len, uint32_t seed) {</div>
-<div class="line"><a id="l00069" name="l00069"></a><span class="lineno">   69</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="murmurhash3_8c.html#ade6144552507c82df209f93a2543f85e">ck_murmurhash3</a>((<span class="keyword">const</span> <span class="keywordtype">char</span> *)key, (uint32_t)len, seed);</div>
-<div class="line"><a id="l00070" name="l00070"></a><span class="lineno">   70</span>}</div>
+<div class="line"><a id="l00068" name="l00068"></a><span class="lineno">   68</span> </div>
+<div class="line"><a id="l00069" name="l00069"></a><span class="lineno">   69</span><span class="comment">/* Alias for ck_murmurhash3_32 compatibility */</span></div>
+<div class="foldopen" id="foldopen00070" data-start="{" data-end="}">
+<div class="line"><a id="l00070" name="l00070"></a><span class="lineno"><a class="line" href="murmurhash3_8h.html#a85422d9b050958858d7d0dcbdaeba4a4">   70</a></span>uint32_t <a class="code hl_function" href="murmurhash3_8c.html#a85422d9b050958858d7d0dcbdaeba4a4">ck_murmurhash3_32</a>(<span class="keyword">const</span> <span class="keywordtype">void</span> *key, <span class="keywordtype">size_t</span> len, uint32_t seed) {</div>
+<div class="line"><a id="l00071" name="l00071"></a><span class="lineno">   71</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="murmurhash3_8c.html#ade6144552507c82df209f93a2543f85e">ck_murmurhash3</a>((<span class="keyword">const</span> <span class="keywordtype">char</span> *)key, (uint32_t)len, seed);</div>
+<div class="line"><a id="l00072" name="l00072"></a><span class="lineno">   72</span>}</div>
 </div>
-<div class="ttc" id="amurmurhash3_8c_html_a5a3e48b90a419b3f7e1d1338a4283ac7"><div class="ttname"><a href="murmurhash3_8c.html#a5a3e48b90a419b3f7e1d1338a4283ac7">ck_murmurhash3_str</a></div><div class="ttdeci">static uint32_t ck_murmurhash3_str(const char *key, uint32_t seed)</div><div class="ttdef"><b>Definition</b> <a href="#l00063">murmurhash3.c:63</a></div></div>
-<div class="ttc" id="amurmurhash3_8c_html_a85422d9b050958858d7d0dcbdaeba4a4"><div class="ttname"><a href="murmurhash3_8c.html#a85422d9b050958858d7d0dcbdaeba4a4">ck_murmurhash3_32</a></div><div class="ttdeci">uint32_t ck_murmurhash3_32(const void *key, size_t len, uint32_t seed)</div><div class="ttdef"><b>Definition</b> <a href="#l00068">murmurhash3.c:68</a></div></div>
+<div class="ttc" id="amurmurhash3_8c_html_a5a3e48b90a419b3f7e1d1338a4283ac7"><div class="ttname"><a href="murmurhash3_8c.html#a5a3e48b90a419b3f7e1d1338a4283ac7">ck_murmurhash3_str</a></div><div class="ttdeci">static uint32_t ck_murmurhash3_str(const char *key, uint32_t seed)</div><div class="ttdef"><b>Definition</b> <a href="#l00065">murmurhash3.c:65</a></div></div>
+<div class="ttc" id="amurmurhash3_8c_html_a85422d9b050958858d7d0dcbdaeba4a4"><div class="ttname"><a href="murmurhash3_8c.html#a85422d9b050958858d7d0dcbdaeba4a4">ck_murmurhash3_32</a></div><div class="ttdeci">uint32_t ck_murmurhash3_32(const void *key, size_t len, uint32_t seed)</div><div class="ttdef"><b>Definition</b> <a href="#l00070">murmurhash3.c:70</a></div></div>
 <div class="ttc" id="amurmurhash3_8c_html_ade6144552507c82df209f93a2543f85e"><div class="ttname"><a href="murmurhash3_8c.html#ade6144552507c82df209f93a2543f85e">ck_murmurhash3</a></div><div class="ttdeci">uint32_t ck_murmurhash3(const char *key, uint32_t len, uint32_t seed)</div><div class="ttdef"><b>Definition</b> <a href="#l00011">murmurhash3.c:11</a></div></div>
 <div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00018">rank_bpe.c:18</a></div></div>
 </div><!-- fragment --></div><!-- contents -->

@@ -206,30 +206,32 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   39</span>    <span class="keywordflow">switch</span> (len &amp; 3) {</div>
 <div class="line"><span class="lineno">   40</span>        <span class="keywordflow">case</span> 3:</div>
 <div class="line"><span class="lineno">   41</span>            k1 ^= tail[2] &lt;&lt; 16;</div>
-<div class="line"><span class="lineno">   42</span>        <span class="keywordflow">case</span> 2:</div>
-<div class="line"><span class="lineno">   43</span>            k1 ^= tail[1] &lt;&lt; 8;</div>
-<div class="line"><span class="lineno">   44</span>        <span class="keywordflow">case</span> 1:</div>
-<div class="line"><span class="lineno">   45</span>            k1 ^= tail[0];</div>
-<div class="line"><span class="lineno">   46</span>            k1 *= c1;</div>
-<div class="line"><span class="lineno">   47</span>            k1 = (k1 &lt;&lt; r1) | (k1 &gt;&gt; (32 - r1));</div>
-<div class="line"><span class="lineno">   48</span>            k1 *= c2;</div>
-<div class="line"><span class="lineno">   49</span>            hash ^= k1;</div>
-<div class="line"><span class="lineno">   50</span>    }</div>
-<div class="line"><span class="lineno">   51</span> </div>
-<div class="line"><span class="lineno">   52</span>    hash ^= len;</div>
-<div class="line"><span class="lineno">   53</span>    hash ^= hash &gt;&gt; 16;</div>
-<div class="line"><span class="lineno">   54</span>    hash *= 0x85ebca6b;</div>
-<div class="line"><span class="lineno">   55</span>    hash ^= hash &gt;&gt; 13;</div>
-<div class="line"><span class="lineno">   56</span>    hash *= 0xc2b2ae35;</div>
-<div class="line"><span class="lineno">   57</span>    hash ^= hash &gt;&gt; 16;</div>
-<div class="line"><span class="lineno">   58</span> </div>
-<div class="line"><span class="lineno">   59</span>    <span class="keywordflow">return</span> hash;</div>
-<div class="line"><span class="lineno">   60</span>}</div>
+<div class="line"><span class="lineno">   42</span>            <span class="comment">/* fall through */</span></div>
+<div class="line"><span class="lineno">   43</span>        <span class="keywordflow">case</span> 2:</div>
+<div class="line"><span class="lineno">   44</span>            k1 ^= tail[1] &lt;&lt; 8;</div>
+<div class="line"><span class="lineno">   45</span>            <span class="comment">/* fall through */</span></div>
+<div class="line"><span class="lineno">   46</span>        <span class="keywordflow">case</span> 1:</div>
+<div class="line"><span class="lineno">   47</span>            k1 ^= tail[0];</div>
+<div class="line"><span class="lineno">   48</span>            k1 *= c1;</div>
+<div class="line"><span class="lineno">   49</span>            k1 = (k1 &lt;&lt; r1) | (k1 &gt;&gt; (32 - r1));</div>
+<div class="line"><span class="lineno">   50</span>            k1 *= c2;</div>
+<div class="line"><span class="lineno">   51</span>            hash ^= k1;</div>
+<div class="line"><span class="lineno">   52</span>    }</div>
+<div class="line"><span class="lineno">   53</span> </div>
+<div class="line"><span class="lineno">   54</span>    hash ^= len;</div>
+<div class="line"><span class="lineno">   55</span>    hash ^= hash &gt;&gt; 16;</div>
+<div class="line"><span class="lineno">   56</span>    hash *= 0x85ebca6b;</div>
+<div class="line"><span class="lineno">   57</span>    hash ^= hash &gt;&gt; 13;</div>
+<div class="line"><span class="lineno">   58</span>    hash *= 0xc2b2ae35;</div>
+<div class="line"><span class="lineno">   59</span>    hash ^= hash &gt;&gt; 16;</div>
+<div class="line"><span class="lineno">   60</span> </div>
+<div class="line"><span class="lineno">   61</span>    <span class="keywordflow">return</span> hash;</div>
+<div class="line"><span class="lineno">   62</span>}</div>
 <div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00018">rank_bpe.c:18</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00018">n</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="murmurhash3_8c_source.html#l00068">ck_murmurhash3_32()</a>, <a class="el" href="murmurhash3_8c_source.html#l00063">ck_murmurhash3_str()</a>, <a class="el" href="murmurhash3_8h_source.html#l00062">ck_murmurhash3_strn()</a>, and <a class="el" href="hash__table_8c_source.html#l00022">ck_tokenizer_hash()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="murmurhash3_8c_source.html#l00070">ck_murmurhash3_32()</a>, <a class="el" href="murmurhash3_8c_source.html#l00065">ck_murmurhash3_str()</a>, <a class="el" href="murmurhash3_8h_source.html#l00062">ck_murmurhash3_strn()</a>, and <a class="el" href="hash__table_8c_source.html#l00022">ck_tokenizer_hash()</a>.</p>
 
 </div>
 </div>
@@ -314,10 +316,10 @@ Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>32-bit hash value </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="murmurhash3_8c_source.html#l00068">68</a> of file <a class="el" href="murmurhash3_8c_source.html">murmurhash3.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   68</span>                                                                       {</div>
-<div class="line"><span class="lineno">   69</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="murmurhash3_8c.html#ade6144552507c82df209f93a2543f85e">ck_murmurhash3</a>((<span class="keyword">const</span> <span class="keywordtype">char</span> *)key, (uint32_t)len, seed);</div>
-<div class="line"><span class="lineno">   70</span>}</div>
+<p class="definition">Definition at line <a class="el" href="murmurhash3_8c_source.html#l00070">70</a> of file <a class="el" href="murmurhash3_8c_source.html">murmurhash3.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   70</span>                                                                       {</div>
+<div class="line"><span class="lineno">   71</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="murmurhash3_8c.html#ade6144552507c82df209f93a2543f85e">ck_murmurhash3</a>((<span class="keyword">const</span> <span class="keywordtype">char</span> *)key, (uint32_t)len, seed);</div>
+<div class="line"><span class="lineno">   72</span>}</div>
 <div class="ttc" id="amurmurhash3_8c_html_ade6144552507c82df209f93a2543f85e"><div class="ttname"><a href="murmurhash3_8c.html#ade6144552507c82df209f93a2543f85e">ck_murmurhash3</a></div><div class="ttdeci">uint32_t ck_murmurhash3(const char *key, uint32_t len, uint32_t seed)</div><div class="ttdef"><b>Definition</b> <a href="murmurhash3_8c_source.html#l00011">murmurhash3.c:11</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="murmurhash3_8c_source.html#l00011">ck_murmurhash3()</a>.</p>
@@ -358,9 +360,9 @@ Functions</h2></td></tr>
 <div class="fragment"><div class="line"><span class="lineno">   55</span>                                                                          {</div>
 <div class="line"><span class="lineno">   56</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#a85422d9b050958858d7d0dcbdaeba4a4">ck_murmurhash3_32</a>(str, strlen(str), seed);</div>
 <div class="line"><span class="lineno">   57</span>}</div>
-<div class="ttc" id="amurmurhash3_8h_html_a85422d9b050958858d7d0dcbdaeba4a4"><div class="ttname"><a href="#a85422d9b050958858d7d0dcbdaeba4a4">ck_murmurhash3_32</a></div><div class="ttdeci">uint32_t ck_murmurhash3_32(const void *key, size_t len, uint32_t seed)</div><div class="ttdef"><b>Definition</b> <a href="murmurhash3_8c_source.html#l00068">murmurhash3.c:68</a></div></div>
+<div class="ttc" id="amurmurhash3_8h_html_a85422d9b050958858d7d0dcbdaeba4a4"><div class="ttname"><a href="#a85422d9b050958858d7d0dcbdaeba4a4">ck_murmurhash3_32</a></div><div class="ttdeci">uint32_t ck_murmurhash3_32(const void *key, size_t len, uint32_t seed)</div><div class="ttdef"><b>Definition</b> <a href="murmurhash3_8c_source.html#l00070">murmurhash3.c:70</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="murmurhash3_8c_source.html#l00068">ck_murmurhash3_32()</a>.</p>
+<p class="reference">References <a class="el" href="murmurhash3_8c_source.html#l00070">ck_murmurhash3_32()</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="hash__table_8c_source.html#l00026">ck_tokenizer_hash_str()</a>.</p>
 

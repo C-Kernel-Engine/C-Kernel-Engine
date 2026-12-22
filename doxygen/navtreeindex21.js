@@ -1,5 +1,8 @@
 var NAVTREEINDEX21 =
 {
+"mega__fused__attention__decode__q5__0_8c.html#a91313ca01f1386bfba894915d5aee263":[2,0,1,1,0,4,8],
+"mega__fused__attention__decode__q5__0_8c.html#aa4f04f71f99a72c69150da91db6cbb1a":[2,0,1,1,0,4,3],
+"mega__fused__attention__decode__q5__0_8c.html#aceb3dbbebbc6dc75b6707082636b3433":[2,0,1,1,0,4,6],
 "mega__fused__attention__decode__q5__0_8c.html#adf8ea140a408f51698d95718f1d8db49":[2,0,1,1,0,4,7],
 "mega__fused__attention__decode__q5__0_8c.html#aea5f7a52ed3f21e0c6795766cfb28751":[2,0,1,1,0,4,10],
 "mega__fused__attention__decode__q5__0_8c_source.html":[2,0,1,1,0,4],
@@ -246,8 +249,5 @@ var NAVTREEINDEX21 =
 "projection__bf16__train_8c_source.html":[2,0,1,1,176],
 "pytorch__avx__mathfun__f32_8h.html":[2,0,1,1,177],
 "pytorch__avx__mathfun__f32_8h_source.html":[2,0,1,1,177],
-"qk__norm__kernels_8c.html":[2,0,1,1,178],
-"qk__norm__kernels_8c.html#a11413abf502326b875f2afcbeabe0755":[2,0,1,1,178,0],
-"qk__norm__kernels_8c.html#a11413abf502326b875f2afcbeabe0755a6dfe01b97d97594c7bcce0f35a87bb65":[2,0,1,1,178,0,3],
-"qk__norm__kernels_8c.html#a11413abf502326b875f2afcbeabe0755a8ef9597b7f47de9209de4f8aa4e58368":[2,0,1,1,178,0,2]
+"qk__norm__kernels_8c.html":[2,0,1,1,178]
 };

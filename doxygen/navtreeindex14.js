@@ -1,5 +1,9 @@
 var NAVTREEINDEX14 =
 {
+"ckernel__tts_8h.html#a665733e67504d5412730d8733bceb0a4":[2,0,0,79,14],
+"ckernel__tts_8h.html#a67439167b590e67fa58513f30f86cfac":[2,0,0,79,4],
+"ckernel__tts_8h.html#ac24cccf1fbd382d1067650282f3c3ed3":[2,0,0,79,3],
+"ckernel__tts_8h.html#ac33d7dced18028940945c35c42dadf91":[2,0,0,79,2],
 "ckernel__tts_8h.html#ac33d7dced18028940945c35c42dadf91a69b700acd95d7ca6a720a4d885ab53a4":[2,0,0,79,2,1],
 "ckernel__tts_8h.html#ac33d7dced18028940945c35c42dadf91a6a53055c5ccb0c65933840f461664959":[2,0,0,79,2,2],
 "ckernel__tts_8h.html#ac33d7dced18028940945c35c42dadf91a8f6a6820e4008381db57e8e8960fb671":[2,0,0,79,2,3],
@@ -92,10 +96,10 @@ var NAVTREEINDEX14 =
 "decision__tensor__ops_8c.html#af3887406a7f46806ebda4409b4cc4961":[2,0,1,1,57,17],
 "decision__tensor__ops_8c.html#affb329750038230c55de6f165fd2012f":[2,0,1,1,57,9],
 "decision__tensor__ops_8c_source.html":[2,0,1,1,57],
-"decoder__features__sequence_8c.html":[2,0,1,2,13],
-"decoder__features__sequence_8c.html#a86ed0ded046c522cd0b6403a07f576f9":[2,0,1,2,13,1],
-"decoder__features__sequence_8c.html#ad4503996c4fa9fb51331326d30f311a3":[2,0,1,2,13,0],
-"decoder__features__sequence_8c_source.html":[2,0,1,2,13],
+"decoder__features__sequence_8c.html":[2,0,1,2,14],
+"decoder__features__sequence_8c.html#a86ed0ded046c522cd0b6403a07f576f9":[2,0,1,2,14,1],
+"decoder__features__sequence_8c.html#ad4503996c4fa9fb51331326d30f311a3":[2,0,1,2,14,0],
+"decoder__features__sequence_8c_source.html":[2,0,1,2,14],
 "deepseek__kernels_8c.html":[2,0,1,1,58],
 "deepseek__kernels_8c.html#a055589c2ea54c496e37add9646657afc":[2,0,1,1,58,25],
 "deepseek__kernels_8c.html#a0682ad34fba6fad7f8d57eb75e7be390":[2,0,1,1,58,21],
@@ -245,9 +249,5 @@ var NAVTREEINDEX14 =
 "diffusion__inference__checked_8c.html#a29c9f9f0a27f93876f56960140124945":[2,0,1,1,65,12],
 "diffusion__inference__checked_8c.html#a53e9f0bcdea181e6ad0ad1d5ea7fc229":[2,0,1,1,65,2],
 "diffusion__inference__checked_8c.html#a64b11573314c59fe7c318cad42b39229":[2,0,1,1,65,5],
-"diffusion__inference__checked_8c.html#a840a0ea5130460a257d81588bb5df8b6":[2,0,1,1,65,3],
-"diffusion__inference__checked_8c.html#a9e65d0f9ab506d919eb77460bbd875da":[2,0,1,1,65,10],
-"diffusion__inference__checked_8c.html#aa0a582ce0237b5384b824d20282904e2":[2,0,1,1,65,7],
-"diffusion__inference__checked_8c.html#ab47fb9789e73f3d212018206dbfe0618":[2,0,1,1,65,11],
-"diffusion__inference__checked_8c.html#ab51352e21c3fa5970239d458c5b9a01e":[2,0,1,1,65,9]
+"diffusion__inference__checked_8c.html#a840a0ea5130460a257d81588bb5df8b6":[2,0,1,1,65,3]
 };

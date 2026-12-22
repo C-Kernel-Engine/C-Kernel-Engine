@@ -134,10 +134,14 @@ $(function(){initNavTree('case__spans_8h.html','',''); });
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-enum-members" class="groupheader"><a id="enum-members" name="enum-members"></a>
 Enumerations</h2></td></tr>
-<tr class="memitem:a1ae197d30e1186b739a8720e7addef31" id="r_a1ae197d30e1186b739a8720e7addef31"><td class="memItemLeft" align="right" valign="top">enum &#160;</td><td class="memItemRight" valign="bottom">{ <a class="el" href="#a1ae197d30e1186b739a8720e7addef31a7d4cec2cc04d07273172fb4f9109f154">CK_NUM_SINGLE</a>
+<tr class="memitem:a1ae197d30e1186b739a8720e7addef31" id="r_a1ae197d30e1186b739a8720e7addef31"><td class="memItemLeft" align="right" valign="top">enum &#160;</td><td class="memItemRight" valign="bottom">{ <br />
+&#160;&#160;<a class="el" href="#a1ae197d30e1186b739a8720e7addef31a7d4cec2cc04d07273172fb4f9109f154">CK_NUM_SINGLE</a>
 , <a class="el" href="#a1ae197d30e1186b739a8720e7addef31a85bfc799548b141ace43e19e20a63fb1">CK_NUM_RIGHT_TRIPLES</a>
 , <a class="el" href="#a1ae197d30e1186b739a8720e7addef31a3e15f0990dbae5cc91651e9f056d3e3e">CK_NUM_LEFT_TRIPLES</a>
 , <a class="el" href="#a1ae197d30e1186b739a8720e7addef31a556c93ce7136c586d3eb07b0e2f3f6fe">CK_NUM_O200K</a>
+, <br />
+&#160;&#160;<a class="el" href="#a1ae197d30e1186b739a8720e7addef31adb34f1605dee882662339062e9ce5d78">CK_NUM_CL100K</a>
+<br />
  }</td></tr>
 <tr class="memitem:a84007ff7d456b61774eedfdbdf2a7035" id="r_a84007ff7d456b61774eedfdbdf2a7035"><td class="memItemLeft" align="right" valign="top">enum &#160;</td><td class="memItemRight" valign="bottom">{ <br />
 &#160;&#160;<a class="el" href="#a84007ff7d456b61774eedfdbdf2a7035aba595d8bca8bc5e67c37c0a9d89becfa">UP</a> = 1
@@ -155,6 +159,7 @@ Enumerations</h2></td></tr>
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
 <tr class="memitem:a36535de400b09f279f7cea3c6058b5d9" id="r_a36535de400b09f279f7cea3c6058b5d9"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a36535de400b09f279f7cea3c6058b5d9">ck_case_spans</a> (const char *<a class="el" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>, int len, int32_t *<a class="el" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a>, int group_numbers)</td></tr>
+<tr class="memitem:af1c21b36694319b431b6cfbeffb4dad9" id="r_af1c21b36694319b431b6cfbeffb4dad9"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af1c21b36694319b431b6cfbeffb4dad9">ck_contraction</a> (const char *<a class="el" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>, int at, int len)</td></tr>
 <tr class="memitem:aa48fa38956aea65f25476084ec3f2df1" id="r_aa48fa38956aea65f25476084ec3f2df1"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa48fa38956aea65f25476084ec3f2df1">decode_utf8_scalar</a> (const unsigned char *<a class="el" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>, int len, int *out_cp, int *out_used)</td></tr>
 <tr class="memitem:a7ec88cca7cec557dd2089e36d3186dce" id="r_a7ec88cca7cec557dd2089e36d3186dce"><td class="memItemLeft" align="right" valign="top">static unsigned char&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a7ec88cca7cec557dd2089e36d3186dce">split_class</a> (int cp)</td></tr>
 <tr class="memitem:a038823c2036f4303557d3b901e6fb96c" id="r_a038823c2036f4303557d3b901e6fb96c"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a038823c2036f4303557d3b901e6fb96c">split_next</a> (const unsigned char *c, int i, int <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>)</td></tr>
@@ -177,14 +182,16 @@ Functions</h2></td></tr>
 <tr><td class="fieldname"><a id="a1ae197d30e1186b739a8720e7addef31a85bfc799548b141ace43e19e20a63fb1" name="a1ae197d30e1186b739a8720e7addef31a85bfc799548b141ace43e19e20a63fb1"></a>CK_NUM_RIGHT_TRIPLES&#160;</td><td class="fielddoc"></td></tr>
 <tr><td class="fieldname"><a id="a1ae197d30e1186b739a8720e7addef31a3e15f0990dbae5cc91651e9f056d3e3e" name="a1ae197d30e1186b739a8720e7addef31a3e15f0990dbae5cc91651e9f056d3e3e"></a>CK_NUM_LEFT_TRIPLES&#160;</td><td class="fielddoc"></td></tr>
 <tr><td class="fieldname"><a id="a1ae197d30e1186b739a8720e7addef31a556c93ce7136c586d3eb07b0e2f3f6fe" name="a1ae197d30e1186b739a8720e7addef31a556c93ce7136c586d3eb07b0e2f3f6fe"></a>CK_NUM_O200K&#160;</td><td class="fielddoc"></td></tr>
+<tr><td class="fieldname"><a id="a1ae197d30e1186b739a8720e7addef31adb34f1605dee882662339062e9ce5d78" name="a1ae197d30e1186b739a8720e7addef31adb34f1605dee882662339062e9ce5d78"></a>CK_NUM_CL100K&#160;</td><td class="fielddoc"></td></tr>
 </table>
 
 <p class="definition">Definition at line <a class="el" href="case__spans_8h_source.html#l00121">121</a> of file <a class="el" href="case__spans_8h_source.html">case_spans.h</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  121</span>{ <a class="code hl_enumvalue" href="#a1ae197d30e1186b739a8720e7addef31a7d4cec2cc04d07273172fb4f9109f154">CK_NUM_SINGLE</a>, <a class="code hl_enumvalue" href="#a1ae197d30e1186b739a8720e7addef31a85bfc799548b141ace43e19e20a63fb1">CK_NUM_RIGHT_TRIPLES</a>, <a class="code hl_enumvalue" href="#a1ae197d30e1186b739a8720e7addef31a3e15f0990dbae5cc91651e9f056d3e3e">CK_NUM_LEFT_TRIPLES</a>, <a class="code hl_enumvalue" href="#a1ae197d30e1186b739a8720e7addef31a556c93ce7136c586d3eb07b0e2f3f6fe">CK_NUM_O200K</a> };</div>
+<div class="fragment"><div class="line"><span class="lineno">  121</span>{ <a class="code hl_enumvalue" href="#a1ae197d30e1186b739a8720e7addef31a7d4cec2cc04d07273172fb4f9109f154">CK_NUM_SINGLE</a>, <a class="code hl_enumvalue" href="#a1ae197d30e1186b739a8720e7addef31a85bfc799548b141ace43e19e20a63fb1">CK_NUM_RIGHT_TRIPLES</a>, <a class="code hl_enumvalue" href="#a1ae197d30e1186b739a8720e7addef31a3e15f0990dbae5cc91651e9f056d3e3e">CK_NUM_LEFT_TRIPLES</a>, <a class="code hl_enumvalue" href="#a1ae197d30e1186b739a8720e7addef31a556c93ce7136c586d3eb07b0e2f3f6fe">CK_NUM_O200K</a>, <a class="code hl_enumvalue" href="#a1ae197d30e1186b739a8720e7addef31adb34f1605dee882662339062e9ce5d78">CK_NUM_CL100K</a> };</div>
 <div class="ttc" id="acase__spans_8h_html_a1ae197d30e1186b739a8720e7addef31a3e15f0990dbae5cc91651e9f056d3e3e"><div class="ttname"><a href="#a1ae197d30e1186b739a8720e7addef31a3e15f0990dbae5cc91651e9f056d3e3e">CK_NUM_LEFT_TRIPLES</a></div><div class="ttdeci">@ CK_NUM_LEFT_TRIPLES</div><div class="ttdef"><b>Definition</b> <a href="case__spans_8h_source.html#l00121">case_spans.h:121</a></div></div>
 <div class="ttc" id="acase__spans_8h_html_a1ae197d30e1186b739a8720e7addef31a556c93ce7136c586d3eb07b0e2f3f6fe"><div class="ttname"><a href="#a1ae197d30e1186b739a8720e7addef31a556c93ce7136c586d3eb07b0e2f3f6fe">CK_NUM_O200K</a></div><div class="ttdeci">@ CK_NUM_O200K</div><div class="ttdef"><b>Definition</b> <a href="case__spans_8h_source.html#l00121">case_spans.h:121</a></div></div>
 <div class="ttc" id="acase__spans_8h_html_a1ae197d30e1186b739a8720e7addef31a7d4cec2cc04d07273172fb4f9109f154"><div class="ttname"><a href="#a1ae197d30e1186b739a8720e7addef31a7d4cec2cc04d07273172fb4f9109f154">CK_NUM_SINGLE</a></div><div class="ttdeci">@ CK_NUM_SINGLE</div><div class="ttdef"><b>Definition</b> <a href="case__spans_8h_source.html#l00121">case_spans.h:121</a></div></div>
 <div class="ttc" id="acase__spans_8h_html_a1ae197d30e1186b739a8720e7addef31a85bfc799548b141ace43e19e20a63fb1"><div class="ttname"><a href="#a1ae197d30e1186b739a8720e7addef31a85bfc799548b141ace43e19e20a63fb1">CK_NUM_RIGHT_TRIPLES</a></div><div class="ttdeci">@ CK_NUM_RIGHT_TRIPLES</div><div class="ttdef"><b>Definition</b> <a href="case__spans_8h_source.html#l00121">case_spans.h:121</a></div></div>
+<div class="ttc" id="acase__spans_8h_html_a1ae197d30e1186b739a8720e7addef31adb34f1605dee882662339062e9ce5d78"><div class="ttname"><a href="#a1ae197d30e1186b739a8720e7addef31adb34f1605dee882662339062e9ce5d78">CK_NUM_CL100K</a></div><div class="ttdeci">@ CK_NUM_CL100K</div><div class="ttdef"><b>Definition</b> <a href="case__spans_8h_source.html#l00121">case_spans.h:121</a></div></div>
 </div><!-- fragment -->
 </div>
 </div>
@@ -261,85 +268,138 @@ Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="case__spans_8h_source.html#l00123">123</a> of file <a class="el" href="case__spans_8h_source.html">case_spans.h</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  123</span>                                                                                      {</div>
-<div class="line"><span class="lineno">  124</span>    <span class="keywordflow">if</span> ((<span class="keywordtype">size_t</span>)len &gt; SIZE_MAX / <span class="keyword">sizeof</span>(int32_t))</div>
-<div class="line"><span class="lineno">  125</span>        <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  126</span>    <span class="keywordtype">unsigned</span> <span class="keywordtype">char</span> *classes = malloc((<span class="keywordtype">size_t</span>)len);</div>
-<div class="line"><span class="lineno">  127</span>    <span class="keywordtype">int</span> result = -1, <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = 0, <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> = 0;</div>
-<div class="line"><span class="lineno">  128</span>    <span class="keywordflow">if</span> (!classes || !<a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a>)</div>
-<div class="line"><span class="lineno">  129</span>        <span class="keywordflow">goto</span> done;</div>
-<div class="line"><span class="lineno">  130</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> pos = 0; pos &lt; len;) {</div>
-<div class="line"><span class="lineno">  131</span>        <span class="keywordtype">int</span> cp, width;</div>
-<div class="line"><span class="lineno">  132</span>        <span class="keywordflow">if</span> (<a class="code hl_function" href="#aa48fa38956aea65f25476084ec3f2df1">decode_utf8_scalar</a>((<span class="keyword">const</span> <span class="keywordtype">unsigned</span> <span class="keywordtype">char</span> *)<a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a> + pos, len - pos, &amp;cp, &amp;width) || !cp ||</div>
-<div class="line"><span class="lineno">  133</span>            cp &gt; 0x10ffff || (cp &gt;= 0xd800 &amp;&amp; cp &lt;= 0xdfff) || (width == 2 &amp;&amp; cp &lt; 128) ||</div>
-<div class="line"><span class="lineno">  134</span>            (width == 3 &amp;&amp; cp &lt; 2048) || (width == 4 &amp;&amp; cp &lt; 65536))</div>
-<div class="line"><span class="lineno">  135</span>            <span class="keywordflow">goto</span> done;</div>
-<div class="line"><span class="lineno">  136</span>        classes[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>] = <a class="code hl_function" href="#a7ec88cca7cec557dd2089e36d3186dce">split_class</a>(cp);</div>
-<div class="line"><span class="lineno">  137</span>        pos += width;</div>
-<div class="line"><span class="lineno">  138</span>        <a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a>[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>++] = pos;</div>
-<div class="line"><span class="lineno">  139</span>    }</div>
-<div class="line"><span class="lineno">  140</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>;) {</div>
-<div class="line"><span class="lineno">  141</span>        <span class="comment">/* A greedy Unicode number{1,3} starts at the left edge. Tekken</span></div>
-<div class="line"><span class="lineno">  142</span><span class="comment">         * instead aligns its groups to the right edge of the entire run. */</span></div>
-<div class="line"><span class="lineno">  143</span>        <span class="keywordflow">if</span> ((group_numbers == <a class="code hl_enumvalue" href="#a1ae197d30e1186b739a8720e7addef31a3e15f0990dbae5cc91651e9f056d3e3e">CK_NUM_LEFT_TRIPLES</a> || group_numbers == <a class="code hl_enumvalue" href="#a1ae197d30e1186b739a8720e7addef31a556c93ce7136c586d3eb07b0e2f3f6fe">CK_NUM_O200K</a>) &amp;&amp; (classes[i] &amp; <a class="code hl_enumvalue" href="#a84007ff7d456b61774eedfdbdf2a7035a12a90dfe20486bbe3e075afcd19ef2d0">NUMBER</a>)) {</div>
-<div class="line"><span class="lineno">  144</span>            <span class="keywordtype">int</span> <a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a> = i++;</div>
-<div class="line"><span class="lineno">  145</span>            <span class="keywordflow">while</span> (i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &amp;&amp; i - <a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a> &lt; 3 &amp;&amp; (classes[i] &amp; <a class="code hl_enumvalue" href="#a84007ff7d456b61774eedfdbdf2a7035a12a90dfe20486bbe3e075afcd19ef2d0">NUMBER</a>))</div>
-<div class="line"><span class="lineno">  146</span>                ++i;</div>
-<div class="line"><span class="lineno">  147</span>            <a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a>[<a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>++] = <a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a>[i - 1];</div>
-<div class="line"><span class="lineno">  148</span>            <span class="keywordflow">continue</span>;</div>
-<div class="line"><span class="lineno">  149</span>        }</div>
-<div class="line"><span class="lineno">  150</span>        <span class="keywordflow">if</span> (group_numbers == <a class="code hl_enumvalue" href="#a1ae197d30e1186b739a8720e7addef31a85bfc799548b141ace43e19e20a63fb1">CK_NUM_RIGHT_TRIPLES</a> &amp;&amp; (classes[i] &amp; <a class="code hl_enumvalue" href="#a84007ff7d456b61774eedfdbdf2a7035a12a90dfe20486bbe3e075afcd19ef2d0">NUMBER</a>)) {</div>
-<div class="line"><span class="lineno">  151</span>            <span class="keywordtype">int</span> stop = i + 1;</div>
-<div class="line"><span class="lineno">  152</span>            <span class="keywordflow">while</span> (stop &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &amp;&amp; (classes[stop] &amp; <a class="code hl_enumvalue" href="#a84007ff7d456b61774eedfdbdf2a7035a12a90dfe20486bbe3e075afcd19ef2d0">NUMBER</a>))</div>
-<div class="line"><span class="lineno">  153</span>                ++stop;</div>
-<div class="line"><span class="lineno">  154</span>            <span class="comment">/* Tekken groups numeric runs in threes from the right. */</span></div>
-<div class="line"><span class="lineno">  155</span>            i += 1 + (stop - i - 1) % 3;</div>
-<div class="line"><span class="lineno">  156</span>            <span class="keywordflow">for</span> (;;) {</div>
-<div class="line"><span class="lineno">  157</span>                <a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a>[<a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>++] = <a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a>[i - 1];</div>
-<div class="line"><span class="lineno">  158</span>                <span class="keywordflow">if</span> (i == stop)</div>
-<div class="line"><span class="lineno">  159</span>                    <span class="keywordflow">break</span>;</div>
-<div class="line"><span class="lineno">  160</span>                i += 3;</div>
-<div class="line"><span class="lineno">  161</span>            }</div>
-<div class="line"><span class="lineno">  162</span>            <span class="keywordflow">continue</span>;</div>
-<div class="line"><span class="lineno">  163</span>        }</div>
-<div class="line"><span class="lineno">  164</span>        <span class="keywordtype">int</span> next = <a class="code hl_function" href="#a038823c2036f4303557d3b901e6fb96c">split_next</a>(classes, i, <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>);</div>
-<div class="line"><span class="lineno">  165</span>        <span class="keywordflow">if</span> (next &lt;= i)</div>
-<div class="line"><span class="lineno">  166</span>            <span class="keywordflow">goto</span> done;</div>
-<div class="line"><span class="lineno">  167</span>        <span class="comment">/* o200k attaches an optional case-insensitive contraction to a word.</span></div>
-<div class="line"><span class="lineno">  168</span><span class="comment">         * The suffix characters are ASCII, so byte and scalar counts agree. */</span></div>
-<div class="line"><span class="lineno">  169</span>        <span class="keywordflow">if</span> (group_numbers == <a class="code hl_enumvalue" href="#a1ae197d30e1186b739a8720e7addef31a556c93ce7136c586d3eb07b0e2f3f6fe">CK_NUM_O200K</a> &amp;&amp; (classes[next - 1] &amp; (<a class="code hl_enumvalue" href="#a84007ff7d456b61774eedfdbdf2a7035aba595d8bca8bc5e67c37c0a9d89becfa">UP</a> | <a class="code hl_enumvalue" href="#a84007ff7d456b61774eedfdbdf2a7035a6a226f4143ca3b18999551694cdb72a8">LOW</a>))) {</div>
-<div class="line"><span class="lineno">  170</span>            <span class="keywordtype">int</span> at = <a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a>[next - 1];</div>
-<div class="line"><span class="lineno">  171</span>            <span class="keywordflow">if</span> (len - at &gt;= 2 &amp;&amp; <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>[at] == 39) {</div>
-<div class="line"><span class="lineno">  172</span>                <span class="keywordtype">int</span> a = <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>[at + 1] | 32;</div>
-<div class="line"><span class="lineno">  173</span>                <span class="keywordtype">int</span> b = len - at &gt;= 3 ? <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>[at + 2] | 32 : 0;</div>
-<div class="line"><span class="lineno">  174</span>                <span class="keywordflow">if</span> (a == <span class="charliteral">&#39;s&#39;</span> || a == <span class="charliteral">&#39;t&#39;</span> || a == <span class="charliteral">&#39;m&#39;</span> || a == <span class="charliteral">&#39;d&#39;</span>)</div>
-<div class="line"><span class="lineno">  175</span>                    next += 2;</div>
-<div class="line"><span class="lineno">  176</span>                <span class="keywordflow">else</span> <span class="keywordflow">if</span> ((a == <span class="charliteral">&#39;r&#39;</span> &amp;&amp; b == <span class="charliteral">&#39;e&#39;</span>) || (a == <span class="charliteral">&#39;v&#39;</span> &amp;&amp; b == <span class="charliteral">&#39;e&#39;</span>) ||</div>
-<div class="line"><span class="lineno">  177</span>                         (a == <span class="charliteral">&#39;l&#39;</span> &amp;&amp; b == <span class="charliteral">&#39;l&#39;</span>))</div>
-<div class="line"><span class="lineno">  178</span>                    next += 3;</div>
-<div class="line"><span class="lineno">  179</span>            }</div>
-<div class="line"><span class="lineno">  180</span>        }</div>
-<div class="line"><span class="lineno">  181</span>        <a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a>[<a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>++] = <a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a>[next - 1];</div>
-<div class="line"><span class="lineno">  182</span>        i = next;</div>
-<div class="line"><span class="lineno">  183</span>    }</div>
-<div class="line"><span class="lineno">  184</span>    result = <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>;</div>
-<div class="line"><span class="lineno">  185</span>done:</div>
-<div class="line"><span class="lineno">  186</span>    free(classes);</div>
-<div class="line"><span class="lineno">  187</span>    <span class="keywordflow">return</span> result;</div>
-<div class="line"><span class="lineno">  188</span>}</div>
+<p class="definition">Definition at line <a class="el" href="case__spans_8h_source.html#l00135">135</a> of file <a class="el" href="case__spans_8h_source.html">case_spans.h</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  135</span>                                                                                      {</div>
+<div class="line"><span class="lineno">  136</span>    <span class="keywordflow">if</span> ((<span class="keywordtype">size_t</span>)len &gt; SIZE_MAX / <span class="keyword">sizeof</span>(int32_t))</div>
+<div class="line"><span class="lineno">  137</span>        <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  138</span>    <span class="keywordtype">unsigned</span> <span class="keywordtype">char</span> *classes = malloc((<span class="keywordtype">size_t</span>)len);</div>
+<div class="line"><span class="lineno">  139</span>    <span class="keywordtype">int</span> result = -1, <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = 0, <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> = 0;</div>
+<div class="line"><span class="lineno">  140</span>    <span class="keywordflow">if</span> (!classes || !<a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a>)</div>
+<div class="line"><span class="lineno">  141</span>        <span class="keywordflow">goto</span> done;</div>
+<div class="line"><span class="lineno">  142</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> pos = 0; pos &lt; len;) {</div>
+<div class="line"><span class="lineno">  143</span>        <span class="keywordtype">int</span> cp, width;</div>
+<div class="line"><span class="lineno">  144</span>        <span class="keywordflow">if</span> (<a class="code hl_function" href="#aa48fa38956aea65f25476084ec3f2df1">decode_utf8_scalar</a>((<span class="keyword">const</span> <span class="keywordtype">unsigned</span> <span class="keywordtype">char</span> *)<a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a> + pos, len - pos, &amp;cp, &amp;width) || !cp ||</div>
+<div class="line"><span class="lineno">  145</span>            cp &gt; 0x10ffff || (cp &gt;= 0xd800 &amp;&amp; cp &lt;= 0xdfff) || (width == 2 &amp;&amp; cp &lt; 128) ||</div>
+<div class="line"><span class="lineno">  146</span>            (width == 3 &amp;&amp; cp &lt; 2048) || (width == 4 &amp;&amp; cp &lt; 65536))</div>
+<div class="line"><span class="lineno">  147</span>            <span class="keywordflow">goto</span> done;</div>
+<div class="line"><span class="lineno">  148</span>        classes[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>] = <a class="code hl_function" href="#a7ec88cca7cec557dd2089e36d3186dce">split_class</a>(cp);</div>
+<div class="line"><span class="lineno">  149</span>        <span class="comment">/* cl100k uses letter runs without case boundaries. Combining marks</span></div>
+<div class="line"><span class="lineno">  150</span><span class="comment">         * are nonletters, and a slash cannot extend a newline suffix. */</span></div>
+<div class="line"><span class="lineno">  151</span>        <span class="keywordflow">if</span> (group_numbers == <a class="code hl_enumvalue" href="#a1ae197d30e1186b739a8720e7addef31adb34f1605dee882662339062e9ce5d78">CK_NUM_CL100K</a>) {</div>
+<div class="line"><span class="lineno">  152</span>            <span class="keywordflow">if</span> (classes[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>] &amp; (<a class="code hl_enumvalue" href="#a84007ff7d456b61774eedfdbdf2a7035ab2a979177fd509f5398ec69341f7058f">MARK</a> | <a class="code hl_enumvalue" href="#a84007ff7d456b61774eedfdbdf2a7035aaabdfe7000ca535236502bb0c87ad944">SLASH</a>))</div>
+<div class="line"><span class="lineno">  153</span>                classes[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>] = 0;</div>
+<div class="line"><span class="lineno">  154</span>            <span class="keywordflow">else</span> <span class="keywordflow">if</span> (classes[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>] &amp; (<a class="code hl_enumvalue" href="#a84007ff7d456b61774eedfdbdf2a7035aba595d8bca8bc5e67c37c0a9d89becfa">UP</a> | <a class="code hl_enumvalue" href="#a84007ff7d456b61774eedfdbdf2a7035a6a226f4143ca3b18999551694cdb72a8">LOW</a>))</div>
+<div class="line"><span class="lineno">  155</span>                classes[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>] = <a class="code hl_enumvalue" href="#a84007ff7d456b61774eedfdbdf2a7035a6a226f4143ca3b18999551694cdb72a8">LOW</a>;</div>
+<div class="line"><span class="lineno">  156</span>        }</div>
+<div class="line"><span class="lineno">  157</span>        pos += width;</div>
+<div class="line"><span class="lineno">  158</span>        <a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a>[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>++] = pos;</div>
+<div class="line"><span class="lineno">  159</span>    }</div>
+<div class="line"><span class="lineno">  160</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>;) {</div>
+<div class="line"><span class="lineno">  161</span>        <span class="comment">/* A greedy Unicode number{1,3} starts at the left edge. Tekken</span></div>
+<div class="line"><span class="lineno">  162</span><span class="comment">         * instead aligns its groups to the right edge of the entire run. */</span></div>
+<div class="line"><span class="lineno">  163</span>        <span class="keywordflow">if</span> ((group_numbers == <a class="code hl_enumvalue" href="#a1ae197d30e1186b739a8720e7addef31adb34f1605dee882662339062e9ce5d78">CK_NUM_CL100K</a> || group_numbers == <a class="code hl_enumvalue" href="#a1ae197d30e1186b739a8720e7addef31a3e15f0990dbae5cc91651e9f056d3e3e">CK_NUM_LEFT_TRIPLES</a> || group_numbers == <a class="code hl_enumvalue" href="#a1ae197d30e1186b739a8720e7addef31a556c93ce7136c586d3eb07b0e2f3f6fe">CK_NUM_O200K</a>) &amp;&amp; (classes[i] &amp; <a class="code hl_enumvalue" href="#a84007ff7d456b61774eedfdbdf2a7035a12a90dfe20486bbe3e075afcd19ef2d0">NUMBER</a>)) {</div>
+<div class="line"><span class="lineno">  164</span>            <span class="keywordtype">int</span> <a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a> = i++;</div>
+<div class="line"><span class="lineno">  165</span>            <span class="keywordflow">while</span> (i &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &amp;&amp; i - <a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a> &lt; 3 &amp;&amp; (classes[i] &amp; <a class="code hl_enumvalue" href="#a84007ff7d456b61774eedfdbdf2a7035a12a90dfe20486bbe3e075afcd19ef2d0">NUMBER</a>))</div>
+<div class="line"><span class="lineno">  166</span>                ++i;</div>
+<div class="line"><span class="lineno">  167</span>            <a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a>[<a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>++] = <a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a>[i - 1];</div>
+<div class="line"><span class="lineno">  168</span>            <span class="keywordflow">continue</span>;</div>
+<div class="line"><span class="lineno">  169</span>        }</div>
+<div class="line"><span class="lineno">  170</span>        <span class="keywordflow">if</span> (group_numbers == <a class="code hl_enumvalue" href="#a1ae197d30e1186b739a8720e7addef31a85bfc799548b141ace43e19e20a63fb1">CK_NUM_RIGHT_TRIPLES</a> &amp;&amp; (classes[i] &amp; <a class="code hl_enumvalue" href="#a84007ff7d456b61774eedfdbdf2a7035a12a90dfe20486bbe3e075afcd19ef2d0">NUMBER</a>)) {</div>
+<div class="line"><span class="lineno">  171</span>            <span class="keywordtype">int</span> stop = i + 1;</div>
+<div class="line"><span class="lineno">  172</span>            <span class="keywordflow">while</span> (stop &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &amp;&amp; (classes[stop] &amp; <a class="code hl_enumvalue" href="#a84007ff7d456b61774eedfdbdf2a7035a12a90dfe20486bbe3e075afcd19ef2d0">NUMBER</a>))</div>
+<div class="line"><span class="lineno">  173</span>                ++stop;</div>
+<div class="line"><span class="lineno">  174</span>            <span class="comment">/* Tekken groups numeric runs in threes from the right. */</span></div>
+<div class="line"><span class="lineno">  175</span>            i += 1 + (stop - i - 1) % 3;</div>
+<div class="line"><span class="lineno">  176</span>            <span class="keywordflow">for</span> (;;) {</div>
+<div class="line"><span class="lineno">  177</span>                <a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a>[<a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>++] = <a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a>[i - 1];</div>
+<div class="line"><span class="lineno">  178</span>                <span class="keywordflow">if</span> (i == stop)</div>
+<div class="line"><span class="lineno">  179</span>                    <span class="keywordflow">break</span>;</div>
+<div class="line"><span class="lineno">  180</span>                i += 3;</div>
+<div class="line"><span class="lineno">  181</span>            }</div>
+<div class="line"><span class="lineno">  182</span>            <span class="keywordflow">continue</span>;</div>
+<div class="line"><span class="lineno">  183</span>        }</div>
+<div class="line"><span class="lineno">  184</span>        <span class="keywordtype">int</span> suffix = group_numbers == <a class="code hl_enumvalue" href="#a1ae197d30e1186b739a8720e7addef31adb34f1605dee882662339062e9ce5d78">CK_NUM_CL100K</a> ? <a class="code hl_function" href="#af1c21b36694319b431b6cfbeffb4dad9">ck_contraction</a>(<a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>, i ? <a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a>[i-1] : 0, len) : 0;</div>
+<div class="line"><span class="lineno">  185</span>        <span class="keywordtype">int</span> next = suffix ? i + suffix : <a class="code hl_function" href="#a038823c2036f4303557d3b901e6fb96c">split_next</a>(classes, i, <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>);</div>
+<div class="line"><span class="lineno">  186</span>        <span class="keywordflow">if</span> (next &lt;= i)</div>
+<div class="line"><span class="lineno">  187</span>            <span class="keywordflow">goto</span> done;</div>
+<div class="line"><span class="lineno">  188</span>        <span class="comment">/* o200k attaches an optional case-insensitive contraction to a word.</span></div>
+<div class="line"><span class="lineno">  189</span><span class="comment">         * The suffix characters are ASCII, so byte and scalar counts agree. */</span></div>
+<div class="line"><span class="lineno">  190</span>        <span class="keywordflow">if</span> (group_numbers == <a class="code hl_enumvalue" href="#a1ae197d30e1186b739a8720e7addef31a556c93ce7136c586d3eb07b0e2f3f6fe">CK_NUM_O200K</a> &amp;&amp; (classes[next - 1] &amp; (<a class="code hl_enumvalue" href="#a84007ff7d456b61774eedfdbdf2a7035aba595d8bca8bc5e67c37c0a9d89becfa">UP</a> | <a class="code hl_enumvalue" href="#a84007ff7d456b61774eedfdbdf2a7035a6a226f4143ca3b18999551694cdb72a8">LOW</a>))) {</div>
+<div class="line"><span class="lineno">  191</span>            <span class="keywordtype">int</span> at = <a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a>[next - 1];</div>
+<div class="line"><span class="lineno">  192</span>            next += <a class="code hl_function" href="#af1c21b36694319b431b6cfbeffb4dad9">ck_contraction</a>(<a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>, at, len);</div>
+<div class="line"><span class="lineno">  193</span>        }</div>
+<div class="line"><span class="lineno">  194</span>        <a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a>[<a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>++] = <a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a>[next - 1];</div>
+<div class="line"><span class="lineno">  195</span>        i = next;</div>
+<div class="line"><span class="lineno">  196</span>    }</div>
+<div class="line"><span class="lineno">  197</span>    result = <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>;</div>
+<div class="line"><span class="lineno">  198</span>done:</div>
+<div class="line"><span class="lineno">  199</span>    free(classes);</div>
+<div class="line"><span class="lineno">  200</span>    <span class="keywordflow">return</span> result;</div>
+<div class="line"><span class="lineno">  201</span>}</div>
 <div class="ttc" id="acase__spans_8h_html_a038823c2036f4303557d3b901e6fb96c"><div class="ttname"><a href="#a038823c2036f4303557d3b901e6fb96c">split_next</a></div><div class="ttdeci">static int split_next(const unsigned char *c, int i, int n)</div><div class="ttdef"><b>Definition</b> <a href="case__spans_8h_source.html#l00049">case_spans.h:49</a></div></div>
 <div class="ttc" id="acase__spans_8h_html_a7ec88cca7cec557dd2089e36d3186dce"><div class="ttname"><a href="#a7ec88cca7cec557dd2089e36d3186dce">split_class</a></div><div class="ttdeci">static unsigned char split_class(int cp)</div><div class="ttdef"><b>Definition</b> <a href="case__spans_8h_source.html#l00009">case_spans.h:9</a></div></div>
 <div class="ttc" id="acase__spans_8h_html_aa48fa38956aea65f25476084ec3f2df1"><div class="ttname"><a href="#aa48fa38956aea65f25476084ec3f2df1">decode_utf8_scalar</a></div><div class="ttdeci">static int decode_utf8_scalar(const unsigned char *s, int len, int *out_cp, int *out_used)</div><div class="ttdef"><b>Definition</b> <a href="case__spans_8h_source.html#l00081">case_spans.h:81</a></div></div>
+<div class="ttc" id="acase__spans_8h_html_af1c21b36694319b431b6cfbeffb4dad9"><div class="ttname"><a href="#af1c21b36694319b431b6cfbeffb4dad9">ck_contraction</a></div><div class="ttdeci">static int ck_contraction(const char *text, int at, int len)</div><div class="ttdef"><b>Definition</b> <a href="case__spans_8h_source.html#l00123">case_spans.h:123</a></div></div>
 <div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00018">rank_bpe.c:18</a></div></div>
 <div class="ttc" id="atokenizer_8h_html_a462f1390f421769e5f487370f8f21ee9"><div class="ttname"><a href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a></div><div class="ttdeci">const char * text</div><div class="ttdef"><b>Definition</b> <a href="tokenizer_8h_source.html#l00570">tokenizer.h:570</a></div></div>
-<div class="ttc" id="atrue__bpe_8h_html_a285d5f1034d0ed4a1f78c79ebaecee31"><div class="ttname"><a href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00218">true_bpe.h:218</a></div></div>
-<div class="ttc" id="atrue__bpe_8h_html_a5b92578bb3ee20347e8b095295c6fd3d"><div class="ttname"><a href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a></div><div class="ttdeci">const char int const int32_t * ends</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00303">true_bpe.h:303</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_a285d5f1034d0ed4a1f78c79ebaecee31"><div class="ttname"><a href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00219">true_bpe.h:219</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_a5b92578bb3ee20347e8b095295c6fd3d"><div class="ttname"><a href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a></div><div class="ttdeci">const char int const int32_t * ends</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00304">true_bpe.h:304</a></div></div>
 <div class="ttc" id="autf8_8c_html_a61eb63d26b2fa6c2971603ceccffb14b"><div class="ttname"><a href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a></div><div class="ttdeci">uint32_t start</div><div class="ttdef"><b>Definition</b> <a href="utf8_8c_source.html#l00214">utf8.c:214</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="case__spans_8h_source.html#l00121">CK_NUM_LEFT_TRIPLES</a>, <a class="el" href="case__spans_8h_source.html#l00121">CK_NUM_O200K</a>, <a class="el" href="case__spans_8h_source.html#l00121">CK_NUM_RIGHT_TRIPLES</a>, <a class="el" href="true__bpe_8h_source.html#l00218">count</a>, <a class="el" href="case__spans_8h_source.html#l00081">decode_utf8_scalar()</a>, <a class="el" href="true__bpe_8h_source.html#l00303">ends</a>, <a class="el" href="case__spans_8h_source.html#l00007">LOW</a>, <a class="el" href="rank__bpe_8c_source.html#l00018">n</a>, <a class="el" href="case__spans_8h_source.html#l00007">NUMBER</a>, <a class="el" href="case__spans_8h_source.html#l00009">split_class()</a>, <a class="el" href="case__spans_8h_source.html#l00049">split_next()</a>, <a class="el" href="utf8_8c_source.html#l00214">start</a>, <a class="el" href="tokenizer_8h_source.html#l00570">text</a>, and <a class="el" href="case__spans_8h_source.html#l00007">UP</a>.</p>
+<p class="reference">References <a class="el" href="case__spans_8h_source.html#l00123">ck_contraction()</a>, <a class="el" href="case__spans_8h_source.html#l00121">CK_NUM_CL100K</a>, <a class="el" href="case__spans_8h_source.html#l00121">CK_NUM_LEFT_TRIPLES</a>, <a class="el" href="case__spans_8h_source.html#l00121">CK_NUM_O200K</a>, <a class="el" href="case__spans_8h_source.html#l00121">CK_NUM_RIGHT_TRIPLES</a>, <a class="el" href="true__bpe_8h_source.html#l00219">count</a>, <a class="el" href="case__spans_8h_source.html#l00081">decode_utf8_scalar()</a>, <a class="el" href="true__bpe_8h_source.html#l00304">ends</a>, <a class="el" href="case__spans_8h_source.html#l00007">LOW</a>, <a class="el" href="case__spans_8h_source.html#l00007">MARK</a>, <a class="el" href="rank__bpe_8c_source.html#l00018">n</a>, <a class="el" href="case__spans_8h_source.html#l00007">NUMBER</a>, <a class="el" href="case__spans_8h_source.html#l00007">SLASH</a>, <a class="el" href="case__spans_8h_source.html#l00009">split_class()</a>, <a class="el" href="case__spans_8h_source.html#l00049">split_next()</a>, <a class="el" href="utf8_8c_source.html#l00214">start</a>, <a class="el" href="tokenizer_8h_source.html#l00570">text</a>, and <a class="el" href="case__spans_8h_source.html#l00007">UP</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="rank__bpe_8c_source.html#l00089">ck_rank_encode()</a>, and <a class="el" href="true__bpe_8c_source.html#l01425">encode_case_split()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="rank__bpe_8c_source.html#l00089">ck_rank_encode()</a>, and <a class="el" href="true__bpe_8c_source.html#l01421">encode_case_split()</a>.</p>
+
+</div>
+</div>
+<a id="af1c21b36694319b431b6cfbeffb4dad9" name="af1c21b36694319b431b6cfbeffb4dad9"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af1c21b36694319b431b6cfbeffb4dad9">&#9670;&#160;</a></span>ck_contraction()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">int ck_contraction </td>
+          <td>(</td>
+          <td class="paramtype">const char *</td>          <td class="paramname"><span class="paramname"><em>text</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>at</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>len</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="case__spans_8h_source.html#l00123">123</a> of file <a class="el" href="case__spans_8h_source.html">case_spans.h</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  123</span>                                                             {</div>
+<div class="line"><span class="lineno">  124</span>    <span class="keywordflow">if</span> (len - at &gt;= 2 &amp;&amp; <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>[at] == 39) {</div>
+<div class="line"><span class="lineno">  125</span>        <span class="keywordtype">int</span> a = <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>[at + 1] | 32;</div>
+<div class="line"><span class="lineno">  126</span>        <span class="keywordtype">int</span> b = len - at &gt;= 3 ? <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>[at + 2] | 32 : 0;</div>
+<div class="line"><span class="lineno">  127</span>        <span class="keywordflow">if</span> (a == <span class="charliteral">&#39;s&#39;</span> || a == <span class="charliteral">&#39;t&#39;</span> || a == <span class="charliteral">&#39;m&#39;</span> || a == <span class="charliteral">&#39;d&#39;</span>)</div>
+<div class="line"><span class="lineno">  128</span>            <span class="keywordflow">return</span> 2;</div>
+<div class="line"><span class="lineno">  129</span>        <span class="keywordflow">else</span> <span class="keywordflow">if</span> ((a == <span class="charliteral">&#39;r&#39;</span> &amp;&amp; b == <span class="charliteral">&#39;e&#39;</span>) || (a == <span class="charliteral">&#39;v&#39;</span> &amp;&amp; b == <span class="charliteral">&#39;e&#39;</span>) || (a == <span class="charliteral">&#39;l&#39;</span> &amp;&amp; b == <span class="charliteral">&#39;l&#39;</span>))</div>
+<div class="line"><span class="lineno">  130</span>            <span class="keywordflow">return</span> 3;</div>
+<div class="line"><span class="lineno">  131</span>    }</div>
+<div class="line"><span class="lineno">  132</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  133</span>}</div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="tokenizer_8h_source.html#l00570">text</a>.</p>
+
+<p class="reference">Referenced by <a class="el" href="case__spans_8h_source.html#l00135">ck_case_spans()</a>.</p>
 
 </div>
 </div>
@@ -424,7 +484,7 @@ Functions</h2></td></tr>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00017">s</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="case__spans_8h_source.html#l00123">ck_case_spans()</a>, and <a class="el" href="true__bpe_8c_source.html#l01647">ck_true_bpe_decode()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="case__spans_8h_source.html#l00135">ck_case_spans()</a>, and <a class="el" href="true__bpe_8c_source.html#l01645">ck_true_bpe_decode()</a>.</p>
 
 </div>
 </div>
@@ -478,7 +538,7 @@ Functions</h2></td></tr>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="case__spans_8h_source.html#l00007">BLANK</a>, <a class="el" href="case__spans_8h_source.html#l00007">NL</a>, <a class="el" href="case__spans_8h_source.html#l00007">SLASH</a>, and <a class="el" href="case__spans_8h_source.html#l00007">SPACE</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="case__spans_8h_source.html#l00123">ck_case_spans()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="case__spans_8h_source.html#l00135">ck_case_spans()</a>.</p>
 
 </div>
 </div>
@@ -552,7 +612,7 @@ Functions</h2></td></tr>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="case__spans_8h_source.html#l00007">BLANK</a>, <a class="el" href="utf8_8c_source.html#l00215">end</a>, <a class="el" href="case__spans_8h_source.html#l00007">LOW</a>, <a class="el" href="case__spans_8h_source.html#l00007">MARK</a>, <a class="el" href="rank__bpe_8c_source.html#l00018">n</a>, <a class="el" href="case__spans_8h_source.html#l00007">NL</a>, <a class="el" href="case__spans_8h_source.html#l00007">NUMBER</a>, <a class="el" href="checked__mtp__cli_8c_source.html#l00030">prefix</a>, <a class="el" href="case__spans_8h_source.html#l00007">SLASH</a>, <a class="el" href="case__spans_8h_source.html#l00007">SPACE</a>, <a class="el" href="case__spans_8h_source.html#l00033">split_word()</a>, <a class="el" href="utf8_8c_source.html#l00214">start</a>, and <a class="el" href="case__spans_8h_source.html#l00007">UP</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="case__spans_8h_source.html#l00123">ck_case_spans()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="case__spans_8h_source.html#l00135">ck_case_spans()</a>.</p>
 
 </div>
 </div>
