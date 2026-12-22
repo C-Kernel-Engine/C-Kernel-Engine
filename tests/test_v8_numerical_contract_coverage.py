@@ -243,6 +243,35 @@ def test_generated_reductions(tmp_path):
         compile_checked_weight_graph(tmp_path / "wrong", graph.circuit, {"gamma": gamma}, graph.weights)
 
 
+def test_generated_position_variants(tmp_path):
+    """Exercise both in-place ABIs on an affine grid with exact half steps."""
+    import numpy as np
+    from tests.test_v8_decision_provider_replay import _provider_call
+    from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_provider_replay
+
+    positions = np.arange(12, dtype="f4").reshape(4, 3)
+    expected = np.array([1 + 3*y + 1.5*x + c for y in range(3)
+                         for x in range(3) for c in range(3)], dtype="f4")
+    params, calls, args, outputs = [], [], [], []
+    for tag, suffix in (("ratio", ""), ("divide", "_ggml")):
+        x = np.ones(27, dtype="f4")
+        outputs.append(x)
+        call, operands = _provider_call(
+            tag, "position_embeddings_add_tiled_2d_align_corners" + suffix,
+            dict(x=("float *", x), position_embd=("const float *", positions),
+                 grid_h=("int", 3), grid_w=("int", 3), embed_dim=("int", 3),
+                 merge_size=("int", 1), source_grid_size=("int", 2)), params)
+        calls.append(call)
+        args.extend(operands)
+    *_, run = compile_checked_provider_replay(
+        tmp_path, {"function": "ck_replay_vision_position", "params": params},
+        calls, mode="prefill", provider_warnings="report",
+    )
+    assert run(*args) == 0
+    for output in outputs:
+        np.testing.assert_array_equal(output, expected)
+
+
 if __name__ == "__main__":
     import argparse
 

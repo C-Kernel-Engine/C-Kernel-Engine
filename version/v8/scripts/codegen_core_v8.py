@@ -761,6 +761,9 @@ def _infer_logits_layout(config: Dict, layout: Dict) -> str:
     return "last"
 
 
+VISION_DUMP_MODE = "vision_qwen3vl"
+
+
 def _is_vision_mrope_operation(op: Dict) -> bool:
     """Use resolved semantics for vision M-RoPE diagnostics, never function names."""
     resolved = op.get("resolved_contract")
@@ -1802,7 +1805,7 @@ def emit_op(
         return _return_lines(append_stop=True)
 
     # Capture before in-place consumers can modify the operand.
-    dump_vision = dump and dump_mode == "vision_qwen3vl"
+    dump_vision = dump and dump_mode == VISION_DUMP_MODE
     if dump_vision:
         for name, probe in VISION_INPUT_PROBES.items():
             if op_name != probe.consumer or not probe.accepts(function):
@@ -3190,7 +3193,7 @@ static void __CK_DECODE_FUNCTION__(CKModel *model, int32_t token) {
 
     vision_dump_mode = None
     if any(_is_vision_mrope_operation(op) for op in ops):
-        vision_dump_mode = "vision_qwen3vl"
+        vision_dump_mode = VISION_DUMP_MODE
 
     embed_scale_emitted = False
     op_counts: Dict[tuple[int, str], int] = {}
