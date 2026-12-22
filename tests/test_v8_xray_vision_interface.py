@@ -600,7 +600,7 @@ class QkvReplayTests(unittest.TestCase):
         grid = dict(grid_h=1, grid_w=2, embed_dim=4)
         ops = [op(3, "add_stream", "add_stream_reorder_2d", "main_inout", **grid),
                op(4, "patch_bias_add", "rowwise_bias_add", "x", rows=2, dim=4),
-               op(5, "position_embeddings", "position_embeddings_add_tiled_2d_align_corners", "x", **grid)]
+               op(5, "position_embeddings", "position_embeddings_add_tiled_2d_align_corners_ggml", "x", **grid)]
         before = np.arange(8, dtype=np.float32)
         after = before + 1
         taps = dict(patch_sum=before, patch_bias_input=before.copy(),

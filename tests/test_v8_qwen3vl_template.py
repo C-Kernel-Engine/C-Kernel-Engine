@@ -1501,7 +1501,7 @@ class V8Qwen3VLTemplateTests(unittest.TestCase):
             self.assertEqual(pos_grid.get("expr"), "48")
             self.assertEqual(
                 pos_embed.get("function"),
-                "position_embeddings_add_tiled_2d_align_corners",
+                "position_embeddings_add_tiled_2d_align_corners_ggml",
             )
             split_qkv = next(op for op in call_ops if op.get("op") == "split_qkv_packed")
             self.assertEqual(split_qkv.get("function"), "split_qkv_packed_head_major_forward")

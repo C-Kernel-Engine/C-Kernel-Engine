@@ -1109,6 +1109,7 @@ permalink: /vision-encoder-parity/
     <div class="card">
       <h3 style="margin-top: 0;">Frontend And Geometry</h3>
       <p>Resize policy, patch order, tiled position interpolation, and floating-point evaluation order all had to match the reference.</p>
+      <p>Qwen3-VL requests the GGML FP32 align-corners provider. It divides by the destination scale and combines corner contributions with fused multiply-add. The original provider multiplies by the source scale and rounds the four weighted terms separately. Their kernel maps describe the same tile traversal with distinct arithmetic. Choose by circuit contract before comparing speed. Run <code>python unittest/test_vision.py</code> to exercise both schedules.</p>
     </div>
     <div class="card">
       <h3 style="margin-top: 0;">Vision M-RoPE</h3>

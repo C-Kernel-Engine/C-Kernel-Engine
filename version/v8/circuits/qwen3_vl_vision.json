@@ -129,7 +129,7 @@
     "add_stream": "add_stream_reorder_2d",
     "position_embeddings": {
       "default": "position_embeddings_add_tiled_2d",
-      "align_corners_bilinear": "position_embeddings_add_tiled_2d_align_corners"
+      "align_corners_bilinear": "position_embeddings_add_tiled_2d_align_corners_ggml"
     },
     "spatial_merge": "spatial_merge_contiguous_tiled",
     "branch_spatial_merge": "spatial_merge_contiguous_tiled",
@@ -276,7 +276,7 @@
       },
       "phases": {
         "prefill": {
-          "contract_id": "fp32_tiled_2d_align_corners_contracted",
+          "contract_id": "fp32_tiled_2d_align_corners_ggml_divide_fma",
           "validation": "validated",
           "evidence": "unittest/test_vision.py align-corners oracle and Qwen3-VL call-IR provider selection test"
         }
