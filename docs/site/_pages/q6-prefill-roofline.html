@@ -30,6 +30,31 @@ permalink: /q6-prefill-roofline/
     Effective payload bandwidth counts packed blocks and output once. Warm cache reuse
     can make it exceed measured DRAM bandwidth. The planner leaves dispatch unchanged.</p>
 
+  <h2 id="calibration">Calibrate one CPU placement</h2>
+  <p>Use one logical CPU from each physical core in a single L3 domain.
+    Set the thread count equal to the CPU count. Calibrate each CCD separately.
+    Keep the same build and CPU set for both commands.</p>
+  <pre><code>taskset -c 0,2,4,6 make performance-plan-q6 \
+  PLAN_ARGS="--threads 4 --iters 20 --calibrate build/p3.json"
+taskset -c 0,2,4,6 make performance-plan-q6 \
+  PLAN_ARGS="--threads 4 --profile build/p3.json --m 4 63 64 --n 10240 --k 5120 --iters 20"</code></pre>
+  <p>The profile stores CPU and cache identity, affinity, provider, thread count,
+    library and map hashes, and raw rate samples. Recalibrate after a mismatch.
+    The probe uses disjoint reads sized for half of private L1 and L2 per worker,
+    then half of shared L3 in total, then the larger of three times L3 and 128 MiB.
+    It refuses a DRAM allocation above 1 GiB. A separate 64 × 1024 × 1024 Q6 run
+    measures a compute proxy. A range above 20% of the median flags a noisy probe.
+    Inspect its samples and repeat under controlled load.</p>
+  <p>Read <code>cases[].measurements.default.hierarchy</code>. The working-set
+    model checks an activation stripe against L1, a full-K tile against L2
+    and the whole payload against shared L3. Change <code>--usable-cache</code>
+    to test sensitivity to the assumed usable share (default 0.8). The warm
+    scenario assumes full reuse in L3 if the payload fits, otherwise one DRAM
+    pass. The cold scenario always includes a pass. The longest estimated
+    resource time sets the predicted limit. Treat the result as a hypothesis.
+    Read bandwidth probes do not count actual transfers, writebacks or contention.
+    The profile never enables or changes a numerical implementation.</p>
+
   <h2>Kernel Under Test</h2>
   <p>
     The benchmark targets <code>gemm_nt_q6_k_q8_k_parallel_dispatch()</code> in
