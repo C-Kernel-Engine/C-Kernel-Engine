@@ -1769,6 +1769,17 @@ def emit_op(
             lines.append(f'    CK_PROFILE_END("decode", "{function}", "{op_name}", {layer}, {profile_coordinates(op)});')
         return _return_lines(append_stop=True)
 
+    # Snapshot the actual FP32 operand before the call can reuse its storage.
+    if (dump and dump_mode == "vision_qwen3vl" and op_name == "qkv_packed_proj"
+            and function == "gemm_nt_q8_0_q8_0_contract"):
+        bound = {a["name"]: a["expr"] for a in args}
+        lines.extend([
+            "    #ifdef CK_PARITY_DUMP",
+            '    if (ck_dump_filter_token_matches(getenv("CK_PARITY_OP_FILTER"), "qkv_input"))',
+            f'        ck_dump_tensor({bound["A"]}, {layer}, "qkv_input", ({bound["M"]}) * ({bound["K"]}));',
+            "    #endif",
+        ])
+
     lines.append(f"    {function}(")
     for i, arg in enumerate(args):
         expr = arg.get("expr", "0")

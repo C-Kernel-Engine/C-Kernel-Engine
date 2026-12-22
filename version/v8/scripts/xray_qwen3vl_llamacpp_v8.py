@@ -291,6 +291,8 @@ def _capture_args(args: argparse.Namespace, profile: dict[str, Any], report_path
         "--report", str(report_path),
         "--llama-flash-attn", "disabled" if args.execution_mode == "strict" else "enabled",
     ]
+    if getattr(args, "replay_qkv", False):
+        command.extend(["--ck-dump-names", ",".join([*names, "qkv_input"])])
     if args.execution_mode == "strict":
         command.append("--strict-parity")
     if args.image is not None:
@@ -395,6 +397,70 @@ def _qkv_offsets(entries, layer, width, size):
     return offsets
 
 
+def qkv_input_edge(directory, layer, taps, rows, width):
+    """Check the single contiguous FP32 LN1 -> packed QKV read in a vision prefill."""
+    import numpy as np
+    from parity_test_v8 import _replay_difference
+
+    edge = dict(layer=layer, producer="ln1", consumer="qkv_packed_proj", slot="A",
+                shape=[rows, width], dtype="fp32", strides=[width, 1])
+    missing = [key for key in ("ln1", "qkv_input") if key not in taps]
+    if missing:
+        return dict(edge, status="incomplete", missing=missing)
+    if not all((directory / name).is_file() for name in ("call.json", "layout.json")):
+        return dict(edge, status="incomplete", reason="missing call or layout")
+    calls = xray.load_json(directory / "call.json")["operations"]
+    # Only a single direct read is supported. Do not infer a producer from a
+    # recycled allocation if an intervening operation or transform is present.
+    indices = [i for i, op in enumerate(calls)
+               if op.get("layer") == layer and op.get("op") == "qkv_packed_proj"]
+    if len(indices) != 1 or not indices[0]:
+        return dict(edge, status="incomplete", reason="ambiguous QKV call")
+    i = indices[0]
+    src, dst = calls[i-1:i+1]
+    if src.get("layer") != layer or src.get("op") != "layernorm":
+        return dict(edge, status="incomplete", reason="unresolved producer")
+
+    def provider(op):
+        return (op.get("resolved_physical_execution") or {}).get("function") or op["function"]
+
+    edge.update(producer_id=src["idx"], consumer_id=dst["idx"],
+                producer_provider=provider(src), consumer_provider=provider(dst))
+    if provider(dst) != "gemm_nt_q8_0_q8_0_contract":
+        return dict(edge, status="fail", reason="unexpected QKV provider")
+    outputs = {a["name"]: a for a in src["args"]}
+    inputs = {a["name"]: a for a in dst["args"]}
+    ref = inputs["A"].get("buffer_ref")
+    buffers = xray.load_json(directory / "layout.json")["memory"]["activations"]["buffers"]
+    slots = [b for b in buffers if b["name"] == ref]
+    if len(slots) != 1 or not ref:
+        return dict(edge, status="incomplete", reason="unresolved allocation")
+    slot = slots[0]
+    edge.update(buffer=ref, offset_bytes=slot["abs_offset"], size_bytes=rows * width * 4,
+                lifetime=slot.get("lifetime"))
+    pointer = f'(model->bump + {slot["define"]})'
+    if (outputs["output"].get("buffer_ref") != ref or slot["dtype"] != "fp32"
+            or slot["size"] < edge["size_bytes"]
+            or outputs["output"]["expr"] != "(float*)" + pointer
+            or inputs["A"]["expr"] != "(const float*)" + pointer
+            or [int(a["expr"]) for a in (outputs["tokens"], outputs["d_model"],
+                                         inputs["M"], inputs["K"])] != [rows, width] * 2):
+        return dict(edge, status="fail", reason="unexpected allocation, view or storage")
+    matrices = []
+    for key in ("ln1", "qkv_input"):
+        data = np.asarray(taps[key])
+        if (data.dtype != np.float32 or data.shape not in ((rows * width,), (rows, width))
+                or not np.isfinite(data).all()):
+            return dict(edge, status="incomplete", reason=f"invalid {key} capture")
+        matrices.append(data.reshape(rows, width))
+    written, read = matrices
+    delta = _replay_difference(read, written)
+    if delta["first"] is not None:
+        index = tuple(delta["first"])
+        delta.update(written=float(written[index]), read=float(read[index]))
+    return dict(edge, status="fail" if delta["different_elements"] else "pass", **delta)
+
+
 def replay_qkv(directory, layer, capture_report):
     """Replay each backend's LN1 through the same CKE projection. Diagnostic only."""
     import ctypes as ct
@@ -416,7 +482,7 @@ def replay_qkv(directory, layer, capture_report):
     for side in ("ck", "llama"):
         taps[side] = {}
         for dump in read_dump_file(directory / f"{side}_parity_dumps" / "dump.bin"):
-            if dump.layer_id == layer and dump.op_name in ("ln1", "q_proj", "k_proj", "v_proj"):
+            if dump.layer_id == layer and dump.op_name in ("ln1", "qkv_input", "q_proj", "k_proj", "v_proj"):
                 if dump.op_name in taps[side]:
                     raise ValueError(f"Duplicate {side} {dump.op_name} capture")
                 taps[side][dump.op_name] = dump.data
@@ -435,7 +501,13 @@ def replay_qkv(directory, layer, capture_report):
                    rows, 3 * width, width)
 
         metrics = compare_qkv_replay(taps, rows, width, project)
-    return {"provider": "gemm_nt_q8_0_q8_0_contract", **metrics}
+    return {"provider": "gemm_nt_q8_0_q8_0_contract", **metrics,
+            "input_edge": qkv_input_edge(directory, layer, taps["ck"], rows, width)}
+
+
+def _exact_replay_passed(replay):
+    return bool(replay and replay["same_input_exact"]
+                and replay.get("input_edge", {}).get("status") == "pass")
 
 
 def run(args: argparse.Namespace) -> dict[str, Any]:
@@ -482,6 +554,9 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     }
     if getattr(args, "replay_qkv", False):
         result["qkv_replay"] = replay_qkv(args.output_dir / "capture", args.layer, capture_report)
+    if getattr(args, "require_exact_replay", False) and not _exact_replay_passed(result.get("qkv_replay")):
+        # Preserve the independent graph verdict under final_report.
+        result["status"] = "fail"
     (args.output_dir / "xray_summary.json").write_text(
         json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
@@ -498,7 +573,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--replay-qkv", action="store_true",
                         help="Compare captured Q8 Q/K/V with CKE replay on each backend’s LN1")
     parser.add_argument("--require-exact-replay", action="store_true",
-                        help="Run QKV replay and fail on any same-input bit difference")
+                        help="Require an intact LN1 to QKV read and bit-exact same-input replay")
     parser.add_argument("--layer", type=int, default=0)
     parser.add_argument("--profile", type=Path, default=DEFAULT_PROFILE)
     parser.add_argument(
@@ -535,6 +610,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"class={divergence.get('classification')}")
     replay = result.get("qkv_replay")
     if replay:
+        edge = replay.get("input_edge", {})
+        print(f"ln1_to_qkv={edge.get('status', 'incomplete')} first={edge.get('first')}")
         print(f"same_input_exact={replay['same_input_exact']} "
               f"changed_rows={replay['changed_rows_between_inputs']}/{replay['rows']}")
         for side, metrics in replay["same_input"].items():
@@ -543,7 +620,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     print(f"replay_mismatch={side}.{output} first={metric['first']} "
                           f"peak={metric['peak']} max_abs={metric['max_abs']}")
     print(f"report={args.output_dir / 'xray_summary.json'}")
-    if args.require_exact_replay and not (replay and replay["same_input_exact"]):
+    if args.require_exact_replay and not _exact_replay_passed(replay):
         return 1
     return 1 if result["status"] != "pass" else 0
 

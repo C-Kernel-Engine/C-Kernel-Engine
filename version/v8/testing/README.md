@@ -410,3 +410,35 @@ On each compatible build run python scripts/nightly_runner.py --tests v8_platfor
 Check the loaded library with ldd on build/libckernel_engine.so. Set LD_LIBRARY_PATH to the pinned lib directory first if another oneDNN installation overrides RUNPATH. On x64 these BF16 cases require AVX2 VNNI 2 or AVX-512 Core. AVX2 VNNI alone remains unavailable.
 
 When a resolved circuit adds a provider, register an independent comparison in kernel_oracles.json. The provider audit reports missing cases by circuit. Run make coverage-inventory to inspect the current selection and make coverage for numerical evidence.
+
+### Circuit stitching in the unified coverage run
+
+`make coverage` includes `make coverage-stitching`. The latter runs existing
+camera and OCR generated consumers, X-ray fault injection, vision and decoder
+checks, saved backward activation checks and operation bundle tests. Without
+a projector it explicitly reports the model replay as unverified.
+
+With the nightly environment and matching llama.cpp headers and libraries,
+include the real Qwen3-VL Q8 encoder in the same gate. Set `CK_LLAMA_CPP_ROOT`
+to the pinned checkout containing `build/bin/libmtmd.so`.
+
+```sh
+make coverage COVERAGE_PRS=1 COVERAGE_VISION_GGUF=/path/to/mmproj-Q8_0.gguf \
+    IMAGE=/path/to/form.ppm LAYER=0 CK_NUM_THREADS=4
+```
+
+For a focused rerun, use `coverage-stitching` with the same arguments.
+Production flash mode is the default for this coverage fixture. Set
+`XRAY_EXECUTION_MODE=strict` for the strict reference path. Keep raw captures
+local. The existing report in `build/xray/qwen3vl_llamacpp/xray_summary.json`
+(or `XRAY_OUTPUT_DIR`) separates three questions.
+
+* `final_report` preserves the independent graph verdict and earliest observed drift.
+* `qkv_replay.same_input_exact` checks the projection on each backend's LN1.
+* `qkv_replay.input_edge` compares the completed CKE LN1 write with the actual
+  FP32 operand just before QKV reads it. The report identifies the layer,
+  operation IDs, allocation, operand and first changed coordinate.
+
+Exact replay requires all three to pass. This check covers one adjacent
+contiguous read in the selected vision prefill. It does not certify packed
+Q8 blocks, earlier operations, arbitrary views or other consumers.
