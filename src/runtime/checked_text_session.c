@@ -74,6 +74,12 @@ static float *step(Model *m, int id, size_t pos) {
 }
 #include "bf16_utils.h"
 #include "ck_rank_bpe.h"
+#ifdef CK_O200K
+#include "checked_harmony.h"
+enum { SESSION_MAX_CONTEXT = 4096, DEFAULT_LIMIT = 128 };
+#else
+enum { DEFAULT_LIMIT = 8 };
+static int stopped(int token) { return token == 2; }
 static int has_image;
 static void read_rgb(const char *path, int mtp) {
     FILE *f = fopen(path, "rb");
@@ -161,6 +167,7 @@ static void generate(const char *line, int limit, int mtp, int harness, int raw)
     puts("");
     fflush(stdout);
 }
+#endif
 /* Private, single-client transport. Binary text frames preserve UTF-8 fragments
  * and newlines. Only identical, already evaluated prefixes can reuse state. */
 static void worker(void) {
@@ -171,14 +178,26 @@ static void worker(void) {
     fflush(stdout);
     while (fgets(line, sizeof line, stdin)) {
         unsigned n, limit;
-        if (sscanf(line, "E %u", &n) == 1) {
+        if (sscanf(line, "E %u", &n) == 1
+#ifdef CK_O200K
+            || sscanf(line, "P %u", &n) == 1
+#endif
+        ) {
             if (n > 1048576)
                 die("oversized input");
             char *text = malloc((size_t)n + 1);
             if (!text || fread(text, 1, n, stdin) != n)
                 die("invalid input");
             text[n] = 0;
-            int count = memchr(text, 0, n) ? -1 : ck_rank_encode(text, ids, (int)base.capacity);
+            int count = -1;
+            if (!memchr(text, 0, n)) {
+#ifdef CK_O200K
+                if (line[0] == 'P')
+                    count = chat_prompt(text, ids, base.capacity);
+                else
+#endif
+                    count = ck_rank_encode(text, ids, (int)base.capacity);
+            }
             free(text);
             printf("%d", count);
             for (int i = 0; i < count; i++)
@@ -205,7 +224,8 @@ static void worker(void) {
                 printf("%d %zu\n", next, ck_rank_length(next));
                 ck_rank_print(next);
                 fflush(stdout);
-                if (next == 2 || evaluated == n + limit - 1)
+                if (!ck_rank_length(next)) die("unassigned token");
+                if (stopped(next) || evaluated == n + limit - 1)
                     break;
                 history[evaluated] = next;
             }
@@ -215,7 +235,11 @@ static void worker(void) {
     }
 }
 int main(int argc, char **argv) {
-    if (base.capacity > SESSION_MAX_CONTEXT || !base.capacity || draft.capacity != base.capacity)
+#ifndef CK_O200K
+    if (draft.capacity != base.capacity)
+        die("draft capacity mismatch");
+#endif
+    if (base.capacity > SESSION_MAX_CONTEXT || !base.capacity)
         die("unsupported capacity");
     if (argc == 2 && !strcmp(argv[1], "--worker")) {
         ck_rank_load("tokens.bin");
@@ -223,7 +247,7 @@ int main(int argc, char **argv) {
         worker();
         return 0;
     }
-    int limit = 8, mtp = 0, harness = 0, raw = 0;
+    int limit = DEFAULT_LIMIT, mtp = 0, harness = 0, raw = 0;
     const char *prompt = NULL, *image = NULL;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--mtp"))
@@ -243,14 +267,18 @@ int main(int argc, char **argv) {
         } else if (!prompt && argv[i][0] != '-')
             prompt = argv[i];
         else
-            die("usage: nano [--tokens N] [--mtp] [--raw] [--rgb file] [--harness] [prompt]");
+            die("usage: ck-chat [--tokens N] [--mtp] [--raw] [--rgb file] [--harness] [prompt]");
     }
     ck_rank_load("tokens.bin");
     load(&base, "base/arena.bin");
+#ifdef CK_O200K
+    if (mtp || image) die("unsupported mode");
+#else
     if (mtp)
         load(&draft, "draft/arena.bin");
     if (image)
         read_rgb(image, mtp);
+#endif
     if (prompt)
         generate(prompt, limit, mtp, harness, raw);
     else {

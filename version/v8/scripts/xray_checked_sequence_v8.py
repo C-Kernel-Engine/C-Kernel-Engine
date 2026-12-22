@@ -12,7 +12,7 @@ def inspect_sequence(folder, make_sequence):
 
     memory = read(folder / "layout.json")["memory"]
     capacities = {json.loads(b["shape"])[0] for b in memory["activations"]["buffers"]
-                  if b["name"].endswith("_kv")}
+                  if b["name"].endswith(("_kv", "_cache"))}
     if len(capacities) != 1:
         raise ValueError("missing or inconsistent KV capacity")
     seq = make_sequence(context=capacities.pop())
@@ -37,10 +37,10 @@ class RouterReplay:
     def __init__(self, seq):
         self.calls = {}
         for node in seq.graph.ops:
-            if node["op"] == "sigmoid_topk_router_checked":
+            if node["op"] in ("sigmoid_topk_router_checked", "selected_softmax_checked"):
                 key = node["graph_slots"]["outputs"]["indices"]
                 params = node["params"]
-                self.calls[key] = dict(positions=0, experts=params["E"], top_k=params["K"],
+                self.calls[key] = dict(positions=0, experts=params["E"], top_k=params["K" if node["op"] == "sigmoid_topk_router_checked" else "A"],
                                        rows=params["R"], counts={})
 
     def observe(self, key, native, reference):
@@ -99,8 +99,11 @@ def _sink(folder, seq, ir, identity, tokens, output, model):
     from version.v8.scripts.xray_decoder_pytorch_v8 import _write_tensor, profile
 
     selected = {}
+    boundaries = seq.template.get("capture_ops", (
+        "wide_write_checked", "wide_read_rms_checked", "bf16_logits_checked"
+    ))
     for node, call in zip(seq.graph.ops, ir["operations"], strict=True):
-        if node["op"] in ("wide_write_checked", "wide_read_rms_checked", "bf16_logits_checked"):
+        if node["op"] in boundaries:
             key, = node["graph_slots"]["outputs"].values()
             selected[key] = call
     scores = seq.values["predictions"]

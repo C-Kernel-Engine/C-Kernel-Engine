@@ -1,0 +1,242 @@
+{
+  "id": "yarn_qkv_checked",
+  "op": "yarn_qkv_checked",
+  "operation_interface": "yarn.qkv.checked.v1",
+  "variant": "serial",
+  "selection": {
+    "status": "candidate",
+    "priority": 90,
+    "phases": [
+      "prefill"
+    ],
+    "equivalence_group": "yarn.qkv.checked.v1"
+  },
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "packed",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "P"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "position",
+      "dtype": "i32",
+      "shape": [
+        "R",
+        "R"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "rotated",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "P"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "R",
+    "P",
+    "Q",
+    "D",
+    "C",
+    "B",
+    "F",
+    "S"
+  ],
+  "impl": {
+    "function": "ck_yarn_qkv_checked",
+    "c_declaration": "int ck_yarn_qkv_checked(const float* packed, size_t packed_elements, const int32_t* position, size_t position_elements, float* rotated, size_t rotated_elements, size_t r_dim, size_t p_dim, size_t q_dim, size_t d_dim, size_t c_dim, size_t b_dim, size_t f_dim, size_t s_dim);",
+    "sources": [
+      "src/kernels/wide_decoder_kernels.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "packed",
+        "source": "activation:packed",
+        "cast": "const float*",
+        "ports": [
+          "input:packed"
+        ]
+      },
+      {
+        "name": "packed_elements",
+        "source": "runtime:packed_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "position",
+        "source": "activation:position",
+        "cast": "const int32_t*",
+        "ports": [
+          "input:position"
+        ]
+      },
+      {
+        "name": "position_elements",
+        "source": "runtime:position_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "rotated",
+        "source": "output:rotated",
+        "cast": "float*",
+        "ports": [
+          "output:rotated"
+        ]
+      },
+      {
+        "name": "rotated_elements",
+        "source": "runtime:rotated_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "r_dim",
+        "source": "runtime:r_dim",
+        "value_type": "size_t"
+      },
+      {
+        "name": "p_dim",
+        "source": "runtime:p_dim",
+        "value_type": "size_t"
+      },
+      {
+        "name": "q_dim",
+        "source": "runtime:q_dim",
+        "value_type": "size_t"
+      },
+      {
+        "name": "d_dim",
+        "source": "runtime:d_dim",
+        "value_type": "size_t"
+      },
+      {
+        "name": "c_dim",
+        "source": "runtime:c_dim",
+        "value_type": "size_t"
+      },
+      {
+        "name": "b_dim",
+        "source": "runtime:b_dim",
+        "value_type": "size_t"
+      },
+      {
+        "name": "f_dim",
+        "source": "runtime:f_dim",
+        "value_type": "size_t"
+      },
+      {
+        "name": "s_dim",
+        "source": "runtime:s_dim",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "R": "r_dim",
+      "P": "p_dim",
+      "Q": "q_dim",
+      "D": "d_dim",
+      "C": "c_dim",
+      "B": "b_dim",
+      "F": "f_dim",
+      "S": "s_dim"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "packed",
+        "elements": "packed_elements",
+        "rows": "r_dim",
+        "width": "p_dim",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "position",
+        "elements": "position_elements",
+        "rows": "r_dim",
+        "width": "r_dim",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "rotated",
+        "elements": "rotated_elements",
+        "rows": "r_dim",
+        "width": "p_dim",
+        "element_bytes": 4
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_gpt_oss.py"
+    ]
+  },
+  "notes": "Split-half YaRN with continuous low and high bands at 32 and 1 rotations. BF16 trigonometric factors, products and sums. Preserve V.",
+  "numerical_capabilities": [
+    {
+      "contract_id": "yarn_qkv_ordered_fp32_v1",
+      "status": "validated",
+      "phases": [
+        "prefill"
+      ],
+      "function": "ck_yarn_qkv_checked",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "none"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "fp32",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "serial"
+      }
+    }
+  ]
+}
