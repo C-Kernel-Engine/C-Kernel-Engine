@@ -66,7 +66,7 @@ static int audio_conv1d_parallel_checked_impl(
         weight, weight_elements, bias, bias_elements, output, output_elements,
         output_stride, scratch, scratch_elements, input_channels,
         output_channels, input_frames, kernel_size, stride, padding, dilation,
-        output_frames, audio_conv1d_compute_parallel, &context);
+        output_frames, CK_CONV_SCAN_AVX2, audio_conv1d_compute_parallel, &context);
 #else
     (void)input; (void)input_elements; (void)input_stride;
     (void)weight; (void)weight_elements; (void)bias; (void)bias_elements;

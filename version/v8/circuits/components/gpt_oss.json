@@ -1,0 +1,62 @@
+{
+  "name": "gpt_oss",
+  "capacity": 4096,
+  "variants": {
+    "20b": {
+      "layers": 24,
+      "experts": 32,
+      "revision": "6cee5e81ee83917806bbde320786a8fb61efebee",
+      "artifacts": {
+        "config.json": "317522155fc243327ee341857d0c752d0094a0817e0e9aee2890d5ad8e009e04",
+        "tokenizer.json": "0614fe83cadab421296e664e1f48f4261fa8fef6e03e63bb75c20f38e37d07d3",
+        "model.safetensors": "3340a61d1a0391e8c5b5d3463d18d4c48129a84bbc04a554c762c99020aa06ed"
+      }
+    },
+    "120b": {
+      "layers": 36,
+      "experts": 128,
+      "revision": "b5c939de8f754692c1647ca79fbf85e8c1e70f8a",
+      "artifacts": {
+        "config.json": "063aaa98e012cac330d58d18471700f0b0eb90bb15c58fb227809d45090f3e65",
+        "tokenizer.json": "0614fe83cadab421296e664e1f48f4261fa8fef6e03e63bb75c20f38e37d07d3",
+        "model--00001-of-00007.safetensors": "68a8dc1f8e2e5996cb702f14332a25ddf3463daeab2df68e21ca09ef181203c3",
+        "model--00002-of-00007.safetensors": "19b8f0d5c7dc3195c61a711d08384a1f85624f018186da541585c0f97ac61020",
+        "model--00003-of-00007.safetensors": "0dbccd746d50e9543e8016d0a43ab4487c7f86d72349b1ef17abdfec509d0701",
+        "model--00004-of-00007.safetensors": "bcc73cf6d18f96a2e62428758463157cc12768f410873152a50d3929a64cd049",
+        "model--00005-of-00007.safetensors": "15fd69843e9cc6fdf2db0efe0cf0979b49a6ba84b3a38169b2fabc5479d04a7d",
+        "model--00006-of-00007.safetensors": "3aedef2ee0a5a78a003b3f74fd6883033946b80097bf41e4f4715d95066f0588",
+        "model--00007-of-00007.safetensors": "20d5dfcad1ed6c50aa3c0da7d3f08828dba72b5f58686a987bf3a8f01659cda6"
+      }
+    }
+  },
+  "dimensions": {
+    "row": 1, "width": 2880, "dense_width": 2880, "vocab": 201088,
+    "heads": 64, "kv_heads": 8, "head_width": 64, "top_k": 4,
+    "base": 150000, "factor": 32, "original": 4096, "sliding": 128
+  },
+  "capture_ops": ["rms_bf16_weight_checked", "bf16_affine_checked", "yarn_qkv_checked",
+                  "routed_mxfp4_swiglu_checked", "residual_add_bf16_checked", "bf16_matvec_checked"],
+  "windows": ["sliding", "context"],
+  "sections": {
+    "embedding": [
+      ["x", "bf16_token_lookup", "token", "/embedding.weight", {"R":"row","N":"vocab","K":"width","S":"row"}]
+    ],
+    "block": [
+      ["norm", "rms_bf16_weight", "x", "attn.norm.scale", {"R":"row","K":"width"}],
+      ["qkv", "bf16_affine", "norm", "attn.qkv.weight attn.qkv.bias", {"R":"row","K":"width","N":"packed"}],
+      ["rotated", "yarn_qkv", "qkv position", "", {"R":"row","P":"packed","Q":"queries","D":"head_width","C":"cache_width","B":"base","F":"factor","S":"original"}],
+      ["mix +cache", "sink_gqa_step", "rotated @cache position", "attn.sinks", {"R":"row","P":"packed","Q":"queries","D":"head_width","H":"heads","C":"cache_width","T":"context","W":"window"}],
+      ["projection", "bf16_affine", "mix", "attn.out.weight attn.out.bias", {"R":"row","K":"queries","N":"width"}],
+      ["x", "residual_add_bf16", "x projection", "", {"R":"row","K":"width"}],
+      ["norm", "rms_bf16_weight", "x", "mlp.norm.scale", {"R":"row","K":"width"}],
+      ["scores", "bf16_affine", "norm", "mlp.gate.weight mlp.gate.bias", {"R":"row","K":"width","N":"experts"}],
+      ["indices routes", "selected_softmax", "scores", "", {"R":"row","E":"experts","A":"top_k"}],
+      ["update", "routed_mxfp4_swiglu", "norm indices routes", "mlp.mlp1_weight.blocks mlp.mlp1_weight.scales mlp.mlp1_bias mlp.mlp2_weight.blocks mlp.mlp2_weight.scales mlp.mlp2_bias", {"R":"row","K":"width","A":"top_k","E":"experts","W":"down_bytes","L":"down_scales","U":"up_bytes","M":"up_scales","N":"pair_width"}],
+      ["x", "residual_add_bf16", "x update", "", {"R":"row","K":"width"}]
+    ],
+    "head": [
+      ["hidden", "rms_bf16_weight", "x", "/norm.scale", {"R":"row","K":"width"}],
+      ["predictions", "bf16_matvec", "hidden", "/unembedding.weight", {"R":"row","K":"width","N":"vocab"}]
+    ]
+  }
+}

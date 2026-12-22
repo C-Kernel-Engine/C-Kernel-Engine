@@ -1275,6 +1275,26 @@ OP_DATAFLOW = {
         "inputs": {"query": "external:query", "key": "external:key", "value": "external:value", "cache": "external:cache", "position": "external:position"},
         "outputs": {"output": {"slot": "output", "dtype": "fp32"}, "next_cache": {"slot": "next_cache", "dtype": "fp32"}},
     },
+    "bf16_affine_checked": {
+        "inputs": {"input": "external:input"},
+        "outputs": {"output": {"slot": "output", "dtype": "fp32"}},
+    },
+    "yarn_qkv_checked": {
+        "inputs": {"packed": "external:packed", "position": "external:position"},
+        "outputs": {"rotated": {"slot": "rotated", "dtype": "fp32"}},
+    },
+    "sink_gqa_step_checked": {
+        "inputs": {"packed": "external:packed", "cache": "external:cache", "position": "external:position"},
+        "outputs": {"output": {"slot": "output", "dtype": "fp32"}, "next_cache": {"slot": "next_cache", "dtype": "fp32"}},
+    },
+    "selected_softmax_checked": {
+        "inputs": {"scores": "external:scores"},
+        "outputs": {"indices": {"slot": "indices", "dtype": "i32"}, "routes": {"slot": "routes", "dtype": "fp32"}},
+    },
+    "routed_mxfp4_swiglu_checked": {
+        "inputs": {"input": "external:input", "indices": "external:indices", "routes": "external:routes"},
+        "outputs": {"output": {"slot": "output", "dtype": "fp32"}},
+    },
     "latent_mxfp4_checked": {
         "inputs": {"input": "external:input", "indices": "external:indices", "routes": "external:routes"},
         "outputs": {"output": {"slot": "output", "dtype": "fp32"}},

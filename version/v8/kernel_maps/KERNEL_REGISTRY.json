@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 834,
+      "total": 839,
       "by_op": {
         "adaptive_residual_rows_f32_checked": 1,
         "adaptive_rmsnorm_rows_bf16_checked": 1,
@@ -104,6 +104,7 @@
         "audio_upsample_nearest_checked": 1,
         "audio_wav_decode": 1,
         "audio_zero_pad1d_left_checked": 1,
+        "bf16_affine_checked": 1,
         "bf16_logits_checked": 1,
         "bf16_matvec_checked": 1,
         "bf16_token_lookup_checked": 1,
@@ -333,6 +334,7 @@
         "rotary_pairs_f32_checked": 1,
         "round_rows_fp16_checked": 1,
         "routed_geglu_bf16_checked": 2,
+        "routed_mxfp4_swiglu_checked": 1,
         "routed_relu2_experts_checked": 3,
         "routed_softcapped_experts_checked": 25,
         "routed_swiglu_experts_checked": 6,
@@ -363,6 +365,7 @@
         "scale_vector_checked": 1,
         "scaled_head_l2_clip_checked": 1,
         "select_next_id_checked": 1,
+        "selected_softmax_checked": 1,
         "shared_relu2_expert_mlp": 1,
         "shared_swiglu_expert_mlp": 6,
         "sigmoid_gate_rows_checked": 1,
@@ -372,6 +375,7 @@
         "silu_flat_f32_checked": 1,
         "silu_mul_rows_checked": 1,
         "silu_strided_checked": 1,
+        "sink_gqa_step_checked": 1,
         "sinusoidal_constant_tables_checked": 1,
         "sinusoidal_features_checked": 2,
         "slice_bf16_checked": 1,
@@ -429,6 +433,7 @@
         "wide_write_checked": 1,
         "widen_bf16_checked": 1,
         "window_qkv_split_bf16_checked": 1,
+        "yarn_qkv_checked": 1,
         "yarn_rope_init": 3
       }
     }
@@ -48618,6 +48623,249 @@
       "notes": "Left zero padding matches constant-zero causal Conv1D input preparation. Caller owns input and output; no scratch or allocation. Checked dimensions, spans, disjoint regions and finite input precede writes; rejected calls preserve output. Valid frames differ from physical row strides. Inference only.",
       "name": "audio_zero_pad1d_left_channel_major_f32_checked",
       "_source_file": "audio_zero_pad1d_left_channel_major_f32_checked.json"
+    },
+    {
+      "id": "bf16_affine_checked",
+      "op": "bf16_affine_checked",
+      "operation_interface": "bf16.affine.checked.v1",
+      "variant": "serial",
+      "selection": {
+        "status": "candidate",
+        "priority": 90,
+        "phases": [
+          "prefill"
+        ],
+        "equivalence_group": "bf16.affine.checked.v1"
+      },
+      "quant": {
+        "weight": "bf16",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "K"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "matrix",
+          "dtype": "bf16",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "bf16",
+          "shape": [
+            "R",
+            "N"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "N"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "R",
+        "K",
+        "N"
+      ],
+      "impl": {
+        "function": "ck_bf16_affine_checked",
+        "c_declaration": "int ck_bf16_affine_checked(const float* input, size_t input_elements, const uint16_t* matrix, size_t matrix_elements, const uint16_t* bias, size_t bias_elements, float* output, size_t output_elements, size_t r_dim, size_t k_dim, size_t n_dim);",
+        "sources": [
+          "src/kernels/wide_decoder_kernels.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "matrix",
+            "source": "weight:matrix",
+            "cast": "const uint16_t*",
+            "ports": [
+              "weight:matrix"
+            ]
+          },
+          {
+            "name": "matrix_elements",
+            "source": "runtime:matrix_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "bias",
+            "source": "weight:bias",
+            "cast": "const uint16_t*",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "bias_elements",
+            "source": "runtime:bias_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "r_dim",
+            "source": "runtime:r_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "k_dim",
+            "source": "runtime:k_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "n_dim",
+            "source": "runtime:n_dim",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "R": "r_dim",
+          "K": "k_dim",
+          "N": "n_dim"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "input_elements",
+            "rows": "r_dim",
+            "width": "k_dim",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "matrix",
+            "elements": "matrix_elements",
+            "rows": "n_dim",
+            "width": "k_dim",
+            "element_bytes": 2
+          },
+          {
+            "pointer": "bias",
+            "elements": "bias_elements",
+            "rows": "r_dim",
+            "width": "n_dim",
+            "element_bytes": 2
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": "r_dim",
+            "width": "n_dim",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_gpt_oss.py"
+        ]
+      },
+      "notes": "Eight independent FP32 lanes with pairwise merge, then FP32 bias and one BF16 store.",
+      "numerical_capabilities": [
+        {
+          "contract_id": "bf16_affine_ordered_fp32_v1",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "ck_bf16_affine_checked",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "none"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
+      "name": "bf16_affine_checked",
+      "_source_file": "bf16_affine_checked.json"
     },
     {
       "id": "bf16_logits_checked",
@@ -149408,6 +149656,489 @@
       "_source_file": "routed_geglu_bf16_checked.json"
     },
     {
+      "id": "routed_mxfp4_swiglu_checked",
+      "op": "routed_mxfp4_swiglu_checked",
+      "operation_interface": "routed.mxfp4.swiglu.checked.v1",
+      "variant": "serial",
+      "selection": {
+        "status": "candidate",
+        "priority": 90,
+        "phases": [
+          "prefill"
+        ],
+        "equivalence_group": "routed.mxfp4.swiglu.checked.v1"
+      },
+      "quant": {
+        "weight": "i8",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "K"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "indices",
+          "dtype": "i32",
+          "shape": [
+            "R",
+            "A"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "routes",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "A"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "up",
+          "dtype": "i8",
+          "shape": [
+            "E",
+            "U"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "up_scale",
+          "dtype": "i8",
+          "shape": [
+            "E",
+            "M"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "up_bias",
+          "dtype": "bf16",
+          "shape": [
+            "E",
+            "N"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "down",
+          "dtype": "i8",
+          "shape": [
+            "E",
+            "W"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "down_scale",
+          "dtype": "i8",
+          "shape": [
+            "E",
+            "L"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "down_bias",
+          "dtype": "bf16",
+          "shape": [
+            "E",
+            "K"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "K"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "R",
+        "K",
+        "A",
+        "E",
+        "W",
+        "L",
+        "U",
+        "M",
+        "N"
+      ],
+      "impl": {
+        "function": "ck_routed_mxfp4_swiglu_checked",
+        "c_declaration": "int ck_routed_mxfp4_swiglu_checked(const float* input, size_t input_elements, const int32_t* indices, size_t indices_elements, const float* routes, size_t routes_elements, const void* up, size_t up_elements, const void* up_scale, size_t up_scale_elements, const uint16_t* up_bias, size_t up_bias_elements, const void* down, size_t down_elements, const void* down_scale, size_t down_scale_elements, const uint16_t* down_bias, size_t down_bias_elements, float* output, size_t output_elements, size_t r_dim, size_t k_dim, size_t a_dim, size_t e_dim, size_t w_dim, size_t l_dim, size_t u_dim, size_t m_dim, size_t n_dim);",
+        "sources": [
+          "src/kernels/wide_decoder_kernels.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "indices",
+            "source": "activation:indices",
+            "cast": "const int32_t*",
+            "ports": [
+              "input:indices"
+            ]
+          },
+          {
+            "name": "indices_elements",
+            "source": "runtime:indices_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "routes",
+            "source": "activation:routes",
+            "cast": "const float*",
+            "ports": [
+              "input:routes"
+            ]
+          },
+          {
+            "name": "routes_elements",
+            "source": "runtime:routes_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "up",
+            "source": "weight:up",
+            "cast": "const void*",
+            "ports": [
+              "weight:up"
+            ]
+          },
+          {
+            "name": "up_elements",
+            "source": "runtime:up_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "up_scale",
+            "source": "weight:up_scale",
+            "cast": "const void*",
+            "ports": [
+              "weight:up_scale"
+            ]
+          },
+          {
+            "name": "up_scale_elements",
+            "source": "runtime:up_scale_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "up_bias",
+            "source": "weight:up_bias",
+            "cast": "const uint16_t*",
+            "ports": [
+              "weight:up_bias"
+            ]
+          },
+          {
+            "name": "up_bias_elements",
+            "source": "runtime:up_bias_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "down",
+            "source": "weight:down",
+            "cast": "const void*",
+            "ports": [
+              "weight:down"
+            ]
+          },
+          {
+            "name": "down_elements",
+            "source": "runtime:down_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "down_scale",
+            "source": "weight:down_scale",
+            "cast": "const void*",
+            "ports": [
+              "weight:down_scale"
+            ]
+          },
+          {
+            "name": "down_scale_elements",
+            "source": "runtime:down_scale_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "down_bias",
+            "source": "weight:down_bias",
+            "cast": "const uint16_t*",
+            "ports": [
+              "weight:down_bias"
+            ]
+          },
+          {
+            "name": "down_bias_elements",
+            "source": "runtime:down_bias_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "r_dim",
+            "source": "runtime:r_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "k_dim",
+            "source": "runtime:k_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "a_dim",
+            "source": "runtime:a_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "e_dim",
+            "source": "runtime:e_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "w_dim",
+            "source": "runtime:w_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "l_dim",
+            "source": "runtime:l_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "u_dim",
+            "source": "runtime:u_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "m_dim",
+            "source": "runtime:m_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "n_dim",
+            "source": "runtime:n_dim",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "R": "r_dim",
+          "K": "k_dim",
+          "A": "a_dim",
+          "E": "e_dim",
+          "W": "w_dim",
+          "L": "l_dim",
+          "U": "u_dim",
+          "M": "m_dim",
+          "N": "n_dim"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "input_elements",
+            "rows": "r_dim",
+            "width": "k_dim",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "indices",
+            "elements": "indices_elements",
+            "rows": "r_dim",
+            "width": "a_dim",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "routes",
+            "elements": "routes_elements",
+            "rows": "r_dim",
+            "width": "a_dim",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "up",
+            "elements": "up_elements",
+            "rows": "e_dim",
+            "width": "u_dim",
+            "element_bytes": 1
+          },
+          {
+            "pointer": "up_scale",
+            "elements": "up_scale_elements",
+            "rows": "e_dim",
+            "width": "m_dim",
+            "element_bytes": 1
+          },
+          {
+            "pointer": "up_bias",
+            "elements": "up_bias_elements",
+            "rows": "e_dim",
+            "width": "n_dim",
+            "element_bytes": 2
+          },
+          {
+            "pointer": "down",
+            "elements": "down_elements",
+            "rows": "e_dim",
+            "width": "w_dim",
+            "element_bytes": 1
+          },
+          {
+            "pointer": "down_scale",
+            "elements": "down_scale_elements",
+            "rows": "e_dim",
+            "width": "l_dim",
+            "element_bytes": 1
+          },
+          {
+            "pointer": "down_bias",
+            "elements": "down_bias_elements",
+            "rows": "e_dim",
+            "width": "k_dim",
+            "element_bytes": 2
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": "r_dim",
+            "width": "k_dim",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_gpt_oss.py"
+        ]
+      },
+      "notes": "E2M1 low nibble first and E8M0 per 32 values. Ordered FP32 block sums. BF16 dots, bias and interleaved SwiGLU stages with upper gate clamp 7, symmetric linear clamp 7, alpha 1.702 and linear offset 1. FP32 route-order sum then BF16.",
+      "numerical_capabilities": [
+        {
+          "contract_id": "routed_mxfp4_swiglu_ordered_fp32_v1",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "ck_routed_mxfp4_swiglu_checked",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "none"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
+      "name": "routed_mxfp4_swiglu_checked",
+      "_source_file": "routed_mxfp4_swiglu_checked.json"
+    },
+    {
       "id": "routed_relu2_experts_checked_bf16",
       "op": "routed_relu2_experts_checked",
       "operation_interface": "moe.routed_relu2.bf16_fp32_ordered.v1",
@@ -171472,6 +172203,215 @@
       "_source_file": "select_next_id_checked_f32.json"
     },
     {
+      "id": "selected_softmax_checked",
+      "op": "selected_softmax_checked",
+      "operation_interface": "selected.softmax.checked.v1",
+      "variant": "serial",
+      "selection": {
+        "status": "candidate",
+        "priority": 90,
+        "phases": [
+          "prefill"
+        ],
+        "equivalence_group": "selected.softmax.checked.v1"
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "scores",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "E"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "indices",
+          "dtype": "i32",
+          "shape": [
+            "R",
+            "A"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "routes",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "A"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "R",
+        "E",
+        "A"
+      ],
+      "impl": {
+        "function": "ck_selected_softmax_checked",
+        "c_declaration": "int ck_selected_softmax_checked(const float* scores, size_t scores_elements, int32_t* indices, size_t indices_elements, float* routes, size_t routes_elements, size_t r_dim, size_t e_dim, size_t a_dim);",
+        "sources": [
+          "src/kernels/wide_decoder_kernels.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "scores",
+            "source": "activation:scores",
+            "cast": "const float*",
+            "ports": [
+              "input:scores"
+            ]
+          },
+          {
+            "name": "scores_elements",
+            "source": "runtime:scores_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "indices",
+            "source": "output:indices",
+            "cast": "int32_t*",
+            "ports": [
+              "output:indices"
+            ]
+          },
+          {
+            "name": "indices_elements",
+            "source": "runtime:indices_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "routes",
+            "source": "output:routes",
+            "cast": "float*",
+            "ports": [
+              "output:routes"
+            ]
+          },
+          {
+            "name": "routes_elements",
+            "source": "runtime:routes_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "r_dim",
+            "source": "runtime:r_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "e_dim",
+            "source": "runtime:e_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "a_dim",
+            "source": "runtime:a_dim",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "R": "r_dim",
+          "E": "e_dim",
+          "A": "a_dim"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "scores",
+            "elements": "scores_elements",
+            "rows": "r_dim",
+            "width": "e_dim",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "indices",
+            "elements": "indices_elements",
+            "rows": "r_dim",
+            "width": "a_dim",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "routes",
+            "elements": "routes_elements",
+            "rows": "r_dim",
+            "width": "a_dim",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_gpt_oss.py"
+        ]
+      },
+      "notes": "Top k by descending logit, lower index first on ties. FP32 max-shift softmax only on selected logits in selection order, BF16 route weights.",
+      "numerical_capabilities": [
+        {
+          "contract_id": "selected_softmax_ordered_fp32_v1",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "ck_selected_softmax_checked",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "none"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
+      "name": "selected_softmax_checked",
+      "_source_file": "selected_softmax_checked.json"
+    },
+    {
       "id": "sigmoid_gate_rows_checked_f32",
       "op": "sigmoid_gate_rows_checked",
       "operation_interface": "activation.sigmoid_gate.checked.fp32.v1",
@@ -172911,6 +173851,350 @@
       },
       "name": "silu_strided_f32_checked",
       "_source_file": "silu_strided_f32_checked.json"
+    },
+    {
+      "id": "sink_gqa_step_checked",
+      "op": "sink_gqa_step_checked",
+      "operation_interface": "sink.gqa.step.checked.v1",
+      "variant": "serial",
+      "selection": {
+        "status": "candidate",
+        "priority": 90,
+        "phases": [
+          "prefill"
+        ],
+        "equivalence_group": "sink.gqa.step.checked.v1"
+      },
+      "quant": {
+        "weight": "bf16",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "packed",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "P"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "cache",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "C"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "position",
+          "dtype": "i32",
+          "shape": [
+            "R",
+            "R"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "sink",
+          "dtype": "bf16",
+          "shape": [
+            "R",
+            "H"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "Q"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "next_cache",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "C"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "R",
+        "P",
+        "Q",
+        "D",
+        "H",
+        "C",
+        "T",
+        "W"
+      ],
+      "impl": {
+        "function": "ck_sink_gqa_step_checked",
+        "c_declaration": "int ck_sink_gqa_step_checked(const float* packed, size_t packed_elements, const float* cache, size_t cache_elements, const int32_t* position, size_t position_elements, const uint16_t* sink, size_t sink_elements, float* output, size_t output_elements, float* next_cache, size_t next_cache_elements, size_t r_dim, size_t p_dim, size_t q_dim, size_t d_dim, size_t h_dim, size_t c_dim, size_t t_dim, size_t w_dim);",
+        "sources": [
+          "src/kernels/wide_decoder_kernels.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "packed",
+            "source": "activation:packed",
+            "cast": "const float*",
+            "ports": [
+              "input:packed"
+            ]
+          },
+          {
+            "name": "packed_elements",
+            "source": "runtime:packed_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "cache",
+            "source": "activation:cache",
+            "cast": "const float*",
+            "ports": [
+              "input:cache"
+            ]
+          },
+          {
+            "name": "cache_elements",
+            "source": "runtime:cache_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "position",
+            "source": "activation:position",
+            "cast": "const int32_t*",
+            "ports": [
+              "input:position"
+            ]
+          },
+          {
+            "name": "position_elements",
+            "source": "runtime:position_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "sink",
+            "source": "weight:sink",
+            "cast": "const uint16_t*",
+            "ports": [
+              "weight:sink"
+            ]
+          },
+          {
+            "name": "sink_elements",
+            "source": "runtime:sink_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "next_cache",
+            "source": "output:next_cache",
+            "cast": "float*",
+            "ports": [
+              "output:next_cache"
+            ]
+          },
+          {
+            "name": "next_cache_elements",
+            "source": "runtime:next_cache_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "r_dim",
+            "source": "runtime:r_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "p_dim",
+            "source": "runtime:p_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "q_dim",
+            "source": "runtime:q_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "d_dim",
+            "source": "runtime:d_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "h_dim",
+            "source": "runtime:h_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "c_dim",
+            "source": "runtime:c_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "t_dim",
+            "source": "runtime:t_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "w_dim",
+            "source": "runtime:w_dim",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "R": "r_dim",
+          "P": "p_dim",
+          "Q": "q_dim",
+          "D": "d_dim",
+          "H": "h_dim",
+          "C": "c_dim",
+          "T": "t_dim",
+          "W": "w_dim"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "packed",
+            "elements": "packed_elements",
+            "rows": "r_dim",
+            "width": "p_dim",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "cache",
+            "elements": "cache_elements",
+            "rows": "t_dim",
+            "width": "c_dim",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "position",
+            "elements": "position_elements",
+            "rows": "r_dim",
+            "width": "r_dim",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "sink",
+            "elements": "sink_elements",
+            "rows": "r_dim",
+            "width": "h_dim",
+            "element_bytes": 2
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": "r_dim",
+            "width": "q_dim",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "next_cache",
+            "elements": "next_cache_elements",
+            "rows": "t_dim",
+            "width": "c_dim",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_gpt_oss.py"
+        ]
+      },
+      "notes": "Causal GQA with learned per-head sink. Dot in ascending FP32, BF16 score then scale, FP32 softmax including sink last, BF16 probabilities, ordered FP32 value sum then BF16.",
+      "numerical_capabilities": [
+        {
+          "contract_id": "sink_gqa_step_ordered_fp32_v1",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "ck_sink_gqa_step_checked",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "none"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
+      "name": "sink_gqa_step_checked",
+      "_source_file": "sink_gqa_step_checked.json"
     },
     {
       "id": "sinusoidal_constant_tables_f32_checked",
@@ -183853,6 +185137,250 @@
       "notes": "Split [window, token, 3, head, channel] into three [window, head, token, channel] buffers. Copies BF16 bits, preserves projected padding, and requires all outputs and the packed input to be disjoint.",
       "name": "window_qkv_split_bf16_checked",
       "_source_file": "window_qkv_split_bf16_checked.json"
+    },
+    {
+      "id": "yarn_qkv_checked",
+      "op": "yarn_qkv_checked",
+      "operation_interface": "yarn.qkv.checked.v1",
+      "variant": "serial",
+      "selection": {
+        "status": "candidate",
+        "priority": 90,
+        "phases": [
+          "prefill"
+        ],
+        "equivalence_group": "yarn.qkv.checked.v1"
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "packed",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "P"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "position",
+          "dtype": "i32",
+          "shape": [
+            "R",
+            "R"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "rotated",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "P"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "R",
+        "P",
+        "Q",
+        "D",
+        "C",
+        "B",
+        "F",
+        "S"
+      ],
+      "impl": {
+        "function": "ck_yarn_qkv_checked",
+        "c_declaration": "int ck_yarn_qkv_checked(const float* packed, size_t packed_elements, const int32_t* position, size_t position_elements, float* rotated, size_t rotated_elements, size_t r_dim, size_t p_dim, size_t q_dim, size_t d_dim, size_t c_dim, size_t b_dim, size_t f_dim, size_t s_dim);",
+        "sources": [
+          "src/kernels/wide_decoder_kernels.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "packed",
+            "source": "activation:packed",
+            "cast": "const float*",
+            "ports": [
+              "input:packed"
+            ]
+          },
+          {
+            "name": "packed_elements",
+            "source": "runtime:packed_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "position",
+            "source": "activation:position",
+            "cast": "const int32_t*",
+            "ports": [
+              "input:position"
+            ]
+          },
+          {
+            "name": "position_elements",
+            "source": "runtime:position_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "rotated",
+            "source": "output:rotated",
+            "cast": "float*",
+            "ports": [
+              "output:rotated"
+            ]
+          },
+          {
+            "name": "rotated_elements",
+            "source": "runtime:rotated_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "r_dim",
+            "source": "runtime:r_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "p_dim",
+            "source": "runtime:p_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "q_dim",
+            "source": "runtime:q_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "d_dim",
+            "source": "runtime:d_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "c_dim",
+            "source": "runtime:c_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "b_dim",
+            "source": "runtime:b_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "f_dim",
+            "source": "runtime:f_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "s_dim",
+            "source": "runtime:s_dim",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "R": "r_dim",
+          "P": "p_dim",
+          "Q": "q_dim",
+          "D": "d_dim",
+          "C": "c_dim",
+          "B": "b_dim",
+          "F": "f_dim",
+          "S": "s_dim"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "packed",
+            "elements": "packed_elements",
+            "rows": "r_dim",
+            "width": "p_dim",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "position",
+            "elements": "position_elements",
+            "rows": "r_dim",
+            "width": "r_dim",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "rotated",
+            "elements": "rotated_elements",
+            "rows": "r_dim",
+            "width": "p_dim",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_gpt_oss.py"
+        ]
+      },
+      "notes": "Split-half YaRN with continuous low and high bands at 32 and 1 rotations. BF16 trigonometric factors, products and sums. Preserve V.",
+      "numerical_capabilities": [
+        {
+          "contract_id": "yarn_qkv_ordered_fp32_v1",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "ck_yarn_qkv_checked",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "none"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
+      "name": "yarn_qkv_checked",
+      "_source_file": "yarn_qkv_checked.json"
     },
     {
       "id": "yarn_rope_cache_contiguous_positions_f32",
