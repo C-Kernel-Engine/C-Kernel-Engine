@@ -596,3 +596,33 @@ with FP16 operands, both projections select the native llama-compatible GEMM.
 The align-corners test checks exact FP32 contraction order on the 56 by 72
 position grid. Inspect patch bias, position addition and the first divergent
 layer checkpoint separately in the X-ray report.
+
+### LFM2.5-1.2B-Instruct checked BF16 sessions
+
+Use the config.json, model.safetensors and tokenizer.json files pinned in
+`version/v8/circuits/components/lfm2.json` together in a local weights directory.
+The builder checks circuit and provider declarations before emitting C. It checks
+the generated entry and memory plan before packing weights. The convolution
+uses its own three-row history and the attention cache advances on the same step.
+The output projection shares the token embedding table.
+
+```bash
+python version/v8/scripts/bringup_checklist_v8.py preflight --model lfm2_5_1_2b
+python -m version.v8.scripts.build_lfm2_v8 weights small --context 512
+(cd small && ./ck-chat --tokens 32 'What is 2 + 3? Reply with one digit.')
+(cd small && ./ck-chat --tokens 32)
+python -m tests.replay_gpt_oss_session small
+python -m server.checked_chat small --model lfm2 --port 8080
+```
+
+The shared replay checks the CLI, REPL and loopback API for the same answer.
+Keep ck-chat, base/arena.bin, tokens.bin and chatml.json together.
+The CKE BPE encoder reads the ordered merges and inserts ChatML control IDs
+outside user input. This profile accepts a single user message. The compiled
+limit is 4096 tokens. Use the checked prefix example above with runtime
+`small`, artifact folder `build/bringup/lfm2_5_1_2b` and
+`list(range(1, len(tokens) + 1))` to inspect every step of a short prompt.
+
+Nightly suite `v8_lfm2` checks a generated convolution and attention pair
+through a full history rollover, exact intermediate tensors, an invalid
+arithmetic declaration and a byte-level BPE boundary fixture.

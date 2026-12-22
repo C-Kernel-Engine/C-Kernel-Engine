@@ -40,6 +40,11 @@ def loads(text):
 class Worker:
     def __init__(self, bundle):
         self.harmony = (Path(bundle) / "harmony.json").is_file()
+        self.chatml = (Path(bundle) / "chatml.json").is_file()
+        if self.chatml and self.harmony:
+            raise ValueError("conflicting session profiles")
+        self.stop_tokens = (200002, 199999, 200012) if self.harmony else (2, 7) if self.chatml else (2,)
+        self.vocab = 200019 if self.harmony else 64402 if self.chatml else 262144
         self.process = subprocess.Popen(
             ["./ck-chat", "--worker"], cwd=bundle, stdin=subprocess.PIPE, stdout=subprocess.PIPE
         )
@@ -64,7 +69,7 @@ class Worker:
         data = text.encode()
         if len(data) > 1048576:
             raise ValueError("text too long")
-        if prompt and not self.harmony:
+        if prompt and not (self.harmony or self.chatml):
             raise ValueError("not a Harmony session")
         command = "P" if prompt else "E"
         self.writer.write(f"{command} {len(data)}\n".encode() + data)
@@ -78,7 +83,7 @@ class Worker:
         if (
             not ids
             or not 1 <= limit <= self.capacity - len(ids) + 1
-            or any(type(t) != int or not 0 <= t < (200019 if self.harmony else 262144) for t in ids)
+            or any(type(t) != int or not 0 <= t < self.vocab for t in ids)
         ):
             raise ValueError("invalid native session input")
         self.writer.write(f"G {len(ids)} {limit}\n".encode() + struct.pack(f"={len(ids)}i", *ids))
@@ -97,7 +102,7 @@ class Worker:
                     flush=True,
                 )
             yield token, data
-            if token in ((200002, 199999, 200012) if self.harmony else (2,)):
+            if token in self.stop_tokens:
                 break
 
 
@@ -110,7 +115,7 @@ def call_identity(message):
     ]
 
 
-class HarmonyChat:
+class SingleTurnChat:
     """Single user turn. The C worker owns template formatting and tokenization."""
 
     def __init__(self, worker, model):
@@ -136,6 +141,14 @@ class HarmonyChat:
             raise ValueError("generation exceeds context")
         return ids, limit, ()
 
+    def finish(self, body, ids, names, output):
+        ended = bool(output and output[-1][0] in self.worker.stop_tokens)
+        text = b"".join(piece for _, piece in (output[:-1] if ended else output)).decode(
+            errors="strict" if ended else "replace")
+        return dict(role="assistant", content=text), "stop" if ended else "length"
+
+
+class HarmonyChat(SingleTurnChat):
     def finish(self, body, ids, names, output):
         pieces = []
         visible = False
@@ -440,6 +453,14 @@ class Handler(BaseHTTPRequestHandler):
                 self.respond(502, {"error": {"message": "invalid native output"}})
 
 
+def session_chat(worker, model=None):
+    if worker.harmony:
+        return HarmonyChat(worker, model or "gpt-oss")
+    if worker.chatml:
+        return SingleTurnChat(worker, model or "lfm2")
+    return Chat(worker, model or "nano")
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("bundle", type=Path)
@@ -448,5 +469,5 @@ if __name__ == "__main__":
     args = p.parse_args()
     with HTTPServer(("127.0.0.1", args.port), Handler) as http:
         with closing(Worker(args.bundle)) as worker:
-            http.chat = (HarmonyChat if worker.harmony else Chat)(worker, args.model or ("gpt-oss" if worker.harmony else "nano"))
+            http.chat = session_chat(worker, args.model)
             http.serve_forever()

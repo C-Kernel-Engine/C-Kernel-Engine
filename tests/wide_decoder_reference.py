@@ -49,8 +49,28 @@ def mx_projection(x, data, scales, rows, columns):
 def expected(op, x, w):
     if op == "bf16_affine":
         return bf(ordered_logits(x[0], w[0]) + w[1].float())
-    if op in ("yarn_qkv", "sink_gqa_step", "selected_softmax"):
+    if op in ("yarn_qkv", "sink_gqa_step", "selected_softmax", "plain_gqa_step", "split_rope_pack"):
         params = x.pop()
+    if op == "rms_then_scale":
+        from tests.wide_ordered_reference import ordered_sqrt
+        rows = x[0].reshape(-1, w[0].numel())
+        factor = ordered_sqrt(serial(rows.square(), keepdim=True) / rows.shape[1] + 1e-5).reciprocal()
+        return bf(bf(rows * factor) * w[0])
+    if op == "bf16_swiglu":
+        return bf(bf(x[0] * sigmoid(x[0])) * x[1])
+    if op == "gated_fir":
+        b, c, row = x[0].chunk(3, -1)
+        state = torch.cat((x[1][1:], bf(b*row)), 0)
+        filtered = bf(serial(state.T * w[0]))
+        return bf(c*filtered), state
+    if op == "split_rope_pack":
+        q, k, v, pos = x
+        d = q.shape[-1]
+        angles = pos.item() / (params["B"] ** (torch.arange(0,d,2).float() / d))
+        cos, sin = bf(torch.cos(angles)), bf(torch.sin(angles))
+        a, b = torch.cat([q,k], dim=0).chunk(2,-1)
+        keys = torch.cat([bf(bf(a*cos) - bf(b*sin)),bf(bf(b*cos) + bf(a*sin))], dim=1)
+        return torch.cat([keys.reshape(1,-1),v], dim=1)
     if op == "yarn_qkv":
         import math
         width, offset = params["D"], params["Q"] + params["C"] // 2
@@ -65,19 +85,20 @@ def expected(op, x, w):
         a, b = x[0][:, :offset].reshape(-1, width).chunk(2, 1)
         rotated = torch.cat((bf(bf(a*c) - bf(b*s)), bf(bf(b*c) + bf(a*s))), 1)
         return torch.cat((rotated.reshape(1, -1), x[0][:, offset:]), 1)
-    if op == "sink_gqa_step":
+    if op in ("sink_gqa_step", "plain_gqa_step"):
         q, kv = x[0].split([params["Q"], params["C"]], 1)
         cache, pos = x[1].clone(), x[2].item()
         cache[pos] = kv
         d, heads = params["D"], params["H"]
-        active = cache[max(0, pos + 1 - params["W"]):pos + 1]
+        active = cache[max(0, pos + 1 - params.get("W",params["T"])):pos + 1]
         keys, values = [v.reshape(len(active), -1, d).repeat_interleave(
             heads * d // v.shape[-1], dim=1) for v in active.chunk(2, 1)]
         scores = bf(bf(serial(keys * q.reshape(heads, d))) * (d ** -.5))
-        scores = torch.cat([scores, w[0].float()], 0)
+        if op == "sink_gqa_step":
+            scores = torch.cat([scores, w[0].float()], 0)
         exps = unary(scores - scores.amax(dim=0), "expf")
         probs = bf(exps / serial(exps, 0))
-        return bf(serial(values * probs[:-1, :, None], 0)), cache
+        return bf(serial(values * probs[:len(active), :, None], 0)), cache
     if op == "selected_softmax":
         ids = x[0].argsort(descending=True, stable=True)[:, :params["A"]]
         scores = x[0].gather(1, ids)
@@ -188,7 +209,7 @@ def compare(seq, memory, arena, *, propagate=False, state=None, capture=None, ro
                 continue
             refs = ordered_logits(inputs[0], weights[0])
         else:
-            if op in ("yarn_qkv", "sink_gqa_step", "selected_softmax"):
+            if op in ("yarn_qkv", "sink_gqa_step", "selected_softmax", "plain_gqa_step", "split_rope_pack"):
                 inputs.append(node["params"])
             refs = expected(op, inputs, weights)
         if not isinstance(refs, tuple):
