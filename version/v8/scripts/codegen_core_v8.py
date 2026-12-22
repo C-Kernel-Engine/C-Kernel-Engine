@@ -789,6 +789,10 @@ class VisionInputProbe(NamedTuple):
     dimensions: tuple[str, ...]
     output_dimensions: tuple[str, ...]
     frontend: bool
+    alternatives: tuple[str, ...] = ()
+
+    def accepts(self, function: str) -> bool:
+        return function == self.function or function in self.alternatives
 
 
 # Diagnostic bindings only. Provider selection remains owned by the resolved IR.
@@ -798,8 +802,8 @@ VISION_INPUT_PROBES = {
         "rowwise_bias_add", ("rows", "dim"), ("grid_h", "grid_w", "embed_dim"), True),
     "position_input": VisionInputProbe(
         "patch_bias_add", "x", "patch_bias", "position_embeddings", "x",
-        "position_embeddings_add_tiled_2d_align_corners", ("grid_h", "grid_w", "embed_dim"),
-        ("rows", "dim"), True),
+        "position_embeddings_add_tiled_2d_align_corners_ggml", ("grid_h", "grid_w", "embed_dim"),
+        ("rows", "dim"), True, ("position_embeddings_add_tiled_2d_align_corners",)),
     "qkv_input": VisionInputProbe(
         "layernorm", "output", "ln1", "qkv_packed_proj", "A",
         "gemm_nt_q8_0_q8_0_contract", ("M", "K"), ("tokens", "d_model"), False),
@@ -1801,7 +1805,7 @@ def emit_op(
     dump_vision = dump and dump_mode == "vision_qwen3vl"
     if dump_vision:
         for name, probe in VISION_INPUT_PROBES.items():
-            if (op_name, function) != (probe.consumer, probe.function):
+            if op_name != probe.consumer or not probe.accepts(function):
                 continue
             bound = {a["name"]: a["expr"] for a in args}
             count = " * ".join(f"({bound[key]})" for key in probe.dimensions)

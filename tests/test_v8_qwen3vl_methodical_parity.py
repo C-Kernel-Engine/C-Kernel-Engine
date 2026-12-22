@@ -95,7 +95,7 @@ class Qwen3VLMethodicalParityTests(unittest.TestCase):
             contracts[contract_id]["spatial_transform"]["coordinate_transform"],
             "align_corners",
         )
-        kernel = load(KERNEL_MAPS / "position_embeddings_add_tiled_2d_align_corners.json")
+        kernel = load(KERNEL_MAPS / "position_embeddings_add_tiled_2d_align_corners_ggml.json")
         capabilities = {row["contract_id"] for row in kernel["numerical_capabilities"]}
         self.assertIn(contract_id, capabilities)
 
