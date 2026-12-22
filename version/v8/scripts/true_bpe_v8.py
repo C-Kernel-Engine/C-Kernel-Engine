@@ -44,7 +44,7 @@ def _library():
 class ByteBPE:
     """Use the publisher's Unicode boundaries before CKE byte mapping and merges."""
 
-    def __init__(self, data):
+    def __init__(self, data, *, digit_triples=False):
         self._added = {item["id"]: SimpleNamespace(**item) for item in data["added_tokens"]}
         self._vocab = data["model"]["vocab"]
         self._sizes = {i: len(name.encode()) for name, i in self._vocab.items()}
@@ -53,7 +53,11 @@ class ByteBPE:
         if not h:
             raise MemoryError("creating CKE BPE")
         weakref.finalize(self, lib.ck_true_bpe_free, h)
-        lib.ck_true_bpe_set_config(h, c.byref(_Config(False, False, True, 1, lib.ck_true_bpe_case_split_policy())))
+        policy = lib.ck_true_bpe_case_split_policy()
+        if digit_triples:
+            lib.ck_true_bpe_case_split_triples_policy.argtypes = []
+            policy = lib.ck_true_bpe_case_split_triples_policy()
+        lib.ck_true_bpe_set_config(h, c.byref(_Config(False, False, True, 1, policy)))
         for name, i in self._vocab.items():
             if lib.ck_true_bpe_add_token(h, name.encode(), i, 0):
                 raise ValueError("cannot register BPE token")
@@ -86,10 +90,12 @@ class ByteBPE:
         tokens = []
         for item in ids:
             i = int(item)
+            # Publisher controls may be outside the byte vocabulary.
+            if skip_special_tokens and i in self._added and self._added[i].special:
+                continue
             if i not in self._sizes:
                 raise ValueError("unknown token ID")
-            if not (skip_special_tokens and i in self._added and self._added[i].special):
-                tokens.append(i)
+            tokens.append(i)
         size = 1 + sum(self._sizes[i] for i in tokens)
         if size >= 2**31:
             raise ValueError("decoded text too large")

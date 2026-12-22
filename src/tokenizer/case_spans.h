@@ -118,6 +118,20 @@ static int decode_utf8_scalar(const unsigned char *s, int len, int *out_cp, int 
     return -1;
 }
 
+enum { CK_NUM_SINGLE, CK_NUM_RIGHT_TRIPLES, CK_NUM_LEFT_TRIPLES, CK_NUM_O200K, CK_NUM_CL100K };
+
+static int ck_contraction(const char *text, int at, int len) {
+    if (len - at >= 2 && text[at] == 39) {
+        int a = text[at + 1] | 32;
+        int b = len - at >= 3 ? text[at + 2] | 32 : 0;
+        if (a == 's' || a == 't' || a == 'm' || a == 'd')
+            return 2;
+        else if ((a == 'r' && b == 'e') || (a == 'v' && b == 'e') || (a == 'l' && b == 'l'))
+            return 3;
+    }
+    return 0;
+}
+
 static int ck_case_spans(const char *text, int len, int32_t *ends, int group_numbers) {
     if ((size_t)len > SIZE_MAX / sizeof(int32_t))
         return -1;
@@ -132,11 +146,28 @@ static int ck_case_spans(const char *text, int len, int32_t *ends, int group_num
             (width == 3 && cp < 2048) || (width == 4 && cp < 65536))
             goto done;
         classes[n] = split_class(cp);
+        /* cl100k uses letter runs without case boundaries. Combining marks
+         * are nonletters, and a slash cannot extend a newline suffix. */
+        if (group_numbers == CK_NUM_CL100K) {
+            if (classes[n] & (MARK | SLASH))
+                classes[n] = 0;
+            else if (classes[n] & (UP | LOW))
+                classes[n] = LOW;
+        }
         pos += width;
         ends[n++] = pos;
     }
     for (int i = 0; i < n;) {
-        if (group_numbers && (classes[i] & NUMBER)) {
+        /* A greedy Unicode number{1,3} starts at the left edge. Tekken
+         * instead aligns its groups to the right edge of the entire run. */
+        if ((group_numbers == CK_NUM_CL100K || group_numbers == CK_NUM_LEFT_TRIPLES || group_numbers == CK_NUM_O200K) && (classes[i] & NUMBER)) {
+            int start = i++;
+            while (i < n && i - start < 3 && (classes[i] & NUMBER))
+                ++i;
+            ends[count++] = ends[i - 1];
+            continue;
+        }
+        if (group_numbers == CK_NUM_RIGHT_TRIPLES && (classes[i] & NUMBER)) {
             int stop = i + 1;
             while (stop < n && (classes[stop] & NUMBER))
                 ++stop;
@@ -150,9 +181,16 @@ static int ck_case_spans(const char *text, int len, int32_t *ends, int group_num
             }
             continue;
         }
-        int next = split_next(classes, i, n);
+        int suffix = group_numbers == CK_NUM_CL100K ? ck_contraction(text, i ? ends[i-1] : 0, len) : 0;
+        int next = suffix ? i + suffix : split_next(classes, i, n);
         if (next <= i)
             goto done;
+        /* o200k attaches an optional case-insensitive contraction to a word.
+         * The suffix characters are ASCII, so byte and scalar counts agree. */
+        if (group_numbers == CK_NUM_O200K && (classes[next - 1] & (UP | LOW))) {
+            int at = ends[next - 1];
+            next += ck_contraction(text, at, len);
+        }
         ends[count++] = ends[next - 1];
         i = next;
     }

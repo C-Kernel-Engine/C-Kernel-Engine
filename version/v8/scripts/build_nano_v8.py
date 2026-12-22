@@ -45,14 +45,13 @@ def pack(folder, seq, layout, tensors, reuse=None):
             pattern = seq.names[key]
             shape, dtype = seq.graph.weights[key]
             count = shape[0] if "*" in pattern else 1
-            width = seq.d["latent"]
-            inner = seq.d["mix_width"]
             out.seek(i["abs_offset"])
             for j in range(count):
                 n = pattern.replace("*", str(j))
                 source, start, size, physical, storage = tensors[n]
                 expected = shape
                 if "*" in pattern:
+                    width, inner = seq.d["latent"], seq.d["mix_width"]
                     rows, cols = (inner, width) if ".w1." in n else (width, inner)
                     expected = [rows, cols // (32 if n.endswith("_scale") else 2)]
                 if (
@@ -92,7 +91,7 @@ def pack(folder, seq, layout, tensors, reuse=None):
     return layout["arena"]["total_size"]
 
 
-def emit(folder, seq, layout, stored_size=0):
+def emit(folder, seq, layout, stored_size=0, embedding_name="tok_embeddings.weight"):
     buffers = {i["name"]: i for i in layout["activations"]["buffers"]}
 
     def offset(key):
@@ -105,7 +104,7 @@ def emit(folder, seq, layout, stored_size=0):
             raise ValueError(a)
         slots.append("{%d,%d,%d}" % (offset(a), offset(b), buffers[a]["size"]))
     embeddings = next(
-        i["abs_offset"] for i in layout["weights"]["entries"] if i["name"] == "tok_embeddings.weight"
+        i["abs_offset"] for i in layout["weights"]["entries"] if i["name"] == embedding_name
     )
     entry = seq.graph.circuit["native_entry"]["function"]
     return f"""extern int {entry}(uint8_t *,size_t);

@@ -1,4 +1,4 @@
-"""Loopback OpenAI chat transport for the checked native Tekken session."""
+"""Loopback OpenAI chat transport for the checked native sessions."""
 
 import argparse
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -39,6 +39,12 @@ def loads(text):
 
 class Worker:
     def __init__(self, bundle):
+        self.harmony = (Path(bundle) / "harmony.json").is_file()
+        self.chatml = (Path(bundle) / "chatml.json").is_file()
+        if self.chatml and self.harmony:
+            raise ValueError("conflicting session profiles")
+        self.stop_tokens = (200002, 199999, 200012) if self.harmony else (2, 7) if self.chatml else (2,)
+        self.vocab = 200019 if self.harmony else 64402 if self.chatml else 262144
         self.process = subprocess.Popen(
             ["./ck-chat", "--worker"], cwd=bundle, stdin=subprocess.PIPE, stdout=subprocess.PIPE
         )
@@ -57,13 +63,16 @@ class Worker:
         self.reader.close()
         self.process.wait()
 
-    def encode(self, text):
+    def encode(self, text, *, prompt=False):
         if not isinstance(text, str) or "\0" in text:
             raise ValueError("expected UTF-8 text")
         data = text.encode()
         if len(data) > 1048576:
             raise ValueError("text too long")
-        self.writer.write(f"E {len(data)}\n".encode() + data)
+        if prompt and not (self.harmony or self.chatml):
+            raise ValueError("not a Harmony session")
+        command = "P" if prompt else "E"
+        self.writer.write(f"{command} {len(data)}\n".encode() + data)
         self.writer.flush()
         count, *ids = map(int, self.reader.readline().split())
         if count != len(ids):
@@ -74,7 +83,7 @@ class Worker:
         if (
             not ids
             or not 1 <= limit <= self.capacity - len(ids) + 1
-            or any(type(t) != int or not 0 <= t < 262144 for t in ids)
+            or any(type(t) != int or not 0 <= t < self.vocab for t in ids)
         ):
             raise ValueError("invalid native session input")
         self.writer.write(f"G {len(ids)} {limit}\n".encode() + struct.pack(f"={len(ids)}i", *ids))
@@ -93,7 +102,7 @@ class Worker:
                     flush=True,
                 )
             yield token, data
-            if token == 2:
+            if token in self.stop_tokens:
                 break
 
 
@@ -104,6 +113,58 @@ def call_identity(message):
         (call["id"], call["type"], call["function"]["name"], dumps(loads(call["function"]["arguments"])))
         for call in message.get("tool_calls", [])
     ]
+
+
+class SingleTurnChat:
+    """Single user turn. The C worker owns template formatting and tokenization."""
+
+    def __init__(self, worker, model):
+        self.worker = worker
+        self.model = model
+
+    def prepare(self, body):
+        if (not isinstance(body, dict) or body.get("model") != self.model
+                or body.keys() - {"model", "messages", "max_tokens", "temperature", "stream"}
+                or body.get("temperature", 0) != 0):
+            raise ValueError("expected greedy text generation")
+        messages = body.get("messages")
+        if not isinstance(messages, list) or len(messages) != 1:
+            raise ValueError("expected a single user turn")
+        message = messages[0]
+        if (not isinstance(message, dict) or set(message) != {"role", "content"}
+                or message["role"] != "user" or not message["content"]):
+            raise ValueError("expected a user message")
+        ids = self.worker.encode(message["content"], prompt=True)
+        remaining = self.worker.capacity - len(ids) + 1
+        limit = body.get("max_tokens", min(128, remaining))
+        if type(limit) is not int or not 1 <= limit <= remaining:
+            raise ValueError("generation exceeds context")
+        return ids, limit, ()
+
+    def finish(self, body, ids, names, output):
+        ended = bool(output and output[-1][0] in self.worker.stop_tokens)
+        text = b"".join(piece for _, piece in (output[:-1] if ended else output)).decode(
+            errors="strict" if ended else "replace")
+        return dict(role="assistant", content=text), "stop" if ended else "length"
+
+
+class HarmonyChat(SingleTurnChat):
+    def finish(self, body, ids, names, output):
+        pieces = []
+        visible = False
+        for i, (token, data) in enumerate(output):
+            if token == 200012:
+                raise ValueError("tool calls unsupported")
+            if token in (200002, 199999):
+                if not visible:
+                    raise ValueError("no final message")
+                return dict(role="assistant", content=b"".join(pieces).decode()), "stop"
+            if token >= 199998:
+                visible = (token == 200008 and i >= 2 and
+                           output[i-2][0] == 200005 and output[i-1][0] == 17196)
+            elif visible:
+                pieces.append(data)
+        return dict(role="assistant", content=b"".join(pieces).decode(errors="replace")), "length"
 
 
 class Chat:
@@ -392,13 +453,21 @@ class Handler(BaseHTTPRequestHandler):
                 self.respond(502, {"error": {"message": "invalid native output"}})
 
 
+def session_chat(worker, model=None):
+    if worker.harmony:
+        return HarmonyChat(worker, model or "gpt-oss")
+    if worker.chatml:
+        return SingleTurnChat(worker, model or "lfm2")
+    return Chat(worker, model or "nano")
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("bundle", type=Path)
     p.add_argument("--port", type=int, default=8080)
-    p.add_argument("--model", default="nano")
+    p.add_argument("--model")
     args = p.parse_args()
     with HTTPServer(("127.0.0.1", args.port), Handler) as http:
         with closing(Worker(args.bundle)) as worker:
-            http.chat = Chat(worker, args.model)
+            http.chat = session_chat(worker, args.model)
             http.serve_forever()

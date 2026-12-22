@@ -1086,6 +1086,35 @@ permalink: /testing/
     frozen FP16 and decoded Q4_K weights. It checks the input gradient and repeated
     execution. Weight gradients and differentiation through rounding are separate problems.</p>
 
+  <h2 id="mixed-prefix-replay">Test every ordered pair of mixed-prefix blocks</h2>
+  <p>Run the notebook circuit checks from the repository root.</p>
+  <pre><code>python scripts/nightly_runner.py --tests v8_block_compositions</code></pre>
+  <p>Four schedules of five blocks cover all 16 ordered pairs, including a block followed
+    by another of the same type. Each schedule runs with distinct weights and again with
+    the first two blocks sharing weights. The tests check generated calls and buffer
+    offsets, then compare intermediate values with independent NumPy calculations.</p>
+  <p>The training check uses a fixed sequence of GQA, DeltaNet, window attention and
+    two full-attention blocks that share weights. PyTorch supplies the initial loss,
+    scores and parameter gradients. The update must stay finite after one epoch.
+    This check does not measure convergence or cover training for every pair.</p>
+  <p>When investigating a mismatch, check which arithmetic the reference uses.
+    The SSM convolution tests compare separate and fused multiply-add calculations.
+    The GEMM tests check bias placement across serial, range and parallel calls.
+    For a composed circuit, inspect <code>composite_circuit_providers</code> in the
+    audit report to see which component or bridge has independent evidence.
+    Full model output and cache behavior still need their own comparisons.</p>
+
+  <h2 id="wan-provider-evidence">Verify Wan video providers</h2>
+  <p>Run the generated cases against PyTorch to check video ingress, convolution tile tails,
+    residual blocks, temporal stride and VAE encoder moments.</p>
+  <pre><code>python3 -m pytest -v tests/test_v8_wan_video_ingress.py -k generated</code></pre>
+  <p>For release weights, set <code>CK_COSMOS_WAN_VAE</code> to the pinned Cosmos DROID
+    Wan VAE shard and rerun the suite without <code>-k generated</code>. The fixture checks
+    the shard checksum. Missing weights skip the release cases, so report those separately.</p>
+  <p>When adding a provider comparison, record its exact pytest case ID, including any
+    parameter suffix, in <code>version/v8/testing/kernel_oracles.json</code>. Enable pytest
+    on the nightly suite so the audit can match each result to its provider.</p>
+
   <h2>Runtime oracle diagnostics</h2>
   <p>Upstream gitlinks live under <code>third_party/oracles/</code>. CKE-owned
     helpers and patches live under <code>third_party/diagnostics/</code>.

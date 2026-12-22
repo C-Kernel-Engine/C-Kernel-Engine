@@ -74,6 +74,56 @@ static float *step(Model *m, int id, size_t pos) {
 }
 #include "bf16_utils.h"
 #include "ck_rank_bpe.h"
+#if defined(CK_O200K) || defined(CK_CHATML)
+#define CK_SINGLE_TEXT
+#ifdef CK_O200K
+#include "checked_harmony.h"
+#else
+#include "checked_chatml.h"
+#endif
+static void generate(const char *line, int limit, int mtp, int harness, int raw) {
+    int ids[4097];
+    int n = raw ? ck_rank_encode(line, ids, base.capacity) : chat_prompt(line, ids, base.capacity);
+    if (mtp || n <= 0 || (size_t)(n + limit - 1) > base.capacity)
+        die("invalid prompt, mode or context length");
+    memset(base.arena + base.start, 0, base.size - base.start);
+    if (harness)
+        printf("{\"prompt_tokens\":%d,\"tokens\":[", n);
+#ifdef CK_O200K
+    int visible = raw;
+#else
+    int visible = 1;
+#endif
+    for (int i = 0; i < n + limit - 1; ++i) {
+        float *scores = step(&base, ids[i], i);
+        if (i + 1 < n)
+            continue;
+        int next = ids[i + 1] = argmax_f32(scores, VOCAB);
+        if (!ck_rank_length(next))
+            die("unassigned token");
+        if (harness)
+            printf("%s%d", i + 1 == n ? "" : ",", next);
+#ifdef CK_O200K
+        else if (next >= 199998) {
+            visible = next == MESSAGE && i >= n + 1 && ids[i - 1] == CHANNEL && ids[i] == FINAL;
+        }
+#endif
+        else if (visible && !stopped(next))
+            ck_rank_print(next);
+        fflush(stdout);
+        if (stopped(next))
+            break;
+    }
+    if (harness)
+        printf("]}");
+    puts("");
+    fflush(stdout);
+}
+
+enum { SESSION_MAX_CONTEXT = 4096, DEFAULT_LIMIT = 128 };
+#else
+enum { DEFAULT_LIMIT = 8 };
+static int stopped(int token) { return token == 2; }
 static int has_image;
 static void read_rgb(const char *path, int mtp) {
     FILE *f = fopen(path, "rb");
@@ -161,6 +211,7 @@ static void generate(const char *line, int limit, int mtp, int harness, int raw)
     puts("");
     fflush(stdout);
 }
+#endif
 /* Private, single-client transport. Binary text frames preserve UTF-8 fragments
  * and newlines. Only identical, already evaluated prefixes can reuse state. */
 static void worker(void) {
@@ -171,14 +222,26 @@ static void worker(void) {
     fflush(stdout);
     while (fgets(line, sizeof line, stdin)) {
         unsigned n, limit;
-        if (sscanf(line, "E %u", &n) == 1) {
+        if (sscanf(line, "E %u", &n) == 1
+#ifdef CK_SINGLE_TEXT
+            || sscanf(line, "P %u", &n) == 1
+#endif
+        ) {
             if (n > 1048576)
                 die("oversized input");
             char *text = malloc((size_t)n + 1);
             if (!text || fread(text, 1, n, stdin) != n)
                 die("invalid input");
             text[n] = 0;
-            int count = memchr(text, 0, n) ? -1 : ck_rank_encode(text, ids, (int)base.capacity);
+            int count = -1;
+            if (!memchr(text, 0, n)) {
+#ifdef CK_SINGLE_TEXT
+                if (line[0] == 'P')
+                    count = chat_prompt(text, ids, base.capacity);
+                else
+#endif
+                    count = ck_rank_encode(text, ids, (int)base.capacity);
+            }
             free(text);
             printf("%d", count);
             for (int i = 0; i < count; i++)
@@ -205,7 +268,8 @@ static void worker(void) {
                 printf("%d %zu\n", next, ck_rank_length(next));
                 ck_rank_print(next);
                 fflush(stdout);
-                if (next == 2 || evaluated == n + limit - 1)
+                if (!ck_rank_length(next)) die("unassigned token");
+                if (stopped(next) || evaluated == n + limit - 1)
                     break;
                 history[evaluated] = next;
             }
@@ -215,7 +279,11 @@ static void worker(void) {
     }
 }
 int main(int argc, char **argv) {
-    if (base.capacity > SESSION_MAX_CONTEXT || !base.capacity || draft.capacity != base.capacity)
+#ifndef CK_SINGLE_TEXT
+    if (draft.capacity != base.capacity)
+        die("draft capacity mismatch");
+#endif
+    if (base.capacity > SESSION_MAX_CONTEXT || !base.capacity)
         die("unsupported capacity");
     if (argc == 2 && !strcmp(argv[1], "--worker")) {
         ck_rank_load("tokens.bin");
@@ -223,7 +291,7 @@ int main(int argc, char **argv) {
         worker();
         return 0;
     }
-    int limit = 8, mtp = 0, harness = 0, raw = 0;
+    int limit = DEFAULT_LIMIT, mtp = 0, harness = 0, raw = 0;
     const char *prompt = NULL, *image = NULL;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--mtp"))
@@ -243,14 +311,18 @@ int main(int argc, char **argv) {
         } else if (!prompt && argv[i][0] != '-')
             prompt = argv[i];
         else
-            die("usage: nano [--tokens N] [--mtp] [--raw] [--rgb file] [--harness] [prompt]");
+            die("usage: ck-chat [--tokens N] [--mtp] [--raw] [--rgb file] [--harness] [prompt]");
     }
     ck_rank_load("tokens.bin");
     load(&base, "base/arena.bin");
+#ifdef CK_SINGLE_TEXT
+    if (mtp || image) die("unsupported mode");
+#else
     if (mtp)
         load(&draft, "draft/arena.bin");
     if (image)
         read_rgb(image, mtp);
+#endif
     if (prompt)
         generate(prompt, limit, mtp, harness, raw);
     else {

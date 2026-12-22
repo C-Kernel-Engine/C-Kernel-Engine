@@ -56,11 +56,14 @@ typedef enum {
     /* Byte-level regex without GPT-2's punctuation/newline attachment. */
     CK_BPE_PRETOKENIZER_BYTELEVEL_SIMPLE = 2,
     CK_BPE_PRETOKENIZER_DIGIT_TRIPLES = 3,
-    CK_BPE_PRETOKENIZER_CASE_SPLIT = 4
+    CK_BPE_PRETOKENIZER_CASE_SPLIT = 4,
+    CK_BPE_PRETOKENIZER_CASE_SPLIT_TRIPLES = 5,
+    CK_BPE_PRETOKENIZER_CL100K = 6
 } CKBPEPretokenizer;
 
 /* Bindings must reject older builds that would silently use GPT-2 boundaries. */
 CK_TRUE_BPE_API int ck_true_bpe_case_split_policy(void);
+CK_TRUE_BPE_API int ck_true_bpe_case_split_triples_policy(void);
 
 /* True BPE configuration */
 typedef struct {

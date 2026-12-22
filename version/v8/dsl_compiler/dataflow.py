@@ -1275,6 +1275,46 @@ OP_DATAFLOW = {
         "inputs": {"query": "external:query", "key": "external:key", "value": "external:value", "cache": "external:cache", "position": "external:position"},
         "outputs": {"output": {"slot": "output", "dtype": "fp32"}, "next_cache": {"slot": "next_cache", "dtype": "fp32"}},
     },
+    "bf16_affine_checked": {
+        "inputs": {"input": "external:input"},
+        "outputs": {"output": {"slot": "output", "dtype": "fp32"}},
+    },
+    "yarn_qkv_checked": {
+        "inputs": {"packed": "external:packed", "position": "external:position"},
+        "outputs": {"rotated": {"slot": "rotated", "dtype": "fp32"}},
+    },
+    "sink_gqa_step_checked": {
+        "inputs": {"packed": "external:packed", "cache": "external:cache", "position": "external:position"},
+        "outputs": {"output": {"slot": "output", "dtype": "fp32"}, "next_cache": {"slot": "next_cache", "dtype": "fp32"}},
+    },
+    "selected_softmax_checked": {
+        "inputs": {"scores": "external:scores"},
+        "outputs": {"indices": {"slot": "indices", "dtype": "i32"}, "routes": {"slot": "routes", "dtype": "fp32"}},
+    },
+    "routed_mxfp4_swiglu_checked": {
+        "inputs": {"input": "external:input", "indices": "external:indices", "routes": "external:routes"},
+        "outputs": {"output": {"slot": "output", "dtype": "fp32"}},
+    },
+    "rms_then_scale_checked": {
+        "inputs": {"input": "external:input"},
+        "outputs": {"output": {"slot": "output", "dtype": "fp32"}},
+    },
+    "gated_fir_checked": {
+        "inputs": {"input": "external:input", "state": "external:state"},
+        "outputs": {"output": {"slot": "output", "dtype": "fp32"}, "next_state": {"slot": "next_state", "dtype": "fp32"}},
+    },
+    "bf16_swiglu_checked": {
+        "inputs": {"gate": "external:gate", "linear": "external:linear"},
+        "outputs": {"output": {"slot": "output", "dtype": "fp32"}},
+    },
+    "split_rope_pack_checked": {
+        "inputs": {"query": "external:query", "key": "external:key", "value": "external:value", "position": "external:position"},
+        "outputs": {"packed": {"slot": "packed", "dtype": "fp32"}},
+    },
+    "plain_gqa_step_checked": {
+        "inputs": {"packed": "external:packed", "cache": "external:cache", "position": "external:position"},
+        "outputs": {"output": {"slot": "output", "dtype": "fp32"}, "next_cache": {"slot": "next_cache", "dtype": "fp32"}},
+    },
     "latent_mxfp4_checked": {
         "inputs": {"input": "external:input", "indices": "external:indices", "routes": "external:routes"},
         "outputs": {"output": {"slot": "output", "dtype": "fp32"}},
