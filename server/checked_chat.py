@@ -45,6 +45,14 @@ class Worker:
             raise ValueError("conflicting session profiles")
         self.stop_tokens = (200002, 199999, 200012) if self.harmony else (2, 7) if self.chatml else (2,)
         self.vocab = 200019 if self.harmony else 64402 if self.chatml else 262144
+        self.profile = "lfm2"
+        if self.chatml:
+            self.profile = loads((Path(bundle) / "chatml.json").read_text()).get("profile", "lfm2")
+            if self.profile == "deepseek_v2_lite_chat":
+                self.stop_tokens = (100001,)
+                self.vocab = 100002
+            elif self.profile != "lfm2":
+                raise ValueError("unknown chat profile")
         self.process = subprocess.Popen(
             ["./ck-chat", "--worker"], cwd=bundle, stdin=subprocess.PIPE, stdout=subprocess.PIPE
         )
@@ -457,7 +465,7 @@ def session_chat(worker, model=None):
     if worker.harmony:
         return HarmonyChat(worker, model or "gpt-oss")
     if worker.chatml:
-        return SingleTurnChat(worker, model or "lfm2")
+        return SingleTurnChat(worker, model or worker.profile)
     return Chat(worker, model or "nano")
 
 

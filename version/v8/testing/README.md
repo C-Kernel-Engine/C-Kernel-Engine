@@ -592,3 +592,28 @@ limit is 4096 tokens. Use the checked prefix example above with runtime
 Nightly suite `v8_lfm2` checks a generated convolution and attention pair
 through a full history rollover, exact intermediate tensors, an invalid
 arithmetic declaration and a byte-level BPE boundary fixture.
+
+### DeepSeek-V2-Lite-Chat checked text session
+
+Use the files named by `version/v8/circuits/components/deepseek_lite.json`
+from the pinned revision in a local directory named `weights`.
+The loader checks hashes and expert bank shapes. Allow space for both the
+source checkpoint and a packed arena. The builder compiles one decode step
+and verifies its calls and memory accesses before packing the weights.
+
+```sh
+python -m pytest -q tests/test_v8_deepseek_lite.py
+python version/v8/scripts/bringup_checklist_v8.py inventory --model deepseek_v2_lite_chat --checked-context 256 --generate --artifacts build/bringup --output build/deepseek-inventory.json
+python -m version.v8.scripts.build_deepseek_lite_v8 weights lite --context 256
+(cd lite && ./ck-chat --raw --harness --tokens 1 'The capital of France is')
+(cd lite && ./ck-chat --tokens 32 'What is 2 + 3? Reply with one digit.')
+(cd lite && ./ck-chat --tokens 32)
+python -m server.checked_chat lite --model deepseek-lite --port 8080
+```
+
+Use the prefix procedure above with `lite` and
+`build/bringup/deepseek_v2_lite_chat`. Compare every position of the prompt.
+This single-turn profile supports a compiled limit of 4096 tokens. A shorter
+replay covers only the positions actually exercised. Nightly runs the
+miniature decoder through four steps with a dense layer followed by a routed
+layer, checking the cache and intermediate results against ordered PyTorch.

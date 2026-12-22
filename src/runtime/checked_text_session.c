@@ -74,7 +74,7 @@ static float *step(Model *m, int id, size_t pos) {
 }
 #include "bf16_utils.h"
 #include "ck_rank_bpe.h"
-#if defined(CK_O200K) || defined(CK_CHATML)
+#if defined(CK_O200K) || defined(CK_CHATML) || defined(CK_ISOLATED_BPE)
 #define CK_SINGLE_TEXT
 #ifdef CK_O200K
 #include "checked_harmony.h"

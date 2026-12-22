@@ -13,6 +13,11 @@ def inspect_sequence(folder, make_sequence):
     memory = read(folder / "layout.json")["memory"]
     capacities = {json.loads(b["shape"])[0] for b in memory["activations"]["buffers"]
                   if b["name"].endswith(("_kv", "_cache"))}
+    # Head-major banks expose flattened per-head rows. Recover time from
+    # their declared call dimensions and verify the complete regenerated graph.
+    if not capacities:
+        capacities = {node["params"]["T"] for node in read(folder / "circuit.json")["block_types"]["block"]["body"]["ops"]
+                      if node["op"] == "mla_yarn_step_checked"}
     if len(capacities) != 1:
         raise ValueError("missing or inconsistent KV capacity")
     seq = make_sequence(context=capacities.pop())
@@ -37,7 +42,7 @@ class RouterReplay:
     def __init__(self, seq):
         self.calls = {}
         for node in seq.graph.ops:
-            if node["op"] in ("sigmoid_topk_router_checked", "selected_softmax_checked"):
+            if node["op"] in ("sigmoid_topk_router_checked", "selected_softmax_checked", "full_softmax_topk_checked"):
                 key = node["graph_slots"]["outputs"]["indices"]
                 params = node["params"]
                 self.calls[key] = dict(positions=0, experts=params["E"], top_k=params["K" if node["op"] == "sigmoid_topk_router_checked" else "A"],
