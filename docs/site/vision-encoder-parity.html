@@ -1050,6 +1050,8 @@ permalink: /vision-encoder-parity/
   </div>
 
   <h2>Evidence, Not A Single Parity Label</h2>
+<p>CPU BF16 flash attention has separate single-vector exp_u20, single-vector fexp_u20 and paired-vector fexp_u20 schedules. The circuit requests a reduction explicitly. The PyTorch version identifies an oracle candidate only. Retain valid schedules when testing another backend.</p>
+<p>Run <code>CK_NUM_THREADS=4 python unittest/bf16/test_attention_decode_gqa_pytorch_math_bf16.py</code> for inherited threading. Repeat with <code>CK_FLASH_REPLAY_INNER_THREADS=1</code> to isolate inner GEMM scheduling on the CKE side. The second run records the inherited difference and restores the thread-local MKL limit. Report both outcomes separately. A controlled replay cannot certify the default deployment.</p>
   <p>Qwen3-VL parity has several independent levels. Passing one does not imply the next.</p>
   <table>
     <thead>
@@ -1109,6 +1111,7 @@ permalink: /vision-encoder-parity/
     <div class="card">
       <h3 style="margin-top: 0;">Frontend And Geometry</h3>
       <p>Resize policy, patch order, tiled position interpolation, and floating-point evaluation order all had to match the reference.</p>
+      <p>Qwen3-VL requests the GGML FP32 align-corners provider. It divides by the destination scale and combines corner contributions with fused multiply-add. The original provider multiplies by the source scale and rounds the four weighted terms separately. Their kernel maps describe the same tile traversal with distinct arithmetic. Choose by circuit contract before comparing speed. Run <code>python unittest/test_vision.py</code> to exercise both schedules.</p>
     </div>
     <div class="card">
       <h3 style="margin-top: 0;">Vision M-RoPE</h3>

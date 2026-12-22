@@ -387,6 +387,47 @@ class CheckedConvHardwareFmaTest(unittest.TestCase):
                     results.append(output[:, :output_frames].copy())
                 np.testing.assert_array_equal(results[0], results[1])
 
+    def test_avx2_nonfinite_input_rejected_before_staging(self):
+        if not self.avx2_available():
+            self.skipTest('AVX2/FMA unavailable')
+        weight = np.ones((1, 2, 1), np.float32)
+        bias = np.zeros(1, np.float32)
+        for name, function in self.functions.items():
+            if not name.endswith('_avx2_fma'):
+                continue
+            for frames in (7, 8, 9, 15, 16, 17, 176):
+                # Misalign the first row, poison padding, and omit final padding.
+                stride = frames + 3
+                storage = np.full(1 + stride + frames, np.nan, np.float32)
+                source = storage[1:]
+                source[:frames] = 1.
+                source[stride:] = 2.
+                count = (frames + 1) // 2
+                output = np.full(count, -91., np.float32)
+                scratch = np.full(count, -73., np.float32)
+
+                def run():
+                    # Stride two deliberately leaves odd inputs unused. Every
+                    # active frame must still pass preflight before compute.
+                    args = [self.ptr(source), source.size, stride,
+                            self.ptr(weight), weight.size, self.ptr(bias), 1,
+                            self.ptr(output), count, count, self.ptr(scratch),
+                            count, 2, 1, frames, 1, 2, 0]
+                    if 'dilated' in name:
+                        args.append(2)
+                    return function(*args, count)
+
+                for pos in (*range(min(8, frames)), frames - 1):
+                    for bits in (0x7f800000, 0xff800000, 0x7fc00001, 0x7f800001):
+                        with self.subTest(name=name, frames=frames, pos=pos, bits=bits):
+                            source.view(np.uint32)[stride + pos] = bits
+                            self.assertEqual(run(), -4)
+                            self.assertTrue(np.all(output == -91.))
+                            self.assertTrue(np.all(scratch == -73.))
+                            source[stride + pos] = 2.
+                self.assertEqual(run(), 0)
+                self.assertTrue(np.all(output == 3.))
+
     def test_avx2_cpu_guard_covers_both_entry_points(self):
         source = np.full((1, 17), 2., np.float32)
         weight = np.full((1, 1, 1), 3., np.float32)
