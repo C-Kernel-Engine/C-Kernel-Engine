@@ -101,6 +101,11 @@ def _run_oracle(ck: ctypes.CDLL, activation: np.ndarray, weights: np.ndarray,
         bias.ctypes.data_as(ctypes.POINTER(ctypes.c_float))
         if bias is not None else None
     )
+    # Pinned ggml consumes FP32 activations directly. Model the default
+    # provider's FP16 boundary independently, only on the reference side.
+    # Production must perform its own rounding on the original FP32 input.
+    if not WIDE:
+        activation = activation.astype(np.float16).astype(np.float32)
     ok = ck.ck_gemm_nt_f16_ggml_oracle(
         activation.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
         ctypes.c_void_p(weights.ctypes.data),
@@ -154,18 +159,21 @@ def main() -> int:
         "whisper_small_mlp_down": (1500, 768, 3072),
     }.items():
         shape_activation, shape_weights, _ = _fixture(*shape)
-        baseline = _run_oracle(ck, shape_activation, shape_weights, None) if WIDE else _run_production(
-            ck, shape_activation, shape_weights, None,
-            threads=16, disable_m4n2=True,
-        )
+        reference = _run_oracle(ck, shape_activation, shape_weights, None)
         optimized = _run_production(
             ck, shape_activation, shape_weights, None,
             threads=16, disable_m4n2=False,
         )
         production_shape_equivalence[name] = {
             "shape": {"tokens": shape[0], "outputs": shape[1], "width": shape[2]},
-            **_metrics(optimized, baseline),
+            **_metrics(optimized, reference),
         }
+        if not WIDE:
+            baseline = _run_production(
+                ck, shape_activation, shape_weights, None,
+                threads=16, disable_m4n2=True,
+            )
+            production_shape_equivalence[name]["m4n2_disabled"] = _metrics(optimized, baseline)
 
     no_bias = _metrics(production_no_bias, oracle_no_bias)
     with_bias = _metrics(production_bias, oracle_bias)
@@ -177,7 +185,8 @@ def main() -> int:
         and with_bias["bit_exact"]
         and repeat["bit_exact"]
         and all(row["bit_exact"] for row in thread_matrix.values())
-        and all(row["bit_exact"] for row in production_shape_equivalence.values())
+        and all(row["bit_exact"] and (WIDE or row["m4n2_disabled"]["bit_exact"])
+                for row in production_shape_equivalence.values())
     )
     report = {
         "schema": "cke.f16_gemm_llama_contract",
@@ -199,7 +208,7 @@ def main() -> int:
             "output_storage": "fp32",
         },
         "sensitive_to_input_rounding": sensitive,
-        "shape_reference": "ggml_graph" if WIDE else "ck_m4n2_disabled",
+        "shape_reference": "ggml_graph" if WIDE else "ggml_graph_fp16_rounded_input",
         "before_bias": no_bias,
         "after_bias": with_bias,
         "thread_determinism": repeat,

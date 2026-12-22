@@ -1,0 +1,117 @@
+{
+  "bf16_affine_checked": {
+    "op": "bf16_affine_checked",
+    "operation_interface": "bf16.affine.checked.v1",
+    "template_ops": [
+      "bf16_affine_checked"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "bf16_affine_ordered_fp32_v1",
+        "validation": "validated",
+        "evidence": "tests/test_v8_gpt_oss.py"
+      }
+    },
+    "checkpoint": {
+      "id": "decoder.bf16_affine",
+      "producer": "bf16_affine_checked",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  },
+  "yarn_qkv_checked": {
+    "op": "yarn_qkv_checked",
+    "operation_interface": "yarn.qkv.checked.v1",
+    "template_ops": [
+      "yarn_qkv_checked"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "yarn_qkv_ordered_fp32_v1",
+        "validation": "validated",
+        "evidence": "tests/test_v8_gpt_oss.py"
+      }
+    },
+    "checkpoint": {
+      "id": "decoder.yarn_qkv",
+      "producer": "yarn_qkv_checked",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  },
+  "sink_gqa_step_checked": {
+    "op": "sink_gqa_step_checked",
+    "operation_interface": "sink.gqa.step.checked.v1",
+    "template_ops": [
+      "sink_gqa_step_checked"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "sink_gqa_step_ordered_fp32_v1",
+        "validation": "validated",
+        "evidence": "tests/test_v8_gpt_oss.py"
+      }
+    },
+    "checkpoint": {
+      "id": "decoder.sink_gqa_step",
+      "producer": "sink_gqa_step_checked",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  },
+  "selected_softmax_checked": {
+    "op": "selected_softmax_checked",
+    "operation_interface": "selected.softmax.checked.v1",
+    "template_ops": [
+      "selected_softmax_checked"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "selected_softmax_ordered_fp32_v1",
+        "validation": "validated",
+        "evidence": "tests/test_v8_gpt_oss.py"
+      }
+    },
+    "checkpoint": {
+      "id": "decoder.selected_softmax",
+      "producer": "selected_softmax_checked",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  },
+  "routed_mxfp4_swiglu_checked": {
+    "op": "routed_mxfp4_swiglu_checked",
+    "operation_interface": "routed.mxfp4.swiglu.checked.v1",
+    "template_ops": [
+      "routed_mxfp4_swiglu_checked"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "routed_mxfp4_swiglu_ordered_fp32_v1",
+        "validation": "validated",
+        "evidence": "tests/test_v8_gpt_oss.py"
+      }
+    },
+    "checkpoint": {
+      "id": "decoder.routed_mxfp4_swiglu",
+      "producer": "routed_mxfp4_swiglu_checked",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  }
+}

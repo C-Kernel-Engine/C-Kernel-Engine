@@ -962,6 +962,10 @@ TEST_SUITES = {
     "audio_transformer_primitives": TestSuite(
         "Audio Transformer Primitives", "kernels", UNITTEST_DIR / "test_audio_encoder.py"
     ),
+    "v8_gpt_oss": TestSuite(
+        "GPT-OSS Generated Sink Attention and MXFP4 Replay", "parity",
+        ROOT / "tests" / "test_v8_gpt_oss.py", timeout_sec=420, pytest=True,
+    ),
     "tts_kokoro_shape_bounds": TestSuite(
         "TTS Kokoro Extent and Duration Expansion", "kernels",
         ROOT / "tests" / "test_v8_kokoro_shape_bounds.py",
@@ -3289,6 +3293,12 @@ MAKE_TARGETS = {
         "category": "kernels",
         "target": "test-flash-attention",
         "timeout_sec": 1800,
+    },
+    "v8_f16_gemm_fp32_input": {
+        "name": "F16 GEMM llama.cpp Contract (FP32 input)",
+        "category": "kernels",
+        "target": "test-f16-gemm-llama-contract",
+        "timeout_sec": 600,
     },
     "attention_f16_split_kv": {
         "name": "FP16 Prefill/Decode Attention Contracts",

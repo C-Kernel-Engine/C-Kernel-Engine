@@ -471,3 +471,20 @@ def test_static_invoice_from_text(tmp_path):
         for case, result in zip(cases, results, strict=True):
             actual = _active_scores(result["logits"], plan["labels"], request["questions"], case["reads"])
             assert actual == case["scores"], case["state"]
+
+
+@pytest.mark.parametrize("missing", ["libmicrohttpd", "json-c", "libcrypto"])
+def test_decision_host_rejects_missing_dependency_before_build(tmp_path, missing):
+    import subprocess
+
+    # An installed text-only host must not mask missing Decision dependencies.
+    probe = tmp_path / "pkg-config"
+    probe.write_text('#!/bin/sh\nfor arg do if [ "$arg" = "$MISSING" ]; then exit 1; fi; done\n')
+    probe.chmod(0o755)
+    result = subprocess.run(
+        ["make", "ck-decision-host-v8", "MAKE=false"],
+        cwd=Path(__file__).resolve().parents[1], text=True, capture_output=True,
+        env=dict(PATH=f"{tmp_path}:{os.environ['PATH']}", MISSING=missing),
+    )
+    assert result.returncode != 0
+    assert f"Decision host requires {missing}" in result.stderr

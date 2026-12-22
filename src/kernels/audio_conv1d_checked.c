@@ -52,6 +52,30 @@ static void audio_conv1d_compute_hwfma(const ck_audio_conv1d_job *job, void *unu
     CK_AUDIO_CONV1D_COMPUTE_BODY
 }
 
+/* Only AVX2 providers call this after their ISA guard. Check exponent bits
+ * so NaNs and both infinities fail without floating-point comparisons.
+ * Row padding is outside the logical input and may contain arbitrary bits. */
+__attribute__((target("avx2")))
+static int audio_conv1d_finite_rows_avx2(const float *input, size_t stride,
+                                       size_t channels, size_t frames) {
+    const __m256i exponent = _mm256_set1_epi32(0x7f800000);
+    const size_t end = frames - frames % 8;
+    for (size_t c = 0; c < channels; ++c) {
+        const float *row = input + c * stride;
+        __m256i invalid = _mm256_setzero_si256();
+        for (size_t i = 0; i < end; i += 8) {
+            const __m256i bits = _mm256_castps_si256(_mm256_loadu_ps(row + i));
+            const __m256i bad = _mm256_cmpeq_epi32(_mm256_and_si256(bits, exponent),
+                                                   exponent);
+            invalid = _mm256_or_si256(invalid, bad);
+        }
+        if (!_mm256_testz_si256(invalid, invalid) ||
+            !ck_checked_finite(row + end, frames - end))
+            return 0;
+    }
+    return 1;
+}
+
 /* Output frames are independent. SIMD lanes retain the input-channel/tap
  * reduction order of the scalar FMA provider; padding frames use its exact
  * scalar path, so no zero-padded arithmetic is introduced. */
@@ -182,7 +206,7 @@ int ck_audio_conv1d_checked_execute(
     size_t input_channels, size_t output_channels, size_t input_frames,
     size_t kernel_size, size_t stride, size_t padding, size_t dilation,
     size_t output_frames,
-    ck_audio_conv1d_compute_fn compute, void *compute_context) {
+    ck_audio_conv1d_scan scan, ck_audio_conv1d_compute_fn compute, void *compute_context) {
     size_t input_span, output_span, weight_count, scratch_need;
     if (!input_channels || !output_channels || !input_frames ||
         !kernel_size || !stride || !dilation || !output_frames ||
@@ -231,10 +255,19 @@ int ck_audio_conv1d_checked_execute(
     if (!ck_checked_finite(weight, weight_count) ||
         !ck_checked_finite(bias, (size_t)output_channels))
         return CK_AUDIO_CONV_CHECKED_NONFINITE;
-    for (size_t channel = 0; channel < input_channels; ++channel)
-        if (!ck_checked_finite(input + (size_t)channel * input_stride,
-                               (size_t)input_frames))
+#if CK_AUDIO_CONV_X86_TARGET_FMA
+    if (scan == CK_CONV_SCAN_AVX2 && input_frames >= 8) {
+        if (!audio_conv1d_finite_rows_avx2(input, input_stride, input_channels, input_frames))
             return CK_AUDIO_CONV_CHECKED_NONFINITE;
+    } else
+#else
+    (void)scan;
+#endif
+    {
+        for (size_t channel = 0; channel < input_channels; ++channel)
+            if (!ck_checked_finite(input + channel * input_stride, input_frames))
+                return CK_AUDIO_CONV_CHECKED_NONFINITE;
+    }
     /* Validation and staged commit remain shared by both providers. */
     const ck_audio_conv1d_job job = {input, weight, bias, scratch,
         input_stride, input_channels, output_channels, input_frames,
@@ -262,7 +295,7 @@ int audio_conv1d_checked_channel_major_f32(
         weight, weight_elements, bias, bias_elements, output, output_elements,
         output_stride, scratch, scratch_elements, input_channels,
         output_channels, input_frames, kernel_size, stride, padding, 1,
-        output_frames, audio_conv1d_compute_scalar, NULL);
+        output_frames, CK_CONV_SCAN_SCALAR, audio_conv1d_compute_scalar, NULL);
 }
 
 int audio_conv1d_dilated_checked_channel_major_f32(
@@ -278,7 +311,7 @@ int audio_conv1d_dilated_checked_channel_major_f32(
         weight, weight_elements, bias, bias_elements, output, output_elements,
         output_stride, scratch, scratch_elements, input_channels,
         output_channels, input_frames, kernel_size, stride, padding, dilation,
-        output_frames, audio_conv1d_compute_scalar, NULL);
+        output_frames, CK_CONV_SCAN_SCALAR, audio_conv1d_compute_scalar, NULL);
 }
 
 int audio_conv1d_checked_channel_major_f32_hwfma(
@@ -296,7 +329,7 @@ int audio_conv1d_checked_channel_major_f32_hwfma(
         weight, weight_elements, bias, bias_elements, output, output_elements,
         output_stride, scratch, scratch_elements, input_channels,
         output_channels, input_frames, kernel_size, stride, padding, 1,
-        output_frames, audio_conv1d_compute_hwfma, NULL);
+        output_frames, CK_CONV_SCAN_SCALAR, audio_conv1d_compute_hwfma, NULL);
 #else
     (void)input; (void)input_elements; (void)input_stride;
     (void)weight; (void)weight_elements; (void)bias; (void)bias_elements;
@@ -324,7 +357,7 @@ int audio_conv1d_dilated_checked_channel_major_f32_hwfma(
         weight, weight_elements, bias, bias_elements, output, output_elements,
         output_stride, scratch, scratch_elements, input_channels,
         output_channels, input_frames, kernel_size, stride, padding, dilation,
-        output_frames, audio_conv1d_compute_hwfma, NULL);
+        output_frames, CK_CONV_SCAN_SCALAR, audio_conv1d_compute_hwfma, NULL);
 #else
     (void)input; (void)input_elements; (void)input_stride;
     (void)weight; (void)weight_elements; (void)bias; (void)bias_elements;
@@ -351,7 +384,7 @@ int audio_conv1d_checked_channel_major_f32_avx2_fma(
         weight, weight_elements, bias, bias_elements, output, output_elements,
         output_stride, scratch, scratch_elements, input_channels,
         output_channels, input_frames, kernel_size, stride, padding, 1,
-        output_frames, audio_conv1d_compute_avx2, NULL);
+        output_frames, CK_CONV_SCAN_AVX2, audio_conv1d_compute_avx2, NULL);
 #else
     (void)input; (void)input_elements; (void)input_stride;
     (void)weight; (void)weight_elements; (void)bias; (void)bias_elements;
@@ -379,7 +412,7 @@ int audio_conv1d_dilated_checked_channel_major_f32_avx2_fma(
         weight, weight_elements, bias, bias_elements, output, output_elements,
         output_stride, scratch, scratch_elements, input_channels,
         output_channels, input_frames, kernel_size, stride, padding, dilation,
-        output_frames, audio_conv1d_compute_avx2, NULL);
+        output_frames, CK_CONV_SCAN_AVX2, audio_conv1d_compute_avx2, NULL);
 #else
     (void)input; (void)input_elements; (void)input_stride;
     (void)weight; (void)weight_elements; (void)bias; (void)bias_elements;

@@ -39,9 +39,15 @@ def bf(x):
     return x.bfloat16().float()
 
 
+def ordered_sqrt(x):
+    # Some PyTorch CPU vector paths differ from correctly rounded sqrtf
+    # by one ULP. Preserve the specified FP32 boundary before reciprocal.
+    return torch.from_numpy(np.sqrt(x.numpy(), dtype=np.float32))
+
+
 def rms(x, g):
     squares = serial(x.square(), keepdim=True)
-    scale = (squares / x.shape[-1] + 1e-5).sqrt().reciprocal()
+    scale = ordered_sqrt(squares / x.shape[-1] + 1e-5).reciprocal()
     return bf(x * scale * g)
 
 

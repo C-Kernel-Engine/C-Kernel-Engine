@@ -1,5 +1,6 @@
 """Complete generated Kokoro F0/noise curves versus pinned model hooks."""
 import ctypes
+import ctypes.util
 import copy
 import hashlib
 import json
@@ -459,6 +460,43 @@ class KokoroGeneratedProsodyCompleteTest(unittest.TestCase):
                                       'N_final': 1e-4},
             'configuration': '36 phonemes; A=103 of 128; 2A=206 of 256; af_heart',
             'reproduction_command': 'python3 -m unittest ' + self.id()}))
+
+    def test_f0_projection_preserves_channel_order(self):
+        """Distinguish the declared FMA chain from a blocked FP32 reduction."""
+        arena = self.arena()
+        frames, doubled = ctypes.c_int32(), ctypes.c_int32()
+        self.assertEqual(self.fn(arena, len(arena), ctypes.byref(frames),
+                                 ctypes.byref(doubled)), 0)
+        self.assertEqual((frames.value, doubled.value), (103, 206))
+
+        def parameter(name, count):
+            entry = self.weight_layout['duration_prosody.F0_proj.' + name]
+            return np.ndarray((count,), np.float32, buffer=arena,
+                              offset=entry['abs_offset'])
+
+        # Replay the actual generated input so upstream drift is isolated.
+        inputs = self.view(arena, 'f0_block2_output').reshape(256, 256)[:, :206]
+        weights = parameter('weight', 256)
+        bias = parameter('bias', 1)[0]
+        actual = self.view(arena, 'f0_output')[:206]
+        fma = ctypes.CDLL(ctypes.util.find_library('m')).fmaf
+        fma.argtypes = [ctypes.c_float] * 3
+        fma.restype = ctypes.c_float
+
+        def accumulate(start, stop, initial):
+            result = np.broadcast_to(np.float32(initial), (206,)).copy()
+            for channel in range(start, stop):
+                for frame, value in enumerate(inputs[channel]):
+                    result[frame] = fma(weights[channel], value, result[frame])
+            return result
+
+        first = accumulate(0, 128, bias)
+        expected = accumulate(128, 256, first)
+        blocked = first + accumulate(128, 256, 0.)
+        self.assertTrue(np.isfinite(expected).all())
+        self.assertFalse(np.array_equal(expected, blocked),
+                         'fixture must distinguish a 128-channel partial sum')
+        np.testing.assert_array_equal(actual.view(np.uint32), expected.view(np.uint32))
 
     def test_identical_reference_inputs_localize_f0_stage_drift(self):
         shared, shared_meta = verified_fixture('prosody_shared')
