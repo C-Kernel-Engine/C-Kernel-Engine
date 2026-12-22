@@ -8,74 +8,228 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "input", "dtype": "fp32", "shape": ["T", "E"], "desc": "Input activations [tokens, embed_dim]"}
+    {
+      "name": "input",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "E"
+      ],
+      "desc": "Input activations [tokens, embed_dim]",
+      "layout": "token_major_contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
   ],
   "weights": [
-    {"name": "gamma", "dtype": "fp32", "shape": ["E"], "desc": "RMSNorm scale weight"}
+    {
+      "name": "gamma",
+      "dtype": "fp32",
+      "shape": [
+        "E"
+      ],
+      "desc": "RMSNorm scale weight",
+      "layout": "feature_contiguous",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
   ],
   "activations": [],
   "outputs": [
-    {"name": "output", "dtype": "fp32", "shape": ["T", "E"], "desc": "Normalized output"},
-    {"name": "rstd", "dtype": "fp32", "shape": ["T"], "desc": "Running stddev (can be used for backward pass)"}
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "E"
+      ],
+      "desc": "Normalized output",
+      "layout": "token_major_contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "rstd",
+      "dtype": "fp32",
+      "shape": [
+        "T"
+      ],
+      "desc": "Running stddev (can be used for backward pass)",
+      "layout": "token_contiguous",
+      "access": "write",
+      "storage_class": "scratch",
+      "consumption": "optional",
+      "optional": true
+    }
   ],
   "scratch": [
-    {"name": "mean", "dtype": "fp32", "size_bytes": "T * 4", "desc": "Mean per row (reuse for variance)"},
-    {"name": "variance", "dtype": "fp32", "size_bytes": "T * 4", "desc": "Variance per row"}
+    {
+      "name": "mean",
+      "dtype": "fp32",
+      "size_bytes": "T * 4",
+      "desc": "Mean per row (reuse for variance)"
+    },
+    {
+      "name": "variance",
+      "dtype": "fp32",
+      "size_bytes": "T * 4",
+      "desc": "Variance per row"
+    }
   ],
-  "dims": ["T", "E"],
+  "dims": [
+    "T",
+    "E"
+  ],
   "params": [
-    {"name": "eps", "dtype": "float32", "desc": "Epsilon for numerical stability (typically 1e-5)"}
+    {
+      "name": "eps",
+      "dtype": "float32",
+      "desc": "Epsilon for numerical stability (typically 1e-5)"
+    }
   ],
   "parallelization": {
-    "supported": ["token", "feature"],
-    "preferred": {"prefill": "feature", "decode": "feature"},
+    "supported": [
+      "token",
+      "feature"
+    ],
+    "preferred": {
+      "prefill": "feature",
+      "decode": "feature"
+    },
     "strategies": [
       {
         "name": "token",
         "partition_dim": "T",
         "param_style": "range",
-        "range": {"min_chunk": 1},
+        "range": {
+          "min_chunk": 1
+        },
         "notes": "Process tokens in parallel; each thread normalizes one or more tokens."
       },
       {
         "name": "feature",
         "partition_dim": "E",
         "param_style": "range",
-        "range": {"min_chunk": 64, "align_bytes": 32, "allow_tail": true},
+        "range": {
+          "min_chunk": 64,
+          "align_bytes": 32,
+          "allow_tail": true
+        },
         "notes": "Parallelize across embed dimension; reduction needed for mean/variance."
       }
     ]
   },
   "constraints": {
-    "alignment": {"E": 64},
+    "alignment": {
+      "E": 64
+    },
     "notes": "For optimal performance, E should be multiple of 64 for SIMD vectorization"
   },
   "impl": {
     "function": "rmsnorm_forward_parallel_dispatch",
     "c_declaration": "void rmsnorm_forward_parallel_dispatch(const float *input, const float *gamma, float *output, float *rstd_cache, int tokens, int d_model, int aligned_embed_dim, float eps);",
-    "sources": ["src/kernels/rmsnorm_kernels.c", "version/v8/src/ck_parallel_prefill_v8.c"],
+    "sources": [
+      "src/kernels/rmsnorm_kernels.c",
+      "version/v8/src/ck_parallel_prefill_v8.c"
+    ],
     "variants": [
-      {"name": "avx512", "requires": ["avx512f", "fma"], "compile_flags": ["-mavx512f", "-mfma"]},
-      {"name": "avx", "requires": ["avx"], "compile_flags": ["-mavx"]},
-      {"name": "ref", "requires": [], "compile_flags": []}
+      {
+        "name": "avx512",
+        "requires": [
+          "avx512f",
+          "fma"
+        ],
+        "compile_flags": [
+          "-mavx512f",
+          "-mfma"
+        ]
+      },
+      {
+        "name": "avx",
+        "requires": [
+          "avx"
+        ],
+        "compile_flags": [
+          "-mavx"
+        ]
+      },
+      {
+        "name": "ref",
+        "requires": [],
+        "compile_flags": []
+      }
     ]
   },
   "call_abi": {
     "version": 1,
     "params": [
-      {"name": "input", "source": "activation:input", "cast": "const float*", "ports": ["input:input"]},
-      {"name": "gamma", "source": "weight_f:_gamma", "alt": ["ln1_gamma", "ln2_gamma", "post_attention_norm", "post_ffn_norm", "v_norm_gamma", "final_ln_weight"], "cast": "const float*", "ports": ["weight:gamma"]},
-      {"name": "output", "source": "output:output", "cast": "float*", "ports": ["output:output"]},
-      {"name": "rstd_cache", "source": "null", "ports": ["output:rstd"]},
-      {"name": "tokens", "source": "dim:seq_len"},
-      {"name": "d_model", "source": "dim:embed_dim"},
-      {"name": "aligned_embed_dim", "source": "dim:embed_dim"},
-      {"name": "eps", "source": "dim:rms_eps"}
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const float*",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "gamma",
+        "source": "weight_f:_gamma",
+        "alt": [
+          "ln1_gamma",
+          "ln2_gamma",
+          "post_attention_norm",
+          "post_ffn_norm",
+          "v_norm_gamma",
+          "final_ln_weight"
+        ],
+        "cast": "const float*",
+        "ports": [
+          "weight:gamma"
+        ]
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "rstd_cache",
+        "source": "null",
+        "ports": [
+          "output:rstd"
+        ]
+      },
+      {
+        "name": "tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "d_model",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "aligned_embed_dim",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "eps",
+        "source": "dim:rms_eps"
+      }
     ]
   },
   "tests": {
-    "unit": ["unittest/test_rmsnorm.py"],
-    "bench": ["unittest/test_provider_matrix.py"],
+    "unit": [
+      "unittest/test_rmsnorm.py"
+    ],
+    "bench": [
+      "unittest/test_provider_matrix.py"
+    ],
     "parity": [
       {
         "kind": "numpy",
@@ -85,5 +239,43 @@
       }
     ]
   },
-  "notes": "Root Mean Square Layer Normalization. Computes: output = input / sqrt(mean(x^2) + eps) * gamma"
+  "notes": "Root Mean Square Layer Normalization. Computes: output = input / sqrt(mean(x^2) + eps) * gamma",
+  "operation_interface": "rmsnorm.fp32.v1",
+  "modes": {
+    "inference": true,
+    "training": true,
+    "backward": false
+  },
+  "numerical_capabilities": [
+    {
+      "contract_id": "rmsnorm_native_fp32_lane_sum_strict_scalar",
+      "status": "validated",
+      "phases": [
+        "prefill",
+        "decode"
+      ],
+      "function": "rmsnorm_forward_parallel_dispatch",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "compile_time",
+        "threading": {
+          "runtime": "ck_threadpool",
+          "work_partition": [
+            "independent_rows"
+          ],
+          "dispatch": [
+            "ck_threadpool_parallel_for_n"
+          ],
+          "reduction_order_effect": "none"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "fp32",
+        "merge_order": "implementation_defined",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "independent_outputs"
+      }
+    }
+  ]
 }

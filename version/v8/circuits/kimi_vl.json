@@ -1,5 +1,61 @@
 {
   "required_numerical_contracts": {
+    "kv_a_layernorm": {
+      "op": "rmsnorm",
+      "operation_interface": "rmsnorm.fp32.strided.v1",
+      "template_ops": [
+        "kv_a_layernorm"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "rmsnorm_native_fp32_lane_sum_strict_scalar",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/rmsnorm_forward_strided_f32.json"
+        },
+        "decode": {
+          "contract_id": "rmsnorm_native_fp32_lane_sum_strict_scalar",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/rmsnorm_forward_strided_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "kimi_vl.kv_a_layernorm.output",
+        "producer": "kv_a_layernorm",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      }
+    },
+    "decoder.router.logits": {
+      "op": "gemm",
+      "operation_interface": "gemm.fp32_activation.fp32_weight.fp32_output.v1",
+      "template_ops": [
+        "moe_router"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "fp32_nt_ascending_k_strict_bias_first_default_bias_last",
+          "validation": "validated",
+          "evidence": "tests/test_v8_circuit_providers.py::test_exact_router_bias_order"
+        },
+        "decode": {
+          "contract_id": "fp32_nt_ascending_k_strict_bias_first_default_bias_last",
+          "validation": "validated",
+          "evidence": "tests/test_v8_circuit_providers.py::test_exact_router_bias_order"
+        }
+      },
+      "checkpoint": {
+        "id": "decoder.layer.{layer}.router.logits",
+        "producer": "moe_router",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "expert"
+        ]
+      }
+    },
     "block_rmsnorm": {
       "op": "rmsnorm",
       "template_ops": [

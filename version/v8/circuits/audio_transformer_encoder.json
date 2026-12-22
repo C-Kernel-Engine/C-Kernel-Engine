@@ -58,6 +58,29 @@
     }
   },
   "required_numerical_contracts": {
+    "layernorm": {
+      "op": "layernorm",
+      "operation_interface": "layernorm.fp32.contiguous.v1",
+      "template_ops": [
+        "layernorm"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "layernorm_native_unrolled_fp32_two_pass",
+          "validation": "validated",
+          "evidence": "tests/test_v8_circuit_providers.py::test_layernorm_unrolled_slice"
+        }
+      },
+      "checkpoint": {
+        "id": "audio_transformer_encoder.layernorm.output",
+        "producer": "layernorm",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      }
+    },
     "audio.encoder.projections.fp16": {
       "op": "gemm",
       "template_ops": ["q_proj", "k_proj", "v_proj", "out_proj", "mlp_up", "mlp_down"],

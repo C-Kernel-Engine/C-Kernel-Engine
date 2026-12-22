@@ -247,3 +247,34 @@ def test_onednn_audio(engine, case):
     assert invoke(engine, name, *inputs, out, np.empty(size, np.uint8),
                   ct.c_size_t(size), *dims, *extra, status=True) == 0
     torch.testing.assert_close(out, expected, atol=0, rtol=0)
+
+
+@pytest.mark.parametrize("decode", [False, True])
+@pytest.mark.parametrize("window", [0, 3])
+def test_muse_causal_cache(engine, decode, window):
+    require_dnnl(engine, "3.12.0")
+    if not engine.ck_muse_attention_compiled():
+        pytest.skip("Muse requires an AVX-512 oneDNN build")
+    tokens, capacity, dim = 11, 17, 32
+    rows = 1 if decode else tokens
+    q = values(4, rows, dim)
+    k, v = (values(2, capacity, dim, seed=i) for i in (2, 3))
+    k[:, tokens:] = v[:, tokens:] = torch.nan
+    out = torch.full_like(q, torch.nan)
+    mode = "decode" if decode else "causal"
+    symbol = f"attention_forward_{mode}_head_major_gqa_muse_eager_bf16_storage"
+    dims = [capacity, dim, dim] if decode else [dim, dim, capacity]
+    if window:
+        symbol += "_sliding"
+        dims.append(window)
+    scratch = []
+    for i, length in enumerate((rows * tokens, tokens * dim, tokens * dim, rows * dim, rows * tokens)):
+        buf = np.empty(length, dtype=np.float32 if i == 0 else np.uint16)
+        scratch.extend((buf, ct.c_size_t(buf.nbytes)))
+    invoke(engine, symbol, q, k, v, out, 4, 2, tokens, *dims, *scratch)
+    keys, vals = (t[:, :tokens].bfloat16().repeat_interleave(2, 0) for t in (k, v))
+    scores = (q.bfloat16() @ keys.transpose(-1, -2)) * (dim ** -0.5)
+    distance = torch.arange(tokens - rows, tokens)[:, None] - torch.arange(tokens)
+    allowed = (distance >= 0) & (distance < (window or tokens))
+    prob = scores.masked_fill(~allowed, -torch.inf).float().softmax(-1).bfloat16()
+    torch.testing.assert_close(out, (prob @ vals).float(), atol=0, rtol=0)

@@ -102,6 +102,65 @@
     }
   },
   "required_numerical_contracts": {
+    "decoder.weighted_rmsnorm": {
+      "op": "rmsnorm",
+      "operation_interface": "rmsnorm.fp32_bf16_values.v1",
+      "template_ops": [
+        "final_rmsnorm"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "muse_weighted_rmsnorm_fp32_cascade_rsqrt_bf16_output",
+          "validation": "validated",
+          "evidence": "tests/test_v8_circuit_providers.py::test_muse_norm[weighted]"
+        },
+        "decode": {
+          "contract_id": "muse_weighted_rmsnorm_fp32_cascade_rsqrt_bf16_output",
+          "validation": "validated",
+          "evidence": "tests/test_v8_circuit_providers.py::test_muse_norm[weighted]"
+        }
+      },
+      "checkpoint": {
+        "id": "muse.weighted_rmsnorm.output",
+        "producer": "final_rmsnorm",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      }
+    },
+    "decoder.centered_rmsnorm": {
+      "op": "rmsnorm",
+      "operation_interface": "rmsnorm.fp32_bf16_values.v1",
+      "template_ops": [
+        "attn_norm",
+        "post_attention_norm",
+        "ffn_norm",
+        "post_ffn_norm"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "muse_centered_rmsnorm_fp32_cascade_rsqrt_bf16_output",
+          "validation": "validated",
+          "evidence": "tests/test_v8_circuit_providers.py::test_muse_norm[centered]"
+        },
+        "decode": {
+          "contract_id": "muse_centered_rmsnorm_fp32_cascade_rsqrt_bf16_output",
+          "validation": "validated",
+          "evidence": "tests/test_v8_circuit_providers.py::test_muse_norm[centered]"
+        }
+      },
+      "checkpoint": {
+        "id": "muse.centered_rmsnorm.output",
+        "producer": "attn_norm",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      }
+    },
     "decoder.projections_bf16_storage": {
       "op": "gemm",
       "template_ops": [

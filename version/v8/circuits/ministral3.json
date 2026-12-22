@@ -208,6 +208,7 @@
           "evidence": "Dense head-major provider shared with the llama circuit. Dedicated checkpoint parity is pending."
         },
         "decode": {
+          "provider_id": "attention_forward_decode_head_major_gqa_flash_f16kv",
           "requires": {"execution.phase": "decode", "tensor.q.dtype": "fp32", "tensor.kv.dtype": "fp32", "tensor.layout": "head_major", "numerics.attention_reduction": "f16_online_single_range"},
           "validation": "observed",
           "evidence": "Dense head-major provider shared with the llama circuit. Dedicated checkpoint parity is pending."
