@@ -118,6 +118,8 @@ static int decode_utf8_scalar(const unsigned char *s, int len, int *out_cp, int 
     return -1;
 }
 
+enum { CK_NUM_SINGLE, CK_NUM_RIGHT_TRIPLES, CK_NUM_LEFT_TRIPLES, CK_NUM_O200K };
+
 static int ck_case_spans(const char *text, int len, int32_t *ends, int group_numbers) {
     if ((size_t)len > SIZE_MAX / sizeof(int32_t))
         return -1;
@@ -136,7 +138,16 @@ static int ck_case_spans(const char *text, int len, int32_t *ends, int group_num
         ends[n++] = pos;
     }
     for (int i = 0; i < n;) {
-        if (group_numbers && (classes[i] & NUMBER)) {
+        /* A greedy Unicode number{1,3} starts at the left edge. Tekken
+         * instead aligns its groups to the right edge of the entire run. */
+        if ((group_numbers == CK_NUM_LEFT_TRIPLES || group_numbers == CK_NUM_O200K) && (classes[i] & NUMBER)) {
+            int start = i++;
+            while (i < n && i - start < 3 && (classes[i] & NUMBER))
+                ++i;
+            ends[count++] = ends[i - 1];
+            continue;
+        }
+        if (group_numbers == CK_NUM_RIGHT_TRIPLES && (classes[i] & NUMBER)) {
             int stop = i + 1;
             while (stop < n && (classes[stop] & NUMBER))
                 ++stop;
@@ -153,6 +164,20 @@ static int ck_case_spans(const char *text, int len, int32_t *ends, int group_num
         int next = split_next(classes, i, n);
         if (next <= i)
             goto done;
+        /* o200k attaches an optional case-insensitive contraction to a word.
+         * The suffix characters are ASCII, so byte and scalar counts agree. */
+        if (group_numbers == CK_NUM_O200K && (classes[next - 1] & (UP | LOW))) {
+            int at = ends[next - 1];
+            if (len - at >= 2 && text[at] == 39) {
+                int a = text[at + 1] | 32;
+                int b = len - at >= 3 ? text[at + 2] | 32 : 0;
+                if (a == 's' || a == 't' || a == 'm' || a == 'd')
+                    next += 2;
+                else if ((a == 'r' && b == 'e') || (a == 'v' && b == 'e') ||
+                         (a == 'l' && b == 'l'))
+                    next += 3;
+            }
+        }
         ends[count++] = ends[next - 1];
         i = next;
     }

@@ -153,6 +153,14 @@ class ParallelConvOracleTest(unittest.TestCase):
             self.assertEqual(self.parallel(*args), -2)
             self.assertTrue(np.all(output == -77.0))
             args[11] = scratch.size
+            # A rejected input must never reach the workers or touch staging.
+            scratch.fill(-73.)
+            saved = source[-1, source_frames - 1]
+            source[-1, source_frames - 1] = -np.inf
+            self.assertEqual(self.parallel(*args), -4)
+            self.assertTrue(np.all(scratch == -73.))
+            self.assertTrue(np.all(output == -77.))
+            source[-1, source_frames - 1] = saved
             bad_source = source.copy()
             bad_source[:, :source_frames] = 1e30
             bad_weight = weight.copy()
