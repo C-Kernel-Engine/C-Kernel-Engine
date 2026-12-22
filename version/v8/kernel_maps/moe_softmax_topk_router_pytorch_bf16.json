@@ -56,7 +56,7 @@
     ]
   },
   "tests": {
-    "unit": ["unittest/bf16/test_moe_softmax_topk_router_bf16.py"],
+    "unit": ["tests/test_v8_circuit_providers.py", "unittest/bf16/test_moe_softmax_topk_router_bf16.py"],
     "parity": [{"kind": "pytorch", "command": ".venv/bin/python -m pytest -q unittest/bf16/test_moe_softmax_topk_router_bf16.py", "tolerance": "bit-exact BF16-stored selected routing weights"}]
   },
   "reference": {"status": "validated", "notes": "Validated against PyTorch BF16 router storage boundaries."},
