@@ -642,6 +642,7 @@ def _inject_runtime_config_defaults(config: dict, arch: str) -> dict:
     elif arch_lc == "qwen3_vl_vision":
         config.setdefault("prefer_q8_0_contract", True)
         config.setdefault("vision_patch_operand_storage", "fp16")
+        config.setdefault("vision_mlp_down_input", "fp32")
         config.setdefault("position_interpolation_policy", "align_corners_bilinear")
         # GGUF mmproj tensors enter vision M-RoPE as FP32 and retain FP32
         # storage. The circuit resolves the exact provider from this boundary;

@@ -4,6 +4,10 @@
 evidence. The registration audit verifies that circuits, evidence files,
 model catalog entries, Make targets, and required nightly routes remain
 reachable. Registration alone does not claim that evidence passed.
+For Qwen3-VL GGUF vision, the MLP down projection keeps FP32 activations
+with FP16 weights. Run the mixed projection test in
+`tests/test_v8_circuit_providers.py` before comparing the full encoder.
+
 
 The nightly runner maps the Make and Python entry points it actually executes
 onto `cke.v8.capability_evidence_report`. Each current-run case is reported as

@@ -443,6 +443,9 @@ void gemm_nt_f16(const float *A,
                  const float *bias,
                  float *C,
                  int M, int N, int K);
+// FP16 weights with FP32 activations retained through the dot product.
+void gemm_nt_f16_fp32_input(const float *A, const void *B, const float *bias,
+                            float *C, int M, int N, int K);
 // SIMD lane count used by the compile-time llama-compatible FP16 dot provider.
 int ck_gemm_nt_f16_simd_lanes(void);
 

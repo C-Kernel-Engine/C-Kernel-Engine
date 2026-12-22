@@ -749,14 +749,14 @@ void gemm_f16_avx512(float *Y,
 /**
  * @brief Auto-dispatch GEMM based on available SIMD
  */
-void gemm_f16(float *Y,
+static void gemm_f16_fp32_input(float *Y,
               const uint16_t *W,
               const float *X,
               int M, int N, int K)
 {
 #ifdef __AVX512F__
     gemm_f16_avx512(Y, W, X, M, N, K);
-#elif defined(CK_F16_FP32_INPUT) && defined(__F16C__) && defined(__AVX__) && defined(__FMA__)
+#elif defined(__F16C__) && defined(__AVX__) && defined(__FMA__)
     // Match the pinned mixed-input dot. Each lane keeps its own sum until
     // the final AVX reduction. Scalar accumulation changes the rounding.
     const int k8 = K / 8 * 8;
@@ -774,6 +774,18 @@ void gemm_f16(float *Y,
             Y[(size_t)n * M + row] = sum;
         }
     }
+#else
+    gemm_f16_ref(Y, W, X, M, N, K);
+#endif
+}
+
+void gemm_f16(float *Y,
+              const uint16_t *W,
+              const float *X,
+              int M, int N, int K)
+{
+#if defined(__AVX512F__) || defined(CK_F16_FP32_INPUT)
+    gemm_f16_fp32_input(Y, W, X, M, N, K);
 #else
     gemm_f16_ref(Y, W, X, M, N, K);
 #endif
@@ -978,6 +990,38 @@ static int gemm_f16_input_fp16_threadpool(float *Y,
     };
     ck_threadpool_dispatch_n(pool, active, ck_gemm_f16_input_fp16_work, &args);
     return 1;
+}
+
+/* The mixed-input provider is selected by the circuit. It must not
+ * change the rounding policy of other FP16 projections in this engine. */
+static void ck_f16_wide_rows(int begin, int end, void *opaque)
+{
+    const ck_gemm_f16_input_fp16_args_t *args = opaque;
+    gemm_f16_fp32_input(args->Y + (size_t)begin * args->M, args->W,
+                       args->X + (size_t)begin * args->K,
+                       args->M, end - begin, args->K);
+}
+
+void gemm_nt_f16_fp32_input(const float *A, const void *B, const float *bias,
+                            float *C, int M, int N, int K)
+{
+    if (!A || !B || !C || M <= 0 || N <= 0 || K <= 0) return;
+    ck_gemm_f16_input_fp16_args_t args = {
+        .Y = C, .W = B, .X = A, .M = N, .N = M, .K = K,
+    };
+    ck_threadpool_t *pool = ck_threadpool_global();
+    int active = pool ? ck_threadpool_n_threads(pool) : 1;
+    if (active > M) active = M;
+    if (active > 1 && !ck_threadpool_in_dispatch(pool) && (size_t)M * N > 4096) {
+        ck_threadpool_parallel_for_n(pool, active, 0, M, 1, ck_f16_wide_rows, &args);
+    } else {
+        ck_f16_wide_rows(0, M, &args);
+    }
+    if (bias) {
+        for (int i = 0; i < M; ++i)
+            for (int j = 0; j < N; ++j)
+                C[(size_t)i * N + j] += bias[j];
+    }
 }
 
 /**

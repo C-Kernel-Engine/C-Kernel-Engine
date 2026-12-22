@@ -1005,3 +1005,23 @@ def test_vision_rotary_dispatch(engine, storage):
             exact(actual, expected)
         else:
             torch.testing.assert_close(actual, expected, atol=2e-6, rtol=1e-6)
+
+
+def test_mixed_fp16_projection(engine):
+    # Preserve information lost if the activation is rounded to FP16. Use
+    # actual encoder K, odd tails, and a shape large enough for row dispatch.
+    rng = torch.Generator().manual_seed(703)
+    for m, n, k in [(3, 11, 4304), (65, 67, 81)]:
+        x = torch.randn(m, k, generator=rng)
+        w = (torch.randn(n, k, generator=rng) / k**0.5).half()
+        x[:, 0] = 12.8231
+        w[0].zero_()
+        w[0, 0] = 1
+        ref = (x.double() @ w.double().T).float()
+        for bias in (None, torch.randn(n, generator=rng)):
+            out = torch.full((m, n), torch.nan)
+            invoke(engine, "gemm_nt_f16_fp32_input", x, w.numpy(), bias, out, m, n, k)
+            expected = ref if bias is None else ref + bias
+            torch.testing.assert_close(out, expected, rtol=3e-6, atol=5e-6)
+            assert torch.equal(out[:, 0], expected[:, 0])
+            assert not torch.equal(x[:, 0], x[:, 0].half().float())

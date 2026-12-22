@@ -689,6 +689,7 @@
       ],
       "selector": {
         "config_not_equals": {
+          "vision_mlp_down_input": "fp32",
           "vision_projection_storage_boundary": "bf16",
           "layer_weight_dtypes.w2": "bf16"
         }
@@ -697,7 +698,37 @@
         "prefill": {
           "contract_id": "fp16_weight_fp16_input_llamafile_x86_native_fp32_output",
           "validation": "validated",
-          "evidence": "unittest/test_f16_gemm_llama_contract.py and Qwen3-VL layer-0 production X-ray at 4032x4304x1152"
+          "evidence": "unittest/test_f16_gemm_llama_contract.py"
+        }
+      },
+      "checkpoint": {
+        "id": "vision.layer.{layer}.mlp.down",
+        "producer": "mlp_down",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      }
+    },
+    "vision.layer.mlp_down.fp16_fp32_input": {
+      "op": "gemm",
+      "template_ops": [
+        "mlp_down"
+      ],
+      "operation_interface": "gemm.fp32_activation.fp16_weight.fp32_output.v1",
+      "selector": {
+        "config_equals": {"vision_mlp_down_input": "fp32"},
+        "config_not_equals": {
+          "vision_projection_storage_boundary": "bf16",
+          "layer_weight_dtypes.w2": "bf16"
+        }
+      },
+      "phases": {
+        "prefill": {
+          "contract_id": "fp16_weight_fp32_input_llamafile_x86_native_fp32_output",
+          "validation": "validated",
+          "evidence": "tests/test_v8_circuit_providers.py::test_mixed_fp16_projection"
         }
       },
       "checkpoint": {

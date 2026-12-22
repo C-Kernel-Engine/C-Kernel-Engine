@@ -22,6 +22,49 @@ V8_CONVERT_PATH = ROOT / "version" / "v8" / "scripts" / "convert_gguf_to_bump_v8
 V8_BRIDGE_PATH = ROOT / "version" / "v8" / "scripts" / "run_multimodal_bridge_v8.py"
 
 
+def test_generated_mixed_vision_projection(tmp_path):
+    """A down projection must preserve FP32 residuals smaller than one FP16 ULP."""
+    import numpy as np
+    from tests.test_v8_decision_provider_replay import _provider_call
+    from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_provider_replay
+
+    # Exact dyadic inputs isolate premature conversion from reduction rounding.
+    m, n, k = 3, 11, 81
+    rng = np.random.default_rng(703)
+    x = rng.integers(-4, 5, (m, k)).astype("f4") / 8
+    x[:, 0] = 1 + np.arange(1, m + 1) / 8192
+    w = rng.integers(-4, 5, (n, k)).astype("f2") / 8
+    w[0] = 0
+    w[0, 0] = 1
+    bias = np.arange(n, dtype="f4") / 16
+    params, calls, args, outputs = [], [], [], []
+    for tag, provider in (("rounded", "gemm_nt_f16"), ("wide", "gemm_nt_f16_fp32_input")):
+        out = np.full((m, n), np.nan, dtype="f4")
+        outputs.append(out)
+        call, operands = _provider_call(tag, provider, dict(
+            A=("const float *", x), B=("const void *", w.ctypes.data),
+            bias=("const float *", bias), C=("float *", out),
+            M=("int", m), N=("int", n), K=("int", k),
+        ), params)
+        calls.append(call)
+        args.extend(operands)
+    *_, run = compile_checked_provider_replay(
+        tmp_path, {"function": "ck_replay_vision_down", "params": params},
+        calls, mode="prefill", provider_warnings="report",
+    )
+    assert run(*args) == 0
+    for out, source in zip(outputs, (x.astype("f2"), x)):
+        np.testing.assert_array_equal(out, source.astype("f8") @ w.astype("f8").T + bias)
+    assert np.all(outputs[0][:, 0] != outputs[1][:, 0])
+
+    doc = json.loads((ROOT / "version/v8/kernel_maps/gemm_nt_f16_fp32_input.json").read_text())
+    geometry = doc["execution_geometry"]
+    assert geometry["numerical_contract"] == doc["numerical_capabilities"][0]["contract_id"]
+    assert geometry["selection"] == "internal" and not geometry["split_reduction"]
+    assert geometry["row_dispatch"]["exclusive_output_threshold"] == 4096
+    assert [path["lanes"] for path in geometry["compiled_paths"]] == [16, 8, 1]
+
+
 def _load_module(name: str, path: Path):
     if str(path.parent) not in sys.path:
         sys.path.insert(0, str(path.parent))
@@ -1113,6 +1156,18 @@ class V8Qwen3VLTemplateTests(unittest.TestCase):
             "attention_forward_full_head_major_gqa_pytorch_cpu_flash_bf16_storage_token_output",
         )
 
+    def test_gguf_down_projection_preserves_fp32_inputs(self):
+        manifest = _make_qwen3vl_manifest()
+        config = manifest["config"]
+        convert_gguf_to_bump_v8._inject_runtime_config_defaults(config, "qwen3_vl_vision")
+        self.assertEqual(config["vision_mlp_down_input"], "fp32")
+        path = ROOT / "tests" / "qwen3_vl_vision_manifest.synthetic.json"
+        for storage, provider in (("fp32", "gemm_nt_f16_fp32_input"), ("fp16", "gemm_nt_f16")):
+            manifest["config"]["vision_mlp_down_input"] = storage
+            ops = build_ir_v8.build_ir1_direct(manifest, path, mode="prefill")
+            down = next(op for op in ops if op["op"] == "mlp_down")
+            self.assertEqual(down["kernel"], provider)
+
     def test_bf16_mlp_down_weight_never_uses_fp16_provider(self) -> None:
         manifest = _make_qwen3vl_manifest()
         down = next(
@@ -1586,7 +1641,7 @@ class V8Qwen3VLTemplateTests(unittest.TestCase):
             self.assertEqual(spatial_merge_out.get("buffer_ref"), "embedded_input")
             self.assertNotIn("quantize_final_output", [op.get("op") for op in call_ops])
             mlp_down = next(op for op in call_ops if op.get("op") == "mlp_down")
-            self.assertEqual(mlp_down.get("function"), "gemm_nt_f16")
+            self.assertEqual(mlp_down.get("function"), "gemm_nt_f16_fp32_input")
 
             result = subprocess.run(
                 [
