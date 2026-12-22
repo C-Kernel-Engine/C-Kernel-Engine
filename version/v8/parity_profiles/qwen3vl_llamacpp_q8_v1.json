@@ -95,14 +95,14 @@
       "logical_layout": "token_major",
       "axis_names": ["token", "head", "channel"],
       "capture_tensor": "Qcur_rope",
-      "result_tensor": "Qcur_rope"
+      "result_tensor": "qcur_rope"
     },
     "vision.layer.{layer}.k.post_rope": {
       "producer": "vision_mrope",
       "logical_layout": "token_major",
       "axis_names": ["token", "head", "channel"],
       "capture_tensor": "Kcur_rope",
-      "result_tensor": "Kcur_rope"
+      "result_tensor": "kcur_rope"
     },
     "vision.layer.{layer}.attention.output": {
       "producer": "attn",
@@ -116,7 +116,7 @@
       "logical_layout": "token_major",
       "axis_names": ["token", "channel"],
       "capture_tensor": "attn_out",
-      "result_tensor": "attn_output"
+      "result_tensor": "attn_out"
     },
     "vision.layer.{layer}.residual1.output": {
       "producer": "attn_residual",
@@ -130,7 +130,7 @@
       "logical_layout": "token_major",
       "axis_names": ["token", "channel"],
       "capture_tensor": "ffn_inp_normed",
-      "result_tensor": "ffn_inp_normed"
+      "result_tensor": "ffn_norm"
     },
     "vision.layer.{layer}.mlp.up": {
       "producer": "mlp_up",
@@ -151,7 +151,7 @@
       "logical_layout": "token_major",
       "axis_names": ["token", "channel"],
       "capture_tensor": "ffn_out",
-      "result_tensor": "ffn_out"
+      "result_tensor": "down_proj"
     },
     "vision.layer.{layer}.output": {
       "producer": "mlp_residual",

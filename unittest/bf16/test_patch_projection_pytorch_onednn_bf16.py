@@ -81,6 +81,9 @@ def run_case(grid_h: int, grid_w: int, out_channels: int, seed: int) -> None:
         source,
         weight,
         torch.from_numpy(bias).to(torch.bfloat16),
+        # Qwen3-VL strides by the patch extent. Unit stride produces the
+        # same shape here but can select a different oneDNN reduction.
+        stride=(temporal, patch, patch),
     ).reshape(grid_h * grid_w, out_channels)
     expected = expected.index_select(
         0, merge_major_indices(grid_h, grid_w, merge)

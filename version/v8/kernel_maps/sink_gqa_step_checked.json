@@ -305,7 +305,8 @@
   "tests": {
     "unit": [
       "tests/test_v8_gpt_oss.py"
-    ]
+    ],
+    "oracle": "Independent ordered PyTorch activation and cache replay in tests/test_v8_gpt_oss.py::test_generated"
   },
   "notes": "Causal GQA with learned per-head sink. Dot in ascending FP32, BF16 score then scale, FP32 softmax including sink last, BF16 probabilities, ordered FP32 value sum then BF16.",
   "numerical_capabilities": [

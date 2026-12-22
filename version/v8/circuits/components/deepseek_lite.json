@@ -1,0 +1,61 @@
+{
+  "name": "deepseek_v2_lite_chat",
+  "revision": "85864749cd611b4353ce1decdb286193298f64c7",
+  "artifacts": {
+    "config.json": "f346286b0f1c8b044252fd54cb4fa78b9fab6472a6e8bebb9edfe03d414ea03d",
+    "tokenizer.json": "41f3bf64213da8c012d8bd0871a58a1fdf70463e8f08f110ddbb1082f529f669",
+    "model-00001-of-000004.safetensors": "a314b79a30810b1038f9db08345178e16fb5742aa266c4a3dc05054c59800082",
+    "model-00002-of-000004.safetensors": "b0bd088feada0af954614da3a5b179c4d4d5d8bb2482ec83194d101f3fe91796",
+    "model-00003-of-000004.safetensors": "d31b192e488f0b3a04e007d842c3c9ba5783d944cb1cc27402fe8b8bb837c490",
+    "model-00004-of-000004.safetensors": "304499be0ea06bf8a3937d7a3cc515bc3738dbd288bdd0bbc1b2d3560fce4930"
+  },
+  "capacity": 4096,
+  "dimensions": {
+    "row":1, "width":2048, "dense_width":10944, "vocab":102400, "heads":16,
+    "latent":512,"nope":128,"rope":64,"value":128,"base":10000,"factor":40,"original":4096,
+    "experts":64,"top_k":6,"expert_width":1408,"shared_width":2816
+  },
+  "layers":27,
+  "dense_layers":1,
+  "bank_views":{
+    "gate_proj.weight":["expert_width","width"],
+    "up_proj.weight":["expert_width","width"],
+    "down_proj.weight":["width","expert_width"]
+  },
+  "capture_ops":["rms_prefix_checked","bf16_matvec_checked","residual_add_bf16_checked","routed_bf16_swiglu_checked","bf16_swiglu_checked","bf16_logits_checked"],
+  "sections":{
+    "embedding":[
+      ["x","bf16_token_lookup","token","/model.embed_tokens.weight",{"R":"row","N":"vocab","K":"width","S":"row"}]
+    ],
+    "attention":[
+      ["norm","rms_prefix","x","input_layernorm.weight",{"R":"row","P":"width","K":"width"}],
+      ["q","bf16_matvec","norm","self_attn.q_proj.weight",{"R":"row","K":"width","N":"queries"}],
+      ["compressed","bf16_matvec","norm","self_attn.kv_a_proj_with_mqa.weight",{"R":"row","K":"width","N":"compressed"}],
+      ["normalized","rms_prefix","compressed","self_attn.kv_a_layernorm.weight",{"R":"row","P":"compressed","K":"latent"}],
+      ["expanded","bf16_matvec","normalized","self_attn.kv_b_proj.weight",{"R":"row","K":"latent","N":"expanded"}],
+      ["mix +headbank","mla_yarn_step","q compressed expanded @headbank position","",{"R":"row","Q":"queries","P":"compressed","U":"expanded","Z":"bank_rows","A":"bank_stride","T":"context","N":"nope","H":"heads","V":"value","D":"rope","K":"mix","B":"base","F":"factor","S":"original"}],
+      ["delta","bf16_matvec","mix","self_attn.o_proj.weight",{"R":"row","K":"mix","N":"width"}],
+      ["x","residual_add_bf16","x delta","",{"R":"row","K":"width"}],
+      ["ff","rms_prefix","x","post_attention_layernorm.weight",{"R":"row","P":"width","K":"width"}]
+    ],
+    "dense":[
+      ["gate","bf16_matvec","ff","gate_proj.weight",{"R":"row","K":"width","N":"mlp_width"}],
+      ["up","bf16_matvec","ff","up_proj.weight",{"R":"row","K":"width","N":"mlp_width"}],
+      ["act","bf16_swiglu","gate up","",{"R":"row","K":"mlp_width"}],
+      ["delta","bf16_matvec","act","down_proj.weight",{"R":"row","K":"mlp_width","N":"width"}]
+    ],
+    "routed":[
+      ["scores","bf16_logits","ff","gate.weight",{"R":"row","K":"width","N":"experts"}],
+      ["indices routes","full_softmax_topk","scores","",{"R":"row","E":"experts","A":"top_k"}],
+      ["routed","routed_bf16_swiglu","ff indices routes","experts.*.gate_proj.weight experts.*.up_proj.weight experts.*.down_proj.weight",{"R":"row","K":"width","E":"experts","A":"top_k","N":"expert_width","W":"expert_elements"}],
+      ["delta","residual_add_bf16","routed delta","",{"R":"row","K":"width"}]
+    ],
+    "post":[
+      ["x","residual_add_bf16","x delta","",{"R":"row","K":"width"}]
+    ],
+    "head":[
+      ["hidden","rms_prefix","x","/model.norm.weight",{"R":"row","P":"width","K":"width"}],
+      ["predictions","bf16_matvec","hidden","/lm_head.weight",{"R":"row","K":"width","N":"vocab"}]
+    ]
+  }
+}

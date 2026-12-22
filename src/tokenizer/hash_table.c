@@ -104,33 +104,6 @@ CKTokenizerHashTable *ck_tokenizer_hash_table_create(size_t bucket_count) {
     return table;
 }
 
-static CKTokenizerHashEntry *create_entry(const char *key, const void *value, size_t value_size) {
-    CKTokenizerHashEntry *entry = (CKTokenizerHashEntry *)malloc(sizeof(CKTokenizerHashEntry));
-    if (!entry) {
-        return NULL;
-    }
-
-    entry->key = strdup(key);
-    if (!entry->key) {
-        free(entry);
-        return NULL;
-    }
-
-    if (value) {
-        entry->value = malloc(value_size);
-        if (!entry->value) {
-            free(entry->key);
-            free(entry);
-            return NULL;
-        }
-        memcpy(entry->value, value, value_size);
-    } else {
-        entry->value = NULL;
-    }
-
-    entry->next = NULL;
-    return entry;
-}
 
 static void free_entry(CKTokenizerHashEntry *entry, bool free_value) {
     if (!entry) return;

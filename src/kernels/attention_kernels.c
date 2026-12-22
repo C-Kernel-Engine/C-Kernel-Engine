@@ -9218,8 +9218,8 @@ static float ck_pytorch_exp_sum_bf16(
     __m512 sum_hi_v = _mm512_setzero_ps();
     __m512 sum_tail_v = _mm512_setzero_ps();
     int i = 0;
-    /* PyTorch 2.12 accumulates consecutive vectors in one register. The
-     * paired loop changes rounding even when the probabilities are identical. */
+    /* 2.8 and 2.12 use one accumulator, but only 2.8 uses exp_u20.
+     * 2.13 pairs vectors, changing rounding even for identical probabilities. */
     const int paired = reduction == CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH;
     for (; paired && i + 32 <= count; i += 32) {
         __m512 values_lo = _mm512_sub_ps(
@@ -9242,7 +9242,9 @@ static float ck_pytorch_exp_sum_bf16(
     }
     for (; i + 16 <= count; i += 16) {
         __m512 values = _mm512_sub_ps(_mm512_loadu_ps(scores + i), maximum_v);
-        values = ck_pytorch_flash_fexp_u20_f32x16(values);
+        values = reduction == CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH_28
+            ? ck_bf16_sdpa_exp_u20_avx512(values)
+            : ck_pytorch_flash_fexp_u20_f32x16(values);
         sum_tail_v = _mm512_add_ps(sum_tail_v, values);
         float lanes[16] __attribute__((aligned(64)));
         _mm512_store_ps(lanes, values);
@@ -10486,7 +10488,8 @@ ck_attention_status_t attention_forward_decode_head_major_gqa_bf16cache_pytorch_
     }
 #if defined(__AVX512F__)
     if (reduction == CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH ||
-        reduction == CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH_212) {
+        reduction == CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH_212 ||
+        reduction == CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH_28) {
         pthread_once(&ck_pytorch_attention_once, ck_bind_pytorch_attention_primitives);
         return ck_attention_decode_bf16_pytorch_cpu_flash_masked(
             q_token, k_cache, v_cache, out_token, NULL, 0, num_heads,
@@ -10688,7 +10691,8 @@ ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_full_bf16c
     }
 #if defined(__AVX512F__)
     if (reduction == CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH ||
-        reduction == CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH_212) {
+        reduction == CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH_212 ||
+        reduction == CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH_28) {
         pthread_once(&ck_pytorch_attention_once, ck_bind_pytorch_attention_primitives);
         return ck_attention_prefill_bf16_pytorch_cpu_flash(
             q, k_cache, v_cache, output, num_heads, num_kv_heads, q_tokens,

@@ -7,15 +7,23 @@ import numpy as np
 
 from version.v8.scripts.checked_bundle_evidence_v8 import checked_target_flags
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
+from version.v8.scripts.ocria_byte_circuit_v8 import byte_reduction_contracts
 from version.v8.scripts.ocria_generated_detector_v8 import checked_circuit
 from version.v8.scripts.ocria_generated_latin_v8 import LATIN_CONFIG, pack_pointwise
 
 
 class ByteActivationsTest(unittest.TestCase):
     def test_generated_byte_graph_and_planned_sizes(self):
+        for alias in (False, True):
+            with self.subTest(alias=alias):
+                self.check_byte_graph(alias)
+
+    def check_byte_graph(self, alias):
         p, k, o = 19, 4, 17
         shapes = {'pixels': [1,p], 'quant': [p,1], 'spatial': [p,k], 'dot': [p,o],
-                  'add': [p,o], 'result': [o,p]}
+                  'offset': [p,o], 'add': [p,o], 'result': [o,p]}
+        if alias:
+            del shapes['offset']
         ops = []
 
         def call(output, kernel, inputs, sizes, dims, weights=None):
@@ -49,15 +57,16 @@ class ByteActivationsTest(unittest.TestCase):
               'scale_elements': scales.size,'output_bytes': p*o,'channels': k,'outputs': o,
               'positions': p,'blocks': 2,'output_zero': 128},
              {'K': k,'O': o,'P': p,'B': 2},{'weights': 'panel','bias': 'bias','scales': 'ratio'})
-        call('add','affine_add_u8',{'left': 'dot','right': 'dot'},
+        call('add','affine_add_u8',{'left': 'dot','right': 'dot' if alias else 'external:offset'},
              {'n': p*o,'left_zero': 128,'right_zero': 128,'output_zero': 128},
              {'N': p*o,'left_ratio': 0.5,'right_ratio': 0.25})
         call('result','affine_dequantize_pc_u8_f32',{'input': 'add'},
              {'n': p*o,'positions': p,'channels': o,'zero': 128},
              {'C': o,'P': p,'scale': 0.25})
         graph = checked_circuit('byte_fixture',{k: {'shape': v} for k,v in shapes.items()},ops)
+        graph['required_numerical_contracts'] = byte_reduction_contracts()
         config = {**LATIN_CONFIG,'activation_buffer_dtypes': {
-            k: 'u8' for k in ('quant','spatial','dot','add')}}
+            k: 'u8' for k in ('quant','spatial','dot','offset','add') if k in shapes}}
         targets = ['portable']
         for candidate in ('avx_vnni', 'avx512_vnni'):
             try:
@@ -70,15 +79,19 @@ class ByteActivationsTest(unittest.TestCase):
         windows = np.lib.stride_tricks.sliding_window_view(np.pad(qx,1),3)
         spatial = np.clip(windows @ taps[0].astype(np.int64) + sbias + 128,0,255)
         dot = np.clip((spatial-128) @ matrix.astype(np.int64).T + np.arange(o) + 128,0,255)
-        add = np.clip(np.rint((dot-128)*0.75)+128,0,255)
+        # Unequal operands expose swapped inputs and incorrect per-input ratios.
+        offset = dot if alias else (np.arange(p*o).reshape(p,o)*17) % 256
+        add = np.clip(np.rint((dot-128)*0.5 + (offset-128)*0.25)+128,0,255)
         for target in targets:
             with self.subTest(target=target), tempfile.TemporaryDirectory() as tmp:
                 folder = Path(tmp)
                 fn, arena, view, _ = compile_checked_weight_graph(folder,graph,stored,declarations,
                     source_config=config,c_standard='gnu11',target_isa=target)
                 view('pixels')[:] = inputs
+                if not alias:
+                    view('offset',np.uint8)[:] = offset
                 self.assertEqual(fn(arena,len(arena)),0)
-                for name, expected in (('spatial',spatial),('dot',dot),('add',add)):
+                for name, expected in (('quant',(qx+128)[:,None]),('spatial',spatial),('dot',dot),('add',add)):
                     np.testing.assert_array_equal(view(name,np.uint8),expected)
                 np.testing.assert_array_equal(view('result'),(add.T-128)*0.25)
                 regions = json.loads((folder/'layout.json').read_text())['memory']['activations']['buffers']

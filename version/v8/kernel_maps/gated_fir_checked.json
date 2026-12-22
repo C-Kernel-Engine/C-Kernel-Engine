@@ -1,0 +1,282 @@
+{
+  "id": "gated_fir_checked",
+  "op": "gated_fir_checked",
+  "operation_interface": "gated.fir.checked.v1",
+  "variant": "serial",
+  "selection": {
+    "status": "candidate",
+    "priority": 90,
+    "phases": [
+      "prefill"
+    ],
+    "equivalence_group": "gated.fir.checked.v1"
+  },
+  "quant": {
+    "weight": "bf16",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "U"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "state",
+      "dtype": "fp32",
+      "shape": [
+        "L",
+        "K"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "filter",
+      "dtype": "bf16",
+      "shape": [
+        "K",
+        "L"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "K"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "next_state",
+      "dtype": "fp32",
+      "shape": [
+        "L",
+        "K"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "R",
+    "U",
+    "K",
+    "L"
+  ],
+  "impl": {
+    "function": "ck_gated_fir_checked",
+    "c_declaration": "int ck_gated_fir_checked(const float* input, size_t input_elements, const float* state, size_t state_elements, const uint16_t* filter, size_t filter_elements, float* output, size_t output_elements, float* next_state, size_t next_state_elements, size_t r_dim, size_t u_dim, size_t k_dim, size_t l_dim);",
+    "sources": [
+      "src/kernels/wide_decoder_kernels.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const float*",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "input_elements",
+        "source": "runtime:input_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "state",
+        "source": "activation:state",
+        "cast": "const float*",
+        "ports": [
+          "input:state"
+        ]
+      },
+      {
+        "name": "state_elements",
+        "source": "runtime:state_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "filter",
+        "source": "weight:filter",
+        "cast": "const uint16_t*",
+        "ports": [
+          "weight:filter"
+        ]
+      },
+      {
+        "name": "filter_elements",
+        "source": "runtime:filter_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "output_elements",
+        "source": "runtime:output_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "next_state",
+        "source": "output:next_state",
+        "cast": "float*",
+        "ports": [
+          "output:next_state"
+        ]
+      },
+      {
+        "name": "next_state_elements",
+        "source": "runtime:next_state_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "r_dim",
+        "source": "runtime:r_dim",
+        "value_type": "size_t"
+      },
+      {
+        "name": "u_dim",
+        "source": "runtime:u_dim",
+        "value_type": "size_t"
+      },
+      {
+        "name": "k_dim",
+        "source": "runtime:k_dim",
+        "value_type": "size_t"
+      },
+      {
+        "name": "l_dim",
+        "source": "runtime:l_dim",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "R": "r_dim",
+      "U": "u_dim",
+      "K": "k_dim",
+      "L": "l_dim"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "input",
+        "elements": "input_elements",
+        "rows": "r_dim",
+        "width": "u_dim",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "state",
+        "elements": "state_elements",
+        "rows": "l_dim",
+        "width": "k_dim",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "filter",
+        "elements": "filter_elements",
+        "rows": "k_dim",
+        "width": "l_dim",
+        "element_bytes": 2
+      },
+      {
+        "pointer": "output",
+        "elements": "output_elements",
+        "rows": "r_dim",
+        "width": "k_dim",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "next_state",
+        "elements": "next_state_elements",
+        "rows": "l_dim",
+        "width": "k_dim",
+        "element_bytes": 4
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_lfm2.py"
+    ],
+    "oracle": "Independent ordered PyTorch activation and cache replay in tests/test_v8_lfm2.py::test_generated"
+  },
+  "notes": "Three-tap depthwise FIR over BF16 input-gated rows. Ascending FP32 multiply-add without contraction. BF16 result before and after output gate.",
+  "numerical_capabilities": [
+    {
+      "contract_id": "gated_fir_ordered_fp32_v1",
+      "status": "validated",
+      "phases": [
+        "prefill"
+      ],
+      "function": "ck_gated_fir_checked",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "none"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "fp32",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "serial"
+      }
+    }
+  ]
+}
