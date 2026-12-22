@@ -425,7 +425,7 @@ def vision_input_edge(name, layer, taps, rows, width, calls, buffers):
 
     edge.update(producer_id=src["idx"], consumer_id=dst["idx"],
                 producer_provider=provider(src), consumer_provider=provider(dst))
-    if provider(dst) != probe.function:
+    if not probe.accepts(provider(dst)):
         return dict(edge, status="fail", reason="unexpected consumer provider")
     missing = [key for key in (probe.written, name) if key not in taps]
     if missing:
