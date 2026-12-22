@@ -1,0 +1,208 @@
+{
+  "id": "selected_softmax_checked",
+  "op": "selected_softmax_checked",
+  "operation_interface": "selected.softmax.checked.v1",
+  "variant": "serial",
+  "selection": {
+    "status": "candidate",
+    "priority": 90,
+    "phases": [
+      "prefill"
+    ],
+    "equivalence_group": "selected.softmax.checked.v1"
+  },
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "scores",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "E"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "indices",
+      "dtype": "i32",
+      "shape": [
+        "R",
+        "A"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "routes",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "A"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "R",
+    "E",
+    "A"
+  ],
+  "impl": {
+    "function": "ck_selected_softmax_checked",
+    "c_declaration": "int ck_selected_softmax_checked(const float* scores, size_t scores_elements, int32_t* indices, size_t indices_elements, float* routes, size_t routes_elements, size_t r_dim, size_t e_dim, size_t a_dim);",
+    "sources": [
+      "src/kernels/wide_decoder_kernels.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "scores",
+        "source": "activation:scores",
+        "cast": "const float*",
+        "ports": [
+          "input:scores"
+        ]
+      },
+      {
+        "name": "scores_elements",
+        "source": "runtime:scores_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "indices",
+        "source": "output:indices",
+        "cast": "int32_t*",
+        "ports": [
+          "output:indices"
+        ]
+      },
+      {
+        "name": "indices_elements",
+        "source": "runtime:indices_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "routes",
+        "source": "output:routes",
+        "cast": "float*",
+        "ports": [
+          "output:routes"
+        ]
+      },
+      {
+        "name": "routes_elements",
+        "source": "runtime:routes_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "r_dim",
+        "source": "runtime:r_dim",
+        "value_type": "size_t"
+      },
+      {
+        "name": "e_dim",
+        "source": "runtime:e_dim",
+        "value_type": "size_t"
+      },
+      {
+        "name": "a_dim",
+        "source": "runtime:a_dim",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "R": "r_dim",
+      "E": "e_dim",
+      "A": "a_dim"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "scores",
+        "elements": "scores_elements",
+        "rows": "r_dim",
+        "width": "e_dim",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "indices",
+        "elements": "indices_elements",
+        "rows": "r_dim",
+        "width": "a_dim",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "routes",
+        "elements": "routes_elements",
+        "rows": "r_dim",
+        "width": "a_dim",
+        "element_bytes": 4
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_gpt_oss.py"
+    ],
+    "oracle": "Independent ordered PyTorch activation and cache replay in tests/test_v8_gpt_oss.py::test_generated"
+  },
+  "notes": "Top k by descending logit, lower index first on ties. FP32 max-shift softmax only on selected logits in selection order, BF16 route weights.",
+  "numerical_capabilities": [
+    {
+      "contract_id": "selected_softmax_ordered_fp32_v1",
+      "status": "validated",
+      "phases": [
+        "prefill"
+      ],
+      "function": "ck_selected_softmax_checked",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "none"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "fp32",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "serial"
+      }
+    }
+  ]
+}

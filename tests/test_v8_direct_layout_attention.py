@@ -11,6 +11,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
+import pytest
 
 from version.v8.scripts import replay_attention_from_dumps_v8 as replay
 
@@ -1323,7 +1324,9 @@ if __name__ == "__main__":
     unittest.main()
 
 
-def test_generated_gemma4_fp32_decode_providers(tmp_path):
+@pytest.mark.parametrize("window", [0, 13])
+@pytest.mark.parametrize("reduction", ["regular", "online"])
+def test_generated_gemma4_fp32_decode_providers(tmp_path, window, reduction):
     from tests.test_v8_decision_provider_replay import _provider_call
     from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_provider_replay
 
@@ -1332,39 +1335,106 @@ def test_generated_gemma4_fp32_decode_providers(tmp_path):
     q = rng.uniform(-0.3, 0.3, (heads, width)).astype("f4")
     k, v = rng.normal(size=(2, kv_heads, capacity, width)).astype("f2")
     out = np.empty_like(q)
-    for window in (0, 13):
-        first = tokens - window if window else 0
-        keys, values = [x[:, first:tokens].astype("f8").repeat(2, axis=0) for x in (k, v)]
-        scores = np.einsum("hd,htd->ht", q, keys)
-        probs = np.exp(scores - scores.max(axis=1, keepdims=True))
-        probs /= probs.sum(axis=1, keepdims=True)
-        expected = np.einsum("ht,htd->hd", probs, values)
-        for reduction in ("regular", "online"):
-            variant = "sliding_" if window else ""
-            kernel = ("attention_forward_decode_head_major_gqa_f16cache_"
-                      f"{variant}gemma4_contract_{reduction}_fp32_input")
-            params = []
-            inputs = dict(
-                q_token=("const float *", q), k_cache=("const uint16_t *", k),
-                v_cache=("const uint16_t *", v), out_token=("float *", out),
-                num_heads=("int", heads), num_kv_heads=("int", kv_heads),
-                kv_tokens=("int", tokens), cache_capacity=("int", capacity),
-                head_dim=("int", width), aligned_head_dim=("int", width),
-                sliding_window=("int", window),
-                reduction=("int", f"CK_ATTN_REDUCTION_F16_{reduction.upper()}_FP32_INPUT_NOSCALE"),
-            )
-            call, args = _provider_call("decode", kernel, inputs, params)
-            call["returns_status"] = True
-            folder = tmp_path / f"{window}-{reduction}"
-            folder.mkdir()
-            _, _, _, _, run = compile_checked_provider_replay(
-                folder, {"function": "ck_replay_gemma4_decode", "params": params}, [call],
-                mode="decode", provider_warnings="report",
-            )
-            out.fill(np.nan)
-            assert run(*args) == 0
-            np.testing.assert_allclose(out, expected, atol=2e-6, rtol=2e-6)
-            out.fill(np.nan)
-            args[next(i for i, param in enumerate(params) if param["name"] == "decode_kv_tokens")] = capacity + 1
-            assert run(*args) != 0
-            assert np.isnan(out).all()
+    first = tokens - window if window else 0
+    keys, values = [x[:, first:tokens].astype("f8").repeat(2, axis=0) for x in (k, v)]
+    scores = np.einsum("hd,htd->ht", q, keys)
+    probs = np.exp(scores - scores.max(axis=1, keepdims=True))
+    probs /= probs.sum(axis=1, keepdims=True)
+    expected = np.einsum("ht,htd->hd", probs, values)
+    variant = "sliding_" if window else ""
+    kernel = ("attention_forward_decode_head_major_gqa_f16cache_"
+              f"{variant}gemma4_contract_{reduction}_fp32_input")
+    params = []
+    inputs = dict(
+        q_token=("const float *", q), k_cache=("const uint16_t *", k),
+        v_cache=("const uint16_t *", v), out_token=("float *", out),
+        num_heads=("int", heads), num_kv_heads=("int", kv_heads),
+        kv_tokens=("int", tokens), cache_capacity=("int", capacity),
+        head_dim=("int", width), aligned_head_dim=("int", width),
+        sliding_window=("int", window),
+        reduction=("int", f"CK_ATTN_REDUCTION_F16_{reduction.upper()}_FP32_INPUT_NOSCALE"),
+    )
+    call, args = _provider_call("decode", kernel, inputs, params)
+    call["returns_status"] = True
+    folder = tmp_path / f"{window}-{reduction}"
+    folder.mkdir()
+    _, _, _, _, run = compile_checked_provider_replay(
+        folder, {"function": "ck_replay_gemma4_decode", "params": params}, [call],
+        mode="decode", provider_warnings="report",
+    )
+    out.fill(np.nan)
+    assert run(*args) == 0
+    np.testing.assert_allclose(out, expected, atol=2e-6, rtol=2e-6)
+    out.fill(np.nan)
+    args[next(i for i, param in enumerate(params) if param["name"] == "decode_kv_tokens")] = capacity + 1
+    assert run(*args) != 0
+    assert np.isnan(out).all()
+
+
+@pytest.mark.parametrize("variant,window", [
+    ("contract", 0), ("gemma4_fp16_q_prob", 0), ("sliding_gemma4_fp16_q_prob", 13),
+    ("sliding_gemma4_fp16_q_prob", 67),
+])
+def test_generated_append_cache(tmp_path, variant, window):
+    from tests.test_v8_decision_provider_replay import _provider_call
+    from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_provider_replay
+
+    rng = np.random.default_rng(32)
+    gemma = variant != "contract"
+    if not gemma:
+        import torch
+        from tests.test_v8_circuit_providers import f16kv_reference
+
+    heads, tokens, past, capacity, width = 2, 64, 3, 71, 8 if gemma else 16
+    q = rng.uniform(-0.5, 0.5, (heads, tokens, width)).astype("f4")
+    k, v = rng.uniform(-1, 1, (2, capacity, width)).astype("f2")
+    k[past + tokens:] = v[past + tokens:] = np.nan
+    out = np.full_like(q, np.nan)
+    workspace = np.empty((heads, 2, width), dtype="f4")
+    reduction = ("CK_ATTN_REDUCTION_F16_Q_PROB_ROUND_QTILE64_REGULAR_TAIL_NOSCALE"
+                 if gemma else "CK_ATTN_REDUCTION_F16_ONLINE_FP32_MERGE")
+    inputs = dict(
+        q=("const float *", q), k_cache=("const uint16_t *", k),
+        v_cache=("const uint16_t *", v), output=("float *", out),
+        num_heads=("int", heads), num_kv_heads=("int", 1),
+        q_tokens=("int", tokens), past_tokens=("int", past), cache_capacity=("int", capacity),
+        head_dim=("int", width), aligned_head_dim=("int", width), sliding_window=("int", window),
+        reduction=("int", reduction), token_workspace=("float *", workspace),
+        token_workspace_bytes=("size_t", workspace.nbytes),
+    )
+    kernel = "attention_forward_causal_head_major_gqa_prefill_append_f16cache_" + variant
+    params = []
+    call, args = _provider_call("append", kernel, inputs, params)
+    call["returns_status"] = True
+    entry = {"function": "ck_replay_append", "params": params}
+    rejected = tmp_path / "decode"
+    rejected.mkdir()
+    with pytest.raises(ValueError, match="not certified for decode"):
+        compile_checked_provider_replay(rejected, entry, [call], mode="decode")
+    _, _, _, _, run = compile_checked_provider_replay(
+        tmp_path, entry, [call],
+        mode="prefill", provider_warnings="report",
+    )
+    assert run(*args) == 0
+    expected = np.empty_like(out)
+    for t in range(tokens):
+        end = past + t + 1
+        start = max(0, end - window) if window else 0
+        query = q[:, t].astype("f2").astype("f4")
+        keys, values = (x[start:end].astype("f4") for x in (k, v))
+        if not gemma:
+            expected[:, t] = f16kv_reference(
+                torch.from_numpy(query), torch.from_numpy(keys[None]), torch.from_numpy(values[None])
+            ).numpy()
+            continue
+        # Regular sliding and tiled Gemma paths round Q and probabilities.
+        scores = query @ keys.T
+        weights = np.exp(scores - scores.max(axis=1, keepdims=True))
+        probs = weights / weights.sum(axis=1, keepdims=True)
+        expected[:, t] = probs.astype("f2").astype("f4") @ values
+    tol = 2e-4 if gemma else 2e-6
+    np.testing.assert_allclose(out, expected, atol=tol, rtol=tol, equal_nan=False)
+    out.fill(np.nan)
+    args[next(i for i, p in enumerate(params) if p["name"] == "append_cache_capacity")] = past + tokens - 1
+    assert run(*args) != 0
+    assert np.isnan(out).all()

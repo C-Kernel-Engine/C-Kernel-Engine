@@ -23,6 +23,37 @@
     "prefill_policy": "batched",
     "hybrid_block_pattern": "config.hybrid_override_pattern"
   },
+  "required_numerical_contracts": {
+    "rmsnorm": {
+      "op": "rmsnorm",
+      "operation_interface": "rmsnorm.fp32.v1",
+      "template_ops": [
+        "block_rmsnorm",
+        "final_rmsnorm"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "rmsnorm_llama_cpu_production_fp32_output",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/rmsnorm_forward_llama_production_parallel_prefill.json"
+        },
+        "decode": {
+          "contract_id": "rmsnorm_llama_cpu_production_fp32_output",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/rmsnorm_forward_llama_production.json"
+        }
+      },
+      "checkpoint": {
+        "id": "nemotron_h.rmsnorm.output",
+        "producer": "block_rmsnorm",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      }
+    }
+  },
   "kernels": {
     "rope_qk": "rope_forward_qk"
   },
