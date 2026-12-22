@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 849,
+      "total": 851,
       "by_op": {
         "adaptive_residual_rows_f32_checked": 1,
         "adaptive_rmsnorm_rows_bf16_checked": 1,
@@ -276,7 +276,9 @@
         "optimizer": 5,
         "packed_projection_backward": 1,
         "packed_projection_forward": 1,
+        "packed_swiglu_checked": 1,
         "pair_concat_checked": 1,
+        "partial_interleaved_rope_checked": 1,
         "partial_rope_concat": 3,
         "patch_projection": 2,
         "plain_gqa_step_checked": 1,
@@ -126335,6 +126337,183 @@
       "_source_file": "packed_projection_forward.json"
     },
     {
+      "id": "packed_swiglu_checked",
+      "op": "packed_swiglu_checked",
+      "operation_interface": "packed.swiglu.checked.v1",
+      "variant": "serial",
+      "selection": {
+        "status": "candidate",
+        "priority": 90,
+        "phases": [
+          "prefill"
+        ],
+        "equivalence_group": "packed.swiglu.checked.v1"
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "pair",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "P"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "K"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "R",
+        "P",
+        "K"
+      ],
+      "impl": {
+        "function": "ck_packed_swiglu_checked",
+        "c_declaration": "int ck_packed_swiglu_checked(const float* pair, size_t pair_elements, float* output, size_t output_elements, size_t r_dim, size_t p_dim, size_t k_dim);",
+        "sources": [
+          "src/kernels/wide_decoder_kernels.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "pair",
+            "source": "activation:pair",
+            "cast": "const float*",
+            "ports": [
+              "input:pair"
+            ]
+          },
+          {
+            "name": "pair_elements",
+            "source": "runtime:pair_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "r_dim",
+            "source": "runtime:r_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "p_dim",
+            "source": "runtime:p_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "k_dim",
+            "source": "runtime:k_dim",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "R": "r_dim",
+          "P": "p_dim",
+          "K": "k_dim"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "pair",
+            "elements": "pair_elements",
+            "rows": "r_dim",
+            "width": "p_dim",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": "r_dim",
+            "width": "k_dim",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_glm4v.py"
+        ],
+        "oracle": "Ordered PyTorch activation and cache replay in tests/test_v8_glm4v.py::test_generated"
+      },
+      "notes": "Contiguous gate and linear halves, BF16 SiLU then BF16 product using the registered split-input implementation.",
+      "numerical_capabilities": [
+        {
+          "contract_id": "packed_swiglu_ordered_fp32_v1",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "ck_packed_swiglu_checked",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "none"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
+      "name": "packed_swiglu_checked",
+      "_source_file": "packed_swiglu_checked.json"
+    },
+    {
       "id": "pair_concat_checked",
       "op": "pair_concat_checked",
       "operation_interface": "pair.concat.checked.v1",
@@ -126542,6 +126721,324 @@
       ],
       "name": "pair_concat_checked",
       "_source_file": "pair_concat_checked.json"
+    },
+    {
+      "id": "partial_interleaved_rope_checked",
+      "op": "partial_interleaved_rope_checked",
+      "operation_interface": "partial.interleaved.rope.checked.v1",
+      "variant": "serial",
+      "selection": {
+        "status": "candidate",
+        "priority": 90,
+        "phases": [
+          "prefill"
+        ],
+        "equivalence_group": "partial.interleaved.rope.checked.v1"
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "query",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "Q"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "key",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "L"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "value",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "L"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "position",
+          "dtype": "i32",
+          "shape": [
+            "R",
+            "R"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "packed",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "P"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "R",
+        "Q",
+        "L",
+        "P",
+        "H",
+        "J",
+        "D",
+        "F",
+        "B"
+      ],
+      "impl": {
+        "function": "ck_partial_interleaved_rope_checked",
+        "c_declaration": "int ck_partial_interleaved_rope_checked(const float* query, size_t query_elements, const float* key, size_t key_elements, const float* value, size_t value_elements, const int32_t* position, size_t position_elements, float* packed, size_t packed_elements, size_t r_dim, size_t q_dim, size_t l_dim, size_t p_dim, size_t h_dim, size_t j_dim, size_t d_dim, size_t f_dim, size_t b_dim);",
+        "sources": [
+          "src/kernels/wide_decoder_kernels.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "query",
+            "source": "activation:query",
+            "cast": "const float*",
+            "ports": [
+              "input:query"
+            ]
+          },
+          {
+            "name": "query_elements",
+            "source": "runtime:query_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "key",
+            "source": "activation:key",
+            "cast": "const float*",
+            "ports": [
+              "input:key"
+            ]
+          },
+          {
+            "name": "key_elements",
+            "source": "runtime:key_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "value",
+            "source": "activation:value",
+            "cast": "const float*",
+            "ports": [
+              "input:value"
+            ]
+          },
+          {
+            "name": "value_elements",
+            "source": "runtime:value_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "position",
+            "source": "activation:position",
+            "cast": "const int32_t*",
+            "ports": [
+              "input:position"
+            ]
+          },
+          {
+            "name": "position_elements",
+            "source": "runtime:position_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "packed",
+            "source": "output:packed",
+            "cast": "float*",
+            "ports": [
+              "output:packed"
+            ]
+          },
+          {
+            "name": "packed_elements",
+            "source": "runtime:packed_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "r_dim",
+            "source": "runtime:r_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "q_dim",
+            "source": "runtime:q_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "l_dim",
+            "source": "runtime:l_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "p_dim",
+            "source": "runtime:p_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "h_dim",
+            "source": "runtime:h_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "j_dim",
+            "source": "runtime:j_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "d_dim",
+            "source": "runtime:d_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "f_dim",
+            "source": "runtime:f_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "b_dim",
+            "source": "runtime:b_dim",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "R": "r_dim",
+          "Q": "q_dim",
+          "L": "l_dim",
+          "P": "p_dim",
+          "H": "h_dim",
+          "J": "j_dim",
+          "D": "d_dim",
+          "F": "f_dim",
+          "B": "b_dim"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "query",
+            "elements": "query_elements",
+            "rows": "r_dim",
+            "width": "q_dim",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "key",
+            "elements": "key_elements",
+            "rows": "r_dim",
+            "width": "l_dim",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "value",
+            "elements": "value_elements",
+            "rows": "r_dim",
+            "width": "l_dim",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "position",
+            "elements": "position_elements",
+            "rows": "r_dim",
+            "width": "r_dim",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "packed",
+            "elements": "packed_elements",
+            "rows": "r_dim",
+            "width": "p_dim",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_glm4v.py"
+        ],
+        "oracle": "Ordered PyTorch activation and cache replay in tests/test_v8_glm4v.py::test_generated"
+      },
+      "notes": "Rotate adjacent pairs of the first F dimensions with BF16 cosines, sines, products and sums. Preserve the unrotated suffix and all values.",
+      "numerical_capabilities": [
+        {
+          "contract_id": "partial_interleaved_rope_ordered_fp32_v1",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "ck_partial_interleaved_rope_checked",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "none"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
+      "name": "partial_interleaved_rope_checked",
+      "_source_file": "partial_interleaved_rope_checked.json"
     },
     {
       "id": "patch_projection_image_bf16_native_storage",

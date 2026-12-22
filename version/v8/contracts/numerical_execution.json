@@ -8257,6 +8257,80 @@
       "position_transform": null,
       "description": "Interleaved rotary suffix with YaRN integer ramp 32 to 1, equal mscale factors 0.707. BF16 rotary products and sums. Existing BF16 MLA phases with ascending FP32 dots, softmax and weighted values."
     },
+    "partial_interleaved_rope_ordered_fp32_v1": {
+      "operator_family": "partial_interleaved_rope_checked",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "output": "fp32",
+        "weight": "none"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "none",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "partial_interleaved_rope_stage_order"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "composite",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Rotate adjacent pairs of the first F dimensions with BF16 cosines, sines, products and sums. Preserve the unrotated suffix and all values."
+    },
+    "packed_swiglu_ordered_fp32_v1": {
+      "operator_family": "packed_swiglu_checked",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "output": "fp32",
+        "weight": "none"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "none",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "packed_swiglu_stage_order"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "composite",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Contiguous gate and linear halves, BF16 SiLU then BF16 product using the registered split-input implementation."
+    },
     "latent_mxfp4_ordered_fp32_v1": {
       "operator_family": "routed_relu2_experts_checked",
       "status": "validated",

@@ -49,7 +49,7 @@ def mx_projection(x, data, scales, rows, columns):
 def expected(op, x, w):
     if op == "bf16_affine":
         return bf(ordered_logits(x[0], w[0]) + w[1].float())
-    if op in ("yarn_qkv", "sink_gqa_step", "selected_softmax", "plain_gqa_step", "split_rope_pack", "mla_yarn_step", "full_softmax_topk"):
+    if op in ("yarn_qkv", "sink_gqa_step", "selected_softmax", "plain_gqa_step", "split_rope_pack", "partial_interleaved_rope", "mla_yarn_step", "full_softmax_topk"):
         params = x.pop()
     if op == "rms_prefix":
         from tests.wide_ordered_reference import ordered_sqrt
@@ -112,6 +112,19 @@ def expected(op, x, w):
         state = torch.cat((x[1][1:], bf(b*row)), 0)
         filtered = bf(serial(state.T * w[0]))
         return bf(c*filtered), state
+    if op == "packed_swiglu":
+        gate, up = x[0].chunk(2, dim=-1)
+        return bf(bf(gate * sigmoid(gate)) * up)
+    if op == "partial_interleaved_rope":
+        q, k, v, pos = x
+        d, f = params["D"], params["F"]
+        rows = torch.cat((q, k), -1).view(-1, d)
+        angles = pos.item() / (params["B"] ** (torch.arange(0, f, 2).float() / f))
+        cos, sin = bf(torch.cos(angles)), bf(torch.sin(angles))
+        a, b = rows[:, :f:2], rows[:, 1:f:2]
+        rotated = torch.stack((bf(bf(a*cos)-bf(b*sin)), bf(bf(a*sin)+bf(b*cos))), -1)
+        packed = torch.cat((rotated.flatten(1), rows[:, f:]), -1)
+        return torch.cat((packed.reshape(1, -1), v), -1)
     if op == "split_rope_pack":
         q, k, v, pos = x
         d = q.shape[-1]
@@ -258,7 +271,7 @@ def compare(seq, memory, arena, *, propagate=False, state=None, capture=None, ro
                 continue
             refs = ordered_logits(inputs[0], weights[0])
         else:
-            if op in ("yarn_qkv", "sink_gqa_step", "selected_softmax", "plain_gqa_step", "split_rope_pack", "mla_yarn_step", "full_softmax_topk"):
+            if op in ("yarn_qkv", "sink_gqa_step", "selected_softmax", "plain_gqa_step", "split_rope_pack", "partial_interleaved_rope", "mla_yarn_step", "full_softmax_topk"):
                 inputs.append(node["params"])
             refs = expected(op, inputs, weights)
         if not isinstance(refs, tuple):
