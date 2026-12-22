@@ -13,8 +13,12 @@ import torch
 def engine():
     torch_cpu = Path(torch.__file__).parent / "lib/libtorch_cpu.so"
     with pytest.MonkeyPatch.context() as patch:
-        if "CK_SLEEF_LIBRARY" not in os.environ and torch_cpu.is_file():
-            patch.setenv("CK_SLEEF_LIBRARY", str(torch_cpu))
+        # AVX-512 GQA math resolves both Sleef_expf16_u10 and
+        # cblas_sgemm_batch. PyTorch loads these with local visibility.
+        if torch_cpu.is_file():
+            for key in ("CK_SLEEF_LIBRARY", "CK_MKL_LIBRARY"):
+                if key not in os.environ:
+                    patch.setenv(key, str(torch_cpu))
         yield ct.CDLL(str(Path(__file__).resolve().parents[1] / "build/libckernel_engine.so"))
 
 

@@ -172,7 +172,7 @@ def test_q8_product(engine, op):
         np.testing.assert_array_equal(y[0], w @ x[0])
 
 
-def test_q5_dispatch(engine):
+def q5_fixture():
     # Each 256-value block has eight unit scales and zero minimum.
     packed = np.zeros((7, 176), dtype=np.uint8)
     packed[:, :2] = np.array([0.25], dtype="<f2").view("u1")
@@ -183,6 +183,18 @@ def test_q5_dispatch(engine):
     x = np.ones((3, 256), dtype="f4")
     x[:, 0] = -127
     x[:, 1] = [0, 2, 4]
+    return packed, codes, x
+
+
+def test_q5_vector(engine):
+    packed, codes, x = q5_fixture()
+    out = np.full(7, np.nan, dtype="f4")
+    invoke(engine, "gemv_q5_k", out, packed, x[2], 7, 256)
+    np.testing.assert_array_equal(out, x[2].sum() * codes * 0.25)
+
+
+def test_q5_dispatch(engine):
+    packed, codes, x = q5_fixture()
     bias = np.arange(7, dtype="f4")
     y = np.full((3, 7), np.nan, dtype="f4")
     scratch = np.zeros(4096, dtype="u1")
@@ -803,3 +815,193 @@ def test_f16kv_prefill_workspace(engine):
     for t in range(3):
         ref = f16kv_reference(q[:, t], keys[:, :t + 1], vals[:, :t + 1])
         torch.testing.assert_close(out[:, t], ref, atol=2e-6, rtol=1e-6)
+
+
+@pytest.mark.parametrize("route", ["single", "auto"])
+def test_fp16_cache_append(engine, route):
+    q = values(4, 3, 16)
+    k, v = (values(2, 8, 16, seed=i) for i in (2, 3))
+    out = torch.full_like(q, torch.nan)
+    token = torch.empty(2, 4, 16)
+    args = [2, token, ct.c_size_t(token.nbytes)]
+    suffix = "contract"
+    if route == "auto":
+        # Short append below the reuse threshold takes the single-range path.
+        suffix = "auto"
+        args = [7, token, ct.c_size_t(token.nbytes), None, ct.c_size_t(0),
+                4, 2, 16, 64, 128, 2, 64, 1]
+    symbol = "attention_forward_causal_head_major_gqa_prefill_append_f16cache_" + suffix + "_workspace"
+    for past in (2**31 - 1, 6, 2):
+        rc = invoke(engine, symbol, q, k.half().numpy(), v.half().numpy(), out,
+                    4, 2, 3, past, 8, 16, 16, *args, status=True)
+        if past != 2:
+            assert rc == -1 and out.isnan().all()
+        else:
+            assert rc == 0
+    for t in range(3):
+        keys, vals = (x[:, :3 + t].repeat_interleave(2, 0) for x in (k, v))
+        ref = f16kv_reference(q[:, t], keys, vals)
+        torch.testing.assert_close(out[:, t], ref, atol=2e-6, rtol=1e-6)
+
+
+def test_bf16_cache_decode(engine):
+    q = values(4, 16)
+    k, v = (values(2, 8, 16, seed=i) for i in (2, 3))
+    out = torch.full_like(q, torch.nan)
+    assert invoke(engine, "attention_forward_decode_head_major_gqa_bf16cache_pytorch_contract",
+                  q, bf16_bits(k), bf16_bits(v), out, 4, 2, 5, 8, 16, 16, 4, status=True) == 0
+    keys, vals = (x[:, :5].repeat_interleave(2, 0) for x in (k, v))
+    exact(out, torch.nn.functional.scaled_dot_product_attention(q[:, None], keys, vals)[:, 0])
+
+
+def test_bf16_prefill_rejects_overflow(engine):
+    q = values(4, 3, 16)
+    kv = bf16_bits(values(2, 8, 16))
+    out = torch.full_like(q, torch.nan)
+    assert invoke(engine, "attention_forward_causal_head_major_gqa_prefill_full_bf16cache_pytorch_contract",
+                  q, kv, kv, out, 4, 2, 3, 2**31 - 1, 8, 16, 16, 4, status=True) == -1
+    assert out.isnan().all()
+
+
+@pytest.mark.parametrize("storage", ["bf16", "f16kv"])
+def test_full_grouped_attention(engine, storage):
+    q = values(4, 5, 16)
+    k, v = (values(2, 8, 16, seed=i) for i in (2, 3))
+    out = torch.full_like(q, torch.nan)
+    name = "sdpa_bf16_storage" if storage == "bf16" else "tiled_f16kv_fp32_strided"
+    invoke(engine, "attention_forward_full_head_major_gqa_" + name,
+           q, k, v, out, 4, 2, 5, 16, 16, 8)
+    keys, vals = (x[:, :5].repeat_interleave(2, 0) for x in (k, v))
+    scores = (q @ keys.transpose(1, 2)) / 4
+    weights = (scores - scores.amax(-1, keepdim=True)).exp()
+    if storage == "bf16":
+        # The unnormalized probabilities are stored in BF16 before the value dot.
+        exact(out, (weights.bfloat16().float() @ vals) / weights.sum(-1, keepdim=True))
+    else:
+        torch.testing.assert_close(out, scores.softmax(-1) @ vals, rtol=2e-5, atol=2e-5)
+
+
+@pytest.mark.parametrize("phase", ["prefill", "decode"])
+@pytest.mark.parametrize("window", [0, 2])
+def test_gemma_cache(engine, phase, window):
+    """Exercise the mapped no-scale selectors with a prior prefix and unused cache rows."""
+    count = 3 if phase == "prefill" else 1
+    q = values(4, count, 16) / 4
+    k, v = (values(2, 8, 16, seed=i) for i in (2, 3))
+    out = torch.full_like(q, torch.nan)
+    extra = [window] if window else []
+    variant = "sliding_gemma4" if window else "gemma4"
+    if phase == "prefill":
+        name = "attention_forward_causal_head_major_gqa_prefill_append_f16cache_" + variant + "_workspace"
+        token = torch.empty(2, 4, 16)
+        args = [count, 5 - count, 8, 16, 16, *extra, 6, token, ct.c_size_t(token.nbytes)]
+    else:
+        name = "attention_forward_decode_head_major_gqa_f16cache_" + variant + "_contract"
+        args = [5, 8, 16, 16, *extra, 5]
+    assert invoke(engine, name, q, k.half().numpy(), v.half().numpy(), out,
+                  4, 2, *args, status=True) == 0
+    for row in range(count):
+        end = 5 - count + row + 1
+        start = max(0, end - window) if window else 0
+        keys, vals = (x[:, start:end].repeat_interleave(2, 0) for x in (k, v))
+        logits = (q[:, row:row + 1] * keys).sum(-1, keepdim=True)
+        ref = (logits.softmax(1).half().float() * vals).sum(1)
+        torch.testing.assert_close(out[:, row], ref, atol=2e-6, rtol=2e-6)
+
+
+@pytest.mark.parametrize("rows", [1, 65])
+def test_accurate_projection(engine, rows):
+    # Cross the 4,096-output dispatch threshold and the 128-input tile.
+    x = values(rows, 131) + 0.001
+    weight = values(65, 131, seed=2)
+    bias = values(65, seed=3)
+    out = torch.full((rows, 65), torch.nan)
+    invoke(engine, "gemm_nt_bf16_accurate_storage_parallel_dispatch",
+           x, bf16_bits(weight), bias, out, rows, 65, 131)
+    expected = x.bfloat16().double() @ weight.double().T + bias.double()
+    exact(out, expected.float())
+
+
+@pytest.mark.parametrize("variant", ["llama_f32", "pytorch_bf16"])
+def test_full_softmax_router(engine, variant):
+    logits = torch.tensor([[1., -1., 3., 2., -7., 0., 4., -3., 1.5],
+                           [4., 3., 0., -1., 5., 1., 2., 1.5, 4.5]])
+    indices = np.full((2, 4), -1, dtype=np.int32)
+    out = torch.full((2, 4), torch.nan)
+    query = engine.moe_softmax_topk_router_workspace_bytes
+    query.argtypes, query.restype = [ct.c_int], ct.c_size_t
+    workspace = np.empty(query(9), dtype=np.uint8)
+    symbol = "moe_softmax_topk_router_" + variant + "_workspace"
+    for size in (workspace.nbytes - 1, workspace.nbytes):
+        rc = invoke(engine, symbol, logits, indices, out, 2, 9, 4, 1.25,
+                    workspace, ct.c_size_t(size), status=True)
+        if size < workspace.nbytes:
+            assert rc != 0 and out.isnan().all() and (indices == -1).all()
+        else:
+            assert rc == 0
+    weights, selected = logits.double().softmax(-1).topk(4)
+    np.testing.assert_array_equal(indices, selected.numpy())
+    expected = (weights / weights.sum(-1, keepdim=True) * 1.25).float()
+    if variant == "pytorch_bf16":
+        exact(out, expected)
+    else:
+        torch.testing.assert_close(out, expected, atol=2e-7, rtol=2e-6)
+
+
+@pytest.mark.parametrize("dtype", ["fp16", "bf16"])
+def test_ple_stages(engine, dtype):
+    rows, streams, width, taps, dilation = 5, 2, 32, 3, 2
+    history = (taps - 1) * dilation
+    x, key = (values(rows, streams, width, seed=i) for i in (1, 2))
+    value = values(rows, width, seed=3)
+    norms = [values(streams, width, seed=i) for i in (4, 5, 6)]
+    weights = values(streams, width, taps, seed=7) + 0.001
+    weights = weights.to(torch.float16 if dtype == "fp16" else torch.bfloat16)
+    state = values(history, streams, width, seed=8) + 0.002
+    carry = torch.full_like(state, torch.nan)
+    output, *scratch = [torch.full_like(x, torch.nan) for _ in range(5)]
+    invoke(engine, "qwen4_ple_gate_conv_inject_llama_" + dtype, x, key, value,
+           *norms, weights.view(torch.int16).numpy(), output, *scratch, state,
+           carry, rows, streams, width, taps, dilation, 1e-6)
+
+    def norm(tensor, weight):
+        return torch.nn.functional.rms_norm(tensor.double(), (width,), eps=1e-6) * weight.double()
+
+    k, q = norm(key, norms[0]), norm(x, norms[1])
+    dot = (k * q).sum(-1, keepdim=True) / width**0.5
+    gate = torch.copysign(dot.abs().clamp_min(1e-6).sqrt(), dot).sigmoid()
+    gated = gate * value[:, None]
+    normalized = norm(gated, norms[2])
+    for actual, expected in zip(scratch, (k, q, gated, normalized)):
+        torch.testing.assert_close(actual, expected.float(), rtol=3e-6, atol=1e-6)
+    window = torch.cat((state.double(), normalized))
+    torch.testing.assert_close(carry, window[-history:].float(), rtol=3e-6, atol=1e-6)
+    if dtype == "bf16":
+        window = window.float().bfloat16().double()
+    frames = window.unfold(0, history + 1, 1)[..., ::dilation]
+    conv = (frames * weights.double()).sum(-1)
+    ref = x + gated + torch.nn.functional.silu(conv)
+    torch.testing.assert_close(output, ref.float(), rtol=3e-6, atol=2e-6)
+
+
+@pytest.mark.parametrize("storage", ["fp32", "bf16"])
+def test_vision_rotary_dispatch(engine, storage):
+    tokens, dim = 35, 32
+    positions = torch.stack((torch.arange(tokens) // 7, torch.arange(tokens) % 7)).int()
+    q = values(4, tokens, dim)
+    k = values(2, tokens, dim, seed=2)
+    before = q.clone(), k.clone()
+    variant = "bf16_storage_" if storage == "bf16" else ""
+    invoke(engine, "mrope_qk_vision_" + variant + "parallel_dispatch",
+           q, k, positions.numpy(), 4, 2, tokens, dim, dim, dim, 8, 8, 0, 0,
+           32768, 10000., 1., 0., 1., 32., 1.)
+    freq = 10000. ** (-torch.arange(8, dtype=torch.float64) / 8)
+    angles = (positions.T[..., None] * freq).flatten(1)
+    for source, actual in zip(before, (q, k)):
+        a, b = source.double().chunk(2, -1)
+        expected = torch.cat((a * angles.cos() - b * angles.sin(),
+                              b * angles.cos() + a * angles.sin()), -1).float()
+        if storage == "bf16":
+            exact(actual, expected)
+        else:
+            torch.testing.assert_close(actual, expected, atol=2e-6, rtol=1e-6)

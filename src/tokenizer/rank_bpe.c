@@ -91,7 +91,7 @@ int ck_rank_encode(const char *text, int *out, int cap) {
     if (len > INT_MAX || len > SIZE_MAX / sizeof(int32_t))
         return -1;
     int32_t *ends = malloc(len * sizeof(*ends));
-    int count = ck_case_spans(text, (int)len, ends, 1);
+    int count = ck_case_spans(text, (int)len, ends, CK_NUM_RIGHT_TRIPLES);
     int used = count < 0 ? -1 : 0, start = 0;
     for (int i = 0; i < count; ++i) {
         int n = piece(text + start, ends[i] - start, out + used, cap - used);

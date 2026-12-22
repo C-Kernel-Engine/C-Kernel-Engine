@@ -18,6 +18,8 @@ ALLOWED_FILES = {
     ".gitmessage",
     ".gitmodules",
     ".mailmap",
+    # Repository-wide agent instructions must be discoverable from every subtree.
+    "AGENTS.md",
     "CONTRIBUTING.md",
     "CONTRIBUTORS.md",
     "LICENSING.md",
