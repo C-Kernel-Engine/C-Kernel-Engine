@@ -250,3 +250,32 @@ if __name__ == "__main__":
     parser.add_argument("--maps", action="store_true", help="list providers in reduction families")
     args = parser.parse_args()
     print("\n".join(reduction_maps() if args.maps else coverage()))
+
+
+def test_position_geometry_follows_the_selected_arithmetic(catalog):
+    contracts, providers = catalog
+    circuit = json.loads((V8 / "circuits" / "qwen3_vl_vision.json").read_text())
+    operation = "vision.frontend.position.fp32.align_corners"
+    request = circuit["required_numerical_contracts"][operation]["phases"]["prefill"]
+    assert request["contract_id"] == "fp32_tiled_2d_align_corners_ggml_divide_fma"
+    base = "position_embeddings_add_tiled_2d_align_corners"
+    for contract, function, coordinate, corners in (
+        ("fp32_tiled_2d_align_corners_contracted", base, "multiply_source_ratio", "weighted_row_major"),
+        ("fp32_tiled_2d_align_corners_ggml_divide_fma", base + "_ggml",
+         "divide_destination_ratio", "horizontal_then_fma"),
+    ):
+        request["contract_id"] = contract
+        plan = resolver.resolve_contract(circuit, contracts, providers, operation, "prefill", mode="production")
+        assert plan["kernel"]["function"] == function
+        doc = json.loads((V8 / "kernel_maps" / (function + ".json")).read_text())
+        assert doc["execution_geometry"] == {
+            "schema_version": 1, "kind": "tiled_bilinear", "selection": "internal",
+            "numerical_contract": contract, "required_isa": [], "traversal": "merged_tile_order",
+            "contiguous_axis": "embedding", "reduction_axes": ["corners"], "split_reduction": False,
+            "coordinate_schedule": coordinate, "corner_schedule": corners,
+        }
+        # A different interpolation is never a fallback, even with an identical ABI.
+        unavailable = dict(providers, kernels={k: v for k, v in providers["kernels"].items()
+                                               if k != function})
+        with pytest.raises(resolver.ContractError, match="HARD CONTRACT FAULT"):
+            resolver.resolve_contract(circuit, contracts, unavailable, operation, "prefill", mode="production")
