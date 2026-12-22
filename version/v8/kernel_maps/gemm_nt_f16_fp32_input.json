@@ -113,6 +113,45 @@
       "src/ckernel_strict.c"
     ]
   },
+  "execution_geometry": {
+    "schema_version": 1,
+    "kind": "fp16_weight_fp32_activation_dot",
+    "selection": "internal",
+    "numerical_contract": "fp16_weight_fp32_input_llamafile_x86_native_fp32_output",
+    "reduction_axes": [
+      "K"
+    ],
+    "split_reduction": false,
+    "vector_axis": "K",
+    "tail": "scalar",
+    "compiled_paths": [
+      {
+        "required_isa": [
+          "avx512f"
+        ],
+        "lanes": 16
+      },
+      {
+        "required_isa": [
+          "avx",
+          "f16c",
+          "fma"
+        ],
+        "lanes": 8
+      },
+      {
+        "required_isa": [],
+        "lanes": 1
+      }
+    ],
+    "row_dispatch": {
+      "independent_axis": "M",
+      "exclusive_output_threshold": 4096,
+      "unit": "M*N",
+      "min_active_threads": 2,
+      "nested_dispatch": false
+    }
+  },
   "numerical_capabilities": [
     {
       "contract_id": "fp16_weight_fp32_input_llamafile_x86_native_fp32_output",
