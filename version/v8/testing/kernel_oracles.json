@@ -3678,5 +3678,55 @@
     ],
     "oracle": "numpy",
     "python": "causal_fp32_attention"
+  },
+  "attention_forward_causal_head_major_gqa_prefill_append_f16cache_contract": {
+    "cases": [
+      "tests/test_v8_direct_layout_attention.py::test_generated_append_cache[contract-0]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_direct_layout_attention"
+  },
+  "attention_forward_causal_head_major_gqa_prefill_append_f16cache_gemma4_fp16_q_prob": {
+    "cases": [
+      "tests/test_v8_direct_layout_attention.py::test_generated_append_cache[gemma4_fp16_q_prob-0]"
+    ],
+    "oracle": "numpy",
+    "python": "v8_direct_layout_attention"
+  },
+  "attention_forward_causal_head_major_gqa_prefill_append_f16cache_sliding_gemma4_fp16_q_prob": {
+    "cases": [
+      "tests/test_v8_direct_layout_attention.py::test_generated_append_cache[sliding_gemma4_fp16_q_prob-13]",
+      "tests/test_v8_direct_layout_attention.py::test_generated_append_cache[sliding_gemma4_fp16_q_prob-67]"
+    ],
+    "oracle": "numpy",
+    "python": "v8_direct_layout_attention"
+  },
+  "attention_forward_decode_head_major_gqa_f16cache_gemma4_contract_online_fp32_input": {
+    "cases": [
+      "tests/test_v8_direct_layout_attention.py::test_generated_gemma4_fp32_decode_providers[online-0]"
+    ],
+    "oracle": "numpy",
+    "python": "v8_direct_layout_attention"
+  },
+  "attention_forward_decode_head_major_gqa_f16cache_gemma4_contract_regular_fp32_input": {
+    "cases": [
+      "tests/test_v8_direct_layout_attention.py::test_generated_gemma4_fp32_decode_providers[regular-0]"
+    ],
+    "oracle": "numpy",
+    "python": "v8_direct_layout_attention"
+  },
+  "attention_forward_decode_head_major_gqa_f16cache_sliding_gemma4_contract_online_fp32_input": {
+    "cases": [
+      "tests/test_v8_direct_layout_attention.py::test_generated_gemma4_fp32_decode_providers[online-13]"
+    ],
+    "oracle": "numpy",
+    "python": "v8_direct_layout_attention"
+  },
+  "attention_forward_decode_head_major_gqa_f16cache_sliding_gemma4_contract_regular_fp32_input": {
+    "cases": [
+      "tests/test_v8_direct_layout_attention.py::test_generated_gemma4_fp32_decode_providers[regular-13]"
+    ],
+    "oracle": "numpy",
+    "python": "v8_direct_layout_attention"
   }
 }
