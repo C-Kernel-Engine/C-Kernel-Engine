@@ -1,0 +1,1685 @@
+{
+  "affine_pointwise_u8_i8_u8_checked": {
+    "affine_pointwise_u8_i8_u8": {
+      "op": "affine_pointwise_u8_i8_u8_checked",
+      "operation_interface": "affine_pointwise_u8_i8_u8_checked.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "affine_pointwise_u8_i8_int32_requant_nearest_even",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/affine_pointwise_u8_i8_u8.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.affine_pointwise_u8_i8_u8_checked",
+        "producer": "affine_pointwise_u8_i8_u8_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "affine_pointwise_u8_i8_u8_checked"
+      ]
+    }
+  },
+  "affine_spatial_u8_i8_u8_checked": {
+    "affine_spatial_u8_i8_u8": {
+      "op": "affine_spatial_u8_i8_u8_checked",
+      "operation_interface": "affine_spatial_u8_i8_u8_checked.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "affine_spatial_u8_i8_int32_requant_nearest_even",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/affine_spatial_u8_i8_u8.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.affine_spatial_u8_i8_u8_checked",
+        "producer": "affine_spatial_u8_i8_u8_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "affine_spatial_u8_i8_u8_checked"
+      ]
+    }
+  },
+  "alignment_attention_dtw": {
+    "alignment_attention_dtw_f32": {
+      "op": "alignment_attention_dtw",
+      "operation_interface": "alignment.attention.selected_heads.token_frame.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "alignment_attention_normalize_median_dtw_ordered_f32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/alignment_attention_dtw_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.alignment_attention_dtw",
+        "producer": "alignment_attention_dtw",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "alignment_attention_dtw"
+      ]
+    }
+  },
+  "argmax_last_row_checked": {
+    "audio_argmax_last_row_checked_f32": {
+      "op": "argmax_last_row_checked",
+      "operation_interface": "tensor.argmax.last_valid_row.checked.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "argmax_last_row_finite_first_index_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_argmax_last_row_checked_f32.json"
+        },
+        "decode": {
+          "contract_id": "argmax_last_row_finite_first_index_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_argmax_last_row_checked_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.argmax_last_row_checked",
+        "producer": "argmax_last_row_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "argmax_last_row_checked"
+      ]
+    }
+  },
+  "attention_cross_token_major_checked": {
+    "attention_cross_token_major_checked_f32": {
+      "op": "attention_cross_token_major_checked",
+      "operation_interface": "attention.cross_unmasked.token_major.fp32.checked.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "attention_cross_token_major_scalar_fp64_dot_fp32_scores_fp64_softmax",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/attention_cross_token_major_checked_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.attention_cross_token_major_checked",
+        "producer": "attention_cross_token_major_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "attention_cross_token_major_checked"
+      ]
+    },
+    "attention_cross_backward_checked_f32": {
+      "op": "attention_cross_token_major_checked",
+      "operation_interface": "attention.cross_unmasked.backward.token_major.fp32.checked.v1",
+      "phases": {
+        "backward": {
+          "contract_id": "attention_cross_backward_fp64_ordered_v1",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/attention_cross_backward_checked_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.attention_cross_token_major_checked",
+        "producer": "attention_cross_token_major_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "attention_cross_token_major_checked"
+      ]
+    }
+  },
+  "attention_decode_append_checked": {
+    "attention_decode_append_checked_f32": {
+      "op": "attention_decode_append_checked",
+      "operation_interface": "attention.decode_append_gqa.head_major.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "attention_decode_fp32_scores_fp64_reduction",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/attention_decode_append_checked_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.attention_decode_append_checked",
+        "producer": "attention_decode_append_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "attention_decode_append_checked"
+      ]
+    },
+    "attention_decode_append_entry_position_checked_f32": {
+      "op": "attention_decode_append_checked",
+      "operation_interface": "attention.decode_append.entry_position.checked.f32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "attention_decode_fp32_scores_fp64_reduction",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/attention_decode_append_entry_position_checked_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.attention_decode_append_checked",
+        "producer": "attention_decode_append_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "attention_decode_append_checked"
+      ]
+    }
+  },
+  "attention_full_token_major_checked": {
+    "attention_full_token_major_f32_checked": {
+      "op": "attention_full_token_major_checked",
+      "operation_interface": "attention.full_unmasked.token_major.fp32.checked.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "attention_full_token_major_scalar_fp64_dot_fp32_scores_fp64_softmax",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/attention_full_token_major_f32_checked.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.attention_full_token_major_checked",
+        "producer": "attention_full_token_major_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "attention_full_token_major_checked"
+      ]
+    },
+    "attention_full_token_major_online_bf16_exp_checked": {
+      "op": "attention_full_token_major_checked",
+      "operation_interface": "attention.full_unmasked.token_major.online512_bf16_exp.checked.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "attention_full_token_major_online_bf16_exp_checked",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/attention_full_token_major_online_bf16_exp_checked.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.attention_full_token_major_checked",
+        "producer": "attention_full_token_major_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "attention_full_token_major_checked"
+      ]
+    }
+  },
+  "attention_last_query_prob_trace": {
+    "attention_last_query_prob_trace_f32": {
+      "op": "attention_last_query_prob_trace",
+      "operation_interface": "attention.last_query_probability_trace.fp32.v1",
+      "phases": {
+        "decode": {
+          "contract_id": "attention_last_query_probability_trace_f32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/attention_last_query_prob_trace_f32.json"
+        },
+        "prefill": {
+          "contract_id": "attention_last_query_probability_trace_f32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/attention_last_query_prob_trace_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.attention_last_query_prob_trace",
+        "producer": "attention_last_query_prob_trace",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "attention_last_query_prob_trace"
+      ]
+    }
+  },
+  "attention_ranges_checked": {
+    "attention_ranges_checked_f32": {
+      "op": "attention_ranges_checked",
+      "operation_interface": "attention.two_ranges.token_major.gqa.fp32.checked.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "attention_ranges_scalar_fp64_dot_fp32_scores_fp64_softmax",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/attention_ranges_checked_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.attention_ranges_checked",
+        "producer": "attention_ranges_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "attention_ranges_checked"
+      ]
+    }
+  },
+  "attention_relative_ranges_checked": {
+    "attention_relative_ranges_checked_f32": {
+      "op": "attention_relative_ranges_checked",
+      "operation_interface": "attention.relative.two_ranges.token_major.gqa.fp32.checked.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "attention_relative_ranges_scalar_fp64_dot_fp32_scores_fp64_softmax",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/attention_relative_ranges_checked_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.attention_relative_ranges_checked",
+        "producer": "attention_relative_ranges_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "attention_relative_ranges_checked"
+      ]
+    }
+  },
+  "audio_adain_instance_norm": {
+    "audio_adain_instance_norm_f32": {
+      "op": "audio_adain_instance_norm",
+      "operation_interface": "audio.adain_instance_norm.channel_major.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_adain_instance_norm_biased_channel_fp64_stats_fp32_affine",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_adain_instance_norm_f32.json"
+        },
+        "decode": {
+          "contract_id": "audio_adain_instance_norm_biased_channel_fp64_stats_fp32_affine",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_adain_instance_norm_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.audio_adain_instance_norm",
+        "producer": "audio_adain_instance_norm",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "audio_adain_instance_norm"
+      ]
+    }
+  },
+  "audio_conv1d_checked": {
+    "audio_conv1d_checked_channel_major_f32": {
+      "op": "audio_conv1d_checked",
+      "operation_interface": "audio.conv1d.checked.channel_major.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_conv1d_checked_scalar_fma_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_conv1d_checked_channel_major_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.audio_conv1d_checked",
+        "producer": "audio_conv1d_checked",
+        "logical_layout": "channel_major",
+        "axis_names": [
+          "channel",
+          "time"
+        ]
+      },
+      "template_ops": [
+        "audio_conv1d_checked"
+      ]
+    },
+    "audio_conv1d_checked_channel_major_f32_avx2_parallel": {
+      "op": "audio_conv1d_checked",
+      "operation_interface": "audio.conv1d.checked.channel_major.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_conv1d_checked_x86_avx2_parallel_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_conv1d_checked_channel_major_f32_avx2_parallel.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.audio_conv1d_checked",
+        "producer": "audio_conv1d_checked",
+        "logical_layout": "channel_major",
+        "axis_names": [
+          "channel",
+          "time"
+        ]
+      },
+      "template_ops": [
+        "audio_conv1d_checked"
+      ]
+    },
+    "audio_conv1d_checked_channel_major_f32_avx2_fma": {
+      "op": "audio_conv1d_checked",
+      "operation_interface": "audio.conv1d.checked.channel_major.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_conv1d_checked_x86_avx2_fma_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_conv1d_checked_channel_major_f32_avx2_fma.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.audio_conv1d_checked",
+        "producer": "audio_conv1d_checked",
+        "logical_layout": "channel_major",
+        "axis_names": [
+          "channel",
+          "time"
+        ]
+      },
+      "template_ops": [
+        "audio_conv1d_checked"
+      ]
+    },
+    "audio_conv1d_checked_channel_major_f32_hwfma": {
+      "op": "audio_conv1d_checked",
+      "operation_interface": "audio.conv1d.checked.channel_major.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_conv1d_checked_x86_hwfma_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_conv1d_checked_channel_major_f32_hwfma.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.audio_conv1d_checked",
+        "producer": "audio_conv1d_checked",
+        "logical_layout": "channel_major",
+        "axis_names": [
+          "channel",
+          "time"
+        ]
+      },
+      "template_ops": [
+        "audio_conv1d_checked"
+      ]
+    }
+  },
+  "audio_conv1d_depthwise_checked": {
+    "audio_conv1d_depthwise_channel_major_f32_checked": {
+      "op": "audio_conv1d_depthwise_checked",
+      "operation_interface": "audio.conv1d.depthwise.checked.channel_major.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_conv1d_depthwise_scalar_fma_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_conv1d_depthwise_channel_major_f32_checked.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.audio_conv1d_depthwise_checked",
+        "producer": "audio_conv1d_depthwise_checked",
+        "logical_layout": "channel_major",
+        "axis_names": [
+          "channel",
+          "time"
+        ]
+      },
+      "template_ops": [
+        "audio_conv1d_depthwise_checked"
+      ]
+    }
+  },
+  "audio_conv1d_dilated_checked": {
+    "audio_conv1d_dilated_checked_channel_major_f32": {
+      "op": "audio_conv1d_dilated_checked",
+      "operation_interface": "audio.conv1d.dilated.checked.channel_major.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_conv1d_dilated_checked_scalar_fma_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_conv1d_dilated_checked_channel_major_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.audio_conv1d_dilated_checked",
+        "producer": "audio_conv1d_dilated_checked",
+        "logical_layout": "channel_major",
+        "axis_names": [
+          "channel",
+          "time"
+        ]
+      },
+      "template_ops": [
+        "audio_conv1d_dilated_checked"
+      ]
+    },
+    "audio_conv1d_dilated_checked_channel_major_f32_hwfma": {
+      "op": "audio_conv1d_dilated_checked",
+      "operation_interface": "audio.conv1d.dilated.checked.channel_major.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_conv1d_dilated_checked_x86_hwfma_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_conv1d_dilated_checked_channel_major_f32_hwfma.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.audio_conv1d_dilated_checked",
+        "producer": "audio_conv1d_dilated_checked",
+        "logical_layout": "channel_major",
+        "axis_names": [
+          "channel",
+          "time"
+        ]
+      },
+      "template_ops": [
+        "audio_conv1d_dilated_checked"
+      ]
+    },
+    "audio_conv1d_dilated_checked_channel_major_f32_avx2_fma": {
+      "op": "audio_conv1d_dilated_checked",
+      "operation_interface": "audio.conv1d.dilated.checked.channel_major.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_conv1d_dilated_checked_x86_avx2_fma_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_conv1d_dilated_checked_channel_major_f32_avx2_fma.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.audio_conv1d_dilated_checked",
+        "producer": "audio_conv1d_dilated_checked",
+        "logical_layout": "channel_major",
+        "axis_names": [
+          "channel",
+          "time"
+        ]
+      },
+      "template_ops": [
+        "audio_conv1d_dilated_checked"
+      ]
+    },
+    "audio_conv1d_dilated_checked_channel_major_f32_avx2_parallel": {
+      "op": "audio_conv1d_dilated_checked",
+      "operation_interface": "audio.conv1d.dilated.checked.channel_major.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_conv1d_dilated_checked_x86_avx2_parallel_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_conv1d_dilated_checked_channel_major_f32_avx2_parallel.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.audio_conv1d_dilated_checked",
+        "producer": "audio_conv1d_dilated_checked",
+        "logical_layout": "channel_major",
+        "axis_names": [
+          "channel",
+          "time"
+        ]
+      },
+      "template_ops": [
+        "audio_conv1d_dilated_checked"
+      ]
+    }
+  },
+  "audio_conv2d": {
+    "audio_conv2d_whc_grouped_f32": {
+      "op": "audio_conv2d",
+      "operation_interface": "audio_conv2d.whc.grouped.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_conv2d_whc_grouped_ascending_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_conv2d_whc_grouped_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.audio_conv2d",
+        "producer": "audio_conv2d",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "audio_conv2d"
+      ]
+    }
+  },
+  "audio_conv_transpose1d_dense_checked": {
+    "audio_conv_transpose1d_dense_channel_major_f32_checked": {
+      "op": "audio_conv_transpose1d_dense_checked",
+      "operation_interface": "audio.conv_transpose1d.dense.checked.channel_major.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_conv_transpose1d_dense_input_frame_tap_fma_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_conv_transpose1d_dense_channel_major_f32_checked.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.audio_conv_transpose1d_dense_checked",
+        "producer": "audio_conv_transpose1d_dense_checked",
+        "logical_layout": "channel_major",
+        "axis_names": [
+          "channel",
+          "time"
+        ]
+      },
+      "template_ops": [
+        "audio_conv_transpose1d_dense_checked"
+      ]
+    }
+  },
+  "audio_conv_transpose1d_dense_crop_right_checked": {
+    "audio_conv_transpose1d_dense_crop_right_channel_major_f32_checked": {
+      "op": "audio_conv_transpose1d_dense_crop_right_checked",
+      "operation_interface": "audio.conv_transpose1d.dense.crop_right.checked.channel_major.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_conv_transpose1d_dense_input_frame_tap_fma_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_conv_transpose1d_dense_crop_right_channel_major_f32_checked.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.audio_conv_transpose1d_dense_crop_right_checked",
+        "producer": "audio_conv_transpose1d_dense_crop_right_checked",
+        "logical_layout": "channel_major",
+        "axis_names": [
+          "channel",
+          "time"
+        ]
+      },
+      "template_ops": [
+        "audio_conv_transpose1d_dense_crop_right_checked"
+      ]
+    }
+  },
+  "audio_conv_transpose1d_depthwise_checked": {
+    "audio_conv_transpose1d_depthwise_channel_major_f32_checked": {
+      "op": "audio_conv_transpose1d_depthwise_checked",
+      "operation_interface": "audio.conv_transpose1d.depthwise.checked.channel_major.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_conv_transpose1d_depthwise_ascending_fma_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_conv_transpose1d_depthwise_channel_major_f32_checked.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.audio_conv_transpose1d_depthwise_checked",
+        "producer": "audio_conv_transpose1d_depthwise_checked",
+        "logical_layout": "channel_major",
+        "axis_names": [
+          "channel",
+          "time"
+        ]
+      },
+      "template_ops": [
+        "audio_conv_transpose1d_depthwise_checked"
+      ]
+    }
+  },
+  "audio_duration_logits_to_frames": {
+    "audio_duration_logits_to_frames_f32": {
+      "op": "audio_duration_logits_to_frames",
+      "operation_interface": "audio.duration_logits.sigmoid_sum_round_even.checked.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_duration_logits_sigmoid_sum_round_even_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_duration_logits_to_frames_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.audio_duration_logits_to_frames",
+        "producer": "audio_duration_logits_to_frames",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "audio_duration_logits_to_frames"
+      ]
+    }
+  },
+  "audio_harmonic_source_checked": {
+    "audio_harmonic_source_checked_f32": {
+      "op": "audio_harmonic_source_checked",
+      "operation_interface": "audio.harmonic_source.frame_f0.gaussian.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_harmonic_source_wide_cumsum_linear_phase_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_harmonic_source_checked_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.audio_harmonic_source_checked",
+        "producer": "audio_harmonic_source_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "audio_harmonic_source_checked"
+      ]
+    },
+    "audio_harmonic_source_weighted_fma_checked_f32": {
+      "op": "audio_harmonic_source_checked",
+      "operation_interface": "audio.harmonic_source.frame_f0.gaussian.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_harmonic_source_wide_cumsum_weighted_fma_phase_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_harmonic_source_weighted_fma_checked_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.audio_harmonic_source_checked",
+        "producer": "audio_harmonic_source_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "audio_harmonic_source_checked"
+      ]
+    }
+  },
+  "audio_istft_complex_window_checked": {
+    "audio_istft_complex_window_f32_checked": {
+      "op": "audio_istft_complex_window_checked",
+      "operation_interface": "audio.istft.cartesian.explicit_window.crop.fp64_fold.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_istft_complex_window_fp64_fold",
+          "validation": "observed",
+          "evidence": "version/v8/kernel_maps/audio_istft_complex_window_f32_checked.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.audio_istft_complex_window_checked",
+        "producer": "audio_istft_complex_window_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "audio_istft_complex_window_checked"
+      ]
+    },
+    "audio_istft_complex_window_bf16_envelope_f32_checked": {
+      "op": "audio_istft_complex_window_checked",
+      "operation_interface": "audio.istft.cartesian.explicit_window.crop.bf16_fold.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_istft_complex_window_bf16_fold",
+          "validation": "observed",
+          "evidence": "version/v8/kernel_maps/audio_istft_complex_window_bf16_envelope_f32_checked.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.audio_istft_complex_window_checked",
+        "producer": "audio_istft_complex_window_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "audio_istft_complex_window_checked"
+      ]
+    }
+  },
+  "audio_istft_mag_phase": {
+    "audio_istft_mag_phase_f32": {
+      "op": "audio_istft_mag_phase",
+      "operation_interface": "audio.istft.magnitude_phase.centered_hann.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_istft_mag_phase_centered_hann_ola_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_istft_mag_phase_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.audio_istft_mag_phase",
+        "producer": "audio_istft_mag_phase",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "audio_istft_mag_phase"
+      ]
+    }
+  },
+  "audio_log_mel": {
+    "audio_log_mel_time_major_f32": {
+      "op": "audio_log_mel",
+      "operation_interface": "audio_log_mel.time_major.natural_log_add_epsilon.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_log_mel_time_major_ln_add_epsilon_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_log_mel_time_major_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.audio_log_mel",
+        "producer": "audio_log_mel",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "audio_log_mel"
+      ]
+    }
+  },
+  "audio_lstm_step_out_of_place": {
+    "audio_lstm_step_out_of_place_f32": {
+      "op": "audio_lstm",
+      "operation_interface": "audio_lstm.single_step.out_of_place.pytorch_ifgo.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_lstm_pytorch_ifgo_out_of_place_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_lstm_step_out_of_place_f32.json"
+        },
+        "decode": {
+          "contract_id": "audio_lstm_pytorch_ifgo_out_of_place_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_lstm_step_out_of_place_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.audio_lstm_step_out_of_place",
+        "producer": "audio_lstm_step_out_of_place",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "audio_lstm_step_out_of_place"
+      ]
+    }
+  },
+  "audio_stft": {
+    "audio_stft_power_centered_window_f32": {
+      "op": "audio_stft",
+      "operation_interface": "audio_stft.centered.explicit_window.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_stft_centered_explicit_window_direct_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_stft_power_centered_window_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.audio_stft",
+        "producer": "audio_stft",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "audio_stft"
+      ]
+    }
+  },
+  "audio_stft_mag_phase_checked": {
+    "audio_stft_mag_phase_checked_f32": {
+      "op": "audio_stft_mag_phase_checked",
+      "operation_interface": "audio.stft.magnitude_phase.centered_reflect_hann.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_stft_mag_phase_direct_f64_accum_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/audio_stft_mag_phase_checked_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.audio_stft_mag_phase_checked",
+        "producer": "audio_stft_mag_phase_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "audio_stft_mag_phase_checked"
+      ]
+    }
+  },
+  "audio_upsample_linear_checked": {
+    "audio_upsample_linear_frames_f32_checked": {
+      "op": "audio_upsample_linear_checked",
+      "operation_interface": "audio.upsample.linear.half_pixel.frame_major.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "audio_linear_half_pixel_fp32",
+          "validation": "observed",
+          "evidence": "version/v8/kernel_maps/audio_upsample_linear_frames_f32_checked.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.audio_upsample_linear_checked",
+        "producer": "audio_upsample_linear_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "audio_upsample_linear_checked"
+      ]
+    }
+  },
+  "embedding_three_table_layer_norm": {
+    "embedding_three_table_layer_norm_f32": {
+      "op": "embedding_three_table_layer_norm",
+      "operation_interface": "embedding.word_type_position.layer_norm.checked.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "embedding_three_table_layer_norm_fp32_reference",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/embedding_three_table_layer_norm_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.embedding_three_table_layer_norm",
+        "producer": "embedding_three_table_layer_norm",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "embedding_three_table_layer_norm"
+      ]
+    }
+  },
+  "gelu_erf_backward_checked": {
+    "gelu_erf_backward_checked_bf16": {
+      "op": "gelu_erf_backward_checked",
+      "operation_interface": "gelu.erf.backward.checked.bf16.v1",
+      "phases": {
+        "backward": {
+          "contract_id": "gelu_erf_backward_bf16_storage_fp64_reductions_v1",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/gelu_erf_backward_checked_bf16.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.gelu_erf_backward_checked",
+        "producer": "gelu_erf_backward_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "gelu_erf_backward_checked"
+      ]
+    },
+    "gelu_erf_backward_checked_f32": {
+      "op": "gelu_erf_backward_checked",
+      "operation_interface": "gelu.erf.backward.checked.fp32.v1",
+      "phases": {
+        "backward": {
+          "contract_id": "gelu_erf_backward_ordered_fp64_f32_v1",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/gelu_erf_backward_checked_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.gelu_erf_backward_checked",
+        "producer": "gelu_erf_backward_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "gelu_erf_backward_checked"
+      ]
+    }
+  },
+  "grouped_softmax_weighted_rows_checked": {
+    "grouped_softmax_weighted_rows_checked_f32": {
+      "op": "grouped_softmax_weighted_rows_checked",
+      "operation_interface": "tensor.grouped_softmax_weighted_rows.checked.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "grouped_softmax_weighted_rows_ordered_fp64_f32_stages",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/grouped_softmax_weighted_rows_checked_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.grouped_softmax_weighted_rows_checked",
+        "producer": "grouped_softmax_weighted_rows_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "grouped_softmax_weighted_rows_checked"
+      ]
+    }
+  },
+  "grouped_weighted_rows_backward_checked": {
+    "grouped_weighted_rows_backward_checked_bf16": {
+      "op": "grouped_weighted_rows_backward_checked",
+      "operation_interface": "grouped.weighted.rows.backward.checked.bf16.v1",
+      "phases": {
+        "backward": {
+          "contract_id": "grouped_weighted_rows_backward_bf16_storage_fp64_reductions_v1",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/grouped_weighted_rows_backward_checked_bf16.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.grouped_weighted_rows_backward_checked",
+        "producer": "grouped_weighted_rows_backward_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "grouped_weighted_rows_backward_checked"
+      ]
+    },
+    "grouped_weighted_rows_backward_checked_f32": {
+      "op": "grouped_weighted_rows_backward_checked",
+      "operation_interface": "grouped.weighted.rows.backward.checked.fp32.v1",
+      "phases": {
+        "backward": {
+          "contract_id": "grouped_weighted_rows_backward_ordered_fp64_f32_v1",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/grouped_weighted_rows_backward_checked_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.grouped_weighted_rows_backward_checked",
+        "producer": "grouped_weighted_rows_backward_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "grouped_weighted_rows_backward_checked"
+      ]
+    }
+  },
+  "indexed_cosine_rows_checked": {
+    "indexed_cosine_rows_checked_f32": {
+      "op": "indexed_cosine_rows_checked",
+      "operation_interface": "tensor.indexed_cosine_rows_checked.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "indexed_cosine_rows_checked_ordered_f32_v1",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/indexed_cosine_rows_checked_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.indexed_cosine_rows_checked",
+        "producer": "indexed_cosine_rows_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "indexed_cosine_rows_checked"
+      ]
+    }
+  },
+  "indexed_scaled_dot_rows_checked": {
+    "indexed_scaled_dot_rows_checked_f32": {
+      "op": "indexed_scaled_dot_rows_checked",
+      "operation_interface": "tensor.indexed_scaled_dot_rows_checked.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "indexed_scaled_dot_rows_fp64_accum_f32_v1",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/indexed_scaled_dot_rows_checked_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.indexed_scaled_dot_rows_checked",
+        "producer": "indexed_scaled_dot_rows_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "indexed_scaled_dot_rows_checked"
+      ]
+    }
+  },
+  "layernorm": {
+    "layernorm_rows_checked_f32": {
+      "op": "layernorm",
+      "operation_interface": "normalization.layernorm.rows.checked.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "layernorm_rows_checked_fp32_ggml_chunked_contracted",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/layernorm_rows_checked_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.layernorm",
+        "producer": "layernorm",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "layernorm"
+      ]
+    },
+    "layernorm_rows_checked_param_epsilon_f32": {
+      "op": "layernorm",
+      "operation_interface": "normalization.layernorm.rows.checked.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "layernorm_rows_checked_fp32_ggml_chunked_contracted_param_epsilon",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/layernorm_rows_checked_param_epsilon_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.layernorm",
+        "producer": "layernorm",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "layernorm"
+      ]
+    }
+  },
+  "layernorm_rows_param_checked": {
+    "layernorm_rows_checked_param_epsilon_f32": {
+      "op": "layernorm",
+      "operation_interface": "normalization.layernorm.rows.checked.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "layernorm_rows_checked_fp32_ggml_chunked_contracted_param_epsilon",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/layernorm_rows_checked_param_epsilon_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.layernorm_rows_param_checked",
+        "producer": "layernorm_rows_param_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "layernorm_rows_param_checked"
+      ]
+    }
+  },
+  "linear_rows_checked_no_bias": {
+    "linear_rows_bf16_lanes_checked_f32": {
+      "op": "linear_rows_checked_no_bias",
+      "operation_interface": "linear.row_major.checked.bf16_fp32_activation.fp64_lanes.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "linear_bf16_fp32_eight_fp64_lanes",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/linear_rows_bf16_lanes_checked_f32.json"
+        },
+        "decode": {
+          "contract_id": "linear_bf16_fp32_eight_fp64_lanes",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/linear_rows_bf16_lanes_checked_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.linear_rows_checked_no_bias",
+        "producer": "linear_rows_checked_no_bias",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "linear_rows_checked_no_bias"
+      ]
+    }
+  },
+  "rope_pairwise_rows_checked": {
+    "rope_pairwise_rows_f32_checked": {
+      "op": "rope_pairwise_rows_checked",
+      "operation_interface": "rope.pairwise.explicit_tables.checked.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "rope_pairwise_explicit_tables_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/rope_pairwise_rows_f32_checked.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.rope_pairwise_rows_checked",
+        "producer": "rope_pairwise_rows_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "rope_pairwise_rows_checked"
+      ]
+    }
+  },
+  "routed_relu2_experts_checked": {
+    "routed_relu2_experts_checked_bf16": {
+      "op": "routed_relu2_experts_checked",
+      "operation_interface": "moe.routed_relu2.bf16_fp32_ordered.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "routed_relu2_bf16_fp64_lanes_fp32_route_ordered",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/routed_relu2_experts_checked_bf16.json"
+        },
+        "decode": {
+          "contract_id": "routed_relu2_bf16_fp64_lanes_fp32_route_ordered",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/routed_relu2_experts_checked_bf16.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.routed_relu2_experts_checked",
+        "producer": "routed_relu2_experts_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "routed_relu2_experts_checked"
+      ]
+    },
+    "routed_relu2_experts_checked_iq4_nl": {
+      "op": "routed_relu2_experts_checked",
+      "operation_interface": "moe.routed_relu2.iq4_nl_fp32_ordered.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "routed_relu2_iq4_nl_fp64_dot_fp32_route_ordered",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/routed_relu2_experts_checked_iq4_nl.json"
+        },
+        "decode": {
+          "contract_id": "routed_relu2_iq4_nl_fp64_dot_fp32_route_ordered",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/routed_relu2_experts_checked_iq4_nl.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.routed_relu2_experts_checked",
+        "producer": "routed_relu2_experts_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "routed_relu2_experts_checked"
+      ]
+    },
+    "routed_relu2_experts_checked_iq4_nl_q8_activation": {
+      "op": "routed_relu2_experts_checked",
+      "operation_interface": "moe.routed_relu2.iq4_nl_q8_0_ordered.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "routed_relu2_iq4_nl_q8_0_fp32_route_ordered",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/routed_relu2_experts_checked_iq4_nl_q8_activation.json"
+        },
+        "decode": {
+          "contract_id": "routed_relu2_iq4_nl_q8_0_fp32_route_ordered",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/routed_relu2_experts_checked_iq4_nl_q8_activation.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.routed_relu2_experts_checked",
+        "producer": "routed_relu2_experts_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "routed_relu2_experts_checked"
+      ]
+    }
+  },
+  "runtime_extent_sum": {
+    "runtime_extent_sum_i32": {
+      "op": "runtime_extent_sum",
+      "operation_interface": "runtime.extent.sum_checked.i32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "runtime_extent_sum_checked_i32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/runtime_extent_sum_i32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.runtime_extent_sum",
+        "producer": "runtime_extent_sum",
+        "logical_layout": "scalar",
+        "axis_names": [
+          "extent"
+        ]
+      },
+      "template_ops": [
+        "runtime_extent_sum"
+      ]
+    }
+  },
+  "select_next_id_checked": {
+    "select_next_id_checked_f32": {
+      "op": "select_next_id_checked",
+      "operation_interface": "tensor.argmax.last_row.stop_policy.checked.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "select_next_id_first_index_stop_policy_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/select_next_id_checked_f32.json"
+        },
+        "decode": {
+          "contract_id": "select_next_id_first_index_stop_policy_fp32",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/select_next_id_checked_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.select_next_id_checked",
+        "producer": "select_next_id_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "select_next_id_checked"
+      ]
+    }
+  },
+  "sigmoid_topk_router_checked": {
+    "sigmoid_topk_router_checked_f32": {
+      "op": "sigmoid_topk_router_checked",
+      "operation_interface": "moe.router.sigmoid_unbiased_weights.checked.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "router_fp32_sigmoid_selection_bias_ordered_normalized_topk",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/sigmoid_topk_router_checked_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.sigmoid_topk_router_checked",
+        "producer": "sigmoid_topk_router_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "sigmoid_topk_router_checked"
+      ]
+    },
+    "sigmoid_topk_router_weight_bias_checked_f32": {
+      "op": "sigmoid_topk_router_checked",
+      "operation_interface": "moe.router.sigmoid_unbiased_weights.weight_bias.checked.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "router_fp32_sigmoid_selection_bias_ordered_normalized_topk",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/sigmoid_topk_router_weight_bias_checked_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.sigmoid_topk_router_checked",
+        "producer": "sigmoid_topk_router_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "sigmoid_topk_router_checked"
+      ]
+    }
+  },
+  "token_span_mean_backward_checked": {
+    "token_span_mean_backward_checked_bf16": {
+      "op": "token_span_mean_backward_checked",
+      "operation_interface": "token.span.mean.backward.checked.bf16.v1",
+      "phases": {
+        "backward": {
+          "contract_id": "token_span_mean_backward_bf16_storage_fp64_reductions_v1",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/token_span_mean_backward_checked_bf16.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.token_span_mean_backward_checked",
+        "producer": "token_span_mean_backward_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "token_span_mean_backward_checked"
+      ]
+    },
+    "token_span_mean_backward_checked_f32": {
+      "op": "token_span_mean_backward_checked",
+      "operation_interface": "token.span.mean.backward.checked.fp32.v1",
+      "phases": {
+        "backward": {
+          "contract_id": "token_span_mean_backward_ordered_fp64_f32_v1",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/token_span_mean_backward_checked_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.token_span_mean_backward_checked",
+        "producer": "token_span_mean_backward_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "token_span_mean_backward_checked"
+      ]
+    }
+  },
+  "token_span_mean_checked": {
+    "token_span_mean_checked_f32": {
+      "op": "token_span_mean_checked",
+      "operation_interface": "tensor.token_span_mean.checked.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "token_span_mean_fp64_accumulation_f32_output",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/token_span_mean_checked_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.token_span_mean_checked",
+        "producer": "token_span_mean_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "token_span_mean_checked"
+      ]
+    }
+  },
+  "indexed_cosine_rows_backward_checked": {
+    "indexed_cosine_rows_backward_checked_f32": {
+      "op": "indexed_cosine_rows_backward_checked",
+      "operation_interface": "indexed_cosine_rows_backward.fp32.checked.v1",
+      "phases": {
+        "backward": {
+          "contract_id": "indexed_cosine_rows_backward_ordered_fp64_f32_v1",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/indexed_cosine_rows_backward_checked_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.indexed_cosine_rows_backward_checked",
+        "producer": "indexed_cosine_rows_backward_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "indexed_cosine_rows_backward_checked"
+      ]
+    }
+  },
+  "indexed_normalized_dot_backward_checked": {
+    "indexed_normalized_dot_backward_checked_f32": {
+      "op": "indexed_normalized_dot_backward_checked",
+      "operation_interface": "indexed_normalized_dot_backward.fp32.checked.v1",
+      "phases": {
+        "backward": {
+          "contract_id": "indexed_normalized_dot_backward_ordered_fp64_f32_v1",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/indexed_normalized_dot_backward_checked_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.indexed_normalized_dot_backward_checked",
+        "producer": "indexed_normalized_dot_backward_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "indexed_normalized_dot_backward_checked"
+      ]
+    }
+  },
+  "indexed_pair_features_backward_checked": {
+    "indexed_pair_features_backward_checked_f32": {
+      "op": "indexed_pair_features_backward_checked",
+      "operation_interface": "indexed_pair_features_backward.fp32.checked.v1",
+      "phases": {
+        "backward": {
+          "contract_id": "indexed_pair_features_backward_ordered_fp64_f32_v1",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/indexed_pair_features_backward_checked_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.indexed_pair_features_backward_checked",
+        "producer": "indexed_pair_features_backward_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "indexed_pair_features_backward_checked"
+      ]
+    }
+  },
+  "scalar_exp_clamped_backward_checked": {
+    "scalar_exp_clamped_backward_checked_f32": {
+      "op": "scalar_exp_clamped_backward_checked",
+      "operation_interface": "tensor.scalar_exp_clamped_backward_checked.fp32.v1",
+      "phases": {
+        "backward": {
+          "contract_id": "scalar_exp_clamped_backward_ordered_fp64_f32_v1",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/scalar_exp_clamped_backward_checked_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.scalar_exp_clamped_backward_checked",
+        "producer": "scalar_exp_clamped_backward_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "scalar_exp_clamped_backward_checked"
+      ]
+    }
+  },
+  "scalar_sigmoid_backward_checked": {
+    "scalar_sigmoid_backward_checked_f32": {
+      "op": "scalar_sigmoid_backward_checked",
+      "operation_interface": "tensor.scalar_sigmoid_backward_checked.fp32.v1",
+      "phases": {
+        "backward": {
+          "contract_id": "scalar_sigmoid_backward_ordered_fp64_f32_v1",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/scalar_sigmoid_backward_checked_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.scalar_sigmoid_backward_checked",
+        "producer": "scalar_sigmoid_backward_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "scalar_sigmoid_backward_checked"
+      ]
+    }
+  },
+  "scale_vector_backward_checked": {
+    "scale_vector_backward_checked_f32": {
+      "op": "scale_vector_backward_checked",
+      "operation_interface": "tensor.scale_vector_backward_checked.fp32.v1",
+      "phases": {
+        "backward": {
+          "contract_id": "scale_vector_backward_ordered_fp64_f32_v1",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/scale_vector_backward_checked_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.scale_vector_backward_checked",
+        "producer": "scale_vector_backward_checked",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      },
+      "template_ops": [
+        "scale_vector_backward_checked"
+      ]
+    }
+  }
+}

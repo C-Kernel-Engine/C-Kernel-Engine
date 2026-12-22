@@ -5695,6 +5695,7 @@
       "_source_file": "attention_cross_backward_checked_f32.json"
     },
     {
+      "numerical_contract": "lp64_sgemm_fp32_qk_softmax_fp64_sum_fp32_pv",
       "id": "attention_cross_sgemm_checked_f32",
       "op": "attention_cross_token_major_checked",
       "runtime_dependencies": [
@@ -100117,7 +100118,8 @@
           "contract_id": "layernorm_fp32_ggml_chunked_contracted",
           "status": "validated",
           "phases": [
-            "prefill"
+            "prefill",
+            "decode"
           ],
           "function": "layernorm_fp32_exact_parallel_dispatch",
           "explicit_selector": true,
@@ -104121,6 +104123,7 @@
       "_source_file": "linear_rows_bf16_packed_checked.json"
     },
     {
+      "numerical_contract": "bf16_rne_activation_bf16_weight_ordered_fp32",
       "id": "linear_rows_bf16_rne_checked_f32",
       "op": "linear_rows_checked_no_bias",
       "operation_interface": "linear.row_major.checked.bf16_rne_activation.ordered_f32.v1",
@@ -104551,6 +104554,7 @@
       "_source_file": "linear_rows_bf16_tree64_checked.json"
     },
     {
+      "numerical_contract": "bf16_expand_fp32_scalar_fp64_accumulation",
       "id": "linear_rows_bf16_weight_checked_f32",
       "op": "linear_rows_checked",
       "operation_interface": "linear.contiguous.checked.bf16_weight.v1",
@@ -106747,6 +106751,7 @@
       "_source_file": "linear_rows_dynamic_bias_bf16_checked.json"
     },
     {
+      "numerical_contract": "iq2_xs_q8_k_integer_block_dot_ordered_fp32",
       "id": "linear_rows_iq2_xs_q8_k_checked_f32",
       "op": "linear_rows_checked_no_bias",
       "operation_interface": "linear.row_major.checked.iq2_xs_q8_k_internal.v1",
@@ -107536,6 +107541,7 @@
       "_source_file": "linear_rows_modelopt_nvfp4_checked_f32.json"
     },
     {
+      "numerical_contract": "nvfp4_q8_0_integer_block_dot_fp32",
       "id": "linear_rows_nvfp4_q8_0_checked_f32",
       "op": "linear_rows_checked_no_bias",
       "operation_interface": "linear.row_major.checked.nvfp4_q8_0_internal.v1",
@@ -107756,6 +107762,7 @@
       "_source_file": "linear_rows_nvfp4_q8_0_checked_f32.json"
     },
     {
+      "numerical_contract": "packed_panel32_ascending_k_fp32_fma_bias_last",
       "id": "linear_rows_panel32_checked_f32",
       "op": "linear_rows_checked",
       "operation_interface": "linear.panel32.input_major.checked.fp32.v1",
@@ -108950,6 +108957,7 @@
       "_source_file": "linear_rows_q5_k_checked_f32.json"
     },
     {
+      "numerical_contract": "q5_k_weight_q8_k_activation_block_dot_fp32",
       "id": "linear_rows_q5_k_q8_k_checked_f32",
       "op": "linear_rows_checked_no_bias",
       "operation_interface": "linear.row_major.checked.q5_k_q8_k_internal.v1",
@@ -109966,6 +109974,7 @@
       "_source_file": "linear_rows_q8_0_checked_q8_activation.json"
     },
     {
+      "numerical_contract": "lp64_sgemm_fp32_backend_order_bias_last",
       "id": "linear_rows_sgemm_checked_f32",
       "op": "linear_rows_checked",
       "runtime_dependencies": [
@@ -115238,6 +115247,7 @@
       "_source_file": "moe_swiglu_expert_backward_f32.json"
     },
     {
+      "numerical_contract": "bf16_weights_fp32_activation_swiglu_expert_fp32_accumulation",
       "tests": {
         "unit": [
           "tests/test_v8_circuit_providers.py"
@@ -115633,6 +115643,7 @@
       "_source_file": "moe_swiglu_expert_forward_bf16_stages_f32_accum.json"
     },
     {
+      "numerical_contract": "f32_weights_fp32_activation_swiglu_expert_fp32_accumulation",
       "id": "moe_swiglu_expert_forward_f32",
       "op": "moe_swiglu_expert_mlp",
       "variant": "fp32",
@@ -119297,6 +119308,7 @@
       "_source_file": "moe_swiglu_shared_backward_f32.json"
     },
     {
+      "numerical_contract": "bf16_weights_fp32_activation_swiglu_shared_fp32_accumulation",
       "tests": {
         "unit": [
           "tests/test_v8_circuit_providers.py"
@@ -119698,6 +119710,7 @@
       "_source_file": "moe_swiglu_shared_forward_bf16_gated.json"
     },
     {
+      "numerical_contract": "f32_weights_fp32_activation_swiglu_shared_fp32_accumulation",
       "id": "moe_swiglu_shared_forward_f32",
       "op": "shared_swiglu_expert_mlp",
       "variant": "fp32",

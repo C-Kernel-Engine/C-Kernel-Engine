@@ -400,8 +400,9 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
                 template.get("kernels", {}), node["op"], circuit_name=template.get("name", "")
             )
 
+    expanded = _expand_numerical_operations(template, config)
     check_circuit_reductions(
-        _expand_numerical_operations(template, config),
+        expanded,
         registry["kernels"],
         phase=mode,
         config=_manifest_contract_config(manifest),
@@ -2042,7 +2043,7 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
 
     # GraphIR records the selected provider's execution capability for every
     # versioned kernel map. Later stages may carry it but must not reinterpret it.
-    alternatives = storage_reductions(template, mode)
+    alternatives = storage_reductions(expanded, mode)
     required_provider_numerics = template_contract.get("provider_numerical_requirements", {})
     if not isinstance(required_provider_numerics, dict):
         raise RuntimeError("HARD PROVIDER NUMERICAL FAULT: circuit requirements must be an object")

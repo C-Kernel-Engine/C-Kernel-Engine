@@ -1057,6 +1057,13 @@ python -m tests.replay_nemochonk_nano build/nano</pre>
     <code>required_numerical_contracts</code> with the template operations, phase, arithmetic contract,
     checkpoint and provider interface. Verify the resolved provider, argument ports and reduction against
     the oracle. Keep distinct arithmetic variants selectable.</p>
+    <p>For a checked operation with a pinned kernel, <code>circuits/shared/checked_graph.json</code>
+    binds the operation and kernel together. A circuit-owned declaration takes precedence, including
+    its phase and configuration selectors. For projections with different weight formats across layers,
+    list the operations in <code>storage_reductions</code> on the circuit. Each phase in
+    <code>circuits/shared/storage_reductions.json</code> lists the exact provider and arithmetic ID
+    pairs that GraphIR accepts after storage dispatch. Inspect <code>resolved_storage_reduction</code>
+    on the emitted operation. This check does not promote a provider to production validation.</p>
     <p>A <code>HARD CIRCUIT REDUCTION FAULT</code> identifies the offending block and binding.
     Fix the declaration or register a compatible provider. The compiler rejects missing reductions
     for active operations in built-in and embedded circuits, including bring-up builds.

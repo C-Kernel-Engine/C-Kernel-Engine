@@ -75,7 +75,9 @@
       "moe_swiglu_expert_forward_q4k_q5k_bucketed": "q4_k_q8_k_gate_up_ggml_swiglu_q5_k_q8_k_down_weighted_fp32",
       "moe_swiglu_expert_forward_q4k_q6k": "q4_k_q8_k_gate_up_ggml_swiglu_q6_k_q8_k_down_weighted_fp32",
       "moe_swiglu_expert_forward_q4k_q8_0": "q4_k_q8_k_gate_up_ggml_swiglu_q8_0_q8_0_down_weighted_fp32",
-      "moe_swiglu_expert_forward_q4k_q8_0_reuse": "q4_k_q8_k_gate_up_ggml_swiglu_q8_0_q8_0_down_weighted_fp32"
+      "moe_swiglu_expert_forward_q4k_q8_0_reuse": "q4_k_q8_k_gate_up_ggml_swiglu_q8_0_q8_0_down_weighted_fp32",
+      "moe_swiglu_expert_forward_bf16": "bf16_weights_fp32_activation_swiglu_expert_fp32_accumulation",
+      "moe_swiglu_expert_forward_f32": "f32_weights_fp32_activation_swiglu_expert_fp32_accumulation"
     },
     "decode": {
       "moe_swiglu_expert_forward_bf16_stages_f32_accum": "moe_expert_bf16_stages_fp32_weighted_expert_major_sum",
@@ -89,7 +91,9 @@
       "moe_swiglu_expert_forward_q4k_q5k_bucketed": "q4_k_q8_k_gate_up_ggml_swiglu_q5_k_q8_k_down_weighted_fp32",
       "moe_swiglu_expert_forward_q4k_q6k": "q4_k_q8_k_gate_up_ggml_swiglu_q6_k_q8_k_down_weighted_fp32",
       "moe_swiglu_expert_forward_q4k_q8_0": "q4_k_q8_k_gate_up_ggml_swiglu_q8_0_q8_0_down_weighted_fp32",
-      "moe_swiglu_expert_forward_q4k_q8_0_reuse": "q4_k_q8_k_gate_up_ggml_swiglu_q8_0_q8_0_down_weighted_fp32"
+      "moe_swiglu_expert_forward_q4k_q8_0_reuse": "q4_k_q8_k_gate_up_ggml_swiglu_q8_0_q8_0_down_weighted_fp32",
+      "moe_swiglu_expert_forward_bf16": "bf16_weights_fp32_activation_swiglu_expert_fp32_accumulation",
+      "moe_swiglu_expert_forward_f32": "f32_weights_fp32_activation_swiglu_expert_fp32_accumulation"
     }
   },
   "projection": {
@@ -139,12 +143,43 @@
     "prefill": {
       "moe_swiglu_shared_forward_nvfp4": "nvfp4_q8_0_shared_swiglu_fp32",
       "moe_swiglu_shared_forward_q4k_q4k": "q4_k_q8_k_shared_gate_up_ggml_swiglu_q4_k_q8_k_down_fp32",
-      "moe_swiglu_shared_forward_q4k_q6k": "q4_k_q8_k_shared_gate_up_ggml_swiglu_q6_k_q8_k_down_fp32"
+      "moe_swiglu_shared_forward_q4k_q6k": "q4_k_q8_k_shared_gate_up_ggml_swiglu_q6_k_q8_k_down_fp32",
+      "moe_swiglu_shared_forward_bf16": "bf16_weights_fp32_activation_swiglu_shared_fp32_accumulation",
+      "moe_swiglu_shared_forward_f32": "f32_weights_fp32_activation_swiglu_shared_fp32_accumulation"
     },
     "decode": {
       "moe_swiglu_shared_forward_nvfp4": "nvfp4_q8_0_shared_swiglu_fp32",
       "moe_swiglu_shared_forward_q4k_q4k": "q4_k_q8_k_shared_gate_up_ggml_swiglu_q4_k_q8_k_down_fp32",
-      "moe_swiglu_shared_forward_q4k_q6k": "q4_k_q8_k_shared_gate_up_ggml_swiglu_q6_k_q8_k_down_fp32"
+      "moe_swiglu_shared_forward_q4k_q6k": "q4_k_q8_k_shared_gate_up_ggml_swiglu_q6_k_q8_k_down_fp32",
+      "moe_swiglu_shared_forward_bf16": "bf16_weights_fp32_activation_swiglu_shared_fp32_accumulation",
+      "moe_swiglu_shared_forward_f32": "f32_weights_fp32_activation_swiglu_shared_fp32_accumulation"
+    }
+  },
+  "linear_rows_checked": {
+    "prefill": {
+      "linear_rows_panel32_checked_f32": "packed_panel32_ascending_k_fp32_fma_bias_last",
+      "linear_rows_sgemm_checked_f32": "lp64_sgemm_fp32_backend_order_bias_last",
+      "linear_rows_bf16_weight_checked_f32": "bf16_expand_fp32_scalar_fp64_accumulation",
+      "linear_rows_checked_f32": "linear_rows_checked_f32_scalar_fp64_accumulation"
+    }
+  },
+  "linear_rows_checked_no_bias": {
+    "prefill": {
+      "linear_rows_iq2_xs_q8_k_checked_f32": "iq2_xs_q8_k_integer_block_dot_ordered_fp32",
+      "linear_rows_nvfp4_q8_0_checked_f32": "nvfp4_q8_0_integer_block_dot_fp32",
+      "linear_rows_bf16_rne_checked_f32": "bf16_rne_activation_bf16_weight_ordered_fp32",
+      "linear_rows_q5_k_q8_k_checked_f32": "q5_k_weight_q8_k_activation_block_dot_fp32"
+    }
+  },
+  "attention_cross_token_major_checked": {
+    "prefill": {
+      "attention_cross_sgemm_checked_f32": "lp64_sgemm_fp32_qk_softmax_fp64_sum_fp32_pv"
+    }
+  },
+  "patch_projection_image": {
+    "prefill": {
+      "patch_projection_image_bf16_native_storage": "patch_projection_bf16_native_pair_dot_storage",
+      "patch_projection_image_bf16_pytorch_onednn_conv3d_storage": "patch_projection_bf16_pytorch_onednn_conv3d_storage"
     }
   }
 }
