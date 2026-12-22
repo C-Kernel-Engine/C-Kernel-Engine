@@ -1331,6 +1331,14 @@ OP_DATAFLOW = {
         "inputs": {"raw_query": "external:raw_query", "latent": "external:latent", "expanded": "external:expanded", "cache": "external:cache", "position": "external:position"},
         "outputs": {"output": {"slot": "output", "dtype": "fp32"}, "next_cache": {"slot": "next_cache", "dtype": "fp32"}},
     },
+    "partial_interleaved_rope_checked": {
+        "inputs": {"query": "external:query", "key": "external:key", "value": "external:value", "position": "external:position"},
+        "outputs": {"packed": {"slot": "packed", "dtype": "fp32"}},
+    },
+    "packed_swiglu_checked": {
+        "inputs": {"pair": "external:pair"},
+        "outputs": {"output": {"slot": "output", "dtype": "fp32"}},
+    },
     "latent_mxfp4_checked": {
         "inputs": {"input": "external:input", "indices": "external:indices", "routes": "external:routes"},
         "outputs": {"output": {"slot": "output", "dtype": "fp32"}},

@@ -378,3 +378,70 @@ def test_generated_long_attention_boundaries(tmp_path, draft):
                 assert torch.equal(view(key), ref.reshape_as(view(key))), (length, key)
     view("position").fill_(maximum)
     assert fn(arena, size) != 0
+
+
+def test_checkpoint_preflight_and_verified_index(tmp_path):
+    import hashlib
+    import struct
+    from types import SimpleNamespace
+    from version.v8.scripts.build_nano_v8 import index, pack
+    from version.v8.scripts.checkpoint_preflight_v8 import headers, preflight
+
+    path = tmp_path / "tiny.safetensors"
+    key = "expert.*.w"
+    seq = SimpleNamespace(
+        names={"bank": key},
+        graph=SimpleNamespace(weights={"bank": ([2, 4], "I8")}),
+        template={"bank_views": {"w": ["rows", "columns/2"]}},
+        d={"rows": 1, "columns": 8},
+    )
+    rows = {
+        f"expert.{i}.w": dict(shape=[1, 4], dtype="U8", data_offsets=[4 * i, 4 * i + 4])
+        for i in range(2)
+    }
+
+    def write(data):
+        raw = json.dumps(rows).encode()
+        path.write_bytes(struct.pack("<Q", len(raw)) + raw + data)
+
+    write(b"abcdefgh")
+    spec = {"artifacts": {path.name: hashlib.sha256(path.read_bytes()).hexdigest()}}
+    preflight(seq, headers(tmp_path, spec))
+    layout = dict(weights=dict(entries=[dict(name="bank", size=8, abs_offset=4)]),
+                  arena=dict(activations_base=12, total_size=12))
+    pack(tmp_path, seq, layout, index(tmp_path, spec))
+    assert (tmp_path / "arena.bin").read_bytes()[4:] == b"abcdefgh"
+    write(b"abcdefgX")
+    preflight(seq, headers(tmp_path, spec))
+    with pytest.raises(ValueError, match="checksum mismatch"):
+        index(tmp_path, spec)
+    write(b"abcdefg")
+    with pytest.raises(ValueError, match="extent for expert.1.w"):
+        headers(tmp_path, spec)
+    rows["expert.1.w"]["shape"] = [4, 1]
+    write(b"abcdefgh")
+    with pytest.raises(ValueError, match="expert.1.w expected"):
+        preflight(seq, headers(tmp_path, spec))
+    rows["expert.1.w"]["data_offsets"] = [3, 8]
+    write(b"abcdefgh")
+    with pytest.raises(ValueError, match="overlap"):
+        headers(tmp_path, spec)
+    path.write_bytes(struct.pack("<Q", 2**63))
+    with pytest.raises(ValueError, match="header length"):
+        headers(tmp_path, spec)
+
+
+def test_nano_checkpoint_bank_axes():
+    from version.v8.scripts.checkpoint_preflight_v8 import bank_shape
+
+    seq = decoder()
+    for suffix, shape in {
+        "w1.weight": [4096, 384],
+        "w1.weight_scale": [4096, 24],
+        "w2.weight": [768, 2048],
+        "w2.weight_scale": [768, 128],
+    }.items():
+        assert bank_shape(seq, "experts.*." + suffix) == shape
+    seq.d["latent"] += 1
+    with pytest.raises(ValueError, match="inexact bank axis"):
+        bank_shape(seq, "experts.*.w1.weight_scale")
