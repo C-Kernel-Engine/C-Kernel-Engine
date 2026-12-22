@@ -7,6 +7,7 @@ import json
 import tempfile
 import ctypes
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 
@@ -186,6 +187,35 @@ class XRayNumericalParityTests(unittest.TestCase):
         del self.profile["dtype_thresholds"]["fp32"]["elementwise_atol"]
         with self.assertRaises(xray.XRayError):
             compare()
+
+    def test_cli_warns_on_drift_without_changing_exit_status(self):
+        a, b = self.root / "a.f32", self.root / "b.f32"
+        name = "vision.layer.0.output"
+        values = np.arange(6, dtype=np.float32).reshape(2, 3)
+        values.tofile(a)
+        output = self.root / "report.json"
+        for shift in (0, 1):
+            (values + shift).tofile(b)
+            cmd = [sys.executable, str(SCRIPTS / "xray_numerical_parity_v8.py"),
+                   "--checkpoint", name, "--output", str(output)]
+            for flag, payload in (
+                ("subject-manifest", self.manifest("ck", [self.entry(name, a)])),
+                ("oracle-manifest", self.manifest("pytorch", [self.entry(name, b)])),
+                ("profile", self.profile),
+            ):
+                path = self.root / (flag + ".json")
+                path.write_text(json.dumps(payload))
+                cmd.extend(["--" + flag, str(path)])
+            run = subprocess.run(cmd, capture_output=True, text=True)
+            self.assertEqual(run.returncode, shift, run.stderr)
+            report = json.loads(output.read_text())
+            if shift:
+                warning = report["first_divergence"]["reduction_warning"]
+                self.assertIn("warning=" + warning, run.stdout)
+                self.assertIn("actual dispatch", warning)
+                self.assertIn("Preserve valid reduction variants", warning)
+            else:
+                self.assertNotIn("warning=", run.stdout)
 
     def test_matching_tensors_pass_and_report_worst_coordinate(self):
         a = self.root / "a.f32"; b = self.root / "b.f32"

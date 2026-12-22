@@ -102,6 +102,18 @@ python3 scripts/check_execution_boundary.py origin/main HEAD --body-file /path/t
 
 ### Reduction contracts for v8 callers
 
+Run `make xray-discover XRAY_QUERY=geometry` before changing arithmetic.
+Preserve a valid provider under its existing contract. If an oracle needs a
+different order, register a distinct variant and test both on identical
+rounding-sensitive inputs. Verify the resolver rejects incompatible substitutions.
+For an actual defect, document the violated contract and add a failing regression.
+
+Record the baseline and candidate with the same inputs, CPU affinity and build.
+Vary outer and inner thread counts separately. Record observed backend dispatch
+or mark it unknown. Compare against ordered replay and higher precision.
+Only rank providers that satisfy the requested arithmetic and all applicable
+gates. Passing a tolerance cannot replace an exact check.
+
 Declare the numerical operation at each reduction site. Check the kernel map
 and implementation for accumulator precision and summation order. For example,
 use `linear_rows_no_bias_scalar_fp64` for the checked scalar FP64 projection

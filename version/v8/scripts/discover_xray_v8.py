@@ -9,17 +9,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPTS = Path("version/v8/scripts")
 
-REDUCTION_POLICY = (
-    "Preserve every numerically valid reduction as a named kernel-map variant. "
-    "Never replace or delete one solely to match a particular oracle build or CPU.",
-    "Replay identical inputs at the first divergent operation. Record dtype, accumulation order, "
-    "shape, layout, threads, affinity, CPU/ISA, cache topology, backend version and actual dispatch.",
-    "Different geometry can change tiling or reduction order. A cross-host mismatch alone proves "
-    "neither the cause nor which result is more accurate. Check an ordered replay and an "
-    "independent higher-precision reference. Keep existing tolerances and report failed gates.",
-    "Filter providers by circuit arithmetic first. Benchmark compatible variants on each target "
-    "before selecting for performance.",
-)
+POLICY = json.loads((Path(__file__).with_name("reduction_policy.json")).read_text(encoding="utf-8"))
+REDUCTION_POLICY = POLICY["steps"]
 
 # Stable identifiers and search terms. Read descriptions and arguments from source.
 TOPICS = {
