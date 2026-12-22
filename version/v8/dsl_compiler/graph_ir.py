@@ -388,7 +388,14 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
     from .configuration import _expand_numerical_operations, _manifest_contract_config
     if "checked_native_entry" in template and not isinstance(template["checked_native_entry"], bool):
         raise RuntimeError("checked_native_entry must be boolean")
-    from .reduction_preflight import check_circuit_reductions
+    from .reduction_preflight import check_circuit_reductions, operation_sites
+
+    # An arithmetic plan cannot supply a missing circuit-owned binding.
+    for _, _, node in operation_sites(template, config):
+        if node["op"] in CIRCUIT_BOUND_PROVIDER_OPS and not node.get("kernel"):
+            _require_circuit_kernel_mapping(
+                template.get("kernels", {}), node["op"], circuit_name=template.get("name", "")
+            )
 
     builtin = template.get("name") in {p.stem for p in (V8_ROOT / "circuits").glob("*.json")}
     check_circuit_reductions(
@@ -985,6 +992,23 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
         # Contract-bearing operations are selected before GraphIR is built.
         # Legacy template overrides and heuristic dispatch are not consulted.
         resolved_plan = numerical_contract_by_template_op.get(op)
+        if op in CIRCUIT_BOUND_PROVIDER_OPS:
+            kernel_id = _require_circuit_kernel_mapping(
+                template_kernels,
+                op,
+                circuit_name=str(template.get("name", "") or ""),
+            )
+            _validate_circuit_bound_provider(
+                registry_by_id.get(kernel_id),
+                op=op,
+                provider_id=kernel_id,
+                circuit_name=str(template.get("name", "") or ""),
+                phase=mode,
+            )
+            # The final plan/emission check also requires equality with the
+            # numerical resolver's provider when this op has a phase plan.
+            return [kernel_id]
+
         if resolved_plan is not None:
             if resolved_plan.get("phase") != mode:
                 raise RuntimeError(
@@ -1017,21 +1041,6 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
             if not override:
                 raise RuntimeError(f"HARD KERNEL RESOLUTION FAULT: {op} requires an exact circuit kernel mapping.")
             return [override]
-
-        if op in CIRCUIT_BOUND_PROVIDER_OPS:
-            kernel_id = _require_circuit_kernel_mapping(
-                template_kernels,
-                op,
-                circuit_name=str(template.get("name", "") or ""),
-            )
-            _validate_circuit_bound_provider(
-                registry_by_id.get(kernel_id),
-                op=op,
-                provider_id=kernel_id,
-                circuit_name=str(template.get("name", "") or ""),
-                phase=mode,
-            )
-            return [kernel_id]
 
         if op in ("attn_shared_kv", "attn_sliding_shared_kv"):
             if op == "attn_sliding_shared_kv":

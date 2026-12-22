@@ -1,5 +1,29 @@
 {
   "required_numerical_contracts": {
+    "qk_norm": {
+      "op": "qk_norm",
+      "operation_interface": "qk_norm.fp32_inplace.v1",
+      "template_ops": [
+        "qk_norm"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "rmsnorm_llama_cpu_production_fp32_output",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/qk_norm_forward_llama_production_parallel_prefill.json"
+        }
+      },
+      "checkpoint": {
+        "id": "gemma4_vision.qk_norm.output",
+        "producer": "qk_norm",
+        "logical_layout": "head_major",
+        "axis_names": [
+          "head",
+          "token",
+          "channel"
+        ]
+      }
+    },
     "vision.encoder.rmsnorm": {
       "operation_interface": "rmsnorm.fp32.v1",
       "op": "rmsnorm",

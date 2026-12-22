@@ -10,38 +10,31 @@
     "audio_encoder.footer layernorm -": 1
   },
   "cohere2": {
-    "decoder.body.full_attention attn attention_forward_causal_head_major_gqa_flash_strided": 1,
     "decoder.body.full_attention mlp_down -": 1,
     "decoder.body.full_attention mlp_gate_up -": 1,
     "decoder.body.full_attention out_proj -": 1,
-    "decoder.body.sliding_attention attn_sliding attention_forward_causal_head_major_gqa_flash_strided_sliding": 1,
     "decoder.body.sliding_attention mlp_down -": 1,
     "decoder.body.sliding_attention mlp_gate_up -": 1,
     "decoder.body.sliding_attention out_proj -": 1,
     "decoder.footer logits -": 1
   },
   "cohere2_moe": {
-    "decoder.body.dense_full_attention attn attention_forward_causal_head_major_gqa_flash_strided": 1,
     "decoder.body.dense_full_attention mlp_down -": 1,
     "decoder.body.dense_full_attention mlp_gate_up -": 1,
     "decoder.body.dense_full_attention out_proj -": 1,
-    "decoder.body.moe_full_attention attn attention_forward_causal_head_major_gqa_flash_strided": 1,
     "decoder.body.moe_full_attention moe_router -": 1,
     "decoder.body.moe_full_attention moe_swiglu_expert_mlp -": 1,
     "decoder.body.moe_full_attention out_proj -": 1,
-    "decoder.body.moe_sliding_attention attn_sliding attention_forward_causal_head_major_gqa_flash_strided_sliding": 1,
     "decoder.body.moe_sliding_attention moe_router -": 1,
     "decoder.body.moe_sliding_attention moe_swiglu_expert_mlp -": 1,
     "decoder.body.moe_sliding_attention out_proj -": 1,
     "decoder.footer logits -": 1
   },
   "cohere_command_a_plus_text": {
-    "decoder.body.moe_full_attention attn attention_forward_causal_head_major_gqa_flash_strided": 1,
     "decoder.body.moe_full_attention moe_router -": 1,
     "decoder.body.moe_full_attention moe_swiglu_expert_mlp moe_swiglu_expert_forward_nvfp4": 1,
     "decoder.body.moe_full_attention out_proj -": 1,
     "decoder.body.moe_full_attention shared_swiglu_expert_mlp moe_swiglu_shared_forward_nvfp4": 1,
-    "decoder.body.moe_sliding_attention attn_sliding attention_forward_causal_head_major_gqa_flash_strided_sliding": 1,
     "decoder.body.moe_sliding_attention moe_router -": 1,
     "decoder.body.moe_sliding_attention moe_swiglu_expert_mlp moe_swiglu_expert_forward_nvfp4": 1,
     "decoder.body.moe_sliding_attention out_proj -": 1,
@@ -49,22 +42,18 @@
     "decoder.footer logits -": 1
   },
   "cohere_compass": {
-    "decoder.body.full_attention attn attention_forward_causal_head_major_gqa_flash_strided": 1,
     "decoder.body.full_attention mlp_down -": 1,
     "decoder.body.full_attention mlp_gate_up -": 1,
     "decoder.body.full_attention out_proj -": 1,
-    "decoder.body.sliding_attention attn_sliding attention_forward_causal_head_major_gqa_flash_strided_sliding": 1,
     "decoder.body.sliding_attention mlp_down -": 1,
     "decoder.body.sliding_attention mlp_gate_up -": 1,
     "decoder.body.sliding_attention out_proj -": 1,
     "decoder.footer logits -": 1
   },
   "cohere_compass_text": {
-    "decoder.body.full_attention attn attention_forward_causal_head_major_gqa_flash_strided": 1,
     "decoder.body.full_attention mlp_down -": 1,
     "decoder.body.full_attention mlp_gate_up -": 1,
     "decoder.body.full_attention out_proj -": 1,
-    "decoder.body.sliding_attention attn_sliding attention_forward_causal_head_major_gqa_flash_strided_sliding": 1,
     "decoder.body.sliding_attention mlp_down -": 1,
     "decoder.body.sliding_attention mlp_gate_up -": 1,
     "decoder.body.sliding_attention out_proj -": 1,
@@ -121,7 +110,6 @@
     "vision_encoder.body mlp_gate_up gemm_nt_f16_clipped_n8": 1,
     "vision_encoder.body out_proj gemm_nt_f16_clipped_n8": 1,
     "vision_encoder.body q_proj gemm_nt_f16_clipped_n8": 1,
-    "vision_encoder.body qk_norm -": 1,
     "vision_encoder.body v_proj gemm_nt_f16_clipped_n8": 1,
     "vision_encoder.footer projector_fc2 gemm_nt_f16_clipped_n8": 1
   },
@@ -136,21 +124,12 @@
     "decoder.footer rmsnorm rmsnorm_forward_llama_production": 1
   },
   "instella_moe": {
-    "decoder.body.mla_gated_dense_mlp block_rmsnorm rmsnorm_forward_pytorch_bf16_storage": 2,
-    "decoder.body.mla_gated_dense_mlp kv_a_layernorm rmsnorm_forward_strided_pytorch_bf16_storage": 1,
-    "decoder.body.mla_gated_farskip_dense_mlp block_rmsnorm rmsnorm_forward_pytorch_bf16_storage": 2,
-    "decoder.body.mla_gated_farskip_dense_mlp kv_a_layernorm rmsnorm_forward_strided_pytorch_bf16_storage": 1,
-    "decoder.body.mla_gated_farskip_moe block_rmsnorm rmsnorm_forward_pytorch_bf16_storage": 2,
     "decoder.body.mla_gated_farskip_moe farskip_routed_shared_combine farskip_swiglu_shared_combine_bf16": 1,
-    "decoder.body.mla_gated_farskip_moe kv_a_layernorm rmsnorm_forward_strided_pytorch_bf16_storage": 1,
     "decoder.body.mla_gated_farskip_moe moe_router gemm_nt_fp32_exact": 1,
     "decoder.body.mla_gated_farskip_moe moe_swiglu_expert_mlp moe_swiglu_expert_forward_pytorch_bf16_storage": 1,
-    "decoder.body.mla_gated_farskip_moe_first block_rmsnorm rmsnorm_forward_pytorch_bf16_storage": 2,
     "decoder.body.mla_gated_farskip_moe_first farskip_routed_shared_combine farskip_swiglu_shared_combine_bf16": 1,
-    "decoder.body.mla_gated_farskip_moe_first kv_a_layernorm rmsnorm_forward_strided_pytorch_bf16_storage": 1,
     "decoder.body.mla_gated_farskip_moe_first moe_router gemm_nt_fp32_exact": 1,
     "decoder.body.mla_gated_farskip_moe_first moe_swiglu_expert_mlp moe_swiglu_expert_forward_pytorch_bf16_storage": 1,
-    "decoder.footer final_rmsnorm rmsnorm_forward_pytorch_bf16_storage": 1,
     "decoder.footer logits -": 1
   },
   "kimi_vl": {
@@ -180,34 +159,24 @@
     "decoder.body.dense_global_attention mlp_gate_up -": 1,
     "decoder.body.dense_global_attention out_proj -": 1,
     "decoder.body.dense_global_attention q_proj -": 1,
-    "decoder.body.dense_global_attention qk_norm -": 1,
-    "decoder.body.dense_global_attention rmsnorm -": 2,
     "decoder.body.dense_global_attention v_proj -": 1,
     "decoder.body.moe_global_attention attention_gate_projection -": 1,
     "decoder.body.moe_global_attention attn attention_forward_causal_head_major_gqa_flash_strided": 1,
-    "decoder.body.moe_global_attention ffn_norm -": 1,
     "decoder.body.moe_global_attention k_proj -": 1,
     "decoder.body.moe_global_attention moe_router -": 1,
     "decoder.body.moe_global_attention moe_swiglu_expert_mlp -": 1,
     "decoder.body.moe_global_attention out_proj -": 1,
     "decoder.body.moe_global_attention q_proj -": 1,
-    "decoder.body.moe_global_attention qk_norm -": 1,
-    "decoder.body.moe_global_attention rmsnorm -": 1,
     "decoder.body.moe_global_attention shared_swiglu_expert_mlp -": 1,
     "decoder.body.moe_global_attention v_proj -": 1,
     "decoder.body.moe_sliding_attention attention_gate_projection -": 1,
-    "decoder.body.moe_sliding_attention attn_sliding attention_forward_causal_head_major_gqa_flash_strided_sliding": 1,
-    "decoder.body.moe_sliding_attention ffn_norm -": 1,
     "decoder.body.moe_sliding_attention k_proj -": 1,
     "decoder.body.moe_sliding_attention moe_router -": 1,
     "decoder.body.moe_sliding_attention moe_swiglu_expert_mlp -": 1,
     "decoder.body.moe_sliding_attention out_proj -": 1,
     "decoder.body.moe_sliding_attention q_proj -": 1,
-    "decoder.body.moe_sliding_attention qk_norm -": 1,
-    "decoder.body.moe_sliding_attention rmsnorm -": 1,
     "decoder.body.moe_sliding_attention shared_swiglu_expert_mlp -": 1,
     "decoder.body.moe_sliding_attention v_proj -": 1,
-    "decoder.footer final_rmsnorm -": 1,
     "decoder.footer logits -": 1
   },
   "llama": {
@@ -220,48 +189,36 @@
     "decoder.body mlp_down -": 1,
     "decoder.body mlp_gate_up -": 1,
     "decoder.body out_proj -": 1,
-    "decoder.body rmsnorm -": 2,
-    "decoder.footer logits -": 1,
-    "decoder.footer rmsnorm -": 1
+    "decoder.footer logits -": 1
   },
   "mixtral": {
-    "decoder.body ffn_norm -": 1,
     "decoder.body full_softmax_topk_router moe_softmax_topk_router_llama_f32": 1,
     "decoder.body moe_router gemm_nt_f32_llama_production": 1,
     "decoder.body moe_swiglu_expert_mlp moe_swiglu_expert_forward_q4k_q4k": 1,
     "decoder.body out_proj -": 1,
-    "decoder.body rmsnorm -": 1,
-    "decoder.footer logits -": 1,
-    "decoder.footer rmsnorm -": 1
+    "decoder.footer logits -": 1
   },
   "muse_glimmer_text": {
-    "decoder.body.full_attention attn attention_forward_causal_head_major_gqa_muse_eager_bf16_storage": 1,
     "decoder.body.full_attention attn_norm rmsnorm_muse_centered_pytorch_bf16_storage": 1,
     "decoder.body.full_attention ffn_norm rmsnorm_muse_centered_pytorch_bf16_storage": 1,
     "decoder.body.full_attention post_attention_norm rmsnorm_muse_centered_pytorch_bf16_storage": 1,
     "decoder.body.full_attention post_ffn_norm rmsnorm_muse_centered_pytorch_bf16_storage": 1,
     "decoder.body.sliding_attention attn_norm rmsnorm_muse_centered_pytorch_bf16_storage": 1,
-    "decoder.body.sliding_attention attn_sliding attention_forward_causal_head_major_gqa_muse_eager_bf16_storage_sliding": 1,
     "decoder.body.sliding_attention ffn_norm rmsnorm_muse_centered_pytorch_bf16_storage": 1,
     "decoder.body.sliding_attention post_attention_norm rmsnorm_muse_centered_pytorch_bf16_storage": 1,
     "decoder.body.sliding_attention post_ffn_norm rmsnorm_muse_centered_pytorch_bf16_storage": 1,
     "decoder.footer final_rmsnorm rmsnorm_muse_weighted_pytorch_bf16_storage": 1
   },
   "nemotron_h": {
-    "decoder.body.attention block_rmsnorm -": 1,
     "decoder.body.attention k_proj -": 1,
     "decoder.body.attention out_proj -": 1,
     "decoder.body.attention q_proj -": 1,
     "decoder.body.attention v_proj -": 1,
-    "decoder.body.mamba block_rmsnorm -": 1,
     "decoder.body.mamba mamba_in_proj -": 1,
     "decoder.body.mamba mamba_out_proj -": 1,
-    "decoder.body.mlp block_rmsnorm -": 1,
     "decoder.body.mlp mlp_down -": 1,
     "decoder.body.mlp mlp_up -": 1,
-    "decoder.body.moe block_rmsnorm -": 1,
     "decoder.body.moe moe_router -": 1,
-    "decoder.footer final_rmsnorm -": 1,
     "decoder.footer logits -": 1
   },
   "phi3": {
@@ -274,18 +231,13 @@
     "decoder.body mlp_down -": 1,
     "decoder.body mlp_gate_up -": 1,
     "decoder.body out_proj -": 1,
-    "decoder.body rmsnorm -": 2,
-    "decoder.footer logits -": 1,
-    "decoder.footer rmsnorm -": 1
+    "decoder.footer logits -": 1
   },
   "qwen3": {
     "decoder.body mlp_down -": 1,
     "decoder.body mlp_gate_up -": 1,
     "decoder.body out_proj -": 1,
-    "decoder.body qk_norm -": 1,
-    "decoder.body rmsnorm -": 2,
-    "decoder.footer logits -": 1,
-    "decoder.footer rmsnorm -": 1
+    "decoder.footer logits -": 1
   },
   "qwen35": {
     "decoder.body.full_attention full_softmax_topk_router moe_softmax_topk_router_llama_f32": 1,

@@ -142,6 +142,72 @@
     },
     "runtime_invariants": {"required_call_args": {}}
   },
+  "required_contracts": {
+    "decoder.attention": {
+      "op": "attention",
+      "template_ops": [
+        "attn"
+      ],
+      "phases": {
+        "prefill": {
+          "provider_id": "attention_forward_causal_head_major_gqa_flash_strided",
+          "requires": {
+            "execution.phase": "prefill",
+            "tensor.q.dtype": "fp32",
+            "tensor.kv.dtype": "fp32",
+            "tensor.layout": "head_major",
+            "numerics.attention_reduction": "fp32_online"
+          },
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/KERNEL_REGISTRY.json#attention_forward_causal_head_major_gqa_flash_strided"
+        },
+        "decode": {
+          "provider_id": "attention_forward_decode_head_major_gqa_flash",
+          "requires": {
+            "execution.phase": "decode",
+            "tensor.q.dtype": "fp32",
+            "tensor.kv.dtype": "fp32",
+            "tensor.layout": "head_major",
+            "numerics.attention_reduction": "fp32_online"
+          },
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/KERNEL_REGISTRY.json#attention_forward_decode_head_major_gqa_flash"
+        }
+      }
+    },
+    "decoder.attention_sliding": {
+      "op": "attention_sliding",
+      "template_ops": [
+        "attn_sliding"
+      ],
+      "phases": {
+        "prefill": {
+          "provider_id": "attention_forward_causal_head_major_gqa_flash_strided_sliding",
+          "requires": {
+            "execution.phase": "prefill",
+            "tensor.q.dtype": "fp32",
+            "tensor.kv.dtype": "fp32",
+            "tensor.layout": "head_major",
+            "numerics.attention_reduction": "fp32_online"
+          },
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/KERNEL_REGISTRY.json#attention_forward_causal_head_major_gqa_flash_strided_sliding"
+        },
+        "decode": {
+          "provider_id": "attention_forward_decode_head_major_gqa_flash_sliding",
+          "requires": {
+            "execution.phase": "decode",
+            "tensor.q.dtype": "fp32",
+            "tensor.kv.dtype": "fp32",
+            "tensor.layout": "head_major",
+            "numerics.attention_reduction": "fp32_online"
+          },
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/KERNEL_REGISTRY.json#attention_forward_decode_head_major_gqa_flash_sliding"
+        }
+      }
+    }
+  },
   "kernels": {
     "rmsnorm": "rmsnorm_forward_llama_production",
     "rope_init": "rope_precompute_cache_llama_cpu",

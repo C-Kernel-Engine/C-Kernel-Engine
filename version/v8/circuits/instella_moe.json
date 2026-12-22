@@ -119,6 +119,63 @@
     "runtime_invariants": {"required_call_args": {}}
   },
   "required_numerical_contracts": {
+    "rmsnorm": {
+      "op": "rmsnorm",
+      "operation_interface": "rmsnorm.fp32_bf16_values.v1",
+      "template_ops": [
+        "block_rmsnorm",
+        "final_rmsnorm"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "rmsnorm_pytorch_avx2_cascade_bf16_storage",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/rmsnorm_forward_pytorch_bf16_storage.json"
+        },
+        "decode": {
+          "contract_id": "rmsnorm_pytorch_avx2_cascade_bf16_storage",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/rmsnorm_forward_pytorch_bf16_storage.json"
+        }
+      },
+      "checkpoint": {
+        "id": "instella_moe.rmsnorm.output",
+        "producer": "block_rmsnorm",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      }
+    },
+    "kv_a_layernorm": {
+      "op": "rmsnorm",
+      "operation_interface": "rmsnorm.fp32_bf16_values.strided.v1",
+      "template_ops": [
+        "kv_a_layernorm"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "rmsnorm_pytorch_avx2_cascade_bf16_storage",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/rmsnorm_forward_strided_pytorch_bf16_storage.json"
+        },
+        "decode": {
+          "contract_id": "rmsnorm_pytorch_avx2_cascade_bf16_storage",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/rmsnorm_forward_strided_pytorch_bf16_storage.json"
+        }
+      },
+      "checkpoint": {
+        "id": "instella_moe.kv_a_layernorm.output",
+        "producer": "kv_a_layernorm",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      }
+    },
     "decoder.mla_partial_rope_bf16_storage": {
       "op": "partial_rope_concat",
       "template_ops": ["partial_rope_concat"],
