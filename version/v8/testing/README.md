@@ -442,6 +442,12 @@ Short FP16 cache append checks cover the automatic fallback and single range. Ge
 
 The recurrent gate cases compare serial and parallel dispatch independently to PyTorch, including zero and low variance inputs. The GELU case exercises the large-input dispatch boundary.
 
+Checked audio and decision evidence includes padded channel concatenation, convolution, transpose, activation, BF16 overlap-add order, token spans, grouped weighting, indexed cosine and bias-free projection.
+
+Projection evidence covers the BF16 tile and dispatch boundaries. Qwen4 PLE tests compare both storage variants, internal stages, outputs and carried history to PyTorch.
+
+Vision comparisons check distinct axis positions for grouped query and key heads. BF16 rotary storage and four tiled interpolation shapes require exact stored results.
+
 ### LFM2.5-1.2B-Instruct checked BF16 sessions
 
 Use the config.json, model.safetensors and tokenizer.json files pinned in
