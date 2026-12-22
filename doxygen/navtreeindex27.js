@@ -1,5 +1,6 @@
 var NAVTREEINDEX27 =
 {
+"structCKPlanStepV2.html":[1,0,86],
 "structCKPlanStepV2.html#a1762220af86b81c437f4290195e928b1":[1,0,86,2],
 "structCKPlanStepV2.html#a22d5d759ab81944a97689a1a80456664":[1,0,86,1],
 "structCKPlanStepV2.html#a99fd1a750634dd8160937d173e7acf31":[1,0,86,3],
@@ -248,6 +249,5 @@ var NAVTREEINDEX27 =
 "structCPUInfo.html#aec1d73dace532ccaa255243ad9222d44":[1,0,105,27],
 "structCPUInfo.html#aef5b41cc946c52f34e354c69a66bcde3":[1,0,105,39],
 "structCPUInfo.html#af5794c564eefe3fab7338e7fe1c5f61b":[1,0,105,16],
-"structCacheInfo.html":[1,0,12],
-"structCacheInfo.html#a2bbafb632144b03c4ac4d74fea63b438":[1,0,12,0]
+"structCacheInfo.html":[1,0,12]
 };

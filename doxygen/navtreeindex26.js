@@ -1,5 +1,6 @@
 var NAVTREEINDEX26 =
 {
+"structCKLayerGradOffsets.html#a453ff4582204f15f40e416e58e75fa20":[1,0,69,49],
 "structCKLayerGradOffsets.html#a4553a11d7014525464f13377747e5fac":[1,0,69,20],
 "structCKLayerGradOffsets.html#a4d4316073d5fb0d152b0c2d670dada62":[1,0,69,48],
 "structCKLayerGradOffsets.html#a5383122bbd9bca1d26dc23bca84d3ef3":[1,0,69,0],
@@ -248,6 +249,5 @@ var NAVTREEINDEX26 =
 "structCKPlanBinding.html#adf2dd85574e578a94cd1fc656d077505":[1,0,84,0],
 "structCKPlanStep.html":[1,0,85],
 "structCKPlanStep.html#a07deae3fde9109078baca99987e58ad1":[1,0,85,1],
-"structCKPlanStep.html#a870b313bb3754be086178d1478aa8b9e":[1,0,85,0],
-"structCKPlanStepV2.html":[1,0,86]
+"structCKPlanStep.html#a870b313bb3754be086178d1478aa8b9e":[1,0,85,0]
 };
