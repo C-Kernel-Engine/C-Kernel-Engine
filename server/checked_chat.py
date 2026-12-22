@@ -51,6 +51,9 @@ class Worker:
             if self.profile == "deepseek_v2_lite_chat":
                 self.stop_tokens = (100001,)
                 self.vocab = 100002
+            elif self.profile == "glm4v_flash_text":
+                self.stop_tokens = (151329, 151336, 151338)
+                self.vocab = 151365
             elif self.profile != "lfm2":
                 raise ValueError("unknown chat profile")
         self.process = subprocess.Popen(

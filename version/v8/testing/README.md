@@ -632,3 +632,26 @@ checks the bytes of every packed weight against the source.
 Run `python -m pytest -q tests/test_v8_wide_decoder.py -k checkpoint`
 for the diagnostic fixtures. The existing nightly numerical contract suite
 runs these tests.
+
+### GLM-4.6V-Flash text branch
+
+The `glm4v_flash_text` circuit covers the language layers of the pinned
+checkpoint in `version/v8/circuits/components/glm4v.json`. The text path
+uses a single position for all three rotary axes. It packs only language
+weights. Image positions, the vision encoder, video and tools are outside
+this profile. The native chat formatter uses one turn with thinking disabled.
+
+```sh
+python -m pytest -q tests/test_v8_glm4v.py
+python version/v8/scripts/bringup_checklist_v8.py inventory --model glm4v_flash_text --checked-context 256 --generate --artifacts build/bringup --output build/glm4v-inventory.json
+python -m version.v8.scripts.build_glm4v_v8 weights flash --context 256
+(cd flash && ./ck-chat --raw --harness --tokens 1 'The capital of France is')
+(cd flash && ./ck-chat --tokens 32 'What is 2 + 3? Reply with one digit.')
+(cd flash && ./ck-chat --tokens 32)
+python -m server.checked_chat flash --model glm4v_flash_text --port 8080
+```
+
+Use the checked prefix procedure with `flash` and
+`build/bringup/glm4v_flash_text`. The nightly `v8_glm4v` suite checks
+four synthetic positions, including cache state, partial rotary pairing
+and BF16 gate order, and verifies a native prompt at its token limit.
