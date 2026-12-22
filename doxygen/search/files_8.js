@@ -10,5 +10,6 @@ var searchData=
   ['iq2_5fs_5fcodebook_2eh_7',['iq2_s_codebook.h',['../iq2__s__codebook_8h.html',1,'']]],
   ['iq2_5fxs_5fcodebook_2eh_8',['iq2_xs_codebook.h',['../iq2__xs__codebook_8h.html',1,'']]],
   ['iq3_5fs_5fcodebook_2eh_9',['iq3_s_codebook.h',['../iq3__s__codebook_8h.html',1,'']]],
-  ['iq3_5fxxs_5fcodebook_2eh_10',['iq3_xxs_codebook.h',['../iq3__xxs__codebook_8h.html',1,'']]]
+  ['iq3_5fxxs_5fcodebook_2eh_10',['iq3_xxs_codebook.h',['../iq3__xxs__codebook_8h.html',1,'']]],
+  ['isolated_5fspans_2eh_11',['isolated_spans.h',['../isolated__spans_8h.html',1,'']]]
 ];
