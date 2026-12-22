@@ -4,6 +4,10 @@
 evidence. The registration audit verifies that circuits, evidence files,
 model catalog entries, Make targets, and required nightly routes remain
 reachable. Registration alone does not claim that evidence passed.
+For Qwen3-VL GGUF vision, the MLP down projection keeps FP32 activations
+with FP16 weights. Run the mixed projection test in
+`tests/test_v8_circuit_providers.py` before comparing the full encoder.
+
 
 The nightly runner maps the Make and Python entry points it actually executes
 onto `cke.v8.capability_evidence_report`. Each current-run case is reported as
@@ -447,6 +451,105 @@ Checked audio and decision evidence includes padded channel concatenation, convo
 Projection evidence covers the BF16 tile and dispatch boundaries. Qwen4 PLE tests compare both storage variants, internal stages, outputs and carried history to PyTorch.
 
 Vision comparisons check distinct axis positions for grouped query and key heads. BF16 rotary storage and four tiled interpolation shapes require exact stored results.
+
+When MKL headers are detected, make coverage builds a separate MKL engine for vision rotary checks. Set COVERAGE_MKL=0 to disable it. Platform cases with an explicit named skip are unavailable in the default scope and cannot pass the direct or all scopes.
+
+Build the engine against the pinned OpenMP oneDNN 3.7.1 for vision and legacy BRGEMM or 3.12.0 for workspace BRGEMM and ASR. Run v8_platform_oracles on each build. Short workspace checks run separately and never certify numerical output. The encoder case isolates residual biases and the decoder tests uniform cross attention.
+
+Run make coverage COVERAGE_PRS=1 for the combined replay and GitHub audit or make coverage-prs alone with authenticated gh. Inspect build/coverage/pull-requests.json for head commits and job URLs. Failed checks and conflicts return nonzero. Pending, missing and excluded checks remain visible and require follow-up.
+
+The Platform provider oracles workflow runs both pinned builds nightly and
+publishes separate platform JSON reports. A wrong runtime fails its job.
+Unsupported CPU instructions remain unavailable in the summary. Dispatch with
+`require_complete` to require every comparison on the combined runners.
+
+The full AMX attention kernel requires the PyTorch 2.8.0 CPU flash reference. If your main interpreter uses another release, set `CK_TORCH28_PYTHON` to a Python executable with that pinned CPU build and NumPy. Both jobs compare the same input tensors on the same host with zero tolerance.
+
+On each compatible build run python scripts/nightly_runner.py --tests v8_platform_oracles --json platform.json. Copy the reports to distinct paths and use make coverage-report COVERAGE_SCOPE=direct COVERAGE_PLATFORM_REPORTS="avx.json onednn371.json onednn312.json" with the primary build/coverage/run.json. The same variable works with make coverage. Only explicit platform skips can be filled. Inspect platform_reports in summary.json for provenance.
+
+Check the loaded library with ldd on build/libckernel_engine.so. Set LD_LIBRARY_PATH to the pinned lib directory first if another oneDNN installation overrides RUNPATH. On x64 these BF16 cases require AVX2 VNNI 2 or AVX-512 Core. AVX2 VNNI alone remains unavailable.
+
+When a resolved circuit adds a provider, register an independent comparison in kernel_oracles.json. The provider audit reports missing cases by circuit. Run make coverage-inventory to inspect the current selection and make coverage for numerical evidence.
+
+### Circuit stitching in the unified coverage run
+
+`make coverage` includes `make coverage-stitching`. The latter runs existing
+camera and OCR generated consumers, X-ray fault injection, vision and decoder
+checks, saved backward activation checks and operation bundle tests. Without
+a projector it explicitly reports the model replay as unverified.
+
+With the nightly environment and matching llama.cpp headers and libraries,
+include the real Qwen3-VL Q8 encoder in the same gate. Set `CK_LLAMA_CPP_ROOT`
+to the pinned checkout containing `build/bin/libmtmd.so`.
+
+```sh
+make coverage COVERAGE_PRS=1 COVERAGE_VISION_GGUF=/path/to/mmproj-Q8_0.gguf \
+    IMAGE=/path/to/form.ppm LAYER=0 CK_NUM_THREADS=4
+```
+
+For a focused rerun, use `coverage-stitching` with the same arguments.
+Production flash mode is the default for this coverage fixture. Set
+`XRAY_EXECUTION_MODE=strict` for the strict reference path. Keep raw captures
+local. The existing report in `build/xray/qwen3vl_llamacpp/xray_summary.json`
+(or `XRAY_OUTPUT_DIR`) separates three questions.
+
+* `final_report` preserves the independent graph verdict and earliest observed drift.
+* `qkv_replay.same_input_exact` checks the projection on each backend's LN1.
+* `qkv_replay.input_edges` compares a completed CKE write with the actual
+  FP32 operand before each selected consumer. It checks the patch sum before
+  bias, the bias result before position addition and LN1 before packed QKV.
+  Each entry records operation IDs, allocation, operand and the first changed
+  coordinate. For in-place operations the second snapshot precedes the call,
+  so the consumer's own write cannot obscure it.
+
+Exact replay requires all three reads, the matched-input comparisons and
+graph parity to pass. This covers adjacent contiguous reads on the selected
+vision prefill. It does not certify packed Q8 blocks, arbitrary views or other
+consumers. The bounded run also exercises the existing convolution operand
+bundle tests and the synthetic GGML callback when MTMD is installed.
+
+### Nightly map and circuit standards
+
+Run `make coverage-standards` for the declaration stage of `make coverage`.
+It needs Python and jsonschema, with no native build or model weights.
+The independent nightly job publishes a GitHub summary and the
+`v8-declaration-standards` artifact, including on gate failure.
+
+| File under `build/coverage/standards/` | Contents |
+|---|---|
+| summary.md | Map counts and one row per built-in circuit |
+| maps.csv | Every provider with source file, parameter count, execution modes, ABI ownership, interface, reduction and comparison registration |
+| standards.json | Full map rows, selected providers, operation and phase bindings, missing ports, reduction sites and errors |
+
+The scan compares the live registry against the maps, validates owned ABIs
+with the compiler and schema, and checks declared interfaces against ABI ports.
+A missing owned ABI may still use a fallback binding. The modes column
+lists explicit inference, training and backward flags. A phase alone cannot
+authorize checked replay. Generated attention tests also compile isolated
+providers from their declared source lists and reject prefill calls in decode. A reduction outside
+the tracked operation families remains unclassified. Only a declared
+nonreducing contract is labelled `no_reduction`.
+
+Circuit rows cover top-level v8 built-ins after inheritance and operation
+expansion. Component providers and bridge providers count toward their
+composite, so totals across circuits can count a provider multiple times.
+The edge audit covers its defined critical ports. Neither explicit ports
+nor production selection prove correct runtime wiring. Use `make coverage`
+for executed comparisons and stitching, including the optional model replay.
+
+The existing exact selection and reduction fixtures remain authoritative.
+For other gaps, remove matching rows from `version/v8/contracts/declaration_gaps.tsv`
+as they are repaired. New and stale entries fail by identity and multiplicity.
+Review each baseline change alongside the underlying declaration or test.
+Run `make coverage-standards STANDARDS_STRICT=1` to fail on all tracked
+declaration gaps, bring-up selections and unreviewed maps, including known ones.
+
+The Qwen3-VL GGUF parity harness regenerates conversion and call artifacts
+for each run, even when an earlier report exists. For the dual patch frontend
+with FP16 operands, both projections select the native llama-compatible GEMM.
+The align-corners test checks exact FP32 contraction order on the 56 by 72
+position grid. Inspect patch bias, position addition and the first divergent
+layer checkpoint separately in the X-ray report.
 
 ### LFM2.5-1.2B-Instruct checked BF16 sessions
 

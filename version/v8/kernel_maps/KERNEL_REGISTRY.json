@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 847,
+      "total": 849,
       "by_op": {
         "adaptive_residual_rows_f32_checked": 1,
         "adaptive_rmsnorm_rows_bf16_checked": 1,
@@ -184,7 +184,7 @@
         "gelu": 13,
         "gelu_erf_backward_checked": 2,
         "gelu_tanh_mul_f32_checked": 1,
-        "gemm": 26,
+        "gemm": 27,
         "gemm_backward": 1,
         "gemm_backward_input_accum64_f32": 1,
         "gemma4_per_layer_embed": 1,
@@ -282,7 +282,7 @@
         "plain_gqa_step_checked": 1,
         "ple_gate_conv_inject": 4,
         "ple_ngram_embed": 2,
-        "position_embeddings": 7,
+        "position_embeddings": 8,
         "position_ids": 1,
         "prefix_softmax_rows_checked": 1,
         "prepend_weight_row_bf16_checked": 1,
@@ -13852,6 +13852,9 @@
       "op": "attention",
       "variant": "causal_head_major_gqa_prefill_append_f16cache_contract",
       "mode": "prefill",
+      "modes": {
+        "inference": true
+      },
       "contract_schema_version": 1,
       "provides": {
         "execution.phase": [
@@ -13968,7 +13971,10 @@
         "function": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_contract_workspace",
         "c_declaration": "ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_append_f16cache_contract_workspace(const float *q, const uint16_t *k_cache, const uint16_t *v_cache, float *output, int num_heads, int num_kv_heads, int q_tokens, int past_tokens, int cache_capacity, int head_dim, int aligned_head_dim, ck_attention_reduction_t reduction, float *token_workspace, size_t token_workspace_bytes);",
         "sources": [
-          "src/kernels/attention_kernels.c"
+          "src/kernels/attention_kernels.c",
+          "src/kernels/attention_flash_true.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "call_abi": {
@@ -14676,6 +14682,9 @@
       "op": "attention",
       "variant": "gemma4_prefill_append_f16cache_noscale_fp16_q_prob",
       "mode": "prefill",
+      "modes": {
+        "inference": true
+      },
       "contract_schema_version": 1,
       "provides": {
         "execution.phase": [
@@ -14846,7 +14855,9 @@
         "function": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_gemma4_workspace",
         "c_declaration": "ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_append_f16cache_gemma4_workspace(const float *q, const uint16_t *k_cache, const uint16_t *v_cache, float *output, int num_heads, int num_kv_heads, int q_tokens, int past_tokens, int cache_capacity, int head_dim, int aligned_head_dim, ck_attention_reduction_t reduction, float *token_workspace, size_t token_workspace_bytes);",
         "sources": [
-          "src/kernels/attention_kernels.c"
+          "src/kernels/attention_kernels.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "tests": {
@@ -15416,6 +15427,9 @@
       "op": "attention_sliding",
       "variant": "gemma4_prefill_append_f16cache_sliding_noscale_fp16_q_prob",
       "mode": "prefill",
+      "modes": {
+        "inference": true
+      },
       "contract_schema_version": 1,
       "provides": {
         "execution.phase": [
@@ -15588,7 +15602,9 @@
         "function": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_sliding_gemma4_workspace",
         "c_declaration": "ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_append_f16cache_sliding_gemma4_workspace(const float *q, const uint16_t *k_cache, const uint16_t *v_cache, float *output, int num_heads, int num_kv_heads, int q_tokens, int past_tokens, int cache_capacity, int head_dim, int aligned_head_dim, int sliding_window, ck_attention_reduction_t reduction, float *token_workspace, size_t token_workspace_bytes);",
         "sources": [
-          "src/kernels/attention_kernels.c"
+          "src/kernels/attention_kernels.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "tests": {
@@ -15772,10 +15788,64 @@
         ],
         "numerics.attention_reduction": [
           "bf16_pytorch_sdpa",
-          "bf16_pytorch_cpu_flash"
+          "bf16_pytorch_cpu_flash",
+          "bf16_pytorch_cpu_flash_exp_u20_single",
+          "bf16_pytorch_cpu_flash_fexp_u20_single"
         ]
       },
+      "execution_geometry": {
+        "schema_version": 1,
+        "selection": "internal",
+        "kind": "bf16_cpu_flash",
+        "required_isa": [
+          "avx512f"
+        ],
+        "query_rows": 64,
+        "key_tile": 512,
+        "max_head_dim": 512,
+        "vector_axis": "keys",
+        "lanes": 16,
+        "reduction_axes": [
+          "keys"
+        ],
+        "schedules": {
+          "bf16_pytorch_cpu_flash_exp_u20_single": {
+            "exponential": "exp_u20",
+            "sum_vectors": 1
+          },
+          "bf16_pytorch_cpu_flash_fexp_u20_single": {
+            "exponential": "fexp_u20",
+            "sum_vectors": 1
+          },
+          "bf16_pytorch_cpu_flash": {
+            "exponential": "fexp_u20",
+            "sum_vectors": 2
+          }
+        }
+      },
       "supported_reductions": {
+        "bf16_pytorch_cpu_flash_exp_u20_single": {
+          "status": "observed",
+          "function": "attention_forward_causal_head_major_gqa_prefill_full_bf16cache_pytorch_contract",
+          "explicit_selector": true,
+          "selector": "CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH_28",
+          "runtime_dependencies": [
+            "mkl_gemm_bf16bf16f32",
+            "sleef_expf16_u10"
+          ],
+          "notes": "CPU flash with exp_u20 and one sum vector. Check the actual oracle backend and shape before requesting this contract."
+        },
+        "bf16_pytorch_cpu_flash_fexp_u20_single": {
+          "status": "observed",
+          "function": "attention_forward_causal_head_major_gqa_prefill_full_bf16cache_pytorch_contract",
+          "explicit_selector": true,
+          "selector": "CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH_212",
+          "runtime_dependencies": [
+            "mkl_gemm_bf16bf16f32",
+            "sleef_expf16_u10"
+          ],
+          "notes": "CPU flash with fexp_u20 and one sum vector. Check the actual oracle backend and shape before requesting this contract."
+        },
         "bf16_pytorch_cpu_flash": {
           "status": "observed",
           "function": "attention_forward_causal_head_major_gqa_prefill_full_bf16cache_pytorch_contract",
@@ -15896,6 +15966,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "unittest/bf16/test_attention_decode_gqa_pytorch_math_bf16.py"
         ],
         "production_shapes": [
@@ -16563,10 +16634,64 @@
         ],
         "numerics.attention_reduction": [
           "bf16_pytorch_sdpa",
-          "bf16_pytorch_cpu_flash"
+          "bf16_pytorch_cpu_flash",
+          "bf16_pytorch_cpu_flash_exp_u20_single",
+          "bf16_pytorch_cpu_flash_fexp_u20_single"
         ]
       },
+      "execution_geometry": {
+        "schema_version": 1,
+        "selection": "internal",
+        "kind": "bf16_cpu_flash",
+        "required_isa": [
+          "avx512f"
+        ],
+        "query_rows": 1,
+        "key_tile": 512,
+        "max_head_dim": 512,
+        "vector_axis": "keys",
+        "lanes": 16,
+        "reduction_axes": [
+          "keys"
+        ],
+        "schedules": {
+          "bf16_pytorch_cpu_flash_exp_u20_single": {
+            "exponential": "exp_u20",
+            "sum_vectors": 1
+          },
+          "bf16_pytorch_cpu_flash_fexp_u20_single": {
+            "exponential": "fexp_u20",
+            "sum_vectors": 1
+          },
+          "bf16_pytorch_cpu_flash": {
+            "exponential": "fexp_u20",
+            "sum_vectors": 2
+          }
+        }
+      },
       "supported_reductions": {
+        "bf16_pytorch_cpu_flash_exp_u20_single": {
+          "status": "observed",
+          "function": "attention_forward_decode_head_major_gqa_bf16cache_pytorch_contract",
+          "explicit_selector": true,
+          "selector": "CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH_28",
+          "runtime_dependencies": [
+            "mkl_gemm_bf16bf16f32",
+            "sleef_expf16_u10"
+          ],
+          "notes": "CPU flash with exp_u20 and one sum vector. Check the actual oracle backend and shape before requesting this contract."
+        },
+        "bf16_pytorch_cpu_flash_fexp_u20_single": {
+          "status": "observed",
+          "function": "attention_forward_decode_head_major_gqa_bf16cache_pytorch_contract",
+          "explicit_selector": true,
+          "selector": "CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH_212",
+          "runtime_dependencies": [
+            "mkl_gemm_bf16bf16f32",
+            "sleef_expf16_u10"
+          ],
+          "notes": "CPU flash with fexp_u20 and one sum vector. Check the actual oracle backend and shape before requesting this contract."
+        },
         "bf16_pytorch_cpu_flash": {
           "status": "observed",
           "function": "attention_forward_decode_head_major_gqa_bf16cache_pytorch_contract",
@@ -21250,6 +21375,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "unittest/bf16/test_attention_storage_contract_bf16.py"
         ]
       },
@@ -35007,6 +35133,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "tests/test_v8_cohere_asr_v2_encoder_block.py",
           "tests/test_v8_kernel_call_abi.py"
         ],
@@ -36832,6 +36959,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "tests/test_v8_cohere_asr_v2_encoder_block.py",
           "tests/test_v8_kernel_call_abi.py"
         ],
@@ -47017,6 +47145,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "tests/test_v8_cohere_asr_v2_decoder.py",
           "tests/test_v8_kernel_call_abi.py"
         ],
@@ -47259,6 +47388,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "tests/test_v8_cohere_asr_v2_decoder.py",
           "tests/test_v8_kernel_call_abi.py"
         ],
@@ -72864,6 +72994,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "unittest/bf16/test_gelu_pytorch_erf_sleef_storage_bf16.py"
         ]
       },
@@ -75216,6 +75347,7 @@
       "notes": "AMX BF16 16x16x32 tiled GEMM with four output accumulators per packed weight tile, CK threadpool 2D output-tile partitioning, and BF16 RNE output storage.",
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "unittest/bf16/test_gemm_storage_contract_bf16.py"
         ]
       },
@@ -75949,6 +76081,7 @@
       "notes": "PyTorch 2.13 BF16 Linear parity provider pinned to oneDNN 3.12.0 OpenMP at source commit 80afa71049cd69a3df32adcccb623b12cd7baa22. Exactness is defined at a fixed OpenMP thread count.",
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "tests/test_v8_cohere_asr_v2_encoder_block.py"
         ],
         "real_shapes": [
@@ -76162,6 +76295,7 @@
       "notes": "Optional PyTorch BF16 parity provider. Converts FP32 storage to BF16, executes oneDNN 3.7 BRGEMM with BF16 destination preloaded by BF16 bias and a sum post-op, then expands BF16 output to FP32 storage. Exactness is defined at a fixed OpenMP thread count because PyTorch/oneDNN changes K partition and BF16 results across thread counts.",
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "unittest/bf16/test_pytorch_onednn_oracle_contract_bf16.py"
         ],
         "production_oracle": "research/bf16/run_pytorch_onednn_real_shapes.py",
@@ -76728,6 +76862,247 @@
       "notes": "Tile eight independent output channels while retaining each channel's original K reduction order, input/output clamps, FP16 activation rounding, and FP32 output. No workspace.",
       "name": "gemm_nt_f16_clipped_n8",
       "_source_file": "gemm_nt_f16_clipped_n8.json"
+    },
+    {
+      "id": "gemm_nt_f16_fp32_input",
+      "op": "gemm",
+      "operation_interface": "gemm.fp32_activation.fp16_weight.fp32_output.v1",
+      "selection": {
+        "status": "production",
+        "priority": 220,
+        "equivalence_group": "fp16_weight_fp32_input_llamafile_x86_native_fp32_output",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "physical_contract_version": 1,
+      "variant": "f16_weight_fp32_input",
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp16",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "A",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "token_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B",
+          "dtype": "fp16",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "output_feature_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "feature_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "optional"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "token_major_contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "constraints": {
+        "isa": [
+          "avx",
+          "f16c",
+          "fma"
+        ],
+        "shape_classes": {
+          "M": {
+            "min": 1
+          },
+          "N": {
+            "min": 1
+          },
+          "K": {
+            "min": 1
+          }
+        },
+        "notes": "Independent output dots permit deterministic parallel ownership. The provider uses native-width arithmetic selected at compile time."
+      },
+      "impl": {
+        "function": "gemm_nt_f16_fp32_input",
+        "c_declaration": "void gemm_nt_f16_fp32_input(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_f16.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "execution_geometry": {
+        "schema_version": 1,
+        "kind": "fp16_weight_fp32_activation_dot",
+        "selection": "internal",
+        "numerical_contract": "fp16_weight_fp32_input_llamafile_x86_native_fp32_output",
+        "reduction_axes": [
+          "K"
+        ],
+        "split_reduction": false,
+        "vector_axis": "K",
+        "tail": "scalar",
+        "compiled_paths": [
+          {
+            "required_isa": [
+              "avx512f"
+            ],
+            "lanes": 16
+          },
+          {
+            "required_isa": [
+              "avx",
+              "f16c",
+              "fma"
+            ],
+            "lanes": 8
+          },
+          {
+            "required_isa": [],
+            "lanes": 1
+          }
+        ],
+        "row_dispatch": {
+          "independent_axis": "M",
+          "exclusive_output_threshold": 4096,
+          "unit": "M*N",
+          "min_active_threads": 2,
+          "nested_dispatch": false
+        }
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "fp16_weight_fp32_input_llamafile_x86_native_fp32_output",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "gemm_nt_f16_fp32_input",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "compile_time",
+            "threading": {
+              "runtime": "ck_threadpool",
+              "work_partition": [
+                "independent_rows"
+              ],
+              "dispatch": [
+                "ck_threadpool_parallel_for_n"
+              ],
+              "reduction_order_effect": "none"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "pairwise_tree",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
+      "call_abi": {
+        "version": 1,
+        "last_token_dispatch": "preserve_provider",
+        "params": [
+          {
+            "name": "A",
+            "source": "activation:a",
+            "cast": "const float*",
+            "ports": [
+              "input:A"
+            ]
+          },
+          {
+            "name": "B",
+            "source": "weight:_first_weight",
+            "ports": [
+              "weight:B"
+            ]
+          },
+          {
+            "name": "bias",
+            "source": "weight_f:_bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "C",
+            "source": "output:c",
+            "cast": "float*",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:_m"
+          },
+          {
+            "name": "N",
+            "source": "dim:_output_dim"
+          },
+          {
+            "name": "K",
+            "source": "dim:_input_dim"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
+      "name": "gemm_nt_f16_fp32_input",
+      "_source_file": "gemm_nt_f16_fp32_input.json"
     },
     {
       "id": "gemm_nt_f32_llama_production",
@@ -123050,6 +123425,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "unittest/bf16/test_vision_mrope_pytorch_bf16.py"
         ],
         "oracle": "PyTorch Qwen3-VL vision M-RoPE with BF16 storage at the practical 72-dimensional head width"
@@ -126397,6 +126773,7 @@
       ],
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "unittest/bf16/test_patch_projection_pytorch_onednn_bf16.py"
         ],
         "conversion": [
@@ -129498,6 +129875,7 @@
       },
       "id": "position_embeddings_add_tiled_2d_align_corners",
       "op": "position_embeddings",
+      "operation_interface": "position_embeddings.tiled_2d.fp32.v1",
       "variant": "absolute_learned_inplace_tiled_2d_align_corners_fp32",
       "quant": {
         "weight": "fp32",
@@ -129512,6 +129890,10 @@
             "T",
             "E"
           ],
+          "layout": "token_major_contiguous",
+          "access": "read",
+          "storage_class": "scratch",
+          "consumption": "required",
           "desc": "Token-major activation stream already arranged in merged-tile order"
         }
       ],
@@ -129523,6 +129905,10 @@
             "P",
             "E"
           ],
+          "layout": "row_major_contiguous",
+          "access": "read",
+          "storage_class": "parameter",
+          "consumption": "required",
           "desc": "Learned position embeddings stored in row-major patch order"
         }
       ],
@@ -129534,6 +129920,11 @@
             "T",
             "E"
           ],
+          "layout": "token_major_contiguous",
+          "access": "write",
+          "alias_of": "input:x",
+          "storage_class": "scratch",
+          "consumption": "required",
           "desc": "In-place updated activation stream"
         }
       ],
@@ -129555,6 +129946,21 @@
         "inference": true,
         "training": false,
         "backward": false
+      },
+      "execution_geometry": {
+        "schema_version": 1,
+        "kind": "tiled_bilinear",
+        "selection": "internal",
+        "numerical_contract": "fp32_tiled_2d_align_corners_contracted",
+        "required_isa": [],
+        "traversal": "merged_tile_order",
+        "contiguous_axis": "embedding",
+        "reduction_axes": [
+          "corners"
+        ],
+        "split_reduction": false,
+        "coordinate_schedule": "multiply_source_ratio",
+        "corner_schedule": "weighted_row_major"
       },
       "numerical_capabilities": [
         {
@@ -129593,12 +129999,19 @@
           {
             "name": "x",
             "source": "output:x",
-            "cast": "float*"
+            "cast": "float*",
+            "ports": [
+              "input:x",
+              "output:x"
+            ]
           },
           {
             "name": "position_embd",
             "source": "weight:pos_emb",
-            "cast": "const float*"
+            "cast": "const float*",
+            "ports": [
+              "weight:pos_emb"
+            ]
           },
           {
             "name": "grid_h",
@@ -129927,6 +130340,178 @@
       "notes": "Mixed-precision align-corners interpolation selected by the circuit numerical contract; no model-name dispatch is present in the compiler.",
       "name": "position_embeddings_add_tiled_2d_align_corners_fp32_interp_bf16",
       "_source_file": "position_embeddings_add_tiled_2d_align_corners_fp32_interp_bf16.json"
+    },
+    {
+      "tests": {
+        "unit": [
+          "unittest/test_vision.py"
+        ]
+      },
+      "id": "position_embeddings_add_tiled_2d_align_corners_ggml",
+      "op": "position_embeddings",
+      "operation_interface": "position_embeddings.tiled_2d.fp32.v1",
+      "variant": "absolute_learned_inplace_tiled_2d_align_corners_ggml_fp32",
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "E"
+          ],
+          "layout": "token_major_contiguous",
+          "access": "read",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "desc": "Token-major activation stream already arranged in merged-tile order"
+        }
+      ],
+      "weights": [
+        {
+          "name": "pos_emb",
+          "dtype": "fp32",
+          "shape": [
+            "P",
+            "E"
+          ],
+          "layout": "row_major_contiguous",
+          "access": "read",
+          "storage_class": "parameter",
+          "consumption": "required",
+          "desc": "Learned position embeddings stored in row-major patch order"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "E"
+          ],
+          "layout": "token_major_contiguous",
+          "access": "write",
+          "alias_of": "input:x",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "desc": "In-place updated activation stream"
+        }
+      ],
+      "dims": [
+        "grid_h",
+        "grid_w",
+        "embed_dim",
+        "merge_size",
+        "source_grid_size"
+      ],
+      "impl": {
+        "function": "position_embeddings_add_tiled_2d_align_corners_ggml",
+        "c_declaration": "void position_embeddings_add_tiled_2d_align_corners_ggml(float *x, const float *position_embd, int grid_h, int grid_w, int embed_dim, int merge_size, int source_grid_size);",
+        "sources": [
+          "src/kernels/vision_kernels.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "execution_geometry": {
+        "schema_version": 1,
+        "kind": "tiled_bilinear",
+        "selection": "internal",
+        "numerical_contract": "fp32_tiled_2d_align_corners_ggml_divide_fma",
+        "required_isa": [],
+        "traversal": "merged_tile_order",
+        "contiguous_axis": "embedding",
+        "reduction_axes": [
+          "corners"
+        ],
+        "split_reduction": false,
+        "coordinate_schedule": "divide_destination_ratio",
+        "corner_schedule": "horizontal_then_fma"
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "fp32_tiled_2d_align_corners_ggml_divide_fma",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "position_embeddings_add_tiled_2d_align_corners_ggml",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "x",
+            "source": "output:x",
+            "cast": "float*",
+            "ports": [
+              "input:x",
+              "output:x"
+            ]
+          },
+          {
+            "name": "position_embd",
+            "source": "weight:pos_emb",
+            "cast": "const float*",
+            "ports": [
+              "weight:pos_emb"
+            ]
+          },
+          {
+            "name": "grid_h",
+            "source": "dim:vision_grid_h"
+          },
+          {
+            "name": "grid_w",
+            "source": "dim:vision_grid_w"
+          },
+          {
+            "name": "embed_dim",
+            "source": "dim:embed_dim"
+          },
+          {
+            "name": "merge_size",
+            "source": "dim:merge_size"
+          },
+          {
+            "name": "source_grid_size",
+            "source": "dim:source_grid_size"
+          }
+        ]
+      },
+      "notes": "Add align-corners bilinearly interpolated learned position embeddings to a stream in merged-tile traversal.",
+      "name": "position_embeddings_add_tiled_2d_align_corners_ggml",
+      "_source_file": "position_embeddings_add_tiled_2d_align_corners_ggml.json"
     },
     {
       "id": "prefix_cross_entropy_checked_f32",
@@ -136061,6 +136646,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "unittest/bf16/test_recurrent_dt_gate_pytorch_fp32.py"
         ],
         "parity": [

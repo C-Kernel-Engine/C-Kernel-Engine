@@ -4,6 +4,7 @@
   "op": "attention",
   "variant": "causal_head_major_gqa_prefill_append_f16cache_contract",
   "mode": "prefill",
+  "modes": {"inference": true},
   "contract_schema_version": 1,
   "provides": {
     "execution.phase": ["prefill"],
@@ -49,7 +50,7 @@
   "impl": {
     "function": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_contract_workspace",
     "c_declaration": "ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_append_f16cache_contract_workspace(const float *q, const uint16_t *k_cache, const uint16_t *v_cache, float *output, int num_heads, int num_kv_heads, int q_tokens, int past_tokens, int cache_capacity, int head_dim, int aligned_head_dim, ck_attention_reduction_t reduction, float *token_workspace, size_t token_workspace_bytes);",
-    "sources": ["src/kernels/attention_kernels.c"]
+    "sources": ["src/kernels/attention_kernels.c", "src/kernels/attention_flash_true.c", "src/ck_threadpool.c", "src/ckernel_strict.c"]
   },
   "call_abi": {
     "version": 1,
