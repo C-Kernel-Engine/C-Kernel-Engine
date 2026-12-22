@@ -162,41 +162,42 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="rank__bpe_8c_source.html#l00085">85</a> of file <a class="el" href="rank__bpe_8c_source.html">rank_bpe.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   85</span>                                                        {</div>
-<div class="line"><span class="lineno">   86</span>    <span class="keywordflow">if</span> (!<a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a> || !out || cap &lt; 0)</div>
-<div class="line"><span class="lineno">   87</span>        <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">   88</span>    <span class="keywordtype">size_t</span> len = strlen(<a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>);</div>
-<div class="line"><span class="lineno">   89</span>    <span class="keywordflow">if</span> (!len)</div>
-<div class="line"><span class="lineno">   90</span>        <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">   91</span>    <span class="keywordflow">if</span> (len &gt; INT_MAX || len &gt; SIZE_MAX / <span class="keyword">sizeof</span>(int32_t))</div>
-<div class="line"><span class="lineno">   92</span>        <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">   93</span>    int32_t *<a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a> = malloc(len * <span class="keyword">sizeof</span>(*<a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a>));</div>
-<div class="line"><span class="lineno">   94</span>    <span class="keywordtype">int</span> <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> = <a class="code hl_function" href="case__spans_8h.html#a36535de400b09f279f7cea3c6058b5d9">ck_case_spans</a>(<a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>, (<span class="keywordtype">int</span>)len, <a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a>, 1);</div>
-<div class="line"><span class="lineno">   95</span>    <span class="keywordtype">int</span> used = <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> &lt; 0 ? -1 : 0, <a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a> = 0;</div>
-<div class="line"><span class="lineno">   96</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++i) {</div>
-<div class="line"><span class="lineno">   97</span>        <span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = <a class="code hl_function" href="rank__bpe_8c.html#afc22b1371025ed58dcf17d2d8435e56b">piece</a>(<a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a> + <a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a>, <a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a>[i] - <a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a>, out + used, cap - used);</div>
-<div class="line"><span class="lineno">   98</span>        <span class="keywordflow">if</span> (<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt; 0) {</div>
-<div class="line"><span class="lineno">   99</span>            used = -1;</div>
-<div class="line"><span class="lineno">  100</span>            <span class="keywordflow">break</span>;</div>
-<div class="line"><span class="lineno">  101</span>        }</div>
-<div class="line"><span class="lineno">  102</span>        used += <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>;</div>
-<div class="line"><span class="lineno">  103</span>        <a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a> = <a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a>[i];</div>
-<div class="line"><span class="lineno">  104</span>    }</div>
-<div class="line"><span class="lineno">  105</span>    free(<a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a>);</div>
-<div class="line"><span class="lineno">  106</span>    <span class="keywordflow">return</span> used;</div>
-<div class="line"><span class="lineno">  107</span>}</div>
-<div class="ttc" id="acase__spans_8h_html_a36535de400b09f279f7cea3c6058b5d9"><div class="ttname"><a href="case__spans_8h.html#a36535de400b09f279f7cea3c6058b5d9">ck_case_spans</a></div><div class="ttdeci">static int ck_case_spans(const char *text, int len, int32_t *ends, int group_numbers)</div><div class="ttdef"><b>Definition</b> <a href="case__spans_8h_source.html#l00121">case_spans.h:121</a></div></div>
-<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
-<div class="ttc" id="arank__bpe_8c_html_afc22b1371025ed58dcf17d2d8435e56b"><div class="ttname"><a href="rank__bpe_8c.html#afc22b1371025ed58dcf17d2d8435e56b">piece</a></div><div class="ttdeci">static int piece(const char *s, int n, int *out, int cap)</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00056">rank_bpe.c:56</a></div></div>
+<p class="definition">Definition at line <a class="el" href="rank__bpe_8c_source.html#l00089">89</a> of file <a class="el" href="rank__bpe_8c_source.html">rank_bpe.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   89</span>                                                        {</div>
+<div class="line"><span class="lineno">   90</span>    <span class="keywordflow">if</span> (!<a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a> || !out || cap &lt; 0)</div>
+<div class="line"><span class="lineno">   91</span>        <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">   92</span>    <span class="keywordtype">size_t</span> len = strlen(<a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>);</div>
+<div class="line"><span class="lineno">   93</span>    <span class="keywordflow">if</span> (!len)</div>
+<div class="line"><span class="lineno">   94</span>        <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">   95</span>    <span class="keywordflow">if</span> (len &gt; INT_MAX || len &gt; SIZE_MAX / <span class="keyword">sizeof</span>(int32_t))</div>
+<div class="line"><span class="lineno">   96</span>        <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">   97</span>    int32_t *<a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a> = malloc(len * <span class="keyword">sizeof</span>(*<a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a>));</div>
+<div class="line"><span class="lineno">   98</span>    <span class="keywordtype">int</span> <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> = <a class="code hl_function" href="case__spans_8h.html#a36535de400b09f279f7cea3c6058b5d9">ck_case_spans</a>(<a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>, (<span class="keywordtype">int</span>)len, <a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a>, <a class="code hl_enumvalue" href="rank__bpe_8c.html#a97c2a9d3692e6af0cbb2301044fbbcc0aae943f711ea7d1a4724ccd3a7f2c21ee">NUMBERS</a>);</div>
+<div class="line"><span class="lineno">   99</span>    <span class="keywordtype">int</span> used = <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> &lt; 0 ? -1 : 0, <a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a> = 0;</div>
+<div class="line"><span class="lineno">  100</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++i) {</div>
+<div class="line"><span class="lineno">  101</span>        <span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = <a class="code hl_function" href="rank__bpe_8c.html#afc22b1371025ed58dcf17d2d8435e56b">piece</a>(<a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a> + <a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a>, <a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a>[i] - <a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a>, out + used, cap - used);</div>
+<div class="line"><span class="lineno">  102</span>        <span class="keywordflow">if</span> (<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt; 0) {</div>
+<div class="line"><span class="lineno">  103</span>            used = -1;</div>
+<div class="line"><span class="lineno">  104</span>            <span class="keywordflow">break</span>;</div>
+<div class="line"><span class="lineno">  105</span>        }</div>
+<div class="line"><span class="lineno">  106</span>        used += <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>;</div>
+<div class="line"><span class="lineno">  107</span>        <a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a> = <a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a>[i];</div>
+<div class="line"><span class="lineno">  108</span>    }</div>
+<div class="line"><span class="lineno">  109</span>    free(<a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a>);</div>
+<div class="line"><span class="lineno">  110</span>    <span class="keywordflow">return</span> used;</div>
+<div class="line"><span class="lineno">  111</span>}</div>
+<div class="ttc" id="acase__spans_8h_html_a36535de400b09f279f7cea3c6058b5d9"><div class="ttname"><a href="case__spans_8h.html#a36535de400b09f279f7cea3c6058b5d9">ck_case_spans</a></div><div class="ttdeci">static int ck_case_spans(const char *text, int len, int32_t *ends, int group_numbers)</div><div class="ttdef"><b>Definition</b> <a href="case__spans_8h_source.html#l00123">case_spans.h:123</a></div></div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00018">rank_bpe.c:18</a></div></div>
+<div class="ttc" id="arank__bpe_8c_html_a97c2a9d3692e6af0cbb2301044fbbcc0aae943f711ea7d1a4724ccd3a7f2c21ee"><div class="ttname"><a href="rank__bpe_8c.html#a97c2a9d3692e6af0cbb2301044fbbcc0aae943f711ea7d1a4724ccd3a7f2c21ee">NUMBERS</a></div><div class="ttdeci">@ NUMBERS</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00013">rank_bpe.c:13</a></div></div>
+<div class="ttc" id="arank__bpe_8c_html_afc22b1371025ed58dcf17d2d8435e56b"><div class="ttname"><a href="rank__bpe_8c.html#afc22b1371025ed58dcf17d2d8435e56b">piece</a></div><div class="ttdeci">static int piece(const char *s, int n, int *out, int cap)</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00060">rank_bpe.c:60</a></div></div>
 <div class="ttc" id="atokenizer_8h_html_a462f1390f421769e5f487370f8f21ee9"><div class="ttname"><a href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a></div><div class="ttdeci">const char * text</div><div class="ttdef"><b>Definition</b> <a href="tokenizer_8h_source.html#l00570">tokenizer.h:570</a></div></div>
-<div class="ttc" id="atrue__bpe_8h_html_a285d5f1034d0ed4a1f78c79ebaecee31"><div class="ttname"><a href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00216">true_bpe.h:216</a></div></div>
-<div class="ttc" id="atrue__bpe_8h_html_a5b92578bb3ee20347e8b095295c6fd3d"><div class="ttname"><a href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a></div><div class="ttdeci">const char int const int32_t * ends</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00301">true_bpe.h:301</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_a285d5f1034d0ed4a1f78c79ebaecee31"><div class="ttname"><a href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00218">true_bpe.h:218</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_a5b92578bb3ee20347e8b095295c6fd3d"><div class="ttname"><a href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a></div><div class="ttdeci">const char int const int32_t * ends</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00303">true_bpe.h:303</a></div></div>
 <div class="ttc" id="autf8_8c_html_a61eb63d26b2fa6c2971603ceccffb14b"><div class="ttname"><a href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a></div><div class="ttdeci">uint32_t start</div><div class="ttdef"><b>Definition</b> <a href="utf8_8c_source.html#l00214">utf8.c:214</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="case__spans_8h_source.html#l00121">ck_case_spans()</a>, <a class="el" href="true__bpe_8h_source.html#l00216">count</a>, <a class="el" href="true__bpe_8h_source.html#l00301">ends</a>, <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>, <a class="el" href="rank__bpe_8c_source.html#l00056">piece()</a>, <a class="el" href="utf8_8c_source.html#l00214">start</a>, and <a class="el" href="tokenizer_8h_source.html#l00570">text</a>.</p>
+<p class="reference">References <a class="el" href="case__spans_8h_source.html#l00123">ck_case_spans()</a>, <a class="el" href="true__bpe_8h_source.html#l00218">count</a>, <a class="el" href="true__bpe_8h_source.html#l00303">ends</a>, <a class="el" href="rank__bpe_8c_source.html#l00018">n</a>, <a class="el" href="rank__bpe_8c_source.html#l00013">NUMBERS</a>, <a class="el" href="rank__bpe_8c_source.html#l00060">piece()</a>, <a class="el" href="utf8_8c_source.html#l00214">start</a>, and <a class="el" href="tokenizer_8h_source.html#l00570">text</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="checked__text__session_8c_source.html#l00108">generate()</a>, and <a class="el" href="checked__text__session_8c_source.html#l00166">worker()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="checked__harmony_8h_source.html#l00009">chat_prompt()</a>, <a class="el" href="checked__harmony_8h_source.html#l00037">generate()</a>, <a class="el" href="checked__text__session_8c_source.html#l00114">generate()</a>, and <a class="el" href="checked__text__session_8c_source.html#l00173">worker()</a>.</p>
 
 </div>
 </div>
@@ -215,15 +216,15 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="rank__bpe_8c_source.html#l00049">49</a> of file <a class="el" href="rank__bpe_8c_source.html">rank_bpe.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   49</span>{ <span class="keywordflow">return</span> <span class="keywordtype">id</span> &gt;= 0 &amp;&amp; <span class="keywordtype">id</span> &lt; <a class="code hl_enumvalue" href="rank__bpe_8c.html#a97c2a9d3692e6af0cbb2301044fbbcc0adc6f24fd6915a3f2786a1b7045406924">END</a> ? <a class="code hl_variable" href="rank__bpe_8c.html#a75a2d2fddbe2bfb72b3a7bb43b94a293">vocab</a>[<a class="code hl_variable" href="tokenizer_8h.html#a2708c0bbb6f926149707c2c61fe43c3e">id</a>].n : 0; }</div>
+<p class="definition">Definition at line <a class="el" href="rank__bpe_8c_source.html#l00053">53</a> of file <a class="el" href="rank__bpe_8c_source.html">rank_bpe.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   53</span>{ <span class="keywordflow">return</span> <span class="keywordtype">id</span> &gt;= 0 &amp;&amp; <span class="keywordtype">id</span> &lt; <a class="code hl_enumvalue" href="rank__bpe_8c.html#a97c2a9d3692e6af0cbb2301044fbbcc0adc6f24fd6915a3f2786a1b7045406924">END</a> ? <a class="code hl_variable" href="rank__bpe_8c.html#a75a2d2fddbe2bfb72b3a7bb43b94a293">vocab</a>[<a class="code hl_variable" href="tokenizer_8h.html#a2708c0bbb6f926149707c2c61fe43c3e">id</a>].n : 0; }</div>
 <div class="ttc" id="arank__bpe_8c_html_a75a2d2fddbe2bfb72b3a7bb43b94a293"><div class="ttname"><a href="rank__bpe_8c.html#a75a2d2fddbe2bfb72b3a7bb43b94a293">vocab</a></div><div class="ttdeci">static struct @236002360271213013055311032264324035235157317340 vocab[END]</div></div>
-<div class="ttc" id="arank__bpe_8c_html_a97c2a9d3692e6af0cbb2301044fbbcc0adc6f24fd6915a3f2786a1b7045406924"><div class="ttname"><a href="rank__bpe_8c.html#a97c2a9d3692e6af0cbb2301044fbbcc0adc6f24fd6915a3f2786a1b7045406924">END</a></div><div class="ttdeci">@ END</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00010">rank_bpe.c:10</a></div></div>
+<div class="ttc" id="arank__bpe_8c_html_a97c2a9d3692e6af0cbb2301044fbbcc0adc6f24fd6915a3f2786a1b7045406924"><div class="ttname"><a href="rank__bpe_8c.html#a97c2a9d3692e6af0cbb2301044fbbcc0adc6f24fd6915a3f2786a1b7045406924">END</a></div><div class="ttdeci">@ END</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00013">rank_bpe.c:13</a></div></div>
 <div class="ttc" id="atokenizer_8h_html_a2708c0bbb6f926149707c2c61fe43c3e"><div class="ttname"><a href="tokenizer_8h.html#a2708c0bbb6f926149707c2c61fe43c3e">id</a></div><div class="ttdeci">int32_t id</div><div class="ttdef"><b>Definition</b> <a href="tokenizer_8h_source.html#l00320">tokenizer.h:320</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00010">END</a>, <a class="el" href="tokenizer_8h_source.html#l00320">id</a>, and <a class="el" href="rank__bpe_8c.html#a75a2d2fddbe2bfb72b3a7bb43b94a293">vocab</a>.</p>
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00013">END</a>, <a class="el" href="tokenizer_8h_source.html#l00320">id</a>, and <a class="el" href="rank__bpe_8c.html#a75a2d2fddbe2bfb72b3a7bb43b94a293">vocab</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="checked__text__session_8c_source.html#l00166">worker()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="checked__text__session_8c_source.html#l00173">worker()</a>.</p>
 
 </div>
 </div>
@@ -242,38 +243,38 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="rank__bpe_8c_source.html#l00026">26</a> of file <a class="el" href="rank__bpe_8c_source.html">rank_bpe.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   26</span>                                    {</div>
-<div class="line"><span class="lineno">   27</span>    FILE *f = fopen(path, <span class="stringliteral">&quot;rb&quot;</span>);</div>
-<div class="line"><span class="lineno">   28</span>    <span class="keywordflow">if</span> (!f) {</div>
-<div class="line"><span class="lineno">   29</span>        perror(path);</div>
-<div class="line"><span class="lineno">   30</span>        exit(2);</div>
-<div class="line"><span class="lineno">   31</span>    }</div>
-<div class="line"><span class="lineno">   32</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> t = 0; t &lt; <a class="code hl_enumvalue" href="rank__bpe_8c.html#a97c2a9d3692e6af0cbb2301044fbbcc0adc6f24fd6915a3f2786a1b7045406924">END</a>; t++) {</div>
-<div class="line"><span class="lineno">   33</span>        uint32_t <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>;</div>
-<div class="line"><span class="lineno">   34</span>        <span class="keywordflow">if</span> (fread(&amp;<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, 4, 1, f) != 1 || !<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> || <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &gt; 4096)</div>
-<div class="line"><span class="lineno">   35</span>            exit(2);</div>
-<div class="line"><span class="lineno">   36</span>        <a class="code hl_variable" href="rank__bpe_8c.html#a75a2d2fddbe2bfb72b3a7bb43b94a293">vocab</a>[t].s = malloc(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>);</div>
-<div class="line"><span class="lineno">   37</span>        <a class="code hl_variable" href="rank__bpe_8c.html#a75a2d2fddbe2bfb72b3a7bb43b94a293">vocab</a>[t].n = <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>;</div>
-<div class="line"><span class="lineno">   38</span>        <span class="keywordflow">if</span> (!<a class="code hl_variable" href="rank__bpe_8c.html#a75a2d2fddbe2bfb72b3a7bb43b94a293">vocab</a>[t].<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a> || fread(<a class="code hl_variable" href="rank__bpe_8c.html#a75a2d2fddbe2bfb72b3a7bb43b94a293">vocab</a>[t].<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>, 1, <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, f) != <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>)</div>
+<p class="definition">Definition at line <a class="el" href="rank__bpe_8c_source.html#l00030">30</a> of file <a class="el" href="rank__bpe_8c_source.html">rank_bpe.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   30</span>                                    {</div>
+<div class="line"><span class="lineno">   31</span>    FILE *f = fopen(path, <span class="stringliteral">&quot;rb&quot;</span>);</div>
+<div class="line"><span class="lineno">   32</span>    <span class="keywordflow">if</span> (!f) {</div>
+<div class="line"><span class="lineno">   33</span>        perror(path);</div>
+<div class="line"><span class="lineno">   34</span>        exit(2);</div>
+<div class="line"><span class="lineno">   35</span>    }</div>
+<div class="line"><span class="lineno">   36</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> t = 0; t &lt; <a class="code hl_enumvalue" href="rank__bpe_8c.html#a97c2a9d3692e6af0cbb2301044fbbcc0adc6f24fd6915a3f2786a1b7045406924">END</a>; t++) {</div>
+<div class="line"><span class="lineno">   37</span>        uint32_t <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>;</div>
+<div class="line"><span class="lineno">   38</span>        <span class="keywordflow">if</span> (fread(&amp;<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, 4, 1, f) != 1 || !<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> || <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &gt; 4096)</div>
 <div class="line"><span class="lineno">   39</span>            exit(2);</div>
-<div class="line"><span class="lineno">   40</span>        <span class="keywordflow">if</span> (t &lt; <a class="code hl_enumvalue" href="rank__bpe_8c.html#a97c2a9d3692e6af0cbb2301044fbbcc0a6a7856cca1833641e731676636b193f1">FIRST</a>)</div>
-<div class="line"><span class="lineno">   41</span>            <span class="keywordflow">continue</span>; <span class="comment">// Control tokens are never merged from user text.</span></div>
-<div class="line"><span class="lineno">   42</span>        <span class="keywordtype">unsigned</span> j = <a class="code hl_function" href="rank__bpe_8c.html#ae5a83a18e7dc5a41ca78a0d40d98472b">slot</a>(<a class="code hl_variable" href="rank__bpe_8c.html#a75a2d2fddbe2bfb72b3a7bb43b94a293">vocab</a>[t].<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>, <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>);</div>
-<div class="line"><span class="lineno">   43</span>        <span class="keywordflow">if</span> (<a class="code hl_variable" href="rank__bpe_8c.html#a9958d3f946cb4d274f9996bfafff555c">table</a>[j])</div>
-<div class="line"><span class="lineno">   44</span>            exit(2);</div>
-<div class="line"><span class="lineno">   45</span>        <a class="code hl_variable" href="rank__bpe_8c.html#a9958d3f946cb4d274f9996bfafff555c">table</a>[j] = t;</div>
-<div class="line"><span class="lineno">   46</span>    }</div>
-<div class="line"><span class="lineno">   47</span>    fclose(f);</div>
-<div class="line"><span class="lineno">   48</span>}</div>
-<div class="ttc" id="arank__bpe_8c_html_a97c2a9d3692e6af0cbb2301044fbbcc0a6a7856cca1833641e731676636b193f1"><div class="ttname"><a href="rank__bpe_8c.html#a97c2a9d3692e6af0cbb2301044fbbcc0a6a7856cca1833641e731676636b193f1">FIRST</a></div><div class="ttdeci">@ FIRST</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00010">rank_bpe.c:10</a></div></div>
-<div class="ttc" id="arank__bpe_8c_html_a9958d3f946cb4d274f9996bfafff555c"><div class="ttname"><a href="rank__bpe_8c.html#a9958d3f946cb4d274f9996bfafff555c">table</a></div><div class="ttdeci">static int table[SIZE]</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00011">rank_bpe.c:11</a></div></div>
-<div class="ttc" id="arank__bpe_8c_html_ab51cd24d34f6509eafb5e059f4c7d10e"><div class="ttname"><a href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a></div><div class="ttdeci">char * s</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00013">rank_bpe.c:13</a></div></div>
-<div class="ttc" id="arank__bpe_8c_html_ae5a83a18e7dc5a41ca78a0d40d98472b"><div class="ttname"><a href="rank__bpe_8c.html#ae5a83a18e7dc5a41ca78a0d40d98472b">slot</a></div><div class="ttdeci">static unsigned slot(const char *s, size_t n)</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00016">rank_bpe.c:16</a></div></div>
+<div class="line"><span class="lineno">   40</span>        <a class="code hl_variable" href="rank__bpe_8c.html#a75a2d2fddbe2bfb72b3a7bb43b94a293">vocab</a>[t].s = malloc(<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>);</div>
+<div class="line"><span class="lineno">   41</span>        <a class="code hl_variable" href="rank__bpe_8c.html#a75a2d2fddbe2bfb72b3a7bb43b94a293">vocab</a>[t].n = <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>;</div>
+<div class="line"><span class="lineno">   42</span>        <span class="keywordflow">if</span> (!<a class="code hl_variable" href="rank__bpe_8c.html#a75a2d2fddbe2bfb72b3a7bb43b94a293">vocab</a>[t].<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a> || fread(<a class="code hl_variable" href="rank__bpe_8c.html#a75a2d2fddbe2bfb72b3a7bb43b94a293">vocab</a>[t].<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>, 1, <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, f) != <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>)</div>
+<div class="line"><span class="lineno">   43</span>            exit(2);</div>
+<div class="line"><span class="lineno">   44</span>        <span class="keywordflow">if</span> (t &lt; FIRST || t &gt;= <a class="code hl_enumvalue" href="rank__bpe_8c.html#a97c2a9d3692e6af0cbb2301044fbbcc0ab8c27c7822bc67c502ca70738896680f">LIMIT</a>)</div>
+<div class="line"><span class="lineno">   45</span>            <span class="keywordflow">continue</span>; <span class="comment">// Control tokens are never merged from user text.</span></div>
+<div class="line"><span class="lineno">   46</span>        <span class="keywordtype">unsigned</span> j = <a class="code hl_function" href="rank__bpe_8c.html#ae5a83a18e7dc5a41ca78a0d40d98472b">slot</a>(<a class="code hl_variable" href="rank__bpe_8c.html#a75a2d2fddbe2bfb72b3a7bb43b94a293">vocab</a>[t].<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>, <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>);</div>
+<div class="line"><span class="lineno">   47</span>        <span class="keywordflow">if</span> (<a class="code hl_variable" href="rank__bpe_8c.html#a9958d3f946cb4d274f9996bfafff555c">table</a>[j])</div>
+<div class="line"><span class="lineno">   48</span>            exit(2);</div>
+<div class="line"><span class="lineno">   49</span>        <a class="code hl_variable" href="rank__bpe_8c.html#a9958d3f946cb4d274f9996bfafff555c">table</a>[j] = t + 1;</div>
+<div class="line"><span class="lineno">   50</span>    }</div>
+<div class="line"><span class="lineno">   51</span>    fclose(f);</div>
+<div class="line"><span class="lineno">   52</span>}</div>
+<div class="ttc" id="arank__bpe_8c_html_a97c2a9d3692e6af0cbb2301044fbbcc0ab8c27c7822bc67c502ca70738896680f"><div class="ttname"><a href="rank__bpe_8c.html#a97c2a9d3692e6af0cbb2301044fbbcc0ab8c27c7822bc67c502ca70738896680f">LIMIT</a></div><div class="ttdeci">@ LIMIT</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00013">rank_bpe.c:13</a></div></div>
+<div class="ttc" id="arank__bpe_8c_html_a9958d3f946cb4d274f9996bfafff555c"><div class="ttname"><a href="rank__bpe_8c.html#a9958d3f946cb4d274f9996bfafff555c">table</a></div><div class="ttdeci">static int table[SIZE]</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00015">rank_bpe.c:15</a></div></div>
+<div class="ttc" id="arank__bpe_8c_html_ab51cd24d34f6509eafb5e059f4c7d10e"><div class="ttname"><a href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a></div><div class="ttdeci">char * s</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00017">rank_bpe.c:17</a></div></div>
+<div class="ttc" id="arank__bpe_8c_html_ae5a83a18e7dc5a41ca78a0d40d98472b"><div class="ttname"><a href="rank__bpe_8c.html#ae5a83a18e7dc5a41ca78a0d40d98472b">slot</a></div><div class="ttdeci">static unsigned slot(const char *s, size_t n)</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00020">rank_bpe.c:20</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00010">END</a>, <a class="el" href="rank__bpe_8c_source.html#l00010">FIRST</a>, <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>, <a class="el" href="rank__bpe_8c_source.html#l00013">s</a>, <a class="el" href="rank__bpe_8c_source.html#l00016">slot()</a>, <a class="el" href="rank__bpe_8c_source.html#l00011">table</a>, and <a class="el" href="rank__bpe_8c.html#a75a2d2fddbe2bfb72b3a7bb43b94a293">vocab</a>.</p>
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00013">END</a>, <a class="el" href="rank__bpe_8c_source.html#l00013">LIMIT</a>, <a class="el" href="rank__bpe_8c_source.html#l00018">n</a>, <a class="el" href="rank__bpe_8c_source.html#l00017">s</a>, <a class="el" href="rank__bpe_8c_source.html#l00020">slot()</a>, <a class="el" href="rank__bpe_8c_source.html#l00015">table</a>, and <a class="el" href="rank__bpe_8c.html#a75a2d2fddbe2bfb72b3a7bb43b94a293">vocab</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="checked__text__session_8c_source.html#l00217">main()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="checked__text__session_8c_source.html#l00237">main()</a>.</p>
 
 </div>
 </div>
@@ -292,17 +293,17 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="rank__bpe_8c_source.html#l00050">50</a> of file <a class="el" href="rank__bpe_8c_source.html">rank_bpe.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   50</span>                           {</div>
-<div class="line"><span class="lineno">   51</span>    <span class="keywordflow">if</span> (<span class="keywordtype">id</span> &gt;= 0 &amp;&amp; <span class="keywordtype">id</span> &lt; <a class="code hl_enumvalue" href="rank__bpe_8c.html#a97c2a9d3692e6af0cbb2301044fbbcc0adc6f24fd6915a3f2786a1b7045406924">END</a>)</div>
-<div class="line"><span class="lineno">   52</span>        fwrite(<a class="code hl_variable" href="rank__bpe_8c.html#a75a2d2fddbe2bfb72b3a7bb43b94a293">vocab</a>[<span class="keywordtype">id</span>].<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>, 1, <a class="code hl_variable" href="rank__bpe_8c.html#a75a2d2fddbe2bfb72b3a7bb43b94a293">vocab</a>[<span class="keywordtype">id</span>].<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, stdout);</div>
-<div class="line"><span class="lineno">   53</span>    <span class="keywordflow">else</span></div>
-<div class="line"><span class="lineno">   54</span>        printf(<span class="stringliteral">&quot;&lt;%d&gt;&quot;</span>, <span class="keywordtype">id</span>);</div>
-<div class="line"><span class="lineno">   55</span>}</div>
+<p class="definition">Definition at line <a class="el" href="rank__bpe_8c_source.html#l00054">54</a> of file <a class="el" href="rank__bpe_8c_source.html">rank_bpe.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   54</span>                           {</div>
+<div class="line"><span class="lineno">   55</span>    <span class="keywordflow">if</span> (<span class="keywordtype">id</span> &gt;= 0 &amp;&amp; <span class="keywordtype">id</span> &lt; <a class="code hl_enumvalue" href="rank__bpe_8c.html#a97c2a9d3692e6af0cbb2301044fbbcc0adc6f24fd6915a3f2786a1b7045406924">END</a>)</div>
+<div class="line"><span class="lineno">   56</span>        fwrite(<a class="code hl_variable" href="rank__bpe_8c.html#a75a2d2fddbe2bfb72b3a7bb43b94a293">vocab</a>[<span class="keywordtype">id</span>].<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>, 1, <a class="code hl_variable" href="rank__bpe_8c.html#a75a2d2fddbe2bfb72b3a7bb43b94a293">vocab</a>[<span class="keywordtype">id</span>].<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, stdout);</div>
+<div class="line"><span class="lineno">   57</span>    <span class="keywordflow">else</span></div>
+<div class="line"><span class="lineno">   58</span>        printf(<span class="stringliteral">&quot;&lt;%d&gt;&quot;</span>, <span class="keywordtype">id</span>);</div>
+<div class="line"><span class="lineno">   59</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00010">END</a>, <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>, <a class="el" href="rank__bpe_8c_source.html#l00013">s</a>, and <a class="el" href="rank__bpe_8c.html#a75a2d2fddbe2bfb72b3a7bb43b94a293">vocab</a>.</p>
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00013">END</a>, <a class="el" href="rank__bpe_8c_source.html#l00018">n</a>, <a class="el" href="rank__bpe_8c_source.html#l00017">s</a>, and <a class="el" href="rank__bpe_8c.html#a75a2d2fddbe2bfb72b3a7bb43b94a293">vocab</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="checked__text__session_8c_source.html#l00108">generate()</a>, and <a class="el" href="checked__text__session_8c_source.html#l00166">worker()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="checked__harmony_8h_source.html#l00037">generate()</a>, <a class="el" href="checked__text__session_8c_source.html#l00114">generate()</a>, and <a class="el" href="checked__text__session_8c_source.html#l00173">worker()</a>.</p>
 
 </div>
 </div>

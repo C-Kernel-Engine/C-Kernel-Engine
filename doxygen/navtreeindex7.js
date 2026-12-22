@@ -1,5 +1,14 @@
 var NAVTREEINDEX7 =
 {
+"ckernel__audio_8h.html#a36584a0e3906919cb7a61e8580a41650":[2,0,0,27,13],
+"ckernel__audio_8h.html#a38c4b1c6b2219556b9852dcd44708c1a":[2,0,0,27,58],
+"ckernel__audio_8h.html#a3cfe264d4c0a3c1552fdcfb8ef9d5761":[2,0,0,27,62],
+"ckernel__audio_8h.html#a3dabaffd1650f760ba18262ddcf76317":[2,0,0,27,9],
+"ckernel__audio_8h.html#a4406f8086dad4484c9eefde35eda957a":[2,0,0,27,25],
+"ckernel__audio_8h.html#a45fffd24f8f6c02bca64ce6a8f071cf8":[2,0,0,27,50],
+"ckernel__audio_8h.html#a4d0553f661e1a8e403ee7f78d18f6307":[2,0,0,27,6],
+"ckernel__audio_8h.html#a501684c9e595e16e1de00b7bc967c6df":[2,0,0,27,34],
+"ckernel__audio_8h.html#a52ab76c3f3ce966f70b7773816bbaf7b":[2,0,0,27,5],
 "ckernel__audio_8h.html#a5d7bfce2655fa0ebea48c8552cc946bd":[2,0,0,27,16],
 "ckernel__audio_8h.html#a5f3986fca12d8ed653beccd58598c04b":[2,0,0,27,37],
 "ckernel__audio_8h.html#a6083b9c155a89f465cd92947f5b67ebe":[2,0,0,27,44],
@@ -240,14 +249,5 @@ var NAVTREEINDEX7 =
 "ckernel__codegen__v6_85_8c.html#a0d99b05053127df34304034c70bc81dd":[2,0,1,7,4,1],
 "ckernel__codegen__v6_85_8c.html#a11930dff28761c36379a2fb510f9ee9b":[2,0,1,7,4,22],
 "ckernel__codegen__v6_85_8c.html#a120f32d0bd6569e3d76d63823e442b93":[2,0,1,7,4,3],
-"ckernel__codegen__v6_85_8c.html#a1e4c00df57df3f0cef59922cf24cfeb6":[2,0,1,7,4,14],
-"ckernel__codegen__v6_85_8c.html#a24b2b8f653da6dae7046fcc819cb1ff0":[2,0,1,7,4,6],
-"ckernel__codegen__v6_85_8c.html#a3478c5c741c441ba7f4aca0dd4007558":[2,0,1,7,4,20],
-"ckernel__codegen__v6_85_8c.html#a44da171956824603104927a1c1af8516":[2,0,1,7,4,15],
-"ckernel__codegen__v6_85_8c.html#a493944ab9ed72ae3f62ed77e58bd7207":[2,0,1,7,4,7],
-"ckernel__codegen__v6_85_8c.html#a4aec526467c9aee89d0bd5989c78acb9":[2,0,1,7,4,18],
-"ckernel__codegen__v6_85_8c.html#a4c46961fca73555c03f910795fba04c1":[2,0,1,7,4,16],
-"ckernel__codegen__v6_85_8c.html#a4e189806b5b6eab5d516f362d2cf55b5":[2,0,1,7,4,23],
-"ckernel__codegen__v6_85_8c.html#a5e38bd48b57e704bf20ca5ed107ee588":[2,0,1,7,4,5],
-"ckernel__codegen__v6_85_8c.html#a6ee49714bc7fde8782f0acced37247a2":[2,0,1,7,4,11]
+"ckernel__codegen__v6_85_8c.html#a1e4c00df57df3f0cef59922cf24cfeb6":[2,0,1,7,4,14]
 };

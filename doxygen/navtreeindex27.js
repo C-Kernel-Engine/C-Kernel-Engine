@@ -1,5 +1,15 @@
 var NAVTREEINDEX27 =
 {
+"structCKPoolBlock.html#a28b34d622ad98214bd709675b430f459":[1,0,87,1],
+"structCKPoolBlock.html#a39f197d57191d7ab700d17ad918d03c5":[1,0,87,2],
+"structCKPoolBlock.html#ad15144404362a0676f0c46a5b5a8d0ba":[1,0,87,3],
+"structCKPoolBlock.html#ae3840902acd7df911c6273760f3c63d5":[1,0,87,0],
+"structCKSection.html":[1,0,88],
+"structCKSection.html#a0651f7c9b1f55618e1ed1285fc803eab":[1,0,88,15],
+"structCKSection.html#a09e2a195e9cfb48f0256523565e73fe7":[1,0,88,20],
+"structCKSection.html#a0c37521cc2163ed38a4d65ff9ce2f381":[1,0,88,18],
+"structCKSection.html#a0dd3ee6e1e4f7b5e36cb36a95a87dcd3":[1,0,88,7],
+"structCKSection.html#a117cf20f51a6d9d22c18fad061fde15f":[1,0,88,22],
 "structCKSection.html#a35e472c769329becfef44c2bd7bcd8c8":[1,0,88,11],
 "structCKSection.html#a3a361b1dadf1ae460375452d6b090d84":[1,0,88,0],
 "structCKSection.html#a50088bc199e240759c6402920180e469":[1,0,88,29],
@@ -239,15 +249,5 @@ var NAVTREEINDEX27 =
 "structCacheInfo.html#a6998f8578822bdc01a41f3a9d695e7ac":[1,0,12,1],
 "structCacheInfo.html#a9ad45f782f3a898bbd3848b8a5f52d83":[1,0,12,5],
 "structCacheInfo.html#aefdbeadd9d601084c823c530a35e4e5c":[1,0,12,2],
-"structCacheInfo.html#af0d7fd2b3b6d58a409f2e91419970a87":[1,0,12,3],
-"structCacheTopology.html":[1,0,13],
-"structCacheTopology.html#a312d10896e318962d7a948eb04aaddd0":[1,0,13,1],
-"structCacheTopology.html#a7d8f011d2962b633861d25e320df4d7b":[1,0,13,2],
-"structCacheTopology.html#aad6fb272149cb50628325bed91adfa37":[1,0,13,0],
-"structGEMMParams.html":[1,0,106],
-"structGEMMParams.html#a2956e1497d1e97174d5d17e872707769":[1,0,106,1],
-"structGEMMParams.html#a450121a9c76be4c90fe5326b1808eb1a":[1,0,106,3],
-"structGEMMParams.html#a6b0b003d129e3c027928ac6ad089e110":[1,0,106,2],
-"structGEMMParams.html#aa84a148f54c8ec49fec73e7b2354761c":[1,0,106,0],
-"structGEMMParams.html#adc0714de30284b4b62ecfac446979251":[1,0,106,4]
+"structCacheInfo.html#af0d7fd2b3b6d58a409f2e91419970a87":[1,0,12,3]
 };

@@ -160,6 +160,7 @@ Functions</h2></td></tr>
 <tr class="memitem:a9b0c686592d0ec09b01d151eb0177eb6" id="r_a9b0c686592d0ec09b01d151eb0177eb6"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9b0c686592d0ec09b01d151eb0177eb6">ck_true_bpe_add_special_token</a> (CKTrueBPE *bpe, const char *<a class="el" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>, int32_t <a class="el" href="tokenizer_8h.html#a2708c0bbb6f926149707c2c61fe43c3e">id</a>)</td></tr>
 <tr class="memitem:ac1960ecac16a47716d98aee961070323" id="r_ac1960ecac16a47716d98aee961070323"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac1960ecac16a47716d98aee961070323">ck_true_bpe_add_token</a> (CKTrueBPE *bpe, const char *<a class="el" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>, int32_t <a class="el" href="tokenizer_8h.html#a2708c0bbb6f926149707c2c61fe43c3e">id</a>, float <a class="el" href="tokenizer_8h.html#a86dbad16ac00b8aa3c450398e4f8b741">score</a>)</td></tr>
 <tr class="memitem:ad4e54ea7f933824cb6064b356c12387b" id="r_ad4e54ea7f933824cb6064b356c12387b"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad4e54ea7f933824cb6064b356c12387b">ck_true_bpe_case_split_policy</a> (void)</td></tr>
+<tr class="memitem:a79575195ce26b1ed98e9977ffbfa4878" id="r_a79575195ce26b1ed98e9977ffbfa4878"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a79575195ce26b1ed98e9977ffbfa4878">ck_true_bpe_case_split_triples_policy</a> (void)</td></tr>
 <tr class="memitem:a75be7d530bd4384a5e8f4c2f5d0b6118" id="r_a75be7d530bd4384a5e8f4c2f5d0b6118"><td class="memItemLeft" align="right" valign="top">CKTrueBPE *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a75be7d530bd4384a5e8f4c2f5d0b6118">ck_true_bpe_create</a> (void)</td></tr>
 <tr class="memitem:a11af45a409593cf28602d2cbfb3df00e" id="r_a11af45a409593cf28602d2cbfb3df00e"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a11af45a409593cf28602d2cbfb3df00e">ck_true_bpe_decode</a> (const CKTrueBPE *bpe, const int32_t *<a class="el" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, int <a class="el" href="tokenizer_8h.html#a2f30fc798d162629916e2faa69137745">num_ids</a>, char *<a class="el" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>, int <a class="el" href="true__bpe_8h.html#a59dd98a65ac03cdb1deea39c7580fb33">max_len</a>)</td></tr>
 <tr class="memitem:a43e5cb689cfbcd8b4f80920c1416d991" id="r_a43e5cb689cfbcd8b4f80920c1416d991"><td class="memItemLeft" align="right" valign="top"><a class="el" href="tokenizer_8h.html#a28ac02199cd1d8b7d24c13952b86e9e6">CKSpacePrefixStyle</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a43e5cb689cfbcd8b4f80920c1416d991">ck_true_bpe_detect_space_style</a> (CKTrueBPE *bpe)</td></tr>
@@ -225,7 +226,7 @@ Functions</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="true__bpe_8c_source.html#l00054">54</a> of file <a class="el" href="true__bpe_8c_source.html">true_bpe.c</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l01387">ck_true_bpe_encode_byte_spans()</a>, and <a class="el" href="true__bpe_8c_source.html#l01433">encode_text_segment()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l01387">ck_true_bpe_encode_byte_spans()</a>, and <a class="el" href="true__bpe_8c_source.html#l01437">encode_text_segment()</a>.</p>
 
 </div>
 </div>
@@ -353,13 +354,13 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno"> 1295</span> </div>
 <div class="line"><span class="lineno"> 1296</span>    <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno"> 1297</span>}</div>
-<div class="ttc" id="arank__bpe_8c_html_afc22b1371025ed58dcf17d2d8435e56b"><div class="ttname"><a href="rank__bpe_8c.html#afc22b1371025ed58dcf17d2d8435e56b">piece</a></div><div class="ttdeci">static int piece(const char *s, int n, int *out, int cap)</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00056">rank_bpe.c:56</a></div></div>
+<div class="ttc" id="arank__bpe_8c_html_afc22b1371025ed58dcf17d2d8435e56b"><div class="ttname"><a href="rank__bpe_8c.html#afc22b1371025ed58dcf17d2d8435e56b">piece</a></div><div class="ttdeci">static int piece(const char *s, int n, int *out, int cap)</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00060">rank_bpe.c:60</a></div></div>
 <div class="ttc" id="atokenizer_8h_html_a2708c0bbb6f926149707c2c61fe43c3e"><div class="ttname"><a href="tokenizer_8h.html#a2708c0bbb6f926149707c2c61fe43c3e">id</a></div><div class="ttdeci">int32_t id</div><div class="ttdef"><b>Definition</b> <a href="tokenizer_8h_source.html#l00320">tokenizer.h:320</a></div></div>
 <div class="ttc" id="atrue__bpe_8c_html_a3f6d16dfdf7920e1e5f1dad5db5347f2"><div class="ttname"><a href="#a3f6d16dfdf7920e1e5f1dad5db5347f2">MAX_TOKEN_LEN</a></div><div class="ttdeci">#define MAX_TOKEN_LEN</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8c_source.html#l00055">true_bpe.c:55</a></div></div>
 <div class="ttc" id="atrue__bpe_8c_html_ab3bb7d16e6375ff25bae21d80f35a1a7"><div class="ttname"><a href="#ab3bb7d16e6375ff25bae21d80f35a1a7">find_best_merge</a></div><div class="ttdeci">static int find_best_merge(const CKTrueBPE *bpe, const CKBPETokenList *list, size_t *best_pos, const CKBPEMerge **best_merge)</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8c_source.html#l01249">true_bpe.c:1249</a></div></div>
-<div class="ttc" id="atrue__bpe_8h_html_abf33d3f8e74eb48d5a4394c67ac4f1cd"><div class="ttname"><a href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a></div><div class="ttdeci">const char * left</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00145">true_bpe.h:145</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_abf33d3f8e74eb48d5a4394c67ac4f1cd"><div class="ttname"><a href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a></div><div class="ttdeci">const char * left</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00147">true_bpe.h:147</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="true__bpe_8c_source.html#l01249">find_best_merge()</a>, <a class="el" href="tokenizer_8h_source.html#l00320">id</a>, <a class="el" href="true__bpe_8h_source.html#l00145">left</a>, <a class="el" href="true__bpe_8c_source.html#l00055">MAX_TOKEN_LEN</a>, and <a class="el" href="rank__bpe_8c_source.html#l00056">piece()</a>.</p>
+<p class="reference">References <a class="el" href="true__bpe_8c_source.html#l01249">find_best_merge()</a>, <a class="el" href="tokenizer_8h_source.html#l00320">id</a>, <a class="el" href="true__bpe_8h_source.html#l00147">left</a>, <a class="el" href="true__bpe_8c_source.html#l00055">MAX_TOKEN_LEN</a>, and <a class="el" href="rank__bpe_8c_source.html#l00060">piece()</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l01302">encode_chunk()</a>.</p>
 
@@ -471,12 +472,12 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  446</span>    <span class="keywordflow">return</span> ret;</div>
 <div class="line"><span class="lineno">  447</span>}</div>
 <div class="ttc" id="atrue__bpe_8c_html_abb66f64d1c5dff523feb9d632f23d630"><div class="ttname"><a href="#abb66f64d1c5dff523feb9d632f23d630">merge_table_insert</a></div><div class="ttdeci">static int merge_table_insert(CKMergeTable *table, const CKBPEMerge *merge)</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8c_source.html#l00190">true_bpe.c:190</a></div></div>
-<div class="ttc" id="atrue__bpe_8h_html_a328f69c6aefebd48ef10a1c553458d04"><div class="ttname"><a href="true__bpe_8h.html#a328f69c6aefebd48ef10a1c553458d04">priority</a></div><div class="ttdeci">int32_t int32_t int32_t int32_t priority</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00130">true_bpe.h:130</a></div></div>
-<div class="ttc" id="atrue__bpe_8h_html_a653610ea9bf7b912ffcd7b95ba5b37eb"><div class="ttname"><a href="true__bpe_8h.html#a653610ea9bf7b912ffcd7b95ba5b37eb">left_id</a></div><div class="ttdeci">int32_t left_id</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00127">true_bpe.h:127</a></div></div>
-<div class="ttc" id="atrue__bpe_8h_html_aa50e5dfadaeded74c9ed39708c06737b"><div class="ttname"><a href="true__bpe_8h.html#aa50e5dfadaeded74c9ed39708c06737b">right_id</a></div><div class="ttdeci">int32_t int32_t right_id</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00128">true_bpe.h:128</a></div></div>
-<div class="ttc" id="atrue__bpe_8h_html_acc4488e0b6a8a2700b10d41c0371df4a"><div class="ttname"><a href="true__bpe_8h.html#acc4488e0b6a8a2700b10d41c0371df4a">merged_id</a></div><div class="ttdeci">int32_t int32_t int32_t merged_id</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00129">true_bpe.h:129</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_a328f69c6aefebd48ef10a1c553458d04"><div class="ttname"><a href="true__bpe_8h.html#a328f69c6aefebd48ef10a1c553458d04">priority</a></div><div class="ttdeci">int32_t int32_t int32_t int32_t priority</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00132">true_bpe.h:132</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_a653610ea9bf7b912ffcd7b95ba5b37eb"><div class="ttname"><a href="true__bpe_8h.html#a653610ea9bf7b912ffcd7b95ba5b37eb">left_id</a></div><div class="ttdeci">int32_t left_id</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00129">true_bpe.h:129</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_aa50e5dfadaeded74c9ed39708c06737b"><div class="ttname"><a href="true__bpe_8h.html#aa50e5dfadaeded74c9ed39708c06737b">right_id</a></div><div class="ttdeci">int32_t int32_t right_id</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00130">true_bpe.h:130</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_acc4488e0b6a8a2700b10d41c0371df4a"><div class="ttname"><a href="true__bpe_8h.html#acc4488e0b6a8a2700b10d41c0371df4a">merged_id</a></div><div class="ttdeci">int32_t int32_t int32_t merged_id</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00131">true_bpe.h:131</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00127">left_id</a>, <a class="el" href="true__bpe_8c_source.html#l00190">merge_table_insert()</a>, <a class="el" href="true__bpe_8h_source.html#l00129">merged_id</a>, <a class="el" href="true__bpe_8h_source.html#l00130">priority</a>, and <a class="el" href="true__bpe_8h_source.html#l00128">right_id</a>.</p>
+<p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00129">left_id</a>, <a class="el" href="true__bpe_8c_source.html#l00190">merge_table_insert()</a>, <a class="el" href="true__bpe_8h_source.html#l00131">merged_id</a>, <a class="el" href="true__bpe_8h_source.html#l00132">priority</a>, and <a class="el" href="true__bpe_8h_source.html#l00130">right_id</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l00449">ck_true_bpe_add_merge_by_tokens()</a>, and <a class="el" href="true__bpe_8c_source.html#l00570">ck_true_bpe_load_binary()</a>.</p>
 
@@ -551,9 +552,9 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  485</span>}</div>
 <div class="ttc" id="ahash__table_8h_html_af81905a0c1fc31346ff3b77c555453f3"><div class="ttname"><a href="hash__table_8h.html#af81905a0c1fc31346ff3b77c555453f3">ck_tokenizer_hash_table_lookup</a></div><div class="ttdeci">void * ck_tokenizer_hash_table_lookup(CKTokenizerHashTable *table, const char *key)</div><div class="ttdef"><b>Definition</b> <a href="hash__table_8c_source.html#l00202">hash_table.c:202</a></div></div>
 <div class="ttc" id="atrue__bpe_8c_html_a727da777d7f46240f3836da6055b6759"><div class="ttname"><a href="#a727da777d7f46240f3836da6055b6759">ck_true_bpe_add_merge</a></div><div class="ttdeci">int ck_true_bpe_add_merge(CKTrueBPE *bpe, int32_t left_id, int32_t right_id, int32_t merged_id, int32_t priority)</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8c_source.html#l00432">true_bpe.c:432</a></div></div>
-<div class="ttc" id="atrue__bpe_8h_html_afb60251d57a9ee3324fbc011e4be71e9"><div class="ttname"><a href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a></div><div class="ttdeci">const char const char * right</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00146">true_bpe.h:146</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_afb60251d57a9ee3324fbc011e4be71e9"><div class="ttname"><a href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a></div><div class="ttdeci">const char const char * right</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00148">true_bpe.h:148</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="hash__table_8c_source.html#l00202">ck_tokenizer_hash_table_lookup()</a>, <a class="el" href="true__bpe_8c_source.html#l00432">ck_true_bpe_add_merge()</a>, <a class="el" href="true__bpe_8h_source.html#l00145">left</a>, <a class="el" href="true__bpe_8h_source.html#l00129">merged_id</a>, <a class="el" href="true__bpe_8h_source.html#l00130">priority</a>, and <a class="el" href="true__bpe_8h_source.html#l00146">right</a>.</p>
+<p class="reference">References <a class="el" href="hash__table_8c_source.html#l00202">ck_tokenizer_hash_table_lookup()</a>, <a class="el" href="true__bpe_8c_source.html#l00432">ck_true_bpe_add_merge()</a>, <a class="el" href="true__bpe_8h_source.html#l00147">left</a>, <a class="el" href="true__bpe_8h_source.html#l00131">merged_id</a>, <a class="el" href="true__bpe_8h_source.html#l00132">priority</a>, and <a class="el" href="true__bpe_8h_source.html#l00148">right</a>.</p>
 
 </div>
 </div>
@@ -748,6 +749,29 @@ Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="a79575195ce26b1ed98e9977ffbfa4878" name="a79575195ce26b1ed98e9977ffbfa4878"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a79575195ce26b1ed98e9977ffbfa4878">&#9670;&#160;</a></span>ck_true_bpe_case_split_triples_policy()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int ck_true_bpe_case_split_triples_policy </td>
+          <td>(</td>
+          <td class="paramtype">void</td>          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="true__bpe_8c_source.html#l01423">1423</a> of file <a class="el" href="true__bpe_8c_source.html">true_bpe.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno"> 1423</span>{ <span class="keywordflow">return</span> <a class="code hl_enumvalue" href="true__bpe_8h.html#aa305a05f65d005a4b58daebe8f8ff3f5a739505842e5031536bd418842ff604dc">CK_BPE_PRETOKENIZER_CASE_SPLIT_TRIPLES</a>; }</div>
+<div class="ttc" id="atrue__bpe_8h_html_aa305a05f65d005a4b58daebe8f8ff3f5a739505842e5031536bd418842ff604dc"><div class="ttname"><a href="true__bpe_8h.html#aa305a05f65d005a4b58daebe8f8ff3f5a739505842e5031536bd418842ff604dc">CK_BPE_PRETOKENIZER_CASE_SPLIT_TRIPLES</a></div><div class="ttdeci">@ CK_BPE_PRETOKENIZER_CASE_SPLIT_TRIPLES</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00060">true_bpe.h:60</a></div></div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00060">CK_BPE_PRETOKENIZER_CASE_SPLIT_TRIPLES</a>.</p>
+
+</div>
+</div>
 <a id="a75be7d530bd4384a5e8f4c2f5d0b6118" name="a75be7d530bd4384a5e8f4c2f5d0b6118"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a75be7d530bd4384a5e8f4c2f5d0b6118">&#9670;&#160;</a></span>ck_true_bpe_create()</h2>
 
@@ -827,18 +851,18 @@ Functions</h2></td></tr>
 <div class="ttc" id="ahash__table_8h_html_a2591835a5e1dc5e656771c59811d60f9"><div class="ttname"><a href="hash__table_8h.html#a2591835a5e1dc5e656771c59811d60f9">CK_TOKENIZER_HT_BUCKETS_LARGE</a></div><div class="ttdeci">#define CK_TOKENIZER_HT_BUCKETS_LARGE</div><div class="ttdef"><b>Definition</b> <a href="hash__table_8h_source.html#l00142">hash_table.h:142</a></div></div>
 <div class="ttc" id="ahash__table_8h_html_a7a93b1af26ca875e7f75de188d6fc39d"><div class="ttname"><a href="hash__table_8h.html#a7a93b1af26ca875e7f75de188d6fc39d">ck_tokenizer_hash_table_free</a></div><div class="ttdeci">void ck_tokenizer_hash_table_free(CKTokenizerHashTable *table, bool free_values)</div><div class="ttdef"><b>Definition</b> <a href="hash__table_8c_source.html#l00144">hash_table.c:144</a></div></div>
 <div class="ttc" id="ahash__table_8h_html_ad920309838359d19228788a76adaad96"><div class="ttname"><a href="hash__table_8h.html#ad920309838359d19228788a76adaad96">ck_tokenizer_hash_table_create</a></div><div class="ttdeci">CKTokenizerHashTable * ck_tokenizer_hash_table_create(size_t bucket_count)</div><div class="ttdef"><b>Definition</b> <a href="hash__table_8c_source.html#l00084">hash_table.c:84</a></div></div>
-<div class="ttc" id="astructCKBPEConfig_html_a6d2ef23c628fac092ae6085b54705bb5"><div class="ttname"><a href="structCKBPEConfig.html#a6d2ef23c628fac092ae6085b54705bb5">CKBPEConfig::byte_fallback</a></div><div class="ttdeci">bool byte_fallback</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00069">true_bpe.h:69</a></div></div>
-<div class="ttc" id="astructCKBPEConfig_html_a8425351ff0b3ec6e13ab4dd55644911c"><div class="ttname"><a href="structCKBPEConfig.html#a8425351ff0b3ec6e13ab4dd55644911c">CKBPEConfig::space_prefix_style</a></div><div class="ttdeci">CKSpacePrefixStyle space_prefix_style</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00070">true_bpe.h:70</a></div></div>
-<div class="ttc" id="astructCKBPEConfig_html_ab6d9b2ee3a8b5f532432a50c0613354c"><div class="ttname"><a href="structCKBPEConfig.html#ab6d9b2ee3a8b5f532432a50c0613354c">CKBPEConfig::pretokenizer</a></div><div class="ttdeci">CKBPEPretokenizer pretokenizer</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00071">true_bpe.h:71</a></div></div>
-<div class="ttc" id="astructCKBPEConfig_html_abfb01eec95857319bd1dafbaf6336238"><div class="ttname"><a href="structCKBPEConfig.html#abfb01eec95857319bd1dafbaf6336238">CKBPEConfig::add_bos</a></div><div class="ttdeci">bool add_bos</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00067">true_bpe.h:67</a></div></div>
-<div class="ttc" id="astructCKBPEConfig_html_af3e1a881a51c302240ff8581f4cfcba5"><div class="ttname"><a href="structCKBPEConfig.html#af3e1a881a51c302240ff8581f4cfcba5">CKBPEConfig::add_eos</a></div><div class="ttdeci">bool add_eos</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00068">true_bpe.h:68</a></div></div>
+<div class="ttc" id="astructCKBPEConfig_html_a6d2ef23c628fac092ae6085b54705bb5"><div class="ttname"><a href="structCKBPEConfig.html#a6d2ef23c628fac092ae6085b54705bb5">CKBPEConfig::byte_fallback</a></div><div class="ttdeci">bool byte_fallback</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00071">true_bpe.h:71</a></div></div>
+<div class="ttc" id="astructCKBPEConfig_html_a8425351ff0b3ec6e13ab4dd55644911c"><div class="ttname"><a href="structCKBPEConfig.html#a8425351ff0b3ec6e13ab4dd55644911c">CKBPEConfig::space_prefix_style</a></div><div class="ttdeci">CKSpacePrefixStyle space_prefix_style</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00072">true_bpe.h:72</a></div></div>
+<div class="ttc" id="astructCKBPEConfig_html_ab6d9b2ee3a8b5f532432a50c0613354c"><div class="ttname"><a href="structCKBPEConfig.html#ab6d9b2ee3a8b5f532432a50c0613354c">CKBPEConfig::pretokenizer</a></div><div class="ttdeci">CKBPEPretokenizer pretokenizer</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00073">true_bpe.h:73</a></div></div>
+<div class="ttc" id="astructCKBPEConfig_html_abfb01eec95857319bd1dafbaf6336238"><div class="ttname"><a href="structCKBPEConfig.html#abfb01eec95857319bd1dafbaf6336238">CKBPEConfig::add_bos</a></div><div class="ttdeci">bool add_bos</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00069">true_bpe.h:69</a></div></div>
+<div class="ttc" id="astructCKBPEConfig_html_af3e1a881a51c302240ff8581f4cfcba5"><div class="ttname"><a href="structCKBPEConfig.html#af3e1a881a51c302240ff8581f4cfcba5">CKBPEConfig::add_eos</a></div><div class="ttdeci">bool add_eos</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00070">true_bpe.h:70</a></div></div>
 <div class="ttc" id="atokenizer_8h_html_a28ac02199cd1d8b7d24c13952b86e9e6a78075f758c43702d3ee388d0c889d1be"><div class="ttname"><a href="tokenizer_8h.html#a28ac02199cd1d8b7d24c13952b86e9e6a78075f758c43702d3ee388d0c889d1be">CK_SPACE_PREFIX_AUTO</a></div><div class="ttdeci">@ CK_SPACE_PREFIX_AUTO</div><div class="ttdef"><b>Definition</b> <a href="tokenizer_8h_source.html#l00062">tokenizer.h:62</a></div></div>
 <div class="ttc" id="atrue__bpe_8c_html_a3104aa4090ca7c3e48fc8b7811019059"><div class="ttname"><a href="#a3104aa4090ca7c3e48fc8b7811019059">merge_table_create</a></div><div class="ttdeci">static CKMergeTable * merge_table_create(size_t num_buckets)</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8c_source.html#l00159">true_bpe.c:159</a></div></div>
 <div class="ttc" id="atrue__bpe_8c_html_a39ba4e1472d4ab3144b1877708ea5163"><div class="ttname"><a href="#a39ba4e1472d4ab3144b1877708ea5163">merge_table_free</a></div><div class="ttdeci">static void merge_table_free(CKMergeTable *table)</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8c_source.html#l00174">true_bpe.c:174</a></div></div>
 <div class="ttc" id="atrue__bpe_8c_html_aa4cd3b9c68870f9874e953080d27b0a7"><div class="ttname"><a href="#aa4cd3b9c68870f9874e953080d27b0a7">MERGE_HASH_SIZE</a></div><div class="ttdeci">#define MERGE_HASH_SIZE</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8c_source.html#l00053">true_bpe.c:53</a></div></div>
 <div class="ttc" id="atrue__bpe_8h_html_aa305a05f65d005a4b58daebe8f8ff3f5aa72c7e927552d5b52851d43da5438f1c"><div class="ttname"><a href="true__bpe_8h.html#aa305a05f65d005a4b58daebe8f8ff3f5aa72c7e927552d5b52851d43da5438f1c">CK_BPE_PRETOKENIZER_GPT2</a></div><div class="ttdeci">@ CK_BPE_PRETOKENIZER_GPT2</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00054">true_bpe.h:54</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00067">CKBPEConfig::add_bos</a>, <a class="el" href="true__bpe_8h_source.html#l00068">CKBPEConfig::add_eos</a>, <a class="el" href="true__bpe_8h_source.html#l00069">CKBPEConfig::byte_fallback</a>, <a class="el" href="true__bpe_8h_source.html#l00054">CK_BPE_PRETOKENIZER_GPT2</a>, <a class="el" href="tokenizer_8h_source.html#l00062">CK_SPACE_PREFIX_AUTO</a>, <a class="el" href="hash__table_8c_source.html#l00084">ck_tokenizer_hash_table_create()</a>, <a class="el" href="hash__table_8c_source.html#l00144">ck_tokenizer_hash_table_free()</a>, <a class="el" href="hash__table_8h_source.html#l00142">CK_TOKENIZER_HT_BUCKETS_LARGE</a>, <a class="el" href="true__bpe_8c_source.html#l00053">MERGE_HASH_SIZE</a>, <a class="el" href="true__bpe_8c_source.html#l00159">merge_table_create()</a>, <a class="el" href="true__bpe_8c_source.html#l00174">merge_table_free()</a>, <a class="el" href="true__bpe_8h_source.html#l00071">CKBPEConfig::pretokenizer</a>, and <a class="el" href="true__bpe_8h_source.html#l00070">CKBPEConfig::space_prefix_style</a>.</p>
+<p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00069">CKBPEConfig::add_bos</a>, <a class="el" href="true__bpe_8h_source.html#l00070">CKBPEConfig::add_eos</a>, <a class="el" href="true__bpe_8h_source.html#l00071">CKBPEConfig::byte_fallback</a>, <a class="el" href="true__bpe_8h_source.html#l00054">CK_BPE_PRETOKENIZER_GPT2</a>, <a class="el" href="tokenizer_8h_source.html#l00062">CK_SPACE_PREFIX_AUTO</a>, <a class="el" href="hash__table_8c_source.html#l00084">ck_tokenizer_hash_table_create()</a>, <a class="el" href="hash__table_8c_source.html#l00144">ck_tokenizer_hash_table_free()</a>, <a class="el" href="hash__table_8h_source.html#l00142">CK_TOKENIZER_HT_BUCKETS_LARGE</a>, <a class="el" href="true__bpe_8c_source.html#l00053">MERGE_HASH_SIZE</a>, <a class="el" href="true__bpe_8c_source.html#l00159">merge_table_create()</a>, <a class="el" href="true__bpe_8c_source.html#l00174">merge_table_free()</a>, <a class="el" href="true__bpe_8h_source.html#l00073">CKBPEConfig::pretokenizer</a>, and <a class="el" href="true__bpe_8h_source.html#l00072">CKBPEConfig::space_prefix_style</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="ck__cli__v6_85_8c_source.html#l01196">main()</a>, <a class="el" href="v6_85__inference_8c_source.html#l00197">run_inference()</a>, and <a class="el" href="v6_86__inference_8c_source.html#l00197">run_inference()</a>.</p>
 
@@ -878,88 +902,88 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="true__bpe_8c_source.html#l01642">1642</a> of file <a class="el" href="true__bpe_8c_source.html">true_bpe.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno"> 1642</span>                                                                                                       {</div>
-<div class="line"><span class="lineno"> 1643</span>    <span class="keywordflow">if</span> (!bpe || !<a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a> || !<a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a> || <a class="code hl_variable" href="true__bpe_8h.html#a59dd98a65ac03cdb1deea39c7580fb33">max_len</a> &lt;= 0) <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno"> 1644</span> </div>
-<div class="line"><span class="lineno"> 1645</span>    <span class="keywordflow">if</span> (bpe-&gt;config.<a class="code hl_variable" href="structCKBPEConfig.html#a8425351ff0b3ec6e13ab4dd55644911c">space_prefix_style</a> == <a class="code hl_enumvalue" href="tokenizer_8h.html#a28ac02199cd1d8b7d24c13952b86e9e6a78075f758c43702d3ee388d0c889d1be">CK_SPACE_PREFIX_AUTO</a>) {</div>
-<div class="line"><span class="lineno"> 1646</span>        <a class="code hl_function" href="#a43e5cb689cfbcd8b4f80920c1416d991">ck_true_bpe_detect_space_style</a>((CKTrueBPE *)bpe);</div>
-<div class="line"><span class="lineno"> 1647</span>    }</div>
-<div class="line"><span class="lineno"> 1648</span>    <a class="code hl_enumeration" href="tokenizer_8h.html#a28ac02199cd1d8b7d24c13952b86e9e6">CKSpacePrefixStyle</a> <a class="code hl_variable" href="tokenizer_8h.html#aebee6a319ed22559d77672c8b7663346">style</a> = bpe-&gt;config.<a class="code hl_variable" href="structCKBPEConfig.html#a8425351ff0b3ec6e13ab4dd55644911c">space_prefix_style</a>;</div>
+<p class="definition">Definition at line <a class="el" href="true__bpe_8c_source.html#l01647">1647</a> of file <a class="el" href="true__bpe_8c_source.html">true_bpe.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno"> 1647</span>                                                                                                       {</div>
+<div class="line"><span class="lineno"> 1648</span>    <span class="keywordflow">if</span> (!bpe || !<a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a> || !<a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a> || <a class="code hl_variable" href="true__bpe_8h.html#a59dd98a65ac03cdb1deea39c7580fb33">max_len</a> &lt;= 0) <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno"> 1649</span> </div>
-<div class="line"><span class="lineno"> 1650</span>    <span class="keywordtype">int</span> len = 0;</div>
-<div class="line"><span class="lineno"> 1651</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; <a class="code hl_variable" href="tokenizer_8h.html#a2f30fc798d162629916e2faa69137745">num_ids</a> &amp;&amp; len &lt; <a class="code hl_variable" href="true__bpe_8h.html#a59dd98a65ac03cdb1deea39c7580fb33">max_len</a> - 1; i++) {</div>
-<div class="line"><span class="lineno"> 1652</span>        int32_t <span class="keywordtype">id</span> = <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>[i];</div>
-<div class="line"><span class="lineno"> 1653</span>        <span class="keywordflow">if</span> (<span class="keywordtype">id</span> &lt; 0) <span class="keywordflow">continue</span>;</div>
+<div class="line"><span class="lineno"> 1650</span>    <span class="keywordflow">if</span> (bpe-&gt;config.<a class="code hl_variable" href="structCKBPEConfig.html#a8425351ff0b3ec6e13ab4dd55644911c">space_prefix_style</a> == <a class="code hl_enumvalue" href="tokenizer_8h.html#a28ac02199cd1d8b7d24c13952b86e9e6a78075f758c43702d3ee388d0c889d1be">CK_SPACE_PREFIX_AUTO</a>) {</div>
+<div class="line"><span class="lineno"> 1651</span>        <a class="code hl_function" href="#a43e5cb689cfbcd8b4f80920c1416d991">ck_true_bpe_detect_space_style</a>((CKTrueBPE *)bpe);</div>
+<div class="line"><span class="lineno"> 1652</span>    }</div>
+<div class="line"><span class="lineno"> 1653</span>    <a class="code hl_enumeration" href="tokenizer_8h.html#a28ac02199cd1d8b7d24c13952b86e9e6">CKSpacePrefixStyle</a> <a class="code hl_variable" href="tokenizer_8h.html#aebee6a319ed22559d77672c8b7663346">style</a> = bpe-&gt;config.<a class="code hl_variable" href="structCKBPEConfig.html#a8425351ff0b3ec6e13ab4dd55644911c">space_prefix_style</a>;</div>
 <div class="line"><span class="lineno"> 1654</span> </div>
-<div class="line"><span class="lineno"> 1655</span>        <span class="comment">/* Skip special tokens */</span></div>
-<div class="line"><span class="lineno"> 1656</span>        <span class="keywordflow">if</span> (<span class="keywordtype">id</span> == bpe-&gt;bos_id || <span class="keywordtype">id</span> == bpe-&gt;eos_id || <span class="keywordtype">id</span> == bpe-&gt;pad_id) {</div>
-<div class="line"><span class="lineno"> 1657</span>            <span class="keywordflow">continue</span>;</div>
-<div class="line"><span class="lineno"> 1658</span>        }</div>
+<div class="line"><span class="lineno"> 1655</span>    <span class="keywordtype">int</span> len = 0;</div>
+<div class="line"><span class="lineno"> 1656</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; <a class="code hl_variable" href="tokenizer_8h.html#a2f30fc798d162629916e2faa69137745">num_ids</a> &amp;&amp; len &lt; <a class="code hl_variable" href="true__bpe_8h.html#a59dd98a65ac03cdb1deea39c7580fb33">max_len</a> - 1; i++) {</div>
+<div class="line"><span class="lineno"> 1657</span>        int32_t <span class="keywordtype">id</span> = <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>[i];</div>
+<div class="line"><span class="lineno"> 1658</span>        <span class="keywordflow">if</span> (<span class="keywordtype">id</span> &lt; 0) <span class="keywordflow">continue</span>;</div>
 <div class="line"><span class="lineno"> 1659</span> </div>
-<div class="line"><span class="lineno"> 1660</span>        <span class="keyword">const</span> <span class="keywordtype">char</span> *<a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a> = <a class="code hl_function" href="#aa159885f672f877a611dd6ef903021b4">ck_true_bpe_id_to_token</a>(bpe, <span class="keywordtype">id</span>);</div>
-<div class="line"><span class="lineno"> 1661</span>        <span class="keywordflow">if</span> (!<a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>) <span class="keywordflow">continue</span>;</div>
-<div class="line"><span class="lineno"> 1662</span> </div>
-<div class="line"><span class="lineno"> 1663</span>        <span class="keywordflow">if</span> (<a class="code hl_variable" href="tokenizer_8h.html#aebee6a319ed22559d77672c8b7663346">style</a> == <a class="code hl_enumvalue" href="tokenizer_8h.html#a28ac02199cd1d8b7d24c13952b86e9e6ad4d8886d2e14e942cd49eac70933bd7b">CK_SPACE_PREFIX_ASCII</a>) {</div>
-<div class="line"><span class="lineno"> 1664</span>            <span class="keywordtype">int</span> token_len_ascii = (int)strlen(<a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>);</div>
-<div class="line"><span class="lineno"> 1665</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> j = 0; j &lt; token_len_ascii &amp;&amp; len &lt; <a class="code hl_variable" href="true__bpe_8h.html#a59dd98a65ac03cdb1deea39c7580fb33">max_len</a> - 1; ) {</div>
-<div class="line"><span class="lineno"> 1666</span>                <span class="keywordflow">if</span> (j + 2 &lt; token_len_ascii &amp;&amp;</div>
-<div class="line"><span class="lineno"> 1667</span>                    (<span class="keywordtype">unsigned</span> <span class="keywordtype">char</span>)<a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>[j] == 0xE2 &amp;&amp;</div>
-<div class="line"><span class="lineno"> 1668</span>                    (<span class="keywordtype">unsigned</span> <span class="keywordtype">char</span>)<a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>[j + 1] == 0x96 &amp;&amp;</div>
-<div class="line"><span class="lineno"> 1669</span>                    (<span class="keywordtype">unsigned</span> <span class="keywordtype">char</span>)<a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>[j + 2] == 0x81) {</div>
-<div class="line"><span class="lineno"> 1670</span>                    <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>[len++] = <span class="charliteral">&#39; &#39;</span>;</div>
-<div class="line"><span class="lineno"> 1671</span>                    j += 3;</div>
-<div class="line"><span class="lineno"> 1672</span>                    <span class="keywordflow">continue</span>;</div>
-<div class="line"><span class="lineno"> 1673</span>                }</div>
-<div class="line"><span class="lineno"> 1674</span>                <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>[len++] = <a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>[j++];</div>
-<div class="line"><span class="lineno"> 1675</span>            }</div>
-<div class="line"><span class="lineno"> 1676</span>            <span class="keywordflow">continue</span>;</div>
-<div class="line"><span class="lineno"> 1677</span>        }</div>
-<div class="line"><span class="lineno"> 1678</span> </div>
-<div class="line"><span class="lineno"> 1679</span>        <span class="keywordtype">int</span> token_len = (int)strlen(<a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>);</div>
-<div class="line"><span class="lineno"> 1680</span> </div>
-<div class="line"><span class="lineno"> 1681</span>        <span class="comment">/* Check for SentencePiece space marker ▁ (U+2581) at start */</span></div>
-<div class="line"><span class="lineno"> 1682</span>        <span class="keywordflow">if</span> (token_len &gt;= 3 &amp;&amp;</div>
-<div class="line"><span class="lineno"> 1683</span>            (<span class="keywordtype">unsigned</span> <span class="keywordtype">char</span>)<a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>[0] == 0xE2 &amp;&amp;</div>
-<div class="line"><span class="lineno"> 1684</span>            (<span class="keywordtype">unsigned</span> <span class="keywordtype">char</span>)<a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>[1] == 0x96 &amp;&amp;</div>
-<div class="line"><span class="lineno"> 1685</span>            (<span class="keywordtype">unsigned</span> <span class="keywordtype">char</span>)<a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>[2] == 0x81) {</div>
-<div class="line"><span class="lineno"> 1686</span>            <span class="comment">/* ▁ -&gt; space */</span></div>
-<div class="line"><span class="lineno"> 1687</span>            <span class="keywordflow">if</span> (len &lt; <a class="code hl_variable" href="true__bpe_8h.html#a59dd98a65ac03cdb1deea39c7580fb33">max_len</a> - 1) <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>[len++] = <span class="charliteral">&#39; &#39;</span>;</div>
-<div class="line"><span class="lineno"> 1688</span>            <a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a> += 3;</div>
-<div class="line"><span class="lineno"> 1689</span>            token_len -= 3;</div>
-<div class="line"><span class="lineno"> 1690</span>        }</div>
-<div class="line"><span class="lineno"> 1691</span> </div>
-<div class="line"><span class="lineno"> 1692</span>        <span class="comment">/* Process rest of token, decoding GPT-2 byte-level encoding */</span></div>
-<div class="line"><span class="lineno"> 1693</span>        <span class="keywordtype">int</span> pos = 0;</div>
-<div class="line"><span class="lineno"> 1694</span>        <span class="keywordflow">while</span> (pos &lt; token_len &amp;&amp; len &lt; <a class="code hl_variable" href="true__bpe_8h.html#a59dd98a65ac03cdb1deea39c7580fb33">max_len</a> - 1) {</div>
-<div class="line"><span class="lineno"> 1695</span>            <span class="keywordtype">int</span> cp = 0;</div>
-<div class="line"><span class="lineno"> 1696</span>            <span class="keywordtype">int</span> used = 0;</div>
-<div class="line"><span class="lineno"> 1697</span>            <span class="keywordflow">if</span> (<a class="code hl_function" href="case__spans_8h.html#aa48fa38956aea65f25476084ec3f2df1">decode_utf8_scalar</a>((<span class="keyword">const</span> <span class="keywordtype">unsigned</span> <span class="keywordtype">char</span> *)<a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a> + pos, token_len - pos, &amp;cp, &amp;used) == 0) {</div>
-<div class="line"><span class="lineno"> 1698</span>                <span class="keywordflow">if</span> (cp == 0x2581) {</div>
-<div class="line"><span class="lineno"> 1699</span>                    <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>[len++] = <span class="charliteral">&#39; &#39;</span>;</div>
-<div class="line"><span class="lineno"> 1700</span>                } <span class="keywordflow">else</span> {</div>
-<div class="line"><span class="lineno"> 1701</span>                    <span class="keywordtype">int</span> decoded = <a class="code hl_function" href="#adbdd1e399e5cf10ba8353d21ffabdad5">gpt2_codepoint_to_byte</a>(cp);</div>
-<div class="line"><span class="lineno"> 1702</span>                    <span class="keywordflow">if</span> (decoded &gt;= 0) {</div>
-<div class="line"><span class="lineno"> 1703</span>                        <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>[len++] = (char)decoded;</div>
-<div class="line"><span class="lineno"> 1704</span>                    } <span class="keywordflow">else</span> {</div>
-<div class="line"><span class="lineno"> 1705</span>                        <span class="comment">/* Not part of byte-level mapping: preserve original UTF-8 bytes. */</span></div>
-<div class="line"><span class="lineno"> 1706</span>                        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> j = 0; j &lt; used &amp;&amp; pos + j &lt; token_len &amp;&amp; len &lt; <a class="code hl_variable" href="true__bpe_8h.html#a59dd98a65ac03cdb1deea39c7580fb33">max_len</a> - 1; j++) {</div>
-<div class="line"><span class="lineno"> 1707</span>                            <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>[len++] = <a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>[pos + j];</div>
-<div class="line"><span class="lineno"> 1708</span>                        }</div>
-<div class="line"><span class="lineno"> 1709</span>                    }</div>
-<div class="line"><span class="lineno"> 1710</span>                }</div>
-<div class="line"><span class="lineno"> 1711</span>                pos += used;</div>
-<div class="line"><span class="lineno"> 1712</span>            } <span class="keywordflow">else</span> {</div>
-<div class="line"><span class="lineno"> 1713</span>                <span class="comment">/* Invalid UTF-8 in token string: copy one byte to avoid stalling. */</span></div>
-<div class="line"><span class="lineno"> 1714</span>                <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>[len++] = <a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>[pos];</div>
-<div class="line"><span class="lineno"> 1715</span>                pos += 1;</div>
-<div class="line"><span class="lineno"> 1716</span>            }</div>
-<div class="line"><span class="lineno"> 1717</span>        }</div>
-<div class="line"><span class="lineno"> 1718</span>    }</div>
-<div class="line"><span class="lineno"> 1719</span> </div>
-<div class="line"><span class="lineno"> 1720</span>    <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>[len] = <span class="charliteral">&#39;\0&#39;</span>;</div>
-<div class="line"><span class="lineno"> 1721</span>    <span class="keywordflow">return</span> len;</div>
-<div class="line"><span class="lineno"> 1722</span>}</div>
+<div class="line"><span class="lineno"> 1660</span>        <span class="comment">/* Skip special tokens */</span></div>
+<div class="line"><span class="lineno"> 1661</span>        <span class="keywordflow">if</span> (<span class="keywordtype">id</span> == bpe-&gt;bos_id || <span class="keywordtype">id</span> == bpe-&gt;eos_id || <span class="keywordtype">id</span> == bpe-&gt;pad_id) {</div>
+<div class="line"><span class="lineno"> 1662</span>            <span class="keywordflow">continue</span>;</div>
+<div class="line"><span class="lineno"> 1663</span>        }</div>
+<div class="line"><span class="lineno"> 1664</span> </div>
+<div class="line"><span class="lineno"> 1665</span>        <span class="keyword">const</span> <span class="keywordtype">char</span> *<a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a> = <a class="code hl_function" href="#aa159885f672f877a611dd6ef903021b4">ck_true_bpe_id_to_token</a>(bpe, <span class="keywordtype">id</span>);</div>
+<div class="line"><span class="lineno"> 1666</span>        <span class="keywordflow">if</span> (!<a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>) <span class="keywordflow">continue</span>;</div>
+<div class="line"><span class="lineno"> 1667</span> </div>
+<div class="line"><span class="lineno"> 1668</span>        <span class="keywordflow">if</span> (<a class="code hl_variable" href="tokenizer_8h.html#aebee6a319ed22559d77672c8b7663346">style</a> == <a class="code hl_enumvalue" href="tokenizer_8h.html#a28ac02199cd1d8b7d24c13952b86e9e6ad4d8886d2e14e942cd49eac70933bd7b">CK_SPACE_PREFIX_ASCII</a>) {</div>
+<div class="line"><span class="lineno"> 1669</span>            <span class="keywordtype">int</span> token_len_ascii = (int)strlen(<a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>);</div>
+<div class="line"><span class="lineno"> 1670</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> j = 0; j &lt; token_len_ascii &amp;&amp; len &lt; <a class="code hl_variable" href="true__bpe_8h.html#a59dd98a65ac03cdb1deea39c7580fb33">max_len</a> - 1; ) {</div>
+<div class="line"><span class="lineno"> 1671</span>                <span class="keywordflow">if</span> (j + 2 &lt; token_len_ascii &amp;&amp;</div>
+<div class="line"><span class="lineno"> 1672</span>                    (<span class="keywordtype">unsigned</span> <span class="keywordtype">char</span>)<a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>[j] == 0xE2 &amp;&amp;</div>
+<div class="line"><span class="lineno"> 1673</span>                    (<span class="keywordtype">unsigned</span> <span class="keywordtype">char</span>)<a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>[j + 1] == 0x96 &amp;&amp;</div>
+<div class="line"><span class="lineno"> 1674</span>                    (<span class="keywordtype">unsigned</span> <span class="keywordtype">char</span>)<a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>[j + 2] == 0x81) {</div>
+<div class="line"><span class="lineno"> 1675</span>                    <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>[len++] = <span class="charliteral">&#39; &#39;</span>;</div>
+<div class="line"><span class="lineno"> 1676</span>                    j += 3;</div>
+<div class="line"><span class="lineno"> 1677</span>                    <span class="keywordflow">continue</span>;</div>
+<div class="line"><span class="lineno"> 1678</span>                }</div>
+<div class="line"><span class="lineno"> 1679</span>                <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>[len++] = <a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>[j++];</div>
+<div class="line"><span class="lineno"> 1680</span>            }</div>
+<div class="line"><span class="lineno"> 1681</span>            <span class="keywordflow">continue</span>;</div>
+<div class="line"><span class="lineno"> 1682</span>        }</div>
+<div class="line"><span class="lineno"> 1683</span> </div>
+<div class="line"><span class="lineno"> 1684</span>        <span class="keywordtype">int</span> token_len = (int)strlen(<a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>);</div>
+<div class="line"><span class="lineno"> 1685</span> </div>
+<div class="line"><span class="lineno"> 1686</span>        <span class="comment">/* Check for SentencePiece space marker ▁ (U+2581) at start */</span></div>
+<div class="line"><span class="lineno"> 1687</span>        <span class="keywordflow">if</span> (token_len &gt;= 3 &amp;&amp;</div>
+<div class="line"><span class="lineno"> 1688</span>            (<span class="keywordtype">unsigned</span> <span class="keywordtype">char</span>)<a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>[0] == 0xE2 &amp;&amp;</div>
+<div class="line"><span class="lineno"> 1689</span>            (<span class="keywordtype">unsigned</span> <span class="keywordtype">char</span>)<a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>[1] == 0x96 &amp;&amp;</div>
+<div class="line"><span class="lineno"> 1690</span>            (<span class="keywordtype">unsigned</span> <span class="keywordtype">char</span>)<a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>[2] == 0x81) {</div>
+<div class="line"><span class="lineno"> 1691</span>            <span class="comment">/* ▁ -&gt; space */</span></div>
+<div class="line"><span class="lineno"> 1692</span>            <span class="keywordflow">if</span> (len &lt; <a class="code hl_variable" href="true__bpe_8h.html#a59dd98a65ac03cdb1deea39c7580fb33">max_len</a> - 1) <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>[len++] = <span class="charliteral">&#39; &#39;</span>;</div>
+<div class="line"><span class="lineno"> 1693</span>            <a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a> += 3;</div>
+<div class="line"><span class="lineno"> 1694</span>            token_len -= 3;</div>
+<div class="line"><span class="lineno"> 1695</span>        }</div>
+<div class="line"><span class="lineno"> 1696</span> </div>
+<div class="line"><span class="lineno"> 1697</span>        <span class="comment">/* Process rest of token, decoding GPT-2 byte-level encoding */</span></div>
+<div class="line"><span class="lineno"> 1698</span>        <span class="keywordtype">int</span> pos = 0;</div>
+<div class="line"><span class="lineno"> 1699</span>        <span class="keywordflow">while</span> (pos &lt; token_len &amp;&amp; len &lt; <a class="code hl_variable" href="true__bpe_8h.html#a59dd98a65ac03cdb1deea39c7580fb33">max_len</a> - 1) {</div>
+<div class="line"><span class="lineno"> 1700</span>            <span class="keywordtype">int</span> cp = 0;</div>
+<div class="line"><span class="lineno"> 1701</span>            <span class="keywordtype">int</span> used = 0;</div>
+<div class="line"><span class="lineno"> 1702</span>            <span class="keywordflow">if</span> (<a class="code hl_function" href="case__spans_8h.html#aa48fa38956aea65f25476084ec3f2df1">decode_utf8_scalar</a>((<span class="keyword">const</span> <span class="keywordtype">unsigned</span> <span class="keywordtype">char</span> *)<a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a> + pos, token_len - pos, &amp;cp, &amp;used) == 0) {</div>
+<div class="line"><span class="lineno"> 1703</span>                <span class="keywordflow">if</span> (cp == 0x2581) {</div>
+<div class="line"><span class="lineno"> 1704</span>                    <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>[len++] = <span class="charliteral">&#39; &#39;</span>;</div>
+<div class="line"><span class="lineno"> 1705</span>                } <span class="keywordflow">else</span> {</div>
+<div class="line"><span class="lineno"> 1706</span>                    <span class="keywordtype">int</span> decoded = <a class="code hl_function" href="#adbdd1e399e5cf10ba8353d21ffabdad5">gpt2_codepoint_to_byte</a>(cp);</div>
+<div class="line"><span class="lineno"> 1707</span>                    <span class="keywordflow">if</span> (decoded &gt;= 0) {</div>
+<div class="line"><span class="lineno"> 1708</span>                        <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>[len++] = (char)decoded;</div>
+<div class="line"><span class="lineno"> 1709</span>                    } <span class="keywordflow">else</span> {</div>
+<div class="line"><span class="lineno"> 1710</span>                        <span class="comment">/* Not part of byte-level mapping: preserve original UTF-8 bytes. */</span></div>
+<div class="line"><span class="lineno"> 1711</span>                        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> j = 0; j &lt; used &amp;&amp; pos + j &lt; token_len &amp;&amp; len &lt; <a class="code hl_variable" href="true__bpe_8h.html#a59dd98a65ac03cdb1deea39c7580fb33">max_len</a> - 1; j++) {</div>
+<div class="line"><span class="lineno"> 1712</span>                            <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>[len++] = <a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>[pos + j];</div>
+<div class="line"><span class="lineno"> 1713</span>                        }</div>
+<div class="line"><span class="lineno"> 1714</span>                    }</div>
+<div class="line"><span class="lineno"> 1715</span>                }</div>
+<div class="line"><span class="lineno"> 1716</span>                pos += used;</div>
+<div class="line"><span class="lineno"> 1717</span>            } <span class="keywordflow">else</span> {</div>
+<div class="line"><span class="lineno"> 1718</span>                <span class="comment">/* Invalid UTF-8 in token string: copy one byte to avoid stalling. */</span></div>
+<div class="line"><span class="lineno"> 1719</span>                <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>[len++] = <a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>[pos];</div>
+<div class="line"><span class="lineno"> 1720</span>                pos += 1;</div>
+<div class="line"><span class="lineno"> 1721</span>            }</div>
+<div class="line"><span class="lineno"> 1722</span>        }</div>
+<div class="line"><span class="lineno"> 1723</span>    }</div>
+<div class="line"><span class="lineno"> 1724</span> </div>
+<div class="line"><span class="lineno"> 1725</span>    <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>[len] = <span class="charliteral">&#39;\0&#39;</span>;</div>
+<div class="line"><span class="lineno"> 1726</span>    <span class="keywordflow">return</span> len;</div>
+<div class="line"><span class="lineno"> 1727</span>}</div>
 <div class="ttc" id="acase__spans_8h_html_aa48fa38956aea65f25476084ec3f2df1"><div class="ttname"><a href="case__spans_8h.html#aa48fa38956aea65f25476084ec3f2df1">decode_utf8_scalar</a></div><div class="ttdeci">static int decode_utf8_scalar(const unsigned char *s, int len, int *out_cp, int *out_used)</div><div class="ttdef"><b>Definition</b> <a href="case__spans_8h_source.html#l00081">case_spans.h:81</a></div></div>
 <div class="ttc" id="atokenizer_8h_html_a115bba665e9d8c38fea5507a93c4749c"><div class="ttname"><a href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a></div><div class="ttdeci">const int32_t * ids</div><div class="ttdef"><b>Definition</b> <a href="tokenizer_8h_source.html#l00450">tokenizer.h:450</a></div></div>
 <div class="ttc" id="atokenizer_8h_html_a28ac02199cd1d8b7d24c13952b86e9e6"><div class="ttname"><a href="tokenizer_8h.html#a28ac02199cd1d8b7d24c13952b86e9e6">CKSpacePrefixStyle</a></div><div class="ttdeci">CKSpacePrefixStyle</div><div class="ttdef"><b>Definition</b> <a href="tokenizer_8h_source.html#l00061">tokenizer.h:61</a></div></div>
@@ -969,10 +993,10 @@ Functions</h2></td></tr>
 <div class="ttc" id="atokenizer_8h_html_aebee6a319ed22559d77672c8b7663346"><div class="ttname"><a href="tokenizer_8h.html#aebee6a319ed22559d77672c8b7663346">style</a></div><div class="ttdeci">CKSpacePrefixStyle style</div><div class="ttdef"><b>Definition</b> <a href="tokenizer_8h_source.html#l00292">tokenizer.h:292</a></div></div>
 <div class="ttc" id="atrue__bpe_8c_html_a43e5cb689cfbcd8b4f80920c1416d991"><div class="ttname"><a href="#a43e5cb689cfbcd8b4f80920c1416d991">ck_true_bpe_detect_space_style</a></div><div class="ttdeci">CKSpacePrefixStyle ck_true_bpe_detect_space_style(CKTrueBPE *bpe)</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8c_source.html#l00643">true_bpe.c:643</a></div></div>
 <div class="ttc" id="atrue__bpe_8c_html_aa159885f672f877a611dd6ef903021b4"><div class="ttname"><a href="#aa159885f672f877a611dd6ef903021b4">ck_true_bpe_id_to_token</a></div><div class="ttdeci">const char * ck_true_bpe_id_to_token(const CKTrueBPE *bpe, int32_t id)</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8c_source.html#l00634">true_bpe.c:634</a></div></div>
-<div class="ttc" id="atrue__bpe_8c_html_adbdd1e399e5cf10ba8353d21ffabdad5"><div class="ttname"><a href="#adbdd1e399e5cf10ba8353d21ffabdad5">gpt2_codepoint_to_byte</a></div><div class="ttdeci">static int gpt2_codepoint_to_byte(int cp)</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8c_source.html#l01628">true_bpe.c:1628</a></div></div>
-<div class="ttc" id="atrue__bpe_8h_html_a59dd98a65ac03cdb1deea39c7580fb33"><div class="ttname"><a href="true__bpe_8h.html#a59dd98a65ac03cdb1deea39c7580fb33">max_len</a></div><div class="ttdeci">const int32_t int char int max_len</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00318">true_bpe.h:318</a></div></div>
+<div class="ttc" id="atrue__bpe_8c_html_adbdd1e399e5cf10ba8353d21ffabdad5"><div class="ttname"><a href="#adbdd1e399e5cf10ba8353d21ffabdad5">gpt2_codepoint_to_byte</a></div><div class="ttdeci">static int gpt2_codepoint_to_byte(int cp)</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8c_source.html#l01633">true_bpe.c:1633</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_a59dd98a65ac03cdb1deea39c7580fb33"><div class="ttname"><a href="true__bpe_8h.html#a59dd98a65ac03cdb1deea39c7580fb33">max_len</a></div><div class="ttdeci">const int32_t int char int max_len</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00320">true_bpe.h:320</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="tokenizer_8h_source.html#l00065">CK_SPACE_PREFIX_ASCII</a>, <a class="el" href="tokenizer_8h_source.html#l00062">CK_SPACE_PREFIX_AUTO</a>, <a class="el" href="true__bpe_8c_source.html#l00643">ck_true_bpe_detect_space_style()</a>, <a class="el" href="true__bpe_8c_source.html#l00634">ck_true_bpe_id_to_token()</a>, <a class="el" href="case__spans_8h_source.html#l00081">decode_utf8_scalar()</a>, <a class="el" href="true__bpe_8c_source.html#l01628">gpt2_codepoint_to_byte()</a>, <a class="el" href="tokenizer_8h_source.html#l00450">ids</a>, <a class="el" href="true__bpe_8h_source.html#l00318">max_len</a>, <a class="el" href="tokenizer_8h_source.html#l00451">num_ids</a>, <a class="el" href="true__bpe_8h_source.html#l00070">CKBPEConfig::space_prefix_style</a>, <a class="el" href="tokenizer_8h_source.html#l00292">style</a>, <a class="el" href="tokenizer_8h_source.html#l00570">text</a>, and <a class="el" href="tokenizer_8h_source.html#l00311">token</a>.</p>
+<p class="reference">References <a class="el" href="tokenizer_8h_source.html#l00065">CK_SPACE_PREFIX_ASCII</a>, <a class="el" href="tokenizer_8h_source.html#l00062">CK_SPACE_PREFIX_AUTO</a>, <a class="el" href="true__bpe_8c_source.html#l00643">ck_true_bpe_detect_space_style()</a>, <a class="el" href="true__bpe_8c_source.html#l00634">ck_true_bpe_id_to_token()</a>, <a class="el" href="case__spans_8h_source.html#l00081">decode_utf8_scalar()</a>, <a class="el" href="true__bpe_8c_source.html#l01633">gpt2_codepoint_to_byte()</a>, <a class="el" href="tokenizer_8h_source.html#l00450">ids</a>, <a class="el" href="true__bpe_8h_source.html#l00320">max_len</a>, <a class="el" href="tokenizer_8h_source.html#l00451">num_ids</a>, <a class="el" href="true__bpe_8h_source.html#l00072">CKBPEConfig::space_prefix_style</a>, <a class="el" href="tokenizer_8h_source.html#l00292">style</a>, <a class="el" href="tokenizer_8h_source.html#l00570">text</a>, and <a class="el" href="tokenizer_8h_source.html#l00311">token</a>.</p>
 
 </div>
 </div>
@@ -1033,9 +1057,9 @@ Functions</h2></td></tr>
 <div class="ttc" id="atokenizer_8h_html_a28ac02199cd1d8b7d24c13952b86e9e6a78c91e3a7c0c7ffa315393e524df931b"><div class="ttname"><a href="tokenizer_8h.html#a28ac02199cd1d8b7d24c13952b86e9e6a78c91e3a7c0c7ffa315393e524df931b">CK_SPACE_PREFIX_SPM</a></div><div class="ttdeci">@ CK_SPACE_PREFIX_SPM</div><div class="ttdef"><b>Definition</b> <a href="tokenizer_8h_source.html#l00064">tokenizer.h:64</a></div></div>
 <div class="ttc" id="atokenizer_8h_html_a28ac02199cd1d8b7d24c13952b86e9e6a7fcf6d5e4746461773fe5d284d96458a"><div class="ttname"><a href="tokenizer_8h.html#a28ac02199cd1d8b7d24c13952b86e9e6a7fcf6d5e4746461773fe5d284d96458a">CK_SPACE_PREFIX_GPT2</a></div><div class="ttdeci">@ CK_SPACE_PREFIX_GPT2</div><div class="ttdef"><b>Definition</b> <a href="tokenizer_8h_source.html#l00063">tokenizer.h:63</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="tokenizer_8h_source.html#l00065">CK_SPACE_PREFIX_ASCII</a>, <a class="el" href="tokenizer_8h_source.html#l00062">CK_SPACE_PREFIX_AUTO</a>, <a class="el" href="tokenizer_8h_source.html#l00063">CK_SPACE_PREFIX_GPT2</a>, <a class="el" href="tokenizer_8h_source.html#l00064">CK_SPACE_PREFIX_SPM</a>, <a class="el" href="true__bpe_8h_source.html#l00070">CKBPEConfig::space_prefix_style</a>, and <a class="el" href="tokenizer_8h_source.html#l00311">token</a>.</p>
+<p class="reference">References <a class="el" href="tokenizer_8h_source.html#l00065">CK_SPACE_PREFIX_ASCII</a>, <a class="el" href="tokenizer_8h_source.html#l00062">CK_SPACE_PREFIX_AUTO</a>, <a class="el" href="tokenizer_8h_source.html#l00063">CK_SPACE_PREFIX_GPT2</a>, <a class="el" href="tokenizer_8h_source.html#l00064">CK_SPACE_PREFIX_SPM</a>, <a class="el" href="true__bpe_8h_source.html#l00072">CKBPEConfig::space_prefix_style</a>, and <a class="el" href="tokenizer_8h_source.html#l00311">token</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l01642">ck_true_bpe_decode()</a>, <a class="el" href="true__bpe_8c_source.html#l01542">ck_true_bpe_encode()</a>, and <a class="el" href="true__bpe_8c_source.html#l01214">init_tokens_from_text()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l01647">ck_true_bpe_decode()</a>, <a class="el" href="true__bpe_8c_source.html#l01547">ck_true_bpe_encode()</a>, and <a class="el" href="true__bpe_8c_source.html#l01214">init_tokens_from_text()</a>.</p>
 
 </div>
 </div>
@@ -1073,92 +1097,92 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="true__bpe_8c_source.html#l01542">1542</a> of file <a class="el" href="true__bpe_8c_source.html">true_bpe.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno"> 1542</span>                                                                                                  {</div>
-<div class="line"><span class="lineno"> 1543</span>    <span class="keywordflow">if</span> (!bpe || !<a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a> || !<a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a> || <a class="code hl_variable" href="true__bpe_8h.html#af38a13771322b9d2789f65e76800d12a">max_ids</a> &lt;= 0) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno"> 1544</span>    <span class="keywordflow">if</span> (<a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a> &lt; 0) {</div>
-<div class="line"><span class="lineno"> 1545</span>        <span class="keywordtype">size_t</span> inferred_len = strlen(<a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>);</div>
-<div class="line"><span class="lineno"> 1546</span>        <span class="keywordflow">if</span> (inferred_len &gt; INT_MAX) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno"> 1547</span>        <a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a> = (int)inferred_len;</div>
-<div class="line"><span class="lineno"> 1548</span>    }</div>
-<div class="line"><span class="lineno"> 1549</span>    <span class="keywordflow">if</span> (<a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a> == 0) <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno"> 1550</span> </div>
-<div class="line"><span class="lineno"> 1551</span>    <span class="comment">/* Auto-detect space style if needed */</span></div>
-<div class="line"><span class="lineno"> 1552</span>    <span class="keywordflow">if</span> (bpe-&gt;config.<a class="code hl_variable" href="structCKBPEConfig.html#a8425351ff0b3ec6e13ab4dd55644911c">space_prefix_style</a> == <a class="code hl_enumvalue" href="tokenizer_8h.html#a28ac02199cd1d8b7d24c13952b86e9e6a78075f758c43702d3ee388d0c889d1be">CK_SPACE_PREFIX_AUTO</a>) {</div>
-<div class="line"><span class="lineno"> 1553</span>        <a class="code hl_function" href="#a43e5cb689cfbcd8b4f80920c1416d991">ck_true_bpe_detect_space_style</a>(bpe);</div>
-<div class="line"><span class="lineno"> 1554</span>    }</div>
+<p class="definition">Definition at line <a class="el" href="true__bpe_8c_source.html#l01547">1547</a> of file <a class="el" href="true__bpe_8c_source.html">true_bpe.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno"> 1547</span>                                                                                                  {</div>
+<div class="line"><span class="lineno"> 1548</span>    <span class="keywordflow">if</span> (!bpe || !<a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a> || !<a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a> || <a class="code hl_variable" href="true__bpe_8h.html#af38a13771322b9d2789f65e76800d12a">max_ids</a> &lt;= 0) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno"> 1549</span>    <span class="keywordflow">if</span> (<a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a> &lt; 0) {</div>
+<div class="line"><span class="lineno"> 1550</span>        <span class="keywordtype">size_t</span> inferred_len = strlen(<a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>);</div>
+<div class="line"><span class="lineno"> 1551</span>        <span class="keywordflow">if</span> (inferred_len &gt; INT_MAX) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno"> 1552</span>        <a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a> = (int)inferred_len;</div>
+<div class="line"><span class="lineno"> 1553</span>    }</div>
+<div class="line"><span class="lineno"> 1554</span>    <span class="keywordflow">if</span> (<a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a> == 0) <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno"> 1555</span> </div>
-<div class="line"><span class="lineno"> 1556</span>    <span class="keywordtype">int</span> out_idx = 0;</div>
-<div class="line"><span class="lineno"> 1557</span> </div>
-<div class="line"><span class="lineno"> 1558</span>    <span class="comment">/* A publisher template may already spell out BOS. Do not prepend it a</span></div>
-<div class="line"><span class="lineno"> 1559</span><span class="comment">     * second time when it is the first exact special token in the prompt. */</span></div>
-<div class="line"><span class="lineno"> 1560</span>    <span class="keywordtype">int</span> leading_special = <a class="code hl_function" href="#aa55a40014a7c834ab58b172d1a1b62f2">match_special_token</a>(bpe, <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>, <a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a>, 0);</div>
-<div class="line"><span class="lineno"> 1561</span>    <span class="keywordtype">bool</span> explicit_bos = leading_special &gt;= 0 &amp;&amp;</div>
-<div class="line"><span class="lineno"> 1562</span>        bpe-&gt;special_tokens[leading_special].id == bpe-&gt;bos_id;</div>
-<div class="line"><span class="lineno"> 1563</span>    <span class="keywordflow">if</span> (bpe-&gt;config.<a class="code hl_variable" href="structCKBPEConfig.html#abfb01eec95857319bd1dafbaf6336238">add_bos</a> &amp;&amp; bpe-&gt;bos_id &gt;= 0 &amp;&amp; !explicit_bos) {</div>
-<div class="line"><span class="lineno"> 1564</span>        <span class="keywordflow">if</span> (out_idx &gt;= <a class="code hl_variable" href="true__bpe_8h.html#af38a13771322b9d2789f65e76800d12a">max_ids</a>) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno"> 1565</span>        <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>[out_idx++] = bpe-&gt;bos_id;</div>
-<div class="line"><span class="lineno"> 1566</span>    }</div>
-<div class="line"><span class="lineno"> 1567</span> </div>
-<div class="line"><span class="lineno"> 1568</span>    <span class="comment">/* If no special tokens registered, use fast path */</span></div>
-<div class="line"><span class="lineno"> 1569</span>    <span class="keywordflow">if</span> (bpe-&gt;num_special_tokens == 0) {</div>
-<div class="line"><span class="lineno"> 1570</span>        <span class="keywordtype">int</span> segment_count = <a class="code hl_function" href="#a30574b55ec72a727488295e15314071a">encode_text_segment</a>(bpe, <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>, <a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a>, <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a> + out_idx, <a class="code hl_variable" href="true__bpe_8h.html#af38a13771322b9d2789f65e76800d12a">max_ids</a> - out_idx);</div>
-<div class="line"><span class="lineno"> 1571</span>        <span class="keywordflow">if</span> (segment_count &lt; 0) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno"> 1572</span>        out_idx += segment_count;</div>
-<div class="line"><span class="lineno"> 1573</span>    } <span class="keywordflow">else</span> {</div>
-<div class="line"><span class="lineno"> 1574</span>        <span class="comment">/* Scan for special tokens and encode segments between them */</span></div>
-<div class="line"><span class="lineno"> 1575</span>        <span class="keywordtype">int</span> pos = 0;</div>
-<div class="line"><span class="lineno"> 1576</span>        <span class="keywordtype">int</span> segment_start = 0;</div>
-<div class="line"><span class="lineno"> 1577</span> </div>
-<div class="line"><span class="lineno"> 1578</span>        <span class="keywordflow">while</span> (pos &lt; <a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a>) {</div>
-<div class="line"><span class="lineno"> 1579</span>            <span class="keywordtype">int</span> match = <a class="code hl_function" href="#aa55a40014a7c834ab58b172d1a1b62f2">match_special_token</a>(bpe, <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>, <a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a>, pos);</div>
-<div class="line"><span class="lineno"> 1580</span> </div>
-<div class="line"><span class="lineno"> 1581</span>            <span class="keywordflow">if</span> (match &gt;= 0) {</div>
-<div class="line"><span class="lineno"> 1582</span>                <span class="comment">/* Found special token - first encode any text before it */</span></div>
-<div class="line"><span class="lineno"> 1583</span>                <span class="keywordflow">if</span> (pos &gt; segment_start) {</div>
-<div class="line"><span class="lineno"> 1584</span>                    <span class="keywordtype">int</span> seg_len = pos - segment_start;</div>
-<div class="line"><span class="lineno"> 1585</span>                    <span class="keywordtype">int</span> segment_count = <a class="code hl_function" href="#a30574b55ec72a727488295e15314071a">encode_text_segment</a>(bpe, <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a> + segment_start, seg_len,</div>
-<div class="line"><span class="lineno"> 1586</span>                                                            <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a> + out_idx, <a class="code hl_variable" href="true__bpe_8h.html#af38a13771322b9d2789f65e76800d12a">max_ids</a> - out_idx);</div>
-<div class="line"><span class="lineno"> 1587</span>                    <span class="keywordflow">if</span> (segment_count &lt; 0) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno"> 1588</span>                    out_idx += segment_count;</div>
-<div class="line"><span class="lineno"> 1589</span>                }</div>
-<div class="line"><span class="lineno"> 1590</span> </div>
-<div class="line"><span class="lineno"> 1591</span>                <span class="comment">/* Output the special token ID */</span></div>
-<div class="line"><span class="lineno"> 1592</span>                <span class="keywordflow">if</span> (out_idx &gt;= <a class="code hl_variable" href="true__bpe_8h.html#af38a13771322b9d2789f65e76800d12a">max_ids</a>) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno"> 1593</span>                <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>[out_idx++] = bpe-&gt;special_tokens[match].id;</div>
-<div class="line"><span class="lineno"> 1594</span> </div>
-<div class="line"><span class="lineno"> 1595</span>                <span class="comment">/* Advance past the special token */</span></div>
-<div class="line"><span class="lineno"> 1596</span>                pos += bpe-&gt;special_tokens[match].len;</div>
-<div class="line"><span class="lineno"> 1597</span>                segment_start = pos;</div>
-<div class="line"><span class="lineno"> 1598</span>            } <span class="keywordflow">else</span> {</div>
-<div class="line"><span class="lineno"> 1599</span>                <span class="comment">/* No special token here, advance to next character */</span></div>
-<div class="line"><span class="lineno"> 1600</span>                pos++;</div>
-<div class="line"><span class="lineno"> 1601</span>            }</div>
-<div class="line"><span class="lineno"> 1602</span>        }</div>
-<div class="line"><span class="lineno"> 1603</span> </div>
-<div class="line"><span class="lineno"> 1604</span>        <span class="comment">/* Encode any remaining text after last special token */</span></div>
-<div class="line"><span class="lineno"> 1605</span>        <span class="keywordflow">if</span> (segment_start &lt; <a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a>) {</div>
-<div class="line"><span class="lineno"> 1606</span>            <span class="keywordtype">int</span> segment_count = <a class="code hl_function" href="#a30574b55ec72a727488295e15314071a">encode_text_segment</a>(bpe, <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a> + segment_start, <a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a> - segment_start,</div>
-<div class="line"><span class="lineno"> 1607</span>                                                    <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a> + out_idx, <a class="code hl_variable" href="true__bpe_8h.html#af38a13771322b9d2789f65e76800d12a">max_ids</a> - out_idx);</div>
-<div class="line"><span class="lineno"> 1608</span>            <span class="keywordflow">if</span> (segment_count &lt; 0) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno"> 1609</span>            out_idx += segment_count;</div>
-<div class="line"><span class="lineno"> 1610</span>        }</div>
-<div class="line"><span class="lineno"> 1611</span>    }</div>
-<div class="line"><span class="lineno"> 1612</span> </div>
-<div class="line"><span class="lineno"> 1613</span>    <span class="comment">/* Add EOS token if configured */</span></div>
-<div class="line"><span class="lineno"> 1614</span>    <span class="keywordflow">if</span> (bpe-&gt;config.<a class="code hl_variable" href="structCKBPEConfig.html#af3e1a881a51c302240ff8581f4cfcba5">add_eos</a> &amp;&amp; bpe-&gt;eos_id &gt;= 0) {</div>
-<div class="line"><span class="lineno"> 1615</span>        <span class="keywordflow">if</span> (out_idx &gt;= <a class="code hl_variable" href="true__bpe_8h.html#af38a13771322b9d2789f65e76800d12a">max_ids</a>) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno"> 1616</span>        <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>[out_idx++] = bpe-&gt;eos_id;</div>
-<div class="line"><span class="lineno"> 1617</span>    }</div>
-<div class="line"><span class="lineno"> 1618</span> </div>
-<div class="line"><span class="lineno"> 1619</span>    <span class="keywordflow">return</span> out_idx;</div>
-<div class="line"><span class="lineno"> 1620</span>}</div>
-<div class="ttc" id="atrue__bpe_8c_html_a30574b55ec72a727488295e15314071a"><div class="ttname"><a href="#a30574b55ec72a727488295e15314071a">encode_text_segment</a></div><div class="ttdeci">static int encode_text_segment(CKTrueBPE *bpe, const char *text, int text_len, int32_t *ids, int max_ids)</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8c_source.html#l01433">true_bpe.c:1433</a></div></div>
-<div class="ttc" id="atrue__bpe_8c_html_aa55a40014a7c834ab58b172d1a1b62f2"><div class="ttname"><a href="#aa55a40014a7c834ab58b172d1a1b62f2">match_special_token</a></div><div class="ttdeci">static int match_special_token(const CKTrueBPE *bpe, const char *text, int text_len, int pos)</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8c_source.html#l01524">true_bpe.c:1524</a></div></div>
-<div class="ttc" id="atrue__bpe_8h_html_a888f9023ee38c1b409b124b34c084f55"><div class="ttname"><a href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a></div><div class="ttdeci">const char int text_len</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00292">true_bpe.h:292</a></div></div>
-<div class="ttc" id="atrue__bpe_8h_html_af38a13771322b9d2789f65e76800d12a"><div class="ttname"><a href="true__bpe_8h.html#af38a13771322b9d2789f65e76800d12a">max_ids</a></div><div class="ttdeci">const char int int32_t int max_ids</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00294">true_bpe.h:294</a></div></div>
+<div class="line"><span class="lineno"> 1556</span>    <span class="comment">/* Auto-detect space style if needed */</span></div>
+<div class="line"><span class="lineno"> 1557</span>    <span class="keywordflow">if</span> (bpe-&gt;config.<a class="code hl_variable" href="structCKBPEConfig.html#a8425351ff0b3ec6e13ab4dd55644911c">space_prefix_style</a> == <a class="code hl_enumvalue" href="tokenizer_8h.html#a28ac02199cd1d8b7d24c13952b86e9e6a78075f758c43702d3ee388d0c889d1be">CK_SPACE_PREFIX_AUTO</a>) {</div>
+<div class="line"><span class="lineno"> 1558</span>        <a class="code hl_function" href="#a43e5cb689cfbcd8b4f80920c1416d991">ck_true_bpe_detect_space_style</a>(bpe);</div>
+<div class="line"><span class="lineno"> 1559</span>    }</div>
+<div class="line"><span class="lineno"> 1560</span> </div>
+<div class="line"><span class="lineno"> 1561</span>    <span class="keywordtype">int</span> out_idx = 0;</div>
+<div class="line"><span class="lineno"> 1562</span> </div>
+<div class="line"><span class="lineno"> 1563</span>    <span class="comment">/* A publisher template may already spell out BOS. Do not prepend it a</span></div>
+<div class="line"><span class="lineno"> 1564</span><span class="comment">     * second time when it is the first exact special token in the prompt. */</span></div>
+<div class="line"><span class="lineno"> 1565</span>    <span class="keywordtype">int</span> leading_special = <a class="code hl_function" href="#aa55a40014a7c834ab58b172d1a1b62f2">match_special_token</a>(bpe, <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>, <a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a>, 0);</div>
+<div class="line"><span class="lineno"> 1566</span>    <span class="keywordtype">bool</span> explicit_bos = leading_special &gt;= 0 &amp;&amp;</div>
+<div class="line"><span class="lineno"> 1567</span>        bpe-&gt;special_tokens[leading_special].id == bpe-&gt;bos_id;</div>
+<div class="line"><span class="lineno"> 1568</span>    <span class="keywordflow">if</span> (bpe-&gt;config.<a class="code hl_variable" href="structCKBPEConfig.html#abfb01eec95857319bd1dafbaf6336238">add_bos</a> &amp;&amp; bpe-&gt;bos_id &gt;= 0 &amp;&amp; !explicit_bos) {</div>
+<div class="line"><span class="lineno"> 1569</span>        <span class="keywordflow">if</span> (out_idx &gt;= <a class="code hl_variable" href="true__bpe_8h.html#af38a13771322b9d2789f65e76800d12a">max_ids</a>) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno"> 1570</span>        <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>[out_idx++] = bpe-&gt;bos_id;</div>
+<div class="line"><span class="lineno"> 1571</span>    }</div>
+<div class="line"><span class="lineno"> 1572</span> </div>
+<div class="line"><span class="lineno"> 1573</span>    <span class="comment">/* If no special tokens registered, use fast path */</span></div>
+<div class="line"><span class="lineno"> 1574</span>    <span class="keywordflow">if</span> (bpe-&gt;num_special_tokens == 0) {</div>
+<div class="line"><span class="lineno"> 1575</span>        <span class="keywordtype">int</span> segment_count = <a class="code hl_function" href="#a30574b55ec72a727488295e15314071a">encode_text_segment</a>(bpe, <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>, <a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a>, <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a> + out_idx, <a class="code hl_variable" href="true__bpe_8h.html#af38a13771322b9d2789f65e76800d12a">max_ids</a> - out_idx);</div>
+<div class="line"><span class="lineno"> 1576</span>        <span class="keywordflow">if</span> (segment_count &lt; 0) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno"> 1577</span>        out_idx += segment_count;</div>
+<div class="line"><span class="lineno"> 1578</span>    } <span class="keywordflow">else</span> {</div>
+<div class="line"><span class="lineno"> 1579</span>        <span class="comment">/* Scan for special tokens and encode segments between them */</span></div>
+<div class="line"><span class="lineno"> 1580</span>        <span class="keywordtype">int</span> pos = 0;</div>
+<div class="line"><span class="lineno"> 1581</span>        <span class="keywordtype">int</span> segment_start = 0;</div>
+<div class="line"><span class="lineno"> 1582</span> </div>
+<div class="line"><span class="lineno"> 1583</span>        <span class="keywordflow">while</span> (pos &lt; <a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a>) {</div>
+<div class="line"><span class="lineno"> 1584</span>            <span class="keywordtype">int</span> match = <a class="code hl_function" href="#aa55a40014a7c834ab58b172d1a1b62f2">match_special_token</a>(bpe, <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>, <a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a>, pos);</div>
+<div class="line"><span class="lineno"> 1585</span> </div>
+<div class="line"><span class="lineno"> 1586</span>            <span class="keywordflow">if</span> (match &gt;= 0) {</div>
+<div class="line"><span class="lineno"> 1587</span>                <span class="comment">/* Found special token - first encode any text before it */</span></div>
+<div class="line"><span class="lineno"> 1588</span>                <span class="keywordflow">if</span> (pos &gt; segment_start) {</div>
+<div class="line"><span class="lineno"> 1589</span>                    <span class="keywordtype">int</span> seg_len = pos - segment_start;</div>
+<div class="line"><span class="lineno"> 1590</span>                    <span class="keywordtype">int</span> segment_count = <a class="code hl_function" href="#a30574b55ec72a727488295e15314071a">encode_text_segment</a>(bpe, <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a> + segment_start, seg_len,</div>
+<div class="line"><span class="lineno"> 1591</span>                                                            <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a> + out_idx, <a class="code hl_variable" href="true__bpe_8h.html#af38a13771322b9d2789f65e76800d12a">max_ids</a> - out_idx);</div>
+<div class="line"><span class="lineno"> 1592</span>                    <span class="keywordflow">if</span> (segment_count &lt; 0) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno"> 1593</span>                    out_idx += segment_count;</div>
+<div class="line"><span class="lineno"> 1594</span>                }</div>
+<div class="line"><span class="lineno"> 1595</span> </div>
+<div class="line"><span class="lineno"> 1596</span>                <span class="comment">/* Output the special token ID */</span></div>
+<div class="line"><span class="lineno"> 1597</span>                <span class="keywordflow">if</span> (out_idx &gt;= <a class="code hl_variable" href="true__bpe_8h.html#af38a13771322b9d2789f65e76800d12a">max_ids</a>) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno"> 1598</span>                <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>[out_idx++] = bpe-&gt;special_tokens[match].id;</div>
+<div class="line"><span class="lineno"> 1599</span> </div>
+<div class="line"><span class="lineno"> 1600</span>                <span class="comment">/* Advance past the special token */</span></div>
+<div class="line"><span class="lineno"> 1601</span>                pos += bpe-&gt;special_tokens[match].len;</div>
+<div class="line"><span class="lineno"> 1602</span>                segment_start = pos;</div>
+<div class="line"><span class="lineno"> 1603</span>            } <span class="keywordflow">else</span> {</div>
+<div class="line"><span class="lineno"> 1604</span>                <span class="comment">/* No special token here, advance to next character */</span></div>
+<div class="line"><span class="lineno"> 1605</span>                pos++;</div>
+<div class="line"><span class="lineno"> 1606</span>            }</div>
+<div class="line"><span class="lineno"> 1607</span>        }</div>
+<div class="line"><span class="lineno"> 1608</span> </div>
+<div class="line"><span class="lineno"> 1609</span>        <span class="comment">/* Encode any remaining text after last special token */</span></div>
+<div class="line"><span class="lineno"> 1610</span>        <span class="keywordflow">if</span> (segment_start &lt; <a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a>) {</div>
+<div class="line"><span class="lineno"> 1611</span>            <span class="keywordtype">int</span> segment_count = <a class="code hl_function" href="#a30574b55ec72a727488295e15314071a">encode_text_segment</a>(bpe, <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a> + segment_start, <a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a> - segment_start,</div>
+<div class="line"><span class="lineno"> 1612</span>                                                    <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a> + out_idx, <a class="code hl_variable" href="true__bpe_8h.html#af38a13771322b9d2789f65e76800d12a">max_ids</a> - out_idx);</div>
+<div class="line"><span class="lineno"> 1613</span>            <span class="keywordflow">if</span> (segment_count &lt; 0) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno"> 1614</span>            out_idx += segment_count;</div>
+<div class="line"><span class="lineno"> 1615</span>        }</div>
+<div class="line"><span class="lineno"> 1616</span>    }</div>
+<div class="line"><span class="lineno"> 1617</span> </div>
+<div class="line"><span class="lineno"> 1618</span>    <span class="comment">/* Add EOS token if configured */</span></div>
+<div class="line"><span class="lineno"> 1619</span>    <span class="keywordflow">if</span> (bpe-&gt;config.<a class="code hl_variable" href="structCKBPEConfig.html#af3e1a881a51c302240ff8581f4cfcba5">add_eos</a> &amp;&amp; bpe-&gt;eos_id &gt;= 0) {</div>
+<div class="line"><span class="lineno"> 1620</span>        <span class="keywordflow">if</span> (out_idx &gt;= <a class="code hl_variable" href="true__bpe_8h.html#af38a13771322b9d2789f65e76800d12a">max_ids</a>) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno"> 1621</span>        <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>[out_idx++] = bpe-&gt;eos_id;</div>
+<div class="line"><span class="lineno"> 1622</span>    }</div>
+<div class="line"><span class="lineno"> 1623</span> </div>
+<div class="line"><span class="lineno"> 1624</span>    <span class="keywordflow">return</span> out_idx;</div>
+<div class="line"><span class="lineno"> 1625</span>}</div>
+<div class="ttc" id="atrue__bpe_8c_html_a30574b55ec72a727488295e15314071a"><div class="ttname"><a href="#a30574b55ec72a727488295e15314071a">encode_text_segment</a></div><div class="ttdeci">static int encode_text_segment(CKTrueBPE *bpe, const char *text, int text_len, int32_t *ids, int max_ids)</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8c_source.html#l01437">true_bpe.c:1437</a></div></div>
+<div class="ttc" id="atrue__bpe_8c_html_aa55a40014a7c834ab58b172d1a1b62f2"><div class="ttname"><a href="#aa55a40014a7c834ab58b172d1a1b62f2">match_special_token</a></div><div class="ttdeci">static int match_special_token(const CKTrueBPE *bpe, const char *text, int text_len, int pos)</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8c_source.html#l01529">true_bpe.c:1529</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_a888f9023ee38c1b409b124b34c084f55"><div class="ttname"><a href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a></div><div class="ttdeci">const char int text_len</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00294">true_bpe.h:294</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_af38a13771322b9d2789f65e76800d12a"><div class="ttname"><a href="true__bpe_8h.html#af38a13771322b9d2789f65e76800d12a">max_ids</a></div><div class="ttdeci">const char int int32_t int max_ids</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00296">true_bpe.h:296</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00067">CKBPEConfig::add_bos</a>, <a class="el" href="true__bpe_8h_source.html#l00068">CKBPEConfig::add_eos</a>, <a class="el" href="tokenizer_8h_source.html#l00062">CK_SPACE_PREFIX_AUTO</a>, <a class="el" href="true__bpe_8c_source.html#l00643">ck_true_bpe_detect_space_style()</a>, <a class="el" href="true__bpe_8c_source.html#l01433">encode_text_segment()</a>, <a class="el" href="tokenizer_8h_source.html#l00450">ids</a>, <a class="el" href="true__bpe_8c_source.html#l01524">match_special_token()</a>, <a class="el" href="true__bpe_8h_source.html#l00294">max_ids</a>, <a class="el" href="true__bpe_8h_source.html#l00070">CKBPEConfig::space_prefix_style</a>, <a class="el" href="tokenizer_8h_source.html#l00570">text</a>, and <a class="el" href="true__bpe_8h_source.html#l00292">text_len</a>.</p>
+<p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00069">CKBPEConfig::add_bos</a>, <a class="el" href="true__bpe_8h_source.html#l00070">CKBPEConfig::add_eos</a>, <a class="el" href="tokenizer_8h_source.html#l00062">CK_SPACE_PREFIX_AUTO</a>, <a class="el" href="true__bpe_8c_source.html#l00643">ck_true_bpe_detect_space_style()</a>, <a class="el" href="true__bpe_8c_source.html#l01437">encode_text_segment()</a>, <a class="el" href="tokenizer_8h_source.html#l00450">ids</a>, <a class="el" href="true__bpe_8c_source.html#l01529">match_special_token()</a>, <a class="el" href="true__bpe_8h_source.html#l00296">max_ids</a>, <a class="el" href="true__bpe_8h_source.html#l00072">CKBPEConfig::space_prefix_style</a>, <a class="el" href="tokenizer_8h_source.html#l00570">text</a>, and <a class="el" href="true__bpe_8h_source.html#l00294">text_len</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="v6_85_2test__inference__with__bump__tokenizer_8c_source.html#l00044">main()</a>, <a class="el" href="v6_85__inference_8c_source.html#l00197">run_inference()</a>, <a class="el" href="v6_86__inference_8c_source.html#l00197">run_inference()</a>, <a class="el" href="ck__cli__v6_85_8c_source.html#l00792">run_prompt()</a>, and <a class="el" href="ck__cli__v6_86_8c_source.html#l00842">run_prompt()</a>.</p>
 
@@ -1239,19 +1263,19 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno"> 1415</span>    free(mapped);</div>
 <div class="line"><span class="lineno"> 1416</span>    <span class="keywordflow">return</span> used;</div>
 <div class="line"><span class="lineno"> 1417</span>}</div>
-<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00018">rank_bpe.c:18</a></div></div>
 <div class="ttc" id="atrue__bpe_8c_html_a4bf023684e0005d5c3656bb7f3abe679"><div class="ttname"><a href="#a4bf023684e0005d5c3656bb7f3abe679">token_list_create</a></div><div class="ttdeci">static CKBPETokenList * token_list_create(size_t initial_capacity)</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8c_source.html#l00237">true_bpe.c:237</a></div></div>
 <div class="ttc" id="atrue__bpe_8c_html_a745ee862b3e4ffa89ecc661e34abbaf2"><div class="ttname"><a href="#a745ee862b3e4ffa89ecc661e34abbaf2">encode_chunk</a></div><div class="ttdeci">static int encode_chunk(CKTrueBPE *bpe, const char *chunk, int chunk_len, int32_t *ids, int max_ids, CKBPETokenList *list)</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8c_source.html#l01302">true_bpe.c:1302</a></div></div>
 <div class="ttc" id="atrue__bpe_8c_html_a7642beb8f8967804ec0ef16c0b595f59"><div class="ttname"><a href="#a7642beb8f8967804ec0ef16c0b595f59">token_list_free</a></div><div class="ttdeci">static void token_list_free(CKBPETokenList *list)</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8c_source.html#l00252">true_bpe.c:252</a></div></div>
 <div class="ttc" id="atrue__bpe_8c_html_a782d1c06da75ca70c98690a59eeede43"><div class="ttname"><a href="#a782d1c06da75ca70c98690a59eeede43">preprocess_text</a></div><div class="ttdeci">static int preprocess_text(const CKTrueBPE *bpe, const char *text, int text_len, char *out, int out_max)</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8c_source.html#l00739">true_bpe.c:739</a></div></div>
 <div class="ttc" id="atrue__bpe_8c_html_aeee34d11578416e6e7ba54873260f34d"><div class="ttname"><a href="#aeee34d11578416e6e7ba54873260f34d">INITIAL_TOKEN_CAPACITY</a></div><div class="ttdeci">#define INITIAL_TOKEN_CAPACITY</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8c_source.html#l00054">true_bpe.c:54</a></div></div>
-<div class="ttc" id="atrue__bpe_8h_html_a285d5f1034d0ed4a1f78c79ebaecee31"><div class="ttname"><a href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00216">true_bpe.h:216</a></div></div>
-<div class="ttc" id="atrue__bpe_8h_html_a5b92578bb3ee20347e8b095295c6fd3d"><div class="ttname"><a href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a></div><div class="ttdeci">const char int const int32_t * ends</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00301">true_bpe.h:301</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_a285d5f1034d0ed4a1f78c79ebaecee31"><div class="ttname"><a href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00218">true_bpe.h:218</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_a5b92578bb3ee20347e8b095295c6fd3d"><div class="ttname"><a href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a></div><div class="ttdeci">const char int const int32_t * ends</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00303">true_bpe.h:303</a></div></div>
 <div class="ttc" id="autf8_8c_html_a61eb63d26b2fa6c2971603ceccffb14b"><div class="ttname"><a href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a></div><div class="ttdeci">uint32_t start</div><div class="ttdef"><b>Definition</b> <a href="utf8_8c_source.html#l00214">utf8.c:214</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="tokenizer_8h_source.html#l00063">CK_SPACE_PREFIX_GPT2</a>, <a class="el" href="true__bpe_8h_source.html#l00216">count</a>, <a class="el" href="true__bpe_8c_source.html#l01302">encode_chunk()</a>, <a class="el" href="true__bpe_8h_source.html#l00301">ends</a>, <a class="el" href="tokenizer_8h_source.html#l00450">ids</a>, <a class="el" href="true__bpe_8c_source.html#l00054">INITIAL_TOKEN_CAPACITY</a>, <a class="el" href="true__bpe_8h_source.html#l00294">max_ids</a>, <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>, <a class="el" href="true__bpe_8c_source.html#l00739">preprocess_text()</a>, <a class="el" href="true__bpe_8h_source.html#l00070">CKBPEConfig::space_prefix_style</a>, <a class="el" href="utf8_8c_source.html#l00214">start</a>, <a class="el" href="tokenizer_8h_source.html#l00570">text</a>, <a class="el" href="true__bpe_8h_source.html#l00292">text_len</a>, <a class="el" href="true__bpe_8c_source.html#l00237">token_list_create()</a>, and <a class="el" href="true__bpe_8c_source.html#l00252">token_list_free()</a>.</p>
+<p class="reference">References <a class="el" href="tokenizer_8h_source.html#l00063">CK_SPACE_PREFIX_GPT2</a>, <a class="el" href="true__bpe_8h_source.html#l00218">count</a>, <a class="el" href="true__bpe_8c_source.html#l01302">encode_chunk()</a>, <a class="el" href="true__bpe_8h_source.html#l00303">ends</a>, <a class="el" href="tokenizer_8h_source.html#l00450">ids</a>, <a class="el" href="true__bpe_8c_source.html#l00054">INITIAL_TOKEN_CAPACITY</a>, <a class="el" href="true__bpe_8h_source.html#l00296">max_ids</a>, <a class="el" href="rank__bpe_8c_source.html#l00018">n</a>, <a class="el" href="true__bpe_8c_source.html#l00739">preprocess_text()</a>, <a class="el" href="true__bpe_8h_source.html#l00072">CKBPEConfig::space_prefix_style</a>, <a class="el" href="utf8_8c_source.html#l00214">start</a>, <a class="el" href="tokenizer_8h_source.html#l00570">text</a>, <a class="el" href="true__bpe_8h_source.html#l00294">text_len</a>, <a class="el" href="true__bpe_8c_source.html#l00237">token_list_create()</a>, and <a class="el" href="true__bpe_8c_source.html#l00252">token_list_free()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l01423">encode_case_split()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l01425">encode_case_split()</a>.</p>
 
 </div>
 </div>
@@ -1339,7 +1363,7 @@ Functions</h2></td></tr>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="tokenizer_8h_source.html#l00320">id</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l01642">ck_true_bpe_decode()</a>, <a class="el" href="ck__cli__v6_86_8c_source.html#l00542">detect_gpt2_byte_fallback()</a>, <a class="el" href="v6_85_2test__inference__with__bump__tokenizer_8c_source.html#l00044">main()</a>, <a class="el" href="v6_85__inference_8c_source.html#l00197">run_inference()</a>, <a class="el" href="v6_86__inference_8c_source.html#l00197">run_inference()</a>, <a class="el" href="ck__cli__v6_85_8c_source.html#l00792">run_prompt()</a>, and <a class="el" href="ck__cli__v6_86_8c_source.html#l00842">run_prompt()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l01647">ck_true_bpe_decode()</a>, <a class="el" href="ck__cli__v6_86_8c_source.html#l00542">detect_gpt2_byte_fallback()</a>, <a class="el" href="v6_85_2test__inference__with__bump__tokenizer_8c_source.html#l00044">main()</a>, <a class="el" href="v6_85__inference_8c_source.html#l00197">run_inference()</a>, <a class="el" href="v6_86__inference_8c_source.html#l00197">run_inference()</a>, <a class="el" href="ck__cli__v6_85_8c_source.html#l00792">run_prompt()</a>, and <a class="el" href="ck__cli__v6_86_8c_source.html#l00842">run_prompt()</a>.</p>
 
 </div>
 </div>
@@ -1410,13 +1434,13 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  599</span>    <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno">  600</span>}</div>
 <div class="ttc" id="atrue__bpe_8c_html_ac1960ecac16a47716d98aee961070323"><div class="ttname"><a href="#ac1960ecac16a47716d98aee961070323">ck_true_bpe_add_token</a></div><div class="ttdeci">int ck_true_bpe_add_token(CKTrueBPE *bpe, const char *token, int32_t id, float score)</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8c_source.html#l00384">true_bpe.c:384</a></div></div>
-<div class="ttc" id="atrue__bpe_8h_html_a23e4d8a6c1c7c5660fd950589c26c9ca"><div class="ttname"><a href="true__bpe_8h.html#a23e4d8a6c1c7c5660fd950589c26c9ca">num_merges</a></div><div class="ttdeci">int const int32_t const char int num_merges</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00207">true_bpe.h:207</a></div></div>
-<div class="ttc" id="atrue__bpe_8h_html_a24d810ef07e5196cf41374aba53c3021"><div class="ttname"><a href="true__bpe_8h.html#a24d810ef07e5196cf41374aba53c3021">strings</a></div><div class="ttdeci">int const int32_t const char * strings</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00206">true_bpe.h:206</a></div></div>
-<div class="ttc" id="atrue__bpe_8h_html_a2b7dde9ca7f0e8b68ba08a1a72af47a0"><div class="ttname"><a href="true__bpe_8h.html#a2b7dde9ca7f0e8b68ba08a1a72af47a0">merges</a></div><div class="ttdeci">int const int32_t const char int const int32_t * merges</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00208">true_bpe.h:208</a></div></div>
-<div class="ttc" id="atrue__bpe_8h_html_aa47c8f70dd1f7e8ed4d6c282015f9697"><div class="ttname"><a href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a></div><div class="ttdeci">int vocab_size</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00204">true_bpe.h:204</a></div></div>
-<div class="ttc" id="atrue__bpe_8h_html_ab366d3078c02b7305089770c9de837b9"><div class="ttname"><a href="true__bpe_8h.html#ab366d3078c02b7305089770c9de837b9">offsets</a></div><div class="ttdeci">int const int32_t * offsets</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00205">true_bpe.h:205</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_a23e4d8a6c1c7c5660fd950589c26c9ca"><div class="ttname"><a href="true__bpe_8h.html#a23e4d8a6c1c7c5660fd950589c26c9ca">num_merges</a></div><div class="ttdeci">int const int32_t const char int num_merges</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00209">true_bpe.h:209</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_a24d810ef07e5196cf41374aba53c3021"><div class="ttname"><a href="true__bpe_8h.html#a24d810ef07e5196cf41374aba53c3021">strings</a></div><div class="ttdeci">int const int32_t const char * strings</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00208">true_bpe.h:208</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_a2b7dde9ca7f0e8b68ba08a1a72af47a0"><div class="ttname"><a href="true__bpe_8h.html#a2b7dde9ca7f0e8b68ba08a1a72af47a0">merges</a></div><div class="ttdeci">int const int32_t const char int const int32_t * merges</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00210">true_bpe.h:210</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_aa47c8f70dd1f7e8ed4d6c282015f9697"><div class="ttname"><a href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a></div><div class="ttdeci">int vocab_size</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00206">true_bpe.h:206</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_ab366d3078c02b7305089770c9de837b9"><div class="ttname"><a href="true__bpe_8h.html#ab366d3078c02b7305089770c9de837b9">offsets</a></div><div class="ttdeci">int const int32_t * offsets</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00207">true_bpe.h:207</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="true__bpe_8c_source.html#l00432">ck_true_bpe_add_merge()</a>, <a class="el" href="true__bpe_8c_source.html#l00384">ck_true_bpe_add_token()</a>, <a class="el" href="true__bpe_8h_source.html#l00145">left</a>, <a class="el" href="true__bpe_8h_source.html#l00208">merges</a>, <a class="el" href="true__bpe_8h_source.html#l00207">num_merges</a>, <a class="el" href="true__bpe_8h_source.html#l00205">offsets</a>, <a class="el" href="true__bpe_8h_source.html#l00146">right</a>, <a class="el" href="true__bpe_8h_source.html#l00206">strings</a>, <a class="el" href="tokenizer_8h_source.html#l00311">token</a>, and <a class="el" href="true__bpe_8h_source.html#l00204">vocab_size</a>.</p>
+<p class="reference">References <a class="el" href="true__bpe_8c_source.html#l00432">ck_true_bpe_add_merge()</a>, <a class="el" href="true__bpe_8c_source.html#l00384">ck_true_bpe_add_token()</a>, <a class="el" href="true__bpe_8h_source.html#l00147">left</a>, <a class="el" href="true__bpe_8h_source.html#l00210">merges</a>, <a class="el" href="true__bpe_8h_source.html#l00209">num_merges</a>, <a class="el" href="true__bpe_8h_source.html#l00207">offsets</a>, <a class="el" href="true__bpe_8h_source.html#l00148">right</a>, <a class="el" href="true__bpe_8h_source.html#l00208">strings</a>, <a class="el" href="tokenizer_8h_source.html#l00311">token</a>, and <a class="el" href="true__bpe_8h_source.html#l00206">vocab_size</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="ck__cli__v6_85_8c_source.html#l01196">main()</a>, <a class="el" href="v6_85__inference_8c_source.html#l00197">run_inference()</a>, and <a class="el" href="v6_86__inference_8c_source.html#l00197">run_inference()</a>.</p>
 
@@ -1470,10 +1494,10 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="true__bpe_8c_source.html#l01732">1732</a> of file <a class="el" href="true__bpe_8c_source.html">true_bpe.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno"> 1732</span>                                                     {</div>
-<div class="line"><span class="lineno"> 1733</span>    <span class="keywordflow">return</span> bpe ? bpe-&gt;num_merges : 0;</div>
-<div class="line"><span class="lineno"> 1734</span>}</div>
+<p class="definition">Definition at line <a class="el" href="true__bpe_8c_source.html#l01737">1737</a> of file <a class="el" href="true__bpe_8c_source.html">true_bpe.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno"> 1737</span>                                                     {</div>
+<div class="line"><span class="lineno"> 1738</span>    <span class="keywordflow">return</span> bpe ? bpe-&gt;num_merges : 0;</div>
+<div class="line"><span class="lineno"> 1739</span>}</div>
 </div><!-- fragment -->
 </div>
 </div>
@@ -1520,9 +1544,9 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  619</span>    <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno">  620</span>}</div>
 <div class="ttc" id="atrue__bpe_8c_html_a9b0c686592d0ec09b01d151eb0177eb6"><div class="ttname"><a href="#a9b0c686592d0ec09b01d151eb0177eb6">ck_true_bpe_add_special_token</a></div><div class="ttdeci">int ck_true_bpe_add_special_token(CKTrueBPE *bpe, const char *token, int32_t id)</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8c_source.html#l00522">true_bpe.c:522</a></div></div>
-<div class="ttc" id="atrue__bpe_8h_html_a7ae0f0acd2aa21012fd52ea4ba2f67d4"><div class="ttname"><a href="true__bpe_8h.html#a7ae0f0acd2aa21012fd52ea4ba2f67d4">types</a></div><div class="ttdeci">const uint8_t * types</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00215">true_bpe.h:215</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_a7ae0f0acd2aa21012fd52ea4ba2f67d4"><div class="ttname"><a href="true__bpe_8h.html#a7ae0f0acd2aa21012fd52ea4ba2f67d4">types</a></div><div class="ttdeci">const uint8_t * types</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00217">true_bpe.h:217</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="true__bpe_8c_source.html#l00522">ck_true_bpe_add_special_token()</a>, <a class="el" href="true__bpe_8h_source.html#l00216">count</a>, <a class="el" href="tokenizer_8h_source.html#l00320">id</a>, <a class="el" href="true__bpe_8c_source.html#l00504">reserve_special_tokens()</a>, <a class="el" href="tokenizer_8h_source.html#l00311">token</a>, and <a class="el" href="true__bpe_8h_source.html#l00215">types</a>.</p>
+<p class="reference">References <a class="el" href="true__bpe_8c_source.html#l00522">ck_true_bpe_add_special_token()</a>, <a class="el" href="true__bpe_8h_source.html#l00218">count</a>, <a class="el" href="tokenizer_8h_source.html#l00320">id</a>, <a class="el" href="true__bpe_8c_source.html#l00504">reserve_special_tokens()</a>, <a class="el" href="tokenizer_8h_source.html#l00311">token</a>, and <a class="el" href="true__bpe_8h_source.html#l00217">types</a>.</p>
 
 </div>
 </div>
@@ -1550,9 +1574,9 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  496</span>    <span class="keywordflow">if</span> (!bpe || !<a class="code hl_variable" href="true__bpe_8h.html#a07efc1bc43abbb792d810a797747ae6f">config</a>) <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno">  497</span>    bpe-&gt;config = *<a class="code hl_variable" href="true__bpe_8h.html#a07efc1bc43abbb792d810a797747ae6f">config</a>;</div>
 <div class="line"><span class="lineno">  498</span>}</div>
-<div class="ttc" id="atrue__bpe_8h_html_a07efc1bc43abbb792d810a797747ae6f"><div class="ttname"><a href="true__bpe_8h.html#a07efc1bc43abbb792d810a797747ae6f">config</a></div><div class="ttdeci">const CKBPEConfig * config</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00186">true_bpe.h:186</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_a07efc1bc43abbb792d810a797747ae6f"><div class="ttname"><a href="true__bpe_8h.html#a07efc1bc43abbb792d810a797747ae6f">config</a></div><div class="ttdeci">const CKBPEConfig * config</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00188">true_bpe.h:188</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00186">config</a>.</p>
+<p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00188">config</a>.</p>
 
 </div>
 </div>
@@ -1630,9 +1654,9 @@ Functions</h2></td></tr>
 <div class="fragment"><div class="line"><span class="lineno">  500</span>                                                                          {</div>
 <div class="line"><span class="lineno">  501</span>    <span class="keywordflow">if</span> (bpe) bpe-&gt;suppress_dummy_prefix = <a class="code hl_variable" href="true__bpe_8h.html#a5e34b37233a3cb1ea0c006b56ec10d2e">suppress</a>;</div>
 <div class="line"><span class="lineno">  502</span>}</div>
-<div class="ttc" id="atrue__bpe_8h_html_a5e34b37233a3cb1ea0c006b56ec10d2e"><div class="ttname"><a href="true__bpe_8h.html#a5e34b37233a3cb1ea0c006b56ec10d2e">suppress</a></div><div class="ttdeci">bool suppress</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00190">true_bpe.h:190</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_a5e34b37233a3cb1ea0c006b56ec10d2e"><div class="ttname"><a href="true__bpe_8h.html#a5e34b37233a3cb1ea0c006b56ec10d2e">suppress</a></div><div class="ttdeci">bool suppress</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00192">true_bpe.h:192</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00190">suppress</a>.</p>
+<p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00192">suppress</a>.</p>
 
 </div>
 </div>
@@ -1651,10 +1675,10 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="true__bpe_8c_source.html#l01728">1728</a> of file <a class="el" href="true__bpe_8c_source.html">true_bpe.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno"> 1728</span>                                                    {</div>
-<div class="line"><span class="lineno"> 1729</span>    <span class="keywordflow">return</span> bpe ? bpe-&gt;vocab_size : 0;</div>
-<div class="line"><span class="lineno"> 1730</span>}</div>
+<p class="definition">Definition at line <a class="el" href="true__bpe_8c_source.html#l01733">1733</a> of file <a class="el" href="true__bpe_8c_source.html">true_bpe.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno"> 1733</span>                                                    {</div>
+<div class="line"><span class="lineno"> 1734</span>    <span class="keywordflow">return</span> bpe ? bpe-&gt;vocab_size : 0;</div>
+<div class="line"><span class="lineno"> 1735</span>}</div>
 </div><!-- fragment -->
 </div>
 </div>
@@ -1700,21 +1724,25 @@ Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="true__bpe_8c_source.html#l01423">1423</a> of file <a class="el" href="true__bpe_8c_source.html">true_bpe.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno"> 1424</span>                                                         {</div>
-<div class="line"><span class="lineno"> 1425</span>    <span class="keywordflow">if</span> ((<span class="keywordtype">size_t</span>)len &gt; SIZE_MAX / <span class="keyword">sizeof</span>(int32_t)) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno"> 1426</span>    int32_t *<a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a> = malloc((<span class="keywordtype">size_t</span>)len * <span class="keyword">sizeof</span>(*<a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a>));</div>
-<div class="line"><span class="lineno"> 1427</span>    <span class="keywordtype">int</span> <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> = <a class="code hl_function" href="case__spans_8h.html#a36535de400b09f279f7cea3c6058b5d9">ck_case_spans</a>(<a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>, len, <a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a>, 0);</div>
-<div class="line"><span class="lineno"> 1428</span>    <span class="keywordtype">int</span> result = <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> &lt; 0 ? -1 : <a class="code hl_function" href="#aeaeaf1c8980920cf89c2d2293b821b8a">ck_true_bpe_encode_byte_spans</a>(bpe, <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>, len, <a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a>, <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>, <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, capacity);</div>
-<div class="line"><span class="lineno"> 1429</span>    free(<a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a>);</div>
-<div class="line"><span class="lineno"> 1430</span>    <span class="keywordflow">return</span> result;</div>
-<div class="line"><span class="lineno"> 1431</span>}</div>
-<div class="ttc" id="acase__spans_8h_html_a36535de400b09f279f7cea3c6058b5d9"><div class="ttname"><a href="case__spans_8h.html#a36535de400b09f279f7cea3c6058b5d9">ck_case_spans</a></div><div class="ttdeci">static int ck_case_spans(const char *text, int len, int32_t *ends, int group_numbers)</div><div class="ttdef"><b>Definition</b> <a href="case__spans_8h_source.html#l00121">case_spans.h:121</a></div></div>
+<p class="definition">Definition at line <a class="el" href="true__bpe_8c_source.html#l01425">1425</a> of file <a class="el" href="true__bpe_8c_source.html">true_bpe.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno"> 1426</span>                                                         {</div>
+<div class="line"><span class="lineno"> 1427</span>    <span class="keywordflow">if</span> ((<span class="keywordtype">size_t</span>)len &gt; SIZE_MAX / <span class="keyword">sizeof</span>(int32_t)) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno"> 1428</span>    int32_t *<a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a> = malloc((<span class="keywordtype">size_t</span>)len * <span class="keyword">sizeof</span>(*<a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a>));</div>
+<div class="line"><span class="lineno"> 1429</span>    <span class="keywordtype">int</span> policy = bpe-&gt;config.<a class="code hl_variable" href="structCKBPEConfig.html#ab6d9b2ee3a8b5f532432a50c0613354c">pretokenizer</a> == <a class="code hl_enumvalue" href="true__bpe_8h.html#aa305a05f65d005a4b58daebe8f8ff3f5a739505842e5031536bd418842ff604dc">CK_BPE_PRETOKENIZER_CASE_SPLIT_TRIPLES</a></div>
+<div class="line"><span class="lineno"> 1430</span>        ? <a class="code hl_enumvalue" href="case__spans_8h.html#a1ae197d30e1186b739a8720e7addef31a3e15f0990dbae5cc91651e9f056d3e3e">CK_NUM_LEFT_TRIPLES</a> : <a class="code hl_enumvalue" href="case__spans_8h.html#a1ae197d30e1186b739a8720e7addef31a7d4cec2cc04d07273172fb4f9109f154">CK_NUM_SINGLE</a>;</div>
+<div class="line"><span class="lineno"> 1431</span>    <span class="keywordtype">int</span> <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> = <a class="code hl_function" href="case__spans_8h.html#a36535de400b09f279f7cea3c6058b5d9">ck_case_spans</a>(<a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>, len, <a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a>, policy);</div>
+<div class="line"><span class="lineno"> 1432</span>    <span class="keywordtype">int</span> result = <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> &lt; 0 ? -1 : <a class="code hl_function" href="#aeaeaf1c8980920cf89c2d2293b821b8a">ck_true_bpe_encode_byte_spans</a>(bpe, <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>, len, <a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a>, <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>, <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, capacity);</div>
+<div class="line"><span class="lineno"> 1433</span>    free(<a class="code hl_variable" href="true__bpe_8h.html#a5b92578bb3ee20347e8b095295c6fd3d">ends</a>);</div>
+<div class="line"><span class="lineno"> 1434</span>    <span class="keywordflow">return</span> result;</div>
+<div class="line"><span class="lineno"> 1435</span>}</div>
+<div class="ttc" id="acase__spans_8h_html_a1ae197d30e1186b739a8720e7addef31a3e15f0990dbae5cc91651e9f056d3e3e"><div class="ttname"><a href="case__spans_8h.html#a1ae197d30e1186b739a8720e7addef31a3e15f0990dbae5cc91651e9f056d3e3e">CK_NUM_LEFT_TRIPLES</a></div><div class="ttdeci">@ CK_NUM_LEFT_TRIPLES</div><div class="ttdef"><b>Definition</b> <a href="case__spans_8h_source.html#l00121">case_spans.h:121</a></div></div>
+<div class="ttc" id="acase__spans_8h_html_a1ae197d30e1186b739a8720e7addef31a7d4cec2cc04d07273172fb4f9109f154"><div class="ttname"><a href="case__spans_8h.html#a1ae197d30e1186b739a8720e7addef31a7d4cec2cc04d07273172fb4f9109f154">CK_NUM_SINGLE</a></div><div class="ttdeci">@ CK_NUM_SINGLE</div><div class="ttdef"><b>Definition</b> <a href="case__spans_8h_source.html#l00121">case_spans.h:121</a></div></div>
+<div class="ttc" id="acase__spans_8h_html_a36535de400b09f279f7cea3c6058b5d9"><div class="ttname"><a href="case__spans_8h.html#a36535de400b09f279f7cea3c6058b5d9">ck_case_spans</a></div><div class="ttdeci">static int ck_case_spans(const char *text, int len, int32_t *ends, int group_numbers)</div><div class="ttdef"><b>Definition</b> <a href="case__spans_8h_source.html#l00123">case_spans.h:123</a></div></div>
 <div class="ttc" id="atrue__bpe_8c_html_aeaeaf1c8980920cf89c2d2293b821b8a"><div class="ttname"><a href="#aeaeaf1c8980920cf89c2d2293b821b8a">ck_true_bpe_encode_byte_spans</a></div><div class="ttdeci">int ck_true_bpe_encode_byte_spans(CKTrueBPE *bpe, const char *text, int text_len, const int32_t *ends, int count, int32_t *ids, int max_ids)</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8c_source.html#l01387">true_bpe.c:1387</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="case__spans_8h_source.html#l00121">ck_case_spans()</a>, <a class="el" href="true__bpe_8c_source.html#l01387">ck_true_bpe_encode_byte_spans()</a>, <a class="el" href="true__bpe_8h_source.html#l00216">count</a>, <a class="el" href="true__bpe_8h_source.html#l00301">ends</a>, <a class="el" href="tokenizer_8h_source.html#l00450">ids</a>, and <a class="el" href="tokenizer_8h_source.html#l00570">text</a>.</p>
+<p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00060">CK_BPE_PRETOKENIZER_CASE_SPLIT_TRIPLES</a>, <a class="el" href="case__spans_8h_source.html#l00123">ck_case_spans()</a>, <a class="el" href="case__spans_8h_source.html#l00121">CK_NUM_LEFT_TRIPLES</a>, <a class="el" href="case__spans_8h_source.html#l00121">CK_NUM_SINGLE</a>, <a class="el" href="true__bpe_8c_source.html#l01387">ck_true_bpe_encode_byte_spans()</a>, <a class="el" href="true__bpe_8h_source.html#l00218">count</a>, <a class="el" href="true__bpe_8h_source.html#l00303">ends</a>, <a class="el" href="tokenizer_8h_source.html#l00450">ids</a>, <a class="el" href="true__bpe_8h_source.html#l00073">CKBPEConfig::pretokenizer</a>, and <a class="el" href="tokenizer_8h_source.html#l00570">text</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l01433">encode_text_segment()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l01437">encode_text_segment()</a>.</p>
 
 </div>
 </div>
@@ -1850,9 +1878,9 @@ Functions</h2></td></tr>
 <div class="ttc" id="atrue__bpe_8c_html_aab3d45acbc17a6ebeba4d58fd007e6b1"><div class="ttname"><a href="#aab3d45acbc17a6ebeba4d58fd007e6b1">apply_bpe_merges</a></div><div class="ttdeci">static int apply_bpe_merges(CKTrueBPE *bpe, CKBPETokenList *list)</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8c_source.html#l01273">true_bpe.c:1273</a></div></div>
 <div class="ttc" id="atrue__bpe_8c_html_ae3fa01999c02fdd82a6745e66e5bc74e"><div class="ttname"><a href="#ae3fa01999c02fdd82a6745e66e5bc74e">byte_to_gpt2</a></div><div class="ttdeci">static int byte_to_gpt2(unsigned char byte, char *out)</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8c_source.html#l00719">true_bpe.c:719</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="true__bpe_8c_source.html#l01273">apply_bpe_merges()</a>, <a class="el" href="true__bpe_8h_source.html#l00069">CKBPEConfig::byte_fallback</a>, <a class="el" href="true__bpe_8c_source.html#l00719">byte_to_gpt2()</a>, <a class="el" href="tokenizer_8h_source.html#l00065">CK_SPACE_PREFIX_ASCII</a>, <a class="el" href="tokenizer_8h_source.html#l00320">id</a>, <a class="el" href="tokenizer_8h_source.html#l00450">ids</a>, <a class="el" href="true__bpe_8c_source.html#l01214">init_tokens_from_text()</a>, <a class="el" href="true__bpe_8c_source.html#l00622">lookup_token_exact()</a>, <a class="el" href="true__bpe_8h_source.html#l00294">max_ids</a>, <a class="el" href="true__bpe_8h_source.html#l00070">CKBPEConfig::space_prefix_style</a>, and <a class="el" href="tokenizer_8h_source.html#l00292">style</a>.</p>
+<p class="reference">References <a class="el" href="true__bpe_8c_source.html#l01273">apply_bpe_merges()</a>, <a class="el" href="true__bpe_8h_source.html#l00071">CKBPEConfig::byte_fallback</a>, <a class="el" href="true__bpe_8c_source.html#l00719">byte_to_gpt2()</a>, <a class="el" href="tokenizer_8h_source.html#l00065">CK_SPACE_PREFIX_ASCII</a>, <a class="el" href="tokenizer_8h_source.html#l00320">id</a>, <a class="el" href="tokenizer_8h_source.html#l00450">ids</a>, <a class="el" href="true__bpe_8c_source.html#l01214">init_tokens_from_text()</a>, <a class="el" href="true__bpe_8c_source.html#l00622">lookup_token_exact()</a>, <a class="el" href="true__bpe_8h_source.html#l00296">max_ids</a>, <a class="el" href="true__bpe_8h_source.html#l00072">CKBPEConfig::space_prefix_style</a>, and <a class="el" href="tokenizer_8h_source.html#l00292">style</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l01387">ck_true_bpe_encode_byte_spans()</a>, and <a class="el" href="true__bpe_8c_source.html#l01433">encode_text_segment()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l01387">ck_true_bpe_encode_byte_spans()</a>, and <a class="el" href="true__bpe_8c_source.html#l01437">encode_text_segment()</a>.</p>
 
 </div>
 </div>
@@ -1898,98 +1926,99 @@ Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="true__bpe_8c_source.html#l01433">1433</a> of file <a class="el" href="true__bpe_8c_source.html">true_bpe.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno"> 1434</span>                                                           {</div>
-<div class="line"><span class="lineno"> 1435</span>    <span class="keywordflow">if</span> (<a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a> &lt;= 0) <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno"> 1436</span> </div>
-<div class="line"><span class="lineno"> 1437</span>    <span class="keywordflow">if</span> (bpe-&gt;config.<a class="code hl_variable" href="structCKBPEConfig.html#ab6d9b2ee3a8b5f532432a50c0613354c">pretokenizer</a> == <a class="code hl_enumvalue" href="true__bpe_8h.html#aa305a05f65d005a4b58daebe8f8ff3f5a463726479abe2675d4c9a3d2ad27f94c">CK_BPE_PRETOKENIZER_CASE_SPLIT</a>)</div>
-<div class="line"><span class="lineno"> 1438</span>        <span class="keywordflow">return</span> <a class="code hl_function" href="#ac3ff5bd922810d35a183b00634ae15a0">encode_case_split</a>(bpe, <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>, <a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a>, <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, <a class="code hl_variable" href="true__bpe_8h.html#af38a13771322b9d2789f65e76800d12a">max_ids</a>);</div>
-<div class="line"><span class="lineno"> 1439</span> </div>
-<div class="line"><span class="lineno"> 1440</span>    <span class="comment">/* Preprocess text (byte-level encoding) */</span></div>
-<div class="line"><span class="lineno"> 1441</span>    <span class="comment">/* GPT-2 byte mapping can expand one input byte to three UTF-8 bytes. */</span></div>
-<div class="line"><span class="lineno"> 1442</span>    <span class="keywordflow">if</span> (<a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a> &gt; (INT_MAX - 4) / 3) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno"> 1443</span>    <span class="keywordtype">size_t</span> pp_capacity = (size_t)<a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a> * 3 + 4;</div>
-<div class="line"><span class="lineno"> 1444</span>    <span class="keywordtype">char</span> *preprocessed = malloc(pp_capacity);</div>
-<div class="line"><span class="lineno"> 1445</span>    <span class="keywordflow">if</span> (!preprocessed) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno"> 1446</span>    <span class="keywordtype">int</span> pp_len = <a class="code hl_function" href="#a782d1c06da75ca70c98690a59eeede43">preprocess_text</a>(bpe, <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>, <a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a>, preprocessed, (<span class="keywordtype">int</span>)pp_capacity - 1);</div>
-<div class="line"><span class="lineno"> 1447</span>    <span class="keywordflow">if</span> (pp_len &lt; 0) {</div>
-<div class="line"><span class="lineno"> 1448</span>        free(preprocessed);</div>
-<div class="line"><span class="lineno"> 1449</span>        <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno"> 1450</span>    }</div>
-<div class="line"><span class="lineno"> 1451</span>    preprocessed[pp_len] = <span class="charliteral">&#39;\0&#39;</span>;</div>
-<div class="line"><span class="lineno"> 1452</span> </div>
-<div class="line"><span class="lineno"> 1453</span>    <span class="keywordtype">int</span> out_idx = 0;</div>
-<div class="line"><span class="lineno"> 1454</span>    <a class="code hl_enumeration" href="tokenizer_8h.html#a28ac02199cd1d8b7d24c13952b86e9e6">CKSpacePrefixStyle</a> <a class="code hl_variable" href="tokenizer_8h.html#aebee6a319ed22559d77672c8b7663346">style</a> = bpe-&gt;config.<a class="code hl_variable" href="structCKBPEConfig.html#a8425351ff0b3ec6e13ab4dd55644911c">space_prefix_style</a>;</div>
-<div class="line"><span class="lineno"> 1455</span> </div>
-<div class="line"><span class="lineno"> 1456</span>    <span class="comment">/* For GPT-2 style, use pretokenizer to split into chunks */</span></div>
-<div class="line"><span class="lineno"> 1457</span>    <span class="keywordflow">if</span> (<a class="code hl_variable" href="tokenizer_8h.html#aebee6a319ed22559d77672c8b7663346">style</a> == <a class="code hl_enumvalue" href="tokenizer_8h.html#a28ac02199cd1d8b7d24c13952b86e9e6a7fcf6d5e4746461773fe5d284d96458a">CK_SPACE_PREFIX_GPT2</a> || <a class="code hl_variable" href="tokenizer_8h.html#aebee6a319ed22559d77672c8b7663346">style</a> == <a class="code hl_enumvalue" href="tokenizer_8h.html#a28ac02199cd1d8b7d24c13952b86e9e6a78075f758c43702d3ee388d0c889d1be">CK_SPACE_PREFIX_AUTO</a>) {</div>
-<div class="line"><span class="lineno"> 1458</span> </div>
-<div class="line"><span class="lineno"> 1459</span>        <span class="comment">/* Pretokenize */</span></div>
-<div class="line"><span class="lineno"> 1460</span>        <span class="comment">/* Every chunk consumes at least one preprocessed byte. */</span></div>
-<div class="line"><span class="lineno"> 1461</span>        <span class="keywordflow">if</span> ((<span class="keywordtype">size_t</span>)pp_len &gt; SIZE_MAX / <span class="keyword">sizeof</span>(PretokChunk)) {</div>
-<div class="line"><span class="lineno"> 1462</span>            free(preprocessed);</div>
-<div class="line"><span class="lineno"> 1463</span>            <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno"> 1464</span>        }</div>
-<div class="line"><span class="lineno"> 1465</span>        PretokChunk *chunks = malloc((<span class="keywordtype">size_t</span>)pp_len * <span class="keyword">sizeof</span>(*chunks));</div>
-<div class="line"><span class="lineno"> 1466</span>        <span class="keywordflow">if</span> (!chunks) {</div>
+<p class="definition">Definition at line <a class="el" href="true__bpe_8c_source.html#l01437">1437</a> of file <a class="el" href="true__bpe_8c_source.html">true_bpe.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno"> 1438</span>                                                           {</div>
+<div class="line"><span class="lineno"> 1439</span>    <span class="keywordflow">if</span> (<a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a> &lt;= 0) <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno"> 1440</span> </div>
+<div class="line"><span class="lineno"> 1441</span>    <span class="keywordflow">if</span> (bpe-&gt;config.<a class="code hl_variable" href="structCKBPEConfig.html#ab6d9b2ee3a8b5f532432a50c0613354c">pretokenizer</a> == <a class="code hl_enumvalue" href="true__bpe_8h.html#aa305a05f65d005a4b58daebe8f8ff3f5a463726479abe2675d4c9a3d2ad27f94c">CK_BPE_PRETOKENIZER_CASE_SPLIT</a> ||</div>
+<div class="line"><span class="lineno"> 1442</span>        bpe-&gt;config.<a class="code hl_variable" href="structCKBPEConfig.html#ab6d9b2ee3a8b5f532432a50c0613354c">pretokenizer</a> == <a class="code hl_enumvalue" href="true__bpe_8h.html#aa305a05f65d005a4b58daebe8f8ff3f5a739505842e5031536bd418842ff604dc">CK_BPE_PRETOKENIZER_CASE_SPLIT_TRIPLES</a>)</div>
+<div class="line"><span class="lineno"> 1443</span>        <span class="keywordflow">return</span> <a class="code hl_function" href="#ac3ff5bd922810d35a183b00634ae15a0">encode_case_split</a>(bpe, <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>, <a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a>, <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, <a class="code hl_variable" href="true__bpe_8h.html#af38a13771322b9d2789f65e76800d12a">max_ids</a>);</div>
+<div class="line"><span class="lineno"> 1444</span> </div>
+<div class="line"><span class="lineno"> 1445</span>    <span class="comment">/* Preprocess text (byte-level encoding) */</span></div>
+<div class="line"><span class="lineno"> 1446</span>    <span class="comment">/* GPT-2 byte mapping can expand one input byte to three UTF-8 bytes. */</span></div>
+<div class="line"><span class="lineno"> 1447</span>    <span class="keywordflow">if</span> (<a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a> &gt; (INT_MAX - 4) / 3) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno"> 1448</span>    <span class="keywordtype">size_t</span> pp_capacity = (size_t)<a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a> * 3 + 4;</div>
+<div class="line"><span class="lineno"> 1449</span>    <span class="keywordtype">char</span> *preprocessed = malloc(pp_capacity);</div>
+<div class="line"><span class="lineno"> 1450</span>    <span class="keywordflow">if</span> (!preprocessed) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno"> 1451</span>    <span class="keywordtype">int</span> pp_len = <a class="code hl_function" href="#a782d1c06da75ca70c98690a59eeede43">preprocess_text</a>(bpe, <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>, <a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a>, preprocessed, (<span class="keywordtype">int</span>)pp_capacity - 1);</div>
+<div class="line"><span class="lineno"> 1452</span>    <span class="keywordflow">if</span> (pp_len &lt; 0) {</div>
+<div class="line"><span class="lineno"> 1453</span>        free(preprocessed);</div>
+<div class="line"><span class="lineno"> 1454</span>        <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno"> 1455</span>    }</div>
+<div class="line"><span class="lineno"> 1456</span>    preprocessed[pp_len] = <span class="charliteral">&#39;\0&#39;</span>;</div>
+<div class="line"><span class="lineno"> 1457</span> </div>
+<div class="line"><span class="lineno"> 1458</span>    <span class="keywordtype">int</span> out_idx = 0;</div>
+<div class="line"><span class="lineno"> 1459</span>    <a class="code hl_enumeration" href="tokenizer_8h.html#a28ac02199cd1d8b7d24c13952b86e9e6">CKSpacePrefixStyle</a> <a class="code hl_variable" href="tokenizer_8h.html#aebee6a319ed22559d77672c8b7663346">style</a> = bpe-&gt;config.<a class="code hl_variable" href="structCKBPEConfig.html#a8425351ff0b3ec6e13ab4dd55644911c">space_prefix_style</a>;</div>
+<div class="line"><span class="lineno"> 1460</span> </div>
+<div class="line"><span class="lineno"> 1461</span>    <span class="comment">/* For GPT-2 style, use pretokenizer to split into chunks */</span></div>
+<div class="line"><span class="lineno"> 1462</span>    <span class="keywordflow">if</span> (<a class="code hl_variable" href="tokenizer_8h.html#aebee6a319ed22559d77672c8b7663346">style</a> == <a class="code hl_enumvalue" href="tokenizer_8h.html#a28ac02199cd1d8b7d24c13952b86e9e6a7fcf6d5e4746461773fe5d284d96458a">CK_SPACE_PREFIX_GPT2</a> || <a class="code hl_variable" href="tokenizer_8h.html#aebee6a319ed22559d77672c8b7663346">style</a> == <a class="code hl_enumvalue" href="tokenizer_8h.html#a28ac02199cd1d8b7d24c13952b86e9e6a78075f758c43702d3ee388d0c889d1be">CK_SPACE_PREFIX_AUTO</a>) {</div>
+<div class="line"><span class="lineno"> 1463</span> </div>
+<div class="line"><span class="lineno"> 1464</span>        <span class="comment">/* Pretokenize */</span></div>
+<div class="line"><span class="lineno"> 1465</span>        <span class="comment">/* Every chunk consumes at least one preprocessed byte. */</span></div>
+<div class="line"><span class="lineno"> 1466</span>        <span class="keywordflow">if</span> ((<span class="keywordtype">size_t</span>)pp_len &gt; SIZE_MAX / <span class="keyword">sizeof</span>(PretokChunk)) {</div>
 <div class="line"><span class="lineno"> 1467</span>            free(preprocessed);</div>
 <div class="line"><span class="lineno"> 1468</span>            <span class="keywordflow">return</span> -1;</div>
 <div class="line"><span class="lineno"> 1469</span>        }</div>
-<div class="line"><span class="lineno"> 1470</span>        <span class="keywordtype">int</span> num_chunks = <a class="code hl_function" href="#a09465c383cd23828e94d37fdbccd498c">gpt2_pretokenize</a>(</div>
-<div class="line"><span class="lineno"> 1471</span>            preprocessed, pp_len, chunks, pp_len, bpe-&gt;config.<a class="code hl_variable" href="structCKBPEConfig.html#ab6d9b2ee3a8b5f532432a50c0613354c">pretokenizer</a>);</div>
-<div class="line"><span class="lineno"> 1472</span> </div>
-<div class="line"><span class="lineno"> 1473</span>        <span class="comment">/* Create reusable token list */</span></div>
-<div class="line"><span class="lineno"> 1474</span>        CKBPETokenList *list = <a class="code hl_function" href="#a4bf023684e0005d5c3656bb7f3abe679">token_list_create</a>(<a class="code hl_define" href="#aeee34d11578416e6e7ba54873260f34d">INITIAL_TOKEN_CAPACITY</a>);</div>
-<div class="line"><span class="lineno"> 1475</span>        <span class="keywordflow">if</span> (!list) {</div>
-<div class="line"><span class="lineno"> 1476</span>            free(chunks);</div>
-<div class="line"><span class="lineno"> 1477</span>            free(preprocessed);</div>
-<div class="line"><span class="lineno"> 1478</span>            <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno"> 1479</span>        }</div>
-<div class="line"><span class="lineno"> 1480</span> </div>
-<div class="line"><span class="lineno"> 1481</span>        <span class="comment">/* Process each chunk independently with BPE */</span></div>
-<div class="line"><span class="lineno"> 1482</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> c = 0; c &lt; num_chunks; c++) {</div>
-<div class="line"><span class="lineno"> 1483</span>            <span class="keywordtype">int</span> chunk_ids = <a class="code hl_function" href="#a745ee862b3e4ffa89ecc661e34abbaf2">encode_chunk</a>(bpe, chunks[c].<a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a>, chunks[c].len,</div>
-<div class="line"><span class="lineno"> 1484</span>                                         <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a> + out_idx, <a class="code hl_variable" href="true__bpe_8h.html#af38a13771322b9d2789f65e76800d12a">max_ids</a> - out_idx, list);</div>
-<div class="line"><span class="lineno"> 1485</span>            <span class="keywordflow">if</span> (chunk_ids &lt; 0) {</div>
-<div class="line"><span class="lineno"> 1486</span>                <a class="code hl_function" href="#a7642beb8f8967804ec0ef16c0b595f59">token_list_free</a>(list);</div>
-<div class="line"><span class="lineno"> 1487</span>                free(chunks);</div>
-<div class="line"><span class="lineno"> 1488</span>                free(preprocessed);</div>
-<div class="line"><span class="lineno"> 1489</span>                <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno"> 1490</span>            }</div>
-<div class="line"><span class="lineno"> 1491</span>            out_idx += chunk_ids;</div>
-<div class="line"><span class="lineno"> 1492</span>        }</div>
-<div class="line"><span class="lineno"> 1493</span> </div>
-<div class="line"><span class="lineno"> 1494</span>        <a class="code hl_function" href="#a7642beb8f8967804ec0ef16c0b595f59">token_list_free</a>(list);</div>
-<div class="line"><span class="lineno"> 1495</span>        free(chunks);</div>
-<div class="line"><span class="lineno"> 1496</span>    } <span class="keywordflow">else</span> {</div>
-<div class="line"><span class="lineno"> 1497</span>        <span class="comment">/* SentencePiece style: no pretokenization, process entire text */</span></div>
-<div class="line"><span class="lineno"> 1498</span>        CKBPETokenList *list = <a class="code hl_function" href="#a4bf023684e0005d5c3656bb7f3abe679">token_list_create</a>(<a class="code hl_define" href="#aeee34d11578416e6e7ba54873260f34d">INITIAL_TOKEN_CAPACITY</a>);</div>
-<div class="line"><span class="lineno"> 1499</span>        <span class="keywordflow">if</span> (!list) {</div>
-<div class="line"><span class="lineno"> 1500</span>            free(preprocessed);</div>
-<div class="line"><span class="lineno"> 1501</span>            <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno"> 1502</span>        }</div>
-<div class="line"><span class="lineno"> 1503</span> </div>
-<div class="line"><span class="lineno"> 1504</span>        <span class="keywordtype">int</span> chunk_ids = <a class="code hl_function" href="#a745ee862b3e4ffa89ecc661e34abbaf2">encode_chunk</a>(bpe, preprocessed, pp_len,</div>
-<div class="line"><span class="lineno"> 1505</span>                                     <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a> + out_idx, <a class="code hl_variable" href="true__bpe_8h.html#af38a13771322b9d2789f65e76800d12a">max_ids</a> - out_idx, list);</div>
-<div class="line"><span class="lineno"> 1506</span>        <span class="keywordflow">if</span> (chunk_ids &lt; 0) {</div>
-<div class="line"><span class="lineno"> 1507</span>            <a class="code hl_function" href="#a7642beb8f8967804ec0ef16c0b595f59">token_list_free</a>(list);</div>
-<div class="line"><span class="lineno"> 1508</span>            free(preprocessed);</div>
-<div class="line"><span class="lineno"> 1509</span>            <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno"> 1510</span>        }</div>
-<div class="line"><span class="lineno"> 1511</span>        out_idx += chunk_ids;</div>
-<div class="line"><span class="lineno"> 1512</span> </div>
-<div class="line"><span class="lineno"> 1513</span>        <a class="code hl_function" href="#a7642beb8f8967804ec0ef16c0b595f59">token_list_free</a>(list);</div>
-<div class="line"><span class="lineno"> 1514</span>    }</div>
-<div class="line"><span class="lineno"> 1515</span> </div>
-<div class="line"><span class="lineno"> 1516</span>    free(preprocessed);</div>
-<div class="line"><span class="lineno"> 1517</span>    <span class="keywordflow">return</span> out_idx;</div>
-<div class="line"><span class="lineno"> 1518</span>}</div>
+<div class="line"><span class="lineno"> 1470</span>        PretokChunk *chunks = malloc((<span class="keywordtype">size_t</span>)pp_len * <span class="keyword">sizeof</span>(*chunks));</div>
+<div class="line"><span class="lineno"> 1471</span>        <span class="keywordflow">if</span> (!chunks) {</div>
+<div class="line"><span class="lineno"> 1472</span>            free(preprocessed);</div>
+<div class="line"><span class="lineno"> 1473</span>            <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno"> 1474</span>        }</div>
+<div class="line"><span class="lineno"> 1475</span>        <span class="keywordtype">int</span> num_chunks = <a class="code hl_function" href="#a09465c383cd23828e94d37fdbccd498c">gpt2_pretokenize</a>(</div>
+<div class="line"><span class="lineno"> 1476</span>            preprocessed, pp_len, chunks, pp_len, bpe-&gt;config.<a class="code hl_variable" href="structCKBPEConfig.html#ab6d9b2ee3a8b5f532432a50c0613354c">pretokenizer</a>);</div>
+<div class="line"><span class="lineno"> 1477</span> </div>
+<div class="line"><span class="lineno"> 1478</span>        <span class="comment">/* Create reusable token list */</span></div>
+<div class="line"><span class="lineno"> 1479</span>        CKBPETokenList *list = <a class="code hl_function" href="#a4bf023684e0005d5c3656bb7f3abe679">token_list_create</a>(<a class="code hl_define" href="#aeee34d11578416e6e7ba54873260f34d">INITIAL_TOKEN_CAPACITY</a>);</div>
+<div class="line"><span class="lineno"> 1480</span>        <span class="keywordflow">if</span> (!list) {</div>
+<div class="line"><span class="lineno"> 1481</span>            free(chunks);</div>
+<div class="line"><span class="lineno"> 1482</span>            free(preprocessed);</div>
+<div class="line"><span class="lineno"> 1483</span>            <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno"> 1484</span>        }</div>
+<div class="line"><span class="lineno"> 1485</span> </div>
+<div class="line"><span class="lineno"> 1486</span>        <span class="comment">/* Process each chunk independently with BPE */</span></div>
+<div class="line"><span class="lineno"> 1487</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> c = 0; c &lt; num_chunks; c++) {</div>
+<div class="line"><span class="lineno"> 1488</span>            <span class="keywordtype">int</span> chunk_ids = <a class="code hl_function" href="#a745ee862b3e4ffa89ecc661e34abbaf2">encode_chunk</a>(bpe, chunks[c].<a class="code hl_variable" href="utf8_8c.html#a61eb63d26b2fa6c2971603ceccffb14b">start</a>, chunks[c].len,</div>
+<div class="line"><span class="lineno"> 1489</span>                                         <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a> + out_idx, <a class="code hl_variable" href="true__bpe_8h.html#af38a13771322b9d2789f65e76800d12a">max_ids</a> - out_idx, list);</div>
+<div class="line"><span class="lineno"> 1490</span>            <span class="keywordflow">if</span> (chunk_ids &lt; 0) {</div>
+<div class="line"><span class="lineno"> 1491</span>                <a class="code hl_function" href="#a7642beb8f8967804ec0ef16c0b595f59">token_list_free</a>(list);</div>
+<div class="line"><span class="lineno"> 1492</span>                free(chunks);</div>
+<div class="line"><span class="lineno"> 1493</span>                free(preprocessed);</div>
+<div class="line"><span class="lineno"> 1494</span>                <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno"> 1495</span>            }</div>
+<div class="line"><span class="lineno"> 1496</span>            out_idx += chunk_ids;</div>
+<div class="line"><span class="lineno"> 1497</span>        }</div>
+<div class="line"><span class="lineno"> 1498</span> </div>
+<div class="line"><span class="lineno"> 1499</span>        <a class="code hl_function" href="#a7642beb8f8967804ec0ef16c0b595f59">token_list_free</a>(list);</div>
+<div class="line"><span class="lineno"> 1500</span>        free(chunks);</div>
+<div class="line"><span class="lineno"> 1501</span>    } <span class="keywordflow">else</span> {</div>
+<div class="line"><span class="lineno"> 1502</span>        <span class="comment">/* SentencePiece style: no pretokenization, process entire text */</span></div>
+<div class="line"><span class="lineno"> 1503</span>        CKBPETokenList *list = <a class="code hl_function" href="#a4bf023684e0005d5c3656bb7f3abe679">token_list_create</a>(<a class="code hl_define" href="#aeee34d11578416e6e7ba54873260f34d">INITIAL_TOKEN_CAPACITY</a>);</div>
+<div class="line"><span class="lineno"> 1504</span>        <span class="keywordflow">if</span> (!list) {</div>
+<div class="line"><span class="lineno"> 1505</span>            free(preprocessed);</div>
+<div class="line"><span class="lineno"> 1506</span>            <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno"> 1507</span>        }</div>
+<div class="line"><span class="lineno"> 1508</span> </div>
+<div class="line"><span class="lineno"> 1509</span>        <span class="keywordtype">int</span> chunk_ids = <a class="code hl_function" href="#a745ee862b3e4ffa89ecc661e34abbaf2">encode_chunk</a>(bpe, preprocessed, pp_len,</div>
+<div class="line"><span class="lineno"> 1510</span>                                     <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a> + out_idx, <a class="code hl_variable" href="true__bpe_8h.html#af38a13771322b9d2789f65e76800d12a">max_ids</a> - out_idx, list);</div>
+<div class="line"><span class="lineno"> 1511</span>        <span class="keywordflow">if</span> (chunk_ids &lt; 0) {</div>
+<div class="line"><span class="lineno"> 1512</span>            <a class="code hl_function" href="#a7642beb8f8967804ec0ef16c0b595f59">token_list_free</a>(list);</div>
+<div class="line"><span class="lineno"> 1513</span>            free(preprocessed);</div>
+<div class="line"><span class="lineno"> 1514</span>            <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno"> 1515</span>        }</div>
+<div class="line"><span class="lineno"> 1516</span>        out_idx += chunk_ids;</div>
+<div class="line"><span class="lineno"> 1517</span> </div>
+<div class="line"><span class="lineno"> 1518</span>        <a class="code hl_function" href="#a7642beb8f8967804ec0ef16c0b595f59">token_list_free</a>(list);</div>
+<div class="line"><span class="lineno"> 1519</span>    }</div>
+<div class="line"><span class="lineno"> 1520</span> </div>
+<div class="line"><span class="lineno"> 1521</span>    free(preprocessed);</div>
+<div class="line"><span class="lineno"> 1522</span>    <span class="keywordflow">return</span> out_idx;</div>
+<div class="line"><span class="lineno"> 1523</span>}</div>
 <div class="ttc" id="atrue__bpe_8c_html_a09465c383cd23828e94d37fdbccd498c"><div class="ttname"><a href="#a09465c383cd23828e94d37fdbccd498c">gpt2_pretokenize</a></div><div class="ttdeci">static int gpt2_pretokenize(const char *text, int text_len, PretokChunk *chunks, int max_chunks, CKBPEPretokenizer pretokenizer)</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8c_source.html#l00950">true_bpe.c:950</a></div></div>
-<div class="ttc" id="atrue__bpe_8c_html_ac3ff5bd922810d35a183b00634ae15a0"><div class="ttname"><a href="#ac3ff5bd922810d35a183b00634ae15a0">encode_case_split</a></div><div class="ttdeci">static int encode_case_split(CKTrueBPE *bpe, const char *text, int len, int32_t *ids, int capacity)</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8c_source.html#l01423">true_bpe.c:1423</a></div></div>
+<div class="ttc" id="atrue__bpe_8c_html_ac3ff5bd922810d35a183b00634ae15a0"><div class="ttname"><a href="#ac3ff5bd922810d35a183b00634ae15a0">encode_case_split</a></div><div class="ttdeci">static int encode_case_split(CKTrueBPE *bpe, const char *text, int len, int32_t *ids, int capacity)</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8c_source.html#l01425">true_bpe.c:1425</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00059">CK_BPE_PRETOKENIZER_CASE_SPLIT</a>, <a class="el" href="tokenizer_8h_source.html#l00062">CK_SPACE_PREFIX_AUTO</a>, <a class="el" href="tokenizer_8h_source.html#l00063">CK_SPACE_PREFIX_GPT2</a>, <a class="el" href="true__bpe_8c_source.html#l01423">encode_case_split()</a>, <a class="el" href="true__bpe_8c_source.html#l01302">encode_chunk()</a>, <a class="el" href="true__bpe_8c_source.html#l00950">gpt2_pretokenize()</a>, <a class="el" href="tokenizer_8h_source.html#l00450">ids</a>, <a class="el" href="true__bpe_8c_source.html#l00054">INITIAL_TOKEN_CAPACITY</a>, <a class="el" href="true__bpe_8h_source.html#l00294">max_ids</a>, <a class="el" href="true__bpe_8c_source.html#l00739">preprocess_text()</a>, <a class="el" href="true__bpe_8h_source.html#l00071">CKBPEConfig::pretokenizer</a>, <a class="el" href="true__bpe_8h_source.html#l00070">CKBPEConfig::space_prefix_style</a>, <a class="el" href="utf8_8c_source.html#l00214">start</a>, <a class="el" href="tokenizer_8h_source.html#l00292">style</a>, <a class="el" href="tokenizer_8h_source.html#l00570">text</a>, <a class="el" href="true__bpe_8h_source.html#l00292">text_len</a>, <a class="el" href="true__bpe_8c_source.html#l00237">token_list_create()</a>, and <a class="el" href="true__bpe_8c_source.html#l00252">token_list_free()</a>.</p>
+<p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00059">CK_BPE_PRETOKENIZER_CASE_SPLIT</a>, <a class="el" href="true__bpe_8h_source.html#l00060">CK_BPE_PRETOKENIZER_CASE_SPLIT_TRIPLES</a>, <a class="el" href="tokenizer_8h_source.html#l00062">CK_SPACE_PREFIX_AUTO</a>, <a class="el" href="tokenizer_8h_source.html#l00063">CK_SPACE_PREFIX_GPT2</a>, <a class="el" href="true__bpe_8c_source.html#l01425">encode_case_split()</a>, <a class="el" href="true__bpe_8c_source.html#l01302">encode_chunk()</a>, <a class="el" href="true__bpe_8c_source.html#l00950">gpt2_pretokenize()</a>, <a class="el" href="tokenizer_8h_source.html#l00450">ids</a>, <a class="el" href="true__bpe_8c_source.html#l00054">INITIAL_TOKEN_CAPACITY</a>, <a class="el" href="true__bpe_8h_source.html#l00296">max_ids</a>, <a class="el" href="true__bpe_8c_source.html#l00739">preprocess_text()</a>, <a class="el" href="true__bpe_8h_source.html#l00073">CKBPEConfig::pretokenizer</a>, <a class="el" href="true__bpe_8h_source.html#l00072">CKBPEConfig::space_prefix_style</a>, <a class="el" href="utf8_8c_source.html#l00214">start</a>, <a class="el" href="tokenizer_8h_source.html#l00292">style</a>, <a class="el" href="tokenizer_8h_source.html#l00570">text</a>, <a class="el" href="true__bpe_8h_source.html#l00294">text_len</a>, <a class="el" href="true__bpe_8c_source.html#l00237">token_list_create()</a>, and <a class="el" href="true__bpe_8c_source.html#l00252">token_list_free()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l01542">ck_true_bpe_encode()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l01547">ck_true_bpe_encode()</a>.</p>
 
 </div>
 </div>
@@ -2054,7 +2083,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno"> 1270</span>}</div>
 <div class="ttc" id="atrue__bpe_8c_html_a08f555c94935c343bcfb7ec35a88a7b6"><div class="ttname"><a href="#a08f555c94935c343bcfb7ec35a88a7b6">merge_table_lookup</a></div><div class="ttdeci">static const CKBPEMerge * merge_table_lookup(const CKMergeTable *table, int32_t left_id, int32_t right_id)</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8c_source.html#l00218">true_bpe.c:218</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00127">left_id</a>, <a class="el" href="true__bpe_8c_source.html#l00218">merge_table_lookup()</a>, and <a class="el" href="true__bpe_8h_source.html#l00128">right_id</a>.</p>
+<p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00129">left_id</a>, <a class="el" href="true__bpe_8c_source.html#l00218">merge_table_lookup()</a>, and <a class="el" href="true__bpe_8h_source.html#l00130">right_id</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l01273">apply_bpe_merges()</a>.</p>
 
@@ -2090,7 +2119,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  705</span>           (<span class="keywordtype">byte</span> &gt;= 0xAE &amp;&amp; <span class="keywordtype">byte</span> &lt;= 0xFF);</div>
 <div class="line"><span class="lineno">  706</span>}</div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l00708">gpt2_byte_to_codepoint()</a>, and <a class="el" href="true__bpe_8c_source.html#l01628">gpt2_codepoint_to_byte()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l00708">gpt2_byte_to_codepoint()</a>, and <a class="el" href="true__bpe_8c_source.html#l01633">gpt2_codepoint_to_byte()</a>.</p>
 
 </div>
 </div>
@@ -2158,24 +2187,24 @@ Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="true__bpe_8c_source.html#l01628">1628</a> of file <a class="el" href="true__bpe_8c_source.html">true_bpe.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno"> 1628</span>                                          {</div>
-<div class="line"><span class="lineno"> 1629</span>    <span class="keywordflow">if</span> (cp &gt;= 0 &amp;&amp; cp &lt;= 0xFF &amp;&amp; <a class="code hl_function" href="#a0789466d184924de5d95ef2725aacb2c">gpt2_byte_is_identity</a>((<span class="keywordtype">unsigned</span> <span class="keywordtype">int</span>)cp)) {</div>
-<div class="line"><span class="lineno"> 1630</span>        <span class="keywordflow">return</span> cp;</div>
-<div class="line"><span class="lineno"> 1631</span>    }</div>
-<div class="line"><span class="lineno"> 1632</span>    <span class="keywordflow">if</span> (cp &gt;= 0x100 &amp;&amp; cp &lt;= 0x143) {</div>
-<div class="line"><span class="lineno"> 1633</span>        <span class="keywordtype">int</span> mapped_index = cp - 0x100;</div>
-<div class="line"><span class="lineno"> 1634</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <span class="keywordtype">byte</span> = 0; <span class="keywordtype">byte</span> &lt;= 0xFF; <span class="keywordtype">byte</span>++) {</div>
-<div class="line"><span class="lineno"> 1635</span>            <span class="keywordflow">if</span> (<a class="code hl_function" href="#a0789466d184924de5d95ef2725aacb2c">gpt2_byte_is_identity</a>((<span class="keywordtype">unsigned</span> <span class="keywordtype">int</span>)<span class="keywordtype">byte</span>)) <span class="keywordflow">continue</span>;</div>
-<div class="line"><span class="lineno"> 1636</span>            <span class="keywordflow">if</span> (mapped_index-- == 0) <span class="keywordflow">return</span> byte;</div>
-<div class="line"><span class="lineno"> 1637</span>        }</div>
-<div class="line"><span class="lineno"> 1638</span>    }</div>
-<div class="line"><span class="lineno"> 1639</span>    <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno"> 1640</span>}</div>
+<p class="definition">Definition at line <a class="el" href="true__bpe_8c_source.html#l01633">1633</a> of file <a class="el" href="true__bpe_8c_source.html">true_bpe.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno"> 1633</span>                                          {</div>
+<div class="line"><span class="lineno"> 1634</span>    <span class="keywordflow">if</span> (cp &gt;= 0 &amp;&amp; cp &lt;= 0xFF &amp;&amp; <a class="code hl_function" href="#a0789466d184924de5d95ef2725aacb2c">gpt2_byte_is_identity</a>((<span class="keywordtype">unsigned</span> <span class="keywordtype">int</span>)cp)) {</div>
+<div class="line"><span class="lineno"> 1635</span>        <span class="keywordflow">return</span> cp;</div>
+<div class="line"><span class="lineno"> 1636</span>    }</div>
+<div class="line"><span class="lineno"> 1637</span>    <span class="keywordflow">if</span> (cp &gt;= 0x100 &amp;&amp; cp &lt;= 0x143) {</div>
+<div class="line"><span class="lineno"> 1638</span>        <span class="keywordtype">int</span> mapped_index = cp - 0x100;</div>
+<div class="line"><span class="lineno"> 1639</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <span class="keywordtype">byte</span> = 0; <span class="keywordtype">byte</span> &lt;= 0xFF; <span class="keywordtype">byte</span>++) {</div>
+<div class="line"><span class="lineno"> 1640</span>            <span class="keywordflow">if</span> (<a class="code hl_function" href="#a0789466d184924de5d95ef2725aacb2c">gpt2_byte_is_identity</a>((<span class="keywordtype">unsigned</span> <span class="keywordtype">int</span>)<span class="keywordtype">byte</span>)) <span class="keywordflow">continue</span>;</div>
+<div class="line"><span class="lineno"> 1641</span>            <span class="keywordflow">if</span> (mapped_index-- == 0) <span class="keywordflow">return</span> byte;</div>
+<div class="line"><span class="lineno"> 1642</span>        }</div>
+<div class="line"><span class="lineno"> 1643</span>    }</div>
+<div class="line"><span class="lineno"> 1644</span>    <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno"> 1645</span>}</div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="true__bpe_8c_source.html#l00702">gpt2_byte_is_identity()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l01642">ck_true_bpe_decode()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l01647">ck_true_bpe_decode()</a>.</p>
 
 </div>
 </div>
@@ -2496,9 +2525,9 @@ Functions</h2></td></tr>
 <div class="ttc" id="atrue__bpe_8h_html_aa305a05f65d005a4b58daebe8f8ff3f5a885dad2884774756a5108757c2b5fae4"><div class="ttname"><a href="true__bpe_8h.html#aa305a05f65d005a4b58daebe8f8ff3f5a885dad2884774756a5108757c2b5fae4">CK_BPE_PRETOKENIZER_UNICODE_SPLIT_ISOLATED</a></div><div class="ttdeci">@ CK_BPE_PRETOKENIZER_UNICODE_SPLIT_ISOLATED</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00055">true_bpe.h:55</a></div></div>
 <div class="ttc" id="atrue__bpe_8h_html_aa305a05f65d005a4b58daebe8f8ff3f5ad64d3eb66455d2279de9e4b1c9871634"><div class="ttname"><a href="true__bpe_8h.html#aa305a05f65d005a4b58daebe8f8ff3f5ad64d3eb66455d2279de9e4b1c9871634">CK_BPE_PRETOKENIZER_BYTELEVEL_SIMPLE</a></div><div class="ttdeci">@ CK_BPE_PRETOKENIZER_BYTELEVEL_SIMPLE</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00057">true_bpe.h:57</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="true__bpe_8c_source.html#l00881">CHUNK_NUMBER</a>, <a class="el" href="true__bpe_8c_source.html#l00883">CHUNK_OTHER</a>, <a class="el" href="true__bpe_8c_source.html#l00882">CHUNK_WHITESPACE</a>, <a class="el" href="true__bpe_8c_source.html#l00880">CHUNK_WORD</a>, <a class="el" href="true__bpe_8h_source.html#l00057">CK_BPE_PRETOKENIZER_BYTELEVEL_SIMPLE</a>, <a class="el" href="true__bpe_8h_source.html#l00058">CK_BPE_PRETOKENIZER_DIGIT_TRIPLES</a>, <a class="el" href="true__bpe_8h_source.html#l00054">CK_BPE_PRETOKENIZER_GPT2</a>, <a class="el" href="true__bpe_8h_source.html#l00055">CK_BPE_PRETOKENIZER_UNICODE_SPLIT_ISOLATED</a>, <a class="el" href="true__bpe_8c_source.html#l00847">is_bpe_digit()</a>, <a class="el" href="true__bpe_8c_source.html#l00830">is_bpe_letter()</a>, <a class="el" href="true__bpe_8c_source.html#l00894">is_bpe_newline()</a>, <a class="el" href="true__bpe_8c_source.html#l00919">is_bpe_punct()</a>, <a class="el" href="true__bpe_8c_source.html#l00899">is_bpe_whitespace()</a>, <a class="el" href="true__bpe_8c_source.html#l00825">is_gpt2_space()</a>, <a class="el" href="true__bpe_8c_source.html#l00906">is_word_prefix_char()</a>, <a class="el" href="true__bpe_8c_source.html#l00857">isolated_contraction_len()</a>, <a class="el" href="tokenizer_8h_source.html#l00570">text</a>, <a class="el" href="true__bpe_8h_source.html#l00292">text_len</a>, and <a class="el" href="true__bpe_8c_source.html#l00787">utf8_char_len()</a>.</p>
+<p class="reference">References <a class="el" href="true__bpe_8c_source.html#l00881">CHUNK_NUMBER</a>, <a class="el" href="true__bpe_8c_source.html#l00883">CHUNK_OTHER</a>, <a class="el" href="true__bpe_8c_source.html#l00882">CHUNK_WHITESPACE</a>, <a class="el" href="true__bpe_8c_source.html#l00880">CHUNK_WORD</a>, <a class="el" href="true__bpe_8h_source.html#l00057">CK_BPE_PRETOKENIZER_BYTELEVEL_SIMPLE</a>, <a class="el" href="true__bpe_8h_source.html#l00058">CK_BPE_PRETOKENIZER_DIGIT_TRIPLES</a>, <a class="el" href="true__bpe_8h_source.html#l00054">CK_BPE_PRETOKENIZER_GPT2</a>, <a class="el" href="true__bpe_8h_source.html#l00055">CK_BPE_PRETOKENIZER_UNICODE_SPLIT_ISOLATED</a>, <a class="el" href="true__bpe_8c_source.html#l00847">is_bpe_digit()</a>, <a class="el" href="true__bpe_8c_source.html#l00830">is_bpe_letter()</a>, <a class="el" href="true__bpe_8c_source.html#l00894">is_bpe_newline()</a>, <a class="el" href="true__bpe_8c_source.html#l00919">is_bpe_punct()</a>, <a class="el" href="true__bpe_8c_source.html#l00899">is_bpe_whitespace()</a>, <a class="el" href="true__bpe_8c_source.html#l00825">is_gpt2_space()</a>, <a class="el" href="true__bpe_8c_source.html#l00906">is_word_prefix_char()</a>, <a class="el" href="true__bpe_8c_source.html#l00857">isolated_contraction_len()</a>, <a class="el" href="tokenizer_8h_source.html#l00570">text</a>, <a class="el" href="true__bpe_8h_source.html#l00294">text_len</a>, and <a class="el" href="true__bpe_8c_source.html#l00787">utf8_char_len()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l01433">encode_text_segment()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l01437">encode_text_segment()</a>.</p>
 
 </div>
 </div>
@@ -2575,7 +2604,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno"> 1246</span>}</div>
 <div class="ttc" id="atrue__bpe_8c_html_a8686fc27c2c25e81c582041e5c335e0d"><div class="ttname"><a href="#a8686fc27c2c25e81c582041e5c335e0d">token_list_append</a></div><div class="ttdeci">static int token_list_append(CKBPETokenList *list, const char *str, size_t len, int32_t id)</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8c_source.html#l00259">true_bpe.c:259</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="tokenizer_8h_source.html#l00065">CK_SPACE_PREFIX_ASCII</a>, <a class="el" href="tokenizer_8h_source.html#l00062">CK_SPACE_PREFIX_AUTO</a>, <a class="el" href="true__bpe_8c_source.html#l00643">ck_true_bpe_detect_space_style()</a>, <a class="el" href="true__bpe_8c_source.html#l00622">lookup_token_exact()</a>, <a class="el" href="true__bpe_8h_source.html#l00070">CKBPEConfig::space_prefix_style</a>, <a class="el" href="tokenizer_8h_source.html#l00292">style</a>, <a class="el" href="tokenizer_8h_source.html#l00570">text</a>, <a class="el" href="true__bpe_8h_source.html#l00292">text_len</a>, <a class="el" href="true__bpe_8c_source.html#l00259">token_list_append()</a>, and <a class="el" href="true__bpe_8c_source.html#l00787">utf8_char_len()</a>.</p>
+<p class="reference">References <a class="el" href="tokenizer_8h_source.html#l00065">CK_SPACE_PREFIX_ASCII</a>, <a class="el" href="tokenizer_8h_source.html#l00062">CK_SPACE_PREFIX_AUTO</a>, <a class="el" href="true__bpe_8c_source.html#l00643">ck_true_bpe_detect_space_style()</a>, <a class="el" href="true__bpe_8c_source.html#l00622">lookup_token_exact()</a>, <a class="el" href="true__bpe_8h_source.html#l00072">CKBPEConfig::space_prefix_style</a>, <a class="el" href="tokenizer_8h_source.html#l00292">style</a>, <a class="el" href="tokenizer_8h_source.html#l00570">text</a>, <a class="el" href="true__bpe_8h_source.html#l00294">text_len</a>, <a class="el" href="true__bpe_8c_source.html#l00259">token_list_append()</a>, and <a class="el" href="true__bpe_8c_source.html#l00787">utf8_char_len()</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l01302">encode_chunk()</a>.</p>
 
@@ -2616,10 +2645,10 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  851</span>    }</div>
 <div class="line"><span class="lineno">  852</span>    <span class="keywordflow">return</span> <span class="keyword">false</span>;</div>
 <div class="line"><span class="lineno">  853</span>}</div>
-<div class="ttc" id="arank__bpe_8c_html_ab51cd24d34f6509eafb5e059f4c7d10e"><div class="ttname"><a href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a></div><div class="ttdeci">char * s</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00013">rank_bpe.c:13</a></div></div>
+<div class="ttc" id="arank__bpe_8c_html_ab51cd24d34f6509eafb5e059f4c7d10e"><div class="ttname"><a href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a></div><div class="ttdeci">char * s</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00017">rank_bpe.c:17</a></div></div>
 <div class="ttc" id="atrue__bpe_8c_html_adc1caedaf2134f45e58b384a33bd8818"><div class="ttname"><a href="#adc1caedaf2134f45e58b384a33bd8818">is_digit</a></div><div class="ttdeci">static bool is_digit(unsigned char c)</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8c_source.html#l00816">true_bpe.c:816</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="true__bpe_8c_source.html#l00816">is_digit()</a>, and <a class="el" href="rank__bpe_8c_source.html#l00013">s</a>.</p>
+<p class="reference">References <a class="el" href="true__bpe_8c_source.html#l00816">is_digit()</a>, and <a class="el" href="rank__bpe_8c_source.html#l00017">s</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l00950">gpt2_pretokenize()</a>.</p>
 
@@ -2670,7 +2699,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  844</span>}</div>
 <div class="ttc" id="atrue__bpe_8c_html_a2661d3a5aec088c75126c08a32e355d1"><div class="ttname"><a href="#a2661d3a5aec088c75126c08a32e355d1">is_letter</a></div><div class="ttdeci">static bool is_letter(unsigned char c)</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8c_source.html#l00812">true_bpe.c:812</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="true__bpe_8c_source.html#l00812">is_letter()</a>, and <a class="el" href="rank__bpe_8c_source.html#l00013">s</a>.</p>
+<p class="reference">References <a class="el" href="true__bpe_8c_source.html#l00812">is_letter()</a>, and <a class="el" href="rank__bpe_8c_source.html#l00017">s</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l00950">gpt2_pretokenize()</a>.</p>
 
@@ -2708,7 +2737,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  895</span>    <span class="keywordflow">return</span> len &gt;= 2 &amp;&amp; (<span class="keywordtype">unsigned</span> char)<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>[0] == 0xC4 &amp;&amp; (<span class="keywordtype">unsigned</span> <span class="keywordtype">char</span>)<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>[1] == 0x8A;</div>
 <div class="line"><span class="lineno">  896</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00013">s</a>.</p>
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00017">s</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l00950">gpt2_pretokenize()</a>, and <a class="el" href="true__bpe_8c_source.html#l00906">is_word_prefix_char()</a>.</p>
 
@@ -2757,7 +2786,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  931</span>    <span class="keywordflow">return</span> <span class="keyword">true</span>;</div>
 <div class="line"><span class="lineno">  932</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="true__bpe_8c_source.html#l00816">is_digit()</a>, <a class="el" href="true__bpe_8c_source.html#l00825">is_gpt2_space()</a>, <a class="el" href="true__bpe_8c_source.html#l00812">is_letter()</a>, and <a class="el" href="rank__bpe_8c_source.html#l00013">s</a>.</p>
+<p class="reference">References <a class="el" href="true__bpe_8c_source.html#l00816">is_digit()</a>, <a class="el" href="true__bpe_8c_source.html#l00825">is_gpt2_space()</a>, <a class="el" href="true__bpe_8c_source.html#l00812">is_letter()</a>, and <a class="el" href="rank__bpe_8c_source.html#l00017">s</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l00950">gpt2_pretokenize()</a>.</p>
 
@@ -2797,7 +2826,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  902</span>    <span class="keywordflow">return</span> c == 0xA0 || c == 0x89 || c == 0x8A || c == 0x8D;</div>
 <div class="line"><span class="lineno">  903</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00013">s</a>.</p>
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00017">s</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l00950">gpt2_pretokenize()</a>.</p>
 
@@ -2867,7 +2896,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  826</span>    <span class="keywordflow">return</span> len &gt;= 2 &amp;&amp; (<span class="keywordtype">unsigned</span> char)<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>[0] == 0xC4 &amp;&amp; (<span class="keywordtype">unsigned</span> <span class="keywordtype">char</span>)<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>[1] == 0xA0;</div>
 <div class="line"><span class="lineno">  827</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00013">s</a>.</p>
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00017">s</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l00950">gpt2_pretokenize()</a>, <a class="el" href="true__bpe_8c_source.html#l00919">is_bpe_punct()</a>, and <a class="el" href="true__bpe_8c_source.html#l00906">is_word_prefix_char()</a>.</p>
 
@@ -2975,7 +3004,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  915</span>    <span class="keywordflow">return</span> <span class="keyword">true</span>;  <span class="comment">/* Other multi-byte chars can prefix */</span></div>
 <div class="line"><span class="lineno">  916</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="true__bpe_8c_source.html#l00894">is_bpe_newline()</a>, <a class="el" href="true__bpe_8c_source.html#l00816">is_digit()</a>, <a class="el" href="true__bpe_8c_source.html#l00825">is_gpt2_space()</a>, <a class="el" href="true__bpe_8c_source.html#l00812">is_letter()</a>, and <a class="el" href="rank__bpe_8c_source.html#l00013">s</a>.</p>
+<p class="reference">References <a class="el" href="true__bpe_8c_source.html#l00894">is_bpe_newline()</a>, <a class="el" href="true__bpe_8c_source.html#l00816">is_digit()</a>, <a class="el" href="true__bpe_8c_source.html#l00825">is_gpt2_space()</a>, <a class="el" href="true__bpe_8c_source.html#l00812">is_letter()</a>, and <a class="el" href="rank__bpe_8c_source.html#l00017">s</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l00950">gpt2_pretokenize()</a>.</p>
 
@@ -3030,7 +3059,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  875</span>    <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno">  876</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00013">s</a>.</p>
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00017">s</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l00950">gpt2_pretokenize()</a>.</p>
 
@@ -3113,28 +3142,28 @@ Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="true__bpe_8c_source.html#l01524">1524</a> of file <a class="el" href="true__bpe_8c_source.html">true_bpe.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno"> 1524</span>                                                                                              {</div>
-<div class="line"><span class="lineno"> 1525</span>    <span class="keywordflow">if</span> (!bpe-&gt;special_first[(<span class="keywordtype">unsigned</span> <span class="keywordtype">char</span>)<a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>[pos]]) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno"> 1526</span>    <span class="keywordtype">int</span> remaining = <a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a> - pos;</div>
-<div class="line"><span class="lineno"> 1527</span>    <span class="keyword">const</span> <span class="keywordtype">char</span> *cur = <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a> + pos;</div>
-<div class="line"><span class="lineno"> 1528</span> </div>
-<div class="line"><span class="lineno"> 1529</span>    <span class="keywordflow">if</span> (remaining &lt;= 0) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno"> 1530</span>    <span class="keywordtype">unsigned</span> first = (<span class="keywordtype">unsigned</span> char)cur[0];</div>
-<div class="line"><span class="lineno"> 1531</span>    <span class="keywordtype">int</span> <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a> = bpe-&gt;special_offsets[first + 1];</div>
-<div class="line"><span class="lineno"> 1532</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = bpe-&gt;special_offsets[first]; i &lt; <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>; i++) {</div>
-<div class="line"><span class="lineno"> 1533</span>        <span class="keywordtype">int</span> tok_len = bpe-&gt;special_tokens[i].len;</div>
-<div class="line"><span class="lineno"> 1534</span>        <span class="keywordflow">if</span> (tok_len &lt;= remaining &amp;&amp;</div>
-<div class="line"><span class="lineno"> 1535</span>            memcmp(cur, bpe-&gt;special_tokens[i].token, tok_len) == 0) {</div>
-<div class="line"><span class="lineno"> 1536</span>            <span class="keywordflow">return</span> i;</div>
-<div class="line"><span class="lineno"> 1537</span>        }</div>
-<div class="line"><span class="lineno"> 1538</span>    }</div>
-<div class="line"><span class="lineno"> 1539</span>    <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno"> 1540</span>}</div>
+<p class="definition">Definition at line <a class="el" href="true__bpe_8c_source.html#l01529">1529</a> of file <a class="el" href="true__bpe_8c_source.html">true_bpe.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno"> 1529</span>                                                                                              {</div>
+<div class="line"><span class="lineno"> 1530</span>    <span class="keywordflow">if</span> (!bpe-&gt;special_first[(<span class="keywordtype">unsigned</span> <span class="keywordtype">char</span>)<a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>[pos]]) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno"> 1531</span>    <span class="keywordtype">int</span> remaining = <a class="code hl_variable" href="true__bpe_8h.html#a888f9023ee38c1b409b124b34c084f55">text_len</a> - pos;</div>
+<div class="line"><span class="lineno"> 1532</span>    <span class="keyword">const</span> <span class="keywordtype">char</span> *cur = <a class="code hl_variable" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a> + pos;</div>
+<div class="line"><span class="lineno"> 1533</span> </div>
+<div class="line"><span class="lineno"> 1534</span>    <span class="keywordflow">if</span> (remaining &lt;= 0) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno"> 1535</span>    <span class="keywordtype">unsigned</span> first = (<span class="keywordtype">unsigned</span> char)cur[0];</div>
+<div class="line"><span class="lineno"> 1536</span>    <span class="keywordtype">int</span> <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a> = bpe-&gt;special_offsets[first + 1];</div>
+<div class="line"><span class="lineno"> 1537</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = bpe-&gt;special_offsets[first]; i &lt; <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>; i++) {</div>
+<div class="line"><span class="lineno"> 1538</span>        <span class="keywordtype">int</span> tok_len = bpe-&gt;special_tokens[i].len;</div>
+<div class="line"><span class="lineno"> 1539</span>        <span class="keywordflow">if</span> (tok_len &lt;= remaining &amp;&amp;</div>
+<div class="line"><span class="lineno"> 1540</span>            memcmp(cur, bpe-&gt;special_tokens[i].token, tok_len) == 0) {</div>
+<div class="line"><span class="lineno"> 1541</span>            <span class="keywordflow">return</span> i;</div>
+<div class="line"><span class="lineno"> 1542</span>        }</div>
+<div class="line"><span class="lineno"> 1543</span>    }</div>
+<div class="line"><span class="lineno"> 1544</span>    <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno"> 1545</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="utf8_8c_source.html#l00215">end</a>, <a class="el" href="tokenizer_8h_source.html#l00570">text</a>, and <a class="el" href="true__bpe_8h_source.html#l00292">text_len</a>.</p>
+<p class="reference">References <a class="el" href="utf8_8c_source.html#l00215">end</a>, <a class="el" href="tokenizer_8h_source.html#l00570">text</a>, and <a class="el" href="true__bpe_8h_source.html#l00294">text_len</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l01542">ck_true_bpe_encode()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l01547">ck_true_bpe_encode()</a>.</p>
 
 </div>
 </div>
@@ -3212,7 +3241,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  146</span>    <span class="keywordflow">return</span> ((uint64_t)<a class="code hl_variable" href="true__bpe_8h.html#a653610ea9bf7b912ffcd7b95ba5b37eb">left_id</a> &lt;&lt; 32) | (uint32_t)<a class="code hl_variable" href="true__bpe_8h.html#aa50e5dfadaeded74c9ed39708c06737b">right_id</a>;</div>
 <div class="line"><span class="lineno">  147</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00127">left_id</a>, and <a class="el" href="true__bpe_8h_source.html#l00128">right_id</a>.</p>
+<p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00129">left_id</a>, and <a class="el" href="true__bpe_8h_source.html#l00130">right_id</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l00190">merge_table_insert()</a>, and <a class="el" href="true__bpe_8c_source.html#l00218">merge_table_lookup()</a>.</p>
 
@@ -3256,9 +3285,9 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  170</span>    <a class="code hl_variable" href="rank__bpe_8c.html#a9958d3f946cb4d274f9996bfafff555c">table</a>-&gt;num_entries = 0;</div>
 <div class="line"><span class="lineno">  171</span>    <span class="keywordflow">return</span> <a class="code hl_variable" href="rank__bpe_8c.html#a9958d3f946cb4d274f9996bfafff555c">table</a>;</div>
 <div class="line"><span class="lineno">  172</span>}</div>
-<div class="ttc" id="arank__bpe_8c_html_a9958d3f946cb4d274f9996bfafff555c"><div class="ttname"><a href="rank__bpe_8c.html#a9958d3f946cb4d274f9996bfafff555c">table</a></div><div class="ttdeci">static int table[SIZE]</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00011">rank_bpe.c:11</a></div></div>
+<div class="ttc" id="arank__bpe_8c_html_a9958d3f946cb4d274f9996bfafff555c"><div class="ttname"><a href="rank__bpe_8c.html#a9958d3f946cb4d274f9996bfafff555c">table</a></div><div class="ttdeci">static int table[SIZE]</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00015">rank_bpe.c:15</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00011">table</a>.</p>
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00015">table</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l00278">ck_true_bpe_create()</a>.</p>
 
@@ -3304,7 +3333,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  187</span>    free(<a class="code hl_variable" href="rank__bpe_8c.html#a9958d3f946cb4d274f9996bfafff555c">table</a>);</div>
 <div class="line"><span class="lineno">  188</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00011">table</a>.</p>
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00015">table</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l00278">ck_true_bpe_create()</a>, and <a class="el" href="true__bpe_8c_source.html#l00339">ck_true_bpe_free()</a>.</p>
 
@@ -3368,7 +3397,7 @@ Functions</h2></td></tr>
 <div class="ttc" id="atrue__bpe_8c_html_aaaa185f311d9d89550cb0b8223c5dcc3"><div class="ttname"><a href="#aaaa185f311d9d89550cb0b8223c5dcc3">merge_hash</a></div><div class="ttdeci">static size_t merge_hash(uint64_t key, size_t num_buckets)</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8c_source.html#l00149">true_bpe.c:149</a></div></div>
 <div class="ttc" id="atrue__bpe_8c_html_ad85c42e889510c385f21508b66d103b5"><div class="ttname"><a href="#ad85c42e889510c385f21508b66d103b5">merge_key</a></div><div class="ttdeci">static uint64_t merge_key(int32_t left_id, int32_t right_id)</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8c_source.html#l00145">true_bpe.c:145</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="true__bpe_8c_source.html#l00149">merge_hash()</a>, <a class="el" href="true__bpe_8c_source.html#l00145">merge_key()</a>, and <a class="el" href="rank__bpe_8c_source.html#l00011">table</a>.</p>
+<p class="reference">References <a class="el" href="true__bpe_8c_source.html#l00149">merge_hash()</a>, <a class="el" href="true__bpe_8c_source.html#l00145">merge_key()</a>, and <a class="el" href="rank__bpe_8c_source.html#l00015">table</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l00432">ck_true_bpe_add_merge()</a>.</p>
 
@@ -3422,7 +3451,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  230</span>    <span class="keywordflow">return</span> NULL;</div>
 <div class="line"><span class="lineno">  231</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00127">left_id</a>, <a class="el" href="true__bpe_8c_source.html#l00149">merge_hash()</a>, <a class="el" href="true__bpe_8c_source.html#l00145">merge_key()</a>, <a class="el" href="true__bpe_8h_source.html#l00128">right_id</a>, and <a class="el" href="rank__bpe_8c_source.html#l00011">table</a>.</p>
+<p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00129">left_id</a>, <a class="el" href="true__bpe_8c_source.html#l00149">merge_hash()</a>, <a class="el" href="true__bpe_8c_source.html#l00145">merge_key()</a>, <a class="el" href="true__bpe_8h_source.html#l00130">right_id</a>, and <a class="el" href="rank__bpe_8c_source.html#l00015">table</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l01249">find_best_merge()</a>.</p>
 
@@ -3519,9 +3548,9 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  784</span>}</div>
 <div class="ttc" id="atokenizer_8h_html_afcd8f560b02b3c7a2bc2b3effa325fcf"><div class="ttname"><a href="tokenizer_8h.html#afcd8f560b02b3c7a2bc2b3effa325fcf">out_len</a></div><div class="ttdeci">const int32_t int int * out_len</div><div class="ttdef"><b>Definition</b> <a href="tokenizer_8h_source.html#l00452">tokenizer.h:452</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="true__bpe_8c_source.html#l00719">byte_to_gpt2()</a>, <a class="el" href="tokenizer_8h_source.html#l00065">CK_SPACE_PREFIX_ASCII</a>, <a class="el" href="tokenizer_8h_source.html#l00064">CK_SPACE_PREFIX_SPM</a>, <a class="el" href="tokenizer_8h_source.html#l00452">out_len</a>, <a class="el" href="true__bpe_8h_source.html#l00070">CKBPEConfig::space_prefix_style</a>, <a class="el" href="tokenizer_8h_source.html#l00292">style</a>, <a class="el" href="tokenizer_8h_source.html#l00570">text</a>, and <a class="el" href="true__bpe_8h_source.html#l00292">text_len</a>.</p>
+<p class="reference">References <a class="el" href="true__bpe_8c_source.html#l00719">byte_to_gpt2()</a>, <a class="el" href="tokenizer_8h_source.html#l00065">CK_SPACE_PREFIX_ASCII</a>, <a class="el" href="tokenizer_8h_source.html#l00064">CK_SPACE_PREFIX_SPM</a>, <a class="el" href="tokenizer_8h_source.html#l00452">out_len</a>, <a class="el" href="true__bpe_8h_source.html#l00072">CKBPEConfig::space_prefix_style</a>, <a class="el" href="tokenizer_8h_source.html#l00292">style</a>, <a class="el" href="tokenizer_8h_source.html#l00570">text</a>, and <a class="el" href="true__bpe_8h_source.html#l00294">text_len</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l01387">ck_true_bpe_encode_byte_spans()</a>, and <a class="el" href="true__bpe_8c_source.html#l01433">encode_text_segment()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l01387">ck_true_bpe_encode_byte_spans()</a>, and <a class="el" href="true__bpe_8c_source.html#l01437">encode_text_segment()</a>.</p>
 
 </div>
 </div>
@@ -3671,7 +3700,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  249</span>    <span class="keywordflow">return</span> list;</div>
 <div class="line"><span class="lineno">  250</span>}</div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l01387">ck_true_bpe_encode_byte_spans()</a>, and <a class="el" href="true__bpe_8c_source.html#l01433">encode_text_segment()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l01387">ck_true_bpe_encode_byte_spans()</a>, and <a class="el" href="true__bpe_8c_source.html#l01437">encode_text_segment()</a>.</p>
 
 </div>
 </div>
@@ -3706,7 +3735,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  256</span>    free(list);</div>
 <div class="line"><span class="lineno">  257</span>}</div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l01387">ck_true_bpe_encode_byte_spans()</a>, and <a class="el" href="true__bpe_8c_source.html#l01433">encode_text_segment()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="true__bpe_8c_source.html#l01387">ck_true_bpe_encode_byte_spans()</a>, and <a class="el" href="true__bpe_8c_source.html#l01437">encode_text_segment()</a>.</p>
 
 </div>
 </div>

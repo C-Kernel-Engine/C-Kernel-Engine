@@ -1,6 +1,7 @@
 var wide__decoder__kernels_8c =
 [
     [ "bf", "wide__decoder__kernels_8c.html#ae89afa5cf2af120b63db34940301671b", null ],
+    [ "ck_bf16_affine_checked", "wide__decoder__kernels_8c.html#a926696f03e5ef9cd0b7351f56d22ea81", null ],
     [ "ck_bf16_logits_checked", "wide__decoder__kernels_8c.html#a478a05f1227f1b7c02c926b90e4b75c6", null ],
     [ "ck_bf16_matvec_checked", "wide__decoder__kernels_8c.html#a2b45a9a1253f9d014bbe7044029dbdaf", null ],
     [ "ck_bf16_token_lookup_checked", "wide__decoder__kernels_8c.html#ac2c2f93733c7aecaa94b7c3d8b66f8b8", null ],
@@ -12,8 +13,12 @@ var wide__decoder__kernels_8c =
     [ "ck_pair_concat_checked", "wide__decoder__kernels_8c.html#a62dab5edc0dccacf14275049d8aa3547", null ],
     [ "ck_residual_add_bf16_checked", "wide__decoder__kernels_8c.html#aa736c0f153df7d44a589dd154fce2ce5", null ],
     [ "ck_rms_bf16_weight_checked", "wide__decoder__kernels_8c.html#a6c7262396af83b148345c28ce7ebdda6", null ],
+    [ "ck_routed_mxfp4_swiglu_checked", "wide__decoder__kernels_8c.html#a185c13ee3fd6647ff311e096539359e6", null ],
+    [ "ck_selected_softmax_checked", "wide__decoder__kernels_8c.html#af9357b5773b19fb983ceb226abd8dfc5", null ],
+    [ "ck_sink_gqa_step_checked", "wide__decoder__kernels_8c.html#a5e821fc48e67c6037e9d49fb372832bc", null ],
     [ "ck_wide_read_rms_checked", "wide__decoder__kernels_8c.html#aeffac09a0fe9b75ef2384db4b7ea051b", null ],
     [ "ck_wide_write_checked", "wide__decoder__kernels_8c.html#a34e09b36f403dbccb6665d883b35503c", null ],
+    [ "ck_yarn_qkv_checked", "wide__decoder__kernels_8c.html#a8c5845129d13244493831a30ac4f2af2", null ],
     [ "disjoint", "wide__decoder__kernels_8c.html#aa18da2032b9d459d60292a9932ad2825", null ],
     [ "dot", "wide__decoder__kernels_8c.html#a97e9619debf2f9419f26f03960586a72", null ],
     [ "mx_dot", "wide__decoder__kernels_8c.html#ab814b9d3dbd59398b3385201763827a5", null ],

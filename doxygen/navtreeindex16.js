@@ -1,5 +1,14 @@
 var NAVTREEINDEX16 =
 {
+"gemm__fused__kernels_8c.html#a2ae3bbf03cebc529c1e7962a7dba2568":[2,0,1,1,84,4],
+"gemm__fused__kernels_8c.html#a3b3b32e0000c63586cddb9be0eda5daf":[2,0,1,1,84,2],
+"gemm__fused__kernels_8c.html#aa3c6303c8ab2632fbd29c489de4968f2":[2,0,1,1,84,0],
+"gemm__fused__kernels_8c.html#ad9b7d9471502870fc90e12a2416e5f49":[2,0,1,1,84,1],
+"gemm__fused__kernels_8c_source.html":[2,0,1,1,84],
+"gemm__head__major__output_8c.html":[2,0,1,1,85],
+"gemm__head__major__output_8c.html#a083471cd407d1f7ece23be4340e640bb":[2,0,1,1,85,1],
+"gemm__head__major__output_8c.html#a22c4a007b8fe9fe8a1a9e4c3f4c3e04a":[2,0,1,1,85,2],
+"gemm__head__major__output_8c.html#a30955da0f71b6a46475df846ee7ef144":[2,0,1,1,85,0],
 "gemm__head__major__output_8c.html#a4b1482bd60f21521ba08b497c5289770":[2,0,1,1,85,3],
 "gemm__head__major__output_8c.html#a4b4b40c7902e0c70ced8df11bd3fa236":[2,0,1,1,85,4],
 "gemm__head__major__output_8c_source.html":[2,0,1,1,85],
@@ -240,14 +249,5 @@ var NAVTREEINDEX16 =
 "gemm__kernels__q4k__q8k_8c.html#a030c98b26ad610ccea6dabf993b60cdf":[2,0,1,1,95,11],
 "gemm__kernels__q4k__q8k_8c.html#a0c55828d8de247c0cece0beb8d77934c":[2,0,1,1,95,20],
 "gemm__kernels__q4k__q8k_8c.html#a4dcada19df0f80a18a9c5ebd2c4b9a35":[2,0,1,1,95,19],
-"gemm__kernels__q4k__q8k_8c.html#a53c1355c32a77df5522e2b8eff8fc3f5":[2,0,1,1,95,15],
-"gemm__kernels__q4k__q8k_8c.html#a64b28ca8a25883986a0d22e39a574a32":[2,0,1,1,95,17],
-"gemm__kernels__q4k__q8k_8c.html#a64fc7f7c8582355c66edf044b9858964":[2,0,1,1,95,5],
-"gemm__kernels__q4k__q8k_8c.html#a7016896cc83c1467204ed6b8cc7356c6":[2,0,1,1,95,12],
-"gemm__kernels__q4k__q8k_8c.html#a94351e60be47430c2089ea135fece625":[2,0,1,1,95,16],
-"gemm__kernels__q4k__q8k_8c.html#aaded34941ab8fd3ab697bcf9699fef6e":[2,0,1,1,95,7],
-"gemm__kernels__q4k__q8k_8c.html#ab5a6ee098afcfc17f8e2da12535945aa":[2,0,1,1,95,0],
-"gemm__kernels__q4k__q8k_8c.html#ab9e702b60341c1566dff759f806faaa9":[2,0,1,1,95,18],
-"gemm__kernels__q4k__q8k_8c.html#abd2ce09c06d448b502b30fac01bc1d30":[2,0,1,1,95,9],
-"gemm__kernels__q4k__q8k_8c.html#ac01f8caf84e100f3c72919c71217010e":[2,0,1,1,95,13]
+"gemm__kernels__q4k__q8k_8c.html#a53c1355c32a77df5522e2b8eff8fc3f5":[2,0,1,1,95,15]
 };

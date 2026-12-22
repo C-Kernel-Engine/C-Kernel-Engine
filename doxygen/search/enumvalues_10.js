@@ -1,4 +1,4 @@
 var searchData=
 [
-  ['up_0',['UP',['../case__spans_8h.html#a84007ff7d456b61774eedfdbdf2a7035aba595d8bca8bc5e67c37c0a9d89becfa',1,'case_spans.h']]]
+  ['temporal_0',['TEMPORAL',['../deltanet__chunked__bf16_8c.html#aa33e26242f7470c2921c872217dea591a595a759e93543e08875d64f4dbf08e9c',1,'deltanet_chunked_bf16.c']]]
 ];

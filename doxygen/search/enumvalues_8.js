@@ -1,5 +1,5 @@
 var searchData=
 [
-  ['mark_0',['MARK',['../case__spans_8h.html#a84007ff7d456b61774eedfdbdf2a7035ab2a979177fd509f5398ec69341f7058f',1,'case_spans.h']]],
-  ['matrix_1',['MATRIX',['../deltanet__chunked__bf16_8c.html#a8bab789864f9a04069b0e6dc0be0c5aca1d20a1221a789adf82ff0e890a403210',1,'deltanet_chunked_bf16.c']]]
+  ['limit_0',['LIMIT',['../rank__bpe_8c.html#a97c2a9d3692e6af0cbb2301044fbbcc0ab8c27c7822bc67c502ca70738896680f',1,'rank_bpe.c']]],
+  ['low_1',['LOW',['../case__spans_8h.html#a84007ff7d456b61774eedfdbdf2a7035a6a226f4143ca3b18999551694cdb72a8',1,'case_spans.h']]]
 ];

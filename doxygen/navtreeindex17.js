@@ -1,5 +1,14 @@
 var NAVTREEINDEX17 =
 {
+"gemm__kernels__q4k__q8k_8c.html#a64b28ca8a25883986a0d22e39a574a32":[2,0,1,1,95,17],
+"gemm__kernels__q4k__q8k_8c.html#a64fc7f7c8582355c66edf044b9858964":[2,0,1,1,95,5],
+"gemm__kernels__q4k__q8k_8c.html#a7016896cc83c1467204ed6b8cc7356c6":[2,0,1,1,95,12],
+"gemm__kernels__q4k__q8k_8c.html#a94351e60be47430c2089ea135fece625":[2,0,1,1,95,16],
+"gemm__kernels__q4k__q8k_8c.html#aaded34941ab8fd3ab697bcf9699fef6e":[2,0,1,1,95,7],
+"gemm__kernels__q4k__q8k_8c.html#ab5a6ee098afcfc17f8e2da12535945aa":[2,0,1,1,95,0],
+"gemm__kernels__q4k__q8k_8c.html#ab9e702b60341c1566dff759f806faaa9":[2,0,1,1,95,18],
+"gemm__kernels__q4k__q8k_8c.html#abd2ce09c06d448b502b30fac01bc1d30":[2,0,1,1,95,9],
+"gemm__kernels__q4k__q8k_8c.html#ac01f8caf84e100f3c72919c71217010e":[2,0,1,1,95,13],
 "gemm__kernels__q4k__q8k_8c.html#ac52baba628268303f41c01413c445024":[2,0,1,1,95,6],
 "gemm__kernels__q4k__q8k_8c.html#ace727c2f0c5983d654876de95c85f10f":[2,0,1,1,95,1],
 "gemm__kernels__q4k__q8k_8c.html#ad29d5db776f07b458d83c11d252874dc":[2,0,1,1,95,2],
@@ -240,14 +249,5 @@ var NAVTREEINDEX17 =
 "gemm__kernels__q6k__q8k_8c.html#abba0f90824d1fa9862a4f98564a95430":[2,0,1,1,106,4],
 "gemm__kernels__q6k__q8k_8c.html#ac912d4edc9cd1c7de9f1697ae510fbff":[2,0,1,1,106,8],
 "gemm__kernels__q6k__q8k_8c.html#acc1a56d72cc9abd87c1c973ce909cd57":[2,0,1,1,106,9],
-"gemm__kernels__q6k__q8k_8c.html#add6d884387d931ac5e750a43eff7b5f8":[2,0,1,1,106,23],
-"gemm__kernels__q6k__q8k_8c.html#ae0038e921164892e7a0e7e460b491f76":[2,0,1,1,106,27],
-"gemm__kernels__q6k__q8k_8c.html#ae26ffd50d4f4c9b317e265d436cdf9e1":[2,0,1,1,106,7],
-"gemm__kernels__q6k__q8k_8c_source.html":[2,0,1,1,106],
-"gemm__kernels__q6k__sse_8c.html":[2,0,1,1,107],
-"gemm__kernels__q6k__sse_8c.html#a1e388b3b2a1595ca6abbc8e922e1be67":[2,0,1,1,107,0],
-"gemm__kernels__q6k__sse_8c.html#a64b28ca8a25883986a0d22e39a574a32":[2,0,1,1,107,2],
-"gemm__kernels__q6k__sse_8c.html#a85298cbfbb7e45cb2df10251ea4bb487":[2,0,1,1,107,1],
-"gemm__kernels__q6k__sse_8c_source.html":[2,0,1,1,107],
-"gemm__kernels__q8__0_8c.html":[2,0,1,1,108]
+"gemm__kernels__q6k__q8k_8c.html#add6d884387d931ac5e750a43eff7b5f8":[2,0,1,1,106,23]
 };

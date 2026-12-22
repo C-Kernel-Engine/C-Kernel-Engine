@@ -16,6 +16,7 @@ var true__bpe_8c =
     [ "ck_true_bpe_add_special_token", "true__bpe_8c.html#a9b0c686592d0ec09b01d151eb0177eb6", null ],
     [ "ck_true_bpe_add_token", "true__bpe_8c.html#ac1960ecac16a47716d98aee961070323", null ],
     [ "ck_true_bpe_case_split_policy", "true__bpe_8c.html#ad4e54ea7f933824cb6064b356c12387b", null ],
+    [ "ck_true_bpe_case_split_triples_policy", "true__bpe_8c.html#a79575195ce26b1ed98e9977ffbfa4878", null ],
     [ "ck_true_bpe_create", "true__bpe_8c.html#a75be7d530bd4384a5e8f4c2f5d0b6118", null ],
     [ "ck_true_bpe_decode", "true__bpe_8c.html#a11af45a409593cf28602d2cbfb3df00e", null ],
     [ "ck_true_bpe_detect_space_style", "true__bpe_8c.html#a43e5cb689cfbcd8b4f80920c1416d991", null ],

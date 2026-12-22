@@ -1,5 +1,14 @@
 var NAVTREEINDEX6 =
 {
+"ck__session__v8_8h.html#ab6d219efed8902e9110785e6d9920fcfa14f586ed52449d7e703f5d5ed84b9c2b":[2,0,0,19,10,2],
+"ck__session__v8_8h.html#ab6d219efed8902e9110785e6d9920fcfa1973e18af4ff52f5fe4e649ecf48c912":[2,0,0,19,10,4],
+"ck__session__v8_8h.html#ab6d219efed8902e9110785e6d9920fcfa6de345e4efea7b9d129744ffb60481f4":[2,0,0,19,10,0],
+"ck__session__v8_8h.html#ab6d219efed8902e9110785e6d9920fcfaa347fe050bae06c4265ab683b3b19ca6":[2,0,0,19,10,1],
+"ck__session__v8_8h.html#abcc9951c8b5842c50e19fab18e957571":[2,0,0,19,43],
+"ck__session__v8_8h.html#ac4dc44e595f622ff99738ce65776e74f":[2,0,0,19,20],
+"ck__session__v8_8h.html#acb9a36b7e815e71d85c9aa1ce705f45c":[2,0,0,19,24],
+"ck__session__v8_8h.html#acd07860df80d445702c7f0bdab1e06c2":[2,0,0,19,40],
+"ck__session__v8_8h.html#ae5f93507dae14cee9be84503b76f257f":[2,0,0,19,36],
 "ck__session__v8_8h.html#ae75d7df4055901d423aca1bcd5313f7e":[2,0,0,19,27],
 "ck__session__v8_8h.html#af683b26fd374f29d8b96d7b3638b6b88":[2,0,0,19,35],
 "ck__session__v8_8h.html#afe0a54fbb8e7a723790a22efa7df5535":[2,0,0,19,15],
@@ -240,14 +249,5 @@ var NAVTREEINDEX6 =
 "ckernel__audio_8h.html#a24bd0e4f7fe8b2978e45b4e5cddfa9ad":[2,0,0,27,30],
 "ckernel__audio_8h.html#a28feb5877fbe5882ab5b46f59f849518":[2,0,0,27,29],
 "ckernel__audio_8h.html#a2eb21da0adc6b92760756c7686319617":[2,0,0,27,54],
-"ckernel__audio_8h.html#a30f1a1b52446f7dfece552e1cd6b2523":[2,0,0,27,38],
-"ckernel__audio_8h.html#a36584a0e3906919cb7a61e8580a41650":[2,0,0,27,13],
-"ckernel__audio_8h.html#a38c4b1c6b2219556b9852dcd44708c1a":[2,0,0,27,58],
-"ckernel__audio_8h.html#a3cfe264d4c0a3c1552fdcfb8ef9d5761":[2,0,0,27,62],
-"ckernel__audio_8h.html#a3dabaffd1650f760ba18262ddcf76317":[2,0,0,27,9],
-"ckernel__audio_8h.html#a4406f8086dad4484c9eefde35eda957a":[2,0,0,27,25],
-"ckernel__audio_8h.html#a45fffd24f8f6c02bca64ce6a8f071cf8":[2,0,0,27,50],
-"ckernel__audio_8h.html#a4d0553f661e1a8e403ee7f78d18f6307":[2,0,0,27,6],
-"ckernel__audio_8h.html#a501684c9e595e16e1de00b7bc967c6df":[2,0,0,27,34],
-"ckernel__audio_8h.html#a52ab76c3f3ce966f70b7773816bbaf7b":[2,0,0,27,5]
+"ckernel__audio_8h.html#a30f1a1b52446f7dfece552e1cd6b2523":[2,0,0,27,38]
 };

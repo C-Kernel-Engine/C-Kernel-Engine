@@ -1,5 +1,15 @@
 var NAVTREEINDEX20 =
 {
+"kv__cache__l2__rms__append__checked_8c.html#a2d0b0e6568ad9aa3462c883cd1932cc2":[2,0,1,1,136,1],
+"kv__cache__l2__rms__append__checked_8c.html#a5692156214d15cb51414dd0f71c2a57e":[2,0,1,1,136,2],
+"kv__cache__l2__rms__append__checked_8c.html#a5d848125a5dd5f6f099748cb79fc5d4d":[2,0,1,1,136,0],
+"kv__cache__l2__rms__append__checked_8c.html#ab151b199c165b1f0aa515138d9aa29de":[2,0,1,1,136,4],
+"kv__cache__l2__rms__append__checked_8c_source.html":[2,0,1,1,136],
+"last__valid__row__checked_8c.html":[2,0,1,1,137],
+"last__valid__row__checked_8c.html#a3844e66a03ff13c476419b5ace1213b8":[2,0,1,1,137,1],
+"last__valid__row__checked_8c.html#a84e56e0db11c8ed0bcb4b428fd5ae831":[2,0,1,1,137,2],
+"last__valid__row__checked_8c.html#ad664e16efa9f1e9f46b36dd5e387d2a5":[2,0,1,1,137,0],
+"last__valid__row__checked_8c_source.html":[2,0,1,1,137],
 "layernorm__kernels_8c.html":[2,0,1,1,138],
 "layernorm__kernels_8c.html#a3c0c758ac557839bfc06d1037d15b91e":[2,0,1,1,138,8],
 "layernorm__kernels_8c.html#a46261ef8f841555efe9a18a242bca28c":[2,0,1,1,138,9],
@@ -239,15 +249,5 @@ var NAVTREEINDEX20 =
 "mega__fused__attention__decode__q5__0_8c_source.html":[2,0,1,1,0,4],
 "mega__fused__attention__decode__q5__0_8h.html":[2,0,1,1,0,5],
 "mega__fused__attention__decode__q5__0_8h.html#a3c6fc830704a70059d6f5ae9df4b0fce":[2,0,1,1,0,5,1],
-"mega__fused__attention__decode__q5__0_8h.html#a3cb6880844a013eaf338e5e24851a831":[2,0,1,1,0,5,0],
-"mega__fused__attention__decode__q5__0_8h.html#aceb3dbbebbc6dc75b6707082636b3433":[2,0,1,1,0,5,2],
-"mega__fused__attention__decode__q5__0_8h_source.html":[2,0,1,1,0,5],
-"mega__fused__attention__prefill_8c.html":[2,0,1,1,0,6],
-"mega__fused__attention__prefill_8c.html#a1bcc7ea2d222390ac04fd37f3d8081df":[2,0,1,1,0,6,4],
-"mega__fused__attention__prefill_8c.html#a27249851108497d6b5fb85c55450dcc1":[2,0,1,1,0,6,3],
-"mega__fused__attention__prefill_8c.html#a2945c133b2cc63cb2f516c55e359ffba":[2,0,1,1,0,6,0],
-"mega__fused__attention__prefill_8c.html#a3c0ac15e87fbf875bd91aad8288b7e7c":[2,0,1,1,0,6,2],
-"mega__fused__attention__prefill_8c.html#a6a5da63aac6821fd65ed403bb1546577":[2,0,1,1,0,6,5],
-"mega__fused__attention__prefill_8c.html#a883b9f36dd8db8e37e5df4037f25b86e":[2,0,1,1,0,6,6],
-"mega__fused__attention__prefill_8c.html#a9fdbcc38d87e3452b8f466ae91e17c5b":[2,0,1,1,0,6,1]
+"mega__fused__attention__decode__q5__0_8h.html#a3cb6880844a013eaf338e5e24851a831":[2,0,1,1,0,5,0]
 };

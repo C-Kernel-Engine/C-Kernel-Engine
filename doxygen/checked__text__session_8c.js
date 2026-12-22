@@ -10,6 +10,7 @@ var checked__text__session_8c =
     [ "read_rgb", "checked__text__session_8c.html#a265613ace7076c050de7d6cd5248f8b9", null ],
     [ "speculative_verify_greedy_f32", "checked__text__session_8c.html#a40963c0d6d5144ca1df5408cac8f6376", null ],
     [ "step", "checked__text__session_8c.html#a86065ca2d6fb07429db12ca4a2f7480a", null ],
+    [ "stopped", "checked__text__session_8c.html#a201f7a606b2908481fb184330f9548d7", null ],
     [ "worker", "checked__text__session_8c.html#a73924e8af3f05f1b23c0ea9c95bd7179", null ],
     [ "has_image", "checked__text__session_8c.html#a269480e457809c3725377ec2908cdfb2", null ]
 ];

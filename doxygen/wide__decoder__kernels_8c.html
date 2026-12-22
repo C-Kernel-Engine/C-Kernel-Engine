@@ -136,6 +136,7 @@ $(function(){initNavTree('wide__decoder__kernels_8c.html','',''); });
 <tr class="heading"><td colspan="2"><h2 id="header-func-members" class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
 <tr class="memitem:ae89afa5cf2af120b63db34940301671b" id="r_ae89afa5cf2af120b63db34940301671b"><td class="memItemLeft" align="right" valign="top">static float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae89afa5cf2af120b63db34940301671b">bf</a> (uint16_t v)</td></tr>
+<tr class="memitem:a926696f03e5ef9cd0b7351f56d22ea81" id="r_a926696f03e5ef9cd0b7351f56d22ea81"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a926696f03e5ef9cd0b7351f56d22ea81">ck_bf16_affine_checked</a> (const float *input, size_t input_elements, const uint16_t *matrix, size_t matrix_elements, const uint16_t *bias, size_t bias_elements, float *output, size_t output_elements, size_t r_dim, size_t k_dim, size_t n_dim)</td></tr>
 <tr class="memitem:a478a05f1227f1b7c02c926b90e4b75c6" id="r_a478a05f1227f1b7c02c926b90e4b75c6"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a478a05f1227f1b7c02c926b90e4b75c6">ck_bf16_logits_checked</a> (const float *input, size_t input_elements, const uint16_t *matrix, size_t matrix_elements, float *output, size_t output_elements, size_t r_dim, size_t k_dim, size_t n_dim)</td></tr>
 <tr class="memitem:a2b45a9a1253f9d014bbe7044029dbdaf" id="r_a2b45a9a1253f9d014bbe7044029dbdaf"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a2b45a9a1253f9d014bbe7044029dbdaf">ck_bf16_matvec_checked</a> (const float *input, size_t input_elements, const uint16_t *matrix, size_t matrix_elements, float *output, size_t output_elements, size_t r_dim, size_t k_dim, size_t n_dim)</td></tr>
 <tr class="memitem:ac2c2f93733c7aecaa94b7c3d8b66f8b8" id="r_ac2c2f93733c7aecaa94b7c3d8b66f8b8"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac2c2f93733c7aecaa94b7c3d8b66f8b8">ck_bf16_token_lookup_checked</a> (const int32_t *<a class="el" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>, size_t token_elements, const uint16_t *<a class="el" href="rank__bpe_8c.html#a9958d3f946cb4d274f9996bfafff555c">table</a>, size_t table_elements, float *output, size_t output_elements, size_t r_dim, size_t n_dim, size_t k_dim, size_t s_dim)</td></tr>
@@ -147,8 +148,12 @@ Functions</h2></td></tr>
 <tr class="memitem:a62dab5edc0dccacf14275049d8aa3547" id="r_a62dab5edc0dccacf14275049d8aa3547"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a62dab5edc0dccacf14275049d8aa3547">ck_pair_concat_checked</a> (const float *<a class="el" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a>, size_t left_elements, const float *<a class="el" href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a>, size_t right_elements, float *output, size_t output_elements, size_t r_dim, size_t k_dim, size_t o_dim)</td></tr>
 <tr class="memitem:aa736c0f153df7d44a589dd154fce2ce5" id="r_aa736c0f153df7d44a589dd154fce2ce5"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa736c0f153df7d44a589dd154fce2ce5">ck_residual_add_bf16_checked</a> (const float *<a class="el" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a>, size_t left_elements, const float *<a class="el" href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a>, size_t right_elements, float *output, size_t output_elements, size_t r_dim, size_t k_dim)</td></tr>
 <tr class="memitem:a6c7262396af83b148345c28ce7ebdda6" id="r_a6c7262396af83b148345c28ce7ebdda6"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a6c7262396af83b148345c28ce7ebdda6">ck_rms_bf16_weight_checked</a> (const float *input, size_t input_elements, const uint16_t *gamma, size_t gamma_elements, float *output, size_t output_elements, size_t r_dim, size_t k_dim)</td></tr>
+<tr class="memitem:a185c13ee3fd6647ff311e096539359e6" id="r_a185c13ee3fd6647ff311e096539359e6"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a185c13ee3fd6647ff311e096539359e6">ck_routed_mxfp4_swiglu_checked</a> (const float *input, size_t input_elements, const int32_t *indices, size_t indices_elements, const float *routes, size_t routes_elements, const void *up, size_t up_elements, const void *up_scale, size_t up_scale_elements, const uint16_t *up_bias, size_t up_bias_elements, const void *down, size_t down_elements, const void *down_scale, size_t down_scale_elements, const uint16_t *down_bias, size_t down_bias_elements, float *output, size_t output_elements, size_t r_dim, size_t k_dim, size_t a_dim, size_t e_dim, size_t w_dim, size_t l_dim, size_t u_dim, size_t m_dim, size_t n_dim)</td></tr>
+<tr class="memitem:af9357b5773b19fb983ceb226abd8dfc5" id="r_af9357b5773b19fb983ceb226abd8dfc5"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af9357b5773b19fb983ceb226abd8dfc5">ck_selected_softmax_checked</a> (const float *scores, size_t scores_elements, int32_t *indices, size_t indices_elements, float *routes, size_t routes_elements, size_t r_dim, size_t e_dim, size_t a_dim)</td></tr>
+<tr class="memitem:a5e821fc48e67c6037e9d49fb372832bc" id="r_a5e821fc48e67c6037e9d49fb372832bc"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a5e821fc48e67c6037e9d49fb372832bc">ck_sink_gqa_step_checked</a> (const float *packed, size_t packed_elements, const float *cache, size_t cache_elements, const int32_t *position, size_t position_elements, const uint16_t *sink, size_t sink_elements, float *output, size_t output_elements, float *next_cache, size_t next_cache_elements, size_t r_dim, size_t p_dim, size_t q_dim, size_t d_dim, size_t h_dim, size_t c_dim, size_t t_dim, size_t w_dim)</td></tr>
 <tr class="memitem:aeffac09a0fe9b75ef2384db4b7ea051b" id="r_aeffac09a0fe9b75ef2384db4b7ea051b"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aeffac09a0fe9b75ef2384db4b7ea051b">ck_wide_read_rms_checked</a> (const float *streams, size_t streams_elements, const uint16_t *reader, size_t reader_elements, const uint16_t *gamma, size_t gamma_elements, float *output, size_t output_elements, size_t s_dim, size_t d_dim, size_t r_dim)</td></tr>
 <tr class="memitem:a34e09b36f403dbccb6665d883b35503c" id="r_a34e09b36f403dbccb6665d883b35503c"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a34e09b36f403dbccb6665d883b35503c">ck_wide_write_checked</a> (const float *streams, size_t streams_elements, const float *update, size_t update_elements, const uint16_t *writer, size_t writer_elements, const uint16_t *retention, size_t retention_elements, float *output, size_t output_elements, size_t s_dim, size_t d_dim, size_t r_dim)</td></tr>
+<tr class="memitem:a8c5845129d13244493831a30ac4f2af2" id="r_a8c5845129d13244493831a30ac4f2af2"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8c5845129d13244493831a30ac4f2af2">ck_yarn_qkv_checked</a> (const float *packed, size_t packed_elements, const int32_t *position, size_t position_elements, float *rotated, size_t rotated_elements, size_t r_dim, size_t p_dim, size_t q_dim, size_t d_dim, size_t c_dim, size_t b_dim, size_t f_dim, size_t s_dim)</td></tr>
 <tr class="memitem:aa18da2032b9d459d60292a9932ad2825" id="r_aa18da2032b9d459d60292a9932ad2825"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa18da2032b9d459d60292a9932ad2825">disjoint</a> (const Span *a, size_t <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, size_t outputs)</td></tr>
 <tr class="memitem:a97e9619debf2f9419f26f03960586a72" id="r_a97e9619debf2f9419f26f03960586a72"><td class="memItemLeft" align="right" valign="top">static float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a97e9619debf2f9419f26f03960586a72">dot</a> (const float *x, const uint16_t *w, size_t <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>)</td></tr>
 <tr class="memitem:ab814b9d3dbd59398b3385201763827a5" id="r_ab814b9d3dbd59398b3385201763827a5"><td class="memItemLeft" align="right" valign="top">static float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab814b9d3dbd59398b3385201763827a5">mx_dot</a> (const float *x, const uint8_t *w, const uint8_t *scale, size_t <a class="el" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>)</td></tr>
@@ -191,7 +196,100 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   30</span>    <span class="keywordflow">return</span> f;</div>
 <div class="line"><span class="lineno">   31</span>}</div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="add__kernels__bf16_8c_source.html#l00231">add_forward_2d_bf16()</a>, <a class="el" href="add__kernels__bf16_8c_source.html#l00038">add_forward_bf16()</a>, <a class="el" href="add__kernels__bf16_8c_source.html#l00119">add_inplace_bf16()</a>, <a class="el" href="add__kernels__bf16_8c_source.html#l00086">add_scaled_forward_bf16()</a>, <a class="el" href="add__kernels__bf16_8c_source.html#l00149">add_scaled_inplace_bf16()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00060">ck_bf16_token_lookup_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00213">ck_causal_silu_step_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00245">ck_multi_delta_step_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00079">ck_wide_read_rms_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00105">ck_wide_write_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00053">dot()</a>, <a class="el" href="v6_85_2test__inference__with__bump__tokenizer_8c_source.html#l00044">main()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00048">rms()</a>, and <a class="el" href="wide__decoder__kernels_8c_source.html#l00032">rn()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="add__kernels__bf16_8c_source.html#l00231">add_forward_2d_bf16()</a>, <a class="el" href="add__kernels__bf16_8c_source.html#l00038">add_forward_bf16()</a>, <a class="el" href="add__kernels__bf16_8c_source.html#l00119">add_inplace_bf16()</a>, <a class="el" href="add__kernels__bf16_8c_source.html#l00086">add_scaled_forward_bf16()</a>, <a class="el" href="add__kernels__bf16_8c_source.html#l00149">add_scaled_inplace_bf16()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00455">ck_bf16_affine_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00060">ck_bf16_token_lookup_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00213">ck_causal_silu_step_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00245">ck_multi_delta_step_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00619">ck_routed_mxfp4_swiglu_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00520">ck_sink_gqa_step_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00079">ck_wide_read_rms_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00105">ck_wide_write_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00053">dot()</a>, <a class="el" href="v6_85_2test__inference__with__bump__tokenizer_8c_source.html#l00044">main()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00048">rms()</a>, and <a class="el" href="wide__decoder__kernels_8c_source.html#l00032">rn()</a>.</p>
+
+</div>
+</div>
+<a id="a926696f03e5ef9cd0b7351f56d22ea81" name="a926696f03e5ef9cd0b7351f56d22ea81"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a926696f03e5ef9cd0b7351f56d22ea81">&#9670;&#160;</a></span>ck_bf16_affine_checked()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int ck_bf16_affine_checked </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>input</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>input_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const uint16_t *</td>          <td class="paramname"><span class="paramname"><em>matrix</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>matrix_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const uint16_t *</td>          <td class="paramname"><span class="paramname"><em>bias</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>bias_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>output</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>output_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>r_dim</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>k_dim</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>n_dim</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="wide__decoder__kernels_8c_source.html#l00455">455</a> of file <a class="el" href="wide__decoder__kernels_8c_source.html">wide_decoder_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  459</span>                                                       {</div>
+<div class="line"><span class="lineno">  460</span>  <span class="keywordflow">if</span> (!input || !<a class="code hl_function" href="#a71aa25e391e12171e4517cf37562c3b9">valid_span</a>(input_elements, r_dim, k_dim, 4) || !matrix ||</div>
+<div class="line"><span class="lineno">  461</span>      !<a class="code hl_function" href="#a71aa25e391e12171e4517cf37562c3b9">valid_span</a>(matrix_elements, n_dim, k_dim, 2) || !bias ||</div>
+<div class="line"><span class="lineno">  462</span>      !<a class="code hl_function" href="#a71aa25e391e12171e4517cf37562c3b9">valid_span</a>(bias_elements, r_dim, n_dim, 2) || !output ||</div>
+<div class="line"><span class="lineno">  463</span>      !<a class="code hl_function" href="#a71aa25e391e12171e4517cf37562c3b9">valid_span</a>(output_elements, r_dim, n_dim, 4))</div>
+<div class="line"><span class="lineno">  464</span>    <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  465</span>  <span class="keyword">const</span> Span spans[] = {{input, input_elements * 4},</div>
+<div class="line"><span class="lineno">  466</span>                        {matrix, matrix_elements * 2},</div>
+<div class="line"><span class="lineno">  467</span>                        {bias, bias_elements * 2},</div>
+<div class="line"><span class="lineno">  468</span>                        {output, output_elements * 4}};</div>
+<div class="line"><span class="lineno">  469</span>  <span class="keywordflow">if</span> (!<a class="code hl_function" href="#aa18da2032b9d459d60292a9932ad2825">disjoint</a>(spans, <span class="keyword">sizeof</span> spans / <span class="keyword">sizeof</span> spans[0], 1))</div>
+<div class="line"><span class="lineno">  470</span>    <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  471</span>  <span class="keywordflow">if</span> (r_dim != 1 || k_dim % 8)</div>
+<div class="line"><span class="lineno">  472</span>    <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  473</span>  <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; n_dim; ++i)</div>
+<div class="line"><span class="lineno">  474</span>    output[i] = <a class="code hl_function" href="#a03c83581f787c73b39cfe993776dc22b">rn</a>(<a class="code hl_function" href="#a97e9619debf2f9419f26f03960586a72">dot</a>(input, matrix + i * k_dim, k_dim) + <a class="code hl_function" href="#ae89afa5cf2af120b63db34940301671b">bf</a>(bias[i]));</div>
+<div class="line"><span class="lineno">  475</span>  <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  476</span>}</div>
+<div class="ttc" id="awide__decoder__kernels_8c_html_a03c83581f787c73b39cfe993776dc22b"><div class="ttname"><a href="#a03c83581f787c73b39cfe993776dc22b">rn</a></div><div class="ttdeci">static float rn(float x)</div><div class="ttdef"><b>Definition</b> <a href="wide__decoder__kernels_8c_source.html#l00032">wide_decoder_kernels.c:32</a></div></div>
+<div class="ttc" id="awide__decoder__kernels_8c_html_a71aa25e391e12171e4517cf37562c3b9"><div class="ttname"><a href="#a71aa25e391e12171e4517cf37562c3b9">valid_span</a></div><div class="ttdeci">static int valid_span(size_t n, size_t rows, size_t width, size_t bytes)</div><div class="ttdef"><b>Definition</b> <a href="wide__decoder__kernels_8c_source.html#l00011">wide_decoder_kernels.c:11</a></div></div>
+<div class="ttc" id="awide__decoder__kernels_8c_html_a97e9619debf2f9419f26f03960586a72"><div class="ttname"><a href="#a97e9619debf2f9419f26f03960586a72">dot</a></div><div class="ttdeci">static float dot(const float *x, const uint16_t *w, size_t n)</div><div class="ttdef"><b>Definition</b> <a href="wide__decoder__kernels_8c_source.html#l00053">wide_decoder_kernels.c:53</a></div></div>
+<div class="ttc" id="awide__decoder__kernels_8c_html_aa18da2032b9d459d60292a9932ad2825"><div class="ttname"><a href="#aa18da2032b9d459d60292a9932ad2825">disjoint</a></div><div class="ttdeci">static int disjoint(const Span *a, size_t n, size_t outputs)</div><div class="ttdef"><b>Definition</b> <a href="wide__decoder__kernels_8c_source.html#l00014">wide_decoder_kernels.c:14</a></div></div>
+<div class="ttc" id="awide__decoder__kernels_8c_html_ae89afa5cf2af120b63db34940301671b"><div class="ttname"><a href="#ae89afa5cf2af120b63db34940301671b">bf</a></div><div class="ttdeci">static float bf(uint16_t v)</div><div class="ttdef"><b>Definition</b> <a href="wide__decoder__kernels_8c_source.html#l00026">wide_decoder_kernels.c:26</a></div></div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="wide__decoder__kernels_8c_source.html#l00026">bf()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00014">disjoint()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00053">dot()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00032">rn()</a>, and <a class="el" href="wide__decoder__kernels_8c_source.html#l00011">valid_span()</a>.</p>
 
 </div>
 </div>
@@ -266,9 +364,6 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  165</span>        output[i] = <a class="code hl_function" href="#a97e9619debf2f9419f26f03960586a72">dot</a>(input, matrix + i * k_dim, k_dim);</div>
 <div class="line"><span class="lineno">  166</span>    <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno">  167</span>}</div>
-<div class="ttc" id="awide__decoder__kernels_8c_html_a71aa25e391e12171e4517cf37562c3b9"><div class="ttname"><a href="#a71aa25e391e12171e4517cf37562c3b9">valid_span</a></div><div class="ttdeci">static int valid_span(size_t n, size_t rows, size_t width, size_t bytes)</div><div class="ttdef"><b>Definition</b> <a href="wide__decoder__kernels_8c_source.html#l00011">wide_decoder_kernels.c:11</a></div></div>
-<div class="ttc" id="awide__decoder__kernels_8c_html_a97e9619debf2f9419f26f03960586a72"><div class="ttname"><a href="#a97e9619debf2f9419f26f03960586a72">dot</a></div><div class="ttdeci">static float dot(const float *x, const uint16_t *w, size_t n)</div><div class="ttdef"><b>Definition</b> <a href="wide__decoder__kernels_8c_source.html#l00053">wide_decoder_kernels.c:53</a></div></div>
-<div class="ttc" id="awide__decoder__kernels_8c_html_aa18da2032b9d459d60292a9932ad2825"><div class="ttname"><a href="#aa18da2032b9d459d60292a9932ad2825">disjoint</a></div><div class="ttdeci">static int disjoint(const Span *a, size_t n, size_t outputs)</div><div class="ttdef"><b>Definition</b> <a href="wide__decoder__kernels_8c_source.html#l00014">wide_decoder_kernels.c:14</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="wide__decoder__kernels_8c_source.html#l00014">disjoint()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00053">dot()</a>, and <a class="el" href="wide__decoder__kernels_8c_source.html#l00011">valid_span()</a>.</p>
 
@@ -345,7 +440,6 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  147</span>        output[i] = <a class="code hl_function" href="#a03c83581f787c73b39cfe993776dc22b">rn</a>(<a class="code hl_function" href="#a97e9619debf2f9419f26f03960586a72">dot</a>(input, matrix + i * k_dim, k_dim));</div>
 <div class="line"><span class="lineno">  148</span>    <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno">  149</span>}</div>
-<div class="ttc" id="awide__decoder__kernels_8c_html_a03c83581f787c73b39cfe993776dc22b"><div class="ttname"><a href="#a03c83581f787c73b39cfe993776dc22b">rn</a></div><div class="ttdeci">static float rn(float x)</div><div class="ttdef"><b>Definition</b> <a href="wide__decoder__kernels_8c_source.html#l00032">wide_decoder_kernels.c:32</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="wide__decoder__kernels_8c_source.html#l00014">disjoint()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00053">dot()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00032">rn()</a>, and <a class="el" href="wide__decoder__kernels_8c_source.html#l00011">valid_span()</a>.</p>
 
@@ -428,11 +522,10 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   76</span>            output[i * k_dim + j] = <a class="code hl_function" href="#ae89afa5cf2af120b63db34940301671b">bf</a>(<a class="code hl_variable" href="rank__bpe_8c.html#a9958d3f946cb4d274f9996bfafff555c">table</a>[<a class="code hl_variable" href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a>[0] * k_dim + j]);</div>
 <div class="line"><span class="lineno">   77</span>    <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno">   78</span>}</div>
-<div class="ttc" id="arank__bpe_8c_html_a9958d3f946cb4d274f9996bfafff555c"><div class="ttname"><a href="rank__bpe_8c.html#a9958d3f946cb4d274f9996bfafff555c">table</a></div><div class="ttdeci">static int table[SIZE]</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00011">rank_bpe.c:11</a></div></div>
+<div class="ttc" id="arank__bpe_8c_html_a9958d3f946cb4d274f9996bfafff555c"><div class="ttname"><a href="rank__bpe_8c.html#a9958d3f946cb4d274f9996bfafff555c">table</a></div><div class="ttdeci">static int table[SIZE]</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00015">rank_bpe.c:15</a></div></div>
 <div class="ttc" id="atokenizer_8h_html_a7d3edfa508be401819bb24057b3c1be6"><div class="ttname"><a href="tokenizer_8h.html#a7d3edfa508be401819bb24057b3c1be6">token</a></div><div class="ttdeci">const char * token</div><div class="ttdef"><b>Definition</b> <a href="tokenizer_8h_source.html#l00311">tokenizer.h:311</a></div></div>
-<div class="ttc" id="awide__decoder__kernels_8c_html_ae89afa5cf2af120b63db34940301671b"><div class="ttname"><a href="#ae89afa5cf2af120b63db34940301671b">bf</a></div><div class="ttdeci">static float bf(uint16_t v)</div><div class="ttdef"><b>Definition</b> <a href="wide__decoder__kernels_8c_source.html#l00026">wide_decoder_kernels.c:26</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="wide__decoder__kernels_8c_source.html#l00026">bf()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00014">disjoint()</a>, <a class="el" href="rank__bpe_8c_source.html#l00011">table</a>, <a class="el" href="tokenizer_8h_source.html#l00311">token</a>, and <a class="el" href="wide__decoder__kernels_8c_source.html#l00011">valid_span()</a>.</p>
+<p class="reference">References <a class="el" href="wide__decoder__kernels_8c_source.html#l00026">bf()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00014">disjoint()</a>, <a class="el" href="rank__bpe_8c_source.html#l00015">table</a>, <a class="el" href="tokenizer_8h_source.html#l00311">token</a>, and <a class="el" href="wide__decoder__kernels_8c_source.html#l00011">valid_span()</a>.</p>
 
 </div>
 </div>
@@ -1171,11 +1264,11 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  308</span>    }</div>
 <div class="line"><span class="lineno">  309</span>    <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno">  310</span>}</div>
-<div class="ttc" id="arank__bpe_8c_html_ab51cd24d34f6509eafb5e059f4c7d10e"><div class="ttname"><a href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a></div><div class="ttdeci">char * s</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00013">rank_bpe.c:13</a></div></div>
+<div class="ttc" id="arank__bpe_8c_html_ab51cd24d34f6509eafb5e059f4c7d10e"><div class="ttname"><a href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a></div><div class="ttdeci">char * s</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00017">rank_bpe.c:17</a></div></div>
 <div class="ttc" id="awide__decoder__kernels_8c_html_a4cc5aa9e4af49beacd23d0311d154cdb"><div class="ttname"><a href="#a4cc5aa9e4af49beacd23d0311d154cdb">rms</a></div><div class="ttdeci">static void rms(const float *x, const uint16_t *g, float *y, size_t n)</div><div class="ttdef"><b>Definition</b> <a href="wide__decoder__kernels_8c_source.html#l00048">wide_decoder_kernels.c:48</a></div></div>
 <div class="ttc" id="awide__decoder__kernels_8c_html_aae8cb8920381ceddddb3a04542553317"><div class="ttname"><a href="#aae8cb8920381ceddddb3a04542553317">norm2</a></div><div class="ttdeci">static float norm2(const float *x, size_t n)</div><div class="ttdef"><b>Definition</b> <a href="wide__decoder__kernels_8c_source.html#l00042">wide_decoder_kernels.c:42</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="wide__decoder__kernels_8c_source.html#l00026">bf()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00014">disjoint()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00042">norm2()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00048">rms()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00032">rn()</a>, <a class="el" href="rank__bpe_8c_source.html#l00013">s</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00037">sigmoid()</a>, and <a class="el" href="wide__decoder__kernels_8c_source.html#l00011">valid_span()</a>.</p>
+<p class="reference">References <a class="el" href="wide__decoder__kernels_8c_source.html#l00026">bf()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00014">disjoint()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00042">norm2()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00048">rms()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00032">rn()</a>, <a class="el" href="rank__bpe_8c_source.html#l00017">s</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00037">sigmoid()</a>, and <a class="el" href="wide__decoder__kernels_8c_source.html#l00011">valid_span()</a>.</p>
 
 </div>
 </div>
@@ -1250,10 +1343,10 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  451</span>    memcpy(output + k_dim, <a class="code hl_variable" href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a>, k_dim * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
 <div class="line"><span class="lineno">  452</span>    <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno">  453</span>}</div>
-<div class="ttc" id="atrue__bpe_8h_html_abf33d3f8e74eb48d5a4394c67ac4f1cd"><div class="ttname"><a href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a></div><div class="ttdeci">const char * left</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00145">true_bpe.h:145</a></div></div>
-<div class="ttc" id="atrue__bpe_8h_html_afb60251d57a9ee3324fbc011e4be71e9"><div class="ttname"><a href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a></div><div class="ttdeci">const char const char * right</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00146">true_bpe.h:146</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_abf33d3f8e74eb48d5a4394c67ac4f1cd"><div class="ttname"><a href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a></div><div class="ttdeci">const char * left</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00147">true_bpe.h:147</a></div></div>
+<div class="ttc" id="atrue__bpe_8h_html_afb60251d57a9ee3324fbc011e4be71e9"><div class="ttname"><a href="true__bpe_8h.html#afb60251d57a9ee3324fbc011e4be71e9">right</a></div><div class="ttdeci">const char const char * right</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00148">true_bpe.h:148</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="wide__decoder__kernels_8c_source.html#l00014">disjoint()</a>, <a class="el" href="true__bpe_8h_source.html#l00145">left</a>, <a class="el" href="true__bpe_8h_source.html#l00146">right</a>, and <a class="el" href="wide__decoder__kernels_8c_source.html#l00011">valid_span()</a>.</p>
+<p class="reference">References <a class="el" href="wide__decoder__kernels_8c_source.html#l00014">disjoint()</a>, <a class="el" href="true__bpe_8h_source.html#l00147">left</a>, <a class="el" href="true__bpe_8h_source.html#l00148">right</a>, and <a class="el" href="wide__decoder__kernels_8c_source.html#l00011">valid_span()</a>.</p>
 
 </div>
 </div>
@@ -1322,7 +1415,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  211</span>    <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno">  212</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="wide__decoder__kernels_8c_source.html#l00014">disjoint()</a>, <a class="el" href="true__bpe_8h_source.html#l00145">left</a>, <a class="el" href="true__bpe_8h_source.html#l00146">right</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00032">rn()</a>, and <a class="el" href="wide__decoder__kernels_8c_source.html#l00011">valid_span()</a>.</p>
+<p class="reference">References <a class="el" href="wide__decoder__kernels_8c_source.html#l00014">disjoint()</a>, <a class="el" href="true__bpe_8h_source.html#l00147">left</a>, <a class="el" href="true__bpe_8h_source.html#l00148">right</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00032">rn()</a>, and <a class="el" href="wide__decoder__kernels_8c_source.html#l00011">valid_span()</a>.</p>
 
 </div>
 </div>
@@ -1392,6 +1485,493 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  183</span>}</div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="wide__decoder__kernels_8c_source.html#l00014">disjoint()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00048">rms()</a>, and <a class="el" href="wide__decoder__kernels_8c_source.html#l00011">valid_span()</a>.</p>
+
+</div>
+</div>
+<a id="a185c13ee3fd6647ff311e096539359e6" name="a185c13ee3fd6647ff311e096539359e6"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a185c13ee3fd6647ff311e096539359e6">&#9670;&#160;</a></span>ck_routed_mxfp4_swiglu_checked()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int ck_routed_mxfp4_swiglu_checked </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>input</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>input_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const int32_t *</td>          <td class="paramname"><span class="paramname"><em>indices</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>indices_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>routes</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>routes_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const void *</td>          <td class="paramname"><span class="paramname"><em>up</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>up_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const void *</td>          <td class="paramname"><span class="paramname"><em>up_scale</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>up_scale_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const uint16_t *</td>          <td class="paramname"><span class="paramname"><em>up_bias</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>up_bias_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const void *</td>          <td class="paramname"><span class="paramname"><em>down</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>down_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const void *</td>          <td class="paramname"><span class="paramname"><em>down_scale</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>down_scale_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const uint16_t *</td>          <td class="paramname"><span class="paramname"><em>down_bias</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>down_bias_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>output</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>output_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>r_dim</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>k_dim</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>a_dim</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>e_dim</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>w_dim</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>l_dim</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>u_dim</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>m_dim</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>n_dim</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="wide__decoder__kernels_8c_source.html#l00619">619</a> of file <a class="el" href="wide__decoder__kernels_8c_source.html">wide_decoder_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  628</span>                                                            {</div>
+<div class="line"><span class="lineno">  629</span>  <span class="keywordflow">if</span> (!input || !<a class="code hl_function" href="#a71aa25e391e12171e4517cf37562c3b9">valid_span</a>(input_elements, r_dim, k_dim, 4) || !indices ||</div>
+<div class="line"><span class="lineno">  630</span>      !<a class="code hl_function" href="#a71aa25e391e12171e4517cf37562c3b9">valid_span</a>(indices_elements, r_dim, a_dim, 4) || !routes ||</div>
+<div class="line"><span class="lineno">  631</span>      !<a class="code hl_function" href="#a71aa25e391e12171e4517cf37562c3b9">valid_span</a>(routes_elements, r_dim, a_dim, 4) || !up ||</div>
+<div class="line"><span class="lineno">  632</span>      !<a class="code hl_function" href="#a71aa25e391e12171e4517cf37562c3b9">valid_span</a>(up_elements, e_dim, u_dim, 1) || !up_scale ||</div>
+<div class="line"><span class="lineno">  633</span>      !<a class="code hl_function" href="#a71aa25e391e12171e4517cf37562c3b9">valid_span</a>(up_scale_elements, e_dim, m_dim, 1) || !up_bias ||</div>
+<div class="line"><span class="lineno">  634</span>      !<a class="code hl_function" href="#a71aa25e391e12171e4517cf37562c3b9">valid_span</a>(up_bias_elements, e_dim, n_dim, 2) || !down ||</div>
+<div class="line"><span class="lineno">  635</span>      !<a class="code hl_function" href="#a71aa25e391e12171e4517cf37562c3b9">valid_span</a>(down_elements, e_dim, w_dim, 1) || !down_scale ||</div>
+<div class="line"><span class="lineno">  636</span>      !<a class="code hl_function" href="#a71aa25e391e12171e4517cf37562c3b9">valid_span</a>(down_scale_elements, e_dim, l_dim, 1) || !down_bias ||</div>
+<div class="line"><span class="lineno">  637</span>      !<a class="code hl_function" href="#a71aa25e391e12171e4517cf37562c3b9">valid_span</a>(down_bias_elements, e_dim, k_dim, 2) || !output ||</div>
+<div class="line"><span class="lineno">  638</span>      !<a class="code hl_function" href="#a71aa25e391e12171e4517cf37562c3b9">valid_span</a>(output_elements, r_dim, k_dim, 4))</div>
+<div class="line"><span class="lineno">  639</span>    <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  640</span>  <span class="keyword">const</span> Span spans[] = {{input, input_elements * 4},</div>
+<div class="line"><span class="lineno">  641</span>                        {indices, indices_elements * 4},</div>
+<div class="line"><span class="lineno">  642</span>                        {routes, routes_elements * 4},</div>
+<div class="line"><span class="lineno">  643</span>                        {up, up_elements * 1},</div>
+<div class="line"><span class="lineno">  644</span>                        {up_scale, up_scale_elements * 1},</div>
+<div class="line"><span class="lineno">  645</span>                        {up_bias, up_bias_elements * 2},</div>
+<div class="line"><span class="lineno">  646</span>                        {down, down_elements * 1},</div>
+<div class="line"><span class="lineno">  647</span>                        {down_scale, down_scale_elements * 1},</div>
+<div class="line"><span class="lineno">  648</span>                        {down_bias, down_bias_elements * 2},</div>
+<div class="line"><span class="lineno">  649</span>                        {output, output_elements * 4}};</div>
+<div class="line"><span class="lineno">  650</span>  <span class="keywordflow">if</span> (!<a class="code hl_function" href="#aa18da2032b9d459d60292a9932ad2825">disjoint</a>(spans, <span class="keyword">sizeof</span> spans / <span class="keyword">sizeof</span> spans[0], 1))</div>
+<div class="line"><span class="lineno">  651</span>    <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  652</span>  <span class="comment">/* N is twice the hidden width. Rows store paired gate, linear channels. */</span></div>
+<div class="line"><span class="lineno">  653</span>  <span class="keywordflow">if</span> (r_dim != 1 || !k_dim || k_dim % 32 || !n_dim || n_dim % 64 ||</div>
+<div class="line"><span class="lineno">  654</span>      n_dim &gt; 16384 || !a_dim || a_dim &gt; e_dim || k_dim &gt; SIZE_MAX / n_dim ||</div>
+<div class="line"><span class="lineno">  655</span>      u_dim != n_dim * k_dim / 2 || w_dim != u_dim / 2 || m_dim != u_dim / 16 ||</div>
+<div class="line"><span class="lineno">  656</span>      l_dim != w_dim / 16)</div>
+<div class="line"><span class="lineno">  657</span>    <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  658</span>  <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; a_dim; i++)</div>
+<div class="line"><span class="lineno">  659</span>    <span class="keywordflow">if</span> (indices[i] &lt; 0 || (<span class="keywordtype">size_t</span>)indices[i] &gt;= e_dim || !isfinite(routes[i]))</div>
+<div class="line"><span class="lineno">  660</span>      <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  661</span>  <span class="keyword">const</span> <span class="keywordtype">size_t</span> inner = n_dim / 2;</div>
+<div class="line"><span class="lineno">  662</span>  <span class="keywordtype">float</span> act[8192];</div>
+<div class="line"><span class="lineno">  663</span>  memset(output, 0, k_dim * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
+<div class="line"><span class="lineno">  664</span>  <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; a_dim; i++) {</div>
+<div class="line"><span class="lineno">  665</span>    <span class="keywordtype">size_t</span> <span class="keywordtype">id</span> = (size_t)indices[i];</div>
+<div class="line"><span class="lineno">  666</span>    <span class="keyword">const</span> uint8_t *uw = (<span class="keyword">const</span> uint8_t *)up + u_dim * <span class="keywordtype">id</span>,</div>
+<div class="line"><span class="lineno">  667</span>                  *us = (<span class="keyword">const</span> uint8_t *)up_scale + m_dim * <a class="code hl_variable" href="tokenizer_8h.html#a2708c0bbb6f926149707c2c61fe43c3e">id</a>;</div>
+<div class="line"><span class="lineno">  668</span>    <span class="keyword">const</span> uint8_t *dw = (<span class="keyword">const</span> uint8_t *)down + w_dim * <span class="keywordtype">id</span>,</div>
+<div class="line"><span class="lineno">  669</span>                  *ds = (<span class="keyword">const</span> uint8_t *)down_scale + l_dim * <a class="code hl_variable" href="tokenizer_8h.html#a2708c0bbb6f926149707c2c61fe43c3e">id</a>;</div>
+<div class="line"><span class="lineno">  670</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> j = 0; j &lt; inner; j++) {</div>
+<div class="line"><span class="lineno">  671</span>      <span class="keywordtype">size_t</span> a = 2 * j, b = a + 1;</div>
+<div class="line"><span class="lineno">  672</span>      <span class="keywordtype">float</span> gate = <a class="code hl_function" href="#a03c83581f787c73b39cfe993776dc22b">rn</a>(<a class="code hl_function" href="#a03c83581f787c73b39cfe993776dc22b">rn</a>(<a class="code hl_function" href="#ab814b9d3dbd59398b3385201763827a5">mx_dot</a>(input, uw + a * (k_dim / 2),</div>
+<div class="line"><span class="lineno">  673</span>                                us + a * (k_dim / 32), k_dim)) +</div>
+<div class="line"><span class="lineno">  674</span>                      <a class="code hl_function" href="#ae89afa5cf2af120b63db34940301671b">bf</a>(up_bias[<span class="keywordtype">id</span> * n_dim + a]));</div>
+<div class="line"><span class="lineno">  675</span>      <span class="keywordtype">float</span> linear = <a class="code hl_function" href="#a03c83581f787c73b39cfe993776dc22b">rn</a>(<a class="code hl_function" href="#a03c83581f787c73b39cfe993776dc22b">rn</a>(<a class="code hl_function" href="#ab814b9d3dbd59398b3385201763827a5">mx_dot</a>(input, uw + b * (k_dim / 2),</div>
+<div class="line"><span class="lineno">  676</span>                                  us + b * (k_dim / 32), k_dim)) +</div>
+<div class="line"><span class="lineno">  677</span>                        <a class="code hl_function" href="#ae89afa5cf2af120b63db34940301671b">bf</a>(up_bias[<span class="keywordtype">id</span> * n_dim + b]));</div>
+<div class="line"><span class="lineno">  678</span>      gate = fminf(gate, 7.f);</div>
+<div class="line"><span class="lineno">  679</span>      linear = fmaxf(-7.f, fminf(linear, 7.f));</div>
+<div class="line"><span class="lineno">  680</span>      act[j] = <a class="code hl_function" href="#a03c83581f787c73b39cfe993776dc22b">rn</a>(<a class="code hl_function" href="#a03c83581f787c73b39cfe993776dc22b">rn</a>(gate * <a class="code hl_function" href="#a03c83581f787c73b39cfe993776dc22b">rn</a>(<a class="code hl_function" href="#a1d6c3b760cc362b62007ec74dfcf223e">sigmoid</a>(<a class="code hl_function" href="#a03c83581f787c73b39cfe993776dc22b">rn</a>(1.702f * gate)))) * <a class="code hl_function" href="#a03c83581f787c73b39cfe993776dc22b">rn</a>(linear + 1.f));</div>
+<div class="line"><span class="lineno">  681</span>    }</div>
+<div class="line"><span class="lineno">  682</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> j = 0; j &lt; k_dim; j++) {</div>
+<div class="line"><span class="lineno">  683</span>      <span class="keywordtype">float</span> result = <a class="code hl_function" href="#a03c83581f787c73b39cfe993776dc22b">rn</a>(</div>
+<div class="line"><span class="lineno">  684</span>          <a class="code hl_function" href="#a03c83581f787c73b39cfe993776dc22b">rn</a>(<a class="code hl_function" href="#ab814b9d3dbd59398b3385201763827a5">mx_dot</a>(act, dw + j * (inner / 2), ds + j * (inner / 32), inner)) +</div>
+<div class="line"><span class="lineno">  685</span>          <a class="code hl_function" href="#ae89afa5cf2af120b63db34940301671b">bf</a>(down_bias[<span class="keywordtype">id</span> * k_dim + j]));</div>
+<div class="line"><span class="lineno">  686</span>      output[j] += routes[i] * result;</div>
+<div class="line"><span class="lineno">  687</span>    }</div>
+<div class="line"><span class="lineno">  688</span>  }</div>
+<div class="line"><span class="lineno">  689</span>  <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> j = 0; j &lt; k_dim; j++)</div>
+<div class="line"><span class="lineno">  690</span>    output[j] = <a class="code hl_function" href="#a03c83581f787c73b39cfe993776dc22b">rn</a>(output[j]);</div>
+<div class="line"><span class="lineno">  691</span>  <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  692</span>}</div>
+<div class="ttc" id="atokenizer_8h_html_a2708c0bbb6f926149707c2c61fe43c3e"><div class="ttname"><a href="tokenizer_8h.html#a2708c0bbb6f926149707c2c61fe43c3e">id</a></div><div class="ttdeci">int32_t id</div><div class="ttdef"><b>Definition</b> <a href="tokenizer_8h_source.html#l00320">tokenizer.h:320</a></div></div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="wide__decoder__kernels_8c_source.html#l00026">bf()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00014">disjoint()</a>, <a class="el" href="tokenizer_8h_source.html#l00320">id</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00378">mx_dot()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00032">rn()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00037">sigmoid()</a>, and <a class="el" href="wide__decoder__kernels_8c_source.html#l00011">valid_span()</a>.</p>
+
+</div>
+</div>
+<a id="af9357b5773b19fb983ceb226abd8dfc5" name="af9357b5773b19fb983ceb226abd8dfc5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af9357b5773b19fb983ceb226abd8dfc5">&#9670;&#160;</a></span>ck_selected_softmax_checked()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int ck_selected_softmax_checked </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>scores</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>scores_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int32_t *</td>          <td class="paramname"><span class="paramname"><em>indices</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>indices_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>routes</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>routes_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>r_dim</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>e_dim</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>a_dim</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="wide__decoder__kernels_8c_source.html#l00584">584</a> of file <a class="el" href="wide__decoder__kernels_8c_source.html">wide_decoder_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  587</span>                                                                          {</div>
+<div class="line"><span class="lineno">  588</span>  <span class="keywordflow">if</span> (!scores || !<a class="code hl_function" href="#a71aa25e391e12171e4517cf37562c3b9">valid_span</a>(scores_elements, r_dim, e_dim, 4) || !indices ||</div>
+<div class="line"><span class="lineno">  589</span>      !<a class="code hl_function" href="#a71aa25e391e12171e4517cf37562c3b9">valid_span</a>(indices_elements, r_dim, a_dim, 4) || !routes ||</div>
+<div class="line"><span class="lineno">  590</span>      !<a class="code hl_function" href="#a71aa25e391e12171e4517cf37562c3b9">valid_span</a>(routes_elements, r_dim, a_dim, 4))</div>
+<div class="line"><span class="lineno">  591</span>    <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  592</span>  <span class="keyword">const</span> Span spans[] = {{scores, scores_elements * 4},</div>
+<div class="line"><span class="lineno">  593</span>                        {indices, indices_elements * 4},</div>
+<div class="line"><span class="lineno">  594</span>                        {routes, routes_elements * 4}};</div>
+<div class="line"><span class="lineno">  595</span>  <span class="keywordflow">if</span> (!<a class="code hl_function" href="#aa18da2032b9d459d60292a9932ad2825">disjoint</a>(spans, <span class="keyword">sizeof</span> spans / <span class="keyword">sizeof</span> spans[0], 2))</div>
+<div class="line"><span class="lineno">  596</span>    <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  597</span>  <span class="keywordflow">if</span> (r_dim != 1 || a_dim &gt; e_dim || e_dim &gt; INT32_MAX)</div>
+<div class="line"><span class="lineno">  598</span>    <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  599</span>  <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; e_dim; ++i) {</div>
+<div class="line"><span class="lineno">  600</span>    <span class="keywordflow">if</span> (!isfinite(scores[i]))</div>
+<div class="line"><span class="lineno">  601</span>      <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  602</span>    <span class="keywordtype">size_t</span> j = i &lt; a_dim ? i : a_dim;</div>
+<div class="line"><span class="lineno">  603</span>    <span class="keywordflow">while</span> (j &amp;&amp; scores[i] &gt; scores[indices[j - 1]]) {</div>
+<div class="line"><span class="lineno">  604</span>      <span class="keywordflow">if</span> (j &lt; a_dim)</div>
+<div class="line"><span class="lineno">  605</span>        indices[j] = indices[j - 1];</div>
+<div class="line"><span class="lineno">  606</span>      --j;</div>
+<div class="line"><span class="lineno">  607</span>    }</div>
+<div class="line"><span class="lineno">  608</span>    <span class="keywordflow">if</span> (j &lt; a_dim)</div>
+<div class="line"><span class="lineno">  609</span>      indices[j] = (int32_t)i;</div>
+<div class="line"><span class="lineno">  610</span>  }</div>
+<div class="line"><span class="lineno">  611</span>  <span class="keywordtype">float</span> sum = 0;</div>
+<div class="line"><span class="lineno">  612</span>  <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; a_dim; ++i)</div>
+<div class="line"><span class="lineno">  613</span>    sum += (routes[i] = expf(scores[indices[i]] - scores[indices[0]]));</div>
+<div class="line"><span class="lineno">  614</span>  <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; a_dim; ++i)</div>
+<div class="line"><span class="lineno">  615</span>    routes[i] = <a class="code hl_function" href="#a03c83581f787c73b39cfe993776dc22b">rn</a>(routes[i] / sum);</div>
+<div class="line"><span class="lineno">  616</span>  <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  617</span>}</div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="wide__decoder__kernels_8c_source.html#l00014">disjoint()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00032">rn()</a>, and <a class="el" href="wide__decoder__kernels_8c_source.html#l00011">valid_span()</a>.</p>
+
+</div>
+</div>
+<a id="a5e821fc48e67c6037e9d49fb372832bc" name="a5e821fc48e67c6037e9d49fb372832bc"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5e821fc48e67c6037e9d49fb372832bc">&#9670;&#160;</a></span>ck_sink_gqa_step_checked()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int ck_sink_gqa_step_checked </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>packed</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>packed_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>cache</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>cache_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const int32_t *</td>          <td class="paramname"><span class="paramname"><em>position</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>position_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const uint16_t *</td>          <td class="paramname"><span class="paramname"><em>sink</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>sink_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>output</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>output_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>next_cache</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>next_cache_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>r_dim</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>p_dim</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>q_dim</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>d_dim</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>h_dim</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>c_dim</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>t_dim</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>w_dim</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="wide__decoder__kernels_8c_source.html#l00520">520</a> of file <a class="el" href="wide__decoder__kernels_8c_source.html">wide_decoder_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  528</span>                                                         {</div>
+<div class="line"><span class="lineno">  529</span>  <span class="keywordflow">if</span> (!packed || !<a class="code hl_function" href="#a71aa25e391e12171e4517cf37562c3b9">valid_span</a>(packed_elements, r_dim, p_dim, 4) || !cache ||</div>
+<div class="line"><span class="lineno">  530</span>      !<a class="code hl_function" href="#a71aa25e391e12171e4517cf37562c3b9">valid_span</a>(cache_elements, t_dim, c_dim, 4) || !position ||</div>
+<div class="line"><span class="lineno">  531</span>      !<a class="code hl_function" href="#a71aa25e391e12171e4517cf37562c3b9">valid_span</a>(position_elements, r_dim, r_dim, 4) || !sink ||</div>
+<div class="line"><span class="lineno">  532</span>      !<a class="code hl_function" href="#a71aa25e391e12171e4517cf37562c3b9">valid_span</a>(sink_elements, r_dim, h_dim, 2) || !output ||</div>
+<div class="line"><span class="lineno">  533</span>      !<a class="code hl_function" href="#a71aa25e391e12171e4517cf37562c3b9">valid_span</a>(output_elements, r_dim, q_dim, 4) || !next_cache ||</div>
+<div class="line"><span class="lineno">  534</span>      !<a class="code hl_function" href="#a71aa25e391e12171e4517cf37562c3b9">valid_span</a>(next_cache_elements, t_dim, c_dim, 4))</div>
+<div class="line"><span class="lineno">  535</span>    <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  536</span>  <span class="keyword">const</span> Span spans[] = {</div>
+<div class="line"><span class="lineno">  537</span>      {packed, packed_elements * 4},     {cache, cache_elements * 4},</div>
+<div class="line"><span class="lineno">  538</span>      {position, position_elements * 4}, {sink, sink_elements * 2},</div>
+<div class="line"><span class="lineno">  539</span>      {output, output_elements * 4},     {next_cache, next_cache_elements * 4}};</div>
+<div class="line"><span class="lineno">  540</span>  <span class="keywordflow">if</span> (!<a class="code hl_function" href="#aa18da2032b9d459d60292a9932ad2825">disjoint</a>(spans, <span class="keyword">sizeof</span> spans / <span class="keyword">sizeof</span> spans[0], 2))</div>
+<div class="line"><span class="lineno">  541</span>    <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  542</span>  <span class="keywordflow">if</span> (r_dim != 1 || position[0] &lt; 0 || (<span class="keywordtype">size_t</span>)position[0] &gt;= t_dim || !w_dim ||</div>
+<div class="line"><span class="lineno">  543</span>      w_dim &gt; t_dim || t_dim &gt; 4096 || !d_dim || d_dim &gt; q_dim ||</div>
+<div class="line"><span class="lineno">  544</span>      q_dim % d_dim || h_dim != q_dim / d_dim || p_dim &lt;= q_dim ||</div>
+<div class="line"><span class="lineno">  545</span>      p_dim - q_dim != c_dim || !c_dim || c_dim % (2 * d_dim) ||</div>
+<div class="line"><span class="lineno">  546</span>      h_dim % (c_dim / (2 * d_dim)))</div>
+<div class="line"><span class="lineno">  547</span>    <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  548</span>  <span class="keywordtype">size_t</span> pos = (size_t)position[0],</div>
+<div class="line"><span class="lineno">  549</span>         first = pos + 1 &gt; w_dim ? pos + 1 - w_dim : 0;</div>
+<div class="line"><span class="lineno">  550</span>  <span class="keywordtype">size_t</span> repeat = h_dim / (c_dim / (2 * d_dim));</div>
+<div class="line"><span class="lineno">  551</span>  memcpy(next_cache, cache, cache_elements * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
+<div class="line"><span class="lineno">  552</span>  memcpy(next_cache + pos * c_dim, packed + q_dim, c_dim * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
+<div class="line"><span class="lineno">  553</span>  <span class="keywordtype">float</span> probs[4096], scale = 1.f / sqrtf((<span class="keywordtype">float</span>)d_dim);</div>
+<div class="line"><span class="lineno">  554</span>  <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> h = 0; h &lt; h_dim; h++) {</div>
+<div class="line"><span class="lineno">  555</span>    <span class="keywordtype">size_t</span> offset = (h / repeat) * d_dim;</div>
+<div class="line"><span class="lineno">  556</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> *query = packed + h * d_dim;</div>
+<div class="line"><span class="lineno">  557</span>    <span class="keywordtype">float</span> maximum = <a class="code hl_function" href="#ae89afa5cf2af120b63db34940301671b">bf</a>(sink[h]);</div>
+<div class="line"><span class="lineno">  558</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = first; i &lt;= pos; i++) {</div>
+<div class="line"><span class="lineno">  559</span>      <span class="keyword">const</span> <span class="keywordtype">float</span> *key = next_cache + i * c_dim + offset;</div>
+<div class="line"><span class="lineno">  560</span>      <span class="keywordtype">float</span> dot_product = 0;</div>
+<div class="line"><span class="lineno">  561</span>      <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> j = 0; j &lt; d_dim; j++)</div>
+<div class="line"><span class="lineno">  562</span>        dot_product += query[j] * key[j];</div>
+<div class="line"><span class="lineno">  563</span>      probs[i] = <a class="code hl_function" href="#a03c83581f787c73b39cfe993776dc22b">rn</a>(<a class="code hl_function" href="#a03c83581f787c73b39cfe993776dc22b">rn</a>(dot_product) * scale);</div>
+<div class="line"><span class="lineno">  564</span>      maximum = fmaxf(maximum, probs[i]);</div>
+<div class="line"><span class="lineno">  565</span>    }</div>
+<div class="line"><span class="lineno">  566</span>    <span class="keywordtype">float</span> denom = 0;</div>
+<div class="line"><span class="lineno">  567</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = first; i &lt;= pos; i++)</div>
+<div class="line"><span class="lineno">  568</span>      denom += (probs[i] = expf(probs[i] - maximum));</div>
+<div class="line"><span class="lineno">  569</span>    denom += expf(<a class="code hl_function" href="#ae89afa5cf2af120b63db34940301671b">bf</a>(sink[h]) - maximum);</div>
+<div class="line"><span class="lineno">  570</span>    <span class="keywordtype">float</span> *row = output + h * d_dim;</div>
+<div class="line"><span class="lineno">  571</span>    memset(row, 0, d_dim * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
+<div class="line"><span class="lineno">  572</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = first; i &lt;= pos; i++) {</div>
+<div class="line"><span class="lineno">  573</span>      <span class="keywordtype">float</span> weight = <a class="code hl_function" href="#a03c83581f787c73b39cfe993776dc22b">rn</a>(probs[i] / denom);</div>
+<div class="line"><span class="lineno">  574</span>      <span class="keyword">const</span> <span class="keywordtype">float</span> *value = next_cache + i * c_dim + offset + c_dim / 2;</div>
+<div class="line"><span class="lineno">  575</span>      <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> j = 0; j &lt; d_dim; j++)</div>
+<div class="line"><span class="lineno">  576</span>        row[j] += weight * value[j];</div>
+<div class="line"><span class="lineno">  577</span>    }</div>
+<div class="line"><span class="lineno">  578</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> j = 0; j &lt; d_dim; j++)</div>
+<div class="line"><span class="lineno">  579</span>      row[j] = <a class="code hl_function" href="#a03c83581f787c73b39cfe993776dc22b">rn</a>(row[j]);</div>
+<div class="line"><span class="lineno">  580</span>  }</div>
+<div class="line"><span class="lineno">  581</span>  <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  582</span>}</div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="wide__decoder__kernels_8c_source.html#l00026">bf()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00014">disjoint()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00032">rn()</a>, and <a class="el" href="wide__decoder__kernels_8c_source.html#l00011">valid_span()</a>.</p>
 
 </div>
 </div>
@@ -1592,6 +2172,130 @@ Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="a8c5845129d13244493831a30ac4f2af2" name="a8c5845129d13244493831a30ac4f2af2"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8c5845129d13244493831a30ac4f2af2">&#9670;&#160;</a></span>ck_yarn_qkv_checked()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int ck_yarn_qkv_checked </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>packed</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>packed_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const int32_t *</td>          <td class="paramname"><span class="paramname"><em>position</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>position_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>rotated</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>rotated_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>r_dim</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>p_dim</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>q_dim</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>d_dim</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>c_dim</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>b_dim</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>f_dim</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>s_dim</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="wide__decoder__kernels_8c_source.html#l00478">478</a> of file <a class="el" href="wide__decoder__kernels_8c_source.html">wide_decoder_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  482</span>                                                                  {</div>
+<div class="line"><span class="lineno">  483</span>  <span class="keywordflow">if</span> (!packed || !<a class="code hl_function" href="#a71aa25e391e12171e4517cf37562c3b9">valid_span</a>(packed_elements, r_dim, p_dim, 4) || !position ||</div>
+<div class="line"><span class="lineno">  484</span>      !<a class="code hl_function" href="#a71aa25e391e12171e4517cf37562c3b9">valid_span</a>(position_elements, r_dim, r_dim, 4) || !rotated ||</div>
+<div class="line"><span class="lineno">  485</span>      !<a class="code hl_function" href="#a71aa25e391e12171e4517cf37562c3b9">valid_span</a>(rotated_elements, r_dim, p_dim, 4))</div>
+<div class="line"><span class="lineno">  486</span>    <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  487</span>  <span class="keyword">const</span> Span spans[] = {{packed, packed_elements * 4},</div>
+<div class="line"><span class="lineno">  488</span>                        {position, position_elements * 4},</div>
+<div class="line"><span class="lineno">  489</span>                        {rotated, rotated_elements * 4}};</div>
+<div class="line"><span class="lineno">  490</span>  <span class="keywordflow">if</span> (!<a class="code hl_function" href="#aa18da2032b9d459d60292a9932ad2825">disjoint</a>(spans, <span class="keyword">sizeof</span> spans / <span class="keyword">sizeof</span> spans[0], 1))</div>
+<div class="line"><span class="lineno">  491</span>    <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  492</span>  <span class="keywordflow">if</span> (r_dim != 1 || d_dim &lt; 2 || d_dim % 2 || !q_dim || q_dim % d_dim ||</div>
+<div class="line"><span class="lineno">  493</span>      !c_dim || c_dim % (2 * d_dim) || q_dim &gt;= p_dim ||</div>
+<div class="line"><span class="lineno">  494</span>      p_dim - q_dim != c_dim || position[0] &lt; 0 || b_dim &lt; 2 || !f_dim ||</div>
+<div class="line"><span class="lineno">  495</span>      !s_dim)</div>
+<div class="line"><span class="lineno">  496</span>    <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  497</span>  <span class="keywordtype">size_t</span> half = d_dim / 2, <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a> = q_dim + c_dim / 2;</div>
+<div class="line"><span class="lineno">  498</span>  <span class="keywordtype">float</span> low = half * logf(s_dim / (32.f * 6.28318530718f)) / logf(b_dim);</div>
+<div class="line"><span class="lineno">  499</span>  <span class="keywordtype">float</span> high = half * logf(s_dim / 6.28318530718f) / logf(b_dim);</div>
+<div class="line"><span class="lineno">  500</span>  <span class="keywordflow">if</span> (!(high &gt; low))</div>
+<div class="line"><span class="lineno">  501</span>    <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  502</span>  <span class="keywordtype">float</span> concentration = 1.f + 0.1f * logf(f_dim);</div>
+<div class="line"><span class="lineno">  503</span>  <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> j = 0; j &lt; half; ++j) {</div>
+<div class="line"><span class="lineno">  504</span>    <span class="keywordtype">float</span> freq = powf((<span class="keywordtype">float</span>)b_dim, (<span class="keywordtype">float</span>)j / half);</div>
+<div class="line"><span class="lineno">  505</span>    <span class="keywordtype">float</span> <a class="code hl_variable" href="tokenizer_8h.html#a03e2f161893f8f58a0999812d5274d2f">mask</a> = 1.f - fminf(1.f, fmaxf(0.f, ((<span class="keywordtype">float</span>)j - low) / (high - low)));</div>
+<div class="line"><span class="lineno">  506</span>    <span class="keywordtype">float</span> angle = position[0] *</div>
+<div class="line"><span class="lineno">  507</span>                  ((1.f / (f_dim * freq)) * (1.f - <a class="code hl_variable" href="tokenizer_8h.html#a03e2f161893f8f58a0999812d5274d2f">mask</a>) + (1.f / freq) * <a class="code hl_variable" href="tokenizer_8h.html#a03e2f161893f8f58a0999812d5274d2f">mask</a>);</div>
+<div class="line"><span class="lineno">  508</span>    <span class="keywordtype">float</span> c = <a class="code hl_function" href="#a03c83581f787c73b39cfe993776dc22b">rn</a>(cosf(angle) * concentration),</div>
+<div class="line"><span class="lineno">  509</span>          <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a> = <a class="code hl_function" href="#a03c83581f787c73b39cfe993776dc22b">rn</a>(sinf(angle) * concentration);</div>
+<div class="line"><span class="lineno">  510</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = j; i &lt; <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>; i += d_dim) {</div>
+<div class="line"><span class="lineno">  511</span>      <span class="keywordtype">float</span> x = packed[i], y = packed[i + half];</div>
+<div class="line"><span class="lineno">  512</span>      rotated[i] = <a class="code hl_function" href="#a03c83581f787c73b39cfe993776dc22b">rn</a>(<a class="code hl_function" href="#a03c83581f787c73b39cfe993776dc22b">rn</a>(x * c) - <a class="code hl_function" href="#a03c83581f787c73b39cfe993776dc22b">rn</a>(y * <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>));</div>
+<div class="line"><span class="lineno">  513</span>      rotated[i + half] = <a class="code hl_function" href="#a03c83581f787c73b39cfe993776dc22b">rn</a>(<a class="code hl_function" href="#a03c83581f787c73b39cfe993776dc22b">rn</a>(y * c) + <a class="code hl_function" href="#a03c83581f787c73b39cfe993776dc22b">rn</a>(x * <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>));</div>
+<div class="line"><span class="lineno">  514</span>    }</div>
+<div class="line"><span class="lineno">  515</span>  }</div>
+<div class="line"><span class="lineno">  516</span>  memcpy(rotated + <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>, packed + <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>, (p_dim - <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>) * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
+<div class="line"><span class="lineno">  517</span>  <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  518</span>}</div>
+<div class="ttc" id="atokenizer_8h_html_a03e2f161893f8f58a0999812d5274d2f"><div class="ttname"><a href="tokenizer_8h.html#a03e2f161893f8f58a0999812d5274d2f">mask</a></div><div class="ttdeci">int32_t int32_t int32_t int32_t int32_t mask</div><div class="ttdef"><b>Definition</b> <a href="tokenizer_8h_source.html#l00238">tokenizer.h:238</a></div></div>
+<div class="ttc" id="autf8_8c_html_a204a3f4fa39b9c007f9784d3e4af4667"><div class="ttname"><a href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a></div><div class="ttdeci">uint32_t end</div><div class="ttdef"><b>Definition</b> <a href="utf8_8c_source.html#l00215">utf8.c:215</a></div></div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="wide__decoder__kernels_8c_source.html#l00014">disjoint()</a>, <a class="el" href="utf8_8c_source.html#l00215">end</a>, <a class="el" href="tokenizer_8h_source.html#l00238">mask</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00032">rn()</a>, <a class="el" href="rank__bpe_8c_source.html#l00017">s</a>, and <a class="el" href="wide__decoder__kernels_8c_source.html#l00011">valid_span()</a>.</p>
+
+</div>
+</div>
 <a id="aa18da2032b9d459d60292a9932ad2825" name="aa18da2032b9d459d60292a9932ad2825"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aa18da2032b9d459d60292a9932ad2825">&#9670;&#160;</a></span>disjoint()</h2>
 
@@ -1637,11 +2341,11 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   23</span>        }</div>
 <div class="line"><span class="lineno">   24</span>    <span class="keywordflow">return</span> 1;</div>
 <div class="line"><span class="lineno">   25</span>}</div>
-<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00014">rank_bpe.c:14</a></div></div>
+<div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00018">rank_bpe.c:18</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00018">n</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="wide__decoder__kernels_8c_source.html#l00150">ck_bf16_logits_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00132">ck_bf16_matvec_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00060">ck_bf16_token_lookup_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00311">ck_causal_mqa_step_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00213">ck_causal_silu_step_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00184">ck_clamped_relu2_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00392">ck_latent_mxfp4_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00245">ck_multi_delta_step_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00437">ck_pair_concat_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00197">ck_residual_add_bf16_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00168">ck_rms_bf16_weight_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00079">ck_wide_read_rms_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00105">ck_wide_write_checked()</a>, <a class="el" href="linear__rows__checked_8c_source.html#l00358">linear_rows_checked_f32()</a>, <a class="el" href="checked__frame__codec_8c_source.html#l00015">run_checked_frame_codec()</a>, and <a class="el" href="checked__frame__loop_8c_source.html#l00033">run_checked_frame_loop()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="wide__decoder__kernels_8c_source.html#l00455">ck_bf16_affine_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00150">ck_bf16_logits_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00132">ck_bf16_matvec_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00060">ck_bf16_token_lookup_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00311">ck_causal_mqa_step_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00213">ck_causal_silu_step_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00184">ck_clamped_relu2_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00392">ck_latent_mxfp4_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00245">ck_multi_delta_step_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00437">ck_pair_concat_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00197">ck_residual_add_bf16_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00168">ck_rms_bf16_weight_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00619">ck_routed_mxfp4_swiglu_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00584">ck_selected_softmax_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00520">ck_sink_gqa_step_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00079">ck_wide_read_rms_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00105">ck_wide_write_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00478">ck_yarn_qkv_checked()</a>, <a class="el" href="linear__rows__checked_8c_source.html#l00358">linear_rows_checked_f32()</a>, <a class="el" href="checked__frame__codec_8c_source.html#l00015">run_checked_frame_codec()</a>, and <a class="el" href="checked__frame__loop_8c_source.html#l00033">run_checked_frame_loop()</a>.</p>
 
 </div>
 </div>
@@ -1686,9 +2390,9 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   58</span>    <span class="keywordflow">return</span> ((<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>[0] + <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>[1]) + (<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>[2] + <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>[3])) + ((<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>[4] + <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>[5]) + (<a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>[6] + <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>[7]));</div>
 <div class="line"><span class="lineno">   59</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="wide__decoder__kernels_8c_source.html#l00026">bf()</a>, <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>, and <a class="el" href="rank__bpe_8c_source.html#l00013">s</a>.</p>
+<p class="reference">References <a class="el" href="wide__decoder__kernels_8c_source.html#l00026">bf()</a>, <a class="el" href="rank__bpe_8c_source.html#l00018">n</a>, and <a class="el" href="rank__bpe_8c_source.html#l00017">s</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="wide__decoder__kernels_8c_source.html#l00150">ck_bf16_logits_checked()</a>, and <a class="el" href="wide__decoder__kernels_8c_source.html#l00132">ck_bf16_matvec_checked()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="wide__decoder__kernels_8c_source.html#l00455">ck_bf16_affine_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00150">ck_bf16_logits_checked()</a>, and <a class="el" href="wide__decoder__kernels_8c_source.html#l00132">ck_bf16_matvec_checked()</a>.</p>
 
 </div>
 </div>
@@ -1745,9 +2449,9 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  390</span>    <span class="keywordflow">return</span> sum;</div>
 <div class="line"><span class="lineno">  391</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>, and <a class="el" href="rank__bpe_8c_source.html#l00013">s</a>.</p>
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00018">n</a>, and <a class="el" href="rank__bpe_8c_source.html#l00017">s</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="wide__decoder__kernels_8c_source.html#l00392">ck_latent_mxfp4_checked()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="wide__decoder__kernels_8c_source.html#l00392">ck_latent_mxfp4_checked()</a>, and <a class="el" href="wide__decoder__kernels_8c_source.html#l00619">ck_routed_mxfp4_swiglu_checked()</a>.</p>
 
 </div>
 </div>
@@ -1786,7 +2490,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   46</span>    <span class="keywordflow">return</span> <a class="code hl_variable" href="rank__bpe_8c.html#ab51cd24d34f6509eafb5e059f4c7d10e">s</a>;</div>
 <div class="line"><span class="lineno">   47</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>, and <a class="el" href="rank__bpe_8c_source.html#l00013">s</a>.</p>
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00018">n</a>, and <a class="el" href="rank__bpe_8c_source.html#l00017">s</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="wide__decoder__kernels_8c_source.html#l00245">ck_multi_delta_step_checked()</a>, and <a class="el" href="wide__decoder__kernels_8c_source.html#l00048">rms()</a>.</p>
 
@@ -1871,7 +2575,7 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   51</span>        y[j] = <a class="code hl_function" href="#a03c83581f787c73b39cfe993776dc22b">rn</a>((x[j] * a) * <a class="code hl_function" href="#ae89afa5cf2af120b63db34940301671b">bf</a>(g[j]));</div>
 <div class="line"><span class="lineno">   52</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="wide__decoder__kernels_8c_source.html#l00026">bf()</a>, <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00042">norm2()</a>, and <a class="el" href="wide__decoder__kernels_8c_source.html#l00032">rn()</a>.</p>
+<p class="reference">References <a class="el" href="wide__decoder__kernels_8c_source.html#l00026">bf()</a>, <a class="el" href="rank__bpe_8c_source.html#l00018">n</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00042">norm2()</a>, and <a class="el" href="wide__decoder__kernels_8c_source.html#l00032">rn()</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="wide__decoder__kernels_8c_source.html#l00245">ck_multi_delta_step_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00168">ck_rms_bf16_weight_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00079">ck_wide_read_rms_checked()</a>, <a class="el" href="rmsnorm__qkv_8c_source.html#l00054">compute_rms_scale()</a>, and <a class="el" href="attention__mlp__fused_8c_source.html#l00076">compute_rms_scale_internal()</a>.</p>
 
@@ -1909,7 +2613,7 @@ Functions</h2></td></tr>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="wide__decoder__kernels_8c_source.html#l00026">bf()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="attention__decode__append__checked_8c_source.html#l00224">ck_attention_decode_append_pair_checked_f32()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00132">ck_bf16_matvec_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00311">ck_causal_mqa_step_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00213">ck_causal_silu_step_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00392">ck_latent_mxfp4_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00245">ck_multi_delta_step_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00197">ck_residual_add_bf16_checked()</a>, <a class="el" href="decision__tensor__ops_8c_source.html#l00049">pair_check()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00038">relu2()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00048">rms()</a>, and <a class="el" href="decision__scoring__backward_8c_source.html#l00016">validate()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="attention__decode__append__checked_8c_source.html#l00224">ck_attention_decode_append_pair_checked_f32()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00455">ck_bf16_affine_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00132">ck_bf16_matvec_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00311">ck_causal_mqa_step_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00213">ck_causal_silu_step_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00392">ck_latent_mxfp4_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00245">ck_multi_delta_step_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00197">ck_residual_add_bf16_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00619">ck_routed_mxfp4_swiglu_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00584">ck_selected_softmax_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00520">ck_sink_gqa_step_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00478">ck_yarn_qkv_checked()</a>, <a class="el" href="decision__tensor__ops_8c_source.html#l00049">pair_check()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00038">relu2()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00048">rms()</a>, and <a class="el" href="decision__scoring__backward_8c_source.html#l00016">validate()</a>.</p>
 
 </div>
 </div>
@@ -1939,7 +2643,7 @@ Functions</h2></td></tr>
 <p class="definition">Definition at line <a class="el" href="wide__decoder__kernels_8c_source.html#l00037">37</a> of file <a class="el" href="wide__decoder__kernels_8c_source.html">wide_decoder_kernels.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">   37</span>{ <span class="keywordflow">return</span> 1.0f / (1.0f + expf(-x)); }</div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="hybrid__attention__kernels_8c_source.html#l00199">attn_gate_sigmoid_mul_pytorch_bf16_storage()</a>, <a class="el" href="audio__kernels_8c_source.html#l02233">ck_audio_glu_split_f32_range()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00213">ck_causal_silu_step_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00245">ck_multi_delta_step_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00079">ck_wide_read_rms_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00105">ck_wide_write_checked()</a>, <a class="el" href="routed__softcapped__experts__checked_8c_source.html#l00320">prepare_expert_activation()</a>, <a class="el" href="qwen4__exp__kernels_8c_source.html#l00245">qwen4_ple_gate_conv_inject_impl()</a>, <a class="el" href="recurrent__norm__kernels_8c_source.html#l00082">recurrent_norm_sigmoid_gate_llama_avx2_forward()</a>, <a class="el" href="recurrent__norm__kernels_8c_source.html#l00149">recurrent_norm_sigmoid_gate_pytorch_bf16_storage()</a>, <a class="el" href="attention__rows__checked_8c_source.html#l00044">sigmoid_gate_rows_checked_f32()</a>, <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00078">softcapped_swiglu()</a>, and <a class="el" href="transformer__rows__checked_8c_source.html#l00218">softcapped_swiglu()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="hybrid__attention__kernels_8c_source.html#l00199">attn_gate_sigmoid_mul_pytorch_bf16_storage()</a>, <a class="el" href="audio__kernels_8c_source.html#l02233">ck_audio_glu_split_f32_range()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00213">ck_causal_silu_step_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00245">ck_multi_delta_step_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00619">ck_routed_mxfp4_swiglu_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00079">ck_wide_read_rms_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00105">ck_wide_write_checked()</a>, <a class="el" href="routed__softcapped__experts__checked_8c_source.html#l00320">prepare_expert_activation()</a>, <a class="el" href="qwen4__exp__kernels_8c_source.html#l00245">qwen4_ple_gate_conv_inject_impl()</a>, <a class="el" href="recurrent__norm__kernels_8c_source.html#l00082">recurrent_norm_sigmoid_gate_llama_avx2_forward()</a>, <a class="el" href="recurrent__norm__kernels_8c_source.html#l00149">recurrent_norm_sigmoid_gate_pytorch_bf16_storage()</a>, <a class="el" href="attention__rows__checked_8c_source.html#l00044">sigmoid_gate_rows_checked_f32()</a>, <a class="el" href="routed__geglu__bf16__checked_8c_source.html#l00078">softcapped_swiglu()</a>, and <a class="el" href="transformer__rows__checked_8c_source.html#l00218">softcapped_swiglu()</a>.</p>
 
 </div>
 </div>
@@ -1985,9 +2689,9 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   12</span>    <span class="keywordflow">return</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &amp;&amp; rows &amp;&amp; width &amp;&amp; rows &lt;= SIZE_MAX / width &amp;&amp; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> == rows * width &amp;&amp; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt;= PTRDIFF_MAX / bytes;</div>
 <div class="line"><span class="lineno">   13</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00014">n</a>.</p>
+<p class="reference">References <a class="el" href="rank__bpe_8c_source.html#l00018">n</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="wide__decoder__kernels_8c_source.html#l00150">ck_bf16_logits_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00132">ck_bf16_matvec_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00060">ck_bf16_token_lookup_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00311">ck_causal_mqa_step_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00213">ck_causal_silu_step_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00184">ck_clamped_relu2_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00392">ck_latent_mxfp4_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00245">ck_multi_delta_step_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00437">ck_pair_concat_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00197">ck_residual_add_bf16_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00168">ck_rms_bf16_weight_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00079">ck_wide_read_rms_checked()</a>, and <a class="el" href="wide__decoder__kernels_8c_source.html#l00105">ck_wide_write_checked()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="wide__decoder__kernels_8c_source.html#l00455">ck_bf16_affine_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00150">ck_bf16_logits_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00132">ck_bf16_matvec_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00060">ck_bf16_token_lookup_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00311">ck_causal_mqa_step_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00213">ck_causal_silu_step_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00184">ck_clamped_relu2_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00392">ck_latent_mxfp4_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00245">ck_multi_delta_step_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00437">ck_pair_concat_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00197">ck_residual_add_bf16_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00168">ck_rms_bf16_weight_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00619">ck_routed_mxfp4_swiglu_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00584">ck_selected_softmax_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00520">ck_sink_gqa_step_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00079">ck_wide_read_rms_checked()</a>, <a class="el" href="wide__decoder__kernels_8c_source.html#l00105">ck_wide_write_checked()</a>, and <a class="el" href="wide__decoder__kernels_8c_source.html#l00478">ck_yarn_qkv_checked()</a>.</p>
 
 </div>
 </div>

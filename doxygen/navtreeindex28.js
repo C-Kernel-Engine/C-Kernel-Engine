@@ -1,5 +1,15 @@
 var NAVTREEINDEX28 =
 {
+"structCacheTopology.html":[1,0,13],
+"structCacheTopology.html#a312d10896e318962d7a948eb04aaddd0":[1,0,13,1],
+"structCacheTopology.html#a7d8f011d2962b633861d25e320df4d7b":[1,0,13,2],
+"structCacheTopology.html#aad6fb272149cb50628325bed91adfa37":[1,0,13,0],
+"structGEMMParams.html":[1,0,106],
+"structGEMMParams.html#a2956e1497d1e97174d5d17e872707769":[1,0,106,1],
+"structGEMMParams.html#a450121a9c76be4c90fe5326b1808eb1a":[1,0,106,3],
+"structGEMMParams.html#a6b0b003d129e3c027928ac6ad089e110":[1,0,106,2],
+"structGEMMParams.html#aa84a148f54c8ec49fec73e7b2354761c":[1,0,106,0],
+"structGEMMParams.html#adc0714de30284b4b62ecfac446979251":[1,0,106,4],
 "structMemoryInfo.html":[1,0,108],
 "structMemoryInfo.html#a0ff8aa8993baa2138de40490c4545fff":[1,0,108,10],
 "structMemoryInfo.html#a2409920ad9ccdec3d75c1d81f1a664d2":[1,0,108,11],
@@ -239,15 +249,5 @@ var NAVTREEINDEX28 =
 "structck__block__iq2__s.html#a94b2e5cfb2f914ddd1afd7c90a1d0677":[1,0,16,4],
 "structck__block__iq2__xs.html":[1,0,17],
 "structck__block__iq2__xs.html#a09ff99c3a9a2f6276853893d57e56e23":[1,0,17,0],
-"structck__block__iq2__xs.html#a14ed22b17b8850504a1bac2bc60d5b30":[1,0,17,2],
-"structck__block__iq2__xs.html#ad671a4b2ea166d426c0bfdda601e8abf":[1,0,17,1],
-"structck__block__iq3__s.html":[1,0,18],
-"structck__block__iq3__s.html#a2763808a14ad93d4dfa500d5ca522f9e":[1,0,18,1],
-"structck__block__iq3__s.html#a8d744880c002e9966a30c8df7773f794":[1,0,18,3],
-"structck__block__iq3__s.html#acd5fe03919a440b0b02e009f215f2a54":[1,0,18,2],
-"structck__block__iq3__s.html#adf02498c0b862404131827c40ef1d013":[1,0,18,4],
-"structck__block__iq3__s.html#af9759cc62ffccc6eabdab5ee7e3e4513":[1,0,18,0],
-"structck__block__iq3__xxs.html":[1,0,19],
-"structck__block__iq3__xxs.html#a6464d1cd317719299ea7b198d5b70f6a":[1,0,19,0],
-"structck__block__iq3__xxs.html#a7a1ec10d83bebe98ba53e6652dd30307":[1,0,19,2]
+"structck__block__iq2__xs.html#a14ed22b17b8850504a1bac2bc60d5b30":[1,0,17,2]
 };

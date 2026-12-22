@@ -7,7 +7,8 @@ var true__bpe_8h =
       [ "CK_BPE_PRETOKENIZER_UNICODE_SPLIT_ISOLATED", "true__bpe_8h.html#aa305a05f65d005a4b58daebe8f8ff3f5a885dad2884774756a5108757c2b5fae4", null ],
       [ "CK_BPE_PRETOKENIZER_BYTELEVEL_SIMPLE", "true__bpe_8h.html#aa305a05f65d005a4b58daebe8f8ff3f5ad64d3eb66455d2279de9e4b1c9871634", null ],
       [ "CK_BPE_PRETOKENIZER_DIGIT_TRIPLES", "true__bpe_8h.html#aa305a05f65d005a4b58daebe8f8ff3f5a0f228dfc6807dc5e42e16c2bf708264b", null ],
-      [ "CK_BPE_PRETOKENIZER_CASE_SPLIT", "true__bpe_8h.html#aa305a05f65d005a4b58daebe8f8ff3f5a463726479abe2675d4c9a3d2ad27f94c", null ]
+      [ "CK_BPE_PRETOKENIZER_CASE_SPLIT", "true__bpe_8h.html#aa305a05f65d005a4b58daebe8f8ff3f5a463726479abe2675d4c9a3d2ad27f94c", null ],
+      [ "CK_BPE_PRETOKENIZER_CASE_SPLIT_TRIPLES", "true__bpe_8h.html#aa305a05f65d005a4b58daebe8f8ff3f5a739505842e5031536bd418842ff604dc", null ]
     ] ],
     [ "CKSpacePrefixStyle", "true__bpe_8h.html#a28ac02199cd1d8b7d24c13952b86e9e6", [
       [ "CK_SPACE_PREFIX_AUTO", "true__bpe_8h.html#a28ac02199cd1d8b7d24c13952b86e9e6a78075f758c43702d3ee388d0c889d1be", null ],
