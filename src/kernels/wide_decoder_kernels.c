@@ -517,6 +517,46 @@ int ck_yarn_qkv_checked(const float *packed, size_t packed_elements,
   return 0;
 }
 
+static int grouped_attention(const float *packed, const float *cache,
+                             size_t cache_elements, size_t pos,
+                             const uint16_t *sink, float *output,
+                             float *next_cache, size_t q_dim, size_t d_dim,
+                             size_t h_dim, size_t c_dim, size_t w_dim) {
+  size_t first = pos + 1 > w_dim ? pos + 1 - w_dim : 0;
+  size_t repeat = h_dim / (c_dim / (2 * d_dim));
+  memcpy(next_cache, cache, cache_elements * sizeof(float));
+  memcpy(next_cache + pos * c_dim, packed + q_dim, c_dim * sizeof(float));
+  float probs[4096], scale = 1.f / sqrtf((float)d_dim);
+  for (size_t h = 0; h < h_dim; h++) {
+    size_t offset = (h / repeat) * d_dim;
+    const float *query = packed + h * d_dim;
+    float maximum = sink ? bf(sink[h]) : -INFINITY;
+    for (size_t i = first; i <= pos; i++) {
+      const float *key = next_cache + i * c_dim + offset;
+      float dot_product = 0;
+      for (size_t j = 0; j < d_dim; j++)
+        dot_product += query[j] * key[j];
+      probs[i] = rn(rn(dot_product) * scale);
+      maximum = fmaxf(maximum, probs[i]);
+    }
+    float denom = 0;
+    for (size_t i = first; i <= pos; i++)
+      denom += (probs[i] = expf(probs[i] - maximum));
+    if (sink)
+      denom += expf(bf(sink[h]) - maximum);
+    float *row = output + h * d_dim;
+    memset(row, 0, d_dim * sizeof(float));
+    for (size_t i = first; i <= pos; i++) {
+      float weight = rn(probs[i] / denom);
+      const float *value = next_cache + i * c_dim + offset + c_dim / 2;
+      for (size_t j = 0; j < d_dim; j++)
+        row[j] += weight * value[j];
+    }
+    for (size_t j = 0; j < d_dim; j++)
+      row[j] = rn(row[j]);
+  }
+  return 0;
+}
 int ck_sink_gqa_step_checked(const float *packed, size_t packed_elements,
                              const float *cache, size_t cache_elements,
                              const int32_t *position, size_t position_elements,
@@ -545,40 +585,7 @@ int ck_sink_gqa_step_checked(const float *packed, size_t packed_elements,
       p_dim - q_dim != c_dim || !c_dim || c_dim % (2 * d_dim) ||
       h_dim % (c_dim / (2 * d_dim)))
     return -1;
-  size_t pos = (size_t)position[0],
-         first = pos + 1 > w_dim ? pos + 1 - w_dim : 0;
-  size_t repeat = h_dim / (c_dim / (2 * d_dim));
-  memcpy(next_cache, cache, cache_elements * sizeof(float));
-  memcpy(next_cache + pos * c_dim, packed + q_dim, c_dim * sizeof(float));
-  float probs[4096], scale = 1.f / sqrtf((float)d_dim);
-  for (size_t h = 0; h < h_dim; h++) {
-    size_t offset = (h / repeat) * d_dim;
-    const float *query = packed + h * d_dim;
-    float maximum = bf(sink[h]);
-    for (size_t i = first; i <= pos; i++) {
-      const float *key = next_cache + i * c_dim + offset;
-      float dot_product = 0;
-      for (size_t j = 0; j < d_dim; j++)
-        dot_product += query[j] * key[j];
-      probs[i] = rn(rn(dot_product) * scale);
-      maximum = fmaxf(maximum, probs[i]);
-    }
-    float denom = 0;
-    for (size_t i = first; i <= pos; i++)
-      denom += (probs[i] = expf(probs[i] - maximum));
-    denom += expf(bf(sink[h]) - maximum);
-    float *row = output + h * d_dim;
-    memset(row, 0, d_dim * sizeof(float));
-    for (size_t i = first; i <= pos; i++) {
-      float weight = rn(probs[i] / denom);
-      const float *value = next_cache + i * c_dim + offset + c_dim / 2;
-      for (size_t j = 0; j < d_dim; j++)
-        row[j] += weight * value[j];
-    }
-    for (size_t j = 0; j < d_dim; j++)
-      row[j] = rn(row[j]);
-  }
-  return 0;
+  return grouped_attention(packed,cache,cache_elements,(size_t)position[0],sink,output,next_cache,q_dim,d_dim,h_dim,c_dim,w_dim);
 }
 
 int ck_selected_softmax_checked(const float *scores, size_t scores_elements,
@@ -689,4 +696,155 @@ int ck_routed_mxfp4_swiglu_checked(
   for (size_t j = 0; j < k_dim; j++)
     output[j] = rn(output[j]);
   return 0;
+}
+
+int ck_rms_then_scale_checked(const float *input, size_t input_elements,
+                              const uint16_t *gamma, size_t gamma_elements,
+                              float *output, size_t output_elements,
+                              size_t r_dim, size_t h_dim, size_t k_dim) {
+  if (!input || !valid_span(input_elements, h_dim, k_dim, 4) || !gamma ||
+      !valid_span(gamma_elements, r_dim, k_dim, 2) || !output ||
+      !valid_span(output_elements, h_dim, k_dim, 4))
+    return -1;
+  const Span spans[] = {{input, input_elements * 4},
+                        {gamma, gamma_elements * 2},
+                        {output, output_elements * 4}};
+  if (!disjoint(spans, sizeof spans / sizeof spans[0], 1))
+    return -1;
+  if (r_dim != 1)
+    return -1;
+  for (size_t i = 0; i < h_dim; i++) {
+    const float *x = input + i * k_dim;
+    float a = 1.f / sqrtf(norm2(x, k_dim) / k_dim + 1e-5f);
+    for (size_t j = 0; j < k_dim; j++)
+      output[i * k_dim + j] = rn(rn(x[j] * a) * bf(gamma[j]));
+  }
+  return 0;
+}
+
+int ck_gated_fir_checked(const float *input, size_t input_elements,
+                         const float *state, size_t state_elements,
+                         const uint16_t *filter, size_t filter_elements,
+                         float *output, size_t output_elements,
+                         float *next_state, size_t next_state_elements,
+                         size_t r_dim, size_t u_dim, size_t k_dim,
+                         size_t l_dim) {
+  if (!input || !valid_span(input_elements, r_dim, u_dim, 4) || !state ||
+      !valid_span(state_elements, l_dim, k_dim, 4) || !filter ||
+      !valid_span(filter_elements, k_dim, l_dim, 2) || !output ||
+      !valid_span(output_elements, r_dim, k_dim, 4) || !next_state ||
+      !valid_span(next_state_elements, l_dim, k_dim, 4))
+    return -1;
+  const Span spans[] = {{input, input_elements * 4},
+                        {state, state_elements * 4},
+                        {filter, filter_elements * 2},
+                        {output, output_elements * 4},
+                        {next_state, next_state_elements * 4}};
+  if (!disjoint(spans, sizeof spans / sizeof spans[0], 2))
+    return -1;
+  if (r_dim != 1 || u_dim != 3 * k_dim || k_dim > SIZE_MAX / 3 || l_dim != 3)
+    return -1;
+  for (size_t i = 0; i < k_dim; i++) {
+    float bx = rn(input[i] * input[2 * k_dim + i]);
+    next_state[i] = state[k_dim + i];
+    next_state[k_dim + i] = state[2 * k_dim + i];
+    next_state[2 * k_dim + i] = bx;
+    float y = 0.f;
+    for (size_t j = 0; j < l_dim; j++)
+      y += next_state[j * k_dim + i] * bf(filter[i * l_dim + j]);
+    output[i] = rn(input[k_dim + i] * rn(y));
+  }
+  return 0;
+}
+
+int ck_bf16_swiglu_checked(const float *gate, size_t gate_elements,
+                           const float *linear, size_t linear_elements,
+                           float *output, size_t output_elements, size_t r_dim,
+                           size_t k_dim) {
+  if (!gate || !valid_span(gate_elements, r_dim, k_dim, 4) || !linear ||
+      !valid_span(linear_elements, r_dim, k_dim, 4) || !output ||
+      !valid_span(output_elements, r_dim, k_dim, 4))
+    return -1;
+  const Span spans[] = {{gate, gate_elements * 4},
+                        {linear, linear_elements * 4},
+                        {output, output_elements * 4}};
+  if (!disjoint(spans, sizeof spans / sizeof spans[0], 1))
+    return -1;
+  if (r_dim != 1)
+    return -1;
+  for (size_t j = 0; j < k_dim; j++)
+    output[j] = rn(rn(gate[j] * sigmoid(gate[j])) * linear[j]);
+  return 0;
+}
+
+int ck_split_rope_pack_checked(const float *query, size_t query_elements,
+                               const float *key, size_t key_elements,
+                               const float *value, size_t value_elements,
+                               const int32_t *position,
+                               size_t position_elements, float *packed,
+                               size_t packed_elements, size_t r_dim,
+                               size_t h_dim, size_t j_dim, size_t d_dim,
+                               size_t l_dim, size_t p_dim, size_t b_dim) {
+  if (!query || !valid_span(query_elements, h_dim, d_dim, 4) || !key ||
+      !valid_span(key_elements, j_dim, d_dim, 4) || !value ||
+      !valid_span(value_elements, r_dim, l_dim, 4) || !position ||
+      !valid_span(position_elements, r_dim, r_dim, 4) || !packed ||
+      !valid_span(packed_elements, r_dim, p_dim, 4))
+    return -1;
+  const Span spans[] = {{query, query_elements * 4},
+                        {key, key_elements * 4},
+                        {value, value_elements * 4},
+                        {position, position_elements * 4},
+                        {packed, packed_elements * 4}};
+  if (!disjoint(spans, sizeof spans / sizeof spans[0], 1))
+    return -1;
+  if (r_dim != 1 || d_dim % 2 || h_dim % j_dim || b_dim < 2 ||
+      position[0] < 0 || l_dim != key_elements || p_dim < query_elements ||
+      (p_dim - query_elements) != 2 * l_dim)
+    return -1;
+  size_t half = d_dim / 2;
+  for (size_t j = 0; j < half; j++) {
+    float theta = position[0] * (1.f / powf((float)b_dim, (float)j / half));
+    float c = rn(cosf(theta)), s = rn(sinf(theta));
+    for (size_t h = 0; h < h_dim + j_dim; h++) {
+      const float *x =
+          h < h_dim ? query + h * d_dim : key + (h - h_dim) * d_dim;
+      float *y = packed + h * d_dim;
+      y[j] = rn(rn(x[j] * c) - rn(x[j + half] * s));
+      y[j + half] = rn(rn(x[j + half] * c) + rn(x[j] * s));
+    }
+  }
+  memcpy(packed + query_elements + key_elements, value, l_dim * sizeof(float));
+  return 0;
+}
+
+int ck_plain_gqa_step_checked(const float *packed, size_t packed_elements,
+                              const float *cache, size_t cache_elements,
+                              const int32_t *position, size_t position_elements,
+                              float *output, size_t output_elements,
+                              float *next_cache, size_t next_cache_elements,
+                              size_t r_dim, size_t p_dim, size_t q_dim,
+                              size_t d_dim, size_t h_dim, size_t c_dim,
+                              size_t t_dim) {
+  if (!packed || !valid_span(packed_elements, r_dim, p_dim, 4) || !cache ||
+      !valid_span(cache_elements, t_dim, c_dim, 4) || !position ||
+      !valid_span(position_elements, r_dim, r_dim, 4) || !output ||
+      !valid_span(output_elements, r_dim, q_dim, 4) || !next_cache ||
+      !valid_span(next_cache_elements, t_dim, c_dim, 4))
+    return -1;
+  const Span spans[] = {{packed, packed_elements * 4},
+                        {cache, cache_elements * 4},
+                        {position, position_elements * 4},
+                        {output, output_elements * 4},
+                        {next_cache, next_cache_elements * 4}};
+  if (!disjoint(spans, sizeof spans / sizeof spans[0], 2))
+    return -1;
+  if (r_dim != 1 || position[0] < 0 || (size_t)position[0] >= t_dim ||
+      t_dim > 4096 || !d_dim || d_dim > q_dim || q_dim % d_dim ||
+      h_dim != q_dim / d_dim || p_dim <= q_dim || p_dim - q_dim != c_dim ||
+      c_dim % (2 * d_dim) || h_dim % (c_dim / (2 * d_dim)))
+    return -1;
+  return grouped_attention(packed, cache, cache_elements, (size_t)position[0],
+                           NULL, output, next_cache, q_dim, d_dim, h_dim, c_dim,
+                           t_dim);
 }

@@ -34,27 +34,3 @@ static int chat_prompt(const char *line, int *ids, int cap) {
     ids[n++] = ASSISTANT;
     return n;
 }
-static void generate(const char *line, int limit, int mtp, int harness, int raw) {
-    int ids[4097];
-    int n = raw ? ck_rank_encode(line, ids, base.capacity) : chat_prompt(line, ids, base.capacity);
-    if (mtp || n <= 0 || (size_t)(n + limit - 1) > base.capacity)
-        die("invalid prompt, mode or context length");
-    memset(base.arena + base.start, 0, base.size - base.start);
-    if (harness) printf("{\"prompt_tokens\":%d,\"tokens\":[", n);
-    int visible = raw;
-    for (int i = 0; i < n + limit - 1; ++i) {
-        float *scores = step(&base, ids[i], i);
-        if (i + 1 < n) continue;
-        int next = ids[i+1] = argmax_f32(scores, VOCAB);
-        if (next >= 200019) die("unassigned token");
-        if (harness) printf("%s%d", i + 1 == n ? "" : ",", next);
-        else if (next >= 199998) {
-            visible = next == MESSAGE && i >= n+1 && ids[i-1] == CHANNEL && ids[i] == FINAL;
-        } else if (visible) ck_rank_print(next);
-        fflush(stdout);
-        if (stopped(next)) break;
-    }
-    if (harness) printf("]}");
-    puts("");
-    fflush(stdout);
-}

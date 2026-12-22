@@ -1,0 +1,50 @@
+{
+  "name": "lfm2_5_1_2b",
+  "revision": "b9d816ab510f9a28dca37cb182e9da8b0226e13c",
+  "artifacts": {
+    "config.json": "15d6157fb6df3f8272e2fe90e18f57727ccf02a125c94469198b0f3281510185",
+    "tokenizer.json": "df1d8d5ec5d091b460562ffd545e4a5e91d17d4a0db7ebe733be34ed374377bd",
+    "model.safetensors": "1ba63d9adb03ae43581db0e136e4416febe0441aff7296397bd455fb6017f73a"
+  },
+  "capacity": 4096,
+  "dimensions": {"row":1,"width":2048,"dense_width":8192,"heads":32,"kv_heads":8,"head_width":64,"taps":3,"base":1000000,"vocab":65536},
+  "pattern": ["conv","conv","full_attention","conv","conv","full_attention","conv","conv","full_attention","conv","full_attention","conv","full_attention","conv","full_attention","conv"],
+  "capture_ops":["rms_then_scale_checked","bf16_matvec_checked","bf16_swiglu_checked","residual_add_bf16_checked","split_rope_pack_checked"],
+  "views":{"full_attention":{"rms_then_scale":["input"]}},
+  "sections": {
+    "embedding":[
+      ["x","bf16_token_lookup","token","/model.embed_tokens.weight",{"R":"row","N":"vocab","K":"width","S":"row"}]
+    ],
+    "pre":[
+      ["norm","rms_then_scale","x","operator_norm.weight",{"R":"row","H":"row","K":"width"}]
+    ],
+    "conv":[
+      ["bcx","bf16_matvec","norm","conv.in_proj.weight",{"R":"row","K":"width","N":"triple"}],
+      ["filtered +history","gated_fir","bcx @history","conv.conv.weight",{"R":"row","U":"triple","K":"width","L":"taps"}],
+      ["delta","bf16_matvec","filtered","conv.out_proj.weight",{"R":"row","K":"width","N":"width"}]
+    ],
+    "full_attention":[
+      ["q","bf16_matvec","norm","self_attn.q_proj.weight",{"R":"row","K":"width","N":"width"}],
+      ["k","bf16_matvec","norm","self_attn.k_proj.weight",{"R":"row","K":"width","N":"kv"}],
+      ["v","bf16_matvec","norm","self_attn.v_proj.weight",{"R":"row","K":"width","N":"kv"}],
+      ["query","rms_then_scale","q","self_attn.q_layernorm.weight",{"R":"row","H":"heads","K":"head_width"}],
+      ["key","rms_then_scale","k","self_attn.k_layernorm.weight",{"R":"row","H":"kv_heads","K":"head_width"}],
+      ["packed","split_rope_pack","query key v position","",{"R":"row","H":"heads","J":"kv_heads","D":"head_width","L":"kv","P":"packed","B":"base"}],
+      ["mix +cache","plain_gqa_step","packed @cache position","",{"R":"row","P":"packed","Q":"width","D":"head_width","H":"heads","C":"cache_width","T":"context"}],
+      ["delta","bf16_matvec","mix","self_attn.out_proj.weight",{"R":"row","K":"width","N":"width"}]
+    ],
+    "post":[
+      ["x","residual_add_bf16","x delta","",{"R":"row","K":"width"}],
+      ["ff","rms_then_scale","x","ffn_norm.weight",{"R":"row","H":"row","K":"width"}],
+      ["gate","bf16_matvec","ff","feed_forward.w1.weight",{"R":"row","K":"width","N":"dense_width"}],
+      ["up","bf16_matvec","ff","feed_forward.w3.weight",{"R":"row","K":"width","N":"dense_width"}],
+      ["act","bf16_swiglu","gate up","",{"R":"row","K":"dense_width"}],
+      ["update","bf16_matvec","act","feed_forward.w2.weight",{"R":"row","K":"dense_width","N":"width"}],
+      ["x","residual_add_bf16","x update","",{"R":"row","K":"width"}]
+    ],
+    "head":[
+      ["hidden","rms_then_scale","x","/model.embedding_norm.weight",{"R":"row","H":"row","K":"width"}],
+      ["predictions","bf16_matvec","hidden","/model.embed_tokens.weight",{"R":"row","K":"width","N":"vocab"}]
+    ]
+  }
+}
