@@ -74,8 +74,52 @@ static float *step(Model *m, int id, size_t pos) {
 }
 #include "bf16_utils.h"
 #include "ck_rank_bpe.h"
+#if defined(CK_O200K) || defined(CK_CHATML) || defined(CK_ISOLATED_BPE)
+#define CK_SINGLE_TEXT
 #ifdef CK_O200K
 #include "checked_harmony.h"
+#else
+#include "checked_chatml.h"
+#endif
+static void generate(const char *line, int limit, int mtp, int harness, int raw) {
+    int ids[4097];
+    int n = raw ? ck_rank_encode(line, ids, base.capacity) : chat_prompt(line, ids, base.capacity);
+    if (mtp || n <= 0 || (size_t)(n + limit - 1) > base.capacity)
+        die("invalid prompt, mode or context length");
+    memset(base.arena + base.start, 0, base.size - base.start);
+    if (harness)
+        printf("{\"prompt_tokens\":%d,\"tokens\":[", n);
+#ifdef CK_O200K
+    int visible = raw;
+#else
+    int visible = 1;
+#endif
+    for (int i = 0; i < n + limit - 1; ++i) {
+        float *scores = step(&base, ids[i], i);
+        if (i + 1 < n)
+            continue;
+        int next = ids[i + 1] = argmax_f32(scores, VOCAB);
+        if (!ck_rank_length(next))
+            die("unassigned token");
+        if (harness)
+            printf("%s%d", i + 1 == n ? "" : ",", next);
+#ifdef CK_O200K
+        else if (next >= 199998) {
+            visible = next == MESSAGE && i >= n + 1 && ids[i - 1] == CHANNEL && ids[i] == FINAL;
+        }
+#endif
+        else if (visible && !stopped(next))
+            ck_rank_print(next);
+        fflush(stdout);
+        if (stopped(next))
+            break;
+    }
+    if (harness)
+        printf("]}");
+    puts("");
+    fflush(stdout);
+}
+
 enum { SESSION_MAX_CONTEXT = 4096, DEFAULT_LIMIT = 128 };
 #else
 enum { DEFAULT_LIMIT = 8 };
@@ -179,7 +223,7 @@ static void worker(void) {
     while (fgets(line, sizeof line, stdin)) {
         unsigned n, limit;
         if (sscanf(line, "E %u", &n) == 1
-#ifdef CK_O200K
+#ifdef CK_SINGLE_TEXT
             || sscanf(line, "P %u", &n) == 1
 #endif
         ) {
@@ -191,7 +235,7 @@ static void worker(void) {
             text[n] = 0;
             int count = -1;
             if (!memchr(text, 0, n)) {
-#ifdef CK_O200K
+#ifdef CK_SINGLE_TEXT
                 if (line[0] == 'P')
                     count = chat_prompt(text, ids, base.capacity);
                 else
@@ -235,7 +279,7 @@ static void worker(void) {
     }
 }
 int main(int argc, char **argv) {
-#ifndef CK_O200K
+#ifndef CK_SINGLE_TEXT
     if (draft.capacity != base.capacity)
         die("draft capacity mismatch");
 #endif
@@ -271,7 +315,7 @@ int main(int argc, char **argv) {
     }
     ck_rank_load("tokens.bin");
     load(&base, "base/arena.bin");
-#ifdef CK_O200K
+#ifdef CK_SINGLE_TEXT
     if (mtp || image) die("unsupported mode");
 #else
     if (mtp)

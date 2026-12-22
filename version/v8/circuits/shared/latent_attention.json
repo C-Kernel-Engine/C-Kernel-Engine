@@ -1,0 +1,94 @@
+{
+  "rms_prefix_checked": {
+    "op": "rms_prefix_checked",
+    "operation_interface": "rms.prefix.checked.v1",
+    "template_ops": [
+      "rms_prefix_checked"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "rms_prefix_ordered_fp32_v1",
+        "validation": "validated",
+        "evidence": "tests/test_v8_deepseek_lite.py"
+      }
+    },
+    "checkpoint": {
+      "id": "decoder.rms_prefix",
+      "producer": "rms_prefix_checked",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  },
+  "full_softmax_topk_checked": {
+    "op": "full_softmax_topk_checked",
+    "operation_interface": "full.softmax.topk.checked.v1",
+    "template_ops": [
+      "full_softmax_topk_checked"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "full_softmax_topk_ordered_fp32_v1",
+        "validation": "validated",
+        "evidence": "tests/test_v8_deepseek_lite.py"
+      }
+    },
+    "checkpoint": {
+      "id": "decoder.full_softmax_topk",
+      "producer": "full_softmax_topk_checked",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  },
+  "routed_bf16_swiglu_checked": {
+    "op": "routed_bf16_swiglu_checked",
+    "operation_interface": "routed.bf16.swiglu.checked.v1",
+    "template_ops": [
+      "routed_bf16_swiglu_checked"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "routed_bf16_swiglu_ordered_fp32_v1",
+        "validation": "validated",
+        "evidence": "tests/test_v8_deepseek_lite.py"
+      }
+    },
+    "checkpoint": {
+      "id": "decoder.routed_bf16_swiglu",
+      "producer": "routed_bf16_swiglu_checked",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  },
+  "mla_yarn_step_checked": {
+    "op": "mla_yarn_step_checked",
+    "operation_interface": "mla.yarn.step.checked.v1",
+    "template_ops": [
+      "mla_yarn_step_checked"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "mla_yarn_step_ordered_fp32_v1",
+        "validation": "validated",
+        "evidence": "tests/test_v8_deepseek_lite.py"
+      }
+    },
+    "checkpoint": {
+      "id": "decoder.mla_yarn_step",
+      "producer": "mla_yarn_step_checked",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  }
+}

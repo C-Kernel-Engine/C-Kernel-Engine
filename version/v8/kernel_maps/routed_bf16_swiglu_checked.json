@@ -1,0 +1,362 @@
+{
+  "id": "routed_bf16_swiglu_checked",
+  "op": "routed_bf16_swiglu_checked",
+  "operation_interface": "routed.bf16.swiglu.checked.v1",
+  "variant": "serial",
+  "selection": {
+    "status": "candidate",
+    "priority": 90,
+    "phases": [
+      "prefill"
+    ],
+    "equivalence_group": "routed.bf16.swiglu.checked.v1"
+  },
+  "quant": {
+    "weight": "bf16",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "K"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "indices",
+      "dtype": "i32",
+      "shape": [
+        "R",
+        "A"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "routes",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "A"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "gate",
+      "dtype": "bf16",
+      "shape": [
+        "E",
+        "W"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "up",
+      "dtype": "bf16",
+      "shape": [
+        "E",
+        "W"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "down",
+      "dtype": "bf16",
+      "shape": [
+        "E",
+        "W"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "K"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "R",
+    "K",
+    "E",
+    "A",
+    "N",
+    "W"
+  ],
+  "impl": {
+    "function": "ck_routed_bf16_swiglu_checked",
+    "c_declaration": "int ck_routed_bf16_swiglu_checked(const float* input, size_t input_elements, const int32_t* indices, size_t indices_elements, const float* routes, size_t routes_elements, const uint16_t* gate, size_t gate_elements, const uint16_t* up, size_t up_elements, const uint16_t* down, size_t down_elements, float* output, size_t output_elements, size_t r_dim, size_t k_dim, size_t e_dim, size_t a_dim, size_t n_dim, size_t w_dim);",
+    "sources": [
+      "src/kernels/wide_decoder_kernels.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const float*",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "input_elements",
+        "source": "runtime:input_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "indices",
+        "source": "activation:indices",
+        "cast": "const int32_t*",
+        "ports": [
+          "input:indices"
+        ]
+      },
+      {
+        "name": "indices_elements",
+        "source": "runtime:indices_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "routes",
+        "source": "activation:routes",
+        "cast": "const float*",
+        "ports": [
+          "input:routes"
+        ]
+      },
+      {
+        "name": "routes_elements",
+        "source": "runtime:routes_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "gate",
+        "source": "weight:gate",
+        "cast": "const uint16_t*",
+        "ports": [
+          "weight:gate"
+        ]
+      },
+      {
+        "name": "gate_elements",
+        "source": "runtime:gate_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "up",
+        "source": "weight:up",
+        "cast": "const uint16_t*",
+        "ports": [
+          "weight:up"
+        ]
+      },
+      {
+        "name": "up_elements",
+        "source": "runtime:up_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "down",
+        "source": "weight:down",
+        "cast": "const uint16_t*",
+        "ports": [
+          "weight:down"
+        ]
+      },
+      {
+        "name": "down_elements",
+        "source": "runtime:down_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "output_elements",
+        "source": "runtime:output_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "r_dim",
+        "source": "runtime:r_dim",
+        "value_type": "size_t"
+      },
+      {
+        "name": "k_dim",
+        "source": "runtime:k_dim",
+        "value_type": "size_t"
+      },
+      {
+        "name": "e_dim",
+        "source": "runtime:e_dim",
+        "value_type": "size_t"
+      },
+      {
+        "name": "a_dim",
+        "source": "runtime:a_dim",
+        "value_type": "size_t"
+      },
+      {
+        "name": "n_dim",
+        "source": "runtime:n_dim",
+        "value_type": "size_t"
+      },
+      {
+        "name": "w_dim",
+        "source": "runtime:w_dim",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "R": "r_dim",
+      "K": "k_dim",
+      "E": "e_dim",
+      "A": "a_dim",
+      "N": "n_dim",
+      "W": "w_dim"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "input",
+        "elements": "input_elements",
+        "rows": "r_dim",
+        "width": "k_dim",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "indices",
+        "elements": "indices_elements",
+        "rows": "r_dim",
+        "width": "a_dim",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "routes",
+        "elements": "routes_elements",
+        "rows": "r_dim",
+        "width": "a_dim",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "gate",
+        "elements": "gate_elements",
+        "rows": "e_dim",
+        "width": "w_dim",
+        "element_bytes": 2
+      },
+      {
+        "pointer": "up",
+        "elements": "up_elements",
+        "rows": "e_dim",
+        "width": "w_dim",
+        "element_bytes": 2
+      },
+      {
+        "pointer": "down",
+        "elements": "down_elements",
+        "rows": "e_dim",
+        "width": "w_dim",
+        "element_bytes": 2
+      },
+      {
+        "pointer": "output",
+        "elements": "output_elements",
+        "rows": "r_dim",
+        "width": "k_dim",
+        "element_bytes": 4
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_deepseek_lite.py"
+    ],
+    "oracle": "Ordered PyTorch activation and cache replay in tests/test_v8_deepseek_lite.py::test_generated"
+  },
+  "notes": "Eight ordered FP32 lanes and binary tree reduction. Round projections and SiLU to BF16. Weighted FP32 sum in route order, then BF16.",
+  "numerical_capabilities": [
+    {
+      "contract_id": "routed_bf16_swiglu_ordered_fp32_v1",
+      "status": "validated",
+      "phases": [
+        "prefill"
+      ],
+      "function": "ck_routed_bf16_swiglu_checked",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "none"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "fp32",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "serial"
+      }
+    }
+  ]
+}

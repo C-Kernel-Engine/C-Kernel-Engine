@@ -444,7 +444,8 @@
   "tests": {
     "unit": [
       "tests/test_v8_gpt_oss.py"
-    ]
+    ],
+    "oracle": "Independent ordered PyTorch activation and cache replay in tests/test_v8_gpt_oss.py::test_generated"
   },
   "notes": "E2M1 low nibble first and E8M0 per 32 values. Ordered FP32 block sums. BF16 dots, bias and interleaved SwiGLU stages with upper gate clamp 7, symmetric linear clamp 7, alpha 1.702 and linear offset 1. FP32 route-order sum then BF16.",
   "numerical_capabilities": [

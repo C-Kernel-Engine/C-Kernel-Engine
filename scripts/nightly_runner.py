@@ -939,10 +939,10 @@ TEST_SUITES = {
     "relu2": TestSuite("ReLU2", "kernels", UNITTEST_DIR / "test_relu2.py"),
     "nemotron_router": TestSuite("Nemotron Group-Limited Router", "kernels", UNITTEST_DIR / "test_nemotron_router.py"),
     "moe_relu2_expert": TestSuite("MoE ReLU2 Expert", "kernels", UNITTEST_DIR / "test_moe_relu2_expert.py"),
-    "mamba2_reference": TestSuite("Mamba2 Reference Kernels", "kernels", UNITTEST_DIR / "test_mamba2_reference.py"),
+    "mamba2_reference": TestSuite("Mamba2 Reference Kernels", "kernels", UNITTEST_DIR / "test_mamba2_reference.py", pytest=True),
     "rwkv7_reference": TestSuite("RWKV-7 FP32 Decode Reference", "kernels", UNITTEST_DIR / "test_rwkv_decode.py"),
     "rwkv7_block": TestSuite("RWKV-7 Composite Block versus PyTorch", "kernels", UNITTEST_DIR / "test_rwkv7_block.py"),
-    "gemma4_assistant": TestSuite("Gemma4 Assistant/MTP Kernels", "kernels", UNITTEST_DIR / "test_gemma4_assistant_kernels.py"),
+    "gemma4_assistant": TestSuite("Gemma4 Assistant/MTP Kernels", "kernels", UNITTEST_DIR / "test_gemma4_assistant_kernels.py", pytest=True),
     "gemma4_bf16_reduction": TestSuite(
         "Gemma4 BF16 Projection Reduction Oracle", "parity",
         ROOT / "tests" / "test_v8_gemma4_bf16_reduction_oracle.py",
@@ -965,6 +965,14 @@ TEST_SUITES = {
     "v8_gpt_oss": TestSuite(
         "GPT-OSS Generated Sink Attention and MXFP4 Replay", "parity",
         ROOT / "tests" / "test_v8_gpt_oss.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_lfm2": TestSuite(
+        "LFM2 Generated Gated Convolution and GQA Replay", "parity",
+        ROOT / "tests" / "test_v8_lfm2.py", timeout_sec=420, pytest=True,
+    ),
+    "v8_deepseek_lite": TestSuite(
+        "DeepSeek V2 Lite Generated MLA and Routed Experts", "parity",
+        ROOT / "tests" / "test_v8_deepseek_lite.py", timeout_sec=420, pytest=True,
     ),
     "tts_kokoro_shape_bounds": TestSuite(
         "TTS Kokoro Extent and Duration Expansion", "kernels",

@@ -50,7 +50,10 @@ def pack(folder, seq, layout, tensors, reuse=None):
                 n = pattern.replace("*", str(j))
                 source, start, size, physical, storage = tensors[n]
                 expected = shape
-                if "*" in pattern:
+                if "*" in pattern and "bank_views" in seq.template:
+                    axes = seq.template["bank_views"][pattern.split("*.", 1)[1]]
+                    expected = [seq.d[axis] for axis in axes]
+                elif "*" in pattern:
                     width, inner = seq.d["latent"], seq.d["mix_width"]
                     rows, cols = (inner, width) if ".w1." in n else (width, inner)
                     expected = [rows, cols // (32 if n.endswith("_scale") else 2)]

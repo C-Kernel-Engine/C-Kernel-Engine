@@ -11,11 +11,11 @@ from version.v8.scripts.ocria_generated_detector_v8 import checked_circuit
 
 class HWCDetectorTest(unittest.TestCase):
     def test_generated_spatial_relu_resize_concat(self):
-        for ic, stride, px in ((19, 1, 1), (1, 2, 0)):
-            with self.subTest(ic=ic, stride=stride, px=px):
-                self.check_spatial_graph(ic, stride, px)
+        for ic, stride, px, alias in ((19, 1, 1, True), (1, 2, 0, True), (19, 1, 1, False)):
+            with self.subTest(ic=ic, stride=stride, px=px, alias=alias):
+                self.check_spatial_graph(ic, stride, px, alias)
 
-    def check_spatial_graph(self, ic, stride, px):
+    def check_spatial_graph(self, ic, stride, px, alias):
         h,w,c = 5,7,19
         oh, ow = (h-1)//stride + 1, (w+2*px-3)//stride + 1
         src = (np.arange(h*w*ic).reshape(h,w,ic)%17-8).astype(np.float32)*0.5
@@ -25,7 +25,9 @@ class HWCDetectorTest(unittest.TestCase):
         p = oh*ow
         stored = {'weights':weights,'bias':bias}
         dec = {key: (list(value.shape),'F32') for key,value in stored.items()}
-        dims = {'pixels':[h*w,ic],'conv':[p,c],'up':[4*p,c],'cat':[4*p,2*c],'out':[4*p,2*c]}
+        dims = {'pixels':[h*w,ic],'conv':[p,c],'up':[4*p,c],'other':[4*p,c],'cat':[4*p,2*c],'out':[4*p,2*c]}
+        if alias:
+            del dims['other']
         ops = []
 
         def op(kernel, key, inputs, sizes, **extent):
@@ -42,7 +44,7 @@ class HWCDetectorTest(unittest.TestCase):
         conv['weight_refs'] = {'weight':'weights','bias':'bias'}
         op('image_nearest2x_hwc_f32','up',{'input':'conv'},
            {'h':oh,'w':ow,'c':c,'ni':p*c,'no':4*p*c},H=oh,W=ow,C=c,OP=4*p)
-        op('image_concat_hwc_f32','cat',{'left':'up','right':'up'},
+        op('image_concat_hwc_f32','cat',{'left':'up','right':'up' if alias else 'external:other'},
            {'p':4*p,'l':c,'r':c,'oc':2*c,'nl':4*p*c,'nr':4*p*c,'no':8*p*c},P=4*p,L=c,R=c,O=2*c)
         n = 8*p*c
         add = op('add_rows_checked_f32','out',{'left':'cat','right':'cat'},
@@ -56,6 +58,8 @@ class HWCDetectorTest(unittest.TestCase):
                 expected += padded[y:y+oh*stride:stride,x:x+ow*stride:stride,:]*weights[y*3+x]
         expected = np.where(expected < 0,-np.float32(0),expected)
         up = expected.repeat(2,axis=0).repeat(2,axis=1)
+        # Distinguish left/right wiring even when the convolution returns zeros.
+        other = up.reshape(4*p,c) if alias else -np.arange(1,4*p*c+1,dtype=np.float32).reshape(4*p,c)
         targets = ['portable']
         for candidate in ('avx2_fma', 'avx512_vnni'):
             try:
@@ -68,9 +72,14 @@ class HWCDetectorTest(unittest.TestCase):
                 fn, arena, view, _ = compile_checked_weight_graph(Path(temp),circuit,stored,dec,
                     target_isa=isa,c_standard='gnu11')
                 view('pixels')[:] = src.reshape(h*w,ic)
+                if not alias:
+                    view('other')[:] = other
                 self.assertEqual(fn(arena,len(arena)),0)
                 np.testing.assert_array_equal(view('conv').view(np.uint32),expected.reshape(p,c).view(np.uint32))
-                final = np.concatenate((up,up),axis=2).reshape(4*p,2*c)*2
+                np.testing.assert_array_equal(view('up'), up.reshape(4*p,c))
+                cat = np.concatenate((up.reshape(4*p,c),other),axis=1)
+                np.testing.assert_array_equal(view('cat'), cat)
+                final = cat*2
                 np.testing.assert_array_equal(view('out').view(np.uint32),final.view(np.uint32))
                 interior = stride*w + (1+stride-px)
                 for channel in sorted({0,ic-1}):
