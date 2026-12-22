@@ -388,7 +388,7 @@ ifdef USE_MKL
     CFLAGS += -DUSE_MKL -I$(MKL_INC)
     LDFLAGS += -L$(MKL_LIB) -lmkl_rt -Wl,-rpath,$(MKL_LIB)
     LDFLAGS += -L$(INTEL_COMPILER_LIB) -Wl,-rpath,$(INTEL_COMPILER_LIB)
-    $(if $(filter xray-discover show-ai-families ai-compatibility,$(MAKECMDGOALS)),,$(info Building with Intel MKL backend for GEMM))
+    $(if $(filter %-discover %-discovery show-ai-families ai-compatibility,$(MAKECMDGOALS)),,$(info Building with Intel MKL backend for GEMM))
 endif
 
 # Add oneDNN support
@@ -409,16 +409,16 @@ ifdef USE_ONEDNN
     endif
     CFLAGS += -DUSE_ONEDNN -I$(DNNL_INC)
     LDFLAGS += -L$(DNNL_LIB) -ldnnl -Wl,-rpath,$(DNNL_LIB)
-    $(if $(filter xray-discover show-ai-families ai-compatibility,$(MAKECMDGOALS)),,$(info Building with Intel oneDNN backend for GEMM))
+    $(if $(filter %-discover %-discovery show-ai-families ai-compatibility,$(MAKECMDGOALS)),,$(info Building with Intel oneDNN backend for GEMM))
 endif
 
 # Default message
 ifndef USE_MKL
 ifndef USE_ONEDNN
 ifneq ($(IS_ARM_ARCH),)
-    $(if $(filter xray-discover show-ai-families ai-compatibility,$(MAKECMDGOALS)),,$(info Building with native ARM/generic kernels for GEMM))
+    $(if $(filter %-discover %-discovery show-ai-families ai-compatibility,$(MAKECMDGOALS)),,$(info Building with native ARM/generic kernels for GEMM))
 else
-    $(if $(filter xray-discover show-ai-families ai-compatibility,$(MAKECMDGOALS)),,$(info Building with native AVX kernels for GEMM))
+    $(if $(filter %-discover %-discovery show-ai-families ai-compatibility,$(MAKECMDGOALS)),,$(info Building with native AVX kernels for GEMM))
 endif
 endif
 endif
@@ -606,7 +606,7 @@ ifdef CK_LLAMA_PARITY_ENGINE
 LLAMA_CPP_PARITY_ROOT ?= $(V8_QWEN3VL_ENCODER_PARITY_LLAMA_CPP_ROOT)
 SRCS += src/kernels/attention_oracle_ggml.c
 CFLAGS += -DCK_ENABLE_LLAMA_CPP_PARITY=1 -I$(LLAMA_CPP_PARITY_ROOT)/ggml/include -I$(LLAMA_CPP_PARITY_ROOT)/ggml/src
-$(info Building strict llama.cpp-backed parity engine)
+$(if $(filter %-discover %-discovery,$(MAKECMDGOALS)),,$(info Building strict llama.cpp-backed parity engine))
 endif
 
 QUANT_COMMON_SRCS := src/kernels/dequant_kernels.c \
