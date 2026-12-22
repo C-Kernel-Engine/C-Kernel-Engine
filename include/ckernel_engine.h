@@ -2448,6 +2448,7 @@ typedef enum {
     CK_ATTN_REDUCTION_F16_ONLINE_FP32_INPUT_NOSCALE = 10,
     CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH = 11,  // PyTorch 2.13 paired accumulators
     CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH_212 = 12,  // PyTorch 2.12 single accumulator
+    CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH_28 = 13,  // PyTorch 2.8 exp_u20, single accumulator
 } ck_attention_reduction_t;
 
 // Research selectors for partitioning independent prefill attention outputs.

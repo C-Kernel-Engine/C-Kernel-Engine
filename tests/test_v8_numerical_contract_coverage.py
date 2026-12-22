@@ -308,3 +308,33 @@ def test_position_geometry_follows_the_selected_arithmetic(catalog):
                                                if k != function})
         with pytest.raises(resolver.ContractError, match="HARD CONTRACT FAULT"):
             resolver.resolve_contract(circuit, contracts, unavailable, operation, "prefill", mode="production")
+
+
+def test_flash_schedules_are_explicit_and_do_not_replace_each_other():
+    from version.v8.scripts import resolve_attention_contracts_v8 as attention
+
+    circuit = json.loads((V8 / "circuits/qwen35.json").read_text())
+    registry = attention.load_json(attention.DEFAULT_CONTRACTS)
+    providers = attention.load_kernel_capabilities()
+    operation = "decoder.attention_bf16_pytorch"
+    original = "bf16_pytorch_cpu_flash"
+    for phase, rows in (("prefill", 64), ("decode", 1)):
+        requires = circuit["required_contracts"][operation]["phases"][phase]["requires"]
+        assert requires["numerics.attention_reduction"] == original
+        for suffix, selector, exponent, count in (
+            ("", "", "fexp_u20", 2),
+            ("_exp_u20_single", "_28", "exp_u20", 1),
+            ("_fexp_u20_single", "_212", "fexp_u20", 1),
+        ):
+            name = original + suffix
+            requires["numerics.attention_reduction"] = name
+            plan = attention.resolve_contract(circuit, registry, providers, operation=operation,
+                                              phase=phase, mode="bringup")
+            kernel = plan["kernel"]
+            assert kernel["selector"] == "CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH" + selector
+            doc = json.loads((V8 / "kernel_maps" / (kernel["id"] + ".json")).read_text())
+            geometry = doc["execution_geometry"]
+            assert (geometry["query_rows"], geometry["key_tile"], geometry["lanes"]) == (rows, 512, 16)
+            assert geometry["schedules"][name] == {"exponential": exponent, "sum_vectors": count}
+            assert geometry["selection"] == "internal"
+            assert kernel["implementation_status"] == "observed"

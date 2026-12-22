@@ -164,7 +164,7 @@ class XRayVisionInterfaceTests(unittest.TestCase):
         profile = xray.load_json(PROFILE)
         report = {
             "results": [
-                {"layer": 0, "op": "Kcur_rope", "status": "FAIL", "max_abs_diff": 0.2},
+                {"layer": 0, "op": "kcur_rope", "status": "FAIL", "max_abs_diff": 0.2},
                 {"layer": 0, "op": "q_proj", "status": "FAIL", "max_abs_diff": 0.1},
                 {"layer": 0, "op": "ln1", "status": "PASS", "max_abs_diff": 0.0},
                 {"layer": -1, "op": "patch_bias", "status": "PASS", "max_abs_diff": 0.0},
@@ -182,6 +182,24 @@ class XRayVisionInterfaceTests(unittest.TestCase):
         self.assertEqual(result["first_divergence"]["fix_owner"], "exact_input_control")
         self.assertEqual(result["next_plan"]["status"], "first_observed_comparable_divergence")
 
+    def test_profile_matches_names_emitted_by_capture_reader(self) -> None:
+        from parity_test_v8 import _normalize_layer_and_op
+
+        profile = xray.load_json(PROFILE)
+        for layer in (0, 3):
+            rows = []
+            for _, mapping in llama._active_checkpoints(profile, layer):
+                index, op = _normalize_layer_and_op(
+                    mapping.get("result_layer", layer), mapping["capture_tensor"]
+                )
+                rows.append({"layer": index, "op": op, "status": "PASS", "max_abs_diff": 0.0})
+            result = llama.normalize_capture_report({"results": rows}, profile, layer=layer)
+            self.assertEqual(result["status"], "pass", result["first_incomplete_capture"])
+            self.assertEqual(len(result["comparisons"]), len(rows))
+            rows[:] = [row for row in rows if row["op"] != "down_proj"]
+            missing = llama.normalize_capture_report({"results": rows}, profile, layer=layer)
+            self.assertEqual(missing["status"], "incomplete")
+
     def test_nonzero_passing_checkpoint_prevents_false_downstream_blame(self) -> None:
         profile = xray.load_json(PROFILE)
         report = {
@@ -192,10 +210,10 @@ class XRayVisionInterfaceTests(unittest.TestCase):
                 {"layer": 0, "op": "q_proj", "status": "PASS", "max_abs_diff": 0.0},
                 {"layer": 0, "op": "k_proj", "status": "PASS", "max_abs_diff": 0.0},
                 {"layer": 0, "op": "v_proj", "status": "PASS", "max_abs_diff": 0.0},
-                {"layer": 0, "op": "Qcur_rope", "status": "PASS", "max_abs_diff": 0.0},
-                {"layer": 0, "op": "Kcur_rope", "status": "PASS", "max_abs_diff": 0.0},
+                {"layer": 0, "op": "qcur_rope", "status": "PASS", "max_abs_diff": 0.0},
+                {"layer": 0, "op": "kcur_rope", "status": "PASS", "max_abs_diff": 0.0},
                 {"layer": 0, "op": "kqv_out", "status": "PASS", "max_abs_diff": 1e-6},
-                {"layer": 0, "op": "attn_output", "status": "FAIL", "max_abs_diff": 5e-4},
+                {"layer": 0, "op": "attn_out", "status": "FAIL", "max_abs_diff": 5e-4},
             ]
         }
         result = llama.normalize_capture_report(report, profile, layer=0, execution_mode="production")
@@ -250,7 +268,7 @@ class XRayVisionInterfaceTests(unittest.TestCase):
             "status": "ERROR", "size_mismatch": True,
             "test_shape": [1152], "ref_shape": [2654208],
         })
-        next(row for row in rows if row["op"] == "attn_output").update({
+        next(row for row in rows if row["op"] == "attn_out").update({
             "status": "FAIL", "max_abs_diff": 0.5,
         })
         result = llama.normalize_capture_report({"results": rows}, profile, layer=0)

@@ -9,9 +9,61 @@
     "tensor.q.dtype": ["fp32"],
     "tensor.kv.dtype": ["bf16"],
     "tensor.layout": ["head_major"],
-    "numerics.attention_reduction": ["bf16_pytorch_sdpa", "bf16_pytorch_cpu_flash"]
+    "numerics.attention_reduction": ["bf16_pytorch_sdpa", "bf16_pytorch_cpu_flash", "bf16_pytorch_cpu_flash_exp_u20_single", "bf16_pytorch_cpu_flash_fexp_u20_single"]
+  },
+  "execution_geometry": {
+    "schema_version": 1,
+    "selection": "internal",
+    "kind": "bf16_cpu_flash",
+    "required_isa": [
+      "avx512f"
+    ],
+    "query_rows": 1,
+    "key_tile": 512,
+    "max_head_dim": 512,
+    "vector_axis": "keys",
+    "lanes": 16,
+    "reduction_axes": [
+      "keys"
+    ],
+    "schedules": {
+      "bf16_pytorch_cpu_flash_exp_u20_single": {
+        "exponential": "exp_u20",
+        "sum_vectors": 1
+      },
+      "bf16_pytorch_cpu_flash_fexp_u20_single": {
+        "exponential": "fexp_u20",
+        "sum_vectors": 1
+      },
+      "bf16_pytorch_cpu_flash": {
+        "exponential": "fexp_u20",
+        "sum_vectors": 2
+      }
+    }
   },
   "supported_reductions": {
+    "bf16_pytorch_cpu_flash_exp_u20_single": {
+      "status": "observed",
+      "function": "attention_forward_decode_head_major_gqa_bf16cache_pytorch_contract",
+      "explicit_selector": true,
+      "selector": "CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH_28",
+      "runtime_dependencies": [
+        "mkl_gemm_bf16bf16f32",
+        "sleef_expf16_u10"
+      ],
+      "notes": "CPU flash with exp_u20 and one sum vector. Check the actual oracle backend and shape before requesting this contract."
+    },
+    "bf16_pytorch_cpu_flash_fexp_u20_single": {
+      "status": "observed",
+      "function": "attention_forward_decode_head_major_gqa_bf16cache_pytorch_contract",
+      "explicit_selector": true,
+      "selector": "CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH_212",
+      "runtime_dependencies": [
+        "mkl_gemm_bf16bf16f32",
+        "sleef_expf16_u10"
+      ],
+      "notes": "CPU flash with fexp_u20 and one sum vector. Check the actual oracle backend and shape before requesting this contract."
+    },
     "bf16_pytorch_cpu_flash": {
       "status": "observed",
       "function": "attention_forward_decode_head_major_gqa_bf16cache_pytorch_contract",
