@@ -930,7 +930,7 @@ TEST_SUITES = {
     "cross_entropy": TestSuite("Cross Entropy", "kernels", UNITTEST_DIR / "test_cross_entropy.py"),
     "optimizer": TestSuite("Optimizer (AdamW/SGD)", "training", UNITTEST_DIR / "test_optimizer.py"),
     "lm_head_litmus": TestSuite("LM Head Litmus", "kernels", UNITTEST_DIR / "test_lm_head_litmus.py"),
-    "deepseek_reference": TestSuite("DeepSeek Reference Kernels", "kernels", UNITTEST_DIR / "test_deepseek_reference_kernels.py"),
+    "deepseek_reference": TestSuite("DeepSeek Reference Kernels", "kernels", UNITTEST_DIR / "test_deepseek_reference_kernels.py", pytest=True),
     "yarn_rope_explicit_positions": TestSuite("YaRN RoPE Position Providers", "kernels", UNITTEST_DIR / "test_instella_yarn_rope.py"),
     "relu2": TestSuite("ReLU2", "kernels", UNITTEST_DIR / "test_relu2.py"),
     "nemotron_router": TestSuite("Nemotron Group-Limited Router", "kernels", UNITTEST_DIR / "test_nemotron_router.py"),
@@ -2759,7 +2759,7 @@ TEST_SUITES = {
     "vision_position_storage_bf16": TestSuite(
         "Vision Position Storage BF16",
         "bf16",
-        BF16_DIR / "test_vision_position_storage_bf16.py",
+        BF16_DIR / "test_vision_position_storage_bf16.py", pytest=True,
     ),
     "v8_bf16_safetensors_lowering": TestSuite(
         "v8 BF16 safetensors lowering",
@@ -3293,6 +3293,12 @@ MAKE_TARGETS = {
         "category": "kernels",
         "target": "test-flash-attention",
         "timeout_sec": 1800,
+    },
+    "v8_f16_gemm_fp32_input": {
+        "name": "F16 GEMM llama.cpp Contract (FP32 input)",
+        "category": "kernels",
+        "target": "test-f16-gemm-llama-contract",
+        "timeout_sec": 600,
     },
     "attention_f16_split_kv": {
         "name": "FP16 Prefill/Decode Attention Contracts",
