@@ -75,6 +75,54 @@ def granite_docling_vision_block_circuit(rows=1024, width=768, heads=12, inner=3
     return {
         "version": 3, "name": "granite_docling_vision_block", "family": "bounded_graph",
         "checked_native_entry": True,
+        "required_numerical_contracts": {
+            "layernorm_rows_param_checked": {
+                "op": "layernorm",
+                "template_ops": [
+                    "layernorm_rows_param_checked"
+                ],
+                "operation_interface": "normalization.layernorm.rows.checked.fp32.v1",
+                "phases": {
+                    "prefill": {
+                        "contract_id": "layernorm_rows_checked_fp32_ggml_chunked_contracted_param_epsilon",
+                        "validation": "validated",
+                        "evidence": "tests/test_v8_granite_docling_vision_stack.py"
+                    }
+                },
+                "checkpoint": {
+                    "id": "checked.layernorm_rows_param_checked",
+                    "producer": "layernorm_rows_param_checked",
+                    "logical_layout": "token_major",
+                    "axis_names": [
+                        "token",
+                        "channel"
+                    ]
+                }
+            },
+            "attention_full_token_major_checked": {
+                "op": "attention_full_token_major_checked",
+                "template_ops": [
+                    "attention_full_token_major_checked"
+                ],
+                "operation_interface": "attention.full_unmasked.token_major.online512_bf16_exp.checked.v1",
+                "phases": {
+                    "prefill": {
+                        "contract_id": "attention_full_token_major_online_bf16_exp_checked",
+                        "validation": "validated",
+                        "evidence": "tests/test_v8_granite_docling_vision_stack.py"
+                    }
+                },
+                "checkpoint": {
+                    "id": "checked.attention_full_token_major_checked",
+                    "producer": "attention_full_token_major_checked",
+                    "logical_layout": "token_major",
+                    "axis_names": [
+                        "token",
+                        "channel"
+                    ]
+                }
+            }
+        },
         "contract": {"runtime_invariants": {"inference_only": True}},
         "activation_buffers": shapes, "activation_bindings": {name: name for name in shapes},
         "native_entry": {

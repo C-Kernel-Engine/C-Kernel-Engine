@@ -27,6 +27,49 @@ def operation_sites(circuit, config=None):
                         yield block_name, location, item
 
 
+def storage_reductions(circuit, phase):
+    """Closed arithmetic alternatives for operations with per-layer storage dispatch."""
+    from .kernel_maps import TEMPLATE_TO_KERNEL_OP
+
+    groups = circuit.get("storage_reductions", {})
+    if not groups:
+        return {}
+    catalog = load_unique_json(V8 / "circuits/shared/storage_reductions.json")
+    result = {}
+    for group, ops in groups.items():
+        phases = catalog.get(group, {})
+        if not isinstance(ops, list) or not ops or not phases:
+            raise RuntimeError(f"HARD CIRCUIT REDUCTION FAULT: invalid storage group {group}")
+        for op in ops:
+            expected = "projection" if TEMPLATE_TO_KERNEL_OP.get(op) == "matmul" else op
+            if group != expected or op in result:
+                raise RuntimeError(f"HARD CIRCUIT REDUCTION FAULT: invalid binding {group}.{op}")
+            choices = phases.get(phase) if phase else phases
+            if choices:
+                result[op] = choices
+    return result
+
+
+def bind_storage_reduction(arranged, provider, alternatives, phase):
+    """Check the actual layer kernel against the circuit's phase-specific contract."""
+    op, kernel = arranged["op"], arranged["kernel"]
+    if op not in alternatives:
+        return
+    expected = alternatives[op].get(kernel)
+    caps = provider.get("numerical_capabilities", [])
+    offered = [cap["contract_id"] for cap in caps if phase in cap["phases"]]
+    if not caps:
+        offered = [provider.get("numerical_contract")]
+    if not expected or expected not in offered:
+        raise RuntimeError(
+            f"HARD CIRCUIT REDUCTION FAULT: {op}.{phase} selected {kernel} "
+            f"with {offered}, expected {expected!r}"
+        )
+    arranged["resolved_storage_reduction"] = {
+        "phase": phase, "kernel": kernel, "contract_id": expected,
+    }
+
+
 def missing_reductions(circuit, providers, *, phase=None, config=None):
     from .configuration import _contract_selector_matches
     from .kernel_maps import TEMPLATE_TO_KERNEL_OP, provider_operations
@@ -50,6 +93,7 @@ def missing_reductions(circuit, providers, *, phase=None, config=None):
         if phase is None or config is None or _contract_selector_matches(rule.get("selector"), config, name)
         for op in rule["template_ops"]
     }
+    covered.update(storage_reductions(circuit, phase))
     missing = Counter()
     bindings = circuit.get("kernels", {})
     # Hydration copies each component block, not its circuit-wide arithmetic

@@ -389,7 +389,9 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
     from .configuration import _expand_numerical_operations, _manifest_contract_config
     if "checked_native_entry" in template and not isinstance(template["checked_native_entry"], bool):
         raise RuntimeError("checked_native_entry must be boolean")
-    from .reduction_preflight import check_circuit_reductions, operation_sites
+    from .reduction_preflight import (
+        bind_storage_reduction, check_circuit_reductions, operation_sites, storage_reductions,
+    )
 
     # An arithmetic plan cannot supply a missing circuit-owned binding.
     for _, _, node in operation_sites(template, config):
@@ -2040,6 +2042,7 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
 
     # GraphIR records the selected provider's execution capability for every
     # versioned kernel map. Later stages may carry it but must not reinterpret it.
+    alternatives = storage_reductions(template, mode)
     required_provider_numerics = template_contract.get("provider_numerical_requirements", {})
     if not isinstance(required_provider_numerics, dict):
         raise RuntimeError("HARD PROVIDER NUMERICAL FAULT: circuit requirements must be an object")
@@ -2054,6 +2057,7 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
             arranged["resolved_execution"] = _graph_ir_execution_metadata(capability)
         plan = numerical_contract_by_template_op.get(str(arranged.get("op", "")))
         if plan is None:
+            bind_storage_reduction(arranged, registry_by_id.get(kernel_id, {}), alternatives, mode)
             provider = catalog["kernels"].get(kernel_id, registry_by_id.get(kernel_id, {}))
             _guard_unresolved_reduction(provider, numerical_registry["contracts"], shared_ops,
                                         config.get("numerical_contract_mode", "bringup"))
