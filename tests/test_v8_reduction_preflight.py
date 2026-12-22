@@ -249,21 +249,33 @@ def test_checked_pair_cannot_cover_alias_or_wrong_phase(catalog):
 
 
 def test_storage_reductions_match_each_phase_and_detect_drift(catalog):
-    from dsl_compiler.reduction_preflight import bind_storage_reduction, storage_reductions
+    from dsl_compiler.reduction_preflight import (
+        bind_storage_reduction, offered_reductions, storage_reductions,
+    )
 
     providers = {row["id"]: row for row in catalog}
-    groups = resolver.load_json(V8 / "circuits/shared/storage_reductions.json")
+    groups = resolver.load_json(V8 / "circuits/shared/storage_reductions.json")["groups"]
     for group, phases in groups.items():
         op = "out_proj" if group == "projection" else group
         circuit = {"storage_reductions": {group: [op]}}
         for phase, choices in phases.items():
             bindings = storage_reductions(circuit, phase)
-            for kernel, expected in choices.items():
-                row = {"op": op, "kernel": kernel}
-                bind_storage_reduction(row, providers[kernel], bindings, phase)
-                assert row["resolved_storage_reduction"]["contract_id"] == expected
+            for family, accepted in choices.items():
+                observed = set()
+                for provider in catalog:
+                    if provider["op"] != family:
+                        continue
+                    offered = offered_reductions(provider, phase)
+                    if not any(cid in accepted for cid in offered):
+                        continue
+                    row = {"op": op, "kernel": provider["id"]}
+                    bind_storage_reduction(row, provider, bindings, phase)
+                    observed.add(row["resolved_storage_reduction"]["contract_id"])
+                assert observed == set(accepted), (group, phase, family)
                 with pytest.raises(RuntimeError, match="HARD CIRCUIT REDUCTION FAULT"):
-                    bind_storage_reduction(row, {"numerical_contract": "different"}, bindings, phase)
+                    bind_storage_reduction({"op": op, "kernel": "changed"},
+                                           {"op": family, "numerical_contract": "different"},
+                                           bindings, phase)
     decode = storage_reductions(_load_builtin_template_doc("llama"), "decode")
     with pytest.raises(RuntimeError, match="out_proj.decode"):
         bind_storage_reduction({"op": "out_proj", "kernel": "gemm_nt_q5_k"},

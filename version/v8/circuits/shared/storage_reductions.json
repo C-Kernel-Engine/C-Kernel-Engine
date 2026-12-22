@@ -1,185 +1,223 @@
 {
-  "attn_shared_kv": {
-    "prefill": {
-      "attention_forward_causal_head_major_shared_kv_gemma4": "unit_scale_shared_qkv_flash_causal_gemma4"
+  "pinned_operations": [
+    "linear_rows_checked",
+    "linear_rows_checked_no_bias",
+    "attention_cross_token_major_checked"
+  ],
+  "groups": {
+    "attn_shared_kv": {
+      "prefill": {
+        "attention": [
+          "unit_scale_shared_qkv_flash_causal_gemma4"
+        ]
+      },
+      "decode": {
+        "attention": [
+          "unit_scale_shared_qkv_flash_causal_gemma4"
+        ]
+      }
     },
-    "decode": {
-      "attention_forward_decode_head_major_shared_kv_gemma4": "unit_scale_shared_qkv_flash_causal_gemma4"
-    }
-  },
-  "attn_sliding_shared_kv": {
-    "prefill": {
-      "attention_forward_causal_head_major_shared_kv_sliding_gemma4": "unit_scale_shared_qkv_flash_sliding_gemma4"
+    "attn_sliding_shared_kv": {
+      "prefill": {
+        "attention_sliding": [
+          "unit_scale_shared_qkv_flash_sliding_gemma4"
+        ]
+      },
+      "decode": {
+        "attention_sliding": [
+          "unit_scale_shared_qkv_flash_sliding_gemma4"
+        ]
+      }
     },
-    "decode": {
-      "attention_forward_decode_head_major_shared_kv_sliding_gemma4": "unit_scale_shared_qkv_flash_sliding_gemma4"
-    }
-  },
-  "final_rmsnorm": {
-    "prefill": {
-      "rmsnorm_forward": "rmsnorm_native_fp32_lane_sum_strict_scalar",
-      "rmsnorm_forward_fp64_sum": "rmsnorm_fp32_square_fp64_sum_fp32_output",
-      "rmsnorm_forward_llama_production": "rmsnorm_llama_cpu_serial_fp32_output",
-      "rmsnorm_forward_llama_production_parallel_prefill": "rmsnorm_llama_cpu_production_fp32_output",
-      "rmsnorm_forward_pytorch_bf16_storage": "rmsnorm_pytorch_avx2_cascade_bf16_storage",
-      "rmsnorm_forward_qwen3next_pytorch_bf16_storage": "rmsnorm_qwen3next_pytorch_avx2_bf16_storage",
-      "rmsnorm_forward_strided_f32": "rmsnorm_native_fp32_lane_sum_strict_scalar",
-      "rmsnorm_forward_strided_pytorch_bf16_storage": "rmsnorm_pytorch_avx2_cascade_bf16_storage"
+    "final_rmsnorm": {
+      "prefill": {
+        "rmsnorm": [
+          "rmsnorm_fp32_square_fp64_sum_fp32_output",
+          "rmsnorm_llama_cpu_production_fp32_output",
+          "rmsnorm_llama_cpu_serial_fp32_output",
+          "rmsnorm_native_fp32_lane_sum_strict_scalar",
+          "rmsnorm_pytorch_avx2_cascade_bf16_storage",
+          "rmsnorm_qwen3next_pytorch_avx2_bf16_storage"
+        ]
+      },
+      "decode": {
+        "rmsnorm": [
+          "rmsnorm_fp32_square_fp64_sum_fp32_output",
+          "rmsnorm_llama_cpu_production_fp32_output",
+          "rmsnorm_native_fp32_lane_sum_strict_scalar",
+          "rmsnorm_pytorch_avx2_cascade_bf16_storage",
+          "rmsnorm_qwen3next_pytorch_avx2_bf16_storage"
+        ]
+      }
     },
-    "decode": {
-      "rmsnorm_forward": "rmsnorm_native_fp32_lane_sum_strict_scalar",
-      "rmsnorm_forward_fp64_sum": "rmsnorm_fp32_square_fp64_sum_fp32_output",
-      "rmsnorm_forward_llama_production": "rmsnorm_llama_cpu_production_fp32_output",
-      "rmsnorm_forward_pytorch_bf16_storage": "rmsnorm_pytorch_avx2_cascade_bf16_storage",
-      "rmsnorm_forward_qwen3next_pytorch_bf16_storage": "rmsnorm_qwen3next_pytorch_avx2_bf16_storage",
-      "rmsnorm_forward_strided_f32": "rmsnorm_native_fp32_lane_sum_strict_scalar",
-      "rmsnorm_forward_strided_pytorch_bf16_storage": "rmsnorm_pytorch_avx2_cascade_bf16_storage"
-    }
-  },
-  "gated_shared_swiglu_expert_mlp": {
-    "prefill": {
-      "moe_swiglu_shared_forward_bf16_gated": "bf16_shared_swiglu_bf16_sigmoid_gate_then_routed_add",
-      "moe_swiglu_shared_forward_q4k_q4k_gated": "q4_k_q8_k_shared_swiglu_q4_k_down_fp32_sigmoid_gate_then_routed_add",
-      "moe_swiglu_shared_forward_q4k_q5_0_gated": "q4_k_q8_k_shared_swiglu_q5_0_down_fp32_sigmoid_gate_then_routed_add",
-      "moe_swiglu_shared_forward_q4k_q6k_gated": "q4_k_q8_k_shared_swiglu_q6_k_down_fp32_sigmoid_gate_then_routed_add",
-      "moe_swiglu_shared_forward_q4k_q8_0_gated": "q4_k_q8_k_shared_swiglu_q8_0_down_fp32_sigmoid_gate_then_routed_add",
-      "moe_swiglu_shared_forward_q8_0_gated": "q8_0_q8_0_shared_swiglu_fp32_sigmoid_gate_then_routed_add"
+    "gated_shared_swiglu_expert_mlp": {
+      "prefill": {
+        "gated_shared_swiglu_expert_mlp": [
+          "bf16_shared_swiglu_bf16_sigmoid_gate_then_routed_add",
+          "q4_k_q8_k_shared_swiglu_q4_k_down_fp32_sigmoid_gate_then_routed_add",
+          "q4_k_q8_k_shared_swiglu_q5_0_down_fp32_sigmoid_gate_then_routed_add",
+          "q4_k_q8_k_shared_swiglu_q6_k_down_fp32_sigmoid_gate_then_routed_add",
+          "q4_k_q8_k_shared_swiglu_q8_0_down_fp32_sigmoid_gate_then_routed_add",
+          "q8_0_q8_0_shared_swiglu_fp32_sigmoid_gate_then_routed_add"
+        ]
+      },
+      "decode": {
+        "gated_shared_swiglu_expert_mlp": [
+          "bf16_shared_swiglu_bf16_sigmoid_gate_then_routed_add",
+          "q4_k_q8_k_shared_swiglu_q4_k_down_fp32_sigmoid_gate_then_routed_add",
+          "q4_k_q8_k_shared_swiglu_q5_0_down_fp32_sigmoid_gate_then_routed_add",
+          "q4_k_q8_k_shared_swiglu_q6_k_down_fp32_sigmoid_gate_then_routed_add",
+          "q4_k_q8_k_shared_swiglu_q8_0_down_fp32_sigmoid_gate_then_routed_add",
+          "q8_0_q8_0_shared_swiglu_fp32_sigmoid_gate_then_routed_add"
+        ]
+      }
     },
-    "decode": {
-      "moe_swiglu_shared_forward_bf16_gated": "bf16_shared_swiglu_bf16_sigmoid_gate_then_routed_add",
-      "moe_swiglu_shared_forward_q4k_q4k_gated": "q4_k_q8_k_shared_swiglu_q4_k_down_fp32_sigmoid_gate_then_routed_add",
-      "moe_swiglu_shared_forward_q4k_q5_0_gated": "q4_k_q8_k_shared_swiglu_q5_0_down_fp32_sigmoid_gate_then_routed_add",
-      "moe_swiglu_shared_forward_q4k_q6k_gated": "q4_k_q8_k_shared_swiglu_q6_k_down_fp32_sigmoid_gate_then_routed_add",
-      "moe_swiglu_shared_forward_q4k_q8_0_gated": "q4_k_q8_k_shared_swiglu_q8_0_down_fp32_sigmoid_gate_then_routed_add",
-      "moe_swiglu_shared_forward_q8_0_gated": "q8_0_q8_0_shared_swiglu_fp32_sigmoid_gate_then_routed_add"
-    }
-  },
-  "mla_attention": {
-    "prefill": {
-      "deepseek_mla_attention_f32": "mla_scaled_dot_softmax_weighted_sum_fp32"
+    "mla_attention": {
+      "prefill": {
+        "mla_attention": [
+          "mla_scaled_dot_softmax_weighted_sum_fp32"
+        ]
+      },
+      "decode": {
+        "mla_attention": [
+          "mla_scaled_dot_softmax_weighted_sum_fp32"
+        ]
+      }
     },
-    "decode": {
-      "deepseek_mla_attention_decode_f32": "mla_scaled_dot_softmax_weighted_sum_fp32"
-    }
-  },
-  "moe_swiglu_expert_mlp": {
-    "prefill": {
-      "moe_swiglu_expert_forward_bf16_stages_f32_accum": "moe_expert_bf16_stages_fp32_weighted_expert_major_sum",
-      "moe_swiglu_expert_forward_nvfp4": "nvfp4_q8_0_routed_swiglu_fp32",
-      "moe_swiglu_expert_forward_pytorch_bf16_storage": "moe_expert_pytorch_bf16_stages_fp32_route_bf16_accum",
-      "moe_swiglu_expert_forward_pytorch_onednn_3_12_bf16_storage": "moe_expert_pytorch_onednn_3_12_grouped_rows_bf16_stages_fp32_route_bf16_accum",
-      "moe_swiglu_expert_forward_q4k_q4k": "q4_k_q8_k_gate_up_ggml_swiglu_q4_k_q8_k_down_weighted_fp32",
-      "moe_swiglu_expert_forward_q4k_q5_0": "q4_k_q8_k_gate_up_ggml_swiglu_q5_0_q8_0_down_weighted_fp32",
-      "moe_swiglu_expert_forward_q4k_q5_0_reuse": "q4_k_q8_k_gate_up_ggml_swiglu_q5_0_q8_0_down_weighted_fp32",
-      "moe_swiglu_expert_forward_q4k_q5k": "q4_k_q8_k_gate_up_ggml_swiglu_q5_k_q8_k_down_weighted_fp32",
-      "moe_swiglu_expert_forward_q4k_q5k_bucketed": "q4_k_q8_k_gate_up_ggml_swiglu_q5_k_q8_k_down_weighted_fp32",
-      "moe_swiglu_expert_forward_q4k_q6k": "q4_k_q8_k_gate_up_ggml_swiglu_q6_k_q8_k_down_weighted_fp32",
-      "moe_swiglu_expert_forward_q4k_q8_0": "q4_k_q8_k_gate_up_ggml_swiglu_q8_0_q8_0_down_weighted_fp32",
-      "moe_swiglu_expert_forward_q4k_q8_0_reuse": "q4_k_q8_k_gate_up_ggml_swiglu_q8_0_q8_0_down_weighted_fp32",
-      "moe_swiglu_expert_forward_bf16": "bf16_weights_fp32_activation_swiglu_expert_fp32_accumulation",
-      "moe_swiglu_expert_forward_f32": "f32_weights_fp32_activation_swiglu_expert_fp32_accumulation"
+    "moe_swiglu_expert_mlp": {
+      "prefill": {
+        "moe_swiglu_expert_mlp": [
+          "bf16_weights_fp32_activation_swiglu_expert_fp32_accumulation",
+          "f32_weights_fp32_activation_swiglu_expert_fp32_accumulation",
+          "moe_expert_bf16_stages_fp32_weighted_expert_major_sum",
+          "moe_expert_pytorch_bf16_stages_fp32_route_bf16_accum",
+          "moe_expert_pytorch_onednn_3_12_grouped_rows_bf16_stages_fp32_route_bf16_accum",
+          "nvfp4_q8_0_routed_swiglu_fp32",
+          "q4_k_q8_k_gate_up_ggml_swiglu_q4_k_q8_k_down_weighted_fp32",
+          "q4_k_q8_k_gate_up_ggml_swiglu_q5_0_q8_0_down_weighted_fp32",
+          "q4_k_q8_k_gate_up_ggml_swiglu_q5_k_q8_k_down_weighted_fp32",
+          "q4_k_q8_k_gate_up_ggml_swiglu_q6_k_q8_k_down_weighted_fp32",
+          "q4_k_q8_k_gate_up_ggml_swiglu_q8_0_q8_0_down_weighted_fp32"
+        ]
+      },
+      "decode": {
+        "moe_swiglu_expert_mlp": [
+          "bf16_weights_fp32_activation_swiglu_expert_fp32_accumulation",
+          "f32_weights_fp32_activation_swiglu_expert_fp32_accumulation",
+          "moe_expert_bf16_stages_fp32_weighted_expert_major_sum",
+          "moe_expert_pytorch_bf16_stages_fp32_route_bf16_accum",
+          "moe_expert_pytorch_onednn_3_12_grouped_rows_bf16_stages_fp32_route_bf16_accum",
+          "nvfp4_q8_0_routed_swiglu_fp32",
+          "q4_k_q8_k_gate_up_ggml_swiglu_q4_k_q8_k_down_weighted_fp32",
+          "q4_k_q8_k_gate_up_ggml_swiglu_q5_0_q8_0_down_weighted_fp32",
+          "q4_k_q8_k_gate_up_ggml_swiglu_q5_k_q8_k_down_weighted_fp32",
+          "q4_k_q8_k_gate_up_ggml_swiglu_q6_k_q8_k_down_weighted_fp32",
+          "q4_k_q8_k_gate_up_ggml_swiglu_q8_0_q8_0_down_weighted_fp32"
+        ]
+      }
     },
-    "decode": {
-      "moe_swiglu_expert_forward_bf16_stages_f32_accum": "moe_expert_bf16_stages_fp32_weighted_expert_major_sum",
-      "moe_swiglu_expert_forward_nvfp4": "nvfp4_q8_0_routed_swiglu_fp32",
-      "moe_swiglu_expert_forward_pytorch_bf16_storage": "moe_expert_pytorch_bf16_stages_fp32_route_bf16_accum",
-      "moe_swiglu_expert_forward_pytorch_onednn_3_12_bf16_storage": "moe_expert_pytorch_onednn_3_12_grouped_rows_bf16_stages_fp32_route_bf16_accum",
-      "moe_swiglu_expert_forward_q4k_q4k": "q4_k_q8_k_gate_up_ggml_swiglu_q4_k_q8_k_down_weighted_fp32",
-      "moe_swiglu_expert_forward_q4k_q5_0": "q4_k_q8_k_gate_up_ggml_swiglu_q5_0_q8_0_down_weighted_fp32",
-      "moe_swiglu_expert_forward_q4k_q5_0_reuse": "q4_k_q8_k_gate_up_ggml_swiglu_q5_0_q8_0_down_weighted_fp32",
-      "moe_swiglu_expert_forward_q4k_q5k": "q4_k_q8_k_gate_up_ggml_swiglu_q5_k_q8_k_down_weighted_fp32",
-      "moe_swiglu_expert_forward_q4k_q5k_bucketed": "q4_k_q8_k_gate_up_ggml_swiglu_q5_k_q8_k_down_weighted_fp32",
-      "moe_swiglu_expert_forward_q4k_q6k": "q4_k_q8_k_gate_up_ggml_swiglu_q6_k_q8_k_down_weighted_fp32",
-      "moe_swiglu_expert_forward_q4k_q8_0": "q4_k_q8_k_gate_up_ggml_swiglu_q8_0_q8_0_down_weighted_fp32",
-      "moe_swiglu_expert_forward_q4k_q8_0_reuse": "q4_k_q8_k_gate_up_ggml_swiglu_q8_0_q8_0_down_weighted_fp32",
-      "moe_swiglu_expert_forward_bf16": "bf16_weights_fp32_activation_swiglu_expert_fp32_accumulation",
-      "moe_swiglu_expert_forward_f32": "f32_weights_fp32_activation_swiglu_expert_fp32_accumulation"
-    }
-  },
-  "projection": {
-    "prefill": {
-      "gemm_nt_bf16": "bf16_weight_bf16_input_fp32_dot_fp32_output",
-      "gemm_nt_bf16_accurate_storage": "bf16_weight_bf16_input_accurate_dot_bf16_output",
-      "gemm_nt_bf16_amx_bf16_storage": "bf16_weight_bf16_input_amx_tile32_dot_bf16_output",
-      "gemm_nt_bf16_bf16_storage": "bf16_weight_bf16_input_fp32_dot_bf16_output",
-      "gemm_nt_bf16_native_bf16_storage": "bf16_weight_bf16_input_native_pair_dot_bf16_output",
-      "gemm_nt_bf16_prefill_shape_safe_bf16_storage": "bf16_weight_bf16_input_shape_safe_prefill_bf16_output",
-      "gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage": "bf16_weight_bf16_input_pytorch_onednn_3_12_brgemm_bf16_output",
-      "gemm_nt_bf16_pytorch_onednn_brgemm_bf16_storage": "bf16_weight_bf16_input_pytorch_onednn_brgemm_bf16_output",
-      "gemm_nt_f16": "fp16_weight_fp16_input_llamafile_x86_native_fp32_output",
-      "gemm_nt_f16_clipped_n8": "fp16_weight_clipped_fp16_input_bias_first_ascending_k_fp32_clipped_output",
-      "gemm_nt_f16_fp32_input": "fp16_weight_fp32_input_llamafile_x86_native_fp32_output",
-      "gemm_nt_f32_llama_production": "fp32_weight_fp32_input_llamafile_x86_native_fp32_output",
-      "gemm_nt_fp32_exact": "fp32_nt_ascending_k_strict_bias_first_default_bias_last",
-      "gemm_nt_q4_k_q8_k": "q4_k_x_q8_k_repacked_matmul_fp32",
-      "gemm_nt_q5_1": "q5_1_weight_q8_1_internal_fp32_output",
-      "gemm_nt_q5_k": "q5_k_weight_q8_k_input_avx2_fma_fp32_output",
-      "gemm_nt_q6_k_q8_k": "q6_k_weight_q8_k_input_llama_fp32_output",
-      "gemm_nt_q8_0_q8_0": "q8_0_weight_q8_0_input_llama_fp32_output",
-      "gemm_nt_q8_0_q8_0_contract": "q8_0_weight_fp32_input_internal_q8_0_llama_fp32_output",
-      "gemm_nt_q5_0_q8_0": "q5_0_q8_0_block_dot_fp32_prefill"
+    "projection": {
+      "prefill": {
+        "gemm": [
+          "bf16_weight_bf16_input_accurate_dot_bf16_output",
+          "bf16_weight_bf16_input_amx_tile32_dot_bf16_output",
+          "bf16_weight_bf16_input_fp32_dot_bf16_output",
+          "bf16_weight_bf16_input_fp32_dot_fp32_output",
+          "bf16_weight_bf16_input_native_pair_dot_bf16_output",
+          "bf16_weight_bf16_input_pytorch_onednn_3_12_brgemm_bf16_output",
+          "bf16_weight_bf16_input_pytorch_onednn_brgemm_bf16_output",
+          "bf16_weight_bf16_input_shape_safe_prefill_bf16_output",
+          "fp16_weight_clipped_fp16_input_bias_first_ascending_k_fp32_clipped_output",
+          "fp16_weight_fp16_input_llamafile_x86_native_fp32_output",
+          "fp16_weight_fp32_input_llamafile_x86_native_fp32_output",
+          "fp32_nt_ascending_k_strict_bias_first_default_bias_last",
+          "fp32_weight_fp32_input_llamafile_x86_native_fp32_output",
+          "q4_k_x_q8_k_repacked_matmul_fp32",
+          "q5_0_q8_0_block_dot_fp32_prefill",
+          "q5_1_weight_q8_1_internal_fp32_output",
+          "q5_k_weight_q8_k_input_avx2_fma_fp32_output",
+          "q6_k_weight_q8_k_input_llama_fp32_output",
+          "q8_0_weight_fp32_input_internal_q8_0_llama_fp32_output",
+          "q8_0_weight_q8_0_input_llama_fp32_output"
+        ]
+      },
+      "decode": {
+        "gemm": [
+          "bf16_weight_bf16_input_accurate_dot_bf16_output",
+          "bf16_weight_bf16_input_fp32_dot_bf16_output",
+          "bf16_weight_bf16_input_pytorch_onednn_3_12_brgemm_bf16_output",
+          "bf16_weight_bf16_input_pytorch_onednn_brgemm_bf16_output",
+          "fp32_nt_ascending_k_strict_bias_first_default_bias_last",
+          "fp32_weight_fp32_input_llamafile_x86_native_fp32_output",
+          "q4_k_x_q8_k_repacked_matvec_fp32"
+        ],
+        "gemv": [
+          "bf16_weight_bf16_input_fp32_dot_bf16_output",
+          "bf16_weight_bf16_input_fp32_dot_fp32_output",
+          "q4_k_x_q8_k_repacked_matvec_fp32",
+          "q5_0_q8_0_block_dot_fp32_decode",
+          "q5_1_weight_q8_1_internal_fp32_output",
+          "q5_k_weight_q8_k_input_avx2_fma_fp32_output",
+          "q6_k_weight_q8_k_input_llama_fp32_output",
+          "q8_0_q8_0_block_dot_fp32_decode",
+          "q8_0_weight_fp32_input_internal_q8_0_llama_fp32_output"
+        ]
+      }
     },
-    "decode": {
-      "gemm_nt_bf16_accurate_storage": "bf16_weight_bf16_input_accurate_dot_bf16_output",
-      "gemm_nt_bf16_bf16_storage": "bf16_weight_bf16_input_fp32_dot_bf16_output",
-      "gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage": "bf16_weight_bf16_input_pytorch_onednn_3_12_brgemm_bf16_output",
-      "gemm_nt_bf16_pytorch_onednn_brgemm_bf16_storage": "bf16_weight_bf16_input_pytorch_onednn_brgemm_bf16_output",
-      "gemm_nt_f32_llama_production": "fp32_weight_fp32_input_llamafile_x86_native_fp32_output",
-      "gemm_nt_fp32_exact": "fp32_nt_ascending_k_strict_bias_first_default_bias_last",
-      "gemm_nt_q4_k_q8_k_decode_m2": "q4_k_x_q8_k_repacked_matvec_fp32",
-      "gemv_bf16": "bf16_weight_bf16_input_fp32_dot_fp32_output",
-      "gemv_bf16_bf16_storage": "bf16_weight_bf16_input_fp32_dot_bf16_output",
-      "gemv_q4_k_q8_k": "q4_k_x_q8_k_repacked_matvec_fp32",
-      "gemv_q5_k": "q5_k_weight_q8_k_input_avx2_fma_fp32_output",
-      "gemv_q6_k_q8_k": "q6_k_weight_q8_k_input_llama_fp32_output",
-      "gemv_q8_0_q8_0_contract": "q8_0_weight_fp32_input_internal_q8_0_llama_fp32_output",
-      "gemv_q5_0_q8_0": "q5_0_q8_0_block_dot_fp32_decode",
-      "gemv_q5_0_q8_0_parallel_omp": "q5_0_q8_0_block_dot_fp32_decode",
-      "gemv_q8_0_q8_0": "q8_0_q8_0_block_dot_fp32_decode",
-      "gemv_q8_0_q8_0_parallel_omp": "q8_0_q8_0_block_dot_fp32_decode"
-    }
-  },
-  "shared_swiglu_expert_mlp": {
-    "prefill": {
-      "moe_swiglu_shared_forward_nvfp4": "nvfp4_q8_0_shared_swiglu_fp32",
-      "moe_swiglu_shared_forward_q4k_q4k": "q4_k_q8_k_shared_gate_up_ggml_swiglu_q4_k_q8_k_down_fp32",
-      "moe_swiglu_shared_forward_q4k_q6k": "q4_k_q8_k_shared_gate_up_ggml_swiglu_q6_k_q8_k_down_fp32",
-      "moe_swiglu_shared_forward_bf16": "bf16_weights_fp32_activation_swiglu_shared_fp32_accumulation",
-      "moe_swiglu_shared_forward_f32": "f32_weights_fp32_activation_swiglu_shared_fp32_accumulation"
+    "shared_swiglu_expert_mlp": {
+      "prefill": {
+        "shared_swiglu_expert_mlp": [
+          "bf16_weights_fp32_activation_swiglu_shared_fp32_accumulation",
+          "f32_weights_fp32_activation_swiglu_shared_fp32_accumulation",
+          "nvfp4_q8_0_shared_swiglu_fp32",
+          "q4_k_q8_k_shared_gate_up_ggml_swiglu_q4_k_q8_k_down_fp32",
+          "q4_k_q8_k_shared_gate_up_ggml_swiglu_q6_k_q8_k_down_fp32"
+        ]
+      },
+      "decode": {
+        "shared_swiglu_expert_mlp": [
+          "bf16_weights_fp32_activation_swiglu_shared_fp32_accumulation",
+          "f32_weights_fp32_activation_swiglu_shared_fp32_accumulation",
+          "nvfp4_q8_0_shared_swiglu_fp32",
+          "q4_k_q8_k_shared_gate_up_ggml_swiglu_q4_k_q8_k_down_fp32",
+          "q4_k_q8_k_shared_gate_up_ggml_swiglu_q6_k_q8_k_down_fp32"
+        ]
+      }
     },
-    "decode": {
-      "moe_swiglu_shared_forward_nvfp4": "nvfp4_q8_0_shared_swiglu_fp32",
-      "moe_swiglu_shared_forward_q4k_q4k": "q4_k_q8_k_shared_gate_up_ggml_swiglu_q4_k_q8_k_down_fp32",
-      "moe_swiglu_shared_forward_q4k_q6k": "q4_k_q8_k_shared_gate_up_ggml_swiglu_q6_k_q8_k_down_fp32",
-      "moe_swiglu_shared_forward_bf16": "bf16_weights_fp32_activation_swiglu_shared_fp32_accumulation",
-      "moe_swiglu_shared_forward_f32": "f32_weights_fp32_activation_swiglu_shared_fp32_accumulation"
-    }
-  },
-  "linear_rows_checked": {
-    "prefill": {
-      "linear_rows_panel32_checked_f32": "packed_panel32_ascending_k_fp32_fma_bias_last",
-      "linear_rows_sgemm_checked_f32": "lp64_sgemm_fp32_backend_order_bias_last",
-      "linear_rows_bf16_weight_checked_f32": "bf16_expand_fp32_scalar_fp64_accumulation",
-      "linear_rows_checked_f32": "linear_rows_checked_f32_scalar_fp64_accumulation"
-    }
-  },
-  "linear_rows_checked_no_bias": {
-    "prefill": {
-      "linear_rows_iq2_xs_q8_k_checked_f32": "iq2_xs_q8_k_integer_block_dot_ordered_fp32",
-      "linear_rows_nvfp4_q8_0_checked_f32": "nvfp4_q8_0_integer_block_dot_fp32",
-      "linear_rows_bf16_rne_checked_f32": "bf16_rne_activation_bf16_weight_ordered_fp32",
-      "linear_rows_q5_k_q8_k_checked_f32": "q5_k_weight_q8_k_activation_block_dot_fp32"
-    }
-  },
-  "attention_cross_token_major_checked": {
-    "prefill": {
-      "attention_cross_sgemm_checked_f32": "lp64_sgemm_fp32_qk_softmax_fp64_sum_fp32_pv"
-    }
-  },
-  "patch_projection_image": {
-    "prefill": {
-      "patch_projection_image_bf16_native_storage": "patch_projection_bf16_native_pair_dot_storage",
-      "patch_projection_image_bf16_pytorch_onednn_conv3d_storage": "patch_projection_bf16_pytorch_onednn_conv3d_storage"
+    "linear_rows_checked": {
+      "prefill": {
+        "linear_rows_checked": [
+          "bf16_expand_fp32_scalar_fp64_accumulation",
+          "linear_rows_checked_f32_scalar_fp64_accumulation",
+          "lp64_sgemm_fp32_backend_order_bias_last",
+          "packed_panel32_ascending_k_fp32_fma_bias_last"
+        ]
+      }
+    },
+    "linear_rows_checked_no_bias": {
+      "prefill": {
+        "linear_rows_checked_no_bias": [
+          "bf16_rne_activation_bf16_weight_ordered_fp32",
+          "iq2_xs_q8_k_integer_block_dot_ordered_fp32",
+          "nvfp4_q8_0_integer_block_dot_fp32",
+          "q5_k_weight_q8_k_activation_block_dot_fp32"
+        ]
+      }
+    },
+    "attention_cross_token_major_checked": {
+      "prefill": {
+        "attention_cross_token_major_checked": [
+          "lp64_sgemm_fp32_qk_softmax_fp64_sum_fp32_pv"
+        ]
+      }
+    },
+    "patch_projection_image": {
+      "prefill": {
+        "patch_projection": [
+          "patch_projection_bf16_native_pair_dot_storage",
+          "patch_projection_bf16_pytorch_onednn_conv3d_storage"
+        ]
+      }
     }
   }
 }

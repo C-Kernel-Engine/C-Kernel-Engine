@@ -500,10 +500,9 @@ def _expand_numerical_operations(circuit: Dict[str, Any], config=None) -> Dict[s
         op, kernel = node["op"], node.get("kernel")
         if not isinstance(kernel, str) or op in declared:
             continue
-        if kernel in storage.get(op, {}).get("prefill", {}):
-            groups[op] = [op]
-            continue
         rule = pinned.get(op, {}).get(kernel)
+        if not rule and op in storage["pinned_operations"]:
+            groups[op] = [op]
         if rule:
             if op in required and required[op] != rule:
                 raise RuntimeError(f"HARD CONTRACT FAULT: conflicting checked providers for {op}")

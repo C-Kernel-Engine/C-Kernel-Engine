@@ -13,9 +13,9 @@
       "checkpoint": {
         "id": "checked.affine_pointwise_u8_i8_u8_checked",
         "producer": "affine_pointwise_u8_i8_u8_checked",
-        "logical_layout": "token_major",
+        "logical_layout": "pixel_major",
         "axis_names": [
-          "token",
+          "pixel",
           "channel"
         ]
       },
@@ -38,9 +38,10 @@
       "checkpoint": {
         "id": "checked.affine_spatial_u8_i8_u8_checked",
         "producer": "affine_spatial_u8_i8_u8_checked",
-        "logical_layout": "token_major",
+        "logical_layout": "channels_last",
         "axis_names": [
-          "token",
+          "height",
+          "width",
           "channel"
         ]
       },
@@ -65,8 +66,7 @@
         "producer": "alignment_attention_dtw",
         "logical_layout": "token_major",
         "axis_names": [
-          "token",
-          "channel"
+          "token"
         ]
       },
       "template_ops": [
@@ -93,10 +93,9 @@
       "checkpoint": {
         "id": "checked.argmax_last_row_checked",
         "producer": "argmax_last_row_checked",
-        "logical_layout": "token_major",
+        "logical_layout": "scalar",
         "axis_names": [
-          "token",
-          "channel"
+          "index"
         ]
       },
       "template_ops": [
@@ -267,10 +266,11 @@
       "checkpoint": {
         "id": "checked.attention_last_query_prob_trace",
         "producer": "attention_last_query_prob_trace",
-        "logical_layout": "token_major",
+        "logical_layout": "layer_major",
         "axis_names": [
-          "token",
-          "channel"
+          "layer",
+          "head",
+          "frame"
         ]
       },
       "template_ops": [
@@ -347,10 +347,10 @@
       "checkpoint": {
         "id": "checked.audio_adain_instance_norm",
         "producer": "audio_adain_instance_norm",
-        "logical_layout": "token_major",
+        "logical_layout": "channel_major",
         "axis_names": [
-          "token",
-          "channel"
+          "channel",
+          "time"
         ]
       },
       "template_ops": [
@@ -585,10 +585,11 @@
       "checkpoint": {
         "id": "checked.audio_conv2d",
         "producer": "audio_conv2d",
-        "logical_layout": "token_major",
+        "logical_layout": "channel_major",
         "axis_names": [
-          "token",
-          "channel"
+          "channel",
+          "height",
+          "width"
         ]
       },
       "template_ops": [
@@ -687,8 +688,7 @@
         "producer": "audio_duration_logits_to_frames",
         "logical_layout": "token_major",
         "axis_names": [
-          "token",
-          "channel"
+          "token"
         ]
       },
       "template_ops": [
@@ -710,10 +710,10 @@
       "checkpoint": {
         "id": "checked.audio_harmonic_source_checked",
         "producer": "audio_harmonic_source_checked",
-        "logical_layout": "token_major",
+        "logical_layout": "sample_major",
         "axis_names": [
-          "token",
-          "channel"
+          "sample",
+          "harmonic"
         ]
       },
       "template_ops": [
@@ -733,10 +733,10 @@
       "checkpoint": {
         "id": "checked.audio_harmonic_source_checked",
         "producer": "audio_harmonic_source_checked",
-        "logical_layout": "token_major",
+        "logical_layout": "sample_major",
         "axis_names": [
-          "token",
-          "channel"
+          "sample",
+          "harmonic"
         ]
       },
       "template_ops": [
@@ -758,10 +758,9 @@
       "checkpoint": {
         "id": "checked.audio_istft_complex_window_checked",
         "producer": "audio_istft_complex_window_checked",
-        "logical_layout": "token_major",
+        "logical_layout": "waveform",
         "axis_names": [
-          "token",
-          "channel"
+          "sample"
         ]
       },
       "template_ops": [
@@ -781,10 +780,9 @@
       "checkpoint": {
         "id": "checked.audio_istft_complex_window_checked",
         "producer": "audio_istft_complex_window_checked",
-        "logical_layout": "token_major",
+        "logical_layout": "waveform",
         "axis_names": [
-          "token",
-          "channel"
+          "sample"
         ]
       },
       "template_ops": [
@@ -806,10 +804,9 @@
       "checkpoint": {
         "id": "checked.audio_istft_mag_phase",
         "producer": "audio_istft_mag_phase",
-        "logical_layout": "token_major",
+        "logical_layout": "waveform",
         "axis_names": [
-          "token",
-          "channel"
+          "sample"
         ]
       },
       "template_ops": [
@@ -831,9 +828,9 @@
       "checkpoint": {
         "id": "checked.audio_log_mel",
         "producer": "audio_log_mel",
-        "logical_layout": "token_major",
+        "logical_layout": "time_major",
         "axis_names": [
-          "token",
+          "frame",
           "channel"
         ]
       },
@@ -861,10 +858,9 @@
       "checkpoint": {
         "id": "checked.audio_lstm_step_out_of_place",
         "producer": "audio_lstm_step_out_of_place",
-        "logical_layout": "token_major",
+        "logical_layout": "vector",
         "axis_names": [
-          "token",
-          "channel"
+          "hidden"
         ]
       },
       "template_ops": [
@@ -886,10 +882,10 @@
       "checkpoint": {
         "id": "checked.audio_stft",
         "producer": "audio_stft",
-        "logical_layout": "token_major",
+        "logical_layout": "time_major",
         "axis_names": [
-          "token",
-          "channel"
+          "frame",
+          "bin"
         ]
       },
       "template_ops": [
@@ -911,10 +907,10 @@
       "checkpoint": {
         "id": "checked.audio_stft_mag_phase_checked",
         "producer": "audio_stft_mag_phase_checked",
-        "logical_layout": "token_major",
+        "logical_layout": "channel_major",
         "axis_names": [
-          "token",
-          "channel"
+          "channel",
+          "frame"
         ]
       },
       "template_ops": [
@@ -936,9 +932,9 @@
       "checkpoint": {
         "id": "checked.audio_upsample_linear_checked",
         "producer": "audio_upsample_linear_checked",
-        "logical_layout": "token_major",
+        "logical_layout": "time_major",
         "axis_names": [
-          "token",
+          "frame",
           "channel"
         ]
       },
@@ -1034,9 +1030,9 @@
       "checkpoint": {
         "id": "checked.grouped_softmax_weighted_rows_checked",
         "producer": "grouped_softmax_weighted_rows_checked",
-        "logical_layout": "token_major",
+        "logical_layout": "group_major",
         "axis_names": [
-          "token",
+          "group",
           "channel"
         ]
       },
@@ -1059,9 +1055,9 @@
       "checkpoint": {
         "id": "checked.grouped_weighted_rows_backward_checked",
         "producer": "grouped_weighted_rows_backward_checked",
-        "logical_layout": "token_major",
+        "logical_layout": "option_major",
         "axis_names": [
-          "token",
+          "option",
           "channel"
         ]
       },
@@ -1082,9 +1078,9 @@
       "checkpoint": {
         "id": "checked.grouped_weighted_rows_backward_checked",
         "producer": "grouped_weighted_rows_backward_checked",
-        "logical_layout": "token_major",
+        "logical_layout": "option_major",
         "axis_names": [
-          "token",
+          "option",
           "channel"
         ]
       },
@@ -1107,10 +1103,9 @@
       "checkpoint": {
         "id": "checked.indexed_cosine_rows_checked",
         "producer": "indexed_cosine_rows_checked",
-        "logical_layout": "token_major",
+        "logical_layout": "vector",
         "axis_names": [
-          "token",
-          "channel"
+          "row"
         ]
       },
       "template_ops": [
@@ -1132,10 +1127,9 @@
       "checkpoint": {
         "id": "checked.indexed_scaled_dot_rows_checked",
         "producer": "indexed_scaled_dot_rows_checked",
-        "logical_layout": "token_major",
+        "logical_layout": "vector",
         "axis_names": [
-          "token",
-          "channel"
+          "row"
         ]
       },
       "template_ops": [
@@ -1400,10 +1394,9 @@
       "checkpoint": {
         "id": "checked.select_next_id_checked",
         "producer": "select_next_id_checked",
-        "logical_layout": "token_major",
+        "logical_layout": "scalar",
         "axis_names": [
-          "token",
-          "channel"
+          "index"
         ]
       },
       "template_ops": [
@@ -1425,10 +1418,10 @@
       "checkpoint": {
         "id": "checked.sigmoid_topk_router_checked",
         "producer": "sigmoid_topk_router_checked",
-        "logical_layout": "token_major",
+        "logical_layout": "row_major",
         "axis_names": [
-          "token",
-          "channel"
+          "row",
+          "rank"
         ]
       },
       "template_ops": [
@@ -1448,10 +1441,10 @@
       "checkpoint": {
         "id": "checked.sigmoid_topk_router_checked",
         "producer": "sigmoid_topk_router_checked",
-        "logical_layout": "token_major",
+        "logical_layout": "row_major",
         "axis_names": [
-          "token",
-          "channel"
+          "row",
+          "rank"
         ]
       },
       "template_ops": [
@@ -1521,9 +1514,9 @@
       "checkpoint": {
         "id": "checked.token_span_mean_checked",
         "producer": "token_span_mean_checked",
-        "logical_layout": "token_major",
+        "logical_layout": "span_major",
         "axis_names": [
-          "token",
+          "span",
           "channel"
         ]
       },
@@ -1546,9 +1539,9 @@
       "checkpoint": {
         "id": "checked.indexed_cosine_rows_backward_checked",
         "producer": "indexed_cosine_rows_backward_checked",
-        "logical_layout": "token_major",
+        "logical_layout": "group_major",
         "axis_names": [
-          "token",
+          "group",
           "channel"
         ]
       },
@@ -1571,9 +1564,9 @@
       "checkpoint": {
         "id": "checked.indexed_normalized_dot_backward_checked",
         "producer": "indexed_normalized_dot_backward_checked",
-        "logical_layout": "token_major",
+        "logical_layout": "group_major",
         "axis_names": [
-          "token",
+          "group",
           "channel"
         ]
       },
@@ -1596,9 +1589,9 @@
       "checkpoint": {
         "id": "checked.indexed_pair_features_backward_checked",
         "producer": "indexed_pair_features_backward_checked",
-        "logical_layout": "token_major",
+        "logical_layout": "group_major",
         "axis_names": [
-          "token",
+          "group",
           "channel"
         ]
       },
@@ -1621,10 +1614,9 @@
       "checkpoint": {
         "id": "checked.scalar_exp_clamped_backward_checked",
         "producer": "scalar_exp_clamped_backward_checked",
-        "logical_layout": "token_major",
+        "logical_layout": "scalar",
         "axis_names": [
-          "token",
-          "channel"
+          "value"
         ]
       },
       "template_ops": [
@@ -1646,10 +1638,9 @@
       "checkpoint": {
         "id": "checked.scalar_sigmoid_backward_checked",
         "producer": "scalar_sigmoid_backward_checked",
-        "logical_layout": "token_major",
+        "logical_layout": "scalar",
         "axis_names": [
-          "token",
-          "channel"
+          "value"
         ]
       },
       "template_ops": [
@@ -1671,10 +1662,9 @@
       "checkpoint": {
         "id": "checked.scale_vector_backward_checked",
         "producer": "scale_vector_backward_checked",
-        "logical_layout": "token_major",
+        "logical_layout": "vector",
         "axis_names": [
-          "token",
-          "channel"
+          "row"
         ]
       },
       "template_ops": [

@@ -37,7 +37,7 @@ def storage_reductions(circuit, phase):
     catalog = load_unique_json(V8 / "circuits/shared/storage_reductions.json")
     result = {}
     for group, ops in groups.items():
-        phases = catalog.get(group, {})
+        phases = catalog["groups"].get(group, {})
         if not isinstance(ops, list) or not ops or not phases:
             raise RuntimeError(f"HARD CIRCUIT REDUCTION FAULT: invalid storage group {group}")
         for op in ops:
@@ -50,23 +50,30 @@ def storage_reductions(circuit, phase):
     return result
 
 
+def offered_reductions(provider, phase):
+    """Read phase capabilities or the map's single named arithmetic contract."""
+    caps = provider.get("numerical_capabilities")
+    if isinstance(caps, list) and caps:
+        return [cap["contract_id"] for cap in caps if phase in cap["phases"]]
+    contract = provider.get("numerical_contract")
+    return [contract] if isinstance(contract, str) else []
+
+
 def bind_storage_reduction(arranged, provider, alternatives, phase):
     """Check the actual layer kernel against the circuit's phase-specific contract."""
     op, kernel = arranged["op"], arranged["kernel"]
     if op not in alternatives:
         return
-    expected = alternatives[op].get(kernel)
-    caps = provider.get("numerical_capabilities", [])
-    offered = [cap["contract_id"] for cap in caps if phase in cap["phases"]]
-    if not caps:
-        offered = [provider.get("numerical_contract")]
-    if not expected or expected not in offered:
+    accepted = alternatives[op].get(provider.get("op"), [])
+    offered = offered_reductions(provider, phase)
+    matches = [contract for contract in offered if contract in accepted]
+    if len(matches) != 1:
         raise RuntimeError(
             f"HARD CIRCUIT REDUCTION FAULT: {op}.{phase} selected {kernel} "
-            f"with {offered}, expected {expected!r}"
+            f"with {offered}, expected exactly one of {accepted}"
         )
     arranged["resolved_storage_reduction"] = {
-        "phase": phase, "kernel": kernel, "contract_id": expected,
+        "phase": phase, "kernel": kernel, "contract_id": matches[0],
     }
 
 
@@ -78,7 +85,7 @@ def missing_reductions(circuit, providers, *, phase=None, config=None):
     families = set()
     by_id = {}
     for provider in providers:
-        by_id[provider["id"]] = provider["op"]
+        by_id[provider["id"]] = provider
         caps = provider.get("numerical_capabilities")
         if provider.get("supported_reductions") or (
             isinstance(caps, list)
@@ -93,7 +100,7 @@ def missing_reductions(circuit, providers, *, phase=None, config=None):
         if phase is None or config is None or _contract_selector_matches(rule.get("selector"), config, name)
         for op in rule["template_ops"]
     }
-    covered.update(storage_reductions(circuit, phase))
+    alternatives = storage_reductions(circuit, phase)
     missing = Counter()
     bindings = circuit.get("kernels", {})
     # Hydration copies each component block, not its circuit-wide arithmetic
@@ -117,7 +124,20 @@ def missing_reductions(circuit, providers, *, phase=None, config=None):
             continue
         op = item["op"]
         kernel = item.get("kernel") or bindings.get(op)
-        family = by_id.get(kernel) if isinstance(kernel, str) else None
+        provider = by_id.get(kernel, {}) if isinstance(kernel, str) else {}
+        family = provider.get("op")
+        if op in alternatives and op not in covered:
+            # An explicit node pin is authoritative. Storage-dispatched defaults
+            # can change per layer and are checked once GraphIR has selected them.
+            if item.get("kernel"):
+                phases = {phase: alternatives[op]} if phase else alternatives[op]
+                if not any(
+                    cid in choices.get(family, [])
+                    for mode, choices in phases.items()
+                    for cid in offered_reductions(provider, mode)
+                ):
+                    missing[f"{block}.{section} {op} {kernel}"] += 1
+            continue
         concrete = provider_operations(TEMPLATE_TO_KERNEL_OP.get(op, op), phase)
         if op in covered or not ({op, family, *concrete} & families):
             continue

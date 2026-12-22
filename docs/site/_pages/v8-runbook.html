@@ -1061,8 +1061,8 @@ python -m tests.replay_nemochonk_nano build/nano</pre>
     binds the operation and kernel together. A circuit-owned declaration takes precedence, including
     its phase and configuration selectors. For projections with different weight formats across layers,
     list the operations in <code>storage_reductions</code> on the circuit. Each phase in
-    <code>circuits/shared/storage_reductions.json</code> lists the exact provider and arithmetic ID
-    pairs that GraphIR accepts after storage dispatch. Inspect <code>resolved_storage_reduction</code>
+    <code>circuits/shared/storage_reductions.json</code> lists the arithmetic IDs accepted for
+    each provider family. GraphIR requires one match after storage dispatch. Inspect <code>resolved_storage_reduction</code>
     on the emitted operation. This check does not promote a provider to production validation.</p>
     <p>A <code>HARD CIRCUIT REDUCTION FAULT</code> identifies the offending block and binding.
     Fix the declaration or register a compatible provider. The compiler rejects missing reductions
