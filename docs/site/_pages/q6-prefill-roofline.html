@@ -16,6 +16,20 @@ permalink: /q6-prefill-roofline/
     It helps wide Q6_K shapes such as Nanbeige MLP-down, but can regress narrower Qwen2/Gemma/Qwen3.5 shapes.
   </div>
 
+  <h2 id="performance-planner">Inspect the prefill schedule</h2>
+  <p>Run on the target Linux CPU. Select four available physical cores in one cache domain.
+    Replace the example CPU IDs with IDs from <code>lscpu -e=CPU,CORE,CACHE</code>.</p>
+  <pre><code>taskset -c 0,2,4,6 make performance-plan-q6 \
+  PLAN_ARGS="--threads 4 --m 4 63 64 --n 10240 --k 5120 --iters 20"</code></pre>
+  <p>Open <code>build/q6_performance_plan.json</code>. Compare the recorded tile and worker
+    budget before comparing medians. Two requests can take the same route. Each sample must
+    reproduce the entire row reference byte for byte. This tests scheduling on synthetic inputs.
+    Independent arithmetic and full-model parity checks still apply.</p>
+  <p>To estimate one pass through DRAM, supply <code>--bandwidth-gbs</code> and
+    <code>--compute-gops</code> from separate calibration runs on the same cores.
+    Effective payload bandwidth counts packed blocks and output once. Warm cache reuse
+    can make it exceed measured DRAM bandwidth. The planner leaves dispatch unchanged.</p>
+
   <h2>Kernel Under Test</h2>
   <p>
     The benchmark targets <code>gemm_nt_q6_k_q8_k_parallel_dispatch()</code> in
