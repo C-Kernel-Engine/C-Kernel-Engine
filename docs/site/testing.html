@@ -1104,6 +1104,17 @@ permalink: /testing/
     audit report to see which component or bridge has independent evidence.
     Full model output and cache behavior still need their own comparisons.</p>
 
+  <h2 id="wan-provider-evidence">Verify Wan video providers</h2>
+  <p>Run the generated cases against PyTorch to check video ingress, convolution tile tails,
+    residual blocks, temporal stride and VAE encoder moments.</p>
+  <pre><code>python3 -m pytest -v tests/test_v8_wan_video_ingress.py -k generated</code></pre>
+  <p>For release weights, set <code>CK_COSMOS_WAN_VAE</code> to the pinned Cosmos DROID
+    Wan VAE shard and rerun the suite without <code>-k generated</code>. The fixture checks
+    the shard checksum. Missing weights skip the release cases, so report those separately.</p>
+  <p>When adding a provider comparison, record its exact pytest case ID, including any
+    parameter suffix, in <code>version/v8/testing/kernel_oracles.json</code>. Enable pytest
+    on the nightly suite so the audit can match each result to its provider.</p>
+
   <h2>Runtime oracle diagnostics</h2>
   <p>Upstream gitlinks live under <code>third_party/oracles/</code>. CKE-owned
     helpers and patches live under <code>third_party/diagnostics/</code>.
@@ -2095,6 +2106,13 @@ Both are mathematically valid RoPE, but weights are trained for one convention.
 </div>
 
 <section>
+<h2 id="coverage-prs">Check pull requests alongside local coverage</h2>
+<p>With GitHub CLI authenticated, run <code>make coverage-prs</code> to inspect
+open pull requests, or <code>make coverage COVERAGE_PRS=1</code> to include the
+check in a coverage run. Open <code>build/coverage/pull-requests.json</code> for
+the exact head commits and job links. Conflicts and failed checks return a nonzero
+exit code. Review pending, missing and excluded checks before merging.</p>
+
 <h2>High-Memory Model Smoke</h2>
 <p>The nightly inference lane includes <code>make test-v8-gemma4-highmem</code>. It skips unless enough RAM is available.</p>
 </section>

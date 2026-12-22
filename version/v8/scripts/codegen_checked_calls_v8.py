@@ -255,7 +255,8 @@ def emit_checked_calls(call_ir: dict, root: Path, *, provider_replay: bool = Fal
         if kernel.get("modes", {}).get(required_mode) is not True:
             raise CheckedCallCodegenError(f"{kernel_id} is not a {required_mode} provider")
         phases = kernel.get("selection", {}).get("phases")
-        if phases is not None and phase not in phases:
+        declared = kernel.get("provides", {}).get("execution.phase")
+        if any(allowed is not None and phase not in allowed for allowed in (phases, declared)):
             raise CheckedCallCodegenError(f"{kernel_id} is not certified for {phase}")
         if kernel.get("impl", {}).get("function") != op.get("function"):
             raise CheckedCallCodegenError(f"resolved function differs from {kernel_id} map")

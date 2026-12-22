@@ -2210,6 +2210,13 @@
     "oracle": "pytorch",
     "python": "vision"
   },
+  "position_embeddings_add_tiled_2d_align_corners_ggml": {
+    "cases": [
+      "position_embeddings_add_tiled_2d_align_corners_ggml"
+    ],
+    "oracle": "pytorch",
+    "python": "vision"
+  },
   "rowwise_bias_add": {
     "cases": [
       "rowwise_bias_add"
@@ -3030,6 +3037,34 @@
     "oracle": "numpy",
     "python": "normalization_checked_oracle"
   },
+  "audio_conv1d_dilated_checked_channel_major_f32": {
+    "cases": [
+      "tests.test_v8_audio_dilated_conv_oracle.CheckedDilatedConvOracleTest.test_pinned_pytorch_cases_padding_and_optimization"
+    ],
+    "oracle": "pytorch_fixture",
+    "python": "tts_audio_dilated_conv"
+  },
+  "audio_harmonic_source_weighted_fma_checked_f32": {
+    "cases": [
+      "tests.test_v8_audio_harmonic_source_weighted_fma_oracle.HarmonicWeightedFmaOracleTest.test_full_pinned_source"
+    ],
+    "oracle": "pytorch_fixture",
+    "python": "tts_audio_harmonic_source_weighted_fma"
+  },
+  "audio_stft_mag_phase_checked_f32": {
+    "cases": [
+      "tests.test_v8_audio_stft_mag_phase_oracle.AudioStftMagnitudePhaseTest.test_committed_pinned_pytorch_fixture"
+    ],
+    "oracle": "pytorch_fixture",
+    "python": "tts_audio_stft_mag_phase"
+  },
+  "runtime_extent_sum_i32": {
+    "cases": [
+      "tests.test_v8_runtime_extent_kernel.RuntimeExtentKernelTest.test_python_integer_oracle_and_repeated_lengths"
+    ],
+    "oracle": "python_math",
+    "python": "tts_runtime_extent"
+  },
   "audio_adaptive_layer_norm_f32": {
     "cases": [
       "tests.test_v8_audio_adaptive_layer_norm_oracle.AdaptiveLayerNormOracleTest.test_committed_torch_fixture"
@@ -3530,6 +3565,502 @@
     ],
     "oracle": "pytorch",
     "python": "vision_position_storage_bf16"
+  },
+  "attention_forward_causal_head_major_gqa_prefill_full_bf16cache_pytorch_contract": {
+    "requires": "AVX-512 BF16, MKL and SLEEF",
+    "cases": [
+      "tests/test_v8_platform_oracles.py::test_prefill_gqa"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_platform_oracles"
+  },
+  "attention_forward_full_head_major_gqa_pytorch_cpu_flash_bf16_storage": {
+    "requires": "AMX-BF16, AVX-512 and PyTorch 2.8.0 CPU flash",
+    "cases": [
+      "tests/test_v8_platform_oracles.py::test_amx_full_attention"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_platform_oracles"
+  },
+  "gelu_pytorch_erf_sleef_bf16_storage": {
+    "requires": "AVX-512, SLEEF and PyTorch 2.8",
+    "cases": [
+      "tests/test_v8_platform_oracles.py::test_erf_storage"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_platform_oracles"
+  },
+  "gemm_nt_bf16_amx_bf16_storage": {
+    "requires": "AMX-BF16",
+    "cases": [
+      "tests/test_v8_platform_oracles.py::test_amx_gemm"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_platform_oracles"
+  },
+  "mrope_qk_vision_bf16_pytorch_storage": {
+    "requires": "USE_MKL engine",
+    "cases": [
+      "tests/test_v8_platform_oracles.py::test_vision_mkl"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_platform_oracles"
+  },
+  "recurrent_dt_gate_forward_pytorch_fp32": {
+    "requires": "AVX-512 and SLEEF",
+    "cases": [
+      "tests/test_v8_platform_oracles.py::test_recurrent_dt"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_platform_oracles"
+  },
+  "gemm_nt_bf16_pytorch_onednn_brgemm_bf16_storage": {
+    "requires": "BF16-capable oneDNN 3.7.1",
+    "cases": [
+      "tests/test_v8_platform_oracles.py::test_onednn_gemm[3.7.1]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_platform_oracles"
+  },
+  "gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage": {
+    "requires": "BF16-capable oneDNN 3.12.0",
+    "cases": [
+      "tests/test_v8_platform_oracles.py::test_onednn_gemm[3.12.0]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_platform_oracles"
+  },
+  "patch_projection_image_bf16_pytorch_onednn_conv3d_storage": {
+    "requires": "BF16-capable oneDNN 3.7.1",
+    "cases": [
+      "tests/test_v8_platform_oracles.py::test_onednn_patch"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_platform_oracles"
+  },
+  "audio_encoder_finalize_pytorch_bf16_storage_workspace": {
+    "requires": "BF16-capable oneDNN 3.12.0",
+    "cases": [
+      "tests/test_v8_platform_oracles.py::test_onednn_audio[bridge]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_platform_oracles"
+  },
+  "audio_fastconformer_block_pytorch_bf16_storage_workspace": {
+    "requires": "BF16-capable oneDNN 3.12.0 and BF16 attention",
+    "cases": [
+      "tests/test_v8_platform_oracles.py::test_onednn_audio[encoder]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_platform_oracles"
+  },
+  "audio_transformer_decoder_block_pytorch_bf16_storage_workspace": {
+    "requires": "BF16-capable oneDNN 3.12.0 and BF16 attention",
+    "cases": [
+      "tests/test_v8_platform_oracles.py::test_onednn_audio[decoder]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_platform_oracles"
+  },
+  "audio_transformer_decoder_finalize_pytorch_bf16_storage_workspace": {
+    "requires": "BF16-capable oneDNN 3.12.0",
+    "cases": [
+      "tests/test_v8_platform_oracles.py::test_onednn_audio[logits]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_platform_oracles"
+  },
+  "attention_forward_decode_head_major_gqa_flash_f16kv_fp32": {
+    "cases": [
+      "tests/test_v8_causal_fp32_attention.py::test_causal_fp32_query_strided[False-7]",
+      "tests/test_v8_causal_fp32_attention.py::test_causal_fp32_query_strided[False-64]",
+      "tests/test_v8_causal_fp32_attention.py::test_causal_fp32_query_strided[False-96]",
+      "tests/test_v8_causal_fp32_attention.py::test_causal_fp32_query_strided[False-128]",
+      "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[decode-llama]"
+    ],
+    "oracle": "pytorch",
+    "python": "causal_fp32_attention"
+  },
+  "attention_forward_causal_head_major_gqa_flash_strided_f16kv_fp32": {
+    "cases": [
+      "tests/test_v8_causal_fp32_attention.py::test_causal_fp32_query_strided[False-7]",
+      "tests/test_v8_causal_fp32_attention.py::test_causal_fp32_query_strided[False-64]",
+      "tests/test_v8_causal_fp32_attention.py::test_causal_fp32_query_strided[False-96]",
+      "tests/test_v8_causal_fp32_attention.py::test_causal_fp32_query_strided[False-128]",
+      "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[prefill-llama]"
+    ],
+    "oracle": "pytorch",
+    "python": "causal_fp32_attention"
+  },
+  "attention_forward_decode_head_major_gqa_flash_f16kv_fp32_prescale": {
+    "cases": [
+      "tests/test_v8_causal_fp32_attention.py::test_causal_fp32_query_strided[True-7]",
+      "tests/test_v8_causal_fp32_attention.py::test_causal_fp32_query_strided[True-64]",
+      "tests/test_v8_causal_fp32_attention.py::test_causal_fp32_query_strided[True-96]",
+      "tests/test_v8_causal_fp32_attention.py::test_causal_fp32_query_strided[True-128]",
+      "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[decode-phi3]"
+    ],
+    "oracle": "pytorch",
+    "python": "causal_fp32_attention"
+  },
+  "attention_forward_causal_head_major_gqa_flash_strided_f16kv_fp32_prescale": {
+    "cases": [
+      "tests/test_v8_causal_fp32_attention.py::test_causal_fp32_query_strided[True-7]",
+      "tests/test_v8_causal_fp32_attention.py::test_causal_fp32_query_strided[True-64]",
+      "tests/test_v8_causal_fp32_attention.py::test_causal_fp32_query_strided[True-96]",
+      "tests/test_v8_causal_fp32_attention.py::test_causal_fp32_query_strided[True-128]",
+      "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[prefill-phi3]"
+    ],
+    "oracle": "pytorch",
+    "python": "causal_fp32_attention"
+  },
+  "rope_precompute_cache_factored_llama_cpu": {
+    "cases": [
+      "tests/test_v8_causal_fp32_attention.py::test_factored_recursive_theta"
+    ],
+    "oracle": "numpy",
+    "python": "causal_fp32_attention"
+  },
+  "attention_forward_causal_head_major_gqa_prefill_append_f16cache_contract": {
+    "cases": [
+      "tests/test_v8_direct_layout_attention.py::test_generated_append_cache[contract-0]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_direct_layout_attention"
+  },
+  "attention_forward_causal_head_major_gqa_prefill_append_f16cache_gemma4_fp16_q_prob": {
+    "cases": [
+      "tests/test_v8_direct_layout_attention.py::test_generated_append_cache[gemma4_fp16_q_prob-0]"
+    ],
+    "oracle": "numpy",
+    "python": "v8_direct_layout_attention"
+  },
+  "attention_forward_causal_head_major_gqa_prefill_append_f16cache_sliding_gemma4_fp16_q_prob": {
+    "cases": [
+      "tests/test_v8_direct_layout_attention.py::test_generated_append_cache[sliding_gemma4_fp16_q_prob-13]",
+      "tests/test_v8_direct_layout_attention.py::test_generated_append_cache[sliding_gemma4_fp16_q_prob-67]"
+    ],
+    "oracle": "numpy",
+    "python": "v8_direct_layout_attention"
+  },
+  "attention_forward_decode_head_major_gqa_f16cache_gemma4_contract_online_fp32_input": {
+    "cases": [
+      "tests/test_v8_direct_layout_attention.py::test_generated_gemma4_fp32_decode_providers[online-0]"
+    ],
+    "oracle": "numpy",
+    "python": "v8_direct_layout_attention"
+  },
+  "attention_forward_decode_head_major_gqa_f16cache_gemma4_contract_regular_fp32_input": {
+    "cases": [
+      "tests/test_v8_direct_layout_attention.py::test_generated_gemma4_fp32_decode_providers[regular-0]"
+    ],
+    "oracle": "numpy",
+    "python": "v8_direct_layout_attention"
+  },
+  "attention_forward_decode_head_major_gqa_f16cache_sliding_gemma4_contract_online_fp32_input": {
+    "cases": [
+      "tests/test_v8_direct_layout_attention.py::test_generated_gemma4_fp32_decode_providers[online-13]"
+    ],
+    "oracle": "numpy",
+    "python": "v8_direct_layout_attention"
+  },
+  "attention_forward_decode_head_major_gqa_f16cache_sliding_gemma4_contract_regular_fp32_input": {
+    "cases": [
+      "tests/test_v8_direct_layout_attention.py::test_generated_gemma4_fp32_decode_providers[regular-13]"
+    ],
+    "oracle": "numpy",
+    "python": "v8_direct_layout_attention"
+  },
+  "gemm_nt_f16_fp32_input": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_mixed_fp16_projection"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_circuit_providers"
+  },
+  "video_space_to_depth_bf16_checked": {
+    "cases": [
+      "tests/test_v8_wan_video_ingress.py::test_generated_video_ingress_and_causality",
+      "tests/test_v8_wan_video_ingress.py::test_generated_convolution_parallel_tile_tail"
+    ],
+    "oracle": "pytorch",
+    "python": "wan_video_ingress"
+  },
+  "video_causal_conv3d_bf16_checked": {
+    "cases": [
+      "tests/test_v8_wan_video_ingress.py::test_generated_video_ingress_and_causality",
+      "tests/test_v8_wan_video_ingress.py::test_generated_convolution_parallel_tile_tail",
+      "tests/test_v8_wan_video_ingress.py::test_generated_video_residuals[7-16]",
+      "tests/test_v8_wan_video_ingress.py::test_generated_video_residuals[64-136]"
+    ],
+    "oracle": "pytorch",
+    "python": "wan_video_ingress"
+  },
+  "channel_l2_scale_bf16_checked": {
+    "cases": [
+      "tests/test_v8_wan_video_ingress.py::test_generated_video_residuals[7-16]",
+      "tests/test_v8_wan_video_ingress.py::test_generated_video_residuals[64-136]"
+    ],
+    "oracle": "pytorch",
+    "python": "wan_video_ingress"
+  },
+  "silu_bf16_checked": {
+    "cases": [
+      "tests/test_v8_wan_video_ingress.py::test_generated_video_residuals[7-16]",
+      "tests/test_v8_wan_video_ingress.py::test_generated_video_residuals[64-136]"
+    ],
+    "oracle": "pytorch",
+    "python": "wan_video_ingress"
+  },
+  "video_spatial_conv2d_bf16_checked": {
+    "cases": [
+      "tests/test_v8_wan_video_ingress.py::test_generated_video_residuals[7-16]",
+      "tests/test_v8_wan_video_ingress.py::test_generated_video_residuals[64-136]"
+    ],
+    "oracle": "pytorch",
+    "python": "wan_video_ingress"
+  },
+  "video_block_mean_bf16_checked": {
+    "cases": [
+      "tests/test_v8_wan_video_ingress.py::test_generated_video_residuals[7-16]",
+      "tests/test_v8_wan_video_ingress.py::test_generated_video_residuals[64-136]",
+      "tests/test_v8_wan_video_ingress.py::test_generated_temporal_stage[1]",
+      "tests/test_v8_wan_video_ingress.py::test_generated_temporal_stage[5]"
+    ],
+    "oracle": "pytorch",
+    "python": "wan_video_ingress"
+  },
+  "video_temporal_stride_bf16_checked": {
+    "cases": [
+      "tests/test_v8_wan_video_ingress.py::test_generated_temporal_stage[1]",
+      "tests/test_v8_wan_video_ingress.py::test_generated_temporal_stage[5]",
+      "tests/test_v8_wan_video_ingress.py::test_generated_wan_encoder_downstack"
+    ],
+    "oracle": "pytorch",
+    "python": "wan_video_ingress"
+  },
+  "video_spatial_attention_bf16_checked": {
+    "cases": [
+      "tests/test_v8_wan_video_ingress.py::test_generated_wan_vae_encoder_moments"
+    ],
+    "oracle": "pytorch",
+    "python": "wan_video_ingress"
+  },
+  "affine_add_u8": {
+    "cases": [
+      "tests.test_v8_ocria_byte_activations.ByteActivationsTest.test_generated_byte_graph_and_planned_sizes"
+    ],
+    "oracle": "numpy",
+    "python": "v8_image_plane_ops_checked"
+  },
+  "affine_dequantize_pc_u8_f32": {
+    "cases": [
+      "tests.test_v8_ocria_byte_activations.ByteActivationsTest.test_generated_byte_graph_and_planned_sizes"
+    ],
+    "oracle": "numpy",
+    "python": "v8_image_plane_ops_checked"
+  },
+  "affine_pointwise_u8_i8_u8": {
+    "cases": [
+      "tests.test_v8_ocria_byte_activations.ByteActivationsTest.test_generated_byte_graph_and_planned_sizes"
+    ],
+    "oracle": "numpy",
+    "python": "v8_image_plane_ops_checked"
+  },
+  "affine_quantize_f32_u8": {
+    "cases": [
+      "tests.test_v8_ocria_byte_activations.ByteActivationsTest.test_generated_byte_graph_and_planned_sizes"
+    ],
+    "oracle": "numpy",
+    "python": "v8_image_plane_ops_checked"
+  },
+  "affine_spatial_u8_i8_u8": {
+    "cases": [
+      "tests.test_v8_ocria_byte_activations.ByteActivationsTest.test_generated_byte_graph_and_planned_sizes"
+    ],
+    "oracle": "numpy",
+    "python": "v8_image_plane_ops_checked"
+  },
+  "affine_pointwise_u8_i8_f32": {
+    "cases": [
+      "tests.test_v8_ocria_packed_pointwise.PackedPointwiseTest.test_generated_storage_and_span_checks",
+      "tests.test_v8_ocria_packed_pointwise.PackedPointwiseTest.test_packed_tail_dot_and_failure_does_not_write"
+    ],
+    "oracle": "numpy",
+    "python": "v8_image_plane_ops_checked"
+  },
+  "affine_qdq_u8_f32": {
+    "cases": [
+      "tests.test_v8_ocria_generated_latin.GeneratedLatinTest.test_qdq_scalar_simd_and_tail_rejection",
+      "tests.test_v8_ocria_generated_latin.GeneratedLatinTest.test_native_quantization_and_ctc"
+    ],
+    "oracle": "numpy",
+    "python": "v8_image_plane_ops_checked"
+  },
+  "ctc_top1_confidence_f32": {
+    "cases": [
+      "tests.test_v8_ocria_generated_latin.GeneratedLatinTest.test_native_quantization_and_ctc"
+    ],
+    "oracle": "numpy",
+    "python": "v8_image_plane_ops_checked"
+  },
+  "image_concat_hwc_f32": {
+    "cases": [
+      "tests.test_v8_ocria_detector_hwc.HWCDetectorTest.test_generated_spatial_relu_resize_concat"
+    ],
+    "oracle": "numpy",
+    "python": "v8_image_plane_ops_checked"
+  },
+  "image_conv_hwc_f32": {
+    "cases": [
+      "tests.test_v8_ocria_detector_hwc.HWCDetectorTest.test_generated_spatial_relu_resize_concat"
+    ],
+    "oracle": "numpy",
+    "python": "v8_image_plane_ops_checked"
+  },
+  "image_nearest2x_hwc_f32": {
+    "cases": [
+      "tests.test_v8_ocria_detector_hwc.HWCDetectorTest.test_generated_spatial_relu_resize_concat"
+    ],
+    "oracle": "numpy",
+    "python": "v8_image_plane_ops_checked"
+  },
+  "image_nearest2x_chw_f32": {
+    "cases": [
+      "tests.test_v8_ocria_generated_detector.ImagePlaneTests.test_generated_resize_then_sigmoid",
+      "tests.test_v8_ocria_generated_detector.ImagePlaneTests.test_dense_resize_sigmoid_and_rejection"
+    ],
+    "oracle": "numpy",
+    "python": "v8_image_plane_ops_checked"
+  },
+  "image_sigmoid_f32": {
+    "cases": [
+      "tests.test_v8_ocria_generated_detector.ImagePlaneTests.test_generated_resize_then_sigmoid",
+      "tests.test_v8_ocria_generated_detector.ImagePlaneTests.test_dense_resize_sigmoid_and_rejection"
+    ],
+    "oracle": "numpy",
+    "python": "v8_image_plane_ops_checked"
+  },
+  "mamba2_conv1d_decode_f32": {
+    "cases": [
+      "unittest/test_mamba2_reference.py::TestMamba2Reference::test_conv1d_decode_matches_torch",
+      "unittest/test_mamba2_reference.py::TestMamba2Reference::test_conv1d_channel_ranges_are_byte_exact"
+    ],
+    "oracle": "pytorch",
+    "python": "mamba2_reference"
+  },
+  "mamba2_dt_softplus_f32": {
+    "cases": [
+      "unittest/test_mamba2_reference.py::TestMamba2Reference::test_dt_softplus_matches_torch"
+    ],
+    "oracle": "pytorch",
+    "python": "mamba2_reference"
+  },
+  "mamba2_in_proj_split_f32": {
+    "cases": [
+      "unittest/test_mamba2_reference.py::TestMamba2Reference::test_in_proj_split_matches_torch"
+    ],
+    "oracle": "pytorch",
+    "python": "mamba2_reference"
+  },
+  "mamba2_rmsnorm_gate_f32": {
+    "cases": [
+      "unittest/test_mamba2_reference.py::TestMamba2Reference::test_rmsnorm_gate_matches_torch_grouped_after_gate",
+      "unittest/test_mamba2_reference.py::TestMamba2Reference::test_rmsnorm_gate_parallel_and_in_place_match_single_rows"
+    ],
+    "oracle": "pytorch",
+    "python": "mamba2_reference"
+  },
+  "mamba2_selective_scan_f32": {
+    "cases": [
+      "unittest/test_mamba2_reference.py::TestMamba2Reference::test_selective_scan_matches_torch_sequence",
+      "unittest/test_mamba2_reference.py::TestMamba2Reference::test_selective_scan_head_ranges_are_byte_exact"
+    ],
+    "oracle": "pytorch",
+    "python": "mamba2_reference"
+  },
+  "mamba2_selective_state_update_decode_f32": {
+    "cases": [
+      "unittest/test_mamba2_reference.py::TestMamba2Reference::test_selective_state_update_decode_matches_torch",
+      "unittest/test_mamba2_reference.py::TestMamba2Reference::test_selective_state_update_decode_accepts_packed_xbc"
+    ],
+    "oracle": "pytorch",
+    "python": "mamba2_reference"
+  },
+  "assistant_layer_scale_forward": {
+    "cases": [
+      "unittest/test_gemma4_assistant_kernels.py::TestGemma4AssistantKernels::test_assistant_layer_scale_forward_matches_numpy"
+    ],
+    "oracle": "numpy",
+    "python": "gemma4_assistant"
+  },
+  "attention_forward_causal_head_major_shared_kv_gemma4": {
+    "cases": [
+      "unittest/test_gemma4_assistant_kernels.py::TestGemma4AssistantKernels::test_causal_shared_kv_prefill_matches_reference"
+    ],
+    "oracle": "numpy",
+    "python": "gemma4_assistant"
+  },
+  "attention_forward_decode_head_major_shared_kv_gemma4": {
+    "cases": [
+      "unittest/test_gemma4_assistant_kernels.py::TestGemma4AssistantKernels::test_decode_shared_kv_matches_reference"
+    ],
+    "oracle": "numpy",
+    "python": "gemma4_assistant"
+  },
+  "kv_cache_store_shared_q": {
+    "cases": [
+      "unittest/test_gemma4_assistant_kernels.py::TestGemma4AssistantKernels::test_kv_cache_store_shared_q_copies_q_to_k_and_v"
+    ],
+    "oracle": "numpy",
+    "python": "gemma4_assistant"
+  },
+  "q_norm_forward": {
+    "cases": [
+      "unittest/test_gemma4_assistant_kernels.py::TestGemma4AssistantKernels::test_q_norm_forward_matches_rmsnorm_rows"
+    ],
+    "oracle": "numpy",
+    "python": "gemma4_assistant"
+  },
+  "broadcast_add_rows_checked_f32": {
+    "cases": [
+      "tests.test_v8_decision_tensor_ops.DecisionTensorOpsTest.test_broadcast_scale_and_padding",
+      "tests.test_v8_decision_tensor_ops.DecisionTensorOpsTest.test_model_neutral_generated_composition"
+    ],
+    "oracle": "numpy",
+    "python": "decision_tensor_ops"
+  },
+  "scale_vector_checked_f32": {
+    "cases": [
+      "tests.test_v8_decision_tensor_ops.DecisionTensorOpsTest.test_broadcast_scale_and_padding",
+      "tests.test_v8_decision_tensor_ops.DecisionTensorOpsTest.test_model_neutral_generated_composition"
+    ],
+    "oracle": "numpy",
+    "python": "decision_tensor_ops"
+  },
+  "scalar_exp_clamped_checked_f32": {
+    "cases": [
+      "tests.test_v8_decision_tensor_ops.DecisionTensorOpsTest.test_scalar_transforms_bounds_and_recovery",
+      "tests.test_v8_decision_tensor_ops.DecisionTensorOpsTest.test_model_neutral_generated_composition"
+    ],
+    "oracle": "numpy",
+    "python": "decision_tensor_ops"
+  },
+  "scalar_sigmoid_checked_f32": {
+    "cases": [
+      "tests.test_v8_decision_tensor_ops.DecisionTensorOpsTest.test_scalar_transforms_bounds_and_recovery",
+      "tests.test_v8_decision_tensor_ops.DecisionTensorOpsTest.test_model_neutral_generated_composition"
+    ],
+    "oracle": "numpy",
+    "python": "decision_tensor_ops"
+  },
+  "indexed_pair_features_checked_f32": {
+    "cases": [
+      "tests.test_v8_decision_tensor_ops.DecisionTensorOpsTest.test_pair_features_and_cosine_against_torch",
+      "tests.test_v8_decision_tensor_ops.DecisionTensorOpsTest.test_model_neutral_generated_composition"
+    ],
+    "oracle": "pytorch",
+    "python": "decision_tensor_ops"
   },
   "rms_then_scale_checked": {
     "python": "v8_lfm2",
