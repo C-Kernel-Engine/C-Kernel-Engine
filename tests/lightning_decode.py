@@ -129,6 +129,12 @@ class Decoder:
                 ops = graph["block_types"]["block"]["body"]["ops"]
                 boundary = next(i for i, node in enumerate(ops) if node["id"] == "context")
                 del ops[boundary + 1 :]
+                # The cache-only prefix ends before routing and readout.
+                active = {op["op"] for op in ops}
+                graph["required_numerical_contracts"] = {
+                    key: rule for key, rule in graph["required_numerical_contracts"].items()
+                    if active.intersection(rule["template_ops"])
+                }
                 sync = folder / "sync"
                 sync.mkdir()
                 names = {key for op in ops for key in op.get("weight_refs", {}).values()}

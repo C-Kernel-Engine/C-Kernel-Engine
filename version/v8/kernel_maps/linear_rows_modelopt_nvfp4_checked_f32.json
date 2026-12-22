@@ -240,6 +240,39 @@
       }
     ]
   },
+  "numerical_capabilities": [
+    {
+      "contract_id": "linear_modelopt_nvfp4_fp64",
+      "status": "validated",
+      "phases": [
+        "prefill",
+        "decode"
+      ],
+      "function": "linear_rows_modelopt_nvfp4_checked_f32",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "ck_threadpool",
+          "work_partition": [
+            "output_tiles"
+          ],
+          "dispatch": [
+            "inline",
+            "ck_threadpool_parallel_for_n"
+          ],
+          "reduction_order_effect": "contract_defined"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "fp64",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "independent_outputs"
+      }
+    }
+  ],
   "tests": {
     "unit": [
       "tests/test_v8_lightning_mtp.py"

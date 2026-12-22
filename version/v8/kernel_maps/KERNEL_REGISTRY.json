@@ -7827,6 +7827,37 @@
           }
         ]
       },
+      "numerical_capabilities": [
+        {
+          "contract_id": "attention_decode_fp32_scores_fp64_reduction",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "ck_attention_decode_append_pair_checked_f32",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp64",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
       "tests": {
         "unit": [
           "tests/test_v8_lightning_decode.py"
@@ -103831,6 +103862,39 @@
           }
         ]
       },
+      "numerical_capabilities": [
+        {
+          "contract_id": "linear_bf16_fp32_eight_fp64_lanes",
+          "status": "validated",
+          "phases": [
+            "prefill",
+            "decode"
+          ],
+          "function": "linear_rows_bf16_lanes_checked_f32",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "ck_threadpool",
+              "work_partition": [
+                "independent_columns"
+              ],
+              "dispatch": [
+                "inline",
+                "ck_threadpool_parallel_for_n"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp64",
+            "merge_order": "ascending_chunk",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
       "tests": {
         "unit": [
           "tests/test_v8_lightning_mtp.py"
@@ -107145,6 +107209,39 @@
           }
         ]
       },
+      "numerical_capabilities": [
+        {
+          "contract_id": "linear_modelopt_e4m3fn_fp64",
+          "status": "validated",
+          "phases": [
+            "prefill",
+            "decode"
+          ],
+          "function": "linear_rows_modelopt_e4m3fn_checked_f32",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "ck_threadpool",
+              "work_partition": [
+                "output_tiles"
+              ],
+              "dispatch": [
+                "inline",
+                "ck_threadpool_parallel_for_n"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp64",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
       "tests": {
         "unit": [
           "tests/test_v8_lightning_mtp.py"
@@ -107396,6 +107493,39 @@
           }
         ]
       },
+      "numerical_capabilities": [
+        {
+          "contract_id": "linear_modelopt_nvfp4_fp64",
+          "status": "validated",
+          "phases": [
+            "prefill",
+            "decode"
+          ],
+          "function": "linear_rows_modelopt_nvfp4_checked_f32",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "ck_threadpool",
+              "work_partition": [
+                "output_tiles"
+              ],
+              "dispatch": [
+                "inline",
+                "ck_threadpool_parallel_for_n"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp64",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
       "tests": {
         "unit": [
           "tests/test_v8_lightning_mtp.py"

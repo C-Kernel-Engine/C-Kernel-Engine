@@ -8,6 +8,8 @@ from tests.test_v8_lightning_mtp import geometry
 from version.v8.scripts.lightning_mtp_v8 import build_mtp, build_target
 from version.v8.scripts.speculative_policy_v8 import AcceptancePolicy, acceptance_graph
 
+pytestmark = pytest.mark.filterwarnings("error:BRING-UP REDUCTION GAP:RuntimeWarning")
+
 
 def hybrid():
     return dict(
