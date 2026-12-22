@@ -399,8 +399,7 @@ def _qkv_offsets(entries, layer, width, size):
 
 def qkv_input_edge(directory, layer, taps, rows, width):
     """Check the single contiguous FP32 LN1 -> packed QKV read in a vision prefill."""
-    import numpy as np
-    from parity_test_v8 import _replay_difference
+    from parity_test_v8 import _replay_difference, replay_matrix
 
     edge = dict(layer=layer, producer="ln1", consumer="qkv_packed_proj", slot="A",
                 shape=[rows, width], dtype="fp32", strides=[width, 1])
@@ -448,11 +447,10 @@ def qkv_input_edge(directory, layer, taps, rows, width):
         return dict(edge, status="fail", reason="unexpected allocation, view or storage")
     matrices = []
     for key in ("ln1", "qkv_input"):
-        data = np.asarray(taps[key])
-        if (data.dtype != np.float32 or data.shape not in ((rows * width,), (rows, width))
-                or not np.isfinite(data).all()):
+        try:
+            matrices.append(replay_matrix(taps[key], rows, width))
+        except ValueError:
             return dict(edge, status="incomplete", reason=f"invalid {key} capture")
-        matrices.append(data.reshape(rows, width))
     written, read = matrices
     delta = _replay_difference(read, written)
     if delta["first"] is not None:
