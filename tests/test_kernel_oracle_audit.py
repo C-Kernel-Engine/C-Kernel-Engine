@@ -199,3 +199,86 @@ def test_provider_coverage_scopes_and_current_evidence(tmp_path, monkeypatch):
     monkeypatch.setattr(ck_run_v8, "build_kernel_registry", lambda: {})
     with pytest.raises(ValueError, match="Stale kernel registry"):
         render(result, tmp_path, audit.runner)
+
+
+def test_only_named_platform_skips_are_unavailable():
+    contract = dict(python="v8_platform_oracles", cases=["attention"], requires="AMX")
+    case = dict(case_id="attention", status="not_tested", evidence_kind="test_execution",
+                metadata={"outcome": "SKIPPED"})
+    result = dict(status="pass", sub_tests=[case])
+    executions = {("python", "v8_platform_oracles"): [result]}
+    assert audit.evidence(contract, executions) == "unavailable"
+    assert audit.evidence(dict(contract, requires=None), executions) == "missing_case"
+    result["status"] = "skip"
+    assert audit.evidence(contract, executions) == "unavailable"
+    result["status"] = "fail"
+    assert audit.evidence(contract, executions) == "fail"
+    result["status"] = "pass"
+    result["sub_tests"] = [case, case]
+    assert audit.evidence(contract, executions) == "missing_case"
+    result["sub_tests"] = [dict(case, metadata={"outcome": "XFAIL"})]
+    assert audit.evidence(contract, executions) == "missing_case"
+    result["sub_tests"] = []
+    assert audit.evidence(contract, executions) == "missing_case"
+
+
+def test_open_pr_health_distinguishes_conflicts_pending_and_absent_checks():
+    from scripts.coverage_prs import summarize
+
+    pr = dict(mergeable="MERGEABLE", mergeStateStatus="CLEAN")
+    assert summarize(pr)["flags"] == ["missing"]
+    pr.update(mergeable="UNKNOWN", mergeStateStatus="UNKNOWN",
+              statusCheckRollup=[dict(status="QUEUED"), dict(state="PENDING")])
+    assert summarize(pr)["flags"] == ["unknown-merge", "pending"]
+    pr.update(mergeable="CONFLICTING", mergeStateStatus="DIRTY",
+              statusCheckRollup=[dict(conclusion="CANCELLED"), dict(state="ERROR"),
+                                 dict(conclusion="SUCCESS"), dict(conclusion="SKIPPED")])
+    assert summarize(pr)["flags"] == ["conflict", "failed", "excluded"]
+    assert summarize(pr)["counts"] == dict(failed=2, passed=1, excluded=1)
+
+
+def test_supplemental_platform_results_only_fill_explicit_skips(monkeypatch):
+    monkeypatch.setattr(audit.runner, "_repository_commit", lambda: "head")
+    contracts = json.loads(audit.CONTRACTS.read_text())
+    platform = {key: c for key, c in contracts.items() if c.get("requires")}
+    assert platform
+    key = next(iter(platform))
+
+    def report(status):
+        cases = [dict(case_id=c["cases"][0], evidence_kind="test_execution",
+                      metadata={"outcome": "SKIPPED"}, status=status) for c in platform.values()]
+        row = dict(execution_kind="python", execution_id="v8_platform_oracles",
+                   execution_args=[], status="pass", sub_tests=cases)
+        return dict(run_identity={"repository_commit": "head"}, results=[row])
+
+    extra = report("pass")
+    primary = report("not_tested")
+
+    def state():
+        result = audit.audit(primary, [("other.json", extra)])
+        assert key in result["platform_reports"][0]["passed"]
+        return next(row["evidence"] for row in result["kernels"] if row["id"] == key)
+
+    assert state() == "pass"
+    primary["results"][0]["status"] = "fail"
+    assert state() == "fail"
+    primary["results"].clear()
+    assert state() == "not_run"
+    extra["results"][0]["sub_tests"].pop()
+    with pytest.raises(ValueError, match="missing_case"):
+        state()
+    extra["results"].append(extra["results"][0])
+    with pytest.raises(ValueError, match="one complete"):
+        state()
+    extra["run_identity"]["repository_commit"] = "old"
+    with pytest.raises(ValueError, match="commits differ"):
+        state()
+
+
+def test_new_circuit_providers_require_independent_comparisons():
+    """Fail at registration time even on hosts without the target CPU."""
+    report = audit.audit({})
+    missing = {name: row["unreviewed"]
+               for group in ("declared_circuit_providers", "composite_circuit_providers")
+               for name, row in report[group].items() if row["unreviewed"]}
+    assert not missing, f"Register independent cases in kernel_oracles.json for {missing}"
