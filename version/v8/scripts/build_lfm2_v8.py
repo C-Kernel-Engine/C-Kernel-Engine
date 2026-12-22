@@ -49,7 +49,8 @@ def write_tokens(weights, dest):
             word(0 if i not in added else 2 if added[i]["special"] or i >= len(vocab) else 1)
         merges = data["model"]["merges"]
         word(len(merges))
-        for a, b in merges:
+        for pair in merges:
+            a,b = pair.split(" ") if isinstance(pair,str) else pair
             for key in (a, b, a + b):
                 word(vocab[key])
 

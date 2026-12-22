@@ -2,29 +2,19 @@
 
 import argparse, base64, hashlib, json, os, struct, subprocess
 from pathlib import Path
+from version.v8.scripts.checkpoint_preflight_v8 import headers, parts, preflight
 from version.v8.scripts.checked_sequence_v8 import V8, compile_sequence, read
 from version.v8.scripts.nemochonk_nano_v8 import decoder
 from version.v8.scripts.validate_generated_entry_v8 import validate_entry, memory_html
 
 
 def index(folder, spec):
-    tensors = {}
     for name, digest in spec["artifacts"].items():
         path = folder / name
         with path.open("rb") as f:
             if hashlib.file_digest(f, "sha256").hexdigest() != digest:
                 raise ValueError(f"checkpoint checksum mismatch {name}")
-        if name.endswith(".safetensors"):
-            with path.open("rb") as f:
-                length = struct.unpack("<Q", f.read(8))[0]
-                for key, t in json.loads(f.read(length)).items():
-                    if key == "__metadata__":
-                        continue
-                    if key in tensors:
-                        raise ValueError(key)
-                    start, end = t["data_offsets"]
-                    tensors[key] = (path, 8 + length + start, end - start, t["shape"], t["dtype"])
-    return tensors
+    return headers(folder, spec)
 
 
 def pack(folder, seq, layout, tensors, reuse=None):
@@ -42,24 +32,8 @@ def pack(folder, seq, layout, tensors, reuse=None):
         handles = {}
         for i in layout["weights"]["entries"]:
             key = i["name"]
-            pattern = seq.names[key]
-            shape, dtype = seq.graph.weights[key]
-            count = shape[0] if "*" in pattern else 1
             out.seek(i["abs_offset"])
-            for j in range(count):
-                n = pattern.replace("*", str(j))
-                source, start, size, physical, storage = tensors[n]
-                expected = shape
-                if "*" in pattern:
-                    width, inner = seq.d["latent"], seq.d["mix_width"]
-                    rows, cols = (inner, width) if ".w1." in n else (width, inner)
-                    expected = [rows, cols // (32 if n.endswith("_scale") else 2)]
-                if (
-                    physical != expected
-                    or size * count != i["size"]
-                    or storage != ("U8" if dtype == "I8" else dtype)
-                ):
-                    raise ValueError(n)
+            for n, source, start, size in parts(seq, key, tensors, i["size"]):
                 if source not in handles:
                     handles[source] = stack.enter_context(source.open("rb"))
                 if reuse:
@@ -131,12 +105,15 @@ def build(weights, dest, context, reuse=None):
     if reuse is not None and dest.exists():
         raise ValueError("shared weights require a fresh destination")
     spec = read(V8 / "circuits/components/nemochonk_nano.json")
+    sequences = {mode: decoder(context=context, draft=mode == "draft") for mode in ("base", "draft")}
+    metadata = headers(weights, spec)
+    for seq in sequences.values():
+        preflight(seq, metadata)
     tensors = index(weights, spec)
     objects = []
     header = "#define WIDTH 3072\n#define VOCAB 262144\n"
-    for mode in ("base", "draft"):
+    for mode, seq in sequences.items():
         folder = dest / mode
-        seq = decoder(context=context, draft=mode == "draft")
         layout, *_ = compile_sequence(folder, seq)
         report = validate_entry(seq.graph.circuit, folder)
         (folder / "verification.json").write_text(json.dumps(report, indent=2))

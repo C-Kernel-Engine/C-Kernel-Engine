@@ -49,8 +49,57 @@ def mx_projection(x, data, scales, rows, columns):
 def expected(op, x, w):
     if op == "bf16_affine":
         return bf(ordered_logits(x[0], w[0]) + w[1].float())
-    if op in ("yarn_qkv", "sink_gqa_step", "selected_softmax", "plain_gqa_step", "split_rope_pack"):
+    if op in ("yarn_qkv", "sink_gqa_step", "selected_softmax", "plain_gqa_step", "split_rope_pack", "mla_yarn_step", "full_softmax_topk"):
         params = x.pop()
+    if op == "rms_prefix":
+        from tests.wide_ordered_reference import ordered_sqrt
+        prefix = x[0][:, :w[0].numel()]
+        scale = ordered_sqrt(serial(prefix.square(), keepdim=True) / prefix.shape[-1] + 1e-6)
+        return bf(bf(prefix * scale.reciprocal()) * w[0])
+    if op == "full_softmax_topk":
+        ids = x[0].argsort(descending=True, stable=True)[:, :params["A"]]
+        exps = unary(x[0] - x[0].amax(), "expf")
+        return ids, (exps / serial(exps)).gather(1, ids)
+    if op == "routed_bf16_swiglu":
+        row, ids, routes = x
+        k = row.numel()
+        total = torch.zeros(k)
+        for i, route in zip(ids.flatten().tolist(), routes.flatten(), strict=True):
+            gate, up, down = [weight[i] for weight in w]
+            g = bf(ordered_logits(row, gate.reshape(-1, k)))
+            val = bf(ordered_logits(row, up.reshape(-1, k)))
+            act = bf(bf(g * sigmoid(g)) * val)
+            total += route * bf(ordered_logits(act, down.reshape(k, -1)))
+        return bf(total)
+    if op == "mla_yarn_step":
+        import math
+        raw, latent, expanded, previous, position = x
+        h, n, d, v, t = (params[key] for key in "HNDVT")
+        base, factor, initial = (params[key] for key in "BFS")
+        cache = previous.clone().view(2,h,t,n+d)
+        pos = position.item()
+        j = torch.arange(d // 2, dtype=torch.float32)
+        low, high = [d/2*math.log(initial/(rot*math.tau))/math.log(base) for rot in (32,1)]
+        low, high = max(0,math.floor(low)), min(d-1,math.ceil(high))
+        weight = 1 - ((j-low)/(high-low)).clamp(0,1)
+        freq = base ** (2*j/d)
+        angle = pos * ((1-weight)/(factor*freq) + weight/freq)
+        c, s = bf(torch.cos(angle)), bf(torch.sin(angle))
+        def rotate(a):
+            even, odd = a[:,::2], a[:,1::2]
+            return bf(torch.cat([bf(even*c)-bf(odd*s), bf(odd*c)+bf(even*s)],1))
+        raw = raw.reshape(h,n+d)
+        query = torch.cat([raw[:,:n], rotate(raw[:,n:])],1)
+        kv = expanded.reshape(h,n+v)
+        cache[0,:,pos,:n] = kv[:,:n]
+        cache[0,:,pos,n:] = rotate(latent[:,-d:])
+        cache[1,:,pos,:v] = kv[:,n:]
+        keys, values = cache[:,:,:pos+1]
+        scale = (1+.0707*math.log(factor))**2/math.sqrt(n+d)
+        scores = bf(bf(serial(keys * query[:,None]))*scale)
+        exps = unary(scores - scores.amax(1,keepdim=True), "expf")
+        weights = bf(exps * serial(exps,keepdim=True).reciprocal())
+        return bf(serial(values[:,:,:v]*weights[:,:,None],1)), cache
     if op == "rms_then_scale":
         from tests.wide_ordered_reference import ordered_sqrt
         rows = x[0].reshape(-1, w[0].numel())
@@ -197,7 +246,7 @@ def compare(seq, memory, arena, *, propagate=False, state=None, capture=None, ro
             else:
                 raise ValueError(f"missing independent oracle activation {name}")
         weights = [get(n, seq.graph.weights[n][0]) for n in node.get("weight_refs", {}).values()]
-        if op not in ("bf16_logits", "bf16_matvec", "bf16_token_lookup", "latent_mxfp4", "bf16_affine", "routed_mxfp4_swiglu"):
+        if op not in ("bf16_logits", "bf16_matvec", "bf16_token_lookup", "latent_mxfp4", "bf16_affine", "routed_mxfp4_swiglu", "routed_bf16_swiglu"):
             weights = [t.float() for t in weights]
         if op == "sigmoid_topk_router":
             inputs.append(node["params"]["K"])
@@ -209,7 +258,7 @@ def compare(seq, memory, arena, *, propagate=False, state=None, capture=None, ro
                 continue
             refs = ordered_logits(inputs[0], weights[0])
         else:
-            if op in ("yarn_qkv", "sink_gqa_step", "selected_softmax", "plain_gqa_step", "split_rope_pack"):
+            if op in ("yarn_qkv", "sink_gqa_step", "selected_softmax", "plain_gqa_step", "split_rope_pack", "mla_yarn_step", "full_softmax_topk"):
                 inputs.append(node["params"])
             refs = expected(op, inputs, weights)
         if not isinstance(refs, tuple):
@@ -219,7 +268,7 @@ def compare(seq, memory, arena, *, propagate=False, state=None, capture=None, ro
             if op == "bf16_token_lookup":
                 ref = ref.expand_as(result)
             ref = ref.reshape(result.shape)
-            if route is not None and op in ("sigmoid_topk_router", "selected_softmax") and name == node["graph_slots"]["outputs"]["indices"]:
+            if route is not None and op in ("sigmoid_topk_router", "selected_softmax", "full_softmax_topk") and name == node["graph_slots"]["outputs"]["indices"]:
                 route(name, result, ref)
             if propagate:
                 propagated[name] = ref

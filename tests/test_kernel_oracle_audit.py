@@ -60,6 +60,20 @@ def test_provider_error_and_timing_are_independent():
     assert parse(error="native call failed").status == "fail"
 
 
+def test_pytest_oracle_ids_are_emitted_by_the_registered_runner():
+    # A plain script may exit successfully without reporting individual cases.
+    for provider, contract in json.loads(audit.CONTRACTS.read_text()).items():
+        if "python" not in contract:
+            continue
+        suite = audit.runner.TEST_SUITES[contract["python"]]
+        for case in contract.get("cases", []):
+            if ".py::" in case:
+                assert suite.pytest, (provider, case)
+                assert case.split("::", 1)[0] == suite.test_file.relative_to(audit.ROOT).as_posix(), (
+                    provider, case, suite.test_file
+                )
+
+
 def test_every_provider_has_a_route_without_claiming_execution():
     inventory = audit.audit({})
     for kernel in inventory["kernels"]:
