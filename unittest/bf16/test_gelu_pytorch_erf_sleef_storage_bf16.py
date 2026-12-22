@@ -34,10 +34,17 @@ def main() -> int:
             raise RuntimeError("CK_SLEEF_LIBRARY must identify a library exporting Sleef_expf16_u10")
         os.environ["CK_SLEEF_LIBRARY"] = str(candidate)
 
+    # MXCSR is thread-local. Keep the reference on this thread and build
+    # the complete input set with gradual underflow, including subnormals.
+    torch.set_num_threads(1)
+    if not torch.set_flush_denormal(False):
+        raise RuntimeError("cannot control x86 denormal handling")
     rng = np.random.default_rng(29)
     codes = np.arange(1 << 16, dtype=np.uint16)
     exhaustive = (codes.astype(np.uint32) << 16).view(np.float32)
     exhaustive = exhaustive[np.isfinite(exhaustive)]
+    if exhaustive.size != 65280:
+        raise AssertionError("incomplete finite BF16 input set")
     cases = [
         ("all_finite_bf16", exhaustive),
         ("vision_projector_width", rng.standard_normal((3, 4608), dtype=np.float32) * 3.0),
@@ -46,7 +53,15 @@ def main() -> int:
         source = torch.from_numpy(values).to(torch.bfloat16).float().numpy()
         actual = source.copy()
         KERNEL(actual.ctypes.data_as(ctypes.POINTER(ctypes.c_float)), actual.size)
-        expected = torch.nn.functional.gelu(torch.from_numpy(source).to(torch.bfloat16)).float().numpy()
+        # Only the independent oracle gets the declared PyTorch 2.8 FTZ
+        # mode. The native provider must handle the original bits itself.
+        reference = torch.from_numpy(source).to(torch.bfloat16)
+        if not torch.set_flush_denormal(True):
+            raise RuntimeError("cannot enable the required FTZ mode")
+        try:
+            expected = torch.nn.functional.gelu(reference).float().numpy()
+        finally:
+            torch.set_flush_denormal(False)
         mismatch = np.flatnonzero(actual.view(np.uint32) != expected.view(np.uint32))
         if mismatch.size:
             i = int(mismatch[0])

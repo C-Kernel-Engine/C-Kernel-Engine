@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 834,
+      "total": 835,
       "by_op": {
         "adaptive_residual_rows_f32_checked": 1,
         "adaptive_rmsnorm_rows_bf16_checked": 1,
@@ -276,7 +276,7 @@
         "patch_projection": 2,
         "ple_gate_conv_inject": 4,
         "ple_ngram_embed": 2,
-        "position_embeddings": 7,
+        "position_embeddings": 8,
         "position_ids": 1,
         "prefix_softmax_rows_checked": 1,
         "prepend_weight_row_bf16_checked": 1,
@@ -15775,10 +15775,64 @@
         ],
         "numerics.attention_reduction": [
           "bf16_pytorch_sdpa",
-          "bf16_pytorch_cpu_flash"
+          "bf16_pytorch_cpu_flash",
+          "bf16_pytorch_cpu_flash_exp_u20_single",
+          "bf16_pytorch_cpu_flash_fexp_u20_single"
         ]
       },
+      "execution_geometry": {
+        "schema_version": 1,
+        "selection": "internal",
+        "kind": "bf16_cpu_flash",
+        "required_isa": [
+          "avx512f"
+        ],
+        "query_rows": 64,
+        "key_tile": 512,
+        "max_head_dim": 512,
+        "vector_axis": "keys",
+        "lanes": 16,
+        "reduction_axes": [
+          "keys"
+        ],
+        "schedules": {
+          "bf16_pytorch_cpu_flash_exp_u20_single": {
+            "exponential": "exp_u20",
+            "sum_vectors": 1
+          },
+          "bf16_pytorch_cpu_flash_fexp_u20_single": {
+            "exponential": "fexp_u20",
+            "sum_vectors": 1
+          },
+          "bf16_pytorch_cpu_flash": {
+            "exponential": "fexp_u20",
+            "sum_vectors": 2
+          }
+        }
+      },
       "supported_reductions": {
+        "bf16_pytorch_cpu_flash_exp_u20_single": {
+          "status": "observed",
+          "function": "attention_forward_causal_head_major_gqa_prefill_full_bf16cache_pytorch_contract",
+          "explicit_selector": true,
+          "selector": "CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH_28",
+          "runtime_dependencies": [
+            "mkl_gemm_bf16bf16f32",
+            "sleef_expf16_u10"
+          ],
+          "notes": "CPU flash with exp_u20 and one sum vector. Check the actual oracle backend and shape before requesting this contract."
+        },
+        "bf16_pytorch_cpu_flash_fexp_u20_single": {
+          "status": "observed",
+          "function": "attention_forward_causal_head_major_gqa_prefill_full_bf16cache_pytorch_contract",
+          "explicit_selector": true,
+          "selector": "CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH_212",
+          "runtime_dependencies": [
+            "mkl_gemm_bf16bf16f32",
+            "sleef_expf16_u10"
+          ],
+          "notes": "CPU flash with fexp_u20 and one sum vector. Check the actual oracle backend and shape before requesting this contract."
+        },
         "bf16_pytorch_cpu_flash": {
           "status": "observed",
           "function": "attention_forward_causal_head_major_gqa_prefill_full_bf16cache_pytorch_contract",
@@ -16567,10 +16621,64 @@
         ],
         "numerics.attention_reduction": [
           "bf16_pytorch_sdpa",
-          "bf16_pytorch_cpu_flash"
+          "bf16_pytorch_cpu_flash",
+          "bf16_pytorch_cpu_flash_exp_u20_single",
+          "bf16_pytorch_cpu_flash_fexp_u20_single"
         ]
       },
+      "execution_geometry": {
+        "schema_version": 1,
+        "selection": "internal",
+        "kind": "bf16_cpu_flash",
+        "required_isa": [
+          "avx512f"
+        ],
+        "query_rows": 1,
+        "key_tile": 512,
+        "max_head_dim": 512,
+        "vector_axis": "keys",
+        "lanes": 16,
+        "reduction_axes": [
+          "keys"
+        ],
+        "schedules": {
+          "bf16_pytorch_cpu_flash_exp_u20_single": {
+            "exponential": "exp_u20",
+            "sum_vectors": 1
+          },
+          "bf16_pytorch_cpu_flash_fexp_u20_single": {
+            "exponential": "fexp_u20",
+            "sum_vectors": 1
+          },
+          "bf16_pytorch_cpu_flash": {
+            "exponential": "fexp_u20",
+            "sum_vectors": 2
+          }
+        }
+      },
       "supported_reductions": {
+        "bf16_pytorch_cpu_flash_exp_u20_single": {
+          "status": "observed",
+          "function": "attention_forward_decode_head_major_gqa_bf16cache_pytorch_contract",
+          "explicit_selector": true,
+          "selector": "CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH_28",
+          "runtime_dependencies": [
+            "mkl_gemm_bf16bf16f32",
+            "sleef_expf16_u10"
+          ],
+          "notes": "CPU flash with exp_u20 and one sum vector. Check the actual oracle backend and shape before requesting this contract."
+        },
+        "bf16_pytorch_cpu_flash_fexp_u20_single": {
+          "status": "observed",
+          "function": "attention_forward_decode_head_major_gqa_bf16cache_pytorch_contract",
+          "explicit_selector": true,
+          "selector": "CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH_212",
+          "runtime_dependencies": [
+            "mkl_gemm_bf16bf16f32",
+            "sleef_expf16_u10"
+          ],
+          "notes": "CPU flash with fexp_u20 and one sum vector. Check the actual oracle backend and shape before requesting this contract."
+        },
         "bf16_pytorch_cpu_flash": {
           "status": "observed",
           "function": "attention_forward_decode_head_major_gqa_bf16cache_pytorch_contract",
@@ -76075,6 +76183,45 @@
           "src/ckernel_strict.c"
         ]
       },
+      "execution_geometry": {
+        "schema_version": 1,
+        "kind": "fp16_weight_fp32_activation_dot",
+        "selection": "internal",
+        "numerical_contract": "fp16_weight_fp32_input_llamafile_x86_native_fp32_output",
+        "reduction_axes": [
+          "K"
+        ],
+        "split_reduction": false,
+        "vector_axis": "K",
+        "tail": "scalar",
+        "compiled_paths": [
+          {
+            "required_isa": [
+              "avx512f"
+            ],
+            "lanes": 16
+          },
+          {
+            "required_isa": [
+              "avx",
+              "f16c",
+              "fma"
+            ],
+            "lanes": 8
+          },
+          {
+            "required_isa": [],
+            "lanes": 1
+          }
+        ],
+        "row_dispatch": {
+          "independent_axis": "M",
+          "exclusive_output_threshold": 4096,
+          "unit": "M*N",
+          "min_active_threads": 2,
+          "nested_dispatch": false
+        }
+      },
       "numerical_capabilities": [
         {
           "contract_id": "fp16_weight_fp32_input_llamafile_x86_native_fp32_output",
@@ -128390,6 +128537,7 @@
       },
       "id": "position_embeddings_add_tiled_2d_align_corners",
       "op": "position_embeddings",
+      "operation_interface": "position_embeddings.tiled_2d.fp32.v1",
       "variant": "absolute_learned_inplace_tiled_2d_align_corners_fp32",
       "quant": {
         "weight": "fp32",
@@ -128404,6 +128552,10 @@
             "T",
             "E"
           ],
+          "layout": "token_major_contiguous",
+          "access": "read",
+          "storage_class": "scratch",
+          "consumption": "required",
           "desc": "Token-major activation stream already arranged in merged-tile order"
         }
       ],
@@ -128415,6 +128567,10 @@
             "P",
             "E"
           ],
+          "layout": "row_major_contiguous",
+          "access": "read",
+          "storage_class": "parameter",
+          "consumption": "required",
           "desc": "Learned position embeddings stored in row-major patch order"
         }
       ],
@@ -128426,6 +128582,11 @@
             "T",
             "E"
           ],
+          "layout": "token_major_contiguous",
+          "access": "write",
+          "alias_of": "input:x",
+          "storage_class": "scratch",
+          "consumption": "required",
           "desc": "In-place updated activation stream"
         }
       ],
@@ -128447,6 +128608,21 @@
         "inference": true,
         "training": false,
         "backward": false
+      },
+      "execution_geometry": {
+        "schema_version": 1,
+        "kind": "tiled_bilinear",
+        "selection": "internal",
+        "numerical_contract": "fp32_tiled_2d_align_corners_contracted",
+        "required_isa": [],
+        "traversal": "merged_tile_order",
+        "contiguous_axis": "embedding",
+        "reduction_axes": [
+          "corners"
+        ],
+        "split_reduction": false,
+        "coordinate_schedule": "multiply_source_ratio",
+        "corner_schedule": "weighted_row_major"
       },
       "numerical_capabilities": [
         {
@@ -128485,12 +128661,19 @@
           {
             "name": "x",
             "source": "output:x",
-            "cast": "float*"
+            "cast": "float*",
+            "ports": [
+              "input:x",
+              "output:x"
+            ]
           },
           {
             "name": "position_embd",
             "source": "weight:pos_emb",
-            "cast": "const float*"
+            "cast": "const float*",
+            "ports": [
+              "weight:pos_emb"
+            ]
           },
           {
             "name": "grid_h",
@@ -128819,6 +129002,178 @@
       "notes": "Mixed-precision align-corners interpolation selected by the circuit numerical contract; no model-name dispatch is present in the compiler.",
       "name": "position_embeddings_add_tiled_2d_align_corners_fp32_interp_bf16",
       "_source_file": "position_embeddings_add_tiled_2d_align_corners_fp32_interp_bf16.json"
+    },
+    {
+      "tests": {
+        "unit": [
+          "unittest/test_vision.py"
+        ]
+      },
+      "id": "position_embeddings_add_tiled_2d_align_corners_ggml",
+      "op": "position_embeddings",
+      "operation_interface": "position_embeddings.tiled_2d.fp32.v1",
+      "variant": "absolute_learned_inplace_tiled_2d_align_corners_ggml_fp32",
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "E"
+          ],
+          "layout": "token_major_contiguous",
+          "access": "read",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "desc": "Token-major activation stream already arranged in merged-tile order"
+        }
+      ],
+      "weights": [
+        {
+          "name": "pos_emb",
+          "dtype": "fp32",
+          "shape": [
+            "P",
+            "E"
+          ],
+          "layout": "row_major_contiguous",
+          "access": "read",
+          "storage_class": "parameter",
+          "consumption": "required",
+          "desc": "Learned position embeddings stored in row-major patch order"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "E"
+          ],
+          "layout": "token_major_contiguous",
+          "access": "write",
+          "alias_of": "input:x",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "desc": "In-place updated activation stream"
+        }
+      ],
+      "dims": [
+        "grid_h",
+        "grid_w",
+        "embed_dim",
+        "merge_size",
+        "source_grid_size"
+      ],
+      "impl": {
+        "function": "position_embeddings_add_tiled_2d_align_corners_ggml",
+        "c_declaration": "void position_embeddings_add_tiled_2d_align_corners_ggml(float *x, const float *position_embd, int grid_h, int grid_w, int embed_dim, int merge_size, int source_grid_size);",
+        "sources": [
+          "src/kernels/vision_kernels.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "execution_geometry": {
+        "schema_version": 1,
+        "kind": "tiled_bilinear",
+        "selection": "internal",
+        "numerical_contract": "fp32_tiled_2d_align_corners_ggml_divide_fma",
+        "required_isa": [],
+        "traversal": "merged_tile_order",
+        "contiguous_axis": "embedding",
+        "reduction_axes": [
+          "corners"
+        ],
+        "split_reduction": false,
+        "coordinate_schedule": "divide_destination_ratio",
+        "corner_schedule": "horizontal_then_fma"
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "fp32_tiled_2d_align_corners_ggml_divide_fma",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "position_embeddings_add_tiled_2d_align_corners_ggml",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "x",
+            "source": "output:x",
+            "cast": "float*",
+            "ports": [
+              "input:x",
+              "output:x"
+            ]
+          },
+          {
+            "name": "position_embd",
+            "source": "weight:pos_emb",
+            "cast": "const float*",
+            "ports": [
+              "weight:pos_emb"
+            ]
+          },
+          {
+            "name": "grid_h",
+            "source": "dim:vision_grid_h"
+          },
+          {
+            "name": "grid_w",
+            "source": "dim:vision_grid_w"
+          },
+          {
+            "name": "embed_dim",
+            "source": "dim:embed_dim"
+          },
+          {
+            "name": "merge_size",
+            "source": "dim:merge_size"
+          },
+          {
+            "name": "source_grid_size",
+            "source": "dim:source_grid_size"
+          }
+        ]
+      },
+      "notes": "Add align-corners bilinearly interpolated learned position embeddings to a stream in merged-tile traversal.",
+      "name": "position_embeddings_add_tiled_2d_align_corners_ggml",
+      "_source_file": "position_embeddings_add_tiled_2d_align_corners_ggml.json"
     },
     {
       "id": "prefix_cross_entropy_checked_f32",
