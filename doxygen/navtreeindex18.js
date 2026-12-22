@@ -1,5 +1,6 @@
 var NAVTREEINDEX18 =
 {
+"gemm__kernels__q6k__q8k_8c.html#add6d884387d931ac5e750a43eff7b5f8":[2,0,1,1,106,23],
 "gemm__kernels__q6k__q8k_8c.html#ae0038e921164892e7a0e7e460b491f76":[2,0,1,1,106,27],
 "gemm__kernels__q6k__q8k_8c.html#ae26ffd50d4f4c9b317e265d436cdf9e1":[2,0,1,1,106,7],
 "gemm__kernels__q6k__q8k_8c_source.html":[2,0,1,1,106],
@@ -248,6 +249,5 @@ var NAVTREEINDEX18 =
 "globals_func_q.html":[2,1,1,17],
 "globals_func_r.html":[2,1,1,18],
 "globals_func_s.html":[2,1,1,19],
-"globals_func_t.html":[2,1,1,20],
-"globals_func_u.html":[2,1,1,21]
+"globals_func_t.html":[2,1,1,20]
 };

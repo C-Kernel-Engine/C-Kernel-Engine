@@ -1,5 +1,6 @@
 var NAVTREEINDEX24 =
 {
+"rwkv7__decode_8c.html#accc63d21caf6b535bf363db46ba463bb":[2,0,1,1,206,21],
 "rwkv7__decode_8c.html#acd563b2c1a2ae964e8e1962500aef3a8":[2,0,1,1,206,22],
 "rwkv7__decode_8c.html#ad671b3791657389622070095886a30cc":[2,0,1,1,206,11],
 "rwkv7__decode_8c.html#ad77c7818cced45a574f66bb4a94483a0":[2,0,1,1,206,19],
@@ -248,6 +249,5 @@ var NAVTREEINDEX24 =
 "structCKIRV2Buffer.html":[1,0,59],
 "structCKIRV2Buffer.html#a22f159608ef2fbcdfdd84704ae3f5da4":[1,0,59,7],
 "structCKIRV2Buffer.html#a2f431336505aa19000ed2535be85bc71":[1,0,59,3],
-"structCKIRV2Buffer.html#a3b28242247696e6624bb2b9773c1e1a1":[1,0,59,4],
-"structCKIRV2Buffer.html#a3c077f1f0bdfd4b832a17aea56c823d1":[1,0,59,5]
+"structCKIRV2Buffer.html#a3b28242247696e6624bb2b9773c1e1a1":[1,0,59,4]
 };
