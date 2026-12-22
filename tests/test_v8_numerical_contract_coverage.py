@@ -250,3 +250,62 @@ if __name__ == "__main__":
     parser.add_argument("--maps", action="store_true", help="list providers in reduction families")
     args = parser.parse_args()
     print("\n".join(reduction_maps() if args.maps else coverage()))
+
+
+def test_position_geometry_follows_the_selected_arithmetic(catalog):
+    contracts, providers = catalog
+    circuit = json.loads((V8 / "circuits" / "qwen3_vl_vision.json").read_text())
+    operation = "vision.frontend.position.fp32.align_corners"
+    request = circuit["required_numerical_contracts"][operation]["phases"]["prefill"]
+    assert request["contract_id"] == "fp32_tiled_2d_align_corners_ggml_divide_fma"
+    base = "position_embeddings_add_tiled_2d_align_corners"
+    for contract, function, coordinate, corners in (
+        ("fp32_tiled_2d_align_corners_contracted", base, "multiply_source_ratio", "weighted_row_major"),
+        ("fp32_tiled_2d_align_corners_ggml_divide_fma", base + "_ggml",
+         "divide_destination_ratio", "horizontal_then_fma"),
+    ):
+        request["contract_id"] = contract
+        plan = resolver.resolve_contract(circuit, contracts, providers, operation, "prefill", mode="production")
+        assert plan["kernel"]["function"] == function
+        doc = json.loads((V8 / "kernel_maps" / (function + ".json")).read_text())
+        assert doc["execution_geometry"] == {
+            "schema_version": 1, "kind": "tiled_bilinear", "selection": "internal",
+            "numerical_contract": contract, "required_isa": [], "traversal": "merged_tile_order",
+            "contiguous_axis": "embedding", "reduction_axes": ["corners"], "split_reduction": False,
+            "coordinate_schedule": coordinate, "corner_schedule": corners,
+        }
+        # A different interpolation is never a fallback, even with an identical ABI.
+        unavailable = dict(providers, kernels={k: v for k, v in providers["kernels"].items()
+                                               if k != function})
+        with pytest.raises(resolver.ContractError, match="HARD CONTRACT FAULT"):
+            resolver.resolve_contract(circuit, contracts, unavailable, operation, "prefill", mode="production")
+
+
+def test_flash_schedules_are_explicit_and_do_not_replace_each_other():
+    from version.v8.scripts import resolve_attention_contracts_v8 as attention
+
+    circuit = json.loads((V8 / "circuits/qwen35.json").read_text())
+    registry = attention.load_json(attention.DEFAULT_CONTRACTS)
+    providers = attention.load_kernel_capabilities()
+    operation = "decoder.attention_bf16_pytorch"
+    original = "bf16_pytorch_cpu_flash"
+    for phase, rows in (("prefill", 64), ("decode", 1)):
+        requires = circuit["required_contracts"][operation]["phases"][phase]["requires"]
+        assert requires["numerics.attention_reduction"] == original
+        for suffix, selector, exponent, count in (
+            ("", "", "fexp_u20", 2),
+            ("_exp_u20_single", "_28", "exp_u20", 1),
+            ("_fexp_u20_single", "_212", "fexp_u20", 1),
+        ):
+            name = original + suffix
+            requires["numerics.attention_reduction"] = name
+            plan = attention.resolve_contract(circuit, registry, providers, operation=operation,
+                                              phase=phase, mode="bringup")
+            kernel = plan["kernel"]
+            assert kernel["selector"] == "CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH" + selector
+            doc = json.loads((V8 / "kernel_maps" / (kernel["id"] + ".json")).read_text())
+            geometry = doc["execution_geometry"]
+            assert (geometry["query_rows"], geometry["key_tile"], geometry["lanes"]) == (rows, 512, 16)
+            assert geometry["schedules"][name] == {"exponential": exponent, "sum_vectors": count}
+            assert geometry["selection"] == "internal"
+            assert kernel["implementation_status"] == "observed"
