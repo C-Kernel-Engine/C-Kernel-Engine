@@ -1671,5 +1671,63 @@
         "scale_vector_backward_checked"
       ]
     }
+  },
+  "full_softmax_topk_router": {
+    "moe_softmax_topk_router_llama_f32": {
+      "op": "full_softmax_topk_router",
+      "operation_interface": "moe_router.full_softmax.topk_renorm.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "llama_full_softmax_topk_selected_renorm_fp32_avx2",
+          "validation": "observed",
+          "evidence": "version/v8/kernel_maps/moe_softmax_topk_router_llama_f32.json"
+        },
+        "decode": {
+          "contract_id": "llama_full_softmax_topk_selected_renorm_fp32_avx2",
+          "validation": "observed",
+          "evidence": "version/v8/kernel_maps/moe_softmax_topk_router_llama_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.full_softmax_topk_router",
+        "producer": "full_softmax_topk_router",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "selected_expert"
+        ]
+      },
+      "template_ops": [
+        "full_softmax_topk_router"
+      ]
+    },
+    "moe_softmax_topk_router_partition_f32": {
+      "op": "full_softmax_topk_router",
+      "operation_interface": "moe_router.full_softmax.partition_topk_renorm.fp32.v1",
+      "phases": {
+        "prefill": {
+          "contract_id": "partition_full_softmax_topk_selected_renorm_fp32_avx2",
+          "validation": "observed",
+          "evidence": "version/v8/kernel_maps/moe_softmax_topk_router_partition_f32.json"
+        },
+        "decode": {
+          "contract_id": "partition_full_softmax_topk_selected_renorm_fp32_avx2",
+          "validation": "observed",
+          "evidence": "version/v8/kernel_maps/moe_softmax_topk_router_partition_f32.json"
+        }
+      },
+      "checkpoint": {
+        "id": "checked.full_softmax_topk_router",
+        "producer": "full_softmax_topk_router",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "selected_expert"
+        ]
+      },
+      "template_ops": [
+        "full_softmax_topk_router"
+      ]
+    }
   }
 }
