@@ -7670,6 +7670,191 @@
       "position_transform": null,
       "description": "Append one key and value. Dense causal softmax over every valid slot in ascending order, FP32 accumulation and BF16 output. Valid for contexts no larger than the selection budget."
     },
+    "bf16_affine_ordered_fp32_v1": {
+      "operator_family": "bf16_affine_checked",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "output": "fp32",
+        "weight": "bf16"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "bf16_affine_stage_order"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "composite",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Eight independent FP32 lanes with pairwise merge, then FP32 bias and one BF16 store."
+    },
+    "yarn_qkv_ordered_fp32_v1": {
+      "operator_family": "yarn_qkv_checked",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "output": "fp32",
+        "weight": "none"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "none",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "yarn_qkv_stage_order"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "composite",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Split-half YaRN with continuous low and high bands at 32 and 1 rotations. BF16 trigonometric factors, products and sums. Preserve V."
+    },
+    "sink_gqa_step_ordered_fp32_v1": {
+      "operator_family": "sink_gqa_step_checked",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "output": "fp32",
+        "weight": "bf16"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "sink_gqa_step_stage_order"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "composite",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Causal GQA with learned per-head sink. Dot in ascending FP32, BF16 score then scale, FP32 softmax including sink last, BF16 probabilities, ordered FP32 value sum then BF16."
+    },
+    "selected_softmax_ordered_fp32_v1": {
+      "operator_family": "selected_softmax_checked",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "output": "fp32",
+        "weight": "none"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "none",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "selected_softmax_stage_order"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "composite",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Top k by descending logit, lower index first on ties. FP32 max-shift softmax only on selected logits in selection order, BF16 route weights."
+    },
+    "routed_mxfp4_swiglu_ordered_fp32_v1": {
+      "operator_family": "routed_mxfp4_swiglu_checked",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "output": "fp32",
+        "weight": "mxfp4"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "routed_mxfp4_swiglu_stage_order"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "reduction_update",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "composite",
+        "order": "stage_ordered",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "E2M1 low nibble first and E8M0 per 32 values. Ordered FP32 block sums. BF16 dots, bias and interleaved SwiGLU stages with upper gate clamp 7, symmetric linear clamp 7, alpha 1.702 and linear offset 1. FP32 route-order sum then BF16."
+    },
     "latent_mxfp4_ordered_fp32_v1": {
       "operator_family": "routed_relu2_experts_checked",
       "status": "validated",

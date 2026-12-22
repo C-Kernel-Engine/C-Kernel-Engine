@@ -160,6 +160,8 @@ against the source shards and links the base and draft arenas. New activation
 pages are private. Keep the source files immutable for the duration of use.
 Rebuild without the flag for a portable bundle.
 
+See the [vision stitching review](https://c-kernel-engine.github.io/C-Kernel-Engine/xray.html#vision-stitching-review) for the Qwen3-VL and Gemma 4 evidence, existing coverage and proposed regression.
+
 ### First-token ranking on provisioned GGUFs
 
 The case manifest records CKE prompt IDs and exact checkpoint digests. It
@@ -277,6 +279,53 @@ scripts and files requiring a specific Make recipe. These narrow replays
 are available on demand. Default nightly keeps its broader targets to avoid
 running the same work twice. A selected suite can still skip on missing
 hardware or assets. Use the audit report for provider-level evidence.
+
+### GPT-OSS checked CPU text sessions
+
+Use the revision and hashes in `version/v8/circuits/components/gpt_oss.json`.
+Place the repository tokenizer.json and the contents of the publisher's
+original directory (config.json and the single 20B or seven 120B safetensors
+files) together under the weights path. Budget space for a second copy of
+the checkpoint. Run from the repository root with the compiler dependencies
+and Clang available.
+
+```bash
+python version/v8/scripts/bringup_checklist_v8.py preflight --model gpt_oss_20b
+python -m version.v8.scripts.build_gpt_oss_v8 weights bundle --variant 20b --context 512
+(cd bundle && ./ck-chat --raw --harness --tokens 5 'The capital of France is')
+(cd bundle && ./ck-chat --tokens 128 'What is 2 + 3? Reply with one digit.')
+(cd bundle && ./ck-chat --tokens 128)
+python -m tests.replay_gpt_oss_session bundle
+python -m server.checked_chat bundle --model gpt-oss --port 8080
+```
+
+Use a fresh destination for each build. For 120B substitute gpt_oss_120b and
+120b. The generated object links into ck-chat. Its runtime files are
+tokens.bin and base/arena.bin. Keep harmony.json for the loopback server.
+The server accepts one user text message and greedy sampling. It returns
+only final-channel text. The diagnostic harness emits raw token IDs, which
+can include intermediate channels. Tool use and multi-turn chat are unsupported.
+The compiled context ceiling is 4096. A successful build does not certify that length.
+
+The nightly v8_gpt_oss suite compares a small generated model
+against propagated PyTorch state across a sliding-window boundary. For a
+provisioned CPU replay, replace the paths and request explicit prefix lengths.
+This verifies packed bytes against the original checkpoint and checks ordered
+expert selections at every step. PyTorch is used only for verification.
+
+```python
+from pathlib import Path
+from server.checked_chat import Worker, dumps
+from version.v8.scripts.bringup_checklist_v8 import capture_checked_prefixes
+worker = Worker(Path("bundle"))
+tokens = worker.encode("The capital of France is")
+worker.close()
+root = Path("build/bringup/gpt_oss_20b")
+root.mkdir(parents=True, exist_ok=True)
+(root / "capture.json").write_text(dumps(dict(
+    runtime=str(Path("bundle").resolve()), checkpoint=str(Path("weights").resolve()), tokens=tokens)))
+print(capture_checked_prefixes(root, root.name, [1, len(tokens)]))
+```
 
 ### Native comparison boundaries
 

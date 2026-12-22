@@ -24,6 +24,19 @@ from version.v8.scripts.xray_numerical_parity_v8 import compare_manifests
 CONTEXTS = (1024, 2048, 4096, 8192, 10240, 32768, 65536)
 ORACLES = ("llama.cpp", "pytorch", "vllm", "sglang")
 NANO = "nemochonk_nano"
+CHECKED = {NANO: ("nemochonk_nano", ("base", "draft")),
+           "gpt_oss_20b": ("gpt_oss", ("base",)),
+           "gpt_oss_120b": ("gpt_oss", ("base",))}
+
+
+def checked_decoder(name, context, variant="base"):
+    if variant not in CHECKED[name][1]:
+        raise ValueError("unsupported checked entry")
+    if name == NANO:
+        from version.v8.scripts.nemochonk_nano_v8 import decoder
+        return decoder(context=context, draft=True) if variant == "draft" else decoder(context=context)
+    from version.v8.scripts.gpt_oss_v8 import decoder
+    return decoder(name.removeprefix("gpt_oss_"), context=context)
 
 
 @lru_cache(None)
@@ -171,14 +184,13 @@ def xray(folder, name, backend, length):
 def capture_checked_prefixes(folder, name, lengths):
     """Verify the checkpoint once and walk a shared prefix with independent states."""
     import tempfile
-    from version.v8.scripts.nemochonk_nano_v8 import decoder
     from version.v8.scripts.xray_checked_sequence_v8 import inspect_sequence, capture_prefixes, verify_weights
 
     config = load(folder / "capture.json")
     runtime = Path(config["runtime"]).resolve()
     if (runtime / "base").is_dir():
         runtime = runtime / "base"
-    seq, ir, identity = inspect_sequence(runtime, decoder)
+    seq, ir, identity = inspect_sequence(runtime, lambda context: checked_decoder(name, context))
     limit, vocab = seq.d["context"], seq.d["vocab"]
     rows, outputs = {}, {}
     for n in lengths:
@@ -217,7 +229,7 @@ def capture_pytorch(folder, name, length):
     """Run the repository's decoder oracle on a trusted, provisioned prefix."""
     from version.v8.scripts.xray_decoder_pytorch_v8 import profile
 
-    if name == NANO:
+    if name in CHECKED:
         return capture_checked_prefixes(folder, name, [length])[str(length)]
     config = load(folder / "capture.json")
     runtime = Path(config["runtime"]).resolve()
@@ -295,15 +307,14 @@ def attempt(fn, *args):
 def check(name, providers, root, generate=False, nano_context=2048, nano_bundle=None, declarations_only=False):
     base = root / name
     entries = {}
-    if name == NANO:
-        from version.v8.scripts.nemochonk_nano_v8 import decoder
+    if name in CHECKED:
         from version.v8.scripts.checked_sequence_v8 import compile_sequence
 
-        for variant in ("base", "draft"):
-            seq = decoder(draft=variant == "draft", context=nano_context)
+        for variant in CHECKED[name][1]:
+            seq = checked_decoder(name, nano_context, variant)
             doc, _ = seq.finish()
             folder = (nano_bundle or base) / variant
-            entry = declaration(doc, providers, V8 / "circuits/components/nemochonk_nano.json")
+            entry = declaration(doc, providers, V8 / f"circuits/components/{CHECKED[name][0]}.json")
             entries[variant] = dict(**entry, context=nano_context)
             if not declarations_only:
                 if generate:
@@ -422,11 +433,11 @@ def main():
     )
     p.add_argument("--artifacts", type=Path, default=ROOT / "build/bringup")
     p.add_argument("--generate", action="store_true", help="build supported checked entries")
-    p.add_argument("--nano-context", type=int, default=2048)
+    p.add_argument("--nano-context", "--checked-context", type=int, default=2048)
     p.add_argument('--nano-worker', action='store_true', help='execute trusted bundle tokenizer and cache replay')
     p.add_argument("--nano-worker-timeout", type=int, default=None, metavar="SECONDS",
                    help="wall clock limit for --nano-worker replay (default 240 seconds)")
-    p.add_argument("--nano-bundle", type=Path, help="inspect existing base/draft bundle read-only")
+    p.add_argument("--nano-bundle", "--checked-bundle", type=Path, help="inspect existing base/draft bundle read-only")
     p.add_argument("--output", type=Path, default=ROOT / "build/bringup-report.json")
     args = p.parse_args()
     if args.nano_worker_timeout is not None and (not args.nano_worker or not 1 <= args.nano_worker_timeout <= MAX_WORKER_TIMEOUT):
@@ -435,7 +446,7 @@ def main():
         p.error('--nano-worker requires verify --model nemochonk_nano --nano-bundle DIR')
     if args.nano_bundle and args.generate:
         p.error("--nano-bundle is read-only; cannot combine with --generate")
-    names = sorted([x.stem for x in (V8 / "circuits").glob("*.json")] + [NANO])
+    names = sorted([x.stem for x in (V8 / "circuits").glob("*.json")] + list(CHECKED))
     requested = [
         n
         for n in names
@@ -463,6 +474,7 @@ def main():
                 "-q",
                 "tests/test_v8_translation_validation.py",
                 "tests/test_v8_wide_decoder.py",
+                "tests/test_v8_gpt_oss.py",
                 "tests/test_v8_kernel_call_abi.py",
             ],
             cwd=ROOT,
@@ -476,7 +488,7 @@ def main():
             run_capture = args.capture_pytorch and (folder / "capture.json").is_file()
             row["xray"] = {}
             for backend in ORACLES:
-                if run_capture and backend == "pytorch" and name == NANO:
+                if run_capture and backend == "pytorch" and name in CHECKED:
                     results = attempt(capture_checked_prefixes, folder, name, CONTEXTS)
                     if results.get("status") == "fail":
                         results = {str(n): results.copy() for n in CONTEXTS}

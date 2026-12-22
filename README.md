@@ -6,7 +6,7 @@
 [![llama.cpp Compatibility](https://github.com/C-Kernel-Engine/C-Kernel-Engine/actions/workflows/llamacpp-rolling-compat.yml/badge.svg)](https://github.com/C-Kernel-Engine/C-Kernel-Engine/actions/workflows/llamacpp-rolling-compat.yml)
 [![Documentation](https://github.com/C-Kernel-Engine/C-Kernel-Engine/actions/workflows/docs.yml/badge.svg)](https://github.com/C-Kernel-Engine/C-Kernel-Engine/actions/workflows/docs.yml)
 
-C-Kernel-Engine (CKE) is a C-first compiler, kernel library, and runtime for transformer inference and training on CPUs. It turns model weights, explicit circuits, and kernel capability maps into inspectable generated C rather than hiding execution behind a general-purpose framework.
+C-Kernel-Engine (CKE) is a declarative, CPU-native numerical compiler and runtime that supports training, inference and serving. Circuits describe the operations. Kernel maps declare which implementations satisfy their requirements. The compiler turns these declarations and model weights into inspectable C.
 
 **Beyond chat:** Read a receipt with [Unlimited-OCR](#document-readers-and-ocr), turn an English document into speech with [Phonon](#additional-model-families), classify a numeric table with [TabPFN](#additional-model-families), or replay a [robot policy on recorded observations](#robotics-and-video). Each entry below links to the setup or the measured result.
 
