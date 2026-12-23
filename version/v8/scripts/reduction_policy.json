@@ -1,0 +1,10 @@
+{
+  "warning": "Preserve valid reduction variants. A mismatch alone does not prove a kernel defect. PyTorch dispatch or reduction order may vary with thread count and CPU geometry. Check actual dispatch and replay identical operands before changing arithmetic. Keep exact gates and tolerances intact. Run make xray-discover XRAY_QUERY=geometry.",
+  "steps": [
+    "Preserve every numerically valid reduction as a named kernel-map variant. Never replace or delete one solely to match a particular oracle build or CPU.",
+    "Replay identical inputs at the first divergent operation. Record dtype, accumulation order, shape, layout, outer and inner threads, affinity, CPU/ISA, cache topology, backend version and actual dispatch.",
+    "Different geometry can change tiling or reduction order. A cross-host mismatch alone proves neither the cause nor which result is more accurate. Check an ordered replay and an independent higher-precision reference. Keep existing tolerances and report failed gates.",
+    "Filter providers by circuit arithmetic first. Benchmark compatible variants on each target before selecting for performance.",
+    "Sweep 1, 2, 4 and 6 threads where available, changing one pool at a time. Record unknown dispatch as unknown. A tolerance pass cannot satisfy an exact gate."
+  ]
+}

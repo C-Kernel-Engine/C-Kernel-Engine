@@ -388,7 +388,7 @@ ifdef USE_MKL
     CFLAGS += -DUSE_MKL -I$(MKL_INC)
     LDFLAGS += -L$(MKL_LIB) -lmkl_rt -Wl,-rpath,$(MKL_LIB)
     LDFLAGS += -L$(INTEL_COMPILER_LIB) -Wl,-rpath,$(INTEL_COMPILER_LIB)
-    $(if $(filter show-ai-families ai-compatibility,$(MAKECMDGOALS)),,$(info Building with Intel MKL backend for GEMM))
+    $(if $(filter %-discover %-discovery show-ai-families ai-compatibility,$(MAKECMDGOALS)),,$(info Building with Intel MKL backend for GEMM))
 endif
 
 # Add oneDNN support
@@ -409,16 +409,16 @@ ifdef USE_ONEDNN
     endif
     CFLAGS += -DUSE_ONEDNN -I$(DNNL_INC)
     LDFLAGS += -L$(DNNL_LIB) -ldnnl -Wl,-rpath,$(DNNL_LIB)
-    $(if $(filter show-ai-families ai-compatibility,$(MAKECMDGOALS)),,$(info Building with Intel oneDNN backend for GEMM))
+    $(if $(filter %-discover %-discovery show-ai-families ai-compatibility,$(MAKECMDGOALS)),,$(info Building with Intel oneDNN backend for GEMM))
 endif
 
 # Default message
 ifndef USE_MKL
 ifndef USE_ONEDNN
 ifneq ($(IS_ARM_ARCH),)
-    $(if $(filter show-ai-families ai-compatibility,$(MAKECMDGOALS)),,$(info Building with native ARM/generic kernels for GEMM))
+    $(if $(filter %-discover %-discovery show-ai-families ai-compatibility,$(MAKECMDGOALS)),,$(info Building with native ARM/generic kernels for GEMM))
 else
-    $(if $(filter show-ai-families ai-compatibility,$(MAKECMDGOALS)),,$(info Building with native AVX kernels for GEMM))
+    $(if $(filter %-discover %-discovery show-ai-families ai-compatibility,$(MAKECMDGOALS)),,$(info Building with native AVX kernels for GEMM))
 endif
 endif
 endif
@@ -606,7 +606,7 @@ ifdef CK_LLAMA_PARITY_ENGINE
 LLAMA_CPP_PARITY_ROOT ?= $(V8_QWEN3VL_ENCODER_PARITY_LLAMA_CPP_ROOT)
 SRCS += src/kernels/attention_oracle_ggml.c
 CFLAGS += -DCK_ENABLE_LLAMA_CPP_PARITY=1 -I$(LLAMA_CPP_PARITY_ROOT)/ggml/include -I$(LLAMA_CPP_PARITY_ROOT)/ggml/src
-$(info Building strict llama.cpp-backed parity engine)
+$(if $(filter %-discover %-discovery,$(MAKECMDGOALS)),,$(info Building strict llama.cpp-backed parity engine))
 endif
 
 QUANT_COMMON_SRCS := src/kernels/dequant_kernels.c \
@@ -4700,6 +4700,10 @@ certify-qwen38-svg-parity:
 		--ctx-len "$${QWEN38_CTX_LEN:-4096}" \
 		--threads "$${CK_NUM_THREADS:-16}"
 
+.PHONY: xray-discover
+xray-discover:
+	@$(PYTHON) version/v8/scripts/discover_xray_v8.py
+
 .PHONY: test-xray-validator-selftest test-bf16-xray xray-vision-parity test-source-integrity test-v8-dsl-policy test-v8-dsl
 test-xray-validator-selftest:
 	@echo "Running X-ray injected-fault validator self-test..."
@@ -4708,6 +4712,7 @@ test-xray-validator-selftest:
 		$(PYTHON) tests/test_v8_xray_validator_selftest.py
 
 test-bf16-xray:
+	@$(PYTHON) -m unittest tests.test_v8_xray_discovery
 	@echo "Running bounded numerical X-ray architecture tests..."
 	@$(PYTHON) -m py_compile \
 		version/v8/scripts/xray_vision_parity_v8.py \
@@ -5370,6 +5375,7 @@ version-history:
 
 help:
 	@echo "C-Kernel-Engine Make targets:"
+	@echo "  make xray-discover    Find X-Ray tools by XRAY_QUERY or use XRAY_FORMAT=json"
 	@echo ""
 	@echo "  ┌─────────────────────────────────────────────────────────────────────┐"
 	@echo "  │  QUICK START (v5 - Recommended)                                     │"

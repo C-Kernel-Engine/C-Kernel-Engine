@@ -199,17 +199,23 @@ def _metadata_fault(subject: Dict[str, Any], oracle: Dict[str, Any], required: I
     return None
 
 
+REDUCTION_POLICY = load_json(Path(__file__).with_name("reduction_policy.json"))
+
 REMEDIATIONS = {
     "MISSING_CHECKPOINT": "Add the semantic checkpoint exporter or backend mapping; do not compare a substitute tensor.",
     "CIRCUIT_PRODUCER_MISMATCH": "Fix the circuit producer/consumer edge or stale backend mapping.",
     "LAYOUT_MISMATCH": "Correct named-axis canonicalization or the declared logical tensor layout.",
     "STORAGE_CONTRACT_MISMATCH": "Declare and implement the backend-matched storage/rounding boundary through the circuit and kernel map.",
-    "REDUCTION_CONTRACT_MISMATCH": "Select or implement a kernel with the required accumulator, reduction, merge, and threading order.",
+    "REDUCTION_CONTRACT_MISMATCH": (
+        "Preserve valid reduction variants. Compare identical operands under the requested accumulator, "
+        "reduction, merge and threading order. Check actual backend dispatch before attributing drift "
+        "to CPU geometry. See make xray-discover XRAY_QUERY=geometry."
+    ),
     "POSITION_CONTRACT_MISMATCH": "Align RoPE/M-RoPE pairing, width, axes, frequency precision, and rounding contract.",
     "NUMERICAL_CONTRACT_MISMATCH": "Register the measured semantic contract and resolve exactly one compatible kernel.",
     "KERNEL_BINDING_MISMATCH": "Fix resolver/lowering propagation; generated IR must retain the exact kernel ID and function.",
     "DIAGNOSTIC_EXPORT_MAPPING": "Fix exporter extent, dtype, shape, or axis metadata before blaming model math.",
-    "KERNEL_IMPLEMENTATION_DIVERGENCE": "Reproduce the checkpoint in the isolated kernel parity test and fix its arithmetic.",
+    "KERNEL_IMPLEMENTATION_DIVERGENCE": "Check inputs, state and layout. Compare isolated ordered replay and an independent higher-precision reference.",
     "NONFINITE_OUTPUT": "Stop at this edge and fix the first NaN/Inf-producing kernel or input contract.",
     "RANKING_DIVERGENCE": "Attribute logits at this teacher-forced position; do not follow independently generated tokens.",
     "STATE_CACHE_DIVERGENCE": "Compare persistent decode with full replay and fix cache/state commit semantics.",
@@ -243,6 +249,7 @@ ARCHITECTURE_POLICY = {
         "removal of implicit assumptions",
     ],
     "forbidden_fix": "Do not add model-name or checkpoint-specific kernel-selection branches to DSL/codegen.",
+    "reduction_policy": " ".join(REDUCTION_POLICY["steps"]),
     "required_kernel_validation": "Kernel arithmetic fixes require isolated scalar/reference parity plus the applicable llama.cpp or PyTorch parity gate.",
 }
 
@@ -563,6 +570,12 @@ def compare_manifests(
             classification, "Inspect the first failing semantic edge and its resolved contract metadata."
         )
 
+        if classification in {
+            "KERNEL_IMPLEMENTATION_DIVERGENCE", "REDUCTION_CONTRACT_MISMATCH",
+            "STORAGE_CONTRACT_MISMATCH", "NUMERICAL_CONTRACT_MISMATCH", "RANKING_DIVERGENCE",
+        }:
+            first_classification["reduction_warning"] = REDUCTION_POLICY["warning"]
+
     planner = _load_planner()
     plan = planner.plan(
         profile,
@@ -618,6 +631,8 @@ def main() -> int:
         print(f"fail_at={divergence.get('checkpoint_id', divergence.get('position', 'ranking'))}")
         print(f"class={divergence.get('classification')}")
         print(f"fix_owner={divergence.get('fix_owner')}")
+        if "reduction_warning" in divergence:
+            print(f"warning={divergence['reduction_warning']}")
         print(f"action={divergence.get('recommended_action')}")
     amplification = (result.get("drift_progression") or {}).get("largest_amplification_boundary")
     if amplification:

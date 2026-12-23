@@ -4,6 +4,10 @@ For numerical mismatches or slow generated code, follow the [oracle replay proce
 
 For model changes, follow the [agent bring-up checklist](docs/site/v8-runbook.html#model-bringup) and record the evidence in your PR.
 
+Run `make xray-discover` before adding a diagnostic. Search with
+`make xray-discover XRAY_QUERY=pytorch` or use `XRAY_FORMAT=json` for agents.
+The [X-Ray guide](docs/site/xray.html#discovery) explains coverage and evidence.
+
 ## Git Workflow (v6.6+)
 
 All code changes must go through branches and pass tests before merging to `main`.
@@ -99,6 +103,18 @@ python3 scripts/check_execution_boundary.py origin/main HEAD --body-file /path/t
 ```
 
 ### Reduction contracts for v8 callers
+
+Run `make xray-discover XRAY_QUERY=geometry` before changing arithmetic.
+Preserve a valid provider under its existing contract. If an oracle needs a
+different order, register a distinct variant and test both on identical
+rounding-sensitive inputs. Verify the resolver rejects incompatible substitutions.
+For an actual defect, document the violated contract and add a failing regression.
+
+Record the baseline and candidate with the same inputs, CPU affinity and build.
+Vary outer and inner thread counts separately. Record observed backend dispatch
+or mark it unknown. Compare against ordered replay and higher precision.
+Only rank providers that satisfy the requested arithmetic and all applicable
+gates. Passing a tolerance cannot replace an exact check.
 
 Declare the numerical operation at each reduction site. Check the kernel map
 and implementation for accumulator precision and summation order. For example,
