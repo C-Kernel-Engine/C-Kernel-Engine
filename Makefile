@@ -9931,6 +9931,12 @@ v8-provider-edge-replay:
 		tests/test_v8_cosmos_camera_policy_step.py::test_camera_conditions_the_native_joint_policy_step \
 		tests/test_v8_unlimited_ocr_bridge.py::test_generated_bridge_rejects_old_features_and_frames_rows
 
+.PHONY: xray-prefix
+xray-prefix:
+	@$(PYTHON) -m tests.replay_checked_prefixes --model "$(MODEL)" \
+	    --artifacts "$(ARTIFACTS)" $(if $(REPORT),--report "$(REPORT)") \
+	    $(if $(ROUNDS),profile,compare) "$(UPSTREAM)" $(if $(ROUNDS),--rounds "$(ROUNDS)")
+
 .PHONY: bringup-checklist
 bringup-checklist:
 	@$(PYTHON) version/v8/scripts/bringup_checklist_v8.py $(if $(ACTION),$(ACTION),verify) --model "$(MODEL)" $(BRINGUP_ARGS)

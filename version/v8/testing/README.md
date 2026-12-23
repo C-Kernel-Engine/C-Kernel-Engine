@@ -364,6 +364,49 @@ rank change. Equal rankings can still have different logits. The caller
 is responsible for the provenance of the independent export. This test
 is separate from the full context ladder in `make bringup-checklist`.
 
+### Compare and time a trusted checked prefix
+
+After the capture and upstream export above, run either command with a fresh
+report path. Only run the timed mode on a trusted local bundle. It loads
+the shared library named by the capture. Archive comparison alone does
+not run the model. Use the original capture host and paths.
+
+```sh
+make xray-prefix MODEL=gpt_oss_20b ARTIFACTS=build/bringup/gpt_oss_20b \
+    UPSTREAM=upstream.npz REPORT=ranking.json
+make xray-prefix MODEL=gpt_oss_20b ARTIFACTS=build/bringup/gpt_oss_20b \
+    UPSTREAM=upstream.npz ROUNDS=5 REPORT=profile.json
+```
+
+Both modes recheck ordered X-Ray evidence and upstream token alignment.
+The margins describe the top two scores in each implementation. The gaps
+compare the winners against each other in each implementation. A tie count
+above one calls for inspecting tie breaking. A ranking difference returns
+failure even if both ordered replays are exact. The source string is a
+caller label. Keep the upstream revision, settings and script alongside it.
+
+Timed mode additionally verifies the live circuit, build and packed weights.
+It warms one complete prefix, clears mutable state between rounds and checks
+the FP32 logit bytes at every step against the saved X-Ray tensor hash.
+The report includes CPU affinity, individual rounds, per-position medians
+and the median sum of generated entry times. The timer includes the ctypes
+call. It excludes tokenization, file verification, state copies between calls,
+hashing and sampling. Record host load and paging separately. This is neither
+batched prefill throughput nor an application latency comparison.
+
+| Model | First comparison to run | Performance follow-up after parity |
+|---|---|---|
+| GPT-OSS 20B and 120B | Verify MXFP4 layout, selected expert IDs and sink attention on the same token prefix | Separate resident expert reads from cold paging and extend past the sliding window |
+| LFM2 | Check convolution history before and after three positions, then GQA cache updates | Time narrow projections separately from recurrent state copies |
+| DeepSeek-V2-Lite | Compare MLA caches, top-six IDs and weights before expert mixing | Profile cache growth and routed projections independently |
+| GLM-4.6V-Flash text | Check partial rotary pairs and the first changed hidden state when final ranking reverses | Keep ranking failures visible even when collecting diagnostic samples |
+
+For GGUF, first compare identical packed weights and quantization blocks
+against llama.cpp. Compare the original BF16 checkpoint separately to
+estimate quantization drift. Never substitute the second comparison for
+the first. Muse uses its own trajectory and channel verifier and is outside
+this command's checked single-token interface.
+
 ### Native comparison boundaries
 
 The SSM convolution test compares each output independently against scalar
