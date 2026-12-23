@@ -1029,11 +1029,11 @@
     </header>
     <main>
 <h1>v8 training kernel capability ledger</h1>
-<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>c9b4e096a9069a0d6c465804e2fb312ee17692fbe74b1a2d4c87c112407e8db0</code>; provider maps: 851.</p>
+<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>886deed49296245c425cfa88b5ce084d6baec64ce2d67498e652eaa4c86428ed</code>; provider maps: 852.</p>
 <p>This is a <strong>map inventory, not a training PASS</strong>. A backward declaration means a backward provider is registered; it does not prove matching geometry, selection by a generated circuit, or executed PyTorch parity. BF16-tagged includes storage or arithmetic tags. Quantized forward maps do not imply quantized-base gradients or QLoRA support. Direct executed evidence: <code>NOT_MEASURED_BY_MAP_INVENTORY</code>.</p>
 <p><strong>Authoring, lowering, and execution are separate.</strong> The public <code>cke.nn</code> module list below comes from its Python source. A class existing there does not establish that v8 can lower it, select a backward provider, or certify a generated training run. Exact kernel-map operation names are not automatically equivalent to Python modules.</p>
 <table class="table"><thead><tr><th>Dtype family</th><th>Provider maps</th><th>Forward or unspecified</th><th>Declared training forward</th><th>Declared backward</th><th>Backward-named without mode</th><th>Maps with registered tests</th></tr></thead><tbody>
-<tr><td>fp32-tagged</td><td>487</td><td>434</td><td>35</td><td>53</td><td>0</td><td>487</td></tr>
+<tr><td>fp32-tagged</td><td>488</td><td>435</td><td>35</td><td>53</td><td>0</td><td>488</td></tr>
 <tr><td>bf16-tagged</td><td>213</td><td>208</td><td>2</td><td>5</td><td>0</td><td>213</td></tr>
 <tr><td>quantized</td><td>125</td><td>124</td><td>1</td><td>1</td><td>0</td><td>125</td></tr>
 <tr><td>unspecified</td><td>26</td><td>26</td><td>1</td><td>0</td><td>0</td><td>26</td></tr>
@@ -1472,7 +1472,7 @@
 <tr><td>fp32-tagged</td><td>ssm_conv1d_backward</td><td>1</td><td>ssm_conv1d_backward</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>standardize_vector_f32_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>swiglu</td><td>4</td><td>swiglu_backward_exact</td><td>—</td></tr>
-<tr><td>fp32-tagged</td><td>tanh_strided_checked</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>tanh_strided_checked</td><td>2</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>tensor_axis</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>tensor_binary</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>tensor_constant</td><td>1</td><td>—</td><td>—</td></tr>
@@ -1556,7 +1556,7 @@
 <tr><td>unspecified</td><td>speculative_commit_or_reject</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>unspecified</td><td>tokenizer</td><td>1</td><td>—</td><td>—</td></tr>
 </tbody></table>
-<details><summary>All 851 provider maps</summary>
+<details><summary>All 852 provider maps</summary>
 <table class="table"><thead><tr><th>Map</th><th>Provider ID</th><th>Operation</th><th>Dtype family</th><th>Backward mode</th><th>Registered test</th></tr></thead><tbody>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/adamw_update_f32.json">version/v8/kernel_maps/adamw_update_f32.json</a></td><td>adamw_update_f32</td><td>optimizer</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/adaptive_residual_rows_f32_checked.json">version/v8/kernel_maps/adaptive_residual_rows_f32_checked.json</a></td><td>adaptive_residual_rows_f32_checked</td><td>adaptive_residual_rows_f32_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -2374,6 +2374,7 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/swiglu_forward_ggml.json">version/v8/kernel_maps/swiglu_forward_ggml.json</a></td><td>swiglu_forward_ggml</td><td>swiglu</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/swiglu_forward_pytorch_bf16_storage.json">version/v8/kernel_maps/swiglu_forward_pytorch_bf16_storage.json</a></td><td>swiglu_forward_pytorch_bf16_storage</td><td>swiglu</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tanh_strided_f32_checked.json">version/v8/kernel_maps/tanh_strided_f32_checked.json</a></td><td>tanh_strided_f32_checked</td><td>tanh_strided_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tanh_strided_poly9_f32_checked.json">version/v8/kernel_maps/tanh_strided_poly9_f32_checked.json</a></td><td>tanh_strided_poly9_f32_checked</td><td>tanh_strided_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_axis_f32_checked.json">version/v8/kernel_maps/tensor_axis_f32_checked.json</a></td><td>tensor_axis_f32_checked</td><td>tensor_axis</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_binary_f32_checked.json">version/v8/kernel_maps/tensor_binary_f32_checked.json</a></td><td>tensor_binary_f32_checked</td><td>tensor_binary</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/tensor_constant_f32_checked.json">version/v8/kernel_maps/tensor_constant_f32_checked.json</a></td><td>tensor_constant_f32_checked</td><td>tensor_constant</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>

@@ -7,5 +7,6 @@ var ckernel__strided__unary__checked_8h =
     [ "prefix_pad_channel_rows_f32_checked", "ckernel__strided__unary__checked_8h.html#ae28d9910c29b32636702362ac82bc947", null ],
     [ "silu_strided_f32_checked", "ckernel__strided__unary__checked_8h.html#ace8266af93c1b83cc605aee00ae5817b", null ],
     [ "tanh_strided_f32_checked", "ckernel__strided__unary__checked_8h.html#ab48429adec8e00c200e6545217fa4496", null ],
+    [ "tanh_strided_poly9_f32_checked", "ckernel__strided__unary__checked_8h.html#a9e035bc8b048a41a9a278cfbc7b0c778", null ],
     [ "transpose_strided_f32_checked", "ckernel__strided__unary__checked_8h.html#a5dabfe24b21bfc21d152299db89e093d", null ]
 ];

@@ -1,5 +1,6 @@
 var NAVTREEINDEX20 =
 {
+"kokoro__shape__bounds_8c.html#a6e9dd3692c2772fcd7b34548215ac63b":[2,0,1,1,134,0],
 "kokoro__shape__bounds_8c.html#adbbc04010193d2f3eafd68457c75a0dc":[2,0,1,1,134,1],
 "kokoro__shape__bounds_8c_source.html":[2,0,1,1,134],
 "kv__cache__kernels_8c.html":[2,0,1,1,135],
@@ -248,6 +249,5 @@ var NAVTREEINDEX20 =
 "mega__fused__attention__avx_8c.html#a8dac2945f1e6614acad014658a67c25c":[2,0,1,1,0,3,5],
 "mega__fused__attention__avx_8c.html#ab74480f5b3519b41f21a0f8c25fd6498":[2,0,1,1,0,3,17],
 "mega__fused__attention__avx_8c.html#abb23ccebfb6305a7d1b4f76e35587484":[2,0,1,1,0,3,8],
-"mega__fused__attention__avx_8c.html#ad3b0b6d8d5d3de58e5d56ce84e667b20":[2,0,1,1,0,3,9],
-"mega__fused__attention__avx_8c.html#aec2d9f29e69cc84b40b2a6504a54d812":[2,0,1,1,0,3,0]
+"mega__fused__attention__avx_8c.html#ad3b0b6d8d5d3de58e5d56ce84e667b20":[2,0,1,1,0,3,9]
 };
