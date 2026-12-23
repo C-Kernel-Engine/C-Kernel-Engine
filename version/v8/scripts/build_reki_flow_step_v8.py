@@ -2,7 +2,7 @@
 
 from version.v8.scripts.build_reki_action_stack_v8 import build_circuit as expert_stack
 from version.v8.scripts.build_reki_adaptive_norm_v8 import build_circuit as adaptive_norm
-from version.v8.scripts.checked_circuit_authoring_v8 import execution_port, linear
+from version.v8.scripts.checked_circuit_authoring_v8 import execution_port, linear, linear_fp64_contract
 
 
 def build_circuit(actions, *, register_rows, prior_rows, source_rows, action_width=32, valid_action_width=None, **geometry):
@@ -13,6 +13,7 @@ def build_circuit(actions, *, register_rows, prior_rows, source_rows, action_wid
     rows = actions + register_rows
     graph, config, weights = expert_stack(rows, register_rows, prior_rows, source_rows, **geometry)
     width, layers = geometry["width"], geometry["layers"]
+    graph.setdefault("required_numerical_contracts", {})["linear_rows_checked"] = linear_fp64_contract()
     graph["name"] = "reki_flow_step"
     graph["native_entry"]["function"] = "ck_reki_flow_step"
     body = graph["block_types"]["block"]["body"]

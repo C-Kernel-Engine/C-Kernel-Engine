@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cke.v8.conv1d_frame_geometry",
+  "description": "Observed internal schedule of audio_conv1d_compute_avx2 and its optional output-channel pool. These tile widths are not caller-selectable.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "kind", "selection", "numerical_contract", "required_isa",
+    "vector_axis", "lanes", "interior_tiles", "vector_stride", "boundary",
+    "fallback", "reduction_axes", "split_reduction"
+  ],
+  "properties": {
+    "schema_version": {"const": 1},
+    "kind": {"const": "conv1d_frame_tiles"},
+    "selection": {"const": "internal"},
+    "numerical_contract": {"type": "string", "minLength": 1},
+    "required_isa": {"const": ["avx2", "fma"]},
+    "vector_axis": {"const": "output_frames"},
+    "lanes": {"const": 8},
+    "interior_tiles": {
+      "description": "Greedy order for complete in-bounds windows including dilation. Smaller residuals use the boundary path.",
+      "const": [32, 8]
+    },
+    "vector_stride": {"const": 1},
+    "boundary": {"const": "scalar_fma"},
+    "fallback": {"const": "scalar_fma", "description": "Non-unit stride or fewer than eight frames after ISA checks. Unsupported CPUs still reject the provider."},
+    "reduction_axes": {"const": ["input_channels", "kernel_taps"]},
+    "split_reduction": {"const": false},
+    "parallel": {
+      "description": "All minima apply after clamping workers to pool capacity and output channels. Otherwise execute inline.",
+      "const": {"axis": "output_channels", "min_workers": 2, "min_channels": 8, "min_output_frames": 16}
+    }
+  }
+}

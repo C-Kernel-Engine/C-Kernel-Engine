@@ -15,6 +15,11 @@
     "attention_ranges_checked_bf16.json",
     "attention_ranges_checked_bf16_pv_f32.json"
   ],
+  "tests/test_v8_audio_source_projection_generated.py::GeneratedSourceProjectionTest::test_opt_in_source_projection": [
+    "audio_harmonic_source_checked_f32.json",
+    "linear_rows_checked_f32.json",
+    "tanh_strided_poly9_f32_checked.json"
+  ],
   "tests/test_v8_bf16_packed_bias.py::test_packed_bias_before_final_rounding": [
     "linear_rows_bias_bf16_packed_checked.json"
   ],
@@ -170,10 +175,16 @@
   "tests/test_v8_dense_contracts.py::test_generated_yarn_context_boundary": [
     "yarn_rope_cache_contiguous_positions_f32.json"
   ],
-  "tests/test_v8_direct_layout_attention.py::test_generated_gemma4_fp32_decode_providers": [
-    "attention_forward_decode_head_major_gqa_f16cache_gemma4_contract_online_fp32_input.json",
-    "attention_forward_decode_head_major_gqa_f16cache_gemma4_contract_regular_fp32_input.json",
-    "attention_forward_decode_head_major_gqa_f16cache_sliding_gemma4_contract_online_fp32_input.json",
+  "tests/test_v8_direct_layout_attention.py::test_generated_gemma4_fp32_decode_providers[online-0]": [
+    "attention_forward_decode_head_major_gqa_f16cache_gemma4_contract_online_fp32_input.json"
+  ],
+  "tests/test_v8_direct_layout_attention.py::test_generated_gemma4_fp32_decode_providers[online-13]": [
+    "attention_forward_decode_head_major_gqa_f16cache_sliding_gemma4_contract_online_fp32_input.json"
+  ],
+  "tests/test_v8_direct_layout_attention.py::test_generated_gemma4_fp32_decode_providers[regular-0]": [
+    "attention_forward_decode_head_major_gqa_f16cache_gemma4_contract_regular_fp32_input.json"
+  ],
+  "tests/test_v8_direct_layout_attention.py::test_generated_gemma4_fp32_decode_providers[regular-13]": [
     "attention_forward_decode_head_major_gqa_f16cache_sliding_gemma4_contract_regular_fp32_input.json"
   ],
   "tests/test_v8_glm4v.py::test_generated": [
@@ -585,9 +596,17 @@
     "routed_relu2_experts_checked_iq4_nl_q8_activation.json",
     "sigmoid_topk_router_weight_bias_checked_f32.json"
   ],
+  "tests/test_v8_numerical_contract_coverage.py::test_generated_position_variants": [
+    "position_embeddings_add_tiled_2d_align_corners.json",
+    "position_embeddings_add_tiled_2d_align_corners_ggml.json"
+  ],
   "tests/test_v8_packed_lora_training.py::test_generated_packed_projection_adjoint": [
     "packed_projection_backward.json",
     "packed_projection_forward.json"
+  ],
+  "tests/test_v8_qwen3vl_template.py::test_generated_mixed_vision_projection": [
+    "gemm_nt_f16.json",
+    "gemm_nt_f16_fp32_input.json"
   ],
   "tests/test_v8_reki_action_stack.py::test_generated_expert_stack[1-0]": [
     "adaptive_rmsnorm_rows_bf16_checked.json",

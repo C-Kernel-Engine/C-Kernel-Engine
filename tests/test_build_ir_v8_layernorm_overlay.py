@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -49,6 +50,9 @@ def _layernorm_manifest() -> dict:
     add("v.blk.0.ln1.weight", "fp32", [128])
     add("v.blk.0.ln1.bias", "fp32", [128])
 
+    source = ROOT / "version/v8/circuits/audio_transformer_encoder.json"
+    rule = json.loads(source.read_text())["required_numerical_contracts"]["layernorm"]
+    rule["checkpoint"]["id"] = "layernorm_overlay_smoke.ln1.output"
     return {
         "config": {
             "model": "layernorm_overlay_smoke",
@@ -69,6 +73,7 @@ def _layernorm_manifest() -> dict:
             "version": 3,
             "name": "layernorm_overlay_smoke",
             "family": "decoder",
+            "required_numerical_contracts": {"layernorm": rule},
             "sequence": ["decoder"],
             "block_types": {
                 "decoder": {
@@ -88,7 +93,13 @@ def _layernorm_manifest() -> dict:
 
 
 class BuildIrV8LayernormOverlayTests(unittest.TestCase):
-    def test_registry_overlay_exposes_layernorm_kernel(self) -> None:
+    def test_generic_layernorm_requires_explicit_arithmetic(self):
+        manifest = _layernorm_manifest()
+        del manifest["template"]["required_numerical_contracts"]
+        with self.assertRaisesRegex(RuntimeError, "HARD CIRCUIT REDUCTION FAULT.*layernorm"):
+            build_ir_v8.build_ir1_direct(manifest, ROOT / "tests/synthetic.json", mode="prefill")
+
+    def test_registry_exposes_layernorm_kernel(self) -> None:
         registry = build_ir_v8.load_kernel_registry()
         ids = {kernel["id"] for kernel in registry.get("kernels", [])}
         self.assertIn("layernorm_forward", ids)

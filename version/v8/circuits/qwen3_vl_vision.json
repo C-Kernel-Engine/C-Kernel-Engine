@@ -1,4 +1,8 @@
 {
+  "storage_reductions": {
+    "patch_projection_image": ["patch_projection_image"],
+    "projection": ["patch_proj", "patch_proj_aux", "mlp_up", "mlp_down", "out_proj", "qkv_packed_proj", "projector_fc1", "projector_fc2"]
+  },
   "version": 4,
   "name": "qwen3_vl_vision",
   "family": "vision_transformer_with_branches",
@@ -129,7 +133,7 @@
     "add_stream": "add_stream_reorder_2d",
     "position_embeddings": {
       "default": "position_embeddings_add_tiled_2d",
-      "align_corners_bilinear": "position_embeddings_add_tiled_2d_align_corners"
+      "align_corners_bilinear": "position_embeddings_add_tiled_2d_align_corners_ggml"
     },
     "spatial_merge": "spatial_merge_contiguous_tiled",
     "branch_spatial_merge": "spatial_merge_contiguous_tiled",
@@ -167,6 +171,28 @@
     }
   },
   "required_numerical_contracts": {
+    "vision.frontend.patch_projection.fp16_operands": {
+      "op": "gemm",
+      "template_ops": ["patch_proj", "patch_proj_aux"],
+      "operation_interface": "gemm.fp32_activation.fp32_weight.fp32_output.v1",
+      "selector": {
+        "config_equals": {"vision_patch_operand_storage": "fp16"},
+        "config_not_equals": {"vision_patch_frontend": "integrated_temporal2"}
+      },
+      "phases": {
+        "prefill": {
+          "contract_id": "fp32_weight_fp32_input_llamafile_x86_native_fp32_output",
+          "validation": "validated",
+          "evidence": "tests/test_v8_qwen3vl_template.py"
+        }
+      },
+      "checkpoint": {
+        "id": "vision.frontend.patch_projection.fp16_operands.output",
+        "producer": "patch_proj",
+        "logical_layout": "token_major",
+        "axis_names": ["token", "channel"]
+      }
+    },
     "vision.frontend.patch_projection.pytorch_onednn_exact": {
       "op": "patch_projection",
       "template_ops": ["patch_projection_image"],
@@ -254,7 +280,7 @@
       },
       "phases": {
         "prefill": {
-          "contract_id": "fp32_tiled_2d_align_corners_contracted",
+          "contract_id": "fp32_tiled_2d_align_corners_ggml_divide_fma",
           "validation": "validated",
           "evidence": "unittest/test_vision.py align-corners oracle and Qwen3-VL call-IR provider selection test"
         }
@@ -667,6 +693,7 @@
       ],
       "selector": {
         "config_not_equals": {
+          "vision_mlp_down_input": "fp32",
           "vision_projection_storage_boundary": "bf16",
           "layer_weight_dtypes.w2": "bf16"
         }
@@ -675,7 +702,37 @@
         "prefill": {
           "contract_id": "fp16_weight_fp16_input_llamafile_x86_native_fp32_output",
           "validation": "validated",
-          "evidence": "unittest/test_f16_gemm_llama_contract.py and Qwen3-VL layer-0 production X-ray at 4032x4304x1152"
+          "evidence": "unittest/test_f16_gemm_llama_contract.py"
+        }
+      },
+      "checkpoint": {
+        "id": "vision.layer.{layer}.mlp.down",
+        "producer": "mlp_down",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      }
+    },
+    "vision.layer.mlp_down.fp16_fp32_input": {
+      "op": "gemm",
+      "template_ops": [
+        "mlp_down"
+      ],
+      "operation_interface": "gemm.fp32_activation.fp16_weight.fp32_output.v1",
+      "selector": {
+        "config_equals": {"vision_mlp_down_input": "fp32"},
+        "config_not_equals": {
+          "vision_projection_storage_boundary": "bf16",
+          "layer_weight_dtypes.w2": "bf16"
+        }
+      },
+      "phases": {
+        "prefill": {
+          "contract_id": "fp16_weight_fp32_input_llamafile_x86_native_fp32_output",
+          "validation": "validated",
+          "evidence": "tests/test_v8_circuit_providers.py::test_mixed_fp16_projection"
         }
       },
       "checkpoint": {

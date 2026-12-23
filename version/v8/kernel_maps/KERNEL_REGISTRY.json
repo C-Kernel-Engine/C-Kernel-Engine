@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 849,
+      "total": 852,
       "by_op": {
         "adaptive_residual_rows_f32_checked": 1,
         "adaptive_rmsnorm_rows_bf16_checked": 1,
@@ -184,7 +184,7 @@
         "gelu": 13,
         "gelu_erf_backward_checked": 2,
         "gelu_tanh_mul_f32_checked": 1,
-        "gemm": 26,
+        "gemm": 27,
         "gemm_backward": 1,
         "gemm_backward_input_accum64_f32": 1,
         "gemma4_per_layer_embed": 1,
@@ -284,7 +284,7 @@
         "plain_gqa_step_checked": 1,
         "ple_gate_conv_inject": 4,
         "ple_ngram_embed": 2,
-        "position_embeddings": 7,
+        "position_embeddings": 8,
         "position_ids": 1,
         "prefix_softmax_rows_checked": 1,
         "prepend_weight_row_bf16_checked": 1,
@@ -410,7 +410,7 @@
         "standardize_vector_f32_checked": 1,
         "swiglu": 5,
         "swiglu_bf16_checked": 1,
-        "tanh_strided_checked": 1,
+        "tanh_strided_checked": 2,
         "tensor_axis": 1,
         "tensor_binary": 1,
         "tensor_constant": 1,
@@ -5695,6 +5695,7 @@
       "_source_file": "attention_cross_backward_checked_f32.json"
     },
     {
+      "numerical_contract": "lp64_sgemm_fp32_qk_softmax_fp64_sum_fp32_pv",
       "id": "attention_cross_sgemm_checked_f32",
       "op": "attention_cross_token_major_checked",
       "runtime_dependencies": [
@@ -7827,6 +7828,37 @@
           }
         ]
       },
+      "numerical_capabilities": [
+        {
+          "contract_id": "attention_decode_fp32_scores_fp64_reduction",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "ck_attention_decode_append_pair_checked_f32",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp64",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
       "tests": {
         "unit": [
           "tests/test_v8_lightning_decode.py"
@@ -10688,7 +10720,8 @@
       },
       "tests": {
         "unit": [
-          "tests/test_v8_direct_layout_attention.py"
+          "tests/test_v8_direct_layout_attention.py",
+          "tests/test_v8_circuit_providers.py"
         ]
       },
       "notes": "Direct token-major physical provider for Gemma4 no-scale causal prefill attention.",
@@ -12317,6 +12350,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "unittest/bf16/test_muse_glimmer_norms_bf16.py"
         ],
         "parity": [
@@ -13135,6 +13169,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "unittest/bf16/test_muse_glimmer_norms_bf16.py"
         ],
         "parity": [
@@ -13854,6 +13889,9 @@
       "op": "attention",
       "variant": "causal_head_major_gqa_prefill_append_f16cache_contract",
       "mode": "prefill",
+      "modes": {
+        "inference": true
+      },
       "contract_schema_version": 1,
       "provides": {
         "execution.phase": [
@@ -13970,7 +14008,10 @@
         "function": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_contract_workspace",
         "c_declaration": "ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_append_f16cache_contract_workspace(const float *q, const uint16_t *k_cache, const uint16_t *v_cache, float *output, int num_heads, int num_kv_heads, int q_tokens, int past_tokens, int cache_capacity, int head_dim, int aligned_head_dim, ck_attention_reduction_t reduction, float *token_workspace, size_t token_workspace_bytes);",
         "sources": [
-          "src/kernels/attention_kernels.c"
+          "src/kernels/attention_kernels.c",
+          "src/kernels/attention_flash_true.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "call_abi": {
@@ -14678,6 +14719,9 @@
       "op": "attention",
       "variant": "gemma4_prefill_append_f16cache_noscale_fp16_q_prob",
       "mode": "prefill",
+      "modes": {
+        "inference": true
+      },
       "contract_schema_version": 1,
       "provides": {
         "execution.phase": [
@@ -14848,7 +14892,9 @@
         "function": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_gemma4_workspace",
         "c_declaration": "ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_append_f16cache_gemma4_workspace(const float *q, const uint16_t *k_cache, const uint16_t *v_cache, float *output, int num_heads, int num_kv_heads, int q_tokens, int past_tokens, int cache_capacity, int head_dim, int aligned_head_dim, ck_attention_reduction_t reduction, float *token_workspace, size_t token_workspace_bytes);",
         "sources": [
-          "src/kernels/attention_kernels.c"
+          "src/kernels/attention_kernels.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "tests": {
@@ -15418,6 +15464,9 @@
       "op": "attention_sliding",
       "variant": "gemma4_prefill_append_f16cache_sliding_noscale_fp16_q_prob",
       "mode": "prefill",
+      "modes": {
+        "inference": true
+      },
       "contract_schema_version": 1,
       "provides": {
         "execution.phase": [
@@ -15590,7 +15639,9 @@
         "function": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_sliding_gemma4_workspace",
         "c_declaration": "ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_append_f16cache_sliding_gemma4_workspace(const float *q, const uint16_t *k_cache, const uint16_t *v_cache, float *output, int num_heads, int num_kv_heads, int q_tokens, int past_tokens, int cache_capacity, int head_dim, int aligned_head_dim, int sliding_window, ck_attention_reduction_t reduction, float *token_workspace, size_t token_workspace_bytes);",
         "sources": [
-          "src/kernels/attention_kernels.c"
+          "src/kernels/attention_kernels.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "tests": {
@@ -15774,10 +15825,64 @@
         ],
         "numerics.attention_reduction": [
           "bf16_pytorch_sdpa",
-          "bf16_pytorch_cpu_flash"
+          "bf16_pytorch_cpu_flash",
+          "bf16_pytorch_cpu_flash_exp_u20_single",
+          "bf16_pytorch_cpu_flash_fexp_u20_single"
         ]
       },
+      "execution_geometry": {
+        "schema_version": 1,
+        "selection": "internal",
+        "kind": "bf16_cpu_flash",
+        "required_isa": [
+          "avx512f"
+        ],
+        "query_rows": 64,
+        "key_tile": 512,
+        "max_head_dim": 512,
+        "vector_axis": "keys",
+        "lanes": 16,
+        "reduction_axes": [
+          "keys"
+        ],
+        "schedules": {
+          "bf16_pytorch_cpu_flash_exp_u20_single": {
+            "exponential": "exp_u20",
+            "sum_vectors": 1
+          },
+          "bf16_pytorch_cpu_flash_fexp_u20_single": {
+            "exponential": "fexp_u20",
+            "sum_vectors": 1
+          },
+          "bf16_pytorch_cpu_flash": {
+            "exponential": "fexp_u20",
+            "sum_vectors": 2
+          }
+        }
+      },
       "supported_reductions": {
+        "bf16_pytorch_cpu_flash_exp_u20_single": {
+          "status": "observed",
+          "function": "attention_forward_causal_head_major_gqa_prefill_full_bf16cache_pytorch_contract",
+          "explicit_selector": true,
+          "selector": "CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH_28",
+          "runtime_dependencies": [
+            "mkl_gemm_bf16bf16f32",
+            "sleef_expf16_u10"
+          ],
+          "notes": "CPU flash with exp_u20 and one sum vector. Check the actual oracle backend and shape before requesting this contract."
+        },
+        "bf16_pytorch_cpu_flash_fexp_u20_single": {
+          "status": "observed",
+          "function": "attention_forward_causal_head_major_gqa_prefill_full_bf16cache_pytorch_contract",
+          "explicit_selector": true,
+          "selector": "CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH_212",
+          "runtime_dependencies": [
+            "mkl_gemm_bf16bf16f32",
+            "sleef_expf16_u10"
+          ],
+          "notes": "CPU flash with fexp_u20 and one sum vector. Check the actual oracle backend and shape before requesting this contract."
+        },
         "bf16_pytorch_cpu_flash": {
           "status": "observed",
           "function": "attention_forward_causal_head_major_gqa_prefill_full_bf16cache_pytorch_contract",
@@ -15898,6 +16003,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "unittest/bf16/test_attention_decode_gqa_pytorch_math_bf16.py"
         ],
         "production_shapes": [
@@ -15910,6 +16016,7 @@
       "_source_file": "attention_forward_causal_head_major_gqa_prefill_full_bf16cache_pytorch_contract.json"
     },
     {
+      "numerical_contract": "unit_scale_shared_qkv_flash_causal_gemma4",
       "id": "attention_forward_causal_head_major_shared_kv_gemma4",
       "op": "attention",
       "variant": "fp32_prefill_head_major_shared_kv",
@@ -15977,6 +16084,7 @@
       "_source_file": "attention_forward_causal_head_major_shared_kv_gemma4.json"
     },
     {
+      "numerical_contract": "unit_scale_shared_qkv_flash_sliding_gemma4",
       "tests": {
         "unit": [
           "tests/test_v8_circuit_providers.py"
@@ -16565,10 +16673,64 @@
         ],
         "numerics.attention_reduction": [
           "bf16_pytorch_sdpa",
-          "bf16_pytorch_cpu_flash"
+          "bf16_pytorch_cpu_flash",
+          "bf16_pytorch_cpu_flash_exp_u20_single",
+          "bf16_pytorch_cpu_flash_fexp_u20_single"
         ]
       },
+      "execution_geometry": {
+        "schema_version": 1,
+        "selection": "internal",
+        "kind": "bf16_cpu_flash",
+        "required_isa": [
+          "avx512f"
+        ],
+        "query_rows": 1,
+        "key_tile": 512,
+        "max_head_dim": 512,
+        "vector_axis": "keys",
+        "lanes": 16,
+        "reduction_axes": [
+          "keys"
+        ],
+        "schedules": {
+          "bf16_pytorch_cpu_flash_exp_u20_single": {
+            "exponential": "exp_u20",
+            "sum_vectors": 1
+          },
+          "bf16_pytorch_cpu_flash_fexp_u20_single": {
+            "exponential": "fexp_u20",
+            "sum_vectors": 1
+          },
+          "bf16_pytorch_cpu_flash": {
+            "exponential": "fexp_u20",
+            "sum_vectors": 2
+          }
+        }
+      },
       "supported_reductions": {
+        "bf16_pytorch_cpu_flash_exp_u20_single": {
+          "status": "observed",
+          "function": "attention_forward_decode_head_major_gqa_bf16cache_pytorch_contract",
+          "explicit_selector": true,
+          "selector": "CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH_28",
+          "runtime_dependencies": [
+            "mkl_gemm_bf16bf16f32",
+            "sleef_expf16_u10"
+          ],
+          "notes": "CPU flash with exp_u20 and one sum vector. Check the actual oracle backend and shape before requesting this contract."
+        },
+        "bf16_pytorch_cpu_flash_fexp_u20_single": {
+          "status": "observed",
+          "function": "attention_forward_decode_head_major_gqa_bf16cache_pytorch_contract",
+          "explicit_selector": true,
+          "selector": "CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH_212",
+          "runtime_dependencies": [
+            "mkl_gemm_bf16bf16f32",
+            "sleef_expf16_u10"
+          ],
+          "notes": "CPU flash with fexp_u20 and one sum vector. Check the actual oracle backend and shape before requesting this contract."
+        },
         "bf16_pytorch_cpu_flash": {
           "status": "observed",
           "function": "attention_forward_decode_head_major_gqa_bf16cache_pytorch_contract",
@@ -19233,6 +19395,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "unittest/bf16/test_muse_glimmer_norms_bf16.py"
         ],
         "parity": [
@@ -19591,6 +19754,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "unittest/bf16/test_muse_glimmer_norms_bf16.py"
         ],
         "parity": [
@@ -19740,7 +19904,11 @@
             "num_heads",
             "head_dim"
           ],
-          "desc": "Query for single token [num_heads, head_dim]"
+          "desc": "Query for single token [num_heads, head_dim]",
+          "layout": "head_major_contiguous",
+          "storage_class": "activation",
+          "access": "read",
+          "consumption": "required"
         },
         {
           "name": "k_cache",
@@ -19750,7 +19918,11 @@
             "cache_capacity",
             "head_dim"
           ],
-          "desc": "K cache [num_kv_heads, max_seq_len, head_dim]"
+          "desc": "K cache [num_kv_heads, max_seq_len, head_dim]",
+          "layout": "head_major_capacity_stride",
+          "storage_class": "state",
+          "access": "read",
+          "consumption": "required"
         },
         {
           "name": "v_cache",
@@ -19760,9 +19932,14 @@
             "cache_capacity",
             "head_dim"
           ],
-          "desc": "V cache [num_kv_heads, max_seq_len, head_dim]"
+          "desc": "V cache [num_kv_heads, max_seq_len, head_dim]",
+          "layout": "head_major_capacity_stride",
+          "storage_class": "state",
+          "access": "read",
+          "consumption": "required"
         }
       ],
+      "weights": [],
       "outputs": [
         {
           "name": "out_token",
@@ -19771,7 +19948,11 @@
             "num_heads",
             "head_dim"
           ],
-          "desc": "Output for single token [num_heads, head_dim]"
+          "desc": "Output for single token [num_heads, head_dim]",
+          "layout": "head_major_contiguous",
+          "storage_class": "activation",
+          "access": "write",
+          "consumption": "required"
         }
       ],
       "dims": [
@@ -19789,11 +19970,127 @@
           "src/kernels/attention_kernels.c"
         ]
       },
-      "notes": "Regular decode attention for head-major KV cache: single query token attends to all KV cache entries (0..kv_tokens-1).",
+      "notes": "Single-query GQA over the live prefix only. OpenMP partitions independent heads, with serial fallback when OpenMP is disabled or CK_SERIAL_ATTENTION is defined.",
+      "contract_schema_version": 1,
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "implementation": {
+        "isa_dispatch": "compile_time",
+        "threading": {
+          "runtime": "openmp",
+          "work_partition": [
+            "independent_heads"
+          ],
+          "dispatch": [
+            "openmp_parallel_for"
+          ],
+          "reduction_order_effect": "none"
+        }
+      },
+      "provides": {
+        "execution.phase": [
+          "decode"
+        ],
+        "tensor.q.dtype": [
+          "fp32"
+        ],
+        "tensor.kv.dtype": [
+          "fp32"
+        ],
+        "tensor.layout": [
+          "head_major"
+        ],
+        "numerics.attention_reduction": [
+          "fp32_online",
+          "f16_online_single_range"
+        ]
+      },
+      "supported_reductions": {
+        "fp32_online": {
+          "status": "validated",
+          "function": "attention_forward_decode_head_major_gqa_regular",
+          "explicit_selector": true,
+          "selector": "ck_strict_parity_enabled() == 0",
+          "notes": "Ordinary decode uses compile-time SIMD with FP32 online softmax."
+        },
+        "f16_online_single_range": {
+          "status": "validated",
+          "function": "attention_forward_decode_head_major_gqa_regular",
+          "explicit_selector": true,
+          "selector": "ck_strict_parity_enabled() == 1",
+          "notes": "Strict parity rounds Q, K, V and each rescaled value update through FP16."
+        }
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "q_token",
+            "source": "scratch:q_scratch",
+            "cast": "const float*",
+            "ports": [
+              "input:q_token"
+            ]
+          },
+          {
+            "name": "k_cache",
+            "source": "runtime:kv_cache_k_layer",
+            "cast": "const float*",
+            "ports": [
+              "input:k_cache"
+            ]
+          },
+          {
+            "name": "v_cache",
+            "source": "runtime:kv_cache_v_layer",
+            "cast": "const float*",
+            "ports": [
+              "input:v_cache"
+            ]
+          },
+          {
+            "name": "out_token",
+            "source": "output:out",
+            "cast": "float*",
+            "ports": [
+              "output:out_token"
+            ]
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:num_heads"
+          },
+          {
+            "name": "num_kv_heads",
+            "source": "dim:num_kv_heads"
+          },
+          {
+            "name": "kv_tokens",
+            "source": "runtime:kv_tokens"
+          },
+          {
+            "name": "cache_capacity",
+            "source": "dim:max_seq_len"
+          },
+          {
+            "name": "head_dim",
+            "source": "dim:head_dim"
+          },
+          {
+            "name": "aligned_head_dim",
+            "source": "dim:head_dim"
+          }
+        ]
+      },
+      "operation_interface": "attention.decode.head_major.fp32.capacity_stride.v1",
       "name": "attention_forward_decode_head_major_gqa_regular",
       "_source_file": "attention_forward_decode_head_major_gqa_regular.json"
     },
     {
+      "numerical_contract": "unit_scale_shared_qkv_flash_causal_gemma4",
       "id": "attention_forward_decode_head_major_shared_kv_gemma4",
       "op": "attention",
       "variant": "fp32_decode_head_major_shared_kv",
@@ -19868,6 +20165,7 @@
       "_source_file": "attention_forward_decode_head_major_shared_kv_gemma4.json"
     },
     {
+      "numerical_contract": "unit_scale_shared_qkv_flash_sliding_gemma4",
       "tests": {
         "unit": [
           "tests/test_v8_circuit_providers.py"
@@ -20303,6 +20601,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_circuit_providers.py",
           "unittest/test_attention_full.py"
         ],
         "bench": [
@@ -20647,12 +20946,12 @@
             "T",
             "D"
           ],
-          "desc": "Query tensor [heads, tokens, head_dim]"
-        }
-      ],
-      "weights": [],
-      "activations": [],
-      "runtime_buffers": [
+          "desc": "Query tensor [heads, tokens, head_dim]",
+          "layout": "head_major_contiguous",
+          "storage_class": "activation",
+          "access": "read",
+          "consumption": "required"
+        },
         {
           "name": "k",
           "dtype": "fp32",
@@ -20661,7 +20960,11 @@
             "S",
             "D"
           ],
-          "desc": "Key tensor [kv_heads, seq_len, head_dim], strided layout"
+          "desc": "Key tensor [kv_heads, seq_len, head_dim], strided layout",
+          "layout": "head_major_strided",
+          "storage_class": "activation",
+          "access": "read",
+          "consumption": "required"
         },
         {
           "name": "v",
@@ -20671,9 +20974,15 @@
             "S",
             "D"
           ],
-          "desc": "Value tensor [kv_heads, seq_len, head_dim], strided layout"
+          "desc": "Value tensor [kv_heads, seq_len, head_dim], strided layout",
+          "layout": "head_major_strided",
+          "storage_class": "activation",
+          "access": "read",
+          "consumption": "required"
         }
       ],
+      "weights": [],
+      "activations": [],
       "outputs": [
         {
           "name": "out",
@@ -20683,7 +20992,11 @@
             "T",
             "D"
           ],
-          "desc": "Attention output [heads, tokens, head_dim]"
+          "desc": "Attention output [heads, tokens, head_dim]",
+          "layout": "head_major_contiguous",
+          "storage_class": "activation",
+          "access": "write",
+          "consumption": "required"
         }
       ],
       "scratch": [
@@ -20795,7 +21108,8 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_attention_full.py"
+          "unittest/test_attention_full.py",
+          "tests/test_v8_circuit_providers.py"
         ],
         "bench": [
           "unittest/test_attention.py"
@@ -20803,7 +21117,114 @@
       },
       "notes": "Gemma4 no-scale full multi-head attention. Gemma4 uses attention_scale=1.0 in llama.cpp, not 1/sqrt(head_dim).",
       "name": "attention_forward_full_head_major_gqa_flash_strided_gemma4",
-      "_source_file": "attention_forward_full_head_major_gqa_flash_strided_gemma4.json"
+      "_source_file": "attention_forward_full_head_major_gqa_flash_strided_gemma4.json",
+      "contract_schema_version": 1,
+      "mode": "prefill",
+      "implementation": {
+        "isa_dispatch": "runtime",
+        "threading": {
+          "runtime": "ck_threadpool",
+          "work_partition": [
+            "independent_query_blocks"
+          ],
+          "dispatch": [
+            "ck_threadpool_dispatch_n"
+          ],
+          "reduction_order_effect": "none"
+        }
+      },
+      "provides": {
+        "execution.phase": [
+          "prefill"
+        ],
+        "tensor.q.dtype": [
+          "fp32"
+        ],
+        "tensor.kv.dtype": [
+          "fp32"
+        ],
+        "tensor.layout": [
+          "head_major"
+        ],
+        "numerics.attention_reduction": [
+          "f16_kv_fp32_online_noscale"
+        ]
+      },
+      "supported_reductions": {
+        "f16_kv_fp32_online_noscale": {
+          "status": "validated",
+          "function": "attention_forward_full_head_major_gqa_flash_strided_gemma4",
+          "explicit_selector": true,
+          "notes": "Bidirectional unit-scale scores with FP32 Q and FP16-rounded K and V. FP32 softmax and value accumulation."
+        }
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "cast": "float*",
+            "name": "q",
+            "source": "scratch:q_scratch",
+            "ports": [
+              "input:q"
+            ]
+          },
+          {
+            "cast": "float*",
+            "name": "k",
+            "source": "scratch:k_scratch",
+            "ports": [
+              "input:k"
+            ]
+          },
+          {
+            "cast": "float*",
+            "name": "v",
+            "source": "scratch:v_scratch",
+            "ports": [
+              "input:v"
+            ]
+          },
+          {
+            "cast": "float*",
+            "name": "output",
+            "source": "output:out",
+            "ports": [
+              "output:out"
+            ]
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:num_heads"
+          },
+          {
+            "name": "num_kv_heads",
+            "source": "dim:num_kv_heads"
+          },
+          {
+            "name": "num_tokens",
+            "source": "dim:seq_len"
+          },
+          {
+            "name": "head_dim",
+            "source": "dim:head_dim"
+          },
+          {
+            "name": "aligned_head_dim",
+            "source": "dim:head_dim"
+          },
+          {
+            "name": "kv_stride_tokens",
+            "source": "dim:max_seq_len"
+          }
+        ]
+      },
+      "operation_interface": "attention.full.head_major.fp32.strided_kv.v1"
     },
     {
       "id": "attention_forward_full_head_major_gqa_ggml_strided",
@@ -21252,6 +21673,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "unittest/bf16/test_attention_storage_contract_bf16.py"
         ]
       },
@@ -30056,6 +30478,30 @@
         "training": false,
         "backward": false
       },
+      "execution_geometry": {
+        "schema_version": 1,
+        "kind": "conv1d_frame_tiles",
+        "selection": "internal",
+        "numerical_contract": "audio_conv1d_checked_x86_avx2_fma_fp32",
+        "required_isa": [
+          "avx2",
+          "fma"
+        ],
+        "vector_axis": "output_frames",
+        "lanes": 8,
+        "interior_tiles": [
+          32,
+          8
+        ],
+        "vector_stride": 1,
+        "boundary": "scalar_fma",
+        "fallback": "scalar_fma",
+        "reduction_axes": [
+          "input_channels",
+          "kernel_taps"
+        ],
+        "split_reduction": false
+      },
       "numerical_capabilities": [
         {
           "contract_id": "audio_conv1d_checked_x86_avx2_fma_fp32",
@@ -30399,6 +30845,36 @@
         "inference": true,
         "training": false,
         "backward": false
+      },
+      "execution_geometry": {
+        "schema_version": 1,
+        "kind": "conv1d_frame_tiles",
+        "selection": "internal",
+        "numerical_contract": "audio_conv1d_checked_x86_avx2_parallel_fp32",
+        "required_isa": [
+          "avx2",
+          "fma"
+        ],
+        "vector_axis": "output_frames",
+        "lanes": 8,
+        "interior_tiles": [
+          32,
+          8
+        ],
+        "vector_stride": 1,
+        "boundary": "scalar_fma",
+        "fallback": "scalar_fma",
+        "reduction_axes": [
+          "input_channels",
+          "kernel_taps"
+        ],
+        "split_reduction": false,
+        "parallel": {
+          "axis": "output_channels",
+          "min_workers": 2,
+          "min_channels": 8,
+          "min_output_frames": 16
+        }
       },
       "numerical_capabilities": [
         {
@@ -31764,6 +32240,30 @@
         "training": false,
         "backward": false
       },
+      "execution_geometry": {
+        "schema_version": 1,
+        "kind": "conv1d_frame_tiles",
+        "selection": "internal",
+        "numerical_contract": "audio_conv1d_dilated_checked_x86_avx2_fma_fp32",
+        "required_isa": [
+          "avx2",
+          "fma"
+        ],
+        "vector_axis": "output_frames",
+        "lanes": 8,
+        "interior_tiles": [
+          32,
+          8
+        ],
+        "vector_stride": 1,
+        "boundary": "scalar_fma",
+        "fallback": "scalar_fma",
+        "reduction_axes": [
+          "input_channels",
+          "kernel_taps"
+        ],
+        "split_reduction": false
+      },
       "numerical_capabilities": [
         {
           "contract_id": "audio_conv1d_dilated_checked_x86_avx2_fma_fp32",
@@ -32113,6 +32613,36 @@
         "inference": true,
         "training": false,
         "backward": false
+      },
+      "execution_geometry": {
+        "schema_version": 1,
+        "kind": "conv1d_frame_tiles",
+        "selection": "internal",
+        "numerical_contract": "audio_conv1d_dilated_checked_x86_avx2_parallel_fp32",
+        "required_isa": [
+          "avx2",
+          "fma"
+        ],
+        "vector_axis": "output_frames",
+        "lanes": 8,
+        "interior_tiles": [
+          32,
+          8
+        ],
+        "vector_stride": 1,
+        "boundary": "scalar_fma",
+        "fallback": "scalar_fma",
+        "reduction_axes": [
+          "input_channels",
+          "kernel_taps"
+        ],
+        "split_reduction": false,
+        "parallel": {
+          "axis": "output_channels",
+          "min_workers": 2,
+          "min_channels": 8,
+          "min_output_frames": 16
+        }
       },
       "numerical_capabilities": [
         {
@@ -35009,6 +35539,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "tests/test_v8_cohere_asr_v2_encoder_block.py",
           "tests/test_v8_kernel_call_abi.py"
         ],
@@ -36834,6 +37365,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "tests/test_v8_cohere_asr_v2_encoder_block.py",
           "tests/test_v8_kernel_call_abi.py"
         ],
@@ -47019,6 +47551,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "tests/test_v8_cohere_asr_v2_decoder.py",
           "tests/test_v8_kernel_call_abi.py"
         ],
@@ -47261,6 +47794,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "tests/test_v8_cohere_asr_v2_decoder.py",
           "tests/test_v8_kernel_call_abi.py"
         ],
@@ -56993,6 +57527,7 @@
       "_source_file": "deepseek_mla_attention_decode_bf16_phases.json"
     },
     {
+      "numerical_contract": "mla_scaled_dot_softmax_weighted_sum_fp32",
       "tests": {
         "unit": [
           "tests/test_v8_circuit_providers.py"
@@ -57177,6 +57712,7 @@
       "_source_file": "deepseek_mla_attention_decode_f32.json"
     },
     {
+      "numerical_contract": "mla_scaled_dot_softmax_weighted_sum_fp32",
       "tests": {
         "unit": [
           "tests/test_v8_circuit_providers.py"
@@ -72866,6 +73402,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "unittest/bf16/test_gelu_pytorch_erf_sleef_storage_bf16.py"
         ]
       },
@@ -75218,6 +75755,7 @@
       "notes": "AMX BF16 16x16x32 tiled GEMM with four output accumulators per packed weight tile, CK threadpool 2D output-tile partitioning, and BF16 RNE output storage.",
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "unittest/bf16/test_gemm_storage_contract_bf16.py"
         ]
       },
@@ -75951,6 +76489,7 @@
       "notes": "PyTorch 2.13 BF16 Linear parity provider pinned to oneDNN 3.12.0 OpenMP at source commit 80afa71049cd69a3df32adcccb623b12cd7baa22. Exactness is defined at a fixed OpenMP thread count.",
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "tests/test_v8_cohere_asr_v2_encoder_block.py"
         ],
         "real_shapes": [
@@ -76164,6 +76703,7 @@
       "notes": "Optional PyTorch BF16 parity provider. Converts FP32 storage to BF16, executes oneDNN 3.7 BRGEMM with BF16 destination preloaded by BF16 bias and a sum post-op, then expands BF16 output to FP32 storage. Exactness is defined at a fixed OpenMP thread count because PyTorch/oneDNN changes K partition and BF16 results across thread counts.",
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "unittest/bf16/test_pytorch_onednn_oracle_contract_bf16.py"
         ],
         "production_oracle": "research/bf16/run_pytorch_onednn_real_shapes.py",
@@ -76724,12 +77264,290 @@
       },
       "tests": {
         "unit": [
-          "tests/test_v8_gemm_f16_clipped_n8.py"
+          "tests/test_v8_gemm_f16_clipped_n8.py",
+          "tests/test_v8_circuit_providers.py"
         ]
       },
       "notes": "Tile eight independent output channels while retaining each channel's original K reduction order, input/output clamps, FP16 activation rounding, and FP32 output. No workspace.",
+      "numerical_capabilities": [
+        {
+          "contract_id": "fp16_weight_clipped_fp16_input_bias_first_ascending_k_fp32_clipped_output",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "gemm_nt_f16_clipped_n8",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "compile_time",
+            "threading": {
+              "runtime": "ck_threadpool",
+              "work_partition": [
+                "independent_rows"
+              ],
+              "dispatch": [
+                "ck_threadpool_parallel_for_n"
+              ],
+              "reduction_order_effect": "none"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
       "name": "gemm_nt_f16_clipped_n8",
       "_source_file": "gemm_nt_f16_clipped_n8.json"
+    },
+    {
+      "id": "gemm_nt_f16_fp32_input",
+      "op": "gemm",
+      "operation_interface": "gemm.fp32_activation.fp16_weight.fp32_output.v1",
+      "selection": {
+        "status": "production",
+        "priority": 220,
+        "equivalence_group": "fp16_weight_fp32_input_llamafile_x86_native_fp32_output",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "physical_contract_version": 1,
+      "variant": "f16_weight_fp32_input",
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp16",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "A",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "token_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B",
+          "dtype": "fp16",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "output_feature_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "feature_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "optional"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "token_major_contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "constraints": {
+        "isa": [
+          "avx",
+          "f16c",
+          "fma"
+        ],
+        "shape_classes": {
+          "M": {
+            "min": 1
+          },
+          "N": {
+            "min": 1
+          },
+          "K": {
+            "min": 1
+          }
+        },
+        "notes": "Independent output dots permit deterministic parallel ownership. The provider uses native-width arithmetic selected at compile time."
+      },
+      "impl": {
+        "function": "gemm_nt_f16_fp32_input",
+        "c_declaration": "void gemm_nt_f16_fp32_input(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_f16.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "execution_geometry": {
+        "schema_version": 1,
+        "kind": "fp16_weight_fp32_activation_dot",
+        "selection": "internal",
+        "numerical_contract": "fp16_weight_fp32_input_llamafile_x86_native_fp32_output",
+        "reduction_axes": [
+          "K"
+        ],
+        "split_reduction": false,
+        "vector_axis": "K",
+        "tail": "scalar",
+        "compiled_paths": [
+          {
+            "required_isa": [
+              "avx512f"
+            ],
+            "lanes": 16
+          },
+          {
+            "required_isa": [
+              "avx",
+              "f16c",
+              "fma"
+            ],
+            "lanes": 8
+          },
+          {
+            "required_isa": [],
+            "lanes": 1
+          }
+        ],
+        "row_dispatch": {
+          "independent_axis": "M",
+          "exclusive_output_threshold": 4096,
+          "unit": "M*N",
+          "min_active_threads": 2,
+          "nested_dispatch": false
+        }
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "fp16_weight_fp32_input_llamafile_x86_native_fp32_output",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "gemm_nt_f16_fp32_input",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "compile_time",
+            "threading": {
+              "runtime": "ck_threadpool",
+              "work_partition": [
+                "independent_rows"
+              ],
+              "dispatch": [
+                "ck_threadpool_parallel_for_n"
+              ],
+              "reduction_order_effect": "none"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "pairwise_tree",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
+      "call_abi": {
+        "version": 1,
+        "last_token_dispatch": "preserve_provider",
+        "params": [
+          {
+            "name": "A",
+            "source": "activation:a",
+            "cast": "const float*",
+            "ports": [
+              "input:A"
+            ]
+          },
+          {
+            "name": "B",
+            "source": "weight:_first_weight",
+            "ports": [
+              "weight:B"
+            ]
+          },
+          {
+            "name": "bias",
+            "source": "weight_f:_bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "C",
+            "source": "output:c",
+            "cast": "float*",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:_m"
+          },
+          {
+            "name": "N",
+            "source": "dim:_output_dim"
+          },
+          {
+            "name": "K",
+            "source": "dim:_input_dim"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_providers.py"
+        ]
+      },
+      "name": "gemm_nt_f16_fp32_input",
+      "_source_file": "gemm_nt_f16_fp32_input.json"
     },
     {
       "id": "gemm_nt_f32_llama_production",
@@ -77084,6 +77902,43 @@
         "schedule": "independent_token_rows",
         "notes": "Exact FP32 NT GEMM. Persistent-pool workers own disjoint token rows while preserving each output element's scalar accumulation order."
       },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "fp32_nt_ascending_k_strict_bias_first_default_bias_last",
+          "status": "validated",
+          "phases": [
+            "prefill",
+            "decode"
+          ],
+          "function": "gemm_nt_fp32_exact_parallel_dispatch",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "compile_time",
+            "threading": {
+              "runtime": "ck_threadpool",
+              "work_partition": [
+                "independent_rows"
+              ],
+              "dispatch": [
+                "ck_threadpool_parallel_for_n"
+              ],
+              "reduction_order_effect": "none"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
       "impl": {
         "function": "gemm_nt_fp32_exact_parallel_dispatch",
         "c_declaration": "void gemm_nt_fp32_exact_parallel_dispatch(const float *A, const float *B, const float *bias, float *C, int M, int N, int K);",
@@ -77142,6 +77997,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_circuit_providers.py",
           "unittest/test_gemm.py",
           "tests/test_v8_qwen3vl_template.py"
         ]
@@ -78008,6 +78864,7 @@
       "_source_file": "gemm_nt_q5_0.json"
     },
     {
+      "numerical_contract": "q5_0_q8_0_block_dot_fp32_prefill",
       "id": "gemm_nt_q5_0_q8_0",
       "op": "gemm",
       "selection": {
@@ -82403,6 +83260,7 @@
       "_source_file": "gemv_q5_0.json"
     },
     {
+      "numerical_contract": "q5_0_q8_0_block_dot_fp32_decode",
       "id": "gemv_q5_0_q8_0",
       "op": "gemv",
       "variant": "q5_0_w_q8_0_a_fp32_out",
@@ -82547,6 +83405,7 @@
       "_source_file": "gemv_q5_0_q8_0.json"
     },
     {
+      "numerical_contract": "q5_0_q8_0_block_dot_fp32_decode",
       "tests": {
         "unit": [
           "tests/test_v8_circuit_providers.py"
@@ -82632,6 +83491,7 @@
       "_source_file": "gemv_q5_0_q8_0_parallel_omp.json"
     },
     {
+      "numerical_contract": "q5_1_weight_q8_1_internal_fp32_output",
       "id": "gemv_q5_1",
       "op": "gemv",
       "batch_decode_two_rows": {
@@ -83282,6 +84142,7 @@
       "_source_file": "gemv_q8_0.json"
     },
     {
+      "numerical_contract": "q8_0_q8_0_block_dot_fp32_decode",
       "id": "gemv_q8_0_q8_0",
       "op": "gemv",
       "variant": "q8_0_w_q8_0_a_fp32_out",
@@ -83554,6 +84415,7 @@
       "_source_file": "gemv_q8_0_q8_0_contract.json"
     },
     {
+      "numerical_contract": "q8_0_q8_0_block_dot_fp32_decode",
       "tests": {
         "unit": [
           "tests/test_v8_circuit_providers.py"
@@ -99068,7 +99930,11 @@
             "T",
             "E"
           ],
-          "desc": "Input activations [tokens, embed_dim]"
+          "desc": "Input activations [tokens, embed_dim]",
+          "layout": "token_major_contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
         }
       ],
       "weights": [
@@ -99078,7 +99944,11 @@
           "shape": [
             "E"
           ],
-          "desc": "LayerNorm scale weight"
+          "desc": "LayerNorm scale weight",
+          "layout": "feature_contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
         },
         {
           "name": "beta",
@@ -99086,7 +99956,11 @@
           "shape": [
             "E"
           ],
-          "desc": "LayerNorm bias weight"
+          "desc": "LayerNorm bias weight",
+          "layout": "feature_contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
         }
       ],
       "activations": [],
@@ -99098,7 +99972,33 @@
             "T",
             "E"
           ],
-          "desc": "Normalized output"
+          "desc": "Normalized output",
+          "layout": "token_major_contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "mean",
+          "dtype": "fp32",
+          "shape": [
+            "T"
+          ],
+          "layout": "token_contiguous",
+          "access": "write",
+          "storage_class": "scratch",
+          "consumption": "optional"
+        },
+        {
+          "name": "rstd",
+          "dtype": "fp32",
+          "shape": [
+            "T"
+          ],
+          "layout": "token_contiguous",
+          "access": "write",
+          "storage_class": "scratch",
+          "consumption": "optional"
         }
       ],
       "scratch": [],
@@ -99125,10 +100025,122 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_layernorm.py"
+          "unittest/test_layernorm.py",
+          "tests/test_v8_circuit_providers.py"
         ]
       },
       "notes": "LayerNorm. Computes: output = ((input - mean) / sqrt(var + eps)) * gamma + beta",
+      "operation_interface": "layernorm.fp32.contiguous.v1",
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "cast": "const float*",
+            "name": "input",
+            "source": "activation:input",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "alt": [
+              "ln1_gamma",
+              "ln2_gamma",
+              "final_ln_weight",
+              "branch_norm_gamma"
+            ],
+            "name": "gamma",
+            "source": "weight_f:gamma",
+            "ports": [
+              "weight:gamma"
+            ]
+          },
+          {
+            "alt": [
+              "ln1_beta",
+              "ln2_beta",
+              "final_ln_bias",
+              "branch_norm_beta"
+            ],
+            "name": "beta",
+            "source": "weight_f:beta",
+            "ports": [
+              "weight:beta"
+            ]
+          },
+          {
+            "cast": "float*",
+            "name": "output",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "mean_cache_slice",
+            "source": "null",
+            "ports": [
+              "output:mean"
+            ]
+          },
+          {
+            "name": "rstd_cache_slice",
+            "source": "null",
+            "ports": [
+              "output:rstd"
+            ]
+          },
+          {
+            "name": "num_tokens_in_slice",
+            "source": "dim:seq_len"
+          },
+          {
+            "name": "d_model",
+            "source": "dim:embed_dim"
+          },
+          {
+            "name": "eps",
+            "source": "dim:rms_eps"
+          }
+        ]
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "layernorm_native_unrolled_fp32_two_pass",
+          "status": "validated",
+          "phases": [
+            "prefill",
+            "decode"
+          ],
+          "function": "layernorm_forward_unrolled_slice",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "compile_time",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "independent_rows"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "none"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "pairwise_tree",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
       "name": "layernorm_forward",
       "_source_file": "layernorm_forward.json"
     },
@@ -99215,7 +100227,8 @@
           "contract_id": "layernorm_fp32_ggml_chunked_contracted",
           "status": "validated",
           "phases": [
-            "prefill"
+            "prefill",
+            "decode"
           ],
           "function": "layernorm_fp32_exact_parallel_dispatch",
           "explicit_selector": true,
@@ -102960,6 +103973,39 @@
           }
         ]
       },
+      "numerical_capabilities": [
+        {
+          "contract_id": "linear_bf16_fp32_eight_fp64_lanes",
+          "status": "validated",
+          "phases": [
+            "prefill",
+            "decode"
+          ],
+          "function": "linear_rows_bf16_lanes_checked_f32",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "ck_threadpool",
+              "work_partition": [
+                "independent_columns"
+              ],
+              "dispatch": [
+                "inline",
+                "ck_threadpool_parallel_for_n"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp64",
+            "merge_order": "ascending_chunk",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
       "tests": {
         "unit": [
           "tests/test_v8_lightning_mtp.py"
@@ -103186,6 +104232,7 @@
       "_source_file": "linear_rows_bf16_packed_checked.json"
     },
     {
+      "numerical_contract": "bf16_rne_activation_bf16_weight_ordered_fp32",
       "id": "linear_rows_bf16_rne_checked_f32",
       "op": "linear_rows_checked_no_bias",
       "operation_interface": "linear.row_major.checked.bf16_rne_activation.ordered_f32.v1",
@@ -103616,6 +104663,7 @@
       "_source_file": "linear_rows_bf16_tree64_checked.json"
     },
     {
+      "numerical_contract": "bf16_expand_fp32_scalar_fp64_accumulation",
       "id": "linear_rows_bf16_weight_checked_f32",
       "op": "linear_rows_checked",
       "operation_interface": "linear.contiguous.checked.bf16_weight.v1",
@@ -104730,7 +105778,7 @@
         "output_channels"
       ],
       "constraints": {
-        "notes": "Runtime AVX2 dispatch may process independent rows or output channels with the identical ordered FP64 multiply/add sequence. Weight validation preserves each output row L1 summation order. Scalar tails and unsupported ISAs preserve the same historical numerical contract ID. No FMA or horizontal reduction is introduced. M, K, N positive; checked physical spans; nonaliasing caller-owned buffers; all accessed inputs and results finite. Rejection leaves all output unchanged. No allocation or global state."
+        "notes": "Runtime AVX2 dispatch may process independent rows or output channels with the identical ordered FP64 multiply/add sequence. Contiguous spans of 64 or more floats can use AVX2 integer magnitude validation. Dense K=9, N=1 specializes the same four-row loop. Weight validation preserves each output row L1 summation order. Scalar tails and unsupported ISAs preserve the same historical numerical contract ID. No FMA or horizontal reduction is introduced. M, K, N positive; checked physical spans; nonaliasing caller-owned buffers; all accessed inputs and results finite. Rejection leaves all output unchanged. No allocation or global state."
       },
       "impl": {
         "function": "linear_rows_checked_f32",
@@ -105812,6 +106860,7 @@
       "_source_file": "linear_rows_dynamic_bias_bf16_checked.json"
     },
     {
+      "numerical_contract": "iq2_xs_q8_k_integer_block_dot_ordered_fp32",
       "id": "linear_rows_iq2_xs_q8_k_checked_f32",
       "op": "linear_rows_checked_no_bias",
       "operation_interface": "linear.row_major.checked.iq2_xs_q8_k_internal.v1",
@@ -106274,6 +107323,39 @@
           }
         ]
       },
+      "numerical_capabilities": [
+        {
+          "contract_id": "linear_modelopt_e4m3fn_fp64",
+          "status": "validated",
+          "phases": [
+            "prefill",
+            "decode"
+          ],
+          "function": "linear_rows_modelopt_e4m3fn_checked_f32",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "ck_threadpool",
+              "work_partition": [
+                "output_tiles"
+              ],
+              "dispatch": [
+                "inline",
+                "ck_threadpool_parallel_for_n"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp64",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
       "tests": {
         "unit": [
           "tests/test_v8_lightning_mtp.py"
@@ -106525,6 +107607,39 @@
           }
         ]
       },
+      "numerical_capabilities": [
+        {
+          "contract_id": "linear_modelopt_nvfp4_fp64",
+          "status": "validated",
+          "phases": [
+            "prefill",
+            "decode"
+          ],
+          "function": "linear_rows_modelopt_nvfp4_checked_f32",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "ck_threadpool",
+              "work_partition": [
+                "output_tiles"
+              ],
+              "dispatch": [
+                "inline",
+                "ck_threadpool_parallel_for_n"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp64",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
       "tests": {
         "unit": [
           "tests/test_v8_lightning_mtp.py"
@@ -106535,6 +107650,7 @@
       "_source_file": "linear_rows_modelopt_nvfp4_checked_f32.json"
     },
     {
+      "numerical_contract": "nvfp4_q8_0_integer_block_dot_fp32",
       "id": "linear_rows_nvfp4_q8_0_checked_f32",
       "op": "linear_rows_checked_no_bias",
       "operation_interface": "linear.row_major.checked.nvfp4_q8_0_internal.v1",
@@ -106755,6 +107871,7 @@
       "_source_file": "linear_rows_nvfp4_q8_0_checked_f32.json"
     },
     {
+      "numerical_contract": "packed_panel32_ascending_k_fp32_fma_bias_last",
       "id": "linear_rows_panel32_checked_f32",
       "op": "linear_rows_checked",
       "operation_interface": "linear.panel32.input_major.checked.fp32.v1",
@@ -107949,6 +109066,7 @@
       "_source_file": "linear_rows_q5_k_checked_f32.json"
     },
     {
+      "numerical_contract": "q5_k_weight_q8_k_activation_block_dot_fp32",
       "id": "linear_rows_q5_k_q8_k_checked_f32",
       "op": "linear_rows_checked_no_bias",
       "operation_interface": "linear.row_major.checked.q5_k_q8_k_internal.v1",
@@ -108965,6 +110083,7 @@
       "_source_file": "linear_rows_q8_0_checked_q8_activation.json"
     },
     {
+      "numerical_contract": "lp64_sgemm_fp32_backend_order_bias_last",
       "id": "linear_rows_sgemm_checked_f32",
       "op": "linear_rows_checked",
       "runtime_dependencies": [
@@ -114237,6 +115356,7 @@
       "_source_file": "moe_swiglu_expert_backward_f32.json"
     },
     {
+      "numerical_contract": "bf16_weights_fp32_activation_swiglu_expert_fp32_accumulation",
       "tests": {
         "unit": [
           "tests/test_v8_circuit_providers.py"
@@ -114632,6 +115752,7 @@
       "_source_file": "moe_swiglu_expert_forward_bf16_stages_f32_accum.json"
     },
     {
+      "numerical_contract": "f32_weights_fp32_activation_swiglu_expert_fp32_accumulation",
       "id": "moe_swiglu_expert_forward_f32",
       "op": "moe_swiglu_expert_mlp",
       "variant": "fp32",
@@ -114750,6 +115871,7 @@
     {
       "tests": {
         "unit": [
+          "tests/test_v8_circuit_providers.py",
           "unittest/test_nvfp4_q8_0.py"
         ]
       },
@@ -118295,6 +119417,7 @@
       "_source_file": "moe_swiglu_shared_backward_f32.json"
     },
     {
+      "numerical_contract": "bf16_weights_fp32_activation_swiglu_shared_fp32_accumulation",
       "tests": {
         "unit": [
           "tests/test_v8_circuit_providers.py"
@@ -118696,6 +119819,7 @@
       "_source_file": "moe_swiglu_shared_forward_bf16_gated.json"
     },
     {
+      "numerical_contract": "f32_weights_fp32_activation_swiglu_shared_fp32_accumulation",
       "id": "moe_swiglu_shared_forward_f32",
       "op": "shared_swiglu_expert_mlp",
       "variant": "fp32",
@@ -118802,6 +119926,7 @@
     {
       "tests": {
         "unit": [
+          "tests/test_v8_circuit_providers.py",
           "unittest/test_nvfp4_q8_0.py"
         ]
       },
@@ -123052,6 +124177,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "unittest/bf16/test_vision_mrope_pytorch_bf16.py"
         ],
         "oracle": "PyTorch Qwen3-VL vision M-RoPE with BF16 storage at the practical 72-dimensional head width"
@@ -126894,6 +128020,7 @@
       ],
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "unittest/bf16/test_patch_projection_pytorch_onednn_bf16.py"
         ],
         "conversion": [
@@ -129995,6 +131122,7 @@
       },
       "id": "position_embeddings_add_tiled_2d_align_corners",
       "op": "position_embeddings",
+      "operation_interface": "position_embeddings.tiled_2d.fp32.v1",
       "variant": "absolute_learned_inplace_tiled_2d_align_corners_fp32",
       "quant": {
         "weight": "fp32",
@@ -130009,6 +131137,10 @@
             "T",
             "E"
           ],
+          "layout": "token_major_contiguous",
+          "access": "read",
+          "storage_class": "scratch",
+          "consumption": "required",
           "desc": "Token-major activation stream already arranged in merged-tile order"
         }
       ],
@@ -130020,6 +131152,10 @@
             "P",
             "E"
           ],
+          "layout": "row_major_contiguous",
+          "access": "read",
+          "storage_class": "parameter",
+          "consumption": "required",
           "desc": "Learned position embeddings stored in row-major patch order"
         }
       ],
@@ -130031,6 +131167,11 @@
             "T",
             "E"
           ],
+          "layout": "token_major_contiguous",
+          "access": "write",
+          "alias_of": "input:x",
+          "storage_class": "scratch",
+          "consumption": "required",
           "desc": "In-place updated activation stream"
         }
       ],
@@ -130052,6 +131193,21 @@
         "inference": true,
         "training": false,
         "backward": false
+      },
+      "execution_geometry": {
+        "schema_version": 1,
+        "kind": "tiled_bilinear",
+        "selection": "internal",
+        "numerical_contract": "fp32_tiled_2d_align_corners_contracted",
+        "required_isa": [],
+        "traversal": "merged_tile_order",
+        "contiguous_axis": "embedding",
+        "reduction_axes": [
+          "corners"
+        ],
+        "split_reduction": false,
+        "coordinate_schedule": "multiply_source_ratio",
+        "corner_schedule": "weighted_row_major"
       },
       "numerical_capabilities": [
         {
@@ -130090,12 +131246,19 @@
           {
             "name": "x",
             "source": "output:x",
-            "cast": "float*"
+            "cast": "float*",
+            "ports": [
+              "input:x",
+              "output:x"
+            ]
           },
           {
             "name": "position_embd",
             "source": "weight:pos_emb",
-            "cast": "const float*"
+            "cast": "const float*",
+            "ports": [
+              "weight:pos_emb"
+            ]
           },
           {
             "name": "grid_h",
@@ -130424,6 +131587,178 @@
       "notes": "Mixed-precision align-corners interpolation selected by the circuit numerical contract; no model-name dispatch is present in the compiler.",
       "name": "position_embeddings_add_tiled_2d_align_corners_fp32_interp_bf16",
       "_source_file": "position_embeddings_add_tiled_2d_align_corners_fp32_interp_bf16.json"
+    },
+    {
+      "tests": {
+        "unit": [
+          "unittest/test_vision.py"
+        ]
+      },
+      "id": "position_embeddings_add_tiled_2d_align_corners_ggml",
+      "op": "position_embeddings",
+      "operation_interface": "position_embeddings.tiled_2d.fp32.v1",
+      "variant": "absolute_learned_inplace_tiled_2d_align_corners_ggml_fp32",
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "E"
+          ],
+          "layout": "token_major_contiguous",
+          "access": "read",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "desc": "Token-major activation stream already arranged in merged-tile order"
+        }
+      ],
+      "weights": [
+        {
+          "name": "pos_emb",
+          "dtype": "fp32",
+          "shape": [
+            "P",
+            "E"
+          ],
+          "layout": "row_major_contiguous",
+          "access": "read",
+          "storage_class": "parameter",
+          "consumption": "required",
+          "desc": "Learned position embeddings stored in row-major patch order"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "E"
+          ],
+          "layout": "token_major_contiguous",
+          "access": "write",
+          "alias_of": "input:x",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "desc": "In-place updated activation stream"
+        }
+      ],
+      "dims": [
+        "grid_h",
+        "grid_w",
+        "embed_dim",
+        "merge_size",
+        "source_grid_size"
+      ],
+      "impl": {
+        "function": "position_embeddings_add_tiled_2d_align_corners_ggml",
+        "c_declaration": "void position_embeddings_add_tiled_2d_align_corners_ggml(float *x, const float *position_embd, int grid_h, int grid_w, int embed_dim, int merge_size, int source_grid_size);",
+        "sources": [
+          "src/kernels/vision_kernels.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "execution_geometry": {
+        "schema_version": 1,
+        "kind": "tiled_bilinear",
+        "selection": "internal",
+        "numerical_contract": "fp32_tiled_2d_align_corners_ggml_divide_fma",
+        "required_isa": [],
+        "traversal": "merged_tile_order",
+        "contiguous_axis": "embedding",
+        "reduction_axes": [
+          "corners"
+        ],
+        "split_reduction": false,
+        "coordinate_schedule": "divide_destination_ratio",
+        "corner_schedule": "horizontal_then_fma"
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "fp32_tiled_2d_align_corners_ggml_divide_fma",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "position_embeddings_add_tiled_2d_align_corners_ggml",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "x",
+            "source": "output:x",
+            "cast": "float*",
+            "ports": [
+              "input:x",
+              "output:x"
+            ]
+          },
+          {
+            "name": "position_embd",
+            "source": "weight:pos_emb",
+            "cast": "const float*",
+            "ports": [
+              "weight:pos_emb"
+            ]
+          },
+          {
+            "name": "grid_h",
+            "source": "dim:vision_grid_h"
+          },
+          {
+            "name": "grid_w",
+            "source": "dim:vision_grid_w"
+          },
+          {
+            "name": "embed_dim",
+            "source": "dim:embed_dim"
+          },
+          {
+            "name": "merge_size",
+            "source": "dim:merge_size"
+          },
+          {
+            "name": "source_grid_size",
+            "source": "dim:source_grid_size"
+          }
+        ]
+      },
+      "notes": "Add align-corners bilinearly interpolated learned position embeddings to a stream in merged-tile traversal.",
+      "name": "position_embeddings_add_tiled_2d_align_corners_ggml",
+      "_source_file": "position_embeddings_add_tiled_2d_align_corners_ggml.json"
     },
     {
       "id": "prefix_cross_entropy_checked_f32",
@@ -136558,6 +137893,7 @@
       },
       "tests": {
         "unit": [
+          "tests/test_v8_platform_oracles.py",
           "unittest/bf16/test_recurrent_dt_gate_pytorch_fp32.py"
         ],
         "parity": [
@@ -142280,7 +143616,11 @@
             "T",
             "E"
           ],
-          "desc": "Input activations [tokens, embed_dim]"
+          "desc": "Input activations [tokens, embed_dim]",
+          "layout": "token_major_contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
         }
       ],
       "weights": [
@@ -142290,7 +143630,11 @@
           "shape": [
             "E"
           ],
-          "desc": "RMSNorm scale weight"
+          "desc": "RMSNorm scale weight",
+          "layout": "feature_contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
         }
       ],
       "activations": [],
@@ -142302,7 +143646,11 @@
             "T",
             "E"
           ],
-          "desc": "Normalized output"
+          "desc": "Normalized output",
+          "layout": "token_major_contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
         },
         {
           "name": "rstd",
@@ -142310,7 +143658,12 @@
           "shape": [
             "T"
           ],
-          "desc": "Running stddev (can be used for backward pass)"
+          "desc": "Running stddev (can be used for backward pass)",
+          "layout": "token_contiguous",
+          "access": "write",
+          "storage_class": "scratch",
+          "consumption": "optional",
+          "optional": true
         }
       ],
       "scratch": [
@@ -142488,6 +143841,44 @@
         ]
       },
       "notes": "Root Mean Square Layer Normalization. Computes: output = input / sqrt(mean(x^2) + eps) * gamma",
+      "operation_interface": "rmsnorm.fp32.v1",
+      "modes": {
+        "inference": true,
+        "training": true,
+        "backward": false
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "rmsnorm_native_fp32_lane_sum_strict_scalar",
+          "status": "validated",
+          "phases": [
+            "prefill",
+            "decode"
+          ],
+          "function": "rmsnorm_forward_parallel_dispatch",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "compile_time",
+            "threading": {
+              "runtime": "ck_threadpool",
+              "work_partition": [
+                "independent_rows"
+              ],
+              "dispatch": [
+                "ck_threadpool_parallel_for_n"
+              ],
+              "reduction_order_effect": "none"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "implementation_defined",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
       "name": "rmsnorm_forward",
       "_source_file": "rmsnorm_forward.json"
     },
@@ -142849,6 +144240,35 @@
             "thread_count_changes_arithmetic_order": false,
             "split_strategy": "independent_outputs"
           }
+        },
+        {
+          "contract_id": "rmsnorm_llama_cpu_serial_fp32_output",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "rmsnorm_forward_llama_production",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "compile_time",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "independent_rows"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "none"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp64",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
         }
       ],
       "call_abi": {
@@ -142921,6 +144341,11 @@
       },
       "notes": "FP32 RMSNorm matching llama.cpp CPU production with ordered FP32 square, FP64 scalar accumulation, scalar sqrt then scalar divide, and fused left-associative scale multiplication. The explicit sqrt/divide boundary prevents ICX from substituting vrsqrt14ss plus Newton refinement.",
       "name": "rmsnorm_forward_llama_production",
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
       "_source_file": "rmsnorm_forward_llama_production.json"
     },
     {
@@ -143511,7 +144936,11 @@
           "shape": [
             "T",
             "INPUT_STRIDE"
-          ]
+          ],
+          "layout": "row_major_strided",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
         }
       ],
       "weights": [
@@ -143520,7 +144949,11 @@
           "dtype": "fp32",
           "shape": [
             "D"
-          ]
+          ],
+          "layout": "feature_contiguous",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
         }
       ],
       "outputs": [
@@ -143530,7 +144963,11 @@
           "shape": [
             "T",
             "OUTPUT_STRIDE"
-          ]
+          ],
+          "layout": "row_major_strided",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
         },
         {
           "name": "rstd",
@@ -143538,7 +144975,11 @@
           "shape": [
             "T"
           ],
-          "optional": true
+          "optional": true,
+          "layout": "token_contiguous",
+          "access": "write",
+          "storage_class": "scratch",
+          "consumption": "optional"
         }
       ],
       "dims": [
@@ -143561,6 +145002,99 @@
         ]
       },
       "notes": "RMSNorm over D logical values with independent physical input and output row strides.",
+      "operation_interface": "rmsnorm.fp32.strided.v1",
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "gamma",
+            "source": "weight_f:mla_kv_a_norm",
+            "ports": [
+              "weight:gamma"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "rstd_cache",
+            "source": "null",
+            "ports": [
+              "output:rstd"
+            ]
+          },
+          {
+            "name": "tokens",
+            "source": "dim:seq_len"
+          },
+          {
+            "name": "d_model",
+            "source": "dim:kv_lora_rank"
+          },
+          {
+            "name": "input_stride",
+            "source": "dim:kv_lora_input_dim"
+          },
+          {
+            "name": "output_stride",
+            "source": "dim:kv_lora_rank"
+          },
+          {
+            "name": "eps",
+            "source": "dim:rms_eps"
+          }
+        ]
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "rmsnorm_native_fp32_lane_sum_strict_scalar",
+          "status": "validated",
+          "phases": [
+            "prefill",
+            "decode"
+          ],
+          "function": "rmsnorm_forward_strided_f32",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "compile_time",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "independent_rows"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "none"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "implementation_defined",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
       "name": "rmsnorm_forward_strided_f32",
       "_source_file": "rmsnorm_forward_strided_f32.json"
     },
@@ -143784,6 +145318,11 @@
       "op": "rmsnorm",
       "operation_interface": "rmsnorm.fp32_bf16_values.v1",
       "variant": "muse_centered_pytorch_bf16_storage",
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
       "quant": {
         "weight": "fp32",
         "activation": "fp32",
@@ -143869,6 +145408,38 @@
           }
         ]
       },
+      "numerical_capabilities": [
+        {
+          "contract_id": "muse_centered_rmsnorm_fp32_cascade_rsqrt_bf16_output",
+          "status": "validated",
+          "phases": [
+            "prefill",
+            "decode"
+          ],
+          "function": "rmsnorm_forward_muse_centered_pytorch_bf16_storage",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "compile_time",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "independent_rows"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "none"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "hierarchical_cascade",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
       "call_abi": {
         "version": 1,
         "params": [
@@ -144057,6 +145628,11 @@
       "op": "rmsnorm",
       "operation_interface": "rmsnorm.fp32_bf16_values.v1",
       "variant": "muse_pow_weighted_pytorch_bf16_storage",
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
       "quant": {
         "weight": "fp32",
         "activation": "fp32",
@@ -144142,6 +145718,38 @@
           }
         ]
       },
+      "numerical_capabilities": [
+        {
+          "contract_id": "muse_weighted_rmsnorm_fp32_cascade_rsqrt_bf16_output",
+          "status": "validated",
+          "phases": [
+            "prefill",
+            "decode"
+          ],
+          "function": "rmsnorm_forward_muse_weighted_pytorch_bf16_storage",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "compile_time",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "independent_rows"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "none"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "hierarchical_cascade",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "independent_outputs"
+          }
+        }
+      ],
       "call_abi": {
         "version": 1,
         "params": [
@@ -182162,6 +183770,199 @@
       },
       "name": "tanh_strided_f32_checked",
       "_source_file": "tanh_strided_f32_checked.json"
+    },
+    {
+      "id": "tanh_strided_poly9_f32_checked",
+      "op": "tanh_strided_checked",
+      "operation_interface": "activation.tanh.checked.strided.fp32.v1",
+      "variant": "dense_poly9_small_system_tanhf_fallback",
+      "selection": {
+        "status": "candidate",
+        "priority": 90,
+        "equivalence_group": "tanh_strided_f32_checked",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "C"
+          ],
+          "layout": "row_major_strided",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "C"
+          ],
+          "layout": "row_major_strided",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "input_elements",
+        "input_stride",
+        "output_elements",
+        "output_stride",
+        "rows",
+        "columns"
+      ],
+      "impl": {
+        "function": "tanh_strided_poly9_f32_checked",
+        "c_declaration": "int tanh_strided_poly9_f32_checked(const float *input, size_t input_elements, size_t input_stride, float *output, size_t output_elements, size_t output_stride, size_t rows, size_t columns);",
+        "sources": [
+          "src/kernels/strided_unary_checked.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "tanh_strided_poly9_f32_checked_small",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "tanh_strided_poly9_f32_checked",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "compile_time",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "none"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "none",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:tanh_input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "input_stride",
+            "source": "runtime:tanh_input_stride",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:tanh_output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output_stride",
+            "source": "runtime:tanh_output_stride",
+            "value_type": "size_t"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:tanh_rows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "columns",
+            "source": "runtime:tanh_columns",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_audio_tanh_checked_oracle.py",
+          "tests/test_v8_audio_source_projection_generated.py",
+          "tests/test_v8_kokoro_generated_f0_source.py"
+        ],
+        "oracle": "Independent PyTorch tanh with finite, stride, bounds, and generated composition cases"
+      },
+      "notes": "Explicit opt-in only. For contiguous FP32 spans entirely within [-0.25, 0.25], evaluate odd Taylor degree nine (eight independent AVX2 lanes when compiled for AVX2, scalar tail) in Horner order. Otherwise delegate the complete span to checked system tanhf. Absolute tolerance 2e-7. No reduction or scratch.",
+      "call_constant_contract": {
+        "shape_symbols": {
+          "R": "tanh_rows",
+          "C": "tanh_columns"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "tanh_input_elements",
+            "rows": "tanh_rows",
+            "width": "tanh_columns",
+            "element_bytes": 4,
+            "stride": "tanh_input_stride",
+            "physical_row_stride": true
+          },
+          {
+            "pointer": "output",
+            "elements": "tanh_output_elements",
+            "rows": "tanh_rows",
+            "width": "tanh_columns",
+            "element_bytes": 4,
+            "stride": "tanh_output_stride",
+            "physical_row_stride": true
+          }
+        ]
+      },
+      "constraints": {
+        "notes": "Rows and columns positive; physical spans checked; finite input; disjoint input/output; output unchanged on rejection."
+      },
+      "name": "tanh_strided_poly9_f32_checked",
+      "_source_file": "tanh_strided_poly9_f32_checked.json"
     },
     {
       "id": "tensor_axis_f32_checked",

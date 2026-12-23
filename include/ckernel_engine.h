@@ -443,6 +443,9 @@ void gemm_nt_f16(const float *A,
                  const float *bias,
                  float *C,
                  int M, int N, int K);
+// FP16 weights with FP32 activations retained through the dot product.
+void gemm_nt_f16_fp32_input(const float *A, const void *B, const float *bias,
+                            float *C, int M, int N, int K);
 // SIMD lane count used by the compile-time llama-compatible FP16 dot provider.
 int ck_gemm_nt_f16_simd_lanes(void);
 
@@ -2445,6 +2448,7 @@ typedef enum {
     CK_ATTN_REDUCTION_F16_ONLINE_FP32_INPUT_NOSCALE = 10,
     CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH = 11,  // PyTorch 2.13 paired accumulators
     CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH_212 = 12,  // PyTorch 2.12 single accumulator
+    CK_ATTN_REDUCTION_BF16_PYTORCH_CPU_FLASH_28 = 13,  // PyTorch 2.8 exp_u20, single accumulator
 } ck_attention_reduction_t;
 
 // Research selectors for partitioning independent prefill attention outputs.
@@ -2516,6 +2520,7 @@ int ck_attention_sparse_bf16_pytorch_gqa_available(void);
 // Returns whether the exact native PyTorch BF16 GQA provider can execute in
 // this build and process. This probes required MKL and SLEEF symbols.
 int ck_attention_bf16_pytorch_gqa_available(void);
+int ck_muse_attention_compiled(void);
 
 // Causal prefill over a cache-preserving segment. Current-segment K/V rows
 // must already be appended at [past_tokens, past_tokens + q_tokens).
@@ -5694,6 +5699,13 @@ void embedding_forward_bf16_fp32(const int32_t *token_ids,
 	                                      int merge_size,
 	                                      int source_grid_size);
 	void position_embeddings_add_tiled_2d_align_corners(float *x,
+	                                                    const float *position_embd,
+	                                                    int grid_h,
+	                                                    int grid_w,
+	                                                    int embed_dim,
+	                                                    int merge_size,
+	                                                    int source_grid_size);
+	void position_embeddings_add_tiled_2d_align_corners_ggml(float *x,
 	                                                    const float *position_embd,
 	                                                    int grid_h,
 	                                                    int grid_w,

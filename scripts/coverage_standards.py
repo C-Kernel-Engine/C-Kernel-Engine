@@ -1,0 +1,184 @@
+"""Report v8 declaration gaps using the compiler and the existing coverage inventories."""
+
+import argparse
+from collections import Counter
+import csv
+from html import escape
+import json
+from pathlib import Path
+import sys
+
+from jsonschema import Draft202012Validator
+
+ROOT = Path(__file__).resolve().parents[1]
+V8 = ROOT / "version/v8"
+FIXTURES = ROOT / "tests/fixtures"
+BASELINE = V8 / "contracts/declaration_gaps.tsv"
+sys.path[:0] = [str(ROOT), str(V8), str(V8 / "scripts")]
+
+from scripts import audit_kernel_oracles as oracles
+from version.v8.scripts import audit_kernel_map_interfaces_v8 as interfaces
+from version.v8.scripts.audit_template_circuit_v8 import audit_template_explicit_edges
+from version.v8.scripts.ck_run_v8 import build_kernel_registry
+from version.v8.scripts.contract_inventory_v8 import coverage, reduction_maps
+from version.v8.scripts.strict_json_v8 import load_unique_json
+from dsl_compiler.configuration import _expand_numerical_operations, _load_builtin_template_doc
+from dsl_compiler.ir_lower_2 import load_kernel_call_abis
+from dsl_compiler.reduction_preflight import check_circuit_reductions, missing_reductions
+
+
+def snapshot(lines, filename, errors):
+    actual = list(lines)
+    if actual != (FIXTURES / filename).read_text().splitlines():
+        errors.append(f"Live inventory differs from {filename}")
+    return list(csv.DictReader(actual, delimiter="\t"))
+
+
+def map_row(doc, oracle, reduction, validator):
+    name = doc["id"]
+    abi = doc.get("call_abi")
+    if abi is not None:
+        for error in validator.iter_errors(abi):
+            raise ValueError(f"{name} call_abi{error.json_path}: {error.message}")
+    interface = bool(doc.get("operation_interface"))
+    if interface and not interfaces._has_complete_interface_abi(doc):
+        raise ValueError(f"{name}: interface ports and ABI disagree")
+    return dict(id=name, operation=doc["op"], source=doc["_source_file"],
+                modes=",".join(k for k in ("inference", "training", "backward")
+                               if doc.get("modes", {}).get(k) is True),
+                owned_abi=bool(abi), parameters=len((abi or {}).get("params", [])),
+                interface=interface, reduction=reduction,
+                oracle=(oracle or {}).get("oracle", ""), requires=(oracle or {}).get("requires", []))
+
+
+def scan(errors):
+    for folder in ("kernel_maps", "circuits"):
+        for path in sorted((V8 / folder).glob("*.json")):
+            load_unique_json(path)
+    registry = build_kernel_registry()
+    if registry != load_unique_json(oracles.REGISTRY):
+        raise ValueError("KERNEL_REGISTRY.json differs from the live kernel maps")
+    interfaces.validate_ratchet(interfaces.build_report(), load_unique_json(interfaces.BASELINE))
+    load_kernel_call_abis()
+    load_unique_json(oracles.CONTRACTS)
+    audit = oracles.audit({})
+    evidence = {row["id"]: row["oracle"] for row in audit["kernels"]}
+    for row in audit["kernels"]:
+        if row["missing_files"]:
+            errors.append(f"{row['id']} missing test files {row['missing_files']}")
+    reductions = snapshot(reduction_maps(), "v8_reduction_maps.tsv", errors)
+    rules = {r["provider"]: r["contract/phase/status"] for r in reductions}
+    validator = Draft202012Validator(load_unique_json(V8 / "schemas/kernel_call_abi.schema.json"))
+    providers = registry["kernels"]
+    maps = [map_row(d, evidence[d["id"]], rules.get(d["id"], "outside inventory"), validator)
+            for d in providers]
+    bindings = snapshot(coverage(), "v8_numerical_coverage.tsv", errors)
+    circuits = []
+    for path in sorted((V8 / "circuits").glob("*.json")):
+        name = path.stem
+        doc = _expand_numerical_operations(_load_builtin_template_doc(name))
+        edges = audit_template_explicit_edges(doc)
+        sites = missing_reductions(doc, providers)
+        try:
+            check_circuit_reductions(doc, providers)
+        except (ValueError, RuntimeError) as exc:
+            errors.append(f"{name}: {exc}")
+        modes = Counter(r["mode"] for r in bindings if r["circuit"] == name)
+        composite = audit["composite_circuit_providers"].get(name, {})
+        selected = (composite or audit["declared_circuit_providers"][name])["providers"]
+        circuits.append(dict(id=name, components=composite.get("components", []),
+                             providers=selected, unreviewed=[k for k in selected if not evidence[k]],
+                             production=modes["production"], bringup=modes["bringup"],
+                             explicit=edges["explicit_count"], missing_edges=edges["missing"],
+                             missing_reductions=sites))
+    return dict(maps=maps, circuits=circuits, bindings=bindings)
+
+
+def gaps(report):
+    """Preserve identity and multiplicity. Reductions and modes already have exact fixtures."""
+    for row in report["maps"]:
+        for field in ("owned_abi", "interface", "oracle", "modes"):
+            if not row[field]:
+                yield f"map\t{row['id']}\t{field}"
+    for row in report["circuits"]:
+        for port in row["missing_edges"]:
+            yield f"edge\t{row['id']}\t{port}"
+
+
+def check(report, baseline, strict=False):
+    found = Counter(gaps(report))
+    known = Counter(baseline)
+    errors = [f"New gap {key}" for key in (found - known).elements()]
+    errors.extend(f"Remove resolved baseline entry {key}" for key in (known - found).elements())
+    if strict and (found or any(m["reduction"] == "undeclared" for m in report["maps"])
+                   or any(c["missing_reductions"] or c["bringup"] for c in report["circuits"])):
+        errors.append("Strict mode requires closing all tracked gaps")
+    return errors
+
+
+def markdown(report, errors):
+    lines = ["## CKE v8 declaration standards", "",
+             "**Gate failed**" if errors else "**No new gaps**", ""]
+    if errors:
+        lines.extend(["<pre>", *[escape(e[:500]) for e in errors[:20]], "</pre>", ""])
+    if not report:
+        return "\n".join(lines)
+    maps, circuits = report["maps"], report["circuits"]
+    governed = [m for m in maps if m["reduction"] != "outside inventory"]
+    lines.extend([
+        f"Scanned {len(maps)} kernel maps and {len(circuits)} built-in circuits. "
+        "Static declarations only. Numerical execution and model parity are separate gates.", "",
+        "| Map requirement | Covered | Gap | Total |", "|---|---:|---:|---:|"])
+    for label, rows, key in [
+        ("Explicit execution modes", maps, "modes"),
+        ("Map-owned call ABI", maps, "owned_abi"), ("Interface with matching ABI ports", maps, "interface"),
+        ("Declared reduction or explicit none in tracked families", governed, "reduction"),
+        ("Reviewed comparison registered", maps, "oracle")]:
+        n = sum(bool(r[key]) and r[key] != "undeclared" for r in rows)
+        lines.append(f"| {label} | {n} | {len(rows)-n} | {len(rows)} |")
+    lines.extend(["", "Selections count operation and phase pairs. Composite (*) provider counts include "
+                  "components and bridges. Selection counts are local to each circuit. "
+                  "Edges cover ports checked by the template audit.", "",
+                  "| Circuit | Providers | Unreviewed | Production | Bring-up | Explicit edges | Missing edges | Missing reductions |",
+                  "|---|---:|---:|---:|---:|---:|---:|---:|"])
+    totals = Counter()
+    for c in circuits:
+        counts = [len(c["providers"]), len(c["unreviewed"]), c["production"], c["bringup"],
+                  c["explicit"], len(c["missing_edges"]), sum(c["missing_reductions"].values())]
+        totals.update(dict(enumerate(counts)))
+        name = c["id"] + (" (*)" if c["components"] else "")
+        lines.append(f"| `{name}` | " + " | ".join(map(str, counts)) + " |")
+    lines.append("| Total across circuits | " + " | ".join(str(totals[i]) for i in range(7)) + " |")
+    lines.extend(["", "See maps.csv and standards.json for individual maps, bindings, ports and reduction sites.", ""])
+    return "\n".join(lines)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--strict", action="store_true")
+    args = parser.parse_args()
+    args.out.mkdir(parents=True, exist_ok=True)
+    errors = []
+    report = {}
+    csv_path = args.out / "maps.csv"
+    csv_path.unlink(missing_ok=True)
+    try:
+        report = scan(errors)
+        errors.extend(check(report, BASELINE.read_text().splitlines(), args.strict))
+    except (ValueError, RuntimeError, KeyError, TypeError, OSError, AssertionError) as exc:
+        errors.append(f"{type(exc).__name__} {exc}")
+    if report:
+        with csv_path.open("w", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=list(report["maps"][0]))
+            writer.writeheader()
+            writer.writerows(report["maps"])
+    (args.out / "standards.json").write_text(json.dumps(dict(errors=errors, **report), indent=2) + "\n")
+    summary = markdown(report, errors)
+    (args.out / "summary.md").write_text(summary)
+    print(summary)
+    return int(bool(errors))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

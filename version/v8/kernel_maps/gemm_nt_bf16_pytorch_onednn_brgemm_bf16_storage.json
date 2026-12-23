@@ -52,7 +52,7 @@
   ],
   "notes": "Optional PyTorch BF16 parity provider. Converts FP32 storage to BF16, executes oneDNN 3.7 BRGEMM with BF16 destination preloaded by BF16 bias and a sum post-op, then expands BF16 output to FP32 storage. Exactness is defined at a fixed OpenMP thread count because PyTorch/oneDNN changes K partition and BF16 results across thread counts.",
   "tests": {
-    "unit": ["unittest/bf16/test_pytorch_onednn_oracle_contract_bf16.py"],
+    "unit": ["tests/test_v8_platform_oracles.py", "unittest/bf16/test_pytorch_onednn_oracle_contract_bf16.py"],
     "production_oracle": "research/bf16/run_pytorch_onednn_real_shapes.py",
     "real_shapes": [
       "M=4032,N=3456,K=1152",

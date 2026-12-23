@@ -95,6 +95,17 @@ class BuildIrV8ScaffoldTests(unittest.TestCase):
             with self.subTest(template=name):
                 v7_doc = json.loads((ROOT / "version" / "v7" / "templates" / f"{name}.json").read_text(encoding="utf-8"))
                 v8_doc = json.loads((ROOT / "version" / "v8" / "circuits" / f"{name}.json").read_text(encoding="utf-8"))
+                # The v7 seed has no storage dispatch. Check the complete v8
+                # binding set before comparing the inherited operation graph.
+                storage = {"projection": ["logits", "mlp_down", "mlp_gate_up", "out_proj"]}
+                if name == "qwen35":
+                    storage["projection"] = sorted(storage["projection"] + [
+                        "k_proj", "q_gate_proj", "recurrent_alpha_proj", "recurrent_beta_proj",
+                        "recurrent_gate_proj", "recurrent_out_proj", "recurrent_qkv_proj", "v_proj",
+                    ])
+                    for expert in ("gated_shared_swiglu_expert_mlp", "moe_swiglu_expert_mlp"):
+                        storage[expert] = [expert]
+                self.assertEqual(v8_doc.pop("storage_reductions"), storage)
                 projections = {"q_proj", "k_proj", "v_proj"}
                 if name == "qwen35":
                     projections.remove("q_proj")

@@ -18,15 +18,10 @@ def catalog():
     return json.loads((V8 / "kernel_maps/KERNEL_REGISTRY.json").read_text())["kernels"]
 
 
-def test_all_builtin_circuit_sites(catalog):
-    actual = {}
-    for path in sorted((V8 / "circuits").glob("*.json")):
-        circuit = _expand_numerical_operations(_load_builtin_template_doc(path.stem))
-        missing = missing_reductions(circuit, catalog)
-        if missing:
-            actual[path.stem] = missing
-        check_circuit_reductions(circuit, catalog)
-    assert actual == resolver.load_json(V8 / "contracts/legacy_reduction_sites.json")
+@pytest.mark.parametrize("name", sorted(path.stem for path in (V8 / "circuits").glob("*.json")))
+def test_all_builtin_circuit_sites(catalog, name):
+    circuit = _expand_numerical_operations(_load_builtin_template_doc(name))
+    check_circuit_reductions(circuit, catalog)
 
 
 @pytest.mark.parametrize("name", ["unknown_architecture", "another_new_family"])
@@ -39,6 +34,7 @@ def test_new_circuit_cannot_inherit_an_unbound_provider(name, catalog):
             }
         },
     }
+    assert missing_reductions(circuit, catalog) == {"layer.body.dense custom_norm rmsnorm_forward": 1}
     with pytest.raises(RuntimeError, match=r"custom_norm.*rmsnorm_forward.*required_numerical_contracts"):
         check_circuit_reductions(circuit, catalog)
 
@@ -64,10 +60,12 @@ def test_attention_variants_select_uniquely(op):
     assert plan["kernel"]["interface_call_abi"] == "validated"
 
 
-def test_unbound_reduction_fails_during_lowering(tmp_path):
+@pytest.mark.parametrize("name", ["audio_transformer_encoder", "embedded_probe"])
+def test_unbound_reduction_fails_during_lowering(tmp_path, name):
     from tests.test_v8_audio_encoder_contract import build_ir, _make_audio_encoder_manifest
 
     manifest = _make_audio_encoder_manifest()
+    manifest["template"].update(name=name, checked_native_entry=True)
     manifest["template"]["block_types"]["audio_encoder"]["body"]["ops"].append(
         {"id": "rogue", "op": "unbound_projection", "kernel": "gemm_nt_f32_llama_production"}
     )
@@ -208,3 +206,77 @@ def test_diagnostic_builders_declare_shared_reductions(monkeypatch, shared_plans
         verify_snapshot(graph, name)
         if hasattr(builder, "SNAPSHOT_SHA256"):
             assert builder.SNAPSHOT_SHA256 == recipe["sha256"], name
+
+
+@pytest.mark.parametrize("name", ["qwen36vl", "cohere_compass"])
+def test_component_reductions_use_exact_source_block(catalog, name):
+    parent = _load_builtin_template_doc(name)
+    expected = {}
+    for ref in parent["components"].values():
+        child = _expand_numerical_operations(_load_builtin_template_doc(ref["circuit"]))
+        expected.update(missing_reductions(child, catalog))
+    assert missing_reductions(parent, catalog) == expected
+    parent["block_types"]["decoder"]["footer"] = ["rmsnorm"]
+    with pytest.raises(RuntimeError, match="component block drift"):
+        missing_reductions(parent, catalog)
+
+
+def test_checked_pairs_resolve_to_declared_provider():
+    pairs = resolver.load_json(V8 / "circuits/shared/checked_graph.json")
+    contracts = resolver.load_json(resolver.DEFAULT_CONTRACTS)
+    catalog = resolver.load_kernel_capabilities(contracts=contracts)
+    for op, providers in pairs.items():
+        for kernel, rule in providers.items():
+            node = {"op": op, "kernel": kernel}
+            circuit = _expand_numerical_operations({"block_types": {"block": {"body": [node]}}})
+            assert rule["template_ops"] == [op]
+            for phase in rule["phases"]:
+                plan = resolver.resolve_contract(circuit, contracts, catalog, op, phase)
+                assert plan["kernel"]["id"] == kernel
+                assert plan["kernel"]["interface_call_abi"] == "validated"
+
+
+def test_checked_pair_cannot_cover_alias_or_wrong_phase(catalog):
+    node = {"op": "audio_conv1d_checked", "kernel": "audio_conv1d_checked_channel_major_f32"}
+    circuit = {"checked_native_entry": True, "block_types": {"block": {"body": [node]}}}
+    expanded = _expand_numerical_operations(circuit)
+    check_circuit_reductions(expanded, catalog, phase="prefill")
+    with pytest.raises(RuntimeError, match="audio_conv1d_checked"):
+        check_circuit_reductions(expanded, catalog, phase="decode")
+    node["op"] = "custom_conv"
+    with pytest.raises(RuntimeError, match="custom_conv"):
+        check_circuit_reductions(_expand_numerical_operations(circuit), catalog, phase="prefill")
+
+
+def test_storage_reductions_match_each_phase_and_detect_drift(catalog):
+    from dsl_compiler.reduction_preflight import (
+        bind_storage_reduction, offered_reductions, storage_reductions,
+    )
+
+    providers = {row["id"]: row for row in catalog}
+    groups = resolver.load_json(V8 / "circuits/shared/storage_reductions.json")["groups"]
+    for group, phases in groups.items():
+        op = "out_proj" if group == "projection" else group
+        circuit = {"storage_reductions": {group: [op]}}
+        for phase, choices in phases.items():
+            bindings = storage_reductions(circuit, phase)
+            for family, accepted in choices.items():
+                observed = set()
+                for provider in catalog:
+                    if provider["op"] != family:
+                        continue
+                    offered = offered_reductions(provider, phase)
+                    if not any(cid in accepted for cid in offered):
+                        continue
+                    row = {"op": op, "kernel": provider["id"]}
+                    bind_storage_reduction(row, provider, bindings, phase)
+                    observed.add(row["resolved_storage_reduction"]["contract_id"])
+                assert observed == set(accepted), (group, phase, family)
+                with pytest.raises(RuntimeError, match="HARD CIRCUIT REDUCTION FAULT"):
+                    bind_storage_reduction({"op": op, "kernel": "changed"},
+                                           {"op": family, "numerical_contract": "different"},
+                                           bindings, phase)
+    decode = storage_reductions(_load_builtin_template_doc("llama"), "decode")
+    with pytest.raises(RuntimeError, match="out_proj.decode"):
+        bind_storage_reduction({"op": "out_proj", "kernel": "gemm_nt_q5_k"},
+                               providers["gemm_nt_q5_k"], decode, "decode")

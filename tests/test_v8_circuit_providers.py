@@ -270,13 +270,16 @@ def test_vision_pool(engine):
 
 @pytest.mark.parametrize("mode", ["centered", "weighted", "unweighted"])
 def test_muse_norm(engine, mode):
-    x, w = values(5, 32), values(32, seed=8)
-    y = torch.full_like(x, torch.nan)
-    args = () if mode == "unweighted" else (w,)
-    invoke(engine, f"rmsnorm_forward_muse_{mode}_pytorch_bf16_storage",
-           x, *args, y, None, 5, 32, 32, 1e-6)
-    weight = {"centered": 1 + w, "weighted": w, "unweighted": None}[mode]
-    exact(y, torch.nn.functional.rms_norm(x, (32,), weight, 1e-6))
+    for width in (32, 257, 2048):
+        x, w = values(5, width), values(width, seed=8)
+        # Distinguish FP32 affine parameters from prematurely rounded BF16.
+        w = w + 0.0013
+        y = torch.full_like(x, torch.nan)
+        args = () if mode == "unweighted" else (w,)
+        invoke(engine, f"rmsnorm_forward_muse_{mode}_pytorch_bf16_storage",
+               x, *args, y, None, 5, width, width, 1e-6)
+        weight = {"centered": 1 + w, "weighted": w, "unweighted": None}[mode]
+        exact(y, torch.nn.functional.rms_norm(x, (width,), weight, 1e-6))
 
 
 @pytest.mark.parametrize("mode", ["strided_f32", "fp64_sum", "kv_lora"])
@@ -1005,3 +1008,254 @@ def test_vision_rotary_dispatch(engine, storage):
             exact(actual, expected)
         else:
             torch.testing.assert_close(actual, expected, atol=2e-6, rtol=1e-6)
+
+
+def test_mixed_fp16_projection(engine):
+    # Preserve information lost if the activation is rounded to FP16. Use
+    # actual encoder K, odd tails, and a shape large enough for row dispatch.
+    rng = torch.Generator().manual_seed(703)
+    for m, n, k in [(3, 11, 4304), (65, 67, 81)]:
+        x = torch.randn(m, k, generator=rng)
+        w = (torch.randn(n, k, generator=rng) / k**0.5).half()
+        x[:, 0] = 12.8231
+        w[0].zero_()
+        w[0, 0] = 1
+        ref = (x.double() @ w.double().T).float()
+        for bias in (None, torch.randn(n, generator=rng)):
+            out = torch.full((m, n), torch.nan)
+            invoke(engine, "gemm_nt_f16_fp32_input", x, w.numpy(), bias, out, m, n, k)
+            expected = ref if bias is None else ref + bias
+            torch.testing.assert_close(out, expected, rtol=3e-6, atol=5e-6)
+            assert torch.equal(out[:, 0], expected[:, 0])
+            assert not torch.equal(x[:, 0], x[:, 0].half().float())
+
+
+def test_layernorm_unrolled_slice(engine):
+    for width in (32, 65, 768):
+        x = values(3, width)
+        x[0].fill_(2.0)
+        gamma, beta = values(width, seed=2), values(width, seed=3)
+        y = torch.full_like(x, torch.nan)
+        mean = torch.full((3,), torch.nan)
+        rstd = torch.full_like(mean, torch.nan)
+        invoke(engine, "layernorm_forward_unrolled_slice",
+               x, gamma, beta, y, mean, rstd, 3, width, 1e-5)
+        ref = torch.native_layer_norm(x.double(), (width,), gamma.double(), beta.double(), 1e-5)
+        for actual, expected in zip((y, mean, rstd), ref):
+            torch.testing.assert_close(actual, expected.reshape_as(actual).float(), rtol=2e-6, atol=1e-6)
+
+
+@pytest.mark.parametrize("strict", [False, True])
+def test_gemma4_full_unit_scale(engine, strict):
+    _check_full_attention(engine, strict, "attention_forward_full_head_major_gqa_flash_strided_gemma4", 1.0)
+
+
+@pytest.mark.parametrize("strict", [False, True])
+def test_siglip_full_attention(engine, strict):
+    _check_full_attention(engine, strict, "attention_forward_full_head_major_gqa_flash_strided", 32 ** -0.5)
+
+
+def _check_full_attention(engine, strict, symbol, scale):
+    rng = torch.Generator().manual_seed(330)
+    q = torch.randn(4, 7, 32, generator=rng) * 0.25
+    k, v = torch.randn(2, 2, 11, 32, generator=rng)
+    out = torch.full_like(q, torch.nan)
+    original = engine.ck_strict_parity_enabled()
+    try:
+        engine.ck_set_strict_parity(int(strict))
+        invoke(engine, symbol,
+               q, k, v, out, 4, 2, 7, 32, 32, 11)
+    finally:
+        engine.ck_set_strict_parity(original)
+    keys, values = (x[:, :7].half().float().repeat_interleave(2, dim=0) for x in (k, v))
+    expected = ((q @ keys.transpose(-1, -2)) * scale).softmax(-1) @ values
+    torch.testing.assert_close(out, expected, atol=2e-6, rtol=2e-6)
+
+
+def test_gemma4_clipped_projection(engine):
+    rng = np.random.default_rng(312)
+    x = rng.normal(size=(5, 37)).astype("f4")
+    w = rng.normal(size=(11, 37)).astype("f2")
+    bias = rng.normal(size=11).astype("f4")
+    limits = np.array([-1.25, 1.0, -2.0, 2.5], dtype="f4")
+    y = np.full((5, 11), np.nan, dtype="f4")
+    invoke(engine, "gemm_nt_f16_clipped_n8", x, w, bias,
+           *(limits[i:i+1] for i in range(4)), y, 5, 11, 37)
+    ref = np.broadcast_to(bias, y.shape).copy()
+    rounded = x.clip(*limits[:2]).astype("f2").astype("f4")
+    for i in range(37):
+        ref += rounded[:, i, None] * w[None, :, i].astype("f4")
+    np.testing.assert_array_equal(y, ref.clip(*limits[2:]))
+
+
+@pytest.mark.parametrize("half", [False, True])
+def test_gemma4_strict_causal_token_output(engine, monkeypatch, half):
+    monkeypatch.setenv("CK_STRICT_ATTN_F16_UNFUSED", "1" if half else "0")
+    rng = torch.Generator().manual_seed(331)
+    q = torch.randn(4, 5, 32, generator=rng) * 0.25
+    k, v = torch.randn(2, 2, 5, 32, generator=rng)
+    out = torch.full((5, 4, 32), torch.nan)
+    original = engine.ck_strict_parity_enabled()
+    try:
+        engine.ck_set_strict_parity(1)
+        invoke(engine, "attention_forward_causal_head_major_gqa_flash_strided_gemma4_token_output",
+               q, k, v, out, 4, 2, 5, 32, 32, 5)
+    finally:
+        engine.ck_set_strict_parity(original)
+    if half:
+        q, k, v = (x.half().float() for x in (q, k, v))
+    scores = q @ k.repeat_interleave(2, dim=0).transpose(-1, -2)
+    scores.masked_fill_(torch.ones(5, 5, dtype=torch.bool).triu(1), -torch.inf)
+    probabilities = scores.softmax(-1)
+    if half:
+        probabilities = probabilities.half().float()
+    expected = probabilities @ v.repeat_interleave(2, dim=0)
+    torch.testing.assert_close(out, expected.transpose(0, 1), atol=2e-6, rtol=2e-6)
+
+
+@pytest.mark.parametrize("strict", [False, True])
+def test_exact_router_bias_order(engine, strict):
+    # Cross the dispatch threshold. Integer factors keep every product exact,
+    # while the first two terms expose when the bias enters the FP32 sum.
+    rows, width, channels = 33, 19, 129
+    rng = np.random.default_rng(49)
+    a = rng.integers(-8, 9, (rows, width)).astype(np.float32)
+    b = rng.integers(-8, 9, (channels, width)).astype(np.float32)
+    bias = rng.integers(-4, 5, channels).astype(np.float32)
+    a[0] = 0
+    a[0, :2] = (2**24, -(2**24))
+    b[0, :2] = 1
+    bias[0] = 1
+    out = np.full((rows, channels), np.nan, dtype=np.float32)
+    expected = np.zeros_like(out)
+    if strict:
+        expected += bias
+    for k in range(width):
+        expected += np.outer(a[:, k], b[:, k])
+    if not strict:
+        expected += bias
+    assert expected[0, 0] == (0 if strict else 1)
+    original = engine.ck_strict_parity_enabled()
+    try:
+        engine.ck_set_strict_parity(int(strict))
+        invoke(engine, "gemm_nt_fp32_exact_parallel_dispatch",
+               a, b, bias, out, rows, channels, width)
+    finally:
+        engine.ck_set_strict_parity(original)
+    np.testing.assert_array_equal(out, expected)
+
+
+@pytest.mark.parametrize("strict", [False, True])
+@pytest.mark.parametrize("strided", [False, True])
+def test_native_rmsnorm_dispatch(engine, strict, strided):
+    rows, width = 33, 67
+    pitch = width + 5 if strided else width
+    x = values(rows, pitch)
+    x[:, width:] = torch.nan
+    gamma = values(width, seed=2)
+    out = torch.full((rows, width), torch.nan)
+    inv = torch.full((rows,), torch.nan)
+    original = engine.ck_strict_parity_enabled()
+    try:
+        engine.ck_set_strict_parity(int(strict))
+        if strided:
+            invoke(engine, "rmsnorm_forward_strided_f32", x, gamma, out, inv,
+                   rows, width, pitch, width, 1e-6)
+        else:
+            invoke(engine, "rmsnorm_forward_parallel_dispatch", x, gamma, out, inv,
+                   rows, width, width, 1e-6)
+    finally:
+        engine.ck_set_strict_parity(original)
+    active = x[:, :width].double()
+    reference = (active.square().mean(-1) + 1e-6).rsqrt()
+    torch.testing.assert_close(inv, reference.float(), atol=2e-6, rtol=2e-6)
+    torch.testing.assert_close(out, (active * reference[:, None] * gamma).float(),
+                               atol=2e-6, rtol=2e-6)
+
+
+@pytest.mark.parametrize("shared", [False, True])
+def test_nvfp4_swiglu(engine, shared):
+    rng = np.random.default_rng(411)
+    rows, width, experts = 3, 64, 3
+    hidden = rng.standard_normal((rows, width), dtype=np.float32)
+    # One NVFP4 block per row. The low and high nibbles each encode eight
+    # values within every group of sixteen. UE4M3 codes 48/56/64 give
+    # scales 1/4, 1/2 and 1 for the doubled E2M1 lookup table.
+    lut = np.array([0, 1, 2, 3, 4, 6, 8, 12, 0, -1, -2, -3, -4, -6, -8, -12], np.float32)
+    args, matrices = [], []
+    for _ in range(3):
+        codes = rng.integers(0, 16, (experts, width, 4, 16), dtype=np.uint8)
+        packed = (codes[..., :8] | (codes[..., 8:] << 4)).reshape(experts, width, 32)
+        powers = rng.integers(0, 3, (experts, width, 4), dtype=np.uint8)
+        scales = np.array([1/64, 1/32, 1/16], np.float32)
+        args.extend([np.concatenate((48 + 8*powers, packed), axis=-1), scales])
+        decoded = lut[codes] * np.exp2(powers.astype(np.float32) - 2)[..., None]
+        matrices.append(decoded.reshape(experts, width, width) * scales[:, None, None])
+
+    def q8(x):
+        blocks = x.reshape(-1, 32)
+        peak = np.abs(blocks).max(axis=1, keepdims=True)
+        factor = np.divide(127, peak, out=np.zeros_like(peak), where=peak != 0)
+        return (np.rint(blocks * factor) * (peak / 127).astype(np.float16)).reshape(x.shape)
+
+    avx2 = engine.ck_nvfp4_uses_avx2()
+
+    def dot(matrix, vector):
+        if not avx2:
+            # The portable kernel rounds once per sixteen-value subgroup.
+            groups = (matrix.astype(np.float64) * vector).reshape(width, 4, 16).sum(-1)
+            result = np.zeros(width, np.float32)
+            for block in groups.T:
+                result += block.astype(np.float32)
+            return result
+        # Each group of four products is exactly representable for this
+        # dyadic fixture. Sum the two halves before reducing the eight lanes.
+        partials = (matrix.astype(np.float64) * vector).reshape(width, 2, 8, 4).sum(-1)
+        lanes = partials.sum(1).astype(np.float32)
+        pairs = lanes[:, :4] + lanes[:, 4:]
+        return (pairs[:, 0] + pairs[:, 1]) + (pairs[:, 2] + pairs[:, 3])
+
+    def expert(x, index):
+        gate, up, down = (w[index] for w in matrices)
+        h = q8(x)
+        g = dot(gate, h)
+        return dot(down, q8((g / (1 + np.exp(-g))) * dot(up, h)))
+
+    query = engine.moe_swiglu_nvfp4_workspace_bytes
+    query.argtypes, query.restype = [ct.c_int, ct.c_int], ct.c_size_t
+    scratch = np.empty(query(width, width), np.uint8)
+    out = np.full_like(hidden, np.nan)
+    if shared:
+        routed = rng.standard_normal(hidden.shape, dtype=np.float32)
+        expected = 0.75 * (routed + np.stack([expert(x, 0) for x in hidden]))
+        symbol = "moe_swiglu_shared_forward_nvfp4_workspace"
+        inputs = [hidden, routed, *args, out, rows, width, width, 0.75]
+    else:
+        indices = np.array([[2, 0], [1, 2], [0, 1]], np.int32)
+        weights = np.array([[0.25, 0.75], [0.5, 0.5], [0.875, 0.125]], np.float32)
+        expected = np.stack([sum(w * expert(x, i) for i, w in zip(ids, probs))
+                             for x, ids, probs in zip(hidden, indices, weights)])
+        symbol = "moe_swiglu_expert_forward_nvfp4_workspace"
+        inputs = [hidden, indices, weights, *args, out, rows, width, width, experts, 2]
+    assert invoke(engine, symbol, *inputs, scratch, ct.c_size_t(scratch.nbytes - 1), status=True) != 0
+    assert np.isnan(out).all()
+    assert invoke(engine, symbol, *inputs, scratch, ct.c_size_t(scratch.nbytes), status=True) == 0
+    np.testing.assert_array_equal(out, expected)
+
+
+def test_regular_decode_strict_cache(engine):
+    rng = torch.Generator().manual_seed(861)
+    q = torch.randn(4, 16, generator=rng)
+    k, v = torch.randn(2, 2, 9, 16, generator=rng)
+    k[:, 5:] = v[:, 5:] = torch.nan
+    out = torch.full_like(q, torch.nan)
+    original = engine.ck_strict_parity_enabled()
+    try:
+        engine.ck_set_strict_parity(1)
+        invoke(engine, "attention_forward_decode_head_major_gqa_regular",
+               q, k, v, out, 4, 2, 5, 9, 16, 16)
+    finally:
+        engine.ck_set_strict_parity(original)
+    keys, vals = (t[:, :5].half().float().repeat_interleave(2, 0) for t in (k, v))
+    ref = f16kv_reference(q.half().float(), keys, vals)
+    torch.testing.assert_close(out, ref, atol=2e-6, rtol=1e-6)

@@ -8,6 +8,8 @@ import pytest
 from tests.lightning_decode import compile_draft, load_weights
 from version.v8.scripts.lightning_mtp_v8 import build_mtp
 
+pytestmark = pytest.mark.filterwarnings("error:BRING-UP REDUCTION GAP:RuntimeWarning")
+
 
 def geometry():
     return dict(
@@ -190,3 +192,34 @@ def test_solospec_pending_and_draft_rows():
     for change in ({"litetree_num_drafts": 8}, {"block_size": 7}, {"litetree_enabled": False}):
         with pytest.raises(ValueError, match="draft width"):
             draft_width(dict(schedule, **change))
+
+
+def test_projection_lane_order(tmp_path):
+    """Pair verification must share weight loads without regrouping either dot."""
+    import ctypes as ct
+    from pathlib import Path
+    import subprocess
+
+    root = Path(__file__).resolve().parents[1]
+    lib = tmp_path / "projection.so"
+    subprocess.run([
+        "cc", "-O2", "-ffp-contract=off", "-shared", "-fPIC", "-I", root / "include",
+        root / "src/kernels/linear_rows_bf16_lanes_checked.c", root / "src/ck_threadpool.c",
+        root / "src/ckernel_strict.c", "-pthread", "-lm", "-o", lib,
+    ], check=True)
+    project = ct.CDLL(str(lib)).linear_rows_bf16_lanes_checked_f32
+    ptr, size = ct.c_void_p, ct.c_size_t
+    project.argtypes = [ptr, size, ptr, size, ptr, size, size, size, size, ptr, size]
+    project.restype = ct.c_int
+    # A sequential sum loses the small term. Lane zero cancels before lane one
+    # is merged. The ninth element also exercises the non-vector tail.
+    x = np.zeros((3, 9), dtype=np.float32)
+    x[:, 0], x[:, 1], x[:, 8] = 2.0**60, [1, -2, 3], -(2.0**60)
+    weights = np.full((2, 9), 0x3f80, dtype=np.uint16)
+    weights[1, 1] = 0x4000
+    for rows in (1, 2, 3):
+        out = np.empty((rows, 2), dtype=np.float32)
+        work = np.empty_like(out)
+        assert project(x.ctypes.data, x[:rows].size, weights.ctypes.data, weights.nbytes,
+                       out.ctypes.data, out.size, rows, 9, 2, work.ctypes.data, work.size) == 0
+        np.testing.assert_array_equal(out, x[:rows, 1:2] * [1, 2])

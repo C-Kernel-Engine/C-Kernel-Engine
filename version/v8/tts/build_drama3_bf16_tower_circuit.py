@@ -109,7 +109,7 @@ def build_circuit(rows, *, width=2048, heads=16, kv_heads=2, dim=256, rotary=64,
                  key_width, output_rows=memory_rows)
         key, value = "combined_key", "combined_value"
 
-    emit("context", "attention_ranges_checked",
+    emit("context", "attention_ranges_bf16_output_only",
          {"query": "q_rotary", "key": key, "value": value, "ranges": "external:ranges"},
          {"Q": rows, "S": memory_rows, "H": heads, "G": kv_heads, "D": dim, "X": rows * query_width + memory_rows,
           "scale": dim ** -0.5, "call_constants": {

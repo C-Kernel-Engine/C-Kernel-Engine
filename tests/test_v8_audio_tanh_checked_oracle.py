@@ -2,6 +2,7 @@
 
 import ctypes
 import json
+import shutil
 from pathlib import Path
 import subprocess
 import tempfile
@@ -43,6 +44,58 @@ class CheckedTanhOracleTest(unittest.TestCase):
             result.ctypes.data_as(FLOAT),
             result.size if output_capacity is None else output_capacity,
             out_stride, rows, columns)
+
+    def test_opt_in_polynomial_bound_fallback_and_atomicity(self):
+        flags = [('cc', ())]
+        cpu = Path('/proc/cpuinfo')
+        if cpu.exists() and 'avx2' in cpu.read_text().split():
+            flags.append(('cc', ('-mavx2',)))
+        if shutil.which('clang'):
+            flags.append(('clang', flags[-1][1]))
+        for variant, (compiler, extra) in enumerate(flags):
+            path = Path(self.temporary.name) / f'poly{variant}.so'
+            subprocess.run([compiler, '-std=c11', '-O3', '-ffp-contract=off', *extra,
+                '-shared', '-fPIC', '-I', str(ROOT / 'include'),
+                str(ROOT / 'src/kernels/strided_unary_checked.c'),
+                '-lm', '-o', str(path)], check=True)
+            lib = ctypes.CDLL(str(path))
+            fn = lib.tanh_strided_poly9_f32_checked
+            fn.argtypes = self.functions[0].argtypes
+            lib.tanh_strided_f32_checked.argtypes = fn.argtypes
+            src = np.linspace(-.25, .25, 65539, dtype='f')
+            src[1] = -0.
+            out = np.empty_like(src)
+            self.assertEqual(self.call(fn, src, out, src.size, 1, 1, 1), 0)
+            self.assertTrue(np.signbit(out[1]))
+            expected = np.tanh(src.astype('d'))
+            np.testing.assert_allclose(out, expected, atol=2e-7, rtol=0)
+            error = np.abs(out - expected)
+            worst = int(np.argmax(error))
+            mode = 'avx2' if extra else 'default'
+            print('CKE_NUMERICAL_CASE ' + json.dumps({
+                'case_id': f'audio.tanh-poly9.numpy.{compiler}.{mode}',
+                'name': 'checked polynomial tanh versus NumPy FP64',
+                'provider': 'tanh_strided_poly9_f32_checked', 'status': 'pass',
+                'oracle': 'NumPy tanh', 'max_diff': float(error[worst]),
+                'tolerance': 2e-7, 'worst_index': [worst],
+                'configuration': f'{compiler} -O3 -ffp-contract=off {mode}, 65539 inputs'}))
+            for idx in (7, -1):
+                src[idx] = np.nextafter(np.float32(.25), np.float32(1.))
+                ref = np.empty_like(src)
+                self.assertEqual(self.call(fn, src, out, src.size, 1, 1, 1), 0)
+                self.assertEqual(self.call(lib.tanh_strided_f32_checked,
+                                           src, ref, src.size, 1, 1, 1), 0)
+                np.testing.assert_array_equal(out.view('u4'), ref.view('u4'))
+                src[idx] = np.nan
+                out.fill(-91.)
+                self.assertNotEqual(self.call(fn, src, out, src.size, 1, 1, 1), 0)
+                self.assertTrue(np.all(out == -91.))
+                src[idx] = .25
+            self.assertNotEqual(self.call(fn, src, src, src.size, 1, 1, 1), 0)
+            src[:4] = [.1, np.nan, -.2, np.nan]
+            self.assertEqual(self.call(fn, src, out, 2, 1, 2, 2), 0)
+            np.testing.assert_allclose(out[:4:2], np.tanh(src[:4:2]), atol=2e-7, rtol=0)
+            self.assertTrue(np.all(out[1:4:2] == -91.))
 
     def test_numpy_and_live_pytorch_with_padding_and_tails(self):
         rows, columns, in_stride, out_stride = 7, 9, 12, 13

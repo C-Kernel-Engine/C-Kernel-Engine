@@ -1,4 +1,4 @@
-"""Materialize a checked LFM2.5 text session from a local pinned checkpoint."""
+"""Materialize a checked LFM2 family text session from a local pinned checkpoint."""
 
 import argparse
 import json
@@ -58,8 +58,8 @@ def write_tokens(weights, dest):
 SOURCES = ["session_bpe.c", "true_bpe.c", "hash_table.c", "murmurhash3.c", "memory_pool.c", "utf8.c"]
 
 
-def build(weights, dest, context):
-    seq = decoder(context)
+def build(weights, dest, context, model=None):
+    seq = decoder(context, model=model)
     build_entry(
         weights,
         dest,
@@ -71,7 +71,10 @@ def build(weights, dest, context):
         SOURCES,
         "#define CHAT_BOS 1\n#define CHAT_EOS 2\n#define CHAT_START 6\n#define CHAT_END 7\n",
     )
-    (dest / "chatml.json").write_text(json.dumps(dict(revision=seq.template["revision"])))
+    profile = dict(revision=seq.template["revision"])
+    if model == "lfm2_350m":
+        profile["profile"] = model
+    (dest / "chatml.json").write_text(json.dumps(profile))
 
 
 if __name__ == "__main__":
@@ -79,4 +82,5 @@ if __name__ == "__main__":
     parser.add_argument("weights", type=Path)
     parser.add_argument("dest", type=Path)
     parser.add_argument("--context", type=int, default=512)
+    parser.add_argument("--model", default="lfm2_5_1_2b")
     build(**vars(parser.parse_args()))

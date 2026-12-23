@@ -19,7 +19,7 @@ def append_projection(g, name, source, width, channels, quant):
     scratch = count + rows * width
     weight = name + ".weight"
     g.weights[weight] = ([size], "I8")
-    g.op(name, "linear_rows_checked_no_bias", f"linear_rows_modelopt_{kind}_checked_f32",
+    g.op(name, f"linear_modelopt_{kind}_fp64", f"linear_rows_modelopt_{kind}_checked_f32",
          {"input": source}, channels,
          {"rows": rows, "width": width, "channels": channels, "weight_bytes": size, "scale_elements": scales,
           "input_elements": rows * width, "output_elements": count, "work_elements": scratch},

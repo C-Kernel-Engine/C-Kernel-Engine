@@ -9,6 +9,17 @@
   "capacity": 4096,
   "dimensions": {"row":1,"width":2048,"dense_width":8192,"heads":32,"kv_heads":8,"head_width":64,"taps":3,"base":1000000,"vocab":65536},
   "pattern": ["conv","conv","full_attention","conv","conv","full_attention","conv","conv","full_attention","conv","full_attention","conv","full_attention","conv","full_attention","conv"],
+  "variants": {
+    "lfm2_350m": {
+      "revision": "f37d3f5c8c5484bc01dad379a595cf4c68c4e70e",
+      "artifacts": {
+        "config.json": "fd3b3fba4e50e7b9a22bd41cbab59e9b28e319b2de19668d7fd9777c8d1a9ba1",
+        "tokenizer.json": "98cff83b4f6d7e9d8929bebc62b07e92cf1b3f99c80d16bafe8b84a75448f40b",
+        "model.safetensors": "387638dc889ff1a1395c3c2ab9605211e4c7e16f2d375361dd4e423b909a254e"
+      },
+      "dimensions": {"width":1024,"dense_width":4608,"heads":16}
+    }
+  },
   "capture_ops":["rms_then_scale_checked","bf16_matvec_checked","bf16_swiglu_checked","residual_add_bf16_checked","split_rope_pack_checked"],
   "views":{"full_attention":{"rms_then_scale":["input"]}},
   "sections": {

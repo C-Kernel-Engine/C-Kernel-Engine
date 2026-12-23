@@ -52,6 +52,29 @@ class LinearRowsOracleTest(unittest.TestCase):
                        out.size if y_capacity is None else y_capacity,
                        n if ys is None else ys, m, k, n)
 
+    def test_dense_validation_boundaries_and_ordered_single_output(self):
+        rng = np.random.default_rng(341)
+        for rows, width in [(7, 9), (8, 9), (9, 9), (17, 9), (64, 1), (5, 17)]:
+            x = rng.standard_normal((rows, width)).astype('f')
+            w = np.ones((1, width), np.float32)
+            if width >= 3:
+                x[0, :3] = [2.**60, 1., -2.**60]
+            b = np.array([0.125], np.float32)
+            out = np.empty(rows, np.float32)
+            ref = np.full(rows, b[0], np.float64)
+            for col in x.T:
+                ref += col
+            self.assertEqual(self.call(x, w, b, out, rows, width, 1), 0)
+            np.testing.assert_array_equal(out.view('u4'), ref.astype('f').view('u4'))
+            for idx in (0, 15, x.size - 1):
+                for bad in (np.nan, np.inf, -np.inf):
+                    out.fill(-777.)
+                    old = x.flat[idx]
+                    x.flat[idx] = bad
+                    self.assertEqual(self.call(x, w, b, out, rows, width, 1), -1)
+                    self.assertTrue(np.all(out == -777.))
+                    x.flat[idx] = old
+
     def test_null_bias_projection(self):
         rng = np.random.default_rng(329)
         x = rng.standard_normal((7, 13), dtype=np.float32)

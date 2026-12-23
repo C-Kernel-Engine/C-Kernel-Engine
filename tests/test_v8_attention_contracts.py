@@ -566,6 +566,8 @@ class AttentionContractV8Tests(unittest.TestCase):
 
     def test_supported_v8_circuits_resolve_without_legacy_attention(self) -> None:
         cases = (
+            ("laguna", "decoder.attention", "prefill", "attention_forward_causal_head_major_gqa_flash_strided"),
+            ("laguna", "decoder.attention", "decode", "attention_forward_decode_head_major_gqa_regular"),
             ("gemma3", "decoder.sliding_attention", "prefill", "attention_forward_causal_head_major_gqa_llama_regular_strided_sliding"),
             ("gemma3", "decoder.sliding_attention", "decode", "attention_forward_decode_head_major_gqa_llama_regular_sliding"),
             ("gemma4", "decoder.attention.gemma4_full", "prefill", "attention_forward_causal_head_major_gqa_prefill_append_f16cache_gemma4"),
@@ -609,10 +611,13 @@ class AttentionContractV8Tests(unittest.TestCase):
                     source_circuit_path=path,
                 )
                 self.assertEqual(result["kernel"]["id"], expected)
-                self.assertIn(
-                    result["implementation"]["threading"]["runtime"],
-                    {"serial", "ck_threadpool", "external_blas"},
-                )
+                threading = result["implementation"]["threading"]
+                if expected == "attention_forward_decode_head_major_gqa_regular":
+                    self.assertEqual(threading["runtime"], "openmp")
+                    self.assertEqual(threading["dispatch"], ["openmp_parallel_for"])
+                    self.assertEqual(threading["work_partition"], ["independent_heads"])
+                else:
+                    self.assertIn(threading["runtime"], {"serial", "ck_threadpool", "external_blas"})
                 self.assertTrue(result["implementation"]["threading"]["work_partition"])
 
     def test_gemma4_prefill_tiled_reduction_is_circuit_and_call_owned(self) -> None:

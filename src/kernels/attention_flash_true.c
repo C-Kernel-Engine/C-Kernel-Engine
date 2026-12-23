@@ -132,6 +132,7 @@ static inline int max_k_for_query(int t_q, int T_q, int T_k) {
     return max_k;
 }
 
+#if !defined(__AVX__) && !defined(__AVX512F__)
 /* ============================================================================
  * SCALAR REFERENCE IMPLEMENTATION
  * ============================================================================ */
@@ -228,6 +229,8 @@ static void attention_flash_decode_scalar(
         }
     }
 }
+
+#endif  // scalar fallback
 
 #if defined(__AVX512F__)
 
@@ -729,6 +732,9 @@ void attention_flash_decode(
  * @brief Initialize flash attention buffers
  */
 void attention_flash_init(int max_context, int max_heads, int max_head_dim) {
+    (void)max_context;
+    (void)max_heads;
+    (void)max_head_dim;
     // For future optimization: pre-allocate scratch buffers
     // Currently using stack/heap allocation
 }

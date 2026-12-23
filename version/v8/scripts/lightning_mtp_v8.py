@@ -372,6 +372,17 @@ def _build(c, rows, capacity, packed, target):
             for key in g.buffers
         },
     }
+    # Cached calls and pair verification are compiled as checked prefill entries.
+    # Bind only operations present in this schedule, including recurrent-only prefixes.
+    from version.v8.scripts.checked_sequence_v8 import V8, read
+
+    shared = V8 / "circuits/shared"
+    rules = {**read(shared / "lightning.json"), **read(shared / "sigmoid_router.json")}
+    if target and rows == 2:
+        rules["attention_decode_append_checked"] = rules["attention_decode_append_pair"]
+    g.circuit["required_numerical_contracts"] = {
+        node["op"]: rules[node["op"]] for node in g.ops if node["op"] in rules
+    }
     return g.finish().circuit, config, g.weights
 
 

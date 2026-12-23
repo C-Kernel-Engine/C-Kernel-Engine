@@ -42,8 +42,8 @@ static double dot_bias(const float *input, const float *weight,
 #if defined(__GNUC__) && !defined(__clang__)
 __attribute__((optimize("fp-contract=off")))
 #endif
-__attribute__((target("avx2"), noinline))
-static void compute_independent_lanes(const float *input, size_t input_stride,
+__attribute__((target("avx2"), always_inline))
+static inline void compute_lanes(const float *input, size_t input_stride,
                               const float *weight, size_t weight_stride,
                               const float *bias, float *output, size_t output_stride,
                               size_t rows, size_t width, size_t channels)
@@ -119,6 +119,57 @@ static void compute_independent_lanes(const float *input, size_t input_stride,
             output[r*output_stride+o] = (float)dot_bias(input+r*input_stride,
                 weight+o*weight_stride, width, bias ? bias[o] : 0.0f);
     }
+}
+
+/* Expose fixed strides to the compiler for dense 9-to-1 projections.
+ * The same arithmetic body handles the general case and incomplete tiles. */
+#if defined(__GNUC__) && !defined(__clang__)
+__attribute__((optimize("fp-contract=off")))
+#endif
+__attribute__((target("avx2"), noinline))
+static void compute_independent_lanes(const float *input, size_t input_stride,
+                              const float *weight, size_t weight_stride,
+                              const float *bias, float *output, size_t output_stride,
+                              size_t rows, size_t width, size_t channels)
+{
+    if (width == 9 && input_stride == 9 && channels == 1 && output_stride == 1)
+        compute_lanes(input, 9, weight, weight_stride, bias, output, 1, rows, 9, 1);
+    else
+        compute_lanes(input, input_stride, weight, weight_stride, bias,
+                      output, output_stride, rows, width, channels);
+}
+
+/* Contiguous rows form one span. Positive IEEE float bit patterns sort
+ * like their magnitudes, including infinities and all NaN payloads. Reduce
+ * independent integer maxima so validation needs only one final branch. */
+__attribute__((target("avx2"), noinline))
+static int validate_dense(const float *input, size_t n, double *bound)
+{
+    const __m256i mask = _mm256_set1_epi32(INT32_MAX);
+    __m256i a = _mm256_setzero_si256(), b = a;
+    size_t i = 0;
+    for (; n - i >= 16; i += 16) {
+        a = _mm256_max_epi32(a, _mm256_and_si256(mask,
+            _mm256_castps_si256(_mm256_loadu_ps(input + i))));
+        b = _mm256_max_epi32(b, _mm256_and_si256(mask,
+            _mm256_castps_si256(_mm256_loadu_ps(input + i + 8))));
+    }
+    uint32_t lanes[8];
+    _mm256_storeu_si256((__m256i *)lanes, _mm256_max_epi32(a, b));
+    uint32_t peak = 0;
+    for (size_t j = 0; j < 8; ++j)
+        if (lanes[j] > peak) peak = lanes[j];
+    for (; i < n; ++i) {
+        uint32_t bits;
+        __builtin_memcpy(&bits, input + i, sizeof(bits));
+        bits &= INT32_MAX;
+        if (bits > peak) peak = bits;
+    }
+    if (peak >= 0x7f800000u) return -1;
+    float maximum;
+    __builtin_memcpy(&maximum, &peak, sizeof(maximum));
+    *bound = maximum;
+    return 0;
 }
 
 /* The maximum absolute FP32 operand widens to the same FP64 value as
@@ -377,7 +428,10 @@ int linear_rows_checked_f32(
     double max_bias = 0.0;
 #if (defined(__x86_64__) || defined(__i386__)) && (defined(__GNUC__) || defined(__clang__))
     __builtin_cpu_init();
-    if (input_channels >= 16 && __builtin_cpu_supports("avx2")) {
+    if (input_stride == input_channels && rows * input_channels >= 64 &&
+        __builtin_cpu_supports("avx2")) {
+        if (validate_dense(input, rows * input_channels, &max_input)) return -1;
+    } else if (input_channels >= 16 && __builtin_cpu_supports("avx2")) {
         if (validate_inputs(input, rows, input_stride, input_channels, &max_input))
             return -1;
     } else

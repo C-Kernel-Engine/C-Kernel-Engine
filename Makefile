@@ -4751,6 +4751,7 @@ xray-vision-parity:
 			--gguf "$(GGUF)" $(if $(IMAGE),--image "$(IMAGE)",) \
 			--layer "$(if $(LAYER),$(LAYER),0)" --image-max-tokens "$(if $(IMAGE_MAX_TOKENS),$(IMAGE_MAX_TOKENS),1024)" \
 			--threads 1 --ck-threads "$${CK_NUM_THREADS:-20}" $(if $(filter 1,$(REQUIRE_EXACT_REPLAY)),--require-exact-replay,) \
+			$(if $(XRAY_EXECUTION_MODE),--execution-mode "$(XRAY_EXECUTION_MODE)",) \
 			--output-dir "$${XRAY_OUTPUT_DIR:-build/xray/qwen3vl_llamacpp}"; \
 	else \
 		if [ -z "$(CHECKPOINT)" ] || [ -z "$(RUNTIME_DIR)" ] || [ -z "$(WEIGHTS_BUMP)" ] || [ -z "$(CALL_IR)" ]; then \
@@ -6222,19 +6223,41 @@ test-gate-contracts:
 COVERAGE_DIR ?= $(BUILD_DIR)/coverage
 COVERAGE_SCOPE ?= reviewed
 COVERAGE_REPORT ?= $(COVERAGE_DIR)/run.json
-.PHONY: coverage coverage-inventory coverage-report
+.PHONY: coverage coverage-inventory coverage-report coverage-prs coverage-standards
+coverage-standards:
+	@$(PYTHON) scripts/coverage_standards.py --out "$(COVERAGE_DIR)/standards" $(if $(filter 1,$(STANDARDS_STRICT)),--strict)
+
+coverage-prs:
+	@$(PYTHON) scripts/coverage_prs.py --out "$(COVERAGE_DIR)/pull-requests.json"
+
 coverage-inventory:
 	@$(PYTHON) scripts/audit_kernel_oracles.py --out "$(COVERAGE_DIR)/inventory/audit.json" --coverage-dir "$(COVERAGE_DIR)/inventory"
 
 coverage-report:
-	@$(PYTHON) scripts/audit_kernel_oracles.py --report "$(COVERAGE_REPORT)" --out "$(COVERAGE_DIR)/audit.json" --coverage-dir "$(COVERAGE_DIR)" --require-reviewed --scope "$(COVERAGE_SCOPE)"
+	@$(PYTHON) scripts/audit_kernel_oracles.py --report "$(COVERAGE_REPORT)" $(foreach path,$(COVERAGE_PLATFORM_REPORTS),--platform-report "$(path)") --out "$(COVERAGE_DIR)/audit.json" --coverage-dir "$(COVERAGE_DIR)" --require-reviewed --scope "$(COVERAGE_SCOPE)"
 
-coverage: coverage-inventory $(LIB) $(LIB_AUDIO) $(LIB_TOKENIZER)
+# Keep private model captures outside the published coverage artifacts.
+.PHONY: coverage-stitching
+coverage-stitching: $(if $(COVERAGE_VISION_GGUF),$(LIB)) v8-provider-edge-replay test-bf16-xray test-xray-validator-selftest
+	@$(PYTHON) -m pytest -q tests/test_v8_activation_xray.py tests/test_v8_xray_operation_bundle.py tests/test_v8_xray_conv_operands.py
+ifneq ($(strip $(COVERAGE_VISION_GGUF)),)
+	@$(MAKE) xray-vision-parity BACKEND=llamacpp GGUF="$(COVERAGE_VISION_GGUF)" REQUIRE_EXACT_REPLAY=1 XRAY_EXECUTION_MODE="$(or $(XRAY_EXECUTION_MODE),production)"
+else
+	@echo "Qwen3-VL artifact replay unverified (set COVERAGE_VISION_GGUF and IMAGE to include it)"
+endif
+
+COVERAGE_MKL ?= $(if $(MKL_AVAILABLE),1,0)
+coverage: coverage-standards coverage-inventory $(LIB) $(LIB_AUDIO) $(LIB_TOKENIZER)
+ifeq ($(COVERAGE_MKL),1)
+	@$(MAKE) USE_MKL=1 BUILD_DIR="$(BUILD_DIR)/mkl" "$(BUILD_DIR)/mkl/libckernel_engine.so"
+endif
 	@$(MAKE) test-v8-serving-coverage-inventory test-v8-capability-cases v8-training-capability-ledger-check
 	@$(PYTHON) -m pytest -q tests/test_kernel_oracle_audit.py tests/test_kernel_oracle_reporting.py tests/test_v8_numerical_contract_coverage.py tests/test_v8_block_compositions.py tests/test_mixed_prefix_v8.py
 	@rm -f "$(COVERAGE_DIR)/run.json"
-	@status=0; $(PYTHON) scripts/nightly_runner.py --reviewed-oracles --json "$(COVERAGE_DIR)/run.json" || status=$$?; \
-		$(MAKE) coverage-report COVERAGE_REPORT="$(COVERAGE_DIR)/run.json" || status=1; exit $$status
+	@status=0; $(if $(filter 1,$(COVERAGE_MKL)),CK_COVERAGE_MKL_ENGINE="$(abspath $(BUILD_DIR)/mkl/libckernel_engine.so)") $(PYTHON) scripts/nightly_runner.py --reviewed-oracles --json "$(COVERAGE_DIR)/run.json" || status=$$?; \
+		$(MAKE) coverage-report COVERAGE_REPORT="$(COVERAGE_DIR)/run.json" || status=1; \
+		$(MAKE) coverage-stitching || status=1; \
+		if [ "$(COVERAGE_PRS)" = 1 ]; then $(MAKE) coverage-prs || status=1; fi; exit $$status
 
 test-coverage:
 	@$(PYTHON) scripts/test_coverage.py

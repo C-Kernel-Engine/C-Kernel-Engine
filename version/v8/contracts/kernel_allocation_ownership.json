@@ -21,7 +21,7 @@
       "classification": "production",
       "execution_role": "legacy_internal_provider",
       "phase": "prefill",
-      "allocation_frequency": "per_call when BF16 rounding is requested",
+      "allocation_frequency": "per_call when full attention requests FP16 K/V rounding",
       "size_formula": "2 * num_kv_heads * kv_stride_tokens * aligned_head_dim * sizeof(float)",
       "lifetime": "kernel_call",
       "owner": "kernel_heap",

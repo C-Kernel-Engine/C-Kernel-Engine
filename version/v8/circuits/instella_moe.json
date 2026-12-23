@@ -1,4 +1,8 @@
 {
+  "storage_reductions": {
+    "moe_swiglu_expert_mlp": ["moe_swiglu_expert_mlp"],
+    "projection": ["logits"]
+  },
   "version": 2,
   "name": "instella_moe",
   "family": "instella_moe",
@@ -119,6 +123,119 @@
     "runtime_invariants": {"required_call_args": {}}
   },
   "required_numerical_contracts": {
+    "decoder.farskip_routed_shared_combine": {
+      "op": "farskip_routed_shared_combine",
+      "operation_interface": "farskip.shared_swiglu.bf16_weights.fp32_two_stream.v1",
+      "template_ops": [
+        "farskip_routed_shared_combine"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "instella_farskip_bf16_shared_swiglu_fp32_two_stream",
+          "validation": "observed",
+          "evidence": "version/v8/kernel_maps/farskip_swiglu_shared_combine_bf16.json"
+        },
+        "decode": {
+          "contract_id": "instella_farskip_bf16_shared_swiglu_fp32_two_stream",
+          "validation": "observed",
+          "evidence": "version/v8/kernel_maps/farskip_swiglu_shared_combine_bf16.json"
+        }
+      },
+      "checkpoint": {
+        "id": "decoder.layer.{layer}.farskip_routed_shared_combine.output",
+        "producer": "farskip_routed_shared_combine",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      }
+    },
+    "decoder.router.logits": {
+      "op": "gemm",
+      "operation_interface": "gemm.fp32_activation.fp32_weight.fp32_output.v1",
+      "template_ops": [
+        "moe_router"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "fp32_nt_ascending_k_strict_bias_first_default_bias_last",
+          "validation": "validated",
+          "evidence": "tests/test_v8_circuit_providers.py::test_exact_router_bias_order"
+        },
+        "decode": {
+          "contract_id": "fp32_nt_ascending_k_strict_bias_first_default_bias_last",
+          "validation": "validated",
+          "evidence": "tests/test_v8_circuit_providers.py::test_exact_router_bias_order"
+        }
+      },
+      "checkpoint": {
+        "id": "decoder.layer.{layer}.router.logits",
+        "producer": "moe_router",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "expert"
+        ]
+      }
+    },
+    "rmsnorm": {
+      "op": "rmsnorm",
+      "operation_interface": "rmsnorm.fp32_bf16_values.v1",
+      "template_ops": [
+        "block_rmsnorm",
+        "final_rmsnorm"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "rmsnorm_pytorch_avx2_cascade_bf16_storage",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/rmsnorm_forward_pytorch_bf16_storage.json"
+        },
+        "decode": {
+          "contract_id": "rmsnorm_pytorch_avx2_cascade_bf16_storage",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/rmsnorm_forward_pytorch_bf16_storage.json"
+        }
+      },
+      "checkpoint": {
+        "id": "instella_moe.rmsnorm.output",
+        "producer": "block_rmsnorm",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      }
+    },
+    "kv_a_layernorm": {
+      "op": "rmsnorm",
+      "operation_interface": "rmsnorm.fp32_bf16_values.strided.v1",
+      "template_ops": [
+        "kv_a_layernorm"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "rmsnorm_pytorch_avx2_cascade_bf16_storage",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/rmsnorm_forward_strided_pytorch_bf16_storage.json"
+        },
+        "decode": {
+          "contract_id": "rmsnorm_pytorch_avx2_cascade_bf16_storage",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/rmsnorm_forward_strided_pytorch_bf16_storage.json"
+        }
+      },
+      "checkpoint": {
+        "id": "instella_moe.kv_a_layernorm.output",
+        "producer": "kv_a_layernorm",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      }
+    },
     "decoder.mla_partial_rope_bf16_storage": {
       "op": "partial_rope_concat",
       "template_ops": ["partial_rope_concat"],
