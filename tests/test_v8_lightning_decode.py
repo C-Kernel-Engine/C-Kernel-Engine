@@ -530,3 +530,25 @@ def test_prompt_digest_rejected_before_runtime(tmp_path):
     path.write_text("{}")
     with pytest.raises(ValueError, match="unverified"):
         nemotron_tokenizer(path)
+
+
+def test_checkpoint_plan_counts_shared_weights_once(tmp_path):
+    import json
+    from tests.bench_lightning_decode import checkpoint_plan
+
+    index = tmp_path / "model.safetensors.index.json"
+    shard = "one.safetensors"
+    index.write_text(json.dumps({"weight_map": {"a": shard, "b": shard}}))
+    with pytest.raises(ValueError, match="missing or empty"):
+        checkpoint_plan(tmp_path, hybrid(), 12)
+    (tmp_path / shard).write_bytes(b"metadata-only")
+    plan = checkpoint_plan(tmp_path, hybrid(), 12)
+    assert plan["shards"] == 1
+    assert plan["checkpoint_file_bytes"] == len(b"metadata-only")
+    expected = sum(w.nbytes for schema in (build_target(hybrid(), 12)[2],
+                                          build_mtp(hybrid(), 1, capacity=12)[2])
+                   for w in random_weights(schema).values())
+    assert plan["combined_weight_bytes"] == expected
+    index.write_text(json.dumps({"weight_map": {"a": "../" + shard}}))
+    with pytest.raises(ValueError, match="invalid"):
+        checkpoint_plan(tmp_path, hybrid(), 12)
