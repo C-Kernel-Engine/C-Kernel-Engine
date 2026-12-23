@@ -737,3 +737,30 @@ Use the checked prefix procedure with `flash` and
 `build/bringup/glm4v_flash_text`. The nightly `v8_glm4v` suite checks
 four synthetic positions, including cache state, partial rotary pairing
 and BF16 gate order, and verifies a native prompt at its token limit.
+
+### LFM2-350M checkpoint replay
+
+Use the three original [LiquidAI files](https://huggingface.co/LiquidAI/LFM2-350M/tree/f37d3f5c8c5484bc01dad379a595cf4c68c4e70e)
+named in the LFM2 component's variant entry. The smaller checkpoint shares
+the 16-layer schedule, three-tap convolution and 64-wide attention heads
+with the 1.2B circuit. The variant changes width, FFN width, head count and
+artifact identity. The native tokenizer has 64,400 entries. The tied
+embedding has 65,536 rows.
+
+```sh
+make bringup-checklist ACTION=preflight MODEL=lfm2_350m
+python -m version.v8.scripts.build_lfm2_v8 weights small350 --model lfm2_350m --context 512
+python -m tests.replay_checked_prefixes --model lfm2_350m --artifacts capture350 capture small350 weights 'The capital of France is'
+python -m tests.replay_gpt_oss_session small350 --task capital
+python -m tests.replay_gpt_oss_session small350
+```
+
+Use a fresh capture directory. The first session check requires Paris
+across native CLI, REPL and loopback HTTP. The final command keeps the
+independent arithmetic test. It failed on P3 when the model returned 2 for
+2 + 3. Transformers also selected 2 for the first generated token on those
+CKE input IDs. Report the failure separately from implementation agreement.
+The raw prefix intentionally bypasses chat formatting and is a numerical
+test only. On P3 the five prefixes matched 192 ordered tensor checkpoints
+each and five upstream top tokens, with nonzero upstream logit errors.
+Do not extrapolate this bounded result to long contexts or tool calling.

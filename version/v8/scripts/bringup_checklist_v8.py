@@ -24,7 +24,8 @@ from version.v8.scripts.xray_numerical_parity_v8 import compare_manifests
 CONTEXTS = (1024, 2048, 4096, 8192, 10240, 32768, 65536)
 ORACLES = ("llama.cpp", "pytorch", "vllm", "sglang")
 NANO = "nemochonk_nano"
-CHECKED = {"glm4v_flash_text": ("glm4v", ("base",)),
+CHECKED = {"lfm2_350m": ("lfm2", ("base",)),
+           "glm4v_flash_text": ("glm4v", ("base",)),
            "deepseek_v2_lite_chat": ("deepseek_lite", ("base",)), "lfm2_5_1_2b": ("lfm2", ("base",)), NANO: ("nemochonk_nano", ("base", "draft")),
            "gpt_oss_20b": ("gpt_oss", ("base",)),
            "gpt_oss_120b": ("gpt_oss", ("base",))}
@@ -44,7 +45,7 @@ def checked_decoder(name, context, variant="base"):
         return decoder(context=context)
     if CHECKED[name][0] == "lfm2":
         from version.v8.scripts.lfm2_v8 import decoder
-        return decoder(context=context)
+        return decoder(context=context, model=name)
     from version.v8.scripts.gpt_oss_v8 import decoder
     return decoder(name.removeprefix("gpt_oss_"), context=context)
 
