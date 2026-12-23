@@ -1,4 +1,29 @@
 {
+  "storage_reductions": {
+    "projection": ["mlp_down", "mlp_gate_up", "out_proj"]
+  },
+  "required_contracts": {
+    "vision.attention": {
+      "op": "attention",
+      "template_ops": [
+        "attn"
+      ],
+      "phases": {
+        "prefill": {
+          "provider_id": "attention_forward_full_head_major_gqa_flash_strided",
+          "requires": {
+            "execution.phase": "prefill",
+            "tensor.q.dtype": "fp32",
+            "tensor.kv.dtype": "fp32",
+            "tensor.layout": "head_major",
+            "numerics.attention_reduction": "f16_kv_fp32_online"
+          },
+          "validation": "validated",
+          "evidence": "unittest/test_attention_full.py"
+        }
+      }
+    }
+  },
   "required_numerical_contracts": {
     "layer.rmsnorm": {
       "operation_interface": "rmsnorm.fp32.v1",

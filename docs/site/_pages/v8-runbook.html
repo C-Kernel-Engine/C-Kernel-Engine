@@ -1057,11 +1057,18 @@ python -m tests.replay_nemochonk_nano build/nano</pre>
     <code>required_numerical_contracts</code> with the template operations, phase, arithmetic contract,
     checkpoint and provider interface. Verify the resolved provider, argument ports and reduction against
     the oracle. Keep distinct arithmetic variants selectable.</p>
+    <p>For a checked operation with a pinned kernel, <code>circuits/shared/checked_graph.json</code>
+    binds the operation and kernel together. A circuit-owned declaration takes precedence, including
+    its phase and configuration selectors. For projections with different weight formats across layers,
+    list the operations in <code>storage_reductions</code> on the circuit. Each phase in
+    <code>circuits/shared/storage_reductions.json</code> lists the arithmetic IDs accepted for
+    each provider family. GraphIR requires one match after storage dispatch. Inspect <code>resolved_storage_reduction</code>
+    on the emitted operation. This check does not promote a provider to production validation.</p>
     <p>A <code>HARD CIRCUIT REDUCTION FAULT</code> identifies the offending block and binding.
-    Fix the declaration or register a compatible provider. The counts in
-    <code>version/v8/contracts/legacy_reduction_sites.json</code> bound existing gaps.
-    Remove entries as sites migrate. Adding an exemption would hide a new gap.
-    Unregistered checked graphs in bring-up mode issue diagnostics. Production requires explicit plans.
+    Fix the declaration or register a compatible provider. The compiler rejects missing reductions
+    for active operations in built-in and embedded circuits, including bring-up builds.
+    Run <code>python -m pytest -q tests/test_v8_reduction_preflight.py::test_all_builtin_circuit_sites</code>
+    to list every failing built-in circuit.
     Composite templates keep separate child declarations. The preflight checks each reference,
     and the nightly inventory resolves child phases under their own names.</p>
     <p>Run <code>make test-numerical-contracts</code> for the nightly suite.

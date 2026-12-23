@@ -1649,7 +1649,8 @@
   },
   "attention_forward_decode_head_major_gqa_regular": {
     "cases": [
-      "tests/test_v8_circuit_providers.py::test_gqa_layout[regular]"
+      "tests/test_v8_circuit_providers.py::test_gqa_layout[regular]",
+      "tests/test_v8_circuit_providers.py::test_regular_decode_strict_cache"
     ],
     "oracle": "pytorch",
     "python": "v8_circuit_providers"
@@ -2957,6 +2958,13 @@
     "oracle": "pytorch",
     "python": "bf16_gemm_storage"
   },
+  "layernorm_forward": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_layernorm_unrolled_slice"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_circuit_providers"
+  },
   "layernorm_fp32_exact": {
     "cases": [
       "tests/test_v8_circuit_providers.py::test_layernorm_dispatch[1-17]",
@@ -4138,5 +4146,90 @@
     "cases": [
       "tests/test_v8_glm4v.py::test_generated"
     ]
+  },
+  "attention_forward_full_head_major_gqa_flash_strided_gemma4": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_gemma4_full_unit_scale[True]",
+      "tests/test_v8_circuit_providers.py::test_gemma4_full_unit_scale[False]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_circuit_providers"
+  },
+  "gemm_nt_f16_clipped_n8": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_gemma4_clipped_projection"
+    ],
+    "oracle": "numpy",
+    "python": "v8_circuit_providers"
+  },
+  "attention_forward_causal_head_major_gqa_flash_strided_gemma4_token_output": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_gemma4_strict_causal_token_output[False]",
+      "tests/test_v8_circuit_providers.py::test_gemma4_strict_causal_token_output[True]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_circuit_providers"
+  },
+  "gemm_nt_fp32_exact": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_exact_router_bias_order[False]",
+      "tests/test_v8_circuit_providers.py::test_exact_router_bias_order[True]"
+    ],
+    "oracle": "numpy",
+    "python": "v8_circuit_providers"
+  },
+  "attention_forward_causal_head_major_gqa_muse_eager_bf16_storage": {
+    "cases": [
+      "tests/test_v8_platform_oracles.py::test_muse_causal_cache[0-False]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_platform_oracles",
+    "requires": "AVX-512 and OpenMP oneDNN 3.12.0"
+  },
+  "attention_forward_causal_head_major_gqa_muse_eager_bf16_storage_sliding": {
+    "cases": [
+      "tests/test_v8_platform_oracles.py::test_muse_causal_cache[3-False]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_platform_oracles",
+    "requires": "AVX-512 and OpenMP oneDNN 3.12.0"
+  },
+  "attention_forward_decode_head_major_gqa_muse_eager_bf16_storage": {
+    "cases": [
+      "tests/test_v8_platform_oracles.py::test_muse_causal_cache[0-True]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_platform_oracles",
+    "requires": "AVX-512 and OpenMP oneDNN 3.12.0"
+  },
+  "attention_forward_decode_head_major_gqa_muse_eager_bf16_storage_sliding": {
+    "cases": [
+      "tests/test_v8_platform_oracles.py::test_muse_causal_cache[3-True]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_platform_oracles",
+    "requires": "AVX-512 and OpenMP oneDNN 3.12.0"
+  },
+  "moe_swiglu_expert_forward_nvfp4": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_nvfp4_swiglu[False]"
+    ],
+    "oracle": "numpy",
+    "python": "v8_circuit_providers"
+  },
+  "moe_swiglu_shared_forward_nvfp4": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_nvfp4_swiglu[True]"
+    ],
+    "oracle": "numpy",
+    "python": "v8_circuit_providers"
+  },
+  "attention_forward_full_head_major_gqa_flash_strided": {
+    "cases": [
+      "tests/test_v8_circuit_providers.py::test_siglip_full_attention[True]",
+      "tests/test_v8_circuit_providers.py::test_siglip_full_attention[False]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_circuit_providers"
   }
 }

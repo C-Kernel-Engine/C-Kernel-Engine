@@ -1,5 +1,80 @@
 {
+  "required_contracts": {
+    "vision.attention": {
+      "op": "attention",
+      "template_ops": [
+        "attn"
+      ],
+      "phases": {
+        "prefill": {
+          "provider_id": "attention_forward_full_head_major_gqa_flash_strided_gemma4",
+          "requires": {
+            "execution.phase": "prefill",
+            "tensor.q.dtype": "fp32",
+            "tensor.kv.dtype": "fp32",
+            "tensor.layout": "head_major",
+            "numerics.attention_reduction": "f16_kv_fp32_online_noscale"
+          },
+          "validation": "validated",
+          "evidence": "tests/test_v8_circuit_providers.py::test_gemma4_full_unit_scale"
+        }
+      }
+    }
+  },
   "required_numerical_contracts": {
+    "vision.clipped_projection": {
+      "op": "gemm",
+      "operation_interface": "gemm.fp32_activation.fp16_weight.clipped_fp32_output.v1",
+      "template_ops": [
+        "projector_fc2",
+        "q_proj",
+        "k_proj",
+        "v_proj",
+        "out_proj",
+        "mlp_gate_up",
+        "mlp_down"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "fp16_weight_clipped_fp16_input_bias_first_ascending_k_fp32_clipped_output",
+          "validation": "validated",
+          "evidence": "tests/test_v8_circuit_providers.py::test_gemma4_clipped_projection"
+        }
+      },
+      "checkpoint": {
+        "id": "gemma4_vision.clipped_projection.output",
+        "producer": "q_proj",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      }
+    },
+    "qk_norm": {
+      "op": "qk_norm",
+      "operation_interface": "qk_norm.fp32_inplace.v1",
+      "template_ops": [
+        "qk_norm"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "rmsnorm_llama_cpu_production_fp32_output",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/qk_norm_forward_llama_production_parallel_prefill.json"
+        }
+      },
+      "checkpoint": {
+        "id": "gemma4_vision.qk_norm.output",
+        "producer": "qk_norm",
+        "logical_layout": "head_major",
+        "axis_names": [
+          "head",
+          "token",
+          "channel"
+        ]
+      }
+    },
     "vision.encoder.rmsnorm": {
       "operation_interface": "rmsnorm.fp32.v1",
       "op": "rmsnorm",

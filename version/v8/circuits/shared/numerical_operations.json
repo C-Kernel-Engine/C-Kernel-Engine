@@ -1,4 +1,50 @@
 {
+  "linear_modelopt_nvfp4_fp64": {
+    "op": "linear_rows_checked_no_bias",
+    "operation_interface": "linear.row_major.checked.modelopt_nvfp4.v1",
+    "template_ops": [
+      "linear_modelopt_nvfp4_fp64"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "linear_modelopt_nvfp4_fp64",
+        "validation": "validated",
+        "evidence": "tests/test_v8_lightning_mtp.py"
+      }
+    },
+    "checkpoint": {
+      "id": "checked.linear_modelopt_nvfp4_fp64",
+      "producer": "linear_modelopt_nvfp4_fp64",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  },
+  "linear_modelopt_e4m3fn_fp64": {
+    "op": "linear_rows_checked_no_bias",
+    "operation_interface": "linear.row_major.checked.modelopt_e4m3fn.v1",
+    "template_ops": [
+      "linear_modelopt_e4m3fn_fp64"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "linear_modelopt_e4m3fn_fp64",
+        "validation": "validated",
+        "evidence": "tests/test_v8_lightning_mtp.py"
+      }
+    },
+    "checkpoint": {
+      "id": "checked.linear_modelopt_e4m3fn_fp64",
+      "producer": "linear_modelopt_e4m3fn_fp64",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  },
   "rmsnorm_rows_checked": {
     "op": "rmsnorm_rows_checked",
     "operation_interface": "rmsnorm.checked_rows.fp32.v1",
@@ -176,6 +222,29 @@
     "checkpoint": {
       "id": "checked.linear_rows_no_bias_scalar_fp64",
       "producer": "linear_rows_no_bias_scalar_fp64",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  },
+  "attention_ranges_bf16_output_only": {
+    "op": "attention_ranges_checked",
+    "operation_interface": "attention.two_ranges.token_major.gqa.bf16_math.checked.v1",
+    "template_ops": [
+      "attention_ranges_bf16_output_only"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "attention_ranges_scalar_fp64_reduction_bf16_output_only",
+        "validation": "validated",
+        "evidence": "tests/test_v8_cosmos_camera_policy_step.py"
+      }
+    },
+    "checkpoint": {
+      "id": "checked.attention_ranges_bf16_output_only",
+      "producer": "attention_ranges_bf16_output_only",
       "logical_layout": "token_major",
       "axis_names": [
         "token",

@@ -281,6 +281,31 @@ if __name__ == "__main__":
     print("\n".join(reduction_maps() if args.maps else coverage()))
 
 
+@pytest.mark.parametrize("name", [
+    "qwen2", "qwen3", "ministral3", "mixtral", "laguna", "nemotron_h",
+    "gemma4_vision", "instella_moe",
+])
+def test_normalization_phase_providers(catalog, name):
+    circuit = _load_builtin_template_doc(name)
+    phases = ["prefill"] if name == "gemma4_vision" else ["prefill", "decode"]
+    operations = ["rmsnorm"]
+    if name in {"qwen3", "laguna", "gemma4_vision"}:
+        operations = ["qk_norm"] if name == "gemma4_vision" else ["rmsnorm", "qk_norm"]
+    if name == "instella_moe":
+        operations.append("kv_a_layernorm")
+    for op in operations:
+        for phase in phases:
+            plan = resolver.resolve_contract(circuit, *catalog, op, phase, mode="production")
+            if name == "instella_moe":
+                stride = "strided_" if op == "kv_a_layernorm" else ""
+                expected = f"rmsnorm_forward_{stride}pytorch_bf16_storage"
+            else:
+                suffix = "_parallel_prefill" if phase == "prefill" else ""
+                expected = f"{op}_forward_llama_production{suffix}"
+            assert plan["kernel"]["id"] == expected
+            assert plan["kernel"]["interface_call_abi"] == "validated"
+
+
 def test_position_geometry_follows_the_selected_arithmetic(catalog):
     contracts, providers = catalog
     circuit = json.loads((V8 / "circuits" / "qwen3_vl_vision.json").read_text())

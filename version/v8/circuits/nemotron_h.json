@@ -1,4 +1,7 @@
 {
+  "storage_reductions": {
+    "projection": ["k_proj", "logits", "mamba_in_proj", "mamba_out_proj", "mlp_down", "mlp_up", "moe_router", "out_proj", "q_proj", "v_proj"]
+  },
   "version": 2,
   "name": "nemotron_h",
   "family": "nemotron_h",
@@ -22,6 +25,37 @@
     "has_qk_norm": false,
     "prefill_policy": "batched",
     "hybrid_block_pattern": "config.hybrid_override_pattern"
+  },
+  "required_numerical_contracts": {
+    "rmsnorm": {
+      "op": "rmsnorm",
+      "operation_interface": "rmsnorm.fp32.v1",
+      "template_ops": [
+        "block_rmsnorm",
+        "final_rmsnorm"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "rmsnorm_llama_cpu_production_fp32_output",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/rmsnorm_forward_llama_production_parallel_prefill.json"
+        },
+        "decode": {
+          "contract_id": "rmsnorm_llama_cpu_production_fp32_output",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/rmsnorm_forward_llama_production.json"
+        }
+      },
+      "checkpoint": {
+        "id": "nemotron_h.rmsnorm.output",
+        "producer": "block_rmsnorm",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      }
+    }
   },
   "kernels": {
     "rope_qk": "rope_forward_qk"
@@ -130,6 +164,7 @@
           "evidence": "Safetensors hybrid-attention lowering and scalar attention parity."
         },
         "decode": {
+          "provider_id": "attention_forward_decode_head_major_gqa_flash",
           "requires": {
             "execution.phase": "decode",
             "tensor.q.dtype": "fp32",

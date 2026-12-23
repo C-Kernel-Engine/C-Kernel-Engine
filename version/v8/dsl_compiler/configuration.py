@@ -489,7 +489,28 @@ def _expand_numerical_operations(circuit: Dict[str, Any], config=None) -> Dict[s
             if op in required and required[op] != shared[op]:
                 raise RuntimeError(f"HARD CONTRACT FAULT: conflicting shared declaration for {op}")
             required[op] = shared[op]
-    return {**circuit, "required_numerical_contracts": required}
+    # A checked operation may have several incompatible ABIs. Only an exact
+    # operation/provider pair can name a shared contract. Never fill in an
+    # inactive phase or selector of a circuit-owned declaration.
+    pinned = load_unique_json(V8_ROOT / "circuits/shared/checked_graph.json")
+    storage = load_unique_json(V8_ROOT / "circuits/shared/storage_reductions.json")
+    groups = dict(circuit.get("storage_reductions", {}))
+    declared = {op for rule in required.values() for op in rule["template_ops"]}
+    for _, _, node in operation_sites(circuit, config):
+        op, kernel = node["op"], node.get("kernel")
+        if not isinstance(kernel, str) or op in declared:
+            continue
+        rule = pinned.get(op, {}).get(kernel)
+        if not rule and op in storage["pinned_operations"]:
+            groups[op] = [op]
+        if rule:
+            if op in required and required[op] != rule:
+                raise RuntimeError(f"HARD CONTRACT FAULT: conflicting checked providers for {op}")
+            required[op] = rule
+    expanded = {**circuit, "required_numerical_contracts": required}
+    if groups:
+        expanded["storage_reductions"] = groups
+    return expanded
 
 
 def _resolve_manifest_execution_contracts(

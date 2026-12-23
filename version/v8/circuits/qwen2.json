@@ -1,4 +1,7 @@
 {
+  "storage_reductions": {
+    "projection": ["logits", "mlp_down", "mlp_gate_up", "out_proj"]
+  },
   "version": 2,
   "name": "qwen2",
   "family": "llama",
@@ -91,6 +94,7 @@
           "evidence": "v8 Qwen2 E2E regression and causal attention parity pass."
         },
         "decode": {
+          "provider_id": "attention_forward_decode_head_major_gqa_flash",
           "requires": {"execution.phase": "decode", "tensor.q.dtype": "fp32", "tensor.kv.dtype": "fp32", "tensor.layout": "head_major", "numerics.attention_reduction": "fp32_online"},
           "validation": "validated",
           "evidence": "v8 Qwen2 E2E regression and decode attention parity pass."
@@ -99,6 +103,34 @@
     }
   },
   "required_numerical_contracts": {
+    "rmsnorm": {
+      "op": "rmsnorm",
+      "operation_interface": "rmsnorm.fp32.v1",
+      "template_ops": [
+        "rmsnorm"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "rmsnorm_llama_cpu_production_fp32_output",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/rmsnorm_forward_llama_production_parallel_prefill.json"
+        },
+        "decode": {
+          "contract_id": "rmsnorm_llama_cpu_production_fp32_output",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/rmsnorm_forward_llama_production.json"
+        }
+      },
+      "checkpoint": {
+        "id": "qwen2.rmsnorm.output",
+        "producer": "rmsnorm",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      }
+    },
     "decoder.swiglu": {
       "op": "swiglu",
       "operation_interface": "swiglu.fp32.v1",

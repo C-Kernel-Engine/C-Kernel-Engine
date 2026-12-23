@@ -1,4 +1,7 @@
 {
+  "storage_reductions": {
+    "projection": ["logits", "mlp_down", "mlp_gate_up", "out_proj"]
+  },
   "required_numerical_contracts": {
     "layernorm": {
       "op": "layernorm",
@@ -6,6 +9,11 @@
         "layernorm"
       ],
       "phases": {
+        "decode": {
+          "contract_id": "layernorm_fp32_ggml_chunked_contracted",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/layernorm_fp32_exact.json"
+        },
         "prefill": {
           "contract_id": "layernorm_fp32_ggml_chunked_contracted",
           "validation": "validated",
@@ -136,6 +144,72 @@
           "reason": "Cohere2 has one shared pre-block LayerNorm; the canonical dense converter retains a duplicate zero-bias compatibility copy."
         }
       ]
+    }
+  },
+  "required_contracts": {
+    "decoder.attention": {
+      "op": "attention",
+      "template_ops": [
+        "attn"
+      ],
+      "phases": {
+        "prefill": {
+          "provider_id": "attention_forward_causal_head_major_gqa_flash_strided",
+          "requires": {
+            "execution.phase": "prefill",
+            "tensor.q.dtype": "fp32",
+            "tensor.kv.dtype": "fp32",
+            "tensor.layout": "head_major",
+            "numerics.attention_reduction": "fp32_online"
+          },
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/KERNEL_REGISTRY.json#attention_forward_causal_head_major_gqa_flash_strided"
+        },
+        "decode": {
+          "provider_id": "attention_forward_decode_head_major_gqa_flash",
+          "requires": {
+            "execution.phase": "decode",
+            "tensor.q.dtype": "fp32",
+            "tensor.kv.dtype": "fp32",
+            "tensor.layout": "head_major",
+            "numerics.attention_reduction": "fp32_online"
+          },
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/KERNEL_REGISTRY.json#attention_forward_decode_head_major_gqa_flash"
+        }
+      }
+    },
+    "decoder.attention_sliding": {
+      "op": "attention_sliding",
+      "template_ops": [
+        "attn_sliding"
+      ],
+      "phases": {
+        "prefill": {
+          "provider_id": "attention_forward_causal_head_major_gqa_flash_strided_sliding",
+          "requires": {
+            "execution.phase": "prefill",
+            "tensor.q.dtype": "fp32",
+            "tensor.kv.dtype": "fp32",
+            "tensor.layout": "head_major",
+            "numerics.attention_reduction": "fp32_online"
+          },
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/KERNEL_REGISTRY.json#attention_forward_causal_head_major_gqa_flash_strided_sliding"
+        },
+        "decode": {
+          "provider_id": "attention_forward_decode_head_major_gqa_flash_sliding",
+          "requires": {
+            "execution.phase": "decode",
+            "tensor.q.dtype": "fp32",
+            "tensor.kv.dtype": "fp32",
+            "tensor.layout": "head_major",
+            "numerics.attention_reduction": "fp32_online"
+          },
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/KERNEL_REGISTRY.json#attention_forward_decode_head_major_gqa_flash_sliding"
+        }
+      }
     }
   },
   "kernels": {

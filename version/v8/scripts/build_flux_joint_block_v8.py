@@ -10,6 +10,54 @@ def build_circuit(rows, width, heads, streams, inner):
         raise ValueError("unsupported joint attention geometry")
     dim, count = width // heads, rows * width
     graph = projection_graph(rows, width, width)
+    graph["required_numerical_contracts"] = {
+        "layernorm": {
+            "op": "layernorm",
+            "operation_interface": "normalization.layernorm.rows.checked.fp32.v1",
+            "template_ops": [
+                "layernorm"
+            ],
+            "phases": {
+                "prefill": {
+                    "contract_id": "layernorm_rows_checked_fp32_ggml_chunked_contracted_param_epsilon",
+                    "validation": "validated",
+                    "evidence": "tests/test_v8_flux_joint_block.py"
+                }
+            },
+            "checkpoint": {
+                "id": "checked.layernorm",
+                "producer": "layernorm",
+                "logical_layout": "token_major",
+                "axis_names": [
+                    "token",
+                    "channel"
+                ]
+            }
+        },
+        "rope_pairwise_rows_checked": {
+            "op": "rope_pairwise_rows_checked",
+            "operation_interface": "rope.pairwise.explicit_tables.checked.fp32.v1",
+            "template_ops": [
+                "rope_pairwise_rows_checked"
+            ],
+            "phases": {
+                "prefill": {
+                    "contract_id": "rope_pairwise_explicit_tables_fp32",
+                    "validation": "validated",
+                    "evidence": "tests/test_v8_flux_joint_block.py"
+                }
+            },
+            "checkpoint": {
+                "id": "checked.rope_pairwise_rows_checked",
+                "producer": "rope_pairwise_rows_checked",
+                "logical_layout": "token_major",
+                "axis_names": [
+                    "token",
+                    "channel"
+                ]
+            }
+        }
+    }
     graph["name"] = "joint_stream_block"
     graph["native_entry"]["function"] = "ck_joint_stream_block"
     buffers = graph["activation_buffers"] = {}
@@ -97,7 +145,7 @@ def build_circuit(rows, width, heads, streams, inner):
 
     workspace = count + rows
     bind("context", [rows, width])
-    emit("context", "attention_ranges_checked", "attention_ranges_checked_bf16_math",
+    emit("context", "attention_ranges_bf16_output_only", "attention_ranges_checked_bf16_math",
          {"query": "q_ready", "key": "k_ready", "value": "v", "ranges": "external:ranges"}, "output",
          {"Q": rows, "S": rows, "H": heads, "G": heads, "D": dim, "X": workspace, "scale": dim ** -0.5}, {
              "query_tokens": rows, "memory_tokens": rows, "heads": heads, "kv_heads": heads,

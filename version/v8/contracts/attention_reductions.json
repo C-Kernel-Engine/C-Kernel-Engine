@@ -14,6 +14,29 @@
     "partition"
   ],
   "contracts": {
+    "f16_kv_fp32_online_noscale": {
+      "status": "validated",
+      "q_compute": "fp32",
+      "k_compute": "fp16_rounded",
+      "score_accumulator": "fp32",
+      "softmax_statistics": "fp32",
+      "value_compute": "fp16_rounded",
+      "value_accumulator": "fp32",
+      "partial_storage": "none",
+      "partial_merge": "none",
+      "partition": {
+        "kind": "single_range"
+      },
+      "description": "Bidirectional unit-scale scores with FP32 Q and FP16-rounded K and V. FP32 softmax and value accumulation.",
+      "validation": {
+        "test": "tests/test_v8_circuit_providers.py::test_gemma4_full_unit_scale",
+        "cases": [
+          "strided full GQA",
+          "strict full GQA"
+        ],
+        "reference": "PyTorch, explicit unit scale and FP16 K/V"
+      }
+    },
     "muse_eager_bf16": {
       "status": "observed",
       "q_compute": "bf16_rounded",

@@ -74,6 +74,7 @@ from .providers import (
     get_quantize_kernel_for_activation,
     kernel_needs_q8_activation,
     resolve_storage_aware_circuit_provider,
+    validate_resolved_expert_storage,
     resolve_swiglu_moe_provider,
     resolve_weighted_composite_provider,
     unsupported_template_lowering_reason,
@@ -388,17 +389,23 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
     from .configuration import _expand_numerical_operations, _manifest_contract_config
     if "checked_native_entry" in template and not isinstance(template["checked_native_entry"], bool):
         raise RuntimeError("checked_native_entry must be boolean")
-    from .reduction_preflight import check_circuit_reductions
+    from .reduction_preflight import (
+        bind_storage_reduction, check_circuit_reductions, operation_sites, storage_reductions,
+    )
 
-    builtin = template.get("name") in {p.stem for p in (V8_ROOT / "circuits").glob("*.json")}
+    # An arithmetic plan cannot supply a missing circuit-owned binding.
+    for _, _, node in operation_sites(template, config):
+        if node["op"] in CIRCUIT_BOUND_PROVIDER_OPS and not node.get("kernel"):
+            _require_circuit_kernel_mapping(
+                template.get("kernels", {}), node["op"], circuit_name=template.get("name", "")
+            )
+
+    expanded = _expand_numerical_operations(template, config)
     check_circuit_reductions(
-        _expand_numerical_operations(template, config),
+        expanded,
         registry["kernels"],
-        phase=None if builtin else mode,
-        config=_manifest_contract_config(manifest) if not builtin else config,
-        embedded=(template.get("checked_native_entry") is True
-                  and config.get("numerical_contract_mode") != "production"
-                  and not builtin),
+        phase=mode,
+        config=_manifest_contract_config(manifest),
     )
     numerical_contract_plans = (
         _resolve_manifest_numerical_contracts(manifest, mode)
@@ -985,13 +992,32 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
         # Contract-bearing operations are selected before GraphIR is built.
         # Legacy template overrides and heuristic dispatch are not consulted.
         resolved_plan = numerical_contract_by_template_op.get(op)
+        if op in CIRCUIT_BOUND_PROVIDER_OPS:
+            kernel_id = _require_circuit_kernel_mapping(
+                template_kernels,
+                op,
+                circuit_name=str(template.get("name", "") or ""),
+            )
+            _validate_circuit_bound_provider(
+                registry_by_id.get(kernel_id),
+                op=op,
+                provider_id=kernel_id,
+                circuit_name=str(template.get("name", "") or ""),
+                phase=mode,
+            )
+            # The final plan/emission check also requires equality with the
+            # numerical resolver's provider when this op has a phase plan.
+            return [kernel_id]
+
         if resolved_plan is not None:
             if resolved_plan.get("phase") != mode:
                 raise RuntimeError(
                     f"HARD CONTRACT FAULT: resolved {op!r} plan is for "
                     f"{resolved_plan.get('phase')!r}, not active mode {mode!r}."
                 )
-            return [str(resolved_plan["kernel"]["id"])]
+            selected = str(resolved_plan["kernel"]["id"])
+            validate_resolved_expert_storage(op, registry_by_id.get(selected, {}), layer_quant)
+            return [selected]
         # Template-specified kernel overrides (keeps IR dumb and data-driven)
         if op == "rope_qk":
             return [_resolve_rope_qk_kernel(config, template_kernels, mode)]
@@ -1017,21 +1043,6 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
             if not override:
                 raise RuntimeError(f"HARD KERNEL RESOLUTION FAULT: {op} requires an exact circuit kernel mapping.")
             return [override]
-
-        if op in CIRCUIT_BOUND_PROVIDER_OPS:
-            kernel_id = _require_circuit_kernel_mapping(
-                template_kernels,
-                op,
-                circuit_name=str(template.get("name", "") or ""),
-            )
-            _validate_circuit_bound_provider(
-                registry_by_id.get(kernel_id),
-                op=op,
-                provider_id=kernel_id,
-                circuit_name=str(template.get("name", "") or ""),
-                phase=mode,
-            )
-            return [kernel_id]
 
         if op in ("attn_shared_kv", "attn_sliding_shared_kv"):
             if op == "attn_sliding_shared_kv":
@@ -2032,6 +2043,7 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
 
     # GraphIR records the selected provider's execution capability for every
     # versioned kernel map. Later stages may carry it but must not reinterpret it.
+    alternatives = storage_reductions(expanded, mode)
     required_provider_numerics = template_contract.get("provider_numerical_requirements", {})
     if not isinstance(required_provider_numerics, dict):
         raise RuntimeError("HARD PROVIDER NUMERICAL FAULT: circuit requirements must be an object")
@@ -2046,6 +2058,7 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
             arranged["resolved_execution"] = _graph_ir_execution_metadata(capability)
         plan = numerical_contract_by_template_op.get(str(arranged.get("op", "")))
         if plan is None:
+            bind_storage_reduction(arranged, registry_by_id.get(kernel_id, {}), alternatives, mode)
             provider = catalog["kernels"].get(kernel_id, registry_by_id.get(kernel_id, {}))
             _guard_unresolved_reduction(provider, numerical_registry["contracts"], shared_ops,
                                         config.get("numerical_contract_mode", "bringup"))
