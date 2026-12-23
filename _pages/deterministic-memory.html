@@ -76,6 +76,73 @@
     <img src="assets/memory-layout-map.svg" alt="Model Memory Layout Map" style="width: 100%; max-width: 800px; margin: 0 auto; display: block;">
   </div>
 
+  <h2 id="planner-contracts">How v8 planners share information</h2>
+  <p>Describe each planner with three questions. What does it read? What decision or
+    estimate does it return? Who can use that result, and when is it stale?
+    The compiler owns the order of ordinary function calls. Planners exchange explicit
+    results through the compiler. They need no callback registry or shared mutable state.</p>
+
+  <h3>Memory planning today</h3>
+  <p>The v8 compiler separates storage layout from assigning each operand to storage.
+    Keep both results when explaining a generated call.</p>
+  <table class="table">
+    <thead><tr><th>Stage</th><th>Inputs</th><th>Output</th><th>Interaction</th></tr></thead>
+    <tbody>
+      <tr><td>Layout</td><td>First lowered IR, manifest, registry, mode and context length</td>
+        <td>Arena regions, offsets and sizes</td>
+        <td><code>build_ir_v8.py</code> generates a layout or loads a supplied one for lowering.</td></tr>
+      <tr><td>Buffer assignment</td><td>Dataflow operations and circuit slot bindings</td>
+        <td>Input and output assignments by operation ID</td>
+        <td><code>ir_lower_2.py</code> calls <code>plan_memory</code> and resolves the
+          assignments against the layout to form pointer expressions.</td></tr>
+      <tr><td>Final calls</td><td>Bound operations and phase</td>
+        <td>Ordered calls with provider arguments</td>
+        <td>In <code>compile_checked_bundle_v8.py</code>, optional activation compaction
+          triggers another lowering. Use the last call list and matching layout after
+          <code>verify_physical_calls</code> succeeds.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Proposed first integration for performance</h3>
+  <p>Start with one optional, read-only function after final validation. The normal
+    builder needs a final call list for this analysis. If the build stops earlier,
+    report that the call list is unavailable. Leave the normal build unchanged.</p>
+  <pre><code>report = estimate_performance(final_calls, final_layout, target_profile)</code></pre>
+  <ul>
+    <li><strong>Inputs.</strong> Read the resolved provider, numerical contract, shape,
+      dtype and buffer ranges for each call. Use an explicit target profile for ISA,
+      worker placement, cache domains and calibration. During cross-compilation, never
+      substitute the build host's measurements.</li>
+    <li><strong>Output.</strong> Write a separate, versioned report with digests of
+      the call list, layout and profile. Identify each row by phase and final call index
+      within that build. Record the provider, contract, work, estimated traffic by level,
+      predicted time and assumptions. Mark unsupported operations, unknown dimensions
+      and missing calibration explicitly. An unknown cost cannot count as zero.</li>
+    <li><strong>Interaction.</strong> X-Ray can compare predictions with timings only
+      after matching the build, call identity, actual shape and execution placement.
+      A prediction cannot change a pointer, schedule, provider or reduction. A failed
+      memory check still stops the build. Run calibration separately.</li>
+  </ul>
+  <p>For example, two projections with identical dimensions can read different weights.
+    Keep both call rows even if they reuse one cost calculation. A proposed tile that
+    needs more scratch space must wait for a new compiler-owned layout and verification
+    before it can run. The first integration only records this requirement.</p>
+
+  <h3>Acceptance tests for the proposed integration</h3>
+  <ul>
+    <li>With reporting on and off, compare generated C, call IR and layout byte for byte.</li>
+    <li>Compact an activation, verify the new offsets appear in the analysis inputs,
+      and reject the earlier report when joining measurements.</li>
+    <li>Repeat one shape in two layers and verify that swapping their timing rows is
+      detected. Keep dynamic shapes unestimated until their dimensions are known.</li>
+    <li>Supply an incompatible target profile and confirm that no calibrated time is
+      reported. Repeating the same inputs must reproduce the same estimates.</li>
+  </ul>
+  <p>Apply the same three questions to a future device placement planner. For example,
+    it could read eligible devices and transfer sizes, then propose a placement and
+    required buffers. The compiler would validate those requirements before committing
+    a layout. Add that stage only when a real backend needs it.</p>
+
   <h2>What This Enables</h2>
 
   <h3>1. Zero-Overhead RDMA Monitoring</h3>
