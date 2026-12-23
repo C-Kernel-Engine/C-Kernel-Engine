@@ -45,6 +45,48 @@ class NightlyArtifactStatusTests(unittest.TestCase):
             self.assertIn("✗ reduction", text)
             self.assertIn("abc123", text)
 
+    @unittest.skipUnless(shutil.which("node"), "browser report requires Node")
+    def test_report_explains_timeouts_and_exports_rerun_targets(self):
+        data = {
+            "summary": {"passed": 621, "failed": 0, "timeout": 2, "skipped": 50, "total": 673},
+            "results": [
+                {"name": target, "status": "timeout", "error_msg": "Timed out after 900s",
+                 "execution_kind": "make", "execution_id": target, "execution_args": []}
+                for target in ("v8-kernel-map-contracts", "test-architecture-contracts")
+            ] + [{"name": "absent", "status": "skip"}],
+        }
+        for folder in ("docs/site/_pages", "docs/site"):
+            html = (ROOT / folder / "test-report.html").read_text()
+            functions = html[html.index("function buildFailureReport()"):html.index("function copyFailedTests()")]
+            program = """
+const data = JSON.parse(process.argv[1]);
+const window = {__ckReportData: data}, location = {href: 'local'};
+const nodes = {}, document = {
+  createElement: () => ({}),
+  getElementById: id => nodes[id] ||= {
+    replaceChildren() { this.childElementCount = 0; },
+    appendChild() { this.childElementCount++; }
+  }
+};
+const capabilityEvidenceIntegrity = () => ({complete:true}), countRequiredCapabilityFailures = () => 0;
+""" + functions + """
+renderSuiteStatus(data);
+const report = buildFailureReport();
+if (suiteRerunCommand({execution_kind:'make', execution_id:'bad;cmd'})) throw Error('unsafe target');
+console.log(JSON.stringify([nodes, report]));
+"""
+            nodes, report = json.loads(subprocess.check_output(["node", "-e", program, json.dumps(data)]))
+            self.assertEqual(nodes["overall-status"]["textContent"], "2 TIMED OUT")
+            self.assertEqual(nodes["timeout-count"]["textContent"], 2)
+            self.assertEqual(nodes["skipped-count"]["textContent"], 50)
+            self.assertEqual(nodes["suite-problems"]["childElementCount"], 2)
+            self.assertEqual(report["count"], 2)
+            self.assertIn("0 failed / 2 timed out / 50 skipped / 673 total", report["text"])
+            self.assertEqual(report["text"].count("Timed out after 900s"), 2)
+            self.assertIn("make v8-kernel-map-contracts", report["text"])
+            self.assertIn("make test-architecture-contracts", report["text"])
+            self.assertNotIn("absent", report["text"])
+
     def test_pytest_registry_preserves_case_verdicts_and_rejects_noop_success(self) -> None:
         runner = _load_runner()
         suite = runner.TestSuite("Scoped pytest", "inference", SCRIPT, pytest=True)
