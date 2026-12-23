@@ -388,7 +388,7 @@ ifdef USE_MKL
     CFLAGS += -DUSE_MKL -I$(MKL_INC)
     LDFLAGS += -L$(MKL_LIB) -lmkl_rt -Wl,-rpath,$(MKL_LIB)
     LDFLAGS += -L$(INTEL_COMPILER_LIB) -Wl,-rpath,$(INTEL_COMPILER_LIB)
-    $(if $(filter show-ai-families ai-compatibility,$(MAKECMDGOALS)),,$(info Building with Intel MKL backend for GEMM))
+    $(if $(filter %-discover %-discovery show-ai-families ai-compatibility,$(MAKECMDGOALS)),,$(info Building with Intel MKL backend for GEMM))
 endif
 
 # Add oneDNN support
@@ -409,16 +409,16 @@ ifdef USE_ONEDNN
     endif
     CFLAGS += -DUSE_ONEDNN -I$(DNNL_INC)
     LDFLAGS += -L$(DNNL_LIB) -ldnnl -Wl,-rpath,$(DNNL_LIB)
-    $(if $(filter show-ai-families ai-compatibility,$(MAKECMDGOALS)),,$(info Building with Intel oneDNN backend for GEMM))
+    $(if $(filter %-discover %-discovery show-ai-families ai-compatibility,$(MAKECMDGOALS)),,$(info Building with Intel oneDNN backend for GEMM))
 endif
 
 # Default message
 ifndef USE_MKL
 ifndef USE_ONEDNN
 ifneq ($(IS_ARM_ARCH),)
-    $(if $(filter show-ai-families ai-compatibility,$(MAKECMDGOALS)),,$(info Building with native ARM/generic kernels for GEMM))
+    $(if $(filter %-discover %-discovery show-ai-families ai-compatibility,$(MAKECMDGOALS)),,$(info Building with native ARM/generic kernels for GEMM))
 else
-    $(if $(filter show-ai-families ai-compatibility,$(MAKECMDGOALS)),,$(info Building with native AVX kernels for GEMM))
+    $(if $(filter %-discover %-discovery show-ai-families ai-compatibility,$(MAKECMDGOALS)),,$(info Building with native AVX kernels for GEMM))
 endif
 endif
 endif
@@ -606,7 +606,7 @@ ifdef CK_LLAMA_PARITY_ENGINE
 LLAMA_CPP_PARITY_ROOT ?= $(V8_QWEN3VL_ENCODER_PARITY_LLAMA_CPP_ROOT)
 SRCS += src/kernels/attention_oracle_ggml.c
 CFLAGS += -DCK_ENABLE_LLAMA_CPP_PARITY=1 -I$(LLAMA_CPP_PARITY_ROOT)/ggml/include -I$(LLAMA_CPP_PARITY_ROOT)/ggml/src
-$(info Building strict llama.cpp-backed parity engine)
+$(if $(filter %-discover %-discovery,$(MAKECMDGOALS)),,$(info Building strict llama.cpp-backed parity engine))
 endif
 
 QUANT_COMMON_SRCS := src/kernels/dequant_kernels.c \
@@ -2477,6 +2477,7 @@ showtests:
 	@echo "  make nightly-quick    Quick subset (~5 min)"
 	@echo "  make nightly-json     Run all + JSON report"
 	@echo "  make nightly-kernels  Only kernel tests"
+	@echo "  make performance-planner-discovery  Find planner commands, evidence and limitations"
 	@echo "  make performance-plan-q6  Advisory Q6 prefill roofline and schedule comparison"
 	@echo "  make test-kernel-maps v8 kernel-map gate (interfaces, allocations, selection, ABI, registry)"
 	@echo "  make validate-pr-metadata BODY=f  Check a PR body against the Change Metadata gate locally"
@@ -4382,6 +4383,10 @@ $(Q80_FP32_GEMM_BIN): $(LIB) benchmarks/bench_q8_0_fp32_gemm.c
 		-L$(BUILD_DIR) -lckernel_engine -lm -lpthread \
 		-Wl,-rpath,$(BUILD_DIR) \
 		-o $(Q80_FP32_GEMM_BIN)
+
+.PHONY: performance-planner-discovery performance-planner-discover
+performance-planner-discovery performance-planner-discover:
+	@$(PYTHON) version/v8/scripts/discover_performance_planner_v8.py
 
 # Advisory benchmark only. Build a private trace-enabled copy of the dispatcher.
 .PHONY: performance-plan-q6
@@ -7360,6 +7365,7 @@ test-kernel-maps:
 		tests/test_v8_circuit_interface_validation.py \
 		tests/test_v8_kernel_dispatch_policy.py \
 		tests/test_v8_performance_planner.py \
+		tests/test_v8_performance_discovery.py \
 		tests/test_v8_kernel_allocation_audit.py \
 		tests/test_v8_quantized_write_bounds.py \
 		tests/test_v8_provider_selection.py \

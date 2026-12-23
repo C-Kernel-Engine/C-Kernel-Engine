@@ -1044,6 +1044,15 @@ permalink: /q6-prefill-roofline/
     It helps wide Q6_K shapes such as Nanbeige MLP-down, but can regress narrower Qwen2/Gemma/Qwen3.5 shapes.
   </div>
 
+  <h2 id="discovery">Find performance planner commands</h2>
+  <pre><code>make performance-planner-discovery
+make performance-planner-discovery PLAN_QUERY=cache PLAN_FORMAT=json</code></pre>
+  <p>Discovery reads source files without benchmarking. Agents can filter the entries by
+    kind to distinguish planner commands from related diagnostics. Check
+    <code>source_available</code> and <code>missing</code> before using a command.
+    Verify local tools and replace example CPU IDs with one thread per physical core
+    in a single L3 domain. Estimates are advisory and cannot change a numerical contract.</p>
+
   <h2 id="performance-planner">Inspect the prefill schedule</h2>
   <p>Run on the target Linux CPU. Select four available physical cores in one cache domain.
     Replace the example CPU IDs with IDs from <code>lscpu -e=CPU,CORE,CACHE</code>.</p>
