@@ -2520,6 +2520,7 @@ int ck_attention_sparse_bf16_pytorch_gqa_available(void);
 // Returns whether the exact native PyTorch BF16 GQA provider can execute in
 // this build and process. This probes required MKL and SLEEF symbols.
 int ck_attention_bf16_pytorch_gqa_available(void);
+int ck_muse_attention_compiled(void);
 
 // Causal prefill over a cache-preserving segment. Current-segment K/V rows
 // must already be appended at [past_tokens, past_tokens + q_tokens).

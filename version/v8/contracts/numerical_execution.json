@@ -3,6 +3,280 @@
   "schema_version": 1,
   "engine_contract_version": "8",
   "contracts": {
+    "rmsnorm_llama_cpu_serial_fp32_output": {
+      "operator_family": "rmsnorm",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "weight": "fp32",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp64",
+        "contraction": "disabled",
+        "evaluation_order": "fp32_square_then_fp64_ascending_sum_then_fp32_mean_then_llama_cpu_isa_rsqrt_then_scale_weight"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "square_product",
+          "reduction_finalize",
+          "reciprocal_sqrt",
+          "normalization_scale",
+          "weight_scale"
+        ]
+      },
+      "reduction": {
+        "kind": "normalization",
+        "order": "left_to_right",
+        "partial_accumulator": "fp64",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "independent_rows",
+        "split_strategy": "independent_outputs",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Serial row traversal. llama.cpp CPU production RMSNorm: FP32 squares, ascending FP64 row sum, and the active CPU provider reciprocal-square-root sequence. AVX-512 uses RSQRT14 plus one Newton refinement; AVX2 uses scalar sqrt/div."
+    },
+    "rmsnorm_native_fp32_lane_sum_strict_scalar": {
+      "operator_family": "rmsnorm",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "weight": "fp32",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "enabled",
+        "evaluation_order": "native_lane_sum_then_tail_divide_by_width_or_strict_ascending_sum_times_reciprocal_width"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "square_product",
+          "reduction_finalize",
+          "reciprocal_sqrt",
+          "normalization_scale",
+          "weight_scale"
+        ]
+      },
+      "reduction": {
+        "kind": "normalization",
+        "order": "contract_defined_chunks",
+        "partial_accumulator": "fp32",
+        "merge_order": "implementation_defined"
+      },
+      "threading": {
+        "work_partition": "independent_rows",
+        "split_strategy": "independent_outputs",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Per row, sum FP32 squares using AVX512 (16 FMA lanes), AVX (8 multiply/add lanes) or NEON (4 lanes), horizontally reduce, add scalar tail then divide by width. Scalar fallback sums in index order. Strict parity or CK_RMSNORM_EXACT uses an ascending scalar sum times reciprocal width. Apply FP32 reciprocal sqrt, normalize and multiply gamma."
+    },
+    "fp32_nt_ascending_k_strict_bias_first_default_bias_last": {
+      "operator_family": "gemm",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "weight": "fp32",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "enabled",
+        "evaluation_order": "ascending_k_strict_bias_first_default_bias_last"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "weighted_product",
+          "reduction_update",
+          "reduction_finalize",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "dot_product",
+        "order": "ascending_k",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "independent_rows",
+        "split_strategy": "independent_outputs",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Each row is independent. FP32 bias seeds the ascending K accumulation in strict parity mode and is added after the sum otherwise. Absent bias contributes zero."
+    },
+    "fp16_weight_clipped_fp16_input_bias_first_ascending_k_fp32_clipped_output": {
+      "operator_family": "gemm",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "weight": "fp16",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp16_rne",
+        "weight": "fp16",
+        "accumulator": "fp32",
+        "contraction": "enabled",
+        "evaluation_order": "bias_then_input_clip_fp16_round_then_ascending_k_fp32_mac_then_output_clip"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "input_load",
+          "reduction_finalize"
+        ]
+      },
+      "reduction": {
+        "kind": "dot_product",
+        "order": "ascending_k",
+        "partial_accumulator": "fp32",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "independent_rows",
+        "split_strategy": "independent_outputs",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Up to eight independent outputs per tile. Seed each FP32 sum with bias or zero, clip input before binary16 conversion, accumulate ascending K and clamp once before storing."
+    },
+    "layernorm_native_unrolled_fp32_two_pass": {
+      "status": "validated",
+      "operator_family": "layernorm",
+      "storage": {
+        "input": "fp32",
+        "weight": "fp32",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "enabled",
+        "evaluation_order": "fp32_mean_centered_population_variance_epsilon_inverse_std_affine"
+      },
+      "rounding": {
+        "mode": "none",
+        "points": []
+      },
+      "reduction": {
+        "kind": "normalization",
+        "order": "contract_defined_chunks",
+        "partial_accumulator": "fp32",
+        "merge_order": "pairwise_tree"
+      },
+      "threading": {
+        "work_partition": "independent_rows",
+        "split_strategy": "independent_outputs",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Contiguous FP32 rows. AVX and AVX2 use four 8-lane accumulators, AVX-512 uses four 16-lane accumulators, combined pairwise before horizontal reduction and a scalar tail. Variance uses FMA where supported. Strict parity and scalar builds use the ordered GGML routine. Numerical tolerance applies across ISA paths."
+    },
+    "muse_weighted_rmsnorm_fp32_cascade_rsqrt_bf16_output": {
+      "operator_family": "rmsnorm",
+      "status": "validated",
+      "storage": {
+        "input": "bf16",
+        "weight": "fp32",
+        "output": "bf16"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "bf16_values_fp32_square_avx2_cascade_mean_rsqrt_then_fp32_normalize_times_gamma_then_bf16"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "input_load",
+          "square_product",
+          "reduction_update",
+          "reciprocal_sqrt",
+          "normalization_scale",
+          "weight_scale",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "normalization",
+        "order": "contract_defined_chunks",
+        "partial_accumulator": "fp32",
+        "merge_order": "hierarchical_cascade"
+      },
+      "threading": {
+        "work_partition": "independent_rows",
+        "split_strategy": "independent_outputs",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Muse RMSNorm uses FP32 arithmetic through multiplication by gamma. Only the final weighted output is stored as BF16."
+    },
+    "muse_centered_rmsnorm_fp32_cascade_rsqrt_bf16_output": {
+      "operator_family": "rmsnorm",
+      "status": "validated",
+      "storage": {
+        "input": "bf16",
+        "weight": "fp32",
+        "output": "bf16"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "fp32",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "bf16_values_fp32_square_avx2_cascade_mean_rsqrt_then_fp32_normalize_times_one_plus_gamma_then_bf16"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": [
+          "input_load",
+          "square_product",
+          "reduction_update",
+          "reciprocal_sqrt",
+          "normalization_scale",
+          "weight_scale",
+          "output_store"
+        ]
+      },
+      "reduction": {
+        "kind": "normalization",
+        "order": "contract_defined_chunks",
+        "partial_accumulator": "fp32",
+        "merge_order": "hierarchical_cascade"
+      },
+      "threading": {
+        "work_partition": "independent_rows",
+        "split_strategy": "independent_outputs",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Muse RMSNorm uses FP32 arithmetic through multiplication by 1 + gamma. Only the final weighted output is stored as BF16."
+    },
     "decision_slot_lm_bf16_weight_fp32_fma_softmax": {
       "operator_family": "decision_slot_readout",
       "status": "observed",
@@ -1758,6 +2032,39 @@
       "threading": {"work_partition": "serial", "split_strategy": "independent_outputs", "deterministic": true, "thread_count_changes_arithmetic_order": false},
       "position_transform": null,
       "description": "Splits channel-major log magnitude and raw phase into separate frame-bin-contiguous tensors, applying expf to magnitude channels and sinf to phase channels. Full validation preserves both outputs on failure."
+    },
+    "linear_modelopt_e4m3fn_fp64": {
+      "operator_family": "linear_rows_checked_no_bias",
+      "status": "validated",
+      "storage": {"input": "fp32", "weight": "e4m3fn", "output": "fp32"},
+      "compute": {"input": "fp32", "weight": "fp32", "accumulator": "fp64", "contraction": "disabled", "evaluation_order": "static_e4m3fn_activation_and_scaled_e4m3fn_weights_ascending_k"},
+      "rounding": {"mode": "rne", "points": ["activation_intermediate_store", "output_store"]},
+      "reduction": {"kind": "dot_product", "order": "ascending_k", "partial_accumulator": "fp64", "merge_order": "none"},
+      "threading": {"work_partition": "output_tiles", "split_strategy": "independent_outputs", "deterministic": true, "thread_count_changes_arithmetic_order": false},
+      "position_transform": null,
+      "description": "Scale and round the input before an ascending FP64 dot with dequantized FP32 weights. Each output is independent."
+    },
+    "linear_modelopt_nvfp4_fp64": {
+      "operator_family": "linear_rows_checked_no_bias",
+      "status": "validated",
+      "storage": {"input": "fp32", "weight": "nvfp4", "output": "fp32"},
+      "compute": {"input": "fp32", "weight": "fp32", "accumulator": "fp64", "contraction": "disabled", "evaluation_order": "bf16_activation_and_e2m1_weights_with_e4m3fn_block_scales_ascending_k"},
+      "rounding": {"mode": "rne", "points": ["activation_intermediate_store", "output_store"]},
+      "reduction": {"kind": "dot_product", "order": "ascending_k", "partial_accumulator": "fp64", "merge_order": "none"},
+      "threading": {"work_partition": "output_tiles", "split_strategy": "independent_outputs", "deterministic": true, "thread_count_changes_arithmetic_order": false},
+      "position_transform": null,
+      "description": "Scale and round the input before an ascending FP64 dot with dequantized FP32 weights. Each output is independent."
+    },
+    "linear_bf16_fp32_eight_fp64_lanes": {
+      "operator_family": "linear_rows_checked_no_bias",
+      "status": "validated",
+      "storage": {"input": "fp32", "weight": "bf16", "output": "fp32"},
+      "compute": {"input": "fp32", "weight": "fp32", "accumulator": "fp64", "contraction": "disabled", "evaluation_order": "eight_fp64_lanes_k_mod_8_then_ascending_lane"},
+      "rounding": {"mode": "rne", "points": ["output_store"]},
+      "reduction": {"kind": "dot_product", "order": "contract_defined_chunks", "partial_accumulator": "fp64", "merge_order": "ascending_chunk"},
+      "threading": {"work_partition": "independent_columns", "split_strategy": "independent_outputs", "deterministic": true, "thread_count_changes_arithmetic_order": false},
+      "position_transform": null,
+      "description": "Expand BF16 exactly. Accumulate each k in FP64 lane k modulo eight in ascending k order including tails. Add lanes zero through seven in FP64 and store FP32. The paired verifier shares weight loads only."
     },
     "routed_relu2_bf16_fp64_lanes_fp32_route_ordered": {
       "operator_family": "routed_relu2_experts_checked",

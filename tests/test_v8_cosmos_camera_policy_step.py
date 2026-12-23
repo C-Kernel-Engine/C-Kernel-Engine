@@ -12,6 +12,7 @@ from version.v8.scripts.xray_operation_bundle_v8 import BundleError, verify_edge
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 
 
+@pytest.mark.filterwarnings("error:BRING-UP REDUCTION GAP")
 def test_camera_conditions_the_native_joint_policy_step(tmp_path):
     geometry = dict(heads=4, kv_heads=2, dim=6, inner=19, prefix_rows=3, axis_pairs=(1, 1), action_width=7, banks=3)
     model_width = 18
@@ -98,6 +99,7 @@ def test_camera_conditions_the_native_joint_policy_step(tmp_path):
 
 
 @pytest.mark.parametrize("position_dtype", ["i32", "fp32"])
+@pytest.mark.filterwarnings("error:BRING-UP REDUCTION GAP")
 def test_camera_and_text_drive_four_native_joint_updates(tmp_path, position_dtype):
     from version.v8.scripts.build_cosmos_camera_policy_step_v8 import build_policy_loop
     from version.v8.scripts.build_cosmos_native_timestep_v8 import (

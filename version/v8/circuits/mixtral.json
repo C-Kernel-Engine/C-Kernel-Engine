@@ -1,4 +1,8 @@
 {
+  "storage_reductions": {
+    "moe_swiglu_expert_mlp": ["moe_swiglu_expert_mlp"],
+    "projection": ["logits", "out_proj"]
+  },
   "version": 2,
   "name": "mixtral",
   "family": "llama",
@@ -87,6 +91,62 @@
     }
   },
   "required_numerical_contracts": {
+    "decoder.router.logits": {
+      "op": "gemm",
+      "operation_interface": "gemm.fp32_activation.fp32_weight.fp32_output.v1",
+      "template_ops": [
+        "moe_router"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "fp32_weight_fp32_input_llamafile_x86_native_fp32_output",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/gemm_nt_f32_llama_production.json"
+        },
+        "decode": {
+          "contract_id": "fp32_weight_fp32_input_llamafile_x86_native_fp32_output",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/gemm_nt_f32_llama_production.json"
+        }
+      },
+      "checkpoint": {
+        "id": "decoder.layer.{layer}.router.logits",
+        "producer": "moe_router",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "expert"
+        ]
+      }
+    },
+    "decoder.router.weights": {
+      "op": "full_softmax_topk_router",
+      "operation_interface": "moe_router.full_softmax.topk_renorm.fp32.v1",
+      "template_ops": [
+        "full_softmax_topk_router"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "llama_full_softmax_topk_selected_renorm_fp32_avx2",
+          "validation": "observed",
+          "evidence": "unittest/test_moe_softmax_topk_router.py (distinct scores only for llama.cpp parity)"
+        },
+        "decode": {
+          "contract_id": "llama_full_softmax_topk_selected_renorm_fp32_avx2",
+          "validation": "observed",
+          "evidence": "unittest/test_moe_softmax_topk_router.py (distinct scores only for llama.cpp parity)"
+        }
+      },
+      "checkpoint": {
+        "id": "decoder.layer.{layer}.router.weights",
+        "producer": "full_softmax_topk_router",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "selected_expert"
+        ]
+      }
+    },
     "rmsnorm": {
       "op": "rmsnorm",
       "operation_interface": "rmsnorm.fp32.v1",
@@ -212,6 +272,7 @@
           "evidence": "Uses the same head-major attention provider as the Llama decoder. Independent Mixtral attention checks remain open."
         },
         "decode": {
+          "provider_id": "attention_forward_decode_head_major_gqa_flash_f16kv",
           "requires": {
             "execution.phase": "decode",
             "tensor.q.dtype": "fp32",

@@ -125,6 +125,169 @@ def build_circuit(*, frames: int = 46, vocabulary: int = 2048,
             "clip_output_stride": output_frames,
             "clip_rows": 1, "clip_columns": output_frames}},
     }, output, [1, output_frames])
+    graph["required_numerical_contracts"] = {
+        "layernorm_rows_param_checked": {
+            "op": "layernorm",
+            "template_ops": [
+                "layernorm_rows_param_checked"
+            ],
+            "operation_interface": "normalization.layernorm.rows.checked.fp32.v1",
+            "phases": {
+                "prefill": {
+                    "contract_id": "layernorm_rows_checked_fp32_ggml_chunked_contracted_param_epsilon",
+                    "validation": "validated",
+                    "evidence": "tests/test_v8_qwen3_tts_codec_waveform.py"
+                }
+            },
+            "checkpoint": {
+                "id": "checked.layernorm_rows_param_checked",
+                "producer": "layernorm_rows_param_checked",
+                "logical_layout": "token_major",
+                "axis_names": [
+                    "token",
+                    "channel"
+                ]
+            }
+        },
+        "linear_rows_checked": {
+            "op": "linear_rows_checked",
+            "template_ops": [
+                "linear_rows_checked"
+            ],
+            "operation_interface": "linear.row_major.checked.fp32.v1",
+            "phases": {
+                "prefill": {
+                    "contract_id": "linear_rows_checked_f32_scalar_fp64_accumulation",
+                    "validation": "validated",
+                    "evidence": "tests/test_v8_qwen3_tts_codec_waveform.py"
+                }
+            },
+            "checkpoint": {
+                "id": "checked.linear_rows_checked",
+                "producer": "linear_rows_checked",
+                "logical_layout": "token_major",
+                "axis_names": [
+                    "token",
+                    "channel"
+                ]
+            }
+        },
+        "audio_conv1d_checked": {
+            "op": "audio_conv1d_checked",
+            "template_ops": [
+                "audio_conv1d_checked"
+            ],
+            "operation_interface": "audio.conv1d.checked.channel_major.fp32.v1",
+            "phases": {
+                "prefill": {
+                    "contract_id": "audio_conv1d_checked_scalar_fma_fp32",
+                    "validation": "validated",
+                    "evidence": "tests/test_v8_qwen3_tts_codec_waveform.py"
+                }
+            },
+            "checkpoint": {
+                "id": "checked.audio_conv1d_checked",
+                "producer": "audio_conv1d_checked",
+                "logical_layout": "channel_major",
+                "axis_names": [
+                    "channel",
+                    "time"
+                ]
+            }
+        },
+        "audio_conv1d_dilated_checked": {
+            "op": "audio_conv1d_dilated_checked",
+            "template_ops": [
+                "audio_conv1d_dilated_checked"
+            ],
+            "operation_interface": "audio.conv1d.dilated.checked.channel_major.fp32.v1",
+            "phases": {
+                "prefill": {
+                    "contract_id": "audio_conv1d_dilated_checked_scalar_fma_fp32",
+                    "validation": "validated",
+                    "evidence": "tests/test_v8_qwen3_tts_codec_waveform.py"
+                }
+            },
+            "checkpoint": {
+                "id": "checked.audio_conv1d_dilated_checked",
+                "producer": "audio_conv1d_dilated_checked",
+                "logical_layout": "channel_major",
+                "axis_names": [
+                    "channel",
+                    "time"
+                ]
+            }
+        },
+        "audio_conv1d_depthwise_checked": {
+            "op": "audio_conv1d_depthwise_checked",
+            "template_ops": [
+                "audio_conv1d_depthwise_checked"
+            ],
+            "operation_interface": "audio.conv1d.depthwise.checked.channel_major.fp32.v1",
+            "phases": {
+                "prefill": {
+                    "contract_id": "audio_conv1d_depthwise_scalar_fma_fp32",
+                    "validation": "validated",
+                    "evidence": "tests/test_v8_qwen3_tts_codec_waveform.py"
+                }
+            },
+            "checkpoint": {
+                "id": "checked.audio_conv1d_depthwise_checked",
+                "producer": "audio_conv1d_depthwise_checked",
+                "logical_layout": "channel_major",
+                "axis_names": [
+                    "channel",
+                    "time"
+                ]
+            }
+        },
+        "audio_conv_transpose1d_dense_checked": {
+            "op": "audio_conv_transpose1d_dense_checked",
+            "template_ops": [
+                "audio_conv_transpose1d_dense_checked"
+            ],
+            "operation_interface": "audio.conv_transpose1d.dense.checked.channel_major.fp32.v1",
+            "phases": {
+                "prefill": {
+                    "contract_id": "audio_conv_transpose1d_dense_input_frame_tap_fma_fp32",
+                    "validation": "validated",
+                    "evidence": "tests/test_v8_qwen3_tts_codec_waveform.py"
+                }
+            },
+            "checkpoint": {
+                "id": "checked.audio_conv_transpose1d_dense_checked",
+                "producer": "audio_conv_transpose1d_dense_checked",
+                "logical_layout": "channel_major",
+                "axis_names": [
+                    "channel",
+                    "time"
+                ]
+            }
+        },
+        "audio_conv_transpose1d_dense_crop_right_checked": {
+            "op": "audio_conv_transpose1d_dense_crop_right_checked",
+            "template_ops": [
+                "audio_conv_transpose1d_dense_crop_right_checked"
+            ],
+            "operation_interface": "audio.conv_transpose1d.dense.crop_right.checked.channel_major.fp32.v1",
+            "phases": {
+                "prefill": {
+                    "contract_id": "audio_conv_transpose1d_dense_input_frame_tap_fma_fp32",
+                    "validation": "validated",
+                    "evidence": "tests/test_v8_qwen3_tts_codec_waveform.py"
+                }
+            },
+            "checkpoint": {
+                "id": "checked.audio_conv_transpose1d_dense_crop_right_checked",
+                "producer": "audio_conv_transpose1d_dense_crop_right_checked",
+                "logical_layout": "channel_major",
+                "axis_names": [
+                    "channel",
+                    "time"
+                ]
+            }
+        }
+    }
     return graph
 
 

@@ -1,5 +1,56 @@
 {
+  "required_contracts": {
+    "vision.attention": {
+      "op": "attention",
+      "template_ops": [
+        "attn"
+      ],
+      "phases": {
+        "prefill": {
+          "provider_id": "attention_forward_full_head_major_gqa_flash_strided_gemma4",
+          "requires": {
+            "execution.phase": "prefill",
+            "tensor.q.dtype": "fp32",
+            "tensor.kv.dtype": "fp32",
+            "tensor.layout": "head_major",
+            "numerics.attention_reduction": "f16_kv_fp32_online_noscale"
+          },
+          "validation": "validated",
+          "evidence": "tests/test_v8_circuit_providers.py::test_gemma4_full_unit_scale"
+        }
+      }
+    }
+  },
   "required_numerical_contracts": {
+    "vision.clipped_projection": {
+      "op": "gemm",
+      "operation_interface": "gemm.fp32_activation.fp16_weight.clipped_fp32_output.v1",
+      "template_ops": [
+        "projector_fc2",
+        "q_proj",
+        "k_proj",
+        "v_proj",
+        "out_proj",
+        "mlp_gate_up",
+        "mlp_down"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "fp16_weight_clipped_fp16_input_bias_first_ascending_k_fp32_clipped_output",
+          "validation": "validated",
+          "evidence": "tests/test_v8_circuit_providers.py::test_gemma4_clipped_projection"
+        }
+      },
+      "checkpoint": {
+        "id": "gemma4_vision.clipped_projection.output",
+        "producer": "q_proj",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      }
+    },
     "qk_norm": {
       "op": "qk_norm",
       "operation_interface": "qk_norm.fp32_inplace.v1",

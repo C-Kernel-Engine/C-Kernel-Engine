@@ -2,7 +2,6 @@
 
 from collections import Counter
 from pathlib import Path
-import warnings
 
 from strict_json_v8 import load_unique_json
 from template_operation_normalization_v8 import _template_item_is_active
@@ -28,6 +27,56 @@ def operation_sites(circuit, config=None):
                         yield block_name, location, item
 
 
+def storage_reductions(circuit, phase):
+    """Closed arithmetic alternatives for operations with per-layer storage dispatch."""
+    from .kernel_maps import TEMPLATE_TO_KERNEL_OP
+
+    groups = circuit.get("storage_reductions", {})
+    if not groups:
+        return {}
+    catalog = load_unique_json(V8 / "circuits/shared/storage_reductions.json")
+    result = {}
+    for group, ops in groups.items():
+        phases = catalog["groups"].get(group, {})
+        if not isinstance(ops, list) or not ops or not phases:
+            raise RuntimeError(f"HARD CIRCUIT REDUCTION FAULT: invalid storage group {group}")
+        for op in ops:
+            expected = "projection" if TEMPLATE_TO_KERNEL_OP.get(op) == "matmul" else op
+            if group != expected or op in result:
+                raise RuntimeError(f"HARD CIRCUIT REDUCTION FAULT: invalid binding {group}.{op}")
+            choices = phases.get(phase) if phase else phases
+            if choices:
+                result[op] = choices
+    return result
+
+
+def offered_reductions(provider, phase):
+    """Read phase capabilities or the map's single named arithmetic contract."""
+    caps = provider.get("numerical_capabilities")
+    if isinstance(caps, list) and caps:
+        return [cap["contract_id"] for cap in caps if phase in cap["phases"]]
+    contract = provider.get("numerical_contract")
+    return [contract] if isinstance(contract, str) else []
+
+
+def bind_storage_reduction(arranged, provider, alternatives, phase):
+    """Check the actual layer kernel against the circuit's phase-specific contract."""
+    op, kernel = arranged["op"], arranged["kernel"]
+    if op not in alternatives:
+        return
+    accepted = alternatives[op].get(provider.get("op"), [])
+    offered = offered_reductions(provider, phase)
+    matches = [contract for contract in offered if contract in accepted]
+    if len(matches) != 1:
+        raise RuntimeError(
+            f"HARD CIRCUIT REDUCTION FAULT: {op}.{phase} selected {kernel} "
+            f"with {offered}, expected exactly one of {accepted}"
+        )
+    arranged["resolved_storage_reduction"] = {
+        "phase": phase, "kernel": kernel, "contract_id": matches[0],
+    }
+
+
 def missing_reductions(circuit, providers, *, phase=None, config=None):
     from .configuration import _contract_selector_matches
     from .kernel_maps import TEMPLATE_TO_KERNEL_OP, provider_operations
@@ -36,7 +85,7 @@ def missing_reductions(circuit, providers, *, phase=None, config=None):
     families = set()
     by_id = {}
     for provider in providers:
-        by_id[provider["id"]] = provider["op"]
+        by_id[provider["id"]] = provider
         caps = provider.get("numerical_capabilities")
         if provider.get("supported_reductions") or (
             isinstance(caps, list)
@@ -51,6 +100,7 @@ def missing_reductions(circuit, providers, *, phase=None, config=None):
         if phase is None or config is None or _contract_selector_matches(rule.get("selector"), config, name)
         for op in rule["template_ops"]
     }
+    alternatives = storage_reductions(circuit, phase)
     missing = Counter()
     bindings = circuit.get("kernels", {})
     # Hydration copies each component block, not its circuit-wide arithmetic
@@ -74,7 +124,20 @@ def missing_reductions(circuit, providers, *, phase=None, config=None):
             continue
         op = item["op"]
         kernel = item.get("kernel") or bindings.get(op)
-        family = by_id.get(kernel) if isinstance(kernel, str) else None
+        provider = by_id.get(kernel, {}) if isinstance(kernel, str) else {}
+        family = provider.get("op")
+        if op in alternatives and op not in covered:
+            # An explicit node pin is authoritative. Storage-dispatched defaults
+            # can change per layer and are checked once GraphIR has selected them.
+            if item.get("kernel"):
+                phases = {phase: alternatives[op]} if phase else alternatives[op]
+                if not any(
+                    cid in choices.get(family, [])
+                    for mode, choices in phases.items()
+                    for cid in offered_reductions(provider, mode)
+                ):
+                    missing[f"{block}.{section} {op} {kernel}"] += 1
+            continue
         concrete = provider_operations(TEMPLATE_TO_KERNEL_OP.get(op, op), phase)
         if op in covered or not ({op, family, *concrete} & families):
             continue
@@ -82,8 +145,8 @@ def missing_reductions(circuit, providers, *, phase=None, config=None):
     return dict(sorted(missing.items()))
 
 
-def check_circuit_reductions(circuit, providers, *, embedded=False, phase=None, config=None, parents=()):
-    """Legacy entries are ceilings. New bindings must declare their arithmetic."""
+def check_circuit_reductions(circuit, providers, *, phase=None, config=None, parents=()):
+    """Reject every active reduction without an explicit arithmetic declaration."""
     name = circuit.get("name", "<embedded>")
     from .configuration import _load_builtin_template_doc, _expand_numerical_operations
 
@@ -104,23 +167,13 @@ def check_circuit_reductions(circuit, providers, *, embedded=False, phase=None, 
             )
         check_circuit_reductions(doc, providers, parents=(*parents, name))
     missing = missing_reductions(circuit, providers, phase=phase, config=config)
-    legacy = load_unique_json(V8 / "contracts/legacy_reduction_sites.json").get(name, {})
-    new = [site for site, count in missing.items() if count > legacy.get(site, 0)]
-    if new:
-        message = (
-            f"HARD CIRCUIT REDUCTION FAULT: {name}: {', '.join(new)}. "
+    if missing:
+        raise RuntimeError(
+            f"HARD CIRCUIT REDUCTION FAULT: {name}: {', '.join(missing)}. "
             "Declare required_numerical_contracts with template_ops, phase, exact contract_id, "
             "operation_interface and checkpoint, or use a shared numerical operation. "
             "Register matching arithmetic in the kernel map before lowering."
         )
-        if embedded:
-            warnings.warn(
-                message.replace("HARD CIRCUIT REDUCTION FAULT", "BRING-UP REDUCTION GAP"),
-                RuntimeWarning,
-                stacklevel=2,
-            )
-        else:
-            raise RuntimeError(message)
 
 
 def component_references(circuit):

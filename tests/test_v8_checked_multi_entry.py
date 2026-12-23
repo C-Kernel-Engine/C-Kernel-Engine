@@ -25,6 +25,57 @@ def circuit() -> dict:
         "version": 3, "name": "checked_multi_entry_synthetic",
         "family": "bounded_graph", "checked_native_entry": True,
         "contract": {"runtime_invariants": {"inference_only": True}},
+        "required_numerical_contracts": {
+            "select_next_id_checked": {
+                "op": "select_next_id_checked",
+                "operation_interface": "tensor.argmax.last_row.stop_policy.checked.fp32.v1",
+                "template_ops": [
+                    "select_next_id_checked"
+                ],
+                "phases": {
+                    "prefill": {
+                        "contract_id": "select_next_id_first_index_stop_policy_fp32",
+                        "validation": "validated",
+                        "evidence": "tests/test_v8_independent_deployment.py"
+                    },
+                    "decode": {
+                        "contract_id": "select_next_id_first_index_stop_policy_fp32",
+                        "validation": "validated",
+                        "evidence": "tests/test_v8_independent_deployment.py"
+                    }
+                },
+                "checkpoint": {
+                    "id": "checked.select_next_id_checked",
+                    "producer": "select_next_id_checked",
+                    "logical_layout": "scalar",
+                    "axis_names": [
+                        "element"
+                    ]
+                }
+            },
+            "runtime_extent_sum": {
+                "op": "runtime_extent_sum",
+                "operation_interface": "runtime.extent.sum_checked.i32.v1",
+                "template_ops": [
+                    "runtime_extent_sum"
+                ],
+                "phases": {
+                    "prefill": {
+                        "contract_id": "runtime_extent_sum_checked_i32",
+                        "validation": "validated",
+                        "evidence": "tests/test_v8_runtime_extent_kernel.py"
+                    }
+                },
+                "checkpoint": {
+                    "id": "checked.runtime_extent_sum",
+                    "producer": "runtime_extent_sum",
+                    "logical_layout": "scalar",
+                    "axis_names": [
+                        "element"
+                    ]
+                }
+            }
+        },
         "activation_buffers": {name: {"shape": shape}
                                for name, shape in shapes.items()},
         "activation_bindings": {name: name for name in shapes},

@@ -74,14 +74,11 @@ def scan(errors):
             for d in providers]
     bindings = snapshot(coverage(), "v8_numerical_coverage.tsv", errors)
     circuits = []
-    missing = {}
     for path in sorted((V8 / "circuits").glob("*.json")):
         name = path.stem
         doc = _expand_numerical_operations(_load_builtin_template_doc(name))
         edges = audit_template_explicit_edges(doc)
         sites = missing_reductions(doc, providers)
-        if sites:
-            missing[name] = sites
         try:
             check_circuit_reductions(doc, providers)
         except (ValueError, RuntimeError) as exc:
@@ -94,8 +91,6 @@ def scan(errors):
                              production=modes["production"], bringup=modes["bringup"],
                              explicit=edges["explicit_count"], missing_edges=edges["missing"],
                              missing_reductions=sites))
-    if missing != load_unique_json(V8 / "contracts/legacy_reduction_sites.json"):
-        errors.append("Reduction sites differ from legacy_reduction_sites.json")
     return dict(maps=maps, circuits=circuits, bindings=bindings)
 
 

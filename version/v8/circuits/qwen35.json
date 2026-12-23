@@ -1,4 +1,13 @@
 {
+  "storage_reductions": {
+    "projection": [
+      "k_proj", "logits", "mlp_down", "mlp_gate_up", "out_proj", "q_gate_proj",
+      "recurrent_alpha_proj", "recurrent_beta_proj", "recurrent_gate_proj",
+      "recurrent_out_proj", "recurrent_qkv_proj", "v_proj"
+    ],
+    "gated_shared_swiglu_expert_mlp": ["gated_shared_swiglu_expert_mlp"],
+    "moe_swiglu_expert_mlp": ["moe_swiglu_expert_mlp"]
+  },
   "version": 2,
   "name": "qwen35",
   "family": "qwen35",
@@ -268,6 +277,72 @@
     }
   },
   "required_numerical_contracts": {
+    "decoder.router.logits": {
+      "op": "gemm",
+      "operation_interface": "gemm.fp32_activation.fp32_weight.fp32_output.v1",
+      "template_ops": [
+        "moe_router"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "fp32_weight_fp32_input_llamafile_x86_native_fp32_output",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/gemm_nt_f32_llama_production.json"
+        },
+        "decode": {
+          "contract_id": "fp32_weight_fp32_input_llamafile_x86_native_fp32_output",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/gemm_nt_f32_llama_production.json"
+        }
+      },
+      "checkpoint": {
+        "id": "decoder.layer.{layer}.router.logits",
+        "producer": "moe_router",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "expert"
+        ]
+      },
+      "selector": {
+        "config_equals": {
+          "mlp_execution_mode": "qwen35moe"
+        }
+      }
+    },
+    "decoder.router.weights": {
+      "op": "full_softmax_topk_router",
+      "operation_interface": "moe_router.full_softmax.topk_renorm.fp32.v1",
+      "template_ops": [
+        "full_softmax_topk_router"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "llama_full_softmax_topk_selected_renorm_fp32_avx2",
+          "validation": "observed",
+          "evidence": "unittest/test_moe_softmax_topk_router.py (distinct scores only for llama.cpp parity)"
+        },
+        "decode": {
+          "contract_id": "llama_full_softmax_topk_selected_renorm_fp32_avx2",
+          "validation": "observed",
+          "evidence": "unittest/test_moe_softmax_topk_router.py (distinct scores only for llama.cpp parity)"
+        }
+      },
+      "checkpoint": {
+        "id": "decoder.layer.{layer}.router.weights",
+        "producer": "full_softmax_topk_router",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "selected_expert"
+        ]
+      },
+      "selector": {
+        "config_equals": {
+          "mlp_execution_mode": "qwen35moe"
+        }
+      }
+    },
     "decoder.rmsnorm": {
       "operation_interface": "rmsnorm.fp32.v1",
       "op": "rmsnorm",
