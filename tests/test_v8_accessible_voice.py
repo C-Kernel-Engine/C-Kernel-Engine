@@ -246,7 +246,10 @@ class AccessibleVoiceTest(unittest.TestCase):
         executable.write_text(
             "#!/usr/bin/env python3\n"
             "import os,time\nfrom pathlib import Path\n"
-            f"Path({str(marker)!r}).write_text(str(os.getpid()))\n"
+            f"marker = Path({str(marker)!r})\n"
+            "pending = marker.with_suffix('.tmp')\n"
+            "pending.write_text(str(os.getpid()))\n"
+            "pending.replace(marker)\n"
             "time.sleep(30)\n")
         executable.chmod(0o700)
 
@@ -269,7 +272,10 @@ class AccessibleVoiceTest(unittest.TestCase):
             "#!/usr/bin/env python3\n"
             "import subprocess,sys\nfrom pathlib import Path\n"
             "child=subprocess.Popen([sys.executable,'-c','import time;time.sleep(30)'])\n"
-            f"Path({str(marker)!r}).write_text(str(child.pid))\n"
+            f"marker = Path({str(marker)!r})\n"
+            "pending = marker.with_suffix('.tmp')\n"
+            "pending.write_text(str(child.pid))\n"
+            "pending.replace(marker)\n"
             "child.wait()\n")
         executable.chmod(0o700)
 
@@ -314,7 +320,10 @@ class AccessibleVoiceTest(unittest.TestCase):
             "#!/usr/bin/env python3\n"
             "import subprocess,sys\nfrom pathlib import Path\n"
             "child=subprocess.Popen([sys.executable,'-c','import time;time.sleep(30)'])\n"
-            f"Path({str(marker)!r}).write_text(str(child.pid))\n")
+            f"marker = Path({str(marker)!r})\n"
+            "pending = marker.with_suffix('.tmp')\n"
+            "pending.write_text(str(child.pid))\n"
+            "pending.replace(marker)\n")
         executable.chmod(0o700)
 
         def stop_after_leader_exit(_prompt):
