@@ -4231,5 +4231,21 @@
     ],
     "oracle": "pytorch",
     "python": "v8_circuit_providers"
+  },
+  "tanh_strided_f32_checked": {
+    "cases": [
+      "audio.tanh-strided.numpy.o0",
+      "audio.tanh-strided.numpy.o3"
+    ],
+    "oracle": "numpy",
+    "python": "tts_audio_tanh_checked"
+  },
+  "tanh_strided_poly9_f32_checked": {
+    "cases": [
+      "audio.tanh-poly9.numpy.cc.default",
+      "tests.test_v8_audio_tanh_checked_oracle.CheckedTanhOracleTest.test_opt_in_polynomial_bound_fallback_and_atomicity"
+    ],
+    "oracle": "numpy",
+    "python": "tts_audio_tanh_checked"
   }
 }

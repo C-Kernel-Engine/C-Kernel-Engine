@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 851,
+      "total": 852,
       "by_op": {
         "adaptive_residual_rows_f32_checked": 1,
         "adaptive_rmsnorm_rows_bf16_checked": 1,
@@ -410,7 +410,7 @@
         "standardize_vector_f32_checked": 1,
         "swiglu": 5,
         "swiglu_bf16_checked": 1,
-        "tanh_strided_checked": 1,
+        "tanh_strided_checked": 2,
         "tensor_axis": 1,
         "tensor_binary": 1,
         "tensor_constant": 1,
@@ -105778,7 +105778,7 @@
         "output_channels"
       ],
       "constraints": {
-        "notes": "Runtime AVX2 dispatch may process independent rows or output channels with the identical ordered FP64 multiply/add sequence. Weight validation preserves each output row L1 summation order. Scalar tails and unsupported ISAs preserve the same historical numerical contract ID. No FMA or horizontal reduction is introduced. M, K, N positive; checked physical spans; nonaliasing caller-owned buffers; all accessed inputs and results finite. Rejection leaves all output unchanged. No allocation or global state."
+        "notes": "Runtime AVX2 dispatch may process independent rows or output channels with the identical ordered FP64 multiply/add sequence. Contiguous spans of 64 or more floats can use AVX2 integer magnitude validation. Dense K=9, N=1 specializes the same four-row loop. Weight validation preserves each output row L1 summation order. Scalar tails and unsupported ISAs preserve the same historical numerical contract ID. No FMA or horizontal reduction is introduced. M, K, N positive; checked physical spans; nonaliasing caller-owned buffers; all accessed inputs and results finite. Rejection leaves all output unchanged. No allocation or global state."
       },
       "impl": {
         "function": "linear_rows_checked_f32",
@@ -183770,6 +183770,199 @@
       },
       "name": "tanh_strided_f32_checked",
       "_source_file": "tanh_strided_f32_checked.json"
+    },
+    {
+      "id": "tanh_strided_poly9_f32_checked",
+      "op": "tanh_strided_checked",
+      "operation_interface": "activation.tanh.checked.strided.fp32.v1",
+      "variant": "dense_poly9_small_system_tanhf_fallback",
+      "selection": {
+        "status": "candidate",
+        "priority": 90,
+        "equivalence_group": "tanh_strided_f32_checked",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "C"
+          ],
+          "layout": "row_major_strided",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "C"
+          ],
+          "layout": "row_major_strided",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "input_elements",
+        "input_stride",
+        "output_elements",
+        "output_stride",
+        "rows",
+        "columns"
+      ],
+      "impl": {
+        "function": "tanh_strided_poly9_f32_checked",
+        "c_declaration": "int tanh_strided_poly9_f32_checked(const float *input, size_t input_elements, size_t input_stride, float *output, size_t output_elements, size_t output_stride, size_t rows, size_t columns);",
+        "sources": [
+          "src/kernels/strided_unary_checked.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "tanh_strided_poly9_f32_checked_small",
+          "status": "validated",
+          "phases": [
+            "prefill"
+          ],
+          "function": "tanh_strided_poly9_f32_checked",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "compile_time",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "none"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "none",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:tanh_input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "input_stride",
+            "source": "runtime:tanh_input_stride",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:tanh_output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output_stride",
+            "source": "runtime:tanh_output_stride",
+            "value_type": "size_t"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:tanh_rows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "columns",
+            "source": "runtime:tanh_columns",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_audio_tanh_checked_oracle.py",
+          "tests/test_v8_audio_source_projection_generated.py",
+          "tests/test_v8_kokoro_generated_f0_source.py"
+        ],
+        "oracle": "Independent PyTorch tanh with finite, stride, bounds, and generated composition cases"
+      },
+      "notes": "Explicit opt-in only. For contiguous FP32 spans entirely within [-0.25, 0.25], evaluate odd Taylor degree nine (eight independent AVX2 lanes when compiled for AVX2, scalar tail) in Horner order. Otherwise delegate the complete span to checked system tanhf. Absolute tolerance 2e-7. No reduction or scratch.",
+      "call_constant_contract": {
+        "shape_symbols": {
+          "R": "tanh_rows",
+          "C": "tanh_columns"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "tanh_input_elements",
+            "rows": "tanh_rows",
+            "width": "tanh_columns",
+            "element_bytes": 4,
+            "stride": "tanh_input_stride",
+            "physical_row_stride": true
+          },
+          {
+            "pointer": "output",
+            "elements": "tanh_output_elements",
+            "rows": "tanh_rows",
+            "width": "tanh_columns",
+            "element_bytes": 4,
+            "stride": "tanh_output_stride",
+            "physical_row_stride": true
+          }
+        ]
+      },
+      "constraints": {
+        "notes": "Rows and columns positive; physical spans checked; finite input; disjoint input/output; output unchanged on rejection."
+      },
+      "name": "tanh_strided_poly9_f32_checked",
+      "_source_file": "tanh_strided_poly9_f32_checked.json"
     },
     {
       "id": "tensor_axis_f32_checked",

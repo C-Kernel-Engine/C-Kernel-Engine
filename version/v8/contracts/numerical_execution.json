@@ -1424,6 +1424,40 @@
       "position_transform": null,
       "description": "ELU with alpha one. Preserve finite nonnegative values and apply expm1f to negative values. Check strided buffers before publishing valid rows."
     },
+    "tanh_strided_poly9_f32_checked_small": {
+      "operator_family": "tanh",
+      "status": "validated",
+      "storage": {
+        "input": "fp32",
+        "weight": "none",
+        "output": "fp32"
+      },
+      "compute": {
+        "input": "fp32",
+        "weight": "none",
+        "accumulator": "fp32",
+        "contraction": "disabled",
+        "evaluation_order": "fp32_horner_odd9_dense_quarter_else_system_tanhf"
+      },
+      "rounding": {
+        "mode": "rne",
+        "points": ["output_store"]
+      },
+      "reduction": {
+        "kind": "none",
+        "order": "none",
+        "partial_accumulator": "none",
+        "merge_order": "none"
+      },
+      "threading": {
+        "work_partition": "serial",
+        "split_strategy": "serial",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false
+      },
+      "position_transform": null,
+      "description": "Explicit opt-in only. For contiguous FP32 spans entirely within [-0.25, 0.25], evaluate odd Taylor degree nine in Horner order. Otherwise delegate the complete span to checked system tanhf. Absolute tolerance 2e-7. No reduction or scratch."
+    },
     "tanh_strided_f32_checked_system_tanhf": {
       "operator_family": "tanh",
       "status": "validated",
