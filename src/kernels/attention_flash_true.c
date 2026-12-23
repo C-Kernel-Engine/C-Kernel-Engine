@@ -132,6 +132,7 @@ static inline int max_k_for_query(int t_q, int T_q, int T_k) {
     return max_k;
 }
 
+#if !defined(__AVX__) && !defined(__AVX512F__)
 /* ============================================================================
  * SCALAR REFERENCE IMPLEMENTATION
  * ============================================================================ */
@@ -228,6 +229,8 @@ static void attention_flash_decode_scalar(
         }
     }
 }
+
+#endif  // scalar fallback
 
 #if defined(__AVX512F__)
 
