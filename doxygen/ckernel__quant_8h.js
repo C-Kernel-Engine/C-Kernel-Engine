@@ -38,6 +38,7 @@ var ckernel__quant_8h =
     [ "ck_fp32_to_bits", "ckernel__quant_8h.html#a0ef07cd28cbf2a51ab2e3c5dd0e9a8d6", null ],
     [ "ck_fp32_to_fp16", "ckernel__quant_8h.html#aa18d3f14b90d1f8a16ea4c1f811f2a6e", null ],
     [ "ck_fp32_to_fp16_soft", "ckernel__quant_8h.html#aecceb26c16a9b7d47c437c4cbfb8d869", null ],
+    [ "ck_nvfp4_uses_avx2", "ckernel__quant_8h.html#ab702f30d98908cab87fdb1d1a6f8593f", null ],
     [ "ck_quant_block_size", "ckernel__quant_8h.html#ad8834a1bb3edfa7fb47a2e47ab9e189a", null ],
     [ "ck_quant_row_size", "ckernel__quant_8h.html#ae33428ceaccaaf2ceeeb52f77401b382", null ],
     [ "ck_quant_type_size", "ckernel__quant_8h.html#a90f4be4e8bd0d3f55a0ad32c30659a41", null ],

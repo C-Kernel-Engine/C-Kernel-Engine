@@ -3,6 +3,7 @@ var gemm__kernels__nvfp4_8c =
     [ "ck_moe_swiglu_nvfp4_projection", "gemm__kernels__nvfp4_8c.html#a140d69ab2cd20aa4b83f6c300605dccc", null ],
     [ "ck_nvfp4_align64", "gemm__kernels__nvfp4_8c.html#a2761113670e65b52047bc0f514a8a335", null ],
     [ "ck_nvfp4_gemv_rows", "gemm__kernels__nvfp4_8c.html#ac7214a0e2db5b14b8da6f13d99ee8605", null ],
+    [ "ck_nvfp4_uses_avx2", "gemm__kernels__nvfp4_8c.html#ab702f30d98908cab87fdb1d1a6f8593f", null ],
     [ "ck_ue4m3_to_fp32", "gemm__kernels__nvfp4_8c.html#a2945573e098cb68a9bf1ef3148d7c00b", null ],
     [ "ck_ue4m3_to_fp32_inline", "gemm__kernels__nvfp4_8c.html#a52e90797a5b21714db55592f2faebb0a", null ],
     [ "dequantize_row_nvfp4", "gemm__kernels__nvfp4_8c.html#af3f29c11bc7575b8d3c3d88433875d3b", null ],

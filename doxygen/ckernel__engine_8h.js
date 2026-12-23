@@ -169,6 +169,7 @@ var ckernel__engine_8h =
     [ "ck_moe_q4k_reuse_stats_reset", "ckernel__engine_8h.html#ad08686c0e59e71e6c33e15108d1f0c69", null ],
     [ "ck_multimodal_mrope_positions_2d", "ckernel__engine_8h.html#abd6ab9084229d028a570a77712000c46", null ],
     [ "ck_multimodal_prefix_insert_f32", "ckernel__engine_8h.html#a410a57d9f55e9b45c97df10e7ba13fd0", null ],
+    [ "ck_muse_attention_compiled", "ckernel__engine_8h.html#ab43fd6448864db7cc394a4ba8aba6c83", null ],
     [ "ck_q5_0_q8_0_provider_name", "ckernel__engine_8h.html#a5b9c85c0df8d866b02260c12b180f453", null ],
     [ "ck_q5_1_q8_1_provider_name", "ckernel__engine_8h.html#a2731c468c2d31dd6ff6c2b9d28c3c3d8", null ],
     [ "ck_q5_k_provider_name", "ckernel__engine_8h.html#a1fec6ff921a77aeb416b74b5e24aa6bc", null ],

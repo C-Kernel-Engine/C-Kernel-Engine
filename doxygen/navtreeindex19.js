@@ -1,5 +1,9 @@
 var NAVTREEINDEX19 =
 {
+"globals_func_h.html":[2,1,1,8],
+"globals_func_i.html":[2,1,1,9],
+"globals_func_j.html":[2,1,1,10],
+"globals_func_k.html":[2,1,1,11],
 "globals_func_l.html":[2,1,1,12],
 "globals_func_m.html":[2,1,1,13],
 "globals_func_n.html":[2,1,1,14],
@@ -245,9 +249,5 @@ var NAVTREEINDEX19 =
 "isolated__spans_8h_source.html":[2,0,1,3,2],
 "kokoro__shape__bounds_8c.html":[2,0,1,1,134],
 "kokoro__shape__bounds_8c.html#a665733e67504d5412730d8733bceb0a4":[2,0,1,1,134,2],
-"kokoro__shape__bounds_8c.html#a6e9dd3692c2772fcd7b34548215ac63b":[2,0,1,1,134,0],
-"kokoro__shape__bounds_8c.html#adbbc04010193d2f3eafd68457c75a0dc":[2,0,1,1,134,1],
-"kokoro__shape__bounds_8c_source.html":[2,0,1,1,134],
-"kv__cache__kernels_8c.html":[2,0,1,1,135],
-"kv__cache__kernels_8c.html#a0a5e440c99ba12c4e2127421949520dc":[2,0,1,1,135,7]
+"kokoro__shape__bounds_8c.html#a6e9dd3692c2772fcd7b34548215ac63b":[2,0,1,1,134,0]
 };

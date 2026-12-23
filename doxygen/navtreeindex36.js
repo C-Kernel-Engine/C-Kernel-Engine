@@ -1,5 +1,9 @@
 var NAVTREEINDEX36 =
 {
+"wide__decoder__kernels_8c.html#a34e09b36f403dbccb6665d883b35503c":[2,0,1,1,231,28],
+"wide__decoder__kernels_8c.html#a478a05f1227f1b7c02c926b90e4b75c6":[2,0,1,1,231,2],
+"wide__decoder__kernels_8c.html#a47e9f59ca70278281ef52ae0c8707947":[2,0,1,1,231,7],
+"wide__decoder__kernels_8c.html#a4cc5aa9e4af49beacd23d0311d154cdb":[2,0,1,1,231,37],
 "wide__decoder__kernels_8c.html#a5e821fc48e67c6037e9d49fb372832bc":[2,0,1,1,231,25],
 "wide__decoder__kernels_8c.html#a62dab5edc0dccacf14275049d8aa3547":[2,0,1,1,231,15],
 "wide__decoder__kernels_8c.html#a67836fe555cf51304c74a70bb4ddec8e":[2,0,1,1,231,9],

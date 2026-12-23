@@ -189,6 +189,7 @@ var attention__kernels_8c =
     [ "ck_local_fp16_to_fp32_2d", "attention__kernels_8c.html#ae08c3991312a232bd2a7c9af34c26b0e", null ],
     [ "ck_local_fp16_to_fp32_row", "attention__kernels_8c.html#a698506339700a0fae6dd82ee3b396483", null ],
     [ "ck_muse_attention_checked_product", "attention__kernels_8c.html#afe129fd08ddc7466c11e72ae3598c021", null ],
+    [ "ck_muse_attention_compiled", "attention__kernels_8c.html#ab43fd6448864db7cc394a4ba8aba6c83", null ],
     [ "ck_round_fp16_buffer", "attention__kernels_8c.html#a643edbfcea466ae909717441999a5076", null ],
     [ "ck_round_fp16_scalar", "attention__kernels_8c.html#a7370e06b912ac95b7db664d269adfb90", null ],
     [ "ck_vec_dot_f32_reverse_strict", "attention__kernels_8c.html#aaaad65ce21e445c3d4a19933cbb9bddc", null ],

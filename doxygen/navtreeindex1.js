@@ -1,5 +1,6 @@
 var NAVTREEINDEX1 =
 {
+"attention__kernels_8c.html#aca471c5e4e847c7ffe48772c308e9fba":[2,0,1,1,11,64],
 "attention__kernels_8c.html#acc1d86caea0c448ac48f37b66520b7fa":[2,0,1,1,11,29],
 "attention__kernels_8c.html#acefde0cd19a7cabdf3e8aa02d0b558cf":[2,0,1,1,11,93],
 "attention__kernels_8c.html#acf8badf50db6a74c4ea884f07635f4b0":[2,0,1,1,11,4],
@@ -26,7 +27,7 @@ var NAVTREEINDEX1 =
 "attention__kernels_8c.html#ae4e864b6825d8425b69127a7e8d24c9e":[2,0,1,1,11,8],
 "attention__kernels_8c.html#ae5334baaab9469712be3e9acaf9d3aaa":[2,0,1,1,11,67],
 "attention__kernels_8c.html#ae70a5cd8d57b97d530e8ea663540e415":[2,0,1,1,11,96],
-"attention__kernels_8c.html#ae7b389729a4814e72ba86be2dfccc3e4":[2,0,1,1,11,195],
+"attention__kernels_8c.html#ae7b389729a4814e72ba86be2dfccc3e4":[2,0,1,1,11,196],
 "attention__kernels_8c.html#ae7e5e2f2b985ee4fce2619827844cdcc":[2,0,1,1,11,112],
 "attention__kernels_8c.html#ae8c8e5e70ea5322ee0bd52e3d83e4370":[2,0,1,1,11,73],
 "attention__kernels_8c.html#aed9165e0811ee2f38c38aa7d6ad5048a":[2,0,1,1,11,36],
@@ -35,7 +36,7 @@ var NAVTREEINDEX1 =
 "attention__kernels_8c.html#af20dc7ac9fc4cc5dd59e7ef7a26703f6":[2,0,1,1,11,90],
 "attention__kernels_8c.html#af30b03fbf2523ad31dcd9c80cf55c21c":[2,0,1,1,11,126],
 "attention__kernels_8c.html#af4a207d1c351614a35abd0c78d2d6df6":[2,0,1,1,11,20],
-"attention__kernels_8c.html#af50caaef2599654770e914a92ff21667":[2,0,1,1,11,192],
+"attention__kernels_8c.html#af50caaef2599654770e914a92ff21667":[2,0,1,1,11,193],
 "attention__kernels_8c.html#af60c648bc60d68861bc257682bb8c7c5":[2,0,1,1,11,39],
 "attention__kernels_8c.html#af9afc34010dd458a03fc80aae7948f73":[2,0,1,1,11,122],
 "attention__kernels_8c.html#af9f8a15766e228d0ba54b453a51ae62d":[2,0,1,1,11,138],
@@ -248,6 +249,5 @@ var NAVTREEINDEX1 =
 "audio__duration__expand_8c_source.html":[2,0,1,1,27],
 "audio__duration__expand__token__major_8c.html":[2,0,1,1,28],
 "audio__duration__expand__token__major_8c.html#adc35024a3751dd8e4a4fd608045ca02e":[2,0,1,1,28,0],
-"audio__duration__expand__token__major_8c_source.html":[2,0,1,1,28],
-"audio__duration__logits_8c.html":[2,0,1,1,29]
+"audio__duration__expand__token__major_8c_source.html":[2,0,1,1,28]
 };

@@ -144,6 +144,7 @@ Functions</h2></td></tr>
 <tr class="memitem:a140d69ab2cd20aa4b83f6c300605dccc" id="r_a140d69ab2cd20aa4b83f6c300605dccc"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a140d69ab2cd20aa4b83f6c300605dccc">ck_moe_swiglu_nvfp4_projection</a> (const float *hidden, const void *gate, float gate_scale, const void *up, float up_scale, const void *down, float down_scale, float *result, int hidden_dim, int intermediate_dim, void *workspace)</td></tr>
 <tr class="memitem:a2761113670e65b52047bc0f514a8a335" id="r_a2761113670e65b52047bc0f514a8a335"><td class="memItemLeft" align="right" valign="top">static size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a2761113670e65b52047bc0f514a8a335">ck_nvfp4_align64</a> (size_t value)</td></tr>
 <tr class="memitem:ac7214a0e2db5b14b8da6f13d99ee8605" id="r_ac7214a0e2db5b14b8da6f13d99ee8605"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac7214a0e2db5b14b8da6f13d99ee8605">ck_nvfp4_gemv_rows</a> (int begin, int <a class="el" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>, void *opaque)</td></tr>
+<tr class="memitem:ab702f30d98908cab87fdb1d1a6f8593f" id="r_ab702f30d98908cab87fdb1d1a6f8593f"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab702f30d98908cab87fdb1d1a6f8593f">ck_nvfp4_uses_avx2</a> (void)</td></tr>
 <tr class="memitem:a2945573e098cb68a9bf1ef3148d7c00b" id="r_a2945573e098cb68a9bf1ef3148d7c00b"><td class="memItemLeft" align="right" valign="top">float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a2945573e098cb68a9bf1ef3148d7c00b">ck_ue4m3_to_fp32</a> (uint8_t value)</td></tr>
 <tr class="memitem:a52e90797a5b21714db55592f2faebb0a" id="r_a52e90797a5b21714db55592f2faebb0a"><td class="memItemLeft" align="right" valign="top">static float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a52e90797a5b21714db55592f2faebb0a">ck_ue4m3_to_fp32_inline</a> (uint8_t value)</td></tr>
 <tr class="memitem:af3f29c11bc7575b8d3c3d88433875d3b" id="r_af3f29c11bc7575b8d3c3d88433875d3b"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af3f29c11bc7575b8d3c3d88433875d3b">dequantize_row_nvfp4</a> (const void *weights, float *output, int k, float weight_scale)</td></tr>
@@ -238,31 +239,31 @@ Variables</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00305">305</a> of file <a class="el" href="gemm__kernels__nvfp4_8c_source.html">gemm_kernels_nvfp4.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  309</span>{</div>
-<div class="line"><span class="lineno">  310</span>    uint8_t *cursor = (uint8_t *)workspace;</div>
-<div class="line"><span class="lineno">  311</span>    <span class="keywordtype">void</span> *hidden_q8 = cursor;</div>
-<div class="line"><span class="lineno">  312</span>    cursor += <a class="code hl_function" href="#a2761113670e65b52047bc0f514a8a335">ck_nvfp4_align64</a>(</div>
-<div class="line"><span class="lineno">  313</span>        <a class="code hl_function" href="ckernel__dtype_8h.html#afb7fc50f1a3ed20ee55989027c744c8f">ck_dtype_row_bytes</a>(<a class="code hl_enumvalue" href="ckernel__dtype_8h.html#a9d2373b6c685cf9421a6fb638964aa65a4a2a519d2f6b3af38d3780932aea8f3f">CK_DT_Q8_0</a>, (<span class="keywordtype">size_t</span>)hidden_dim));</div>
-<div class="line"><span class="lineno">  314</span>    <span class="keywordtype">float</span> *gate_up = (<span class="keywordtype">float</span> *)cursor;</div>
-<div class="line"><span class="lineno">  315</span>    cursor += <a class="code hl_function" href="#a2761113670e65b52047bc0f514a8a335">ck_nvfp4_align64</a>(2u * (<span class="keywordtype">size_t</span>)intermediate_dim * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
-<div class="line"><span class="lineno">  316</span>    <span class="keywordtype">void</span> *act_q8 = cursor;</div>
-<div class="line"><span class="lineno">  317</span> </div>
-<div class="line"><span class="lineno">  318</span>    <a class="code hl_function" href="ckernel__engine_8h.html#aaed08819c4a21e49ca43bc3094022eaa">quantize_row_q8_0</a>(hidden, hidden_q8, hidden_dim);</div>
-<div class="line"><span class="lineno">  319</span>    <a class="code hl_function" href="#a76964e34f9297e53f7e73963b7ad7908">gemv_nvfp4_q8_0_uniform</a>(gate_up, gate, gate_scale, hidden_q8,</div>
-<div class="line"><span class="lineno">  320</span>                            intermediate_dim, hidden_dim);</div>
-<div class="line"><span class="lineno">  321</span>    <a class="code hl_function" href="#a76964e34f9297e53f7e73963b7ad7908">gemv_nvfp4_q8_0_uniform</a>(gate_up + intermediate_dim, up, up_scale,</div>
-<div class="line"><span class="lineno">  322</span>                            hidden_q8, intermediate_dim, hidden_dim);</div>
-<div class="line"><span class="lineno">  323</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; intermediate_dim; ++i) {</div>
-<div class="line"><span class="lineno">  324</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> value = gate_up[i];</div>
-<div class="line"><span class="lineno">  325</span>        gate_up[i] = (value / (1.0f + expf(-value))) *</div>
-<div class="line"><span class="lineno">  326</span>                     gate_up[intermediate_dim + i];</div>
-<div class="line"><span class="lineno">  327</span>    }</div>
-<div class="line"><span class="lineno">  328</span>    <a class="code hl_function" href="ckernel__engine_8h.html#aaed08819c4a21e49ca43bc3094022eaa">quantize_row_q8_0</a>(gate_up, act_q8, intermediate_dim);</div>
-<div class="line"><span class="lineno">  329</span>    <a class="code hl_function" href="#a76964e34f9297e53f7e73963b7ad7908">gemv_nvfp4_q8_0_uniform</a>(result, down, down_scale, act_q8,</div>
-<div class="line"><span class="lineno">  330</span>                            hidden_dim, intermediate_dim);</div>
-<div class="line"><span class="lineno">  331</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">  332</span>}</div>
+<p class="definition">Definition at line <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00314">314</a> of file <a class="el" href="gemm__kernels__nvfp4_8c_source.html">gemm_kernels_nvfp4.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  318</span>{</div>
+<div class="line"><span class="lineno">  319</span>    uint8_t *cursor = (uint8_t *)workspace;</div>
+<div class="line"><span class="lineno">  320</span>    <span class="keywordtype">void</span> *hidden_q8 = cursor;</div>
+<div class="line"><span class="lineno">  321</span>    cursor += <a class="code hl_function" href="#a2761113670e65b52047bc0f514a8a335">ck_nvfp4_align64</a>(</div>
+<div class="line"><span class="lineno">  322</span>        <a class="code hl_function" href="ckernel__dtype_8h.html#afb7fc50f1a3ed20ee55989027c744c8f">ck_dtype_row_bytes</a>(<a class="code hl_enumvalue" href="ckernel__dtype_8h.html#a9d2373b6c685cf9421a6fb638964aa65a4a2a519d2f6b3af38d3780932aea8f3f">CK_DT_Q8_0</a>, (<span class="keywordtype">size_t</span>)hidden_dim));</div>
+<div class="line"><span class="lineno">  323</span>    <span class="keywordtype">float</span> *gate_up = (<span class="keywordtype">float</span> *)cursor;</div>
+<div class="line"><span class="lineno">  324</span>    cursor += <a class="code hl_function" href="#a2761113670e65b52047bc0f514a8a335">ck_nvfp4_align64</a>(2u * (<span class="keywordtype">size_t</span>)intermediate_dim * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
+<div class="line"><span class="lineno">  325</span>    <span class="keywordtype">void</span> *act_q8 = cursor;</div>
+<div class="line"><span class="lineno">  326</span> </div>
+<div class="line"><span class="lineno">  327</span>    <a class="code hl_function" href="ckernel__engine_8h.html#aaed08819c4a21e49ca43bc3094022eaa">quantize_row_q8_0</a>(hidden, hidden_q8, hidden_dim);</div>
+<div class="line"><span class="lineno">  328</span>    <a class="code hl_function" href="#a76964e34f9297e53f7e73963b7ad7908">gemv_nvfp4_q8_0_uniform</a>(gate_up, gate, gate_scale, hidden_q8,</div>
+<div class="line"><span class="lineno">  329</span>                            intermediate_dim, hidden_dim);</div>
+<div class="line"><span class="lineno">  330</span>    <a class="code hl_function" href="#a76964e34f9297e53f7e73963b7ad7908">gemv_nvfp4_q8_0_uniform</a>(gate_up + intermediate_dim, up, up_scale,</div>
+<div class="line"><span class="lineno">  331</span>                            hidden_q8, intermediate_dim, hidden_dim);</div>
+<div class="line"><span class="lineno">  332</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; intermediate_dim; ++i) {</div>
+<div class="line"><span class="lineno">  333</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> value = gate_up[i];</div>
+<div class="line"><span class="lineno">  334</span>        gate_up[i] = (value / (1.0f + expf(-value))) *</div>
+<div class="line"><span class="lineno">  335</span>                     gate_up[intermediate_dim + i];</div>
+<div class="line"><span class="lineno">  336</span>    }</div>
+<div class="line"><span class="lineno">  337</span>    <a class="code hl_function" href="ckernel__engine_8h.html#aaed08819c4a21e49ca43bc3094022eaa">quantize_row_q8_0</a>(gate_up, act_q8, intermediate_dim);</div>
+<div class="line"><span class="lineno">  338</span>    <a class="code hl_function" href="#a76964e34f9297e53f7e73963b7ad7908">gemv_nvfp4_q8_0_uniform</a>(result, down, down_scale, act_q8,</div>
+<div class="line"><span class="lineno">  339</span>                            hidden_dim, intermediate_dim);</div>
+<div class="line"><span class="lineno">  340</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  341</span>}</div>
 <div class="ttc" id="ackernel__dtype_8h_html_a9d2373b6c685cf9421a6fb638964aa65a4a2a519d2f6b3af38d3780932aea8f3f"><div class="ttname"><a href="ckernel__dtype_8h.html#a9d2373b6c685cf9421a6fb638964aa65a4a2a519d2f6b3af38d3780932aea8f3f">CK_DT_Q8_0</a></div><div class="ttdeci">@ CK_DT_Q8_0</div><div class="ttdef"><b>Definition</b> <a href="ckernel__dtype_8h_source.html#l00043">ckernel_dtype.h:43</a></div></div>
 <div class="ttc" id="ackernel__dtype_8h_html_afb7fc50f1a3ed20ee55989027c744c8f"><div class="ttname"><a href="ckernel__dtype_8h.html#afb7fc50f1a3ed20ee55989027c744c8f">ck_dtype_row_bytes</a></div><div class="ttdeci">static size_t ck_dtype_row_bytes(CKDataType dt, size_t n_elements)</div><div class="ttdoc">Calculate total bytes for n_elements of given dtype.</div><div class="ttdef"><b>Definition</b> <a href="ckernel__dtype_8h_source.html#l00145">ckernel_dtype.h:145</a></div></div>
 <div class="ttc" id="ackernel__engine_8h_html_aaed08819c4a21e49ca43bc3094022eaa"><div class="ttname"><a href="ckernel__engine_8h.html#aaed08819c4a21e49ca43bc3094022eaa">quantize_row_q8_0</a></div><div class="ttdeci">void quantize_row_q8_0(const float *x, void *y, int k)</div><div class="ttdoc">Quantize FP32 to Q8_0 format (scalar reference).</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q8__0_8c_source.html#l00127">gemm_kernels_q8_0.c:127</a></div></div>
@@ -271,7 +272,7 @@ Variables</h2></td></tr>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="ckernel__dtype_8h_source.html#l00043">CK_DT_Q8_0</a>, <a class="el" href="ckernel__dtype_8h_source.html#l00145">ck_dtype_row_bytes()</a>, <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00234">ck_nvfp4_align64()</a>, <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00260">gemv_nvfp4_q8_0_uniform()</a>, and <a class="el" href="gemm__kernels__q8__0_8c_source.html#l00127">quantize_row_q8_0()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00334">moe_swiglu_expert_forward_nvfp4_workspace()</a>, and <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00393">moe_swiglu_shared_forward_nvfp4_workspace()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00343">moe_swiglu_expert_forward_nvfp4_workspace()</a>, and <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00402">moe_swiglu_shared_forward_nvfp4_workspace()</a>.</p>
 
 </div>
 </div>
@@ -303,7 +304,7 @@ Variables</h2></td></tr>
 <div class="line"><span class="lineno">  236</span>    <span class="keywordflow">return</span> (value + 63u) &amp; ~(size_t)63u;</div>
 <div class="line"><span class="lineno">  237</span>}</div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00305">ck_moe_swiglu_nvfp4_projection()</a>, <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00334">moe_swiglu_expert_forward_nvfp4_workspace()</a>, <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00290">moe_swiglu_nvfp4_workspace_bytes()</a>, and <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00393">moe_swiglu_shared_forward_nvfp4_workspace()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00314">ck_moe_swiglu_nvfp4_projection()</a>, <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00343">moe_swiglu_expert_forward_nvfp4_workspace()</a>, <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00299">moe_swiglu_nvfp4_workspace_bytes()</a>, and <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00402">moe_swiglu_shared_forward_nvfp4_workspace()</a>.</p>
 
 </div>
 </div>
@@ -357,6 +358,32 @@ Variables</h2></td></tr>
 
 <p class="reference">Referenced by <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00260">gemv_nvfp4_q8_0_uniform()</a>.</p>
 
+</div>
+</div>
+<a id="ab702f30d98908cab87fdb1d1a6f8593f" name="ab702f30d98908cab87fdb1d1a6f8593f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab702f30d98908cab87fdb1d1a6f8593f">&#9670;&#160;</a></span>ck_nvfp4_uses_avx2()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int ck_nvfp4_uses_avx2 </td>
+          <td>(</td>
+          <td class="paramtype">void</td>          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00290">290</a> of file <a class="el" href="gemm__kernels__nvfp4_8c_source.html">gemm_kernels_nvfp4.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  291</span>{</div>
+<div class="line"><span class="lineno">  292</span><span class="preprocessor">#if defined(__AVX2__)</span></div>
+<div class="line"><span class="lineno">  293</span>    <span class="keywordflow">return</span> 1;</div>
+<div class="line"><span class="lineno">  294</span><span class="preprocessor">#else</span></div>
+<div class="line"><span class="lineno">  295</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  296</span><span class="preprocessor">#endif</span></div>
+<div class="line"><span class="lineno">  297</span>}</div>
+</div><!-- fragment -->
 </div>
 </div>
 <a id="a2945573e098cb68a9bf1ef3148d7c00b" name="a2945573e098cb68a9bf1ef3148d7c00b"></a>
@@ -558,10 +585,10 @@ Variables</h2></td></tr>
 <div class="line"><span class="lineno">  230</span>                          activations, scale);</div>
 <div class="line"><span class="lineno">  231</span>    }</div>
 <div class="line"><span class="lineno">  232</span>}</div>
-<div class="ttc" id="ackernel__quant_8h_html_a7edd411b02255eed928c775b91396c2a"><div class="ttname"><a href="ckernel__quant_8h.html#a7edd411b02255eed928c775b91396c2a">CK_FP16_TO_FP32</a></div><div class="ttdeci">#define CK_FP16_TO_FP32(x)</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00474">ckernel_quant.h:474</a></div></div>
+<div class="ttc" id="ackernel__quant_8h_html_a7edd411b02255eed928c775b91396c2a"><div class="ttname"><a href="ckernel__quant_8h.html#a7edd411b02255eed928c775b91396c2a">CK_FP16_TO_FP32</a></div><div class="ttdeci">#define CK_FP16_TO_FP32(x)</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00475">ckernel_quant.h:475</a></div></div>
 <div class="ttc" id="astructblock__q8__0_html"><div class="ttname"><a href="structblock__q8__0.html">block_q8_0</a></div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00104">ckernel_quant.h:104</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="ckernel__quant_8h_source.html#l00474">CK_FP16_TO_FP32</a>, <a class="el" href="ckernel__quant_8h_source.html#l00124">QK_NVFP4</a>, and <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00168">vec_dot_nvfp4_q8_0()</a>.</p>
+<p class="reference">References <a class="el" href="ckernel__quant_8h_source.html#l00475">CK_FP16_TO_FP32</a>, <a class="el" href="ckernel__quant_8h_source.html#l00124">QK_NVFP4</a>, and <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00168">vec_dot_nvfp4_q8_0()</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="routed__softcapped__experts__checked_8c_source.html#l01038">nvfp4_expert_matvec()</a>, and <a class="el" href="linear__rows__nvfp4__checked_8c_source.html#l00011">nvfp4_projection_dot()</a>.</p>
 
@@ -649,7 +676,7 @@ Variables</h2></td></tr>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="ckernel__dtype_8h_source.html#l00048">CK_DT_NVFP4</a>, <a class="el" href="ckernel__dtype_8h_source.html#l00145">ck_dtype_row_bytes()</a>, <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00248">ck_nvfp4_gemv_rows()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00743">ck_threadpool_global()</a>, <a class="el" href="ck__threadpool_8c_source.html#l00637">ck_threadpool_n_threads()</a>, and <a class="el" href="ck__threadpool_8c_source.html#l00576">ck_threadpool_parallel_for_n()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00305">ck_moe_swiglu_nvfp4_projection()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00314">ck_moe_swiglu_nvfp4_projection()</a>.</p>
 
 </div>
 </div>
@@ -747,63 +774,63 @@ Variables</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00334">334</a> of file <a class="el" href="gemm__kernels__nvfp4_8c_source.html">gemm_kernels_nvfp4.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  341</span>{</div>
-<div class="line"><span class="lineno">  342</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> required = <a class="code hl_function" href="#a6fd8fa9c6f9e61f63ab68c4927d4fce8">moe_swiglu_nvfp4_workspace_bytes</a>(</div>
-<div class="line"><span class="lineno">  343</span>        hidden_dim, intermediate_dim);</div>
-<div class="line"><span class="lineno">  344</span>    <span class="keywordflow">if</span> (!hidden || !indices || !routing_weights || !expert_gate ||</div>
-<div class="line"><span class="lineno">  345</span>        !expert_gate_scales || !expert_up || !expert_up_scales ||</div>
-<div class="line"><span class="lineno">  346</span>        !expert_down || !expert_down_scales || !output || !workspace ||</div>
-<div class="line"><span class="lineno">  347</span>        required == 0 || workspace_bytes &lt; required || rows &lt;= 0 ||</div>
-<div class="line"><span class="lineno">  348</span>        n_experts &lt;= 0 || top_k &lt;= 0 || top_k &gt; n_experts) {</div>
-<div class="line"><span class="lineno">  349</span>        <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  350</span>    }</div>
-<div class="line"><span class="lineno">  351</span> </div>
-<div class="line"><span class="lineno">  352</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> hidden_q8_bytes = <a class="code hl_function" href="#a2761113670e65b52047bc0f514a8a335">ck_nvfp4_align64</a>(</div>
-<div class="line"><span class="lineno">  353</span>        <a class="code hl_function" href="ckernel__dtype_8h.html#afb7fc50f1a3ed20ee55989027c744c8f">ck_dtype_row_bytes</a>(<a class="code hl_enumvalue" href="ckernel__dtype_8h.html#a9d2373b6c685cf9421a6fb638964aa65a4a2a519d2f6b3af38d3780932aea8f3f">CK_DT_Q8_0</a>, (<span class="keywordtype">size_t</span>)hidden_dim));</div>
-<div class="line"><span class="lineno">  354</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> gate_up_bytes = <a class="code hl_function" href="#a2761113670e65b52047bc0f514a8a335">ck_nvfp4_align64</a>(</div>
-<div class="line"><span class="lineno">  355</span>        2u * (<span class="keywordtype">size_t</span>)intermediate_dim * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
-<div class="line"><span class="lineno">  356</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> act_q8_bytes = <a class="code hl_function" href="#a2761113670e65b52047bc0f514a8a335">ck_nvfp4_align64</a>(</div>
-<div class="line"><span class="lineno">  357</span>        <a class="code hl_function" href="ckernel__dtype_8h.html#afb7fc50f1a3ed20ee55989027c744c8f">ck_dtype_row_bytes</a>(<a class="code hl_enumvalue" href="ckernel__dtype_8h.html#a9d2373b6c685cf9421a6fb638964aa65a4a2a519d2f6b3af38d3780932aea8f3f">CK_DT_Q8_0</a>, (<span class="keywordtype">size_t</span>)intermediate_dim));</div>
-<div class="line"><span class="lineno">  358</span>    <span class="keywordtype">float</span> *expert_output = (<span class="keywordtype">float</span> *)((uint8_t *)workspace + hidden_q8_bytes +</div>
-<div class="line"><span class="lineno">  359</span>                                     gate_up_bytes + act_q8_bytes);</div>
-<div class="line"><span class="lineno">  360</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> up_expert_bytes = (size_t)intermediate_dim *</div>
-<div class="line"><span class="lineno">  361</span>        <a class="code hl_function" href="ckernel__dtype_8h.html#afb7fc50f1a3ed20ee55989027c744c8f">ck_dtype_row_bytes</a>(<a class="code hl_enumvalue" href="ckernel__dtype_8h.html#a9d2373b6c685cf9421a6fb638964aa65ad161c4789f8793bfa7420d716751ad10">CK_DT_NVFP4</a>, (<span class="keywordtype">size_t</span>)hidden_dim);</div>
-<div class="line"><span class="lineno">  362</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> down_expert_bytes = (size_t)hidden_dim *</div>
-<div class="line"><span class="lineno">  363</span>        <a class="code hl_function" href="ckernel__dtype_8h.html#afb7fc50f1a3ed20ee55989027c744c8f">ck_dtype_row_bytes</a>(<a class="code hl_enumvalue" href="ckernel__dtype_8h.html#a9d2373b6c685cf9421a6fb638964aa65ad161c4789f8793bfa7420d716751ad10">CK_DT_NVFP4</a>, (<span class="keywordtype">size_t</span>)intermediate_dim);</div>
-<div class="line"><span class="lineno">  364</span>    memset(output, 0, (<span class="keywordtype">size_t</span>)rows * (<span class="keywordtype">size_t</span>)hidden_dim * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
-<div class="line"><span class="lineno">  365</span> </div>
-<div class="line"><span class="lineno">  366</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; rows; ++row) {</div>
-<div class="line"><span class="lineno">  367</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *x = hidden + (size_t)row * (<span class="keywordtype">size_t</span>)hidden_dim;</div>
-<div class="line"><span class="lineno">  368</span>        <span class="keywordtype">float</span> *y = output + (size_t)row * (<span class="keywordtype">size_t</span>)hidden_dim;</div>
-<div class="line"><span class="lineno">  369</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_function" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a> = 0; <a class="code hl_function" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a> &lt; top_k; ++<a class="code hl_function" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a>) {</div>
-<div class="line"><span class="lineno">  370</span>            <span class="keyword">const</span> <span class="keywordtype">size_t</span> route = (size_t)row * (<span class="keywordtype">size_t</span>)top_k + (size_t)<a class="code hl_function" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a>;</div>
-<div class="line"><span class="lineno">  371</span>            <span class="keyword">const</span> <span class="keywordtype">int</span> expert = indices[route];</div>
-<div class="line"><span class="lineno">  372</span>            <span class="keywordflow">if</span> (expert &lt; 0 || expert &gt;= n_experts) {</div>
-<div class="line"><span class="lineno">  373</span>                <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">  374</span>            }</div>
-<div class="line"><span class="lineno">  375</span>            <a class="code hl_function" href="#a140d69ab2cd20aa4b83f6c300605dccc">ck_moe_swiglu_nvfp4_projection</a>(</div>
-<div class="line"><span class="lineno">  376</span>                x,</div>
-<div class="line"><span class="lineno">  377</span>                (<span class="keyword">const</span> uint8_t *)expert_gate + (<span class="keywordtype">size_t</span>)expert * up_expert_bytes,</div>
-<div class="line"><span class="lineno">  378</span>                expert_gate_scales[expert],</div>
-<div class="line"><span class="lineno">  379</span>                (<span class="keyword">const</span> uint8_t *)expert_up + (<span class="keywordtype">size_t</span>)expert * up_expert_bytes,</div>
-<div class="line"><span class="lineno">  380</span>                expert_up_scales[expert],</div>
-<div class="line"><span class="lineno">  381</span>                (<span class="keyword">const</span> uint8_t *)expert_down + (<span class="keywordtype">size_t</span>)expert * down_expert_bytes,</div>
-<div class="line"><span class="lineno">  382</span>                expert_down_scales[expert], expert_output,</div>
-<div class="line"><span class="lineno">  383</span>                hidden_dim, intermediate_dim, workspace);</div>
-<div class="line"><span class="lineno">  384</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> route_weight = routing_weights[route];</div>
-<div class="line"><span class="lineno">  385</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> h = 0; h &lt; hidden_dim; ++h) {</div>
-<div class="line"><span class="lineno">  386</span>                y[h] += route_weight * expert_output[h];</div>
-<div class="line"><span class="lineno">  387</span>            }</div>
-<div class="line"><span class="lineno">  388</span>        }</div>
-<div class="line"><span class="lineno">  389</span>    }</div>
-<div class="line"><span class="lineno">  390</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">  391</span>}</div>
+<p class="definition">Definition at line <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00343">343</a> of file <a class="el" href="gemm__kernels__nvfp4_8c_source.html">gemm_kernels_nvfp4.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  350</span>{</div>
+<div class="line"><span class="lineno">  351</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> required = <a class="code hl_function" href="#a6fd8fa9c6f9e61f63ab68c4927d4fce8">moe_swiglu_nvfp4_workspace_bytes</a>(</div>
+<div class="line"><span class="lineno">  352</span>        hidden_dim, intermediate_dim);</div>
+<div class="line"><span class="lineno">  353</span>    <span class="keywordflow">if</span> (!hidden || !indices || !routing_weights || !expert_gate ||</div>
+<div class="line"><span class="lineno">  354</span>        !expert_gate_scales || !expert_up || !expert_up_scales ||</div>
+<div class="line"><span class="lineno">  355</span>        !expert_down || !expert_down_scales || !output || !workspace ||</div>
+<div class="line"><span class="lineno">  356</span>        required == 0 || workspace_bytes &lt; required || rows &lt;= 0 ||</div>
+<div class="line"><span class="lineno">  357</span>        n_experts &lt;= 0 || top_k &lt;= 0 || top_k &gt; n_experts) {</div>
+<div class="line"><span class="lineno">  358</span>        <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  359</span>    }</div>
+<div class="line"><span class="lineno">  360</span> </div>
+<div class="line"><span class="lineno">  361</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> hidden_q8_bytes = <a class="code hl_function" href="#a2761113670e65b52047bc0f514a8a335">ck_nvfp4_align64</a>(</div>
+<div class="line"><span class="lineno">  362</span>        <a class="code hl_function" href="ckernel__dtype_8h.html#afb7fc50f1a3ed20ee55989027c744c8f">ck_dtype_row_bytes</a>(<a class="code hl_enumvalue" href="ckernel__dtype_8h.html#a9d2373b6c685cf9421a6fb638964aa65a4a2a519d2f6b3af38d3780932aea8f3f">CK_DT_Q8_0</a>, (<span class="keywordtype">size_t</span>)hidden_dim));</div>
+<div class="line"><span class="lineno">  363</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> gate_up_bytes = <a class="code hl_function" href="#a2761113670e65b52047bc0f514a8a335">ck_nvfp4_align64</a>(</div>
+<div class="line"><span class="lineno">  364</span>        2u * (<span class="keywordtype">size_t</span>)intermediate_dim * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
+<div class="line"><span class="lineno">  365</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> act_q8_bytes = <a class="code hl_function" href="#a2761113670e65b52047bc0f514a8a335">ck_nvfp4_align64</a>(</div>
+<div class="line"><span class="lineno">  366</span>        <a class="code hl_function" href="ckernel__dtype_8h.html#afb7fc50f1a3ed20ee55989027c744c8f">ck_dtype_row_bytes</a>(<a class="code hl_enumvalue" href="ckernel__dtype_8h.html#a9d2373b6c685cf9421a6fb638964aa65a4a2a519d2f6b3af38d3780932aea8f3f">CK_DT_Q8_0</a>, (<span class="keywordtype">size_t</span>)intermediate_dim));</div>
+<div class="line"><span class="lineno">  367</span>    <span class="keywordtype">float</span> *expert_output = (<span class="keywordtype">float</span> *)((uint8_t *)workspace + hidden_q8_bytes +</div>
+<div class="line"><span class="lineno">  368</span>                                     gate_up_bytes + act_q8_bytes);</div>
+<div class="line"><span class="lineno">  369</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> up_expert_bytes = (size_t)intermediate_dim *</div>
+<div class="line"><span class="lineno">  370</span>        <a class="code hl_function" href="ckernel__dtype_8h.html#afb7fc50f1a3ed20ee55989027c744c8f">ck_dtype_row_bytes</a>(<a class="code hl_enumvalue" href="ckernel__dtype_8h.html#a9d2373b6c685cf9421a6fb638964aa65ad161c4789f8793bfa7420d716751ad10">CK_DT_NVFP4</a>, (<span class="keywordtype">size_t</span>)hidden_dim);</div>
+<div class="line"><span class="lineno">  371</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> down_expert_bytes = (size_t)hidden_dim *</div>
+<div class="line"><span class="lineno">  372</span>        <a class="code hl_function" href="ckernel__dtype_8h.html#afb7fc50f1a3ed20ee55989027c744c8f">ck_dtype_row_bytes</a>(<a class="code hl_enumvalue" href="ckernel__dtype_8h.html#a9d2373b6c685cf9421a6fb638964aa65ad161c4789f8793bfa7420d716751ad10">CK_DT_NVFP4</a>, (<span class="keywordtype">size_t</span>)intermediate_dim);</div>
+<div class="line"><span class="lineno">  373</span>    memset(output, 0, (<span class="keywordtype">size_t</span>)rows * (<span class="keywordtype">size_t</span>)hidden_dim * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
+<div class="line"><span class="lineno">  374</span> </div>
+<div class="line"><span class="lineno">  375</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; rows; ++row) {</div>
+<div class="line"><span class="lineno">  376</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *x = hidden + (size_t)row * (<span class="keywordtype">size_t</span>)hidden_dim;</div>
+<div class="line"><span class="lineno">  377</span>        <span class="keywordtype">float</span> *y = output + (size_t)row * (<span class="keywordtype">size_t</span>)hidden_dim;</div>
+<div class="line"><span class="lineno">  378</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_function" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a> = 0; <a class="code hl_function" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a> &lt; top_k; ++<a class="code hl_function" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a>) {</div>
+<div class="line"><span class="lineno">  379</span>            <span class="keyword">const</span> <span class="keywordtype">size_t</span> route = (size_t)row * (<span class="keywordtype">size_t</span>)top_k + (size_t)<a class="code hl_function" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a>;</div>
+<div class="line"><span class="lineno">  380</span>            <span class="keyword">const</span> <span class="keywordtype">int</span> expert = indices[route];</div>
+<div class="line"><span class="lineno">  381</span>            <span class="keywordflow">if</span> (expert &lt; 0 || expert &gt;= n_experts) {</div>
+<div class="line"><span class="lineno">  382</span>                <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  383</span>            }</div>
+<div class="line"><span class="lineno">  384</span>            <a class="code hl_function" href="#a140d69ab2cd20aa4b83f6c300605dccc">ck_moe_swiglu_nvfp4_projection</a>(</div>
+<div class="line"><span class="lineno">  385</span>                x,</div>
+<div class="line"><span class="lineno">  386</span>                (<span class="keyword">const</span> uint8_t *)expert_gate + (<span class="keywordtype">size_t</span>)expert * up_expert_bytes,</div>
+<div class="line"><span class="lineno">  387</span>                expert_gate_scales[expert],</div>
+<div class="line"><span class="lineno">  388</span>                (<span class="keyword">const</span> uint8_t *)expert_up + (<span class="keywordtype">size_t</span>)expert * up_expert_bytes,</div>
+<div class="line"><span class="lineno">  389</span>                expert_up_scales[expert],</div>
+<div class="line"><span class="lineno">  390</span>                (<span class="keyword">const</span> uint8_t *)expert_down + (<span class="keywordtype">size_t</span>)expert * down_expert_bytes,</div>
+<div class="line"><span class="lineno">  391</span>                expert_down_scales[expert], expert_output,</div>
+<div class="line"><span class="lineno">  392</span>                hidden_dim, intermediate_dim, workspace);</div>
+<div class="line"><span class="lineno">  393</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> route_weight = routing_weights[route];</div>
+<div class="line"><span class="lineno">  394</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> h = 0; h &lt; hidden_dim; ++h) {</div>
+<div class="line"><span class="lineno">  395</span>                y[h] += route_weight * expert_output[h];</div>
+<div class="line"><span class="lineno">  396</span>            }</div>
+<div class="line"><span class="lineno">  397</span>        }</div>
+<div class="line"><span class="lineno">  398</span>    }</div>
+<div class="line"><span class="lineno">  399</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  400</span>}</div>
 <div class="ttc" id="achecked__diffusion__session_8c_html_a4310a963c396fc8bf9937910594646cc"><div class="ttname"><a href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a></div><div class="ttdeci">static int slot(const ck_diffusion_session *s, span *out, size_t offset, size_t count, size_t width)</div><div class="ttdef"><b>Definition</b> <a href="checked__diffusion__session_8c_source.html#l00034">checked_diffusion_session.c:34</a></div></div>
-<div class="ttc" id="agemm__kernels__nvfp4_8c_html_a140d69ab2cd20aa4b83f6c300605dccc"><div class="ttname"><a href="#a140d69ab2cd20aa4b83f6c300605dccc">ck_moe_swiglu_nvfp4_projection</a></div><div class="ttdeci">static int ck_moe_swiglu_nvfp4_projection(const float *hidden, const void *gate, float gate_scale, const void *up, float up_scale, const void *down, float down_scale, float *result, int hidden_dim, int intermediate_dim, void *workspace)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__nvfp4_8c_source.html#l00305">gemm_kernels_nvfp4.c:305</a></div></div>
-<div class="ttc" id="agemm__kernels__nvfp4_8c_html_a6fd8fa9c6f9e61f63ab68c4927d4fce8"><div class="ttname"><a href="#a6fd8fa9c6f9e61f63ab68c4927d4fce8">moe_swiglu_nvfp4_workspace_bytes</a></div><div class="ttdeci">size_t moe_swiglu_nvfp4_workspace_bytes(int hidden_dim, int intermediate_dim)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__nvfp4_8c_source.html#l00290">gemm_kernels_nvfp4.c:290</a></div></div>
+<div class="ttc" id="agemm__kernels__nvfp4_8c_html_a140d69ab2cd20aa4b83f6c300605dccc"><div class="ttname"><a href="#a140d69ab2cd20aa4b83f6c300605dccc">ck_moe_swiglu_nvfp4_projection</a></div><div class="ttdeci">static int ck_moe_swiglu_nvfp4_projection(const float *hidden, const void *gate, float gate_scale, const void *up, float up_scale, const void *down, float down_scale, float *result, int hidden_dim, int intermediate_dim, void *workspace)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__nvfp4_8c_source.html#l00314">gemm_kernels_nvfp4.c:314</a></div></div>
+<div class="ttc" id="agemm__kernels__nvfp4_8c_html_a6fd8fa9c6f9e61f63ab68c4927d4fce8"><div class="ttname"><a href="#a6fd8fa9c6f9e61f63ab68c4927d4fce8">moe_swiglu_nvfp4_workspace_bytes</a></div><div class="ttdeci">size_t moe_swiglu_nvfp4_workspace_bytes(int hidden_dim, int intermediate_dim)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__nvfp4_8c_source.html#l00299">gemm_kernels_nvfp4.c:299</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="ckernel__dtype_8h_source.html#l00048">CK_DT_NVFP4</a>, <a class="el" href="ckernel__dtype_8h_source.html#l00043">CK_DT_Q8_0</a>, <a class="el" href="ckernel__dtype_8h_source.html#l00145">ck_dtype_row_bytes()</a>, <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00305">ck_moe_swiglu_nvfp4_projection()</a>, <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00234">ck_nvfp4_align64()</a>, <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00290">moe_swiglu_nvfp4_workspace_bytes()</a>, and <a class="el" href="checked__diffusion__session_8c_source.html#l00034">slot()</a>.</p>
+<p class="reference">References <a class="el" href="ckernel__dtype_8h_source.html#l00048">CK_DT_NVFP4</a>, <a class="el" href="ckernel__dtype_8h_source.html#l00043">CK_DT_Q8_0</a>, <a class="el" href="ckernel__dtype_8h_source.html#l00145">ck_dtype_row_bytes()</a>, <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00314">ck_moe_swiglu_nvfp4_projection()</a>, <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00234">ck_nvfp4_align64()</a>, <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00299">moe_swiglu_nvfp4_workspace_bytes()</a>, and <a class="el" href="checked__diffusion__session_8c_source.html#l00034">slot()</a>.</p>
 
 </div>
 </div>
@@ -826,24 +853,24 @@ Variables</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00290">290</a> of file <a class="el" href="gemm__kernels__nvfp4_8c_source.html">gemm_kernels_nvfp4.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  291</span>{</div>
-<div class="line"><span class="lineno">  292</span>    <span class="keywordflow">if</span> (hidden_dim &lt;= 0 || intermediate_dim &lt;= 0 || hidden_dim % 64 != 0 ||</div>
-<div class="line"><span class="lineno">  293</span>        intermediate_dim % 64 != 0) {</div>
-<div class="line"><span class="lineno">  294</span>        <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">  295</span>    }</div>
-<div class="line"><span class="lineno">  296</span>    <span class="keywordtype">size_t</span> bytes = <a class="code hl_function" href="#a2761113670e65b52047bc0f514a8a335">ck_nvfp4_align64</a>(</div>
-<div class="line"><span class="lineno">  297</span>        <a class="code hl_function" href="ckernel__dtype_8h.html#afb7fc50f1a3ed20ee55989027c744c8f">ck_dtype_row_bytes</a>(<a class="code hl_enumvalue" href="ckernel__dtype_8h.html#a9d2373b6c685cf9421a6fb638964aa65a4a2a519d2f6b3af38d3780932aea8f3f">CK_DT_Q8_0</a>, (<span class="keywordtype">size_t</span>)hidden_dim));</div>
-<div class="line"><span class="lineno">  298</span>    bytes += <a class="code hl_function" href="#a2761113670e65b52047bc0f514a8a335">ck_nvfp4_align64</a>(2u * (<span class="keywordtype">size_t</span>)intermediate_dim * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
-<div class="line"><span class="lineno">  299</span>    bytes += <a class="code hl_function" href="#a2761113670e65b52047bc0f514a8a335">ck_nvfp4_align64</a>(</div>
-<div class="line"><span class="lineno">  300</span>        <a class="code hl_function" href="ckernel__dtype_8h.html#afb7fc50f1a3ed20ee55989027c744c8f">ck_dtype_row_bytes</a>(<a class="code hl_enumvalue" href="ckernel__dtype_8h.html#a9d2373b6c685cf9421a6fb638964aa65a4a2a519d2f6b3af38d3780932aea8f3f">CK_DT_Q8_0</a>, (<span class="keywordtype">size_t</span>)intermediate_dim));</div>
-<div class="line"><span class="lineno">  301</span>    bytes += <a class="code hl_function" href="#a2761113670e65b52047bc0f514a8a335">ck_nvfp4_align64</a>((<span class="keywordtype">size_t</span>)hidden_dim * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
-<div class="line"><span class="lineno">  302</span>    <span class="keywordflow">return</span> bytes;</div>
-<div class="line"><span class="lineno">  303</span>}</div>
+<p class="definition">Definition at line <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00299">299</a> of file <a class="el" href="gemm__kernels__nvfp4_8c_source.html">gemm_kernels_nvfp4.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  300</span>{</div>
+<div class="line"><span class="lineno">  301</span>    <span class="keywordflow">if</span> (hidden_dim &lt;= 0 || intermediate_dim &lt;= 0 || hidden_dim % 64 != 0 ||</div>
+<div class="line"><span class="lineno">  302</span>        intermediate_dim % 64 != 0) {</div>
+<div class="line"><span class="lineno">  303</span>        <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  304</span>    }</div>
+<div class="line"><span class="lineno">  305</span>    <span class="keywordtype">size_t</span> bytes = <a class="code hl_function" href="#a2761113670e65b52047bc0f514a8a335">ck_nvfp4_align64</a>(</div>
+<div class="line"><span class="lineno">  306</span>        <a class="code hl_function" href="ckernel__dtype_8h.html#afb7fc50f1a3ed20ee55989027c744c8f">ck_dtype_row_bytes</a>(<a class="code hl_enumvalue" href="ckernel__dtype_8h.html#a9d2373b6c685cf9421a6fb638964aa65a4a2a519d2f6b3af38d3780932aea8f3f">CK_DT_Q8_0</a>, (<span class="keywordtype">size_t</span>)hidden_dim));</div>
+<div class="line"><span class="lineno">  307</span>    bytes += <a class="code hl_function" href="#a2761113670e65b52047bc0f514a8a335">ck_nvfp4_align64</a>(2u * (<span class="keywordtype">size_t</span>)intermediate_dim * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
+<div class="line"><span class="lineno">  308</span>    bytes += <a class="code hl_function" href="#a2761113670e65b52047bc0f514a8a335">ck_nvfp4_align64</a>(</div>
+<div class="line"><span class="lineno">  309</span>        <a class="code hl_function" href="ckernel__dtype_8h.html#afb7fc50f1a3ed20ee55989027c744c8f">ck_dtype_row_bytes</a>(<a class="code hl_enumvalue" href="ckernel__dtype_8h.html#a9d2373b6c685cf9421a6fb638964aa65a4a2a519d2f6b3af38d3780932aea8f3f">CK_DT_Q8_0</a>, (<span class="keywordtype">size_t</span>)intermediate_dim));</div>
+<div class="line"><span class="lineno">  310</span>    bytes += <a class="code hl_function" href="#a2761113670e65b52047bc0f514a8a335">ck_nvfp4_align64</a>((<span class="keywordtype">size_t</span>)hidden_dim * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
+<div class="line"><span class="lineno">  311</span>    <span class="keywordflow">return</span> bytes;</div>
+<div class="line"><span class="lineno">  312</span>}</div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="ckernel__dtype_8h_source.html#l00043">CK_DT_Q8_0</a>, <a class="el" href="ckernel__dtype_8h_source.html#l00145">ck_dtype_row_bytes()</a>, and <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00234">ck_nvfp4_align64()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00334">moe_swiglu_expert_forward_nvfp4_workspace()</a>, and <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00393">moe_swiglu_shared_forward_nvfp4_workspace()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00343">moe_swiglu_expert_forward_nvfp4_workspace()</a>, and <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00402">moe_swiglu_shared_forward_nvfp4_workspace()</a>.</p>
 
 </div>
 </div>
@@ -931,40 +958,40 @@ Variables</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00393">393</a> of file <a class="el" href="gemm__kernels__nvfp4_8c_source.html">gemm_kernels_nvfp4.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  400</span>{</div>
-<div class="line"><span class="lineno">  401</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> required = <a class="code hl_function" href="#a6fd8fa9c6f9e61f63ab68c4927d4fce8">moe_swiglu_nvfp4_workspace_bytes</a>(</div>
-<div class="line"><span class="lineno">  402</span>        hidden_dim, intermediate_dim);</div>
-<div class="line"><span class="lineno">  403</span>    <span class="keywordflow">if</span> (!hidden || !shared_gate || !shared_gate_scale || !shared_up ||</div>
-<div class="line"><span class="lineno">  404</span>        !shared_up_scale || !shared_down || !shared_down_scale || !output ||</div>
-<div class="line"><span class="lineno">  405</span>        !workspace || required == 0 || workspace_bytes &lt; required || rows &lt;= 0) {</div>
-<div class="line"><span class="lineno">  406</span>        <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  407</span>    }</div>
-<div class="line"><span class="lineno">  408</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> hidden_q8_bytes = <a class="code hl_function" href="#a2761113670e65b52047bc0f514a8a335">ck_nvfp4_align64</a>(</div>
-<div class="line"><span class="lineno">  409</span>        <a class="code hl_function" href="ckernel__dtype_8h.html#afb7fc50f1a3ed20ee55989027c744c8f">ck_dtype_row_bytes</a>(<a class="code hl_enumvalue" href="ckernel__dtype_8h.html#a9d2373b6c685cf9421a6fb638964aa65a4a2a519d2f6b3af38d3780932aea8f3f">CK_DT_Q8_0</a>, (<span class="keywordtype">size_t</span>)hidden_dim));</div>
-<div class="line"><span class="lineno">  410</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> gate_up_bytes = <a class="code hl_function" href="#a2761113670e65b52047bc0f514a8a335">ck_nvfp4_align64</a>(</div>
-<div class="line"><span class="lineno">  411</span>        2u * (<span class="keywordtype">size_t</span>)intermediate_dim * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
-<div class="line"><span class="lineno">  412</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> act_q8_bytes = <a class="code hl_function" href="#a2761113670e65b52047bc0f514a8a335">ck_nvfp4_align64</a>(</div>
-<div class="line"><span class="lineno">  413</span>        <a class="code hl_function" href="ckernel__dtype_8h.html#afb7fc50f1a3ed20ee55989027c744c8f">ck_dtype_row_bytes</a>(<a class="code hl_enumvalue" href="ckernel__dtype_8h.html#a9d2373b6c685cf9421a6fb638964aa65a4a2a519d2f6b3af38d3780932aea8f3f">CK_DT_Q8_0</a>, (<span class="keywordtype">size_t</span>)intermediate_dim));</div>
-<div class="line"><span class="lineno">  414</span>    <span class="keywordtype">float</span> *shared_output = (<span class="keywordtype">float</span> *)((uint8_t *)workspace + hidden_q8_bytes +</div>
-<div class="line"><span class="lineno">  415</span>                                     gate_up_bytes + act_q8_bytes);</div>
-<div class="line"><span class="lineno">  416</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; rows; ++row) {</div>
-<div class="line"><span class="lineno">  417</span>        <a class="code hl_function" href="#a140d69ab2cd20aa4b83f6c300605dccc">ck_moe_swiglu_nvfp4_projection</a>(</div>
-<div class="line"><span class="lineno">  418</span>            hidden + (<span class="keywordtype">size_t</span>)row * (<span class="keywordtype">size_t</span>)hidden_dim,</div>
-<div class="line"><span class="lineno">  419</span>            shared_gate, shared_gate_scale[0], shared_up, shared_up_scale[0],</div>
-<div class="line"><span class="lineno">  420</span>            shared_down, shared_down_scale[0], shared_output,</div>
-<div class="line"><span class="lineno">  421</span>            hidden_dim, intermediate_dim, workspace);</div>
-<div class="line"><span class="lineno">  422</span>        <span class="keywordtype">float</span> *y = output + (size_t)row * (<span class="keywordtype">size_t</span>)hidden_dim;</div>
-<div class="line"><span class="lineno">  423</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *route = routed ? routed + (size_t)row * (<span class="keywordtype">size_t</span>)hidden_dim : NULL;</div>
-<div class="line"><span class="lineno">  424</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> h = 0; h &lt; hidden_dim; ++h) {</div>
-<div class="line"><span class="lineno">  425</span>            y[h] = combination_scale *</div>
-<div class="line"><span class="lineno">  426</span>                   (shared_output[h] + (route ? route[h] : 0.0f));</div>
-<div class="line"><span class="lineno">  427</span>        }</div>
-<div class="line"><span class="lineno">  428</span>    }</div>
-<div class="line"><span class="lineno">  429</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">  430</span>}</div>
+<p class="definition">Definition at line <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00402">402</a> of file <a class="el" href="gemm__kernels__nvfp4_8c_source.html">gemm_kernels_nvfp4.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  409</span>{</div>
+<div class="line"><span class="lineno">  410</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> required = <a class="code hl_function" href="#a6fd8fa9c6f9e61f63ab68c4927d4fce8">moe_swiglu_nvfp4_workspace_bytes</a>(</div>
+<div class="line"><span class="lineno">  411</span>        hidden_dim, intermediate_dim);</div>
+<div class="line"><span class="lineno">  412</span>    <span class="keywordflow">if</span> (!hidden || !shared_gate || !shared_gate_scale || !shared_up ||</div>
+<div class="line"><span class="lineno">  413</span>        !shared_up_scale || !shared_down || !shared_down_scale || !output ||</div>
+<div class="line"><span class="lineno">  414</span>        !workspace || required == 0 || workspace_bytes &lt; required || rows &lt;= 0) {</div>
+<div class="line"><span class="lineno">  415</span>        <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  416</span>    }</div>
+<div class="line"><span class="lineno">  417</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> hidden_q8_bytes = <a class="code hl_function" href="#a2761113670e65b52047bc0f514a8a335">ck_nvfp4_align64</a>(</div>
+<div class="line"><span class="lineno">  418</span>        <a class="code hl_function" href="ckernel__dtype_8h.html#afb7fc50f1a3ed20ee55989027c744c8f">ck_dtype_row_bytes</a>(<a class="code hl_enumvalue" href="ckernel__dtype_8h.html#a9d2373b6c685cf9421a6fb638964aa65a4a2a519d2f6b3af38d3780932aea8f3f">CK_DT_Q8_0</a>, (<span class="keywordtype">size_t</span>)hidden_dim));</div>
+<div class="line"><span class="lineno">  419</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> gate_up_bytes = <a class="code hl_function" href="#a2761113670e65b52047bc0f514a8a335">ck_nvfp4_align64</a>(</div>
+<div class="line"><span class="lineno">  420</span>        2u * (<span class="keywordtype">size_t</span>)intermediate_dim * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
+<div class="line"><span class="lineno">  421</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> act_q8_bytes = <a class="code hl_function" href="#a2761113670e65b52047bc0f514a8a335">ck_nvfp4_align64</a>(</div>
+<div class="line"><span class="lineno">  422</span>        <a class="code hl_function" href="ckernel__dtype_8h.html#afb7fc50f1a3ed20ee55989027c744c8f">ck_dtype_row_bytes</a>(<a class="code hl_enumvalue" href="ckernel__dtype_8h.html#a9d2373b6c685cf9421a6fb638964aa65a4a2a519d2f6b3af38d3780932aea8f3f">CK_DT_Q8_0</a>, (<span class="keywordtype">size_t</span>)intermediate_dim));</div>
+<div class="line"><span class="lineno">  423</span>    <span class="keywordtype">float</span> *shared_output = (<span class="keywordtype">float</span> *)((uint8_t *)workspace + hidden_q8_bytes +</div>
+<div class="line"><span class="lineno">  424</span>                                     gate_up_bytes + act_q8_bytes);</div>
+<div class="line"><span class="lineno">  425</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; rows; ++row) {</div>
+<div class="line"><span class="lineno">  426</span>        <a class="code hl_function" href="#a140d69ab2cd20aa4b83f6c300605dccc">ck_moe_swiglu_nvfp4_projection</a>(</div>
+<div class="line"><span class="lineno">  427</span>            hidden + (<span class="keywordtype">size_t</span>)row * (<span class="keywordtype">size_t</span>)hidden_dim,</div>
+<div class="line"><span class="lineno">  428</span>            shared_gate, shared_gate_scale[0], shared_up, shared_up_scale[0],</div>
+<div class="line"><span class="lineno">  429</span>            shared_down, shared_down_scale[0], shared_output,</div>
+<div class="line"><span class="lineno">  430</span>            hidden_dim, intermediate_dim, workspace);</div>
+<div class="line"><span class="lineno">  431</span>        <span class="keywordtype">float</span> *y = output + (size_t)row * (<span class="keywordtype">size_t</span>)hidden_dim;</div>
+<div class="line"><span class="lineno">  432</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *route = routed ? routed + (size_t)row * (<span class="keywordtype">size_t</span>)hidden_dim : NULL;</div>
+<div class="line"><span class="lineno">  433</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> h = 0; h &lt; hidden_dim; ++h) {</div>
+<div class="line"><span class="lineno">  434</span>            y[h] = combination_scale *</div>
+<div class="line"><span class="lineno">  435</span>                   (shared_output[h] + (route ? route[h] : 0.0f));</div>
+<div class="line"><span class="lineno">  436</span>        }</div>
+<div class="line"><span class="lineno">  437</span>    }</div>
+<div class="line"><span class="lineno">  438</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  439</span>}</div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="ckernel__dtype_8h_source.html#l00043">CK_DT_Q8_0</a>, <a class="el" href="ckernel__dtype_8h_source.html#l00145">ck_dtype_row_bytes()</a>, <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00305">ck_moe_swiglu_nvfp4_projection()</a>, <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00234">ck_nvfp4_align64()</a>, and <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00290">moe_swiglu_nvfp4_workspace_bytes()</a>.</p>
+<p class="reference">References <a class="el" href="ckernel__dtype_8h_source.html#l00043">CK_DT_Q8_0</a>, <a class="el" href="ckernel__dtype_8h_source.html#l00145">ck_dtype_row_bytes()</a>, <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00314">ck_moe_swiglu_nvfp4_projection()</a>, <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00234">ck_nvfp4_align64()</a>, and <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00299">moe_swiglu_nvfp4_workspace_bytes()</a>.</p>
 
 </div>
 </div>
@@ -1027,7 +1054,7 @@ Variables</h2></td></tr>
 <div class="ttc" id="agemm__kernels__nvfp4_8c_html_a6c551d0a5eae42038317fc836d78aa60"><div class="ttname"><a href="#a6c551d0a5eae42038317fc836d78aa60">vec_dot_nvfp4_q8_0_ref</a></div><div class="ttdeci">void vec_dot_nvfp4_q8_0_ref(int n, float *output, const void *weights, const void *activations, float weight_scale)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__nvfp4_8c_source.html#l00081">gemm_kernels_nvfp4.c:81</a></div></div>
 <div class="ttc" id="arank__bpe_8c_html_a3d05cf6aa68b03e254d70afbe869e305"><div class="ttname"><a href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a></div><div class="ttdeci">size_t n</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00018">rank_bpe.c:18</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="ckernel__quant_8h_source.html#l00474">CK_FP16_TO_FP32</a>, <a class="el" href="rank__bpe_8c_source.html#l00018">n</a>, <a class="el" href="ckernel__quant_8h_source.html#l00124">QK_NVFP4</a>, and <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00081">vec_dot_nvfp4_q8_0_ref()</a>.</p>
+<p class="reference">References <a class="el" href="ckernel__quant_8h_source.html#l00475">CK_FP16_TO_FP32</a>, <a class="el" href="rank__bpe_8c_source.html#l00018">n</a>, <a class="el" href="ckernel__quant_8h_source.html#l00124">QK_NVFP4</a>, and <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00081">vec_dot_nvfp4_q8_0_ref()</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00248">ck_nvfp4_gemv_rows()</a>, and <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00192">gemv_nvfp4_q8_0()</a>.</p>
 
@@ -1100,7 +1127,7 @@ Variables</h2></td></tr>
 <div class="line"><span class="lineno">  112</span>}</div>
 <div class="ttc" id="astructblock__q8__0_html_ac6f2ca6c9108456b6630b7f1bf874488"><div class="ttname"><a href="structblock__q8__0.html#ac6f2ca6c9108456b6630b7f1bf874488">block_q8_0::qs</a></div><div class="ttdeci">int8_t qs[32]</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00106">ckernel_quant.h:106</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="ckernel__quant_8h_source.html#l00474">CK_FP16_TO_FP32</a>, <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00024">ck_nvfp4_e2m1_x2</a>, <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00048">ck_ue4m3_to_fp32_inline()</a>, <a class="el" href="rank__bpe_8c_source.html#l00018">n</a>, <a class="el" href="ckernel__quant_8h_source.html#l00124">QK_NVFP4</a>, <a class="el" href="ckernel__quant_8h_source.html#l00125">QK_NVFP4_SUB</a>, <a class="el" href="ckernel__quant_8h_source.html#l00129">block_nvfp4::qs</a>, and <a class="el" href="ckernel__quant_8h_source.html#l00106">block_q8_0::qs</a>.</p>
+<p class="reference">References <a class="el" href="ckernel__quant_8h_source.html#l00475">CK_FP16_TO_FP32</a>, <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00024">ck_nvfp4_e2m1_x2</a>, <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00048">ck_ue4m3_to_fp32_inline()</a>, <a class="el" href="rank__bpe_8c_source.html#l00018">n</a>, <a class="el" href="ckernel__quant_8h_source.html#l00124">QK_NVFP4</a>, <a class="el" href="ckernel__quant_8h_source.html#l00125">QK_NVFP4_SUB</a>, <a class="el" href="ckernel__quant_8h_source.html#l00129">block_nvfp4::qs</a>, and <a class="el" href="ckernel__quant_8h_source.html#l00106">block_q8_0::qs</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="gemm__kernels__nvfp4_8c_source.html#l00168">vec_dot_nvfp4_q8_0()</a>.</p>
 

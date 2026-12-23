@@ -215,12 +215,12 @@ CK-ENGINE KERNEL RULES:</h1>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="layernorm__kernels_8c_source.html#l00801">801</a> of file <a class="el" href="layernorm__kernels_8c_source.html">layernorm_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  804</span>{</div>
-<div class="line"><span class="lineno">  805</span>    <a class="code hl_function" href="#ab7eb718238b03c5464550303af26bbad">layernorm_forward_ggml_exact</a>(input, gamma, beta, output, mean, rstd,</div>
-<div class="line"><span class="lineno">  806</span>                                 1, channels, channels, channels, channels,</div>
-<div class="line"><span class="lineno">  807</span>                                 epsilon, 1);</div>
-<div class="line"><span class="lineno">  808</span>}</div>
+<p class="definition">Definition at line <a class="el" href="layernorm__kernels_8c_source.html#l00803">803</a> of file <a class="el" href="layernorm__kernels_8c_source.html">layernorm_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  806</span>{</div>
+<div class="line"><span class="lineno">  807</span>    <a class="code hl_function" href="#ab7eb718238b03c5464550303af26bbad">layernorm_forward_ggml_exact</a>(input, gamma, beta, output, mean, rstd,</div>
+<div class="line"><span class="lineno">  808</span>                                 1, channels, channels, channels, channels,</div>
+<div class="line"><span class="lineno">  809</span>                                 epsilon, 1);</div>
+<div class="line"><span class="lineno">  810</span>}</div>
 <div class="ttc" id="alayernorm__kernels_8c_html_ab7eb718238b03c5464550303af26bbad"><div class="ttname"><a href="#ab7eb718238b03c5464550303af26bbad">layernorm_forward_ggml_exact</a></div><div class="ttdeci">static void layernorm_forward_ggml_exact(const float *input, const float *gamma, const float *beta, float *output, float *mean_cache, float *rstd_cache, int tokens, int d_model, int input_stride, int output_stride, int aligned_embed_dim, float eps, int fixed_chunk4)</div><div class="ttdef"><b>Definition</b> <a href="layernorm__kernels_8c_source.html#l00047">layernorm_kernels.c:47</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="layernorm__kernels_8c_source.html#l00047">layernorm_forward_ggml_exact()</a>.</p>
@@ -293,66 +293,66 @@ CK-ENGINE KERNEL RULES:</h1>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="layernorm__kernels_8c_source.html#l01039">1039</a> of file <a class="el" href="layernorm__kernels_8c_source.html">layernorm_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno"> 1048</span>{</div>
-<div class="line"><span class="lineno"> 1049</span>    <span class="keywordtype">int</span> T = tokens;</div>
-<div class="line"><span class="lineno"> 1050</span>    <span class="keywordtype">int</span> D = d_model;</div>
-<div class="line"><span class="lineno"> 1051</span>    <span class="keywordtype">int</span> aligned_D = aligned_embed_dim;</div>
-<div class="line"><span class="lineno"> 1052</span> </div>
-<div class="line"><span class="lineno"> 1053</span>    <span class="comment">// Per-token input gradients</span></div>
-<div class="line"><span class="lineno"> 1054</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> t = 0; t &lt; T; ++t) {</div>
-<div class="line"><span class="lineno"> 1055</span>        <span class="keywordtype">float</span> mean_t = mean[t];</div>
-<div class="line"><span class="lineno"> 1056</span>        <span class="keywordtype">float</span> rstd_t = rstd[t];</div>
-<div class="line"><span class="lineno"> 1057</span> </div>
-<div class="line"><span class="lineno"> 1058</span>        <span class="keywordtype">float</span> d_y_gamma_sum = 0.0f;</div>
-<div class="line"><span class="lineno"> 1059</span>        <span class="keywordtype">float</span> d_y_gamma_xhat_sum = 0.0f;</div>
-<div class="line"><span class="lineno"> 1060</span> </div>
-<div class="line"><span class="lineno"> 1061</span>        <span class="comment">// First pass: compute sums</span></div>
-<div class="line"><span class="lineno"> 1062</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> d = 0; d &lt; D; ++d) {</div>
-<div class="line"><span class="lineno"> 1063</span>            <span class="keywordtype">float</span> x = input[t * aligned_D + d];</div>
-<div class="line"><span class="lineno"> 1064</span>            <span class="keywordtype">float</span> x_hat = (x - mean_t) * rstd_t;</div>
-<div class="line"><span class="lineno"> 1065</span>            <span class="keywordtype">float</span> d_y = d_output[t * aligned_D + d];</div>
-<div class="line"><span class="lineno"> 1066</span>            <span class="keywordtype">float</span> d_y_gamma = d_y * gamma[d];</div>
-<div class="line"><span class="lineno"> 1067</span> </div>
-<div class="line"><span class="lineno"> 1068</span>            d_y_gamma_sum += d_y_gamma;</div>
-<div class="line"><span class="lineno"> 1069</span>            d_y_gamma_xhat_sum += d_y_gamma * x_hat;</div>
-<div class="line"><span class="lineno"> 1070</span>        }</div>
-<div class="line"><span class="lineno"> 1071</span> </div>
-<div class="line"><span class="lineno"> 1072</span>        <span class="comment">// Second pass: compute input gradients</span></div>
-<div class="line"><span class="lineno"> 1073</span>        <span class="keywordtype">float</span> scale = rstd_t / (float)D;</div>
-<div class="line"><span class="lineno"> 1074</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> d = 0; d &lt; D; ++d) {</div>
-<div class="line"><span class="lineno"> 1075</span>            <span class="keywordtype">float</span> x = input[t * aligned_D + d];</div>
-<div class="line"><span class="lineno"> 1076</span>            <span class="keywordtype">float</span> x_hat = (x - mean_t) * rstd_t;</div>
-<div class="line"><span class="lineno"> 1077</span>            <span class="keywordtype">float</span> d_y = d_output[t * aligned_D + d];</div>
-<div class="line"><span class="lineno"> 1078</span> </div>
-<div class="line"><span class="lineno"> 1079</span>            d_input[t * aligned_D + d] =</div>
-<div class="line"><span class="lineno"> 1080</span>                scale * ((float)D * d_y * gamma[d] - d_y_gamma_sum - x_hat * d_y_gamma_xhat_sum);</div>
-<div class="line"><span class="lineno"> 1081</span>        }</div>
-<div class="line"><span class="lineno"> 1082</span> </div>
-<div class="line"><span class="lineno"> 1083</span>        <span class="comment">// Zero padding for aligned dimension beyond D</span></div>
-<div class="line"><span class="lineno"> 1084</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> d = D; d &lt; aligned_D; ++d) {</div>
-<div class="line"><span class="lineno"> 1085</span>            d_input[t * aligned_D + d] = 0.0f;</div>
-<div class="line"><span class="lineno"> 1086</span>        }</div>
-<div class="line"><span class="lineno"> 1087</span>    }</div>
-<div class="line"><span class="lineno"> 1088</span> </div>
-<div class="line"><span class="lineno"> 1089</span>    <span class="comment">// Parameter gradients (gamma, beta)</span></div>
-<div class="line"><span class="lineno"> 1090</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> d = 0; d &lt; D; ++d) {</div>
-<div class="line"><span class="lineno"> 1091</span>        <span class="keywordtype">float</span> gamma_grad = 0.0f;</div>
-<div class="line"><span class="lineno"> 1092</span>        <span class="keywordtype">float</span> beta_grad = 0.0f;</div>
-<div class="line"><span class="lineno"> 1093</span> </div>
-<div class="line"><span class="lineno"> 1094</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> t = 0; t &lt; T; ++t) {</div>
-<div class="line"><span class="lineno"> 1095</span>            <span class="keywordtype">float</span> x = input[t * aligned_D + d];</div>
-<div class="line"><span class="lineno"> 1096</span>            <span class="keywordtype">float</span> x_hat = (x - mean[t]) * rstd[t];</div>
-<div class="line"><span class="lineno"> 1097</span>            <span class="keywordtype">float</span> d_y = d_output[t * aligned_D + d];</div>
-<div class="line"><span class="lineno"> 1098</span> </div>
-<div class="line"><span class="lineno"> 1099</span>            gamma_grad += d_y * x_hat;</div>
-<div class="line"><span class="lineno"> 1100</span>            beta_grad += d_y;</div>
-<div class="line"><span class="lineno"> 1101</span>        }</div>
-<div class="line"><span class="lineno"> 1102</span> </div>
-<div class="line"><span class="lineno"> 1103</span>        d_gamma[d] += gamma_grad;</div>
-<div class="line"><span class="lineno"> 1104</span>        d_beta[d] += beta_grad;</div>
-<div class="line"><span class="lineno"> 1105</span>    }</div>
-<div class="line"><span class="lineno"> 1106</span>}</div>
+<p class="definition">Definition at line <a class="el" href="layernorm__kernels_8c_source.html#l01041">1041</a> of file <a class="el" href="layernorm__kernels_8c_source.html">layernorm_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno"> 1050</span>{</div>
+<div class="line"><span class="lineno"> 1051</span>    <span class="keywordtype">int</span> T = tokens;</div>
+<div class="line"><span class="lineno"> 1052</span>    <span class="keywordtype">int</span> D = d_model;</div>
+<div class="line"><span class="lineno"> 1053</span>    <span class="keywordtype">int</span> aligned_D = aligned_embed_dim;</div>
+<div class="line"><span class="lineno"> 1054</span> </div>
+<div class="line"><span class="lineno"> 1055</span>    <span class="comment">// Per-token input gradients</span></div>
+<div class="line"><span class="lineno"> 1056</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> t = 0; t &lt; T; ++t) {</div>
+<div class="line"><span class="lineno"> 1057</span>        <span class="keywordtype">float</span> mean_t = mean[t];</div>
+<div class="line"><span class="lineno"> 1058</span>        <span class="keywordtype">float</span> rstd_t = rstd[t];</div>
+<div class="line"><span class="lineno"> 1059</span> </div>
+<div class="line"><span class="lineno"> 1060</span>        <span class="keywordtype">float</span> d_y_gamma_sum = 0.0f;</div>
+<div class="line"><span class="lineno"> 1061</span>        <span class="keywordtype">float</span> d_y_gamma_xhat_sum = 0.0f;</div>
+<div class="line"><span class="lineno"> 1062</span> </div>
+<div class="line"><span class="lineno"> 1063</span>        <span class="comment">// First pass: compute sums</span></div>
+<div class="line"><span class="lineno"> 1064</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> d = 0; d &lt; D; ++d) {</div>
+<div class="line"><span class="lineno"> 1065</span>            <span class="keywordtype">float</span> x = input[t * aligned_D + d];</div>
+<div class="line"><span class="lineno"> 1066</span>            <span class="keywordtype">float</span> x_hat = (x - mean_t) * rstd_t;</div>
+<div class="line"><span class="lineno"> 1067</span>            <span class="keywordtype">float</span> d_y = d_output[t * aligned_D + d];</div>
+<div class="line"><span class="lineno"> 1068</span>            <span class="keywordtype">float</span> d_y_gamma = d_y * gamma[d];</div>
+<div class="line"><span class="lineno"> 1069</span> </div>
+<div class="line"><span class="lineno"> 1070</span>            d_y_gamma_sum += d_y_gamma;</div>
+<div class="line"><span class="lineno"> 1071</span>            d_y_gamma_xhat_sum += d_y_gamma * x_hat;</div>
+<div class="line"><span class="lineno"> 1072</span>        }</div>
+<div class="line"><span class="lineno"> 1073</span> </div>
+<div class="line"><span class="lineno"> 1074</span>        <span class="comment">// Second pass: compute input gradients</span></div>
+<div class="line"><span class="lineno"> 1075</span>        <span class="keywordtype">float</span> scale = rstd_t / (float)D;</div>
+<div class="line"><span class="lineno"> 1076</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> d = 0; d &lt; D; ++d) {</div>
+<div class="line"><span class="lineno"> 1077</span>            <span class="keywordtype">float</span> x = input[t * aligned_D + d];</div>
+<div class="line"><span class="lineno"> 1078</span>            <span class="keywordtype">float</span> x_hat = (x - mean_t) * rstd_t;</div>
+<div class="line"><span class="lineno"> 1079</span>            <span class="keywordtype">float</span> d_y = d_output[t * aligned_D + d];</div>
+<div class="line"><span class="lineno"> 1080</span> </div>
+<div class="line"><span class="lineno"> 1081</span>            d_input[t * aligned_D + d] =</div>
+<div class="line"><span class="lineno"> 1082</span>                scale * ((float)D * d_y * gamma[d] - d_y_gamma_sum - x_hat * d_y_gamma_xhat_sum);</div>
+<div class="line"><span class="lineno"> 1083</span>        }</div>
+<div class="line"><span class="lineno"> 1084</span> </div>
+<div class="line"><span class="lineno"> 1085</span>        <span class="comment">// Zero padding for aligned dimension beyond D</span></div>
+<div class="line"><span class="lineno"> 1086</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> d = D; d &lt; aligned_D; ++d) {</div>
+<div class="line"><span class="lineno"> 1087</span>            d_input[t * aligned_D + d] = 0.0f;</div>
+<div class="line"><span class="lineno"> 1088</span>        }</div>
+<div class="line"><span class="lineno"> 1089</span>    }</div>
+<div class="line"><span class="lineno"> 1090</span> </div>
+<div class="line"><span class="lineno"> 1091</span>    <span class="comment">// Parameter gradients (gamma, beta)</span></div>
+<div class="line"><span class="lineno"> 1092</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> d = 0; d &lt; D; ++d) {</div>
+<div class="line"><span class="lineno"> 1093</span>        <span class="keywordtype">float</span> gamma_grad = 0.0f;</div>
+<div class="line"><span class="lineno"> 1094</span>        <span class="keywordtype">float</span> beta_grad = 0.0f;</div>
+<div class="line"><span class="lineno"> 1095</span> </div>
+<div class="line"><span class="lineno"> 1096</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> t = 0; t &lt; T; ++t) {</div>
+<div class="line"><span class="lineno"> 1097</span>            <span class="keywordtype">float</span> x = input[t * aligned_D + d];</div>
+<div class="line"><span class="lineno"> 1098</span>            <span class="keywordtype">float</span> x_hat = (x - mean[t]) * rstd[t];</div>
+<div class="line"><span class="lineno"> 1099</span>            <span class="keywordtype">float</span> d_y = d_output[t * aligned_D + d];</div>
+<div class="line"><span class="lineno"> 1100</span> </div>
+<div class="line"><span class="lineno"> 1101</span>            gamma_grad += d_y * x_hat;</div>
+<div class="line"><span class="lineno"> 1102</span>            beta_grad += d_y;</div>
+<div class="line"><span class="lineno"> 1103</span>        }</div>
+<div class="line"><span class="lineno"> 1104</span> </div>
+<div class="line"><span class="lineno"> 1105</span>        d_gamma[d] += gamma_grad;</div>
+<div class="line"><span class="lineno"> 1106</span>        d_beta[d] += beta_grad;</div>
+<div class="line"><span class="lineno"> 1107</span>    }</div>
+<div class="line"><span class="lineno"> 1108</span>}</div>
 </div><!-- fragment -->
 <p class="reference">Referenced by <a class="el" href="layernorm__kernels__bf16_8c_source.html#l00084">layernorm_backward_kernel_bf16()</a>.</p>
 
@@ -568,7 +568,7 @@ CK-ENGINE KERNEL RULES:</h1>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="affine__pointwise__checked_8c_source.html#l00025">centered()</a>, and <a class="el" href="layernorm__kernels_8c_source.html#l00027">zero_layernorm_padding()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="layernorm__kernels_8c_source.html#l00801">ck_layernorm_row_fixed_chunk4_f32()</a>, <a class="el" href="layernorm__kernels_8c_source.html#l00421">layernorm_forward_rolled_slice()</a>, <a class="el" href="layernorm__kernels_8c_source.html#l00753">layernorm_forward_unrolled_slice()</a>, <a class="el" href="layernorm__kernels_8c_source.html#l00818">layernorm_naive_serial_bf16_storage()</a>, and <a class="el" href="layernorm__kernels_8c_source.html#l00787">layernorm_naive_serial_matched_precision()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="layernorm__kernels_8c_source.html#l00803">ck_layernorm_row_fixed_chunk4_f32()</a>, <a class="el" href="layernorm__kernels_8c_source.html#l00421">layernorm_forward_rolled_slice()</a>, <a class="el" href="layernorm__kernels_8c_source.html#l00755">layernorm_forward_unrolled_slice()</a>, <a class="el" href="layernorm__kernels_8c_source.html#l00820">layernorm_naive_serial_bf16_storage()</a>, and <a class="el" href="layernorm__kernels_8c_source.html#l00789">layernorm_naive_serial_matched_precision()</a>.</p>
 
 </div>
 </div>
@@ -718,33 +718,33 @@ CK-ENGINE KERNEL RULES:</h1>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="layernorm__kernels_8c_source.html#l00753">753</a> of file <a class="el" href="layernorm__kernels_8c_source.html">layernorm_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  762</span>{</div>
-<div class="line"><span class="lineno">  763</span>    <span class="keywordflow">if</span> (<a class="code hl_function" href="ckernel__engine_8h.html#aef8c9a331116ff9c2d77b03152aa8004">ck_strict_parity_enabled</a>()) {</div>
-<div class="line"><span class="lineno">  764</span>        <a class="code hl_function" href="#ab7eb718238b03c5464550303af26bbad">layernorm_forward_ggml_exact</a>(input_slice_base, gamma, beta,</div>
-<div class="line"><span class="lineno">  765</span>                                     output_slice_base, mean_cache_slice, rstd_cache_slice,</div>
-<div class="line"><span class="lineno">  766</span>                                     num_tokens_in_slice, d_model,</div>
-<div class="line"><span class="lineno">  767</span>                                     d_model, d_model, d_model, eps, 0);</div>
-<div class="line"><span class="lineno">  768</span>        <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno">  769</span>    }</div>
-<div class="line"><span class="lineno">  770</span> </div>
-<div class="line"><span class="lineno">  771</span><span class="preprocessor">#if defined(__AVX512F__)</span></div>
-<div class="line"><span class="lineno">  772</span>    layernorm_forward_unrolled_slice_avx512(input_slice_base, gamma, beta,</div>
-<div class="line"><span class="lineno">  773</span>                                             output_slice_base, mean_cache_slice, rstd_cache_slice,</div>
-<div class="line"><span class="lineno">  774</span>                                             num_tokens_in_slice, d_model, eps);</div>
-<div class="line"><span class="lineno">  775</span><span class="preprocessor">#elif defined(__AVX2__) || defined(__AVX__)</span></div>
-<div class="line"><span class="lineno">  776</span>    layernorm_forward_unrolled_slice_avx256(input_slice_base, gamma, beta,</div>
-<div class="line"><span class="lineno">  777</span>                                             output_slice_base, mean_cache_slice, rstd_cache_slice,</div>
-<div class="line"><span class="lineno">  778</span>                                             num_tokens_in_slice, d_model, eps);</div>
-<div class="line"><span class="lineno">  779</span><span class="preprocessor">#else</span></div>
-<div class="line"><span class="lineno">  780</span>    <a class="code hl_function" href="#aabe13737d121479113ffd94b43e58087">layernorm_forward_unrolled_slice_scalar</a>(input_slice_base, gamma, beta,</div>
-<div class="line"><span class="lineno">  781</span>                                            output_slice_base, mean_cache_slice, rstd_cache_slice,</div>
-<div class="line"><span class="lineno">  782</span>                                            num_tokens_in_slice, d_model, eps);</div>
-<div class="line"><span class="lineno">  783</span><span class="preprocessor">#endif</span></div>
-<div class="line"><span class="lineno">  784</span>}</div>
-<div class="ttc" id="alayernorm__kernels_8c_html_aabe13737d121479113ffd94b43e58087"><div class="ttname"><a href="#aabe13737d121479113ffd94b43e58087">layernorm_forward_unrolled_slice_scalar</a></div><div class="ttdeci">static void layernorm_forward_unrolled_slice_scalar(const float *__restrict input_slice_base, const float *__restrict gamma, const float *__restrict beta, float *__restrict output_slice_base, float *__restrict mean_cache_slice, float *__restrict rstd_cache_slice, int num_tokens_in_slice, int d_model, float eps)</div><div class="ttdef"><b>Definition</b> <a href="layernorm__kernels_8c_source.html#l00737">layernorm_kernels.c:737</a></div></div>
+<p class="definition">Definition at line <a class="el" href="layernorm__kernels_8c_source.html#l00755">755</a> of file <a class="el" href="layernorm__kernels_8c_source.html">layernorm_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  764</span>{</div>
+<div class="line"><span class="lineno">  765</span>    <span class="keywordflow">if</span> (<a class="code hl_function" href="ckernel__engine_8h.html#aef8c9a331116ff9c2d77b03152aa8004">ck_strict_parity_enabled</a>()) {</div>
+<div class="line"><span class="lineno">  766</span>        <a class="code hl_function" href="#ab7eb718238b03c5464550303af26bbad">layernorm_forward_ggml_exact</a>(input_slice_base, gamma, beta,</div>
+<div class="line"><span class="lineno">  767</span>                                     output_slice_base, mean_cache_slice, rstd_cache_slice,</div>
+<div class="line"><span class="lineno">  768</span>                                     num_tokens_in_slice, d_model,</div>
+<div class="line"><span class="lineno">  769</span>                                     d_model, d_model, d_model, eps, 0);</div>
+<div class="line"><span class="lineno">  770</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">  771</span>    }</div>
+<div class="line"><span class="lineno">  772</span> </div>
+<div class="line"><span class="lineno">  773</span><span class="preprocessor">#if defined(__AVX512F__)</span></div>
+<div class="line"><span class="lineno">  774</span>    layernorm_forward_unrolled_slice_avx512(input_slice_base, gamma, beta,</div>
+<div class="line"><span class="lineno">  775</span>                                             output_slice_base, mean_cache_slice, rstd_cache_slice,</div>
+<div class="line"><span class="lineno">  776</span>                                             num_tokens_in_slice, d_model, eps);</div>
+<div class="line"><span class="lineno">  777</span><span class="preprocessor">#elif defined(__AVX2__) || defined(__AVX__)</span></div>
+<div class="line"><span class="lineno">  778</span>    layernorm_forward_unrolled_slice_avx256(input_slice_base, gamma, beta,</div>
+<div class="line"><span class="lineno">  779</span>                                             output_slice_base, mean_cache_slice, rstd_cache_slice,</div>
+<div class="line"><span class="lineno">  780</span>                                             num_tokens_in_slice, d_model, eps);</div>
+<div class="line"><span class="lineno">  781</span><span class="preprocessor">#else</span></div>
+<div class="line"><span class="lineno">  782</span>    <a class="code hl_function" href="#aabe13737d121479113ffd94b43e58087">layernorm_forward_unrolled_slice_scalar</a>(input_slice_base, gamma, beta,</div>
+<div class="line"><span class="lineno">  783</span>                                            output_slice_base, mean_cache_slice, rstd_cache_slice,</div>
+<div class="line"><span class="lineno">  784</span>                                            num_tokens_in_slice, d_model, eps);</div>
+<div class="line"><span class="lineno">  785</span><span class="preprocessor">#endif</span></div>
+<div class="line"><span class="lineno">  786</span>}</div>
+<div class="ttc" id="alayernorm__kernels_8c_html_aabe13737d121479113ffd94b43e58087"><div class="ttname"><a href="#aabe13737d121479113ffd94b43e58087">layernorm_forward_unrolled_slice_scalar</a></div><div class="ttdeci">static void layernorm_forward_unrolled_slice_scalar(const float *__restrict input_slice_base, const float *__restrict gamma, const float *__restrict beta, float *__restrict output_slice_base, float *__restrict mean_cache_slice, float *__restrict rstd_cache_slice, int num_tokens_in_slice, int d_model, float eps)</div><div class="ttdef"><b>Definition</b> <a href="layernorm__kernels_8c_source.html#l00739">layernorm_kernels.c:739</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="ckernel__strict_8c_source.html#l00043">ck_strict_parity_enabled()</a>, <a class="el" href="layernorm__kernels_8c_source.html#l00047">layernorm_forward_ggml_exact()</a>, and <a class="el" href="layernorm__kernels_8c_source.html#l00737">layernorm_forward_unrolled_slice_scalar()</a>.</p>
+<p class="reference">References <a class="el" href="ckernel__strict_8c_source.html#l00043">ck_strict_parity_enabled()</a>, <a class="el" href="layernorm__kernels_8c_source.html#l00047">layernorm_forward_ggml_exact()</a>, and <a class="el" href="layernorm__kernels_8c_source.html#l00739">layernorm_forward_unrolled_slice_scalar()</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="layernorm__kernels__bf16_8c_source.html#l00057">layernorm_forward_unrolled_slice_bf16()</a>.</p>
 
@@ -812,17 +812,17 @@ CK-ENGINE KERNEL RULES:</h1>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="layernorm__kernels_8c_source.html#l00737">737</a> of file <a class="el" href="layernorm__kernels_8c_source.html">layernorm_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  746</span>{</div>
-<div class="line"><span class="lineno">  747</span>    <a class="code hl_function" href="#a3c0c758ac557839bfc06d1037d15b91e">layernorm_naive_serial_matched_precision</a>(input_slice_base, gamma, beta,</div>
-<div class="line"><span class="lineno">  748</span>                                             output_slice_base, mean_cache_slice, rstd_cache_slice,</div>
-<div class="line"><span class="lineno">  749</span>                                             num_tokens_in_slice, d_model, eps);</div>
-<div class="line"><span class="lineno">  750</span>}</div>
-<div class="ttc" id="alayernorm__kernels_8c_html_a3c0c758ac557839bfc06d1037d15b91e"><div class="ttname"><a href="#a3c0c758ac557839bfc06d1037d15b91e">layernorm_naive_serial_matched_precision</a></div><div class="ttdeci">void layernorm_naive_serial_matched_precision(const float *input, const float *gamma, const float *beta, float *output, float *mean_cache, float *rstd_cache, int tokens, int d_model, float eps)</div><div class="ttdef"><b>Definition</b> <a href="layernorm__kernels_8c_source.html#l00787">layernorm_kernels.c:787</a></div></div>
+<p class="definition">Definition at line <a class="el" href="layernorm__kernels_8c_source.html#l00739">739</a> of file <a class="el" href="layernorm__kernels_8c_source.html">layernorm_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  748</span>{</div>
+<div class="line"><span class="lineno">  749</span>    <a class="code hl_function" href="#a3c0c758ac557839bfc06d1037d15b91e">layernorm_naive_serial_matched_precision</a>(input_slice_base, gamma, beta,</div>
+<div class="line"><span class="lineno">  750</span>                                             output_slice_base, mean_cache_slice, rstd_cache_slice,</div>
+<div class="line"><span class="lineno">  751</span>                                             num_tokens_in_slice, d_model, eps);</div>
+<div class="line"><span class="lineno">  752</span>}</div>
+<div class="ttc" id="alayernorm__kernels_8c_html_a3c0c758ac557839bfc06d1037d15b91e"><div class="ttname"><a href="#a3c0c758ac557839bfc06d1037d15b91e">layernorm_naive_serial_matched_precision</a></div><div class="ttdeci">void layernorm_naive_serial_matched_precision(const float *input, const float *gamma, const float *beta, float *output, float *mean_cache, float *rstd_cache, int tokens, int d_model, float eps)</div><div class="ttdef"><b>Definition</b> <a href="layernorm__kernels_8c_source.html#l00789">layernorm_kernels.c:789</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="layernorm__kernels_8c_source.html#l00787">layernorm_naive_serial_matched_precision()</a>.</p>
+<p class="reference">References <a class="el" href="layernorm__kernels_8c_source.html#l00789">layernorm_naive_serial_matched_precision()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="layernorm__kernels_8c_source.html#l00753">layernorm_forward_unrolled_slice()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="layernorm__kernels_8c_source.html#l00755">layernorm_forward_unrolled_slice()</a>.</p>
 
 </div>
 </div>
@@ -986,20 +986,20 @@ CK-ENGINE KERNEL RULES:</h1>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="layernorm__kernels_8c_source.html#l00818">818</a> of file <a class="el" href="layernorm__kernels_8c_source.html">layernorm_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  825</span>{</div>
-<div class="line"><span class="lineno">  826</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> = (size_t)tokens * (<span class="keywordtype">size_t</span>)d_model;</div>
-<div class="line"><span class="lineno">  827</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++i) {</div>
-<div class="line"><span class="lineno">  828</span>        output[i] = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(input[i]));</div>
-<div class="line"><span class="lineno">  829</span>    }</div>
-<div class="line"><span class="lineno">  830</span>    <a class="code hl_function" href="#ab7eb718238b03c5464550303af26bbad">layernorm_forward_ggml_exact</a>(output, gamma, beta,</div>
-<div class="line"><span class="lineno">  831</span>                                 output, mean_cache, rstd_cache,</div>
-<div class="line"><span class="lineno">  832</span>                                 tokens, d_model,</div>
-<div class="line"><span class="lineno">  833</span>                                 d_model, d_model, d_model, eps, 0);</div>
-<div class="line"><span class="lineno">  834</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++i) {</div>
-<div class="line"><span class="lineno">  835</span>        output[i] = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(output[i]));</div>
-<div class="line"><span class="lineno">  836</span>    }</div>
-<div class="line"><span class="lineno">  837</span>}</div>
+<p class="definition">Definition at line <a class="el" href="layernorm__kernels_8c_source.html#l00820">820</a> of file <a class="el" href="layernorm__kernels_8c_source.html">layernorm_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  827</span>{</div>
+<div class="line"><span class="lineno">  828</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> = (size_t)tokens * (<span class="keywordtype">size_t</span>)d_model;</div>
+<div class="line"><span class="lineno">  829</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++i) {</div>
+<div class="line"><span class="lineno">  830</span>        output[i] = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(input[i]));</div>
+<div class="line"><span class="lineno">  831</span>    }</div>
+<div class="line"><span class="lineno">  832</span>    <a class="code hl_function" href="#ab7eb718238b03c5464550303af26bbad">layernorm_forward_ggml_exact</a>(output, gamma, beta,</div>
+<div class="line"><span class="lineno">  833</span>                                 output, mean_cache, rstd_cache,</div>
+<div class="line"><span class="lineno">  834</span>                                 tokens, d_model,</div>
+<div class="line"><span class="lineno">  835</span>                                 d_model, d_model, d_model, eps, 0);</div>
+<div class="line"><span class="lineno">  836</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++i) {</div>
+<div class="line"><span class="lineno">  837</span>        output[i] = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(output[i]));</div>
+<div class="line"><span class="lineno">  838</span>    }</div>
+<div class="line"><span class="lineno">  839</span>}</div>
 <div class="ttc" id="abf16__utils_8h_html_a174b16a92b3a5972230d7519fc0c5aa3"><div class="ttname"><a href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a></div><div class="ttdeci">static uint16_t float_to_bf16(float f)</div><div class="ttdef"><b>Definition</b> <a href="bf16__utils_8h_source.html#l00090">bf16_utils.h:90</a></div></div>
 <div class="ttc" id="abf16__utils_8h_html_a314c3970fd5e2770d19b1bb49aefcf94"><div class="ttname"><a href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a></div><div class="ttdeci">static float bf16_to_float(uint16_t v)</div><div class="ttdef"><b>Definition</b> <a href="bf16__utils_8h_source.html#l00038">bf16_utils.h:38</a></div></div>
 <div class="ttc" id="atrue__bpe_8h_html_a285d5f1034d0ed4a1f78c79ebaecee31"><div class="ttname"><a href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00219">true_bpe.h:219</a></div></div>
@@ -1062,17 +1062,17 @@ CK-ENGINE KERNEL RULES:</h1>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="layernorm__kernels_8c_source.html#l00787">787</a> of file <a class="el" href="layernorm__kernels_8c_source.html">layernorm_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  794</span>{</div>
-<div class="line"><span class="lineno">  795</span>    <a class="code hl_function" href="#ab7eb718238b03c5464550303af26bbad">layernorm_forward_ggml_exact</a>(input, gamma, beta,</div>
-<div class="line"><span class="lineno">  796</span>                                 output, mean_cache, rstd_cache,</div>
-<div class="line"><span class="lineno">  797</span>                                 tokens, d_model,</div>
-<div class="line"><span class="lineno">  798</span>                                 d_model, d_model, d_model, eps, 0);</div>
-<div class="line"><span class="lineno">  799</span>}</div>
+<p class="definition">Definition at line <a class="el" href="layernorm__kernels_8c_source.html#l00789">789</a> of file <a class="el" href="layernorm__kernels_8c_source.html">layernorm_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  796</span>{</div>
+<div class="line"><span class="lineno">  797</span>    <a class="code hl_function" href="#ab7eb718238b03c5464550303af26bbad">layernorm_forward_ggml_exact</a>(input, gamma, beta,</div>
+<div class="line"><span class="lineno">  798</span>                                 output, mean_cache, rstd_cache,</div>
+<div class="line"><span class="lineno">  799</span>                                 tokens, d_model,</div>
+<div class="line"><span class="lineno">  800</span>                                 d_model, d_model, d_model, eps, 0);</div>
+<div class="line"><span class="lineno">  801</span>}</div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="layernorm__kernels_8c_source.html#l00047">layernorm_forward_ggml_exact()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="audio__kernels_8c_source.html#l02576">audio_fastconformer_block_f32()</a>, and <a class="el" href="layernorm__kernels_8c_source.html#l00737">layernorm_forward_unrolled_slice_scalar()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="audio__kernels_8c_source.html#l02576">audio_fastconformer_block_f32()</a>, and <a class="el" href="layernorm__kernels_8c_source.html#l00739">layernorm_forward_unrolled_slice_scalar()</a>.</p>
 
 </div>
 </div>
@@ -1130,50 +1130,50 @@ CK-ENGINE KERNEL RULES:</h1>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="layernorm__kernels_8c_source.html#l00984">984</a> of file <a class="el" href="layernorm__kernels_8c_source.html">layernorm_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  993</span>{</div>
-<div class="line"><span class="lineno">  994</span><span class="preprocessor">#if !defined(__AVX2__) || !defined(__FMA__)</span></div>
-<div class="line"><span class="lineno">  995</span>    (void)input; (void)gamma; (void)beta; (void)output;</div>
-<div class="line"><span class="lineno">  996</span>    (void)mean_cache; (void)rstd_cache; (void)tokens; (void)d_model; (void)eps;</div>
-<div class="line"><span class="lineno">  997</span>    abort();</div>
-<div class="line"><span class="lineno">  998</span><span class="preprocessor">#else</span></div>
-<div class="line"><span class="lineno">  999</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> t = 0; t &lt; tokens; ++t) {</div>
-<div class="line"><span class="lineno"> 1000</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *x = input + (size_t)t * (<span class="keywordtype">size_t</span>)d_model;</div>
-<div class="line"><span class="lineno"> 1001</span>        <span class="keywordtype">float</span> *y = output + (size_t)t * (<span class="keywordtype">size_t</span>)d_model;</div>
-<div class="line"><span class="lineno"> 1002</span>        <span class="keywordtype">float</span> mean;</div>
-<div class="line"><span class="lineno"> 1003</span>        <span class="keywordtype">float</span> variance;</div>
-<div class="line"><span class="lineno"> 1004</span>        layernorm_pytorch_bf16_rowwise_moments_avx2(x, d_model, &amp;mean, &amp;variance);</div>
-<div class="line"><span class="lineno"> 1005</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> rstd = 1.0f / sqrtf(variance + eps);</div>
-<div class="line"><span class="lineno"> 1006</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> bias = -rstd * mean;</div>
-<div class="line"><span class="lineno"> 1007</span>        <span class="keywordtype">int</span> i = 0;</div>
-<div class="line"><span class="lineno"> 1008</span>        <span class="keywordflow">for</span> (; i + 7 &lt; d_model; i += 8) {</div>
-<div class="line"><span class="lineno"> 1009</span>            <span class="keyword">const</span> __m256 x_vec = _mm256_loadu_ps(x + i);</div>
-<div class="line"><span class="lineno"> 1010</span>            <span class="keyword">const</span> __m256 gamma_vec = gamma ? _mm256_loadu_ps(gamma + i) : _mm256_set1_ps(1.0f);</div>
-<div class="line"><span class="lineno"> 1011</span>            <span class="keyword">const</span> __m256 beta_vec = beta ? _mm256_loadu_ps(beta + i) : _mm256_setzero_ps();</div>
-<div class="line"><span class="lineno"> 1012</span>            <span class="keyword">const</span> __m256 normalized = _mm256_fmadd_ps(</div>
-<div class="line"><span class="lineno"> 1013</span>                x_vec, _mm256_set1_ps(rstd), _mm256_set1_ps(bias));</div>
-<div class="line"><span class="lineno"> 1014</span>            <span class="keyword">const</span> __m256 transformed = _mm256_fmadd_ps(normalized, gamma_vec, beta_vec);</div>
-<div class="line"><span class="lineno"> 1015</span>            <span class="keywordtype">float</span> lanes[8];</div>
-<div class="line"><span class="lineno"> 1016</span>            _mm256_storeu_ps(lanes, transformed);</div>
-<div class="line"><span class="lineno"> 1017</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> lane = 0; lane &lt; 8; ++lane) {</div>
-<div class="line"><span class="lineno"> 1018</span>                y[i + lane] = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(lanes[lane]));</div>
-<div class="line"><span class="lineno"> 1019</span>            }</div>
-<div class="line"><span class="lineno"> 1020</span>        }</div>
-<div class="line"><span class="lineno"> 1021</span>        <span class="keywordflow">for</span> (; i &lt; d_model; ++i) {</div>
-<div class="line"><span class="lineno"> 1022</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> gamma_v = gamma ? gamma[i] : 1.0f;</div>
-<div class="line"><span class="lineno"> 1023</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> beta_v = beta ? beta[i] : 0.0f;</div>
-<div class="line"><span class="lineno"> 1024</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> value = fmaf(fmaf(x[i], rstd, bias), gamma_v, beta_v);</div>
-<div class="line"><span class="lineno"> 1025</span>            y[i] = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(value));</div>
-<div class="line"><span class="lineno"> 1026</span>        }</div>
-<div class="line"><span class="lineno"> 1027</span>        <span class="keywordflow">if</span> (mean_cache) {</div>
-<div class="line"><span class="lineno"> 1028</span>            mean_cache[t] = mean;</div>
-<div class="line"><span class="lineno"> 1029</span>        }</div>
-<div class="line"><span class="lineno"> 1030</span>        <span class="keywordflow">if</span> (rstd_cache) {</div>
-<div class="line"><span class="lineno"> 1031</span>            rstd_cache[t] = rstd;</div>
-<div class="line"><span class="lineno"> 1032</span>        }</div>
-<div class="line"><span class="lineno"> 1033</span>    }</div>
-<div class="line"><span class="lineno"> 1034</span><span class="preprocessor">#endif</span></div>
-<div class="line"><span class="lineno"> 1035</span>}</div>
+<p class="definition">Definition at line <a class="el" href="layernorm__kernels_8c_source.html#l00986">986</a> of file <a class="el" href="layernorm__kernels_8c_source.html">layernorm_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  995</span>{</div>
+<div class="line"><span class="lineno">  996</span><span class="preprocessor">#if !defined(__AVX2__) || !defined(__FMA__)</span></div>
+<div class="line"><span class="lineno">  997</span>    (void)input; (void)gamma; (void)beta; (void)output;</div>
+<div class="line"><span class="lineno">  998</span>    (void)mean_cache; (void)rstd_cache; (void)tokens; (void)d_model; (void)eps;</div>
+<div class="line"><span class="lineno">  999</span>    abort();</div>
+<div class="line"><span class="lineno"> 1000</span><span class="preprocessor">#else</span></div>
+<div class="line"><span class="lineno"> 1001</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> t = 0; t &lt; tokens; ++t) {</div>
+<div class="line"><span class="lineno"> 1002</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *x = input + (size_t)t * (<span class="keywordtype">size_t</span>)d_model;</div>
+<div class="line"><span class="lineno"> 1003</span>        <span class="keywordtype">float</span> *y = output + (size_t)t * (<span class="keywordtype">size_t</span>)d_model;</div>
+<div class="line"><span class="lineno"> 1004</span>        <span class="keywordtype">float</span> mean;</div>
+<div class="line"><span class="lineno"> 1005</span>        <span class="keywordtype">float</span> variance;</div>
+<div class="line"><span class="lineno"> 1006</span>        layernorm_pytorch_bf16_rowwise_moments_avx2(x, d_model, &amp;mean, &amp;variance);</div>
+<div class="line"><span class="lineno"> 1007</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> rstd = 1.0f / sqrtf(variance + eps);</div>
+<div class="line"><span class="lineno"> 1008</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> bias = -rstd * mean;</div>
+<div class="line"><span class="lineno"> 1009</span>        <span class="keywordtype">int</span> i = 0;</div>
+<div class="line"><span class="lineno"> 1010</span>        <span class="keywordflow">for</span> (; i + 7 &lt; d_model; i += 8) {</div>
+<div class="line"><span class="lineno"> 1011</span>            <span class="keyword">const</span> __m256 x_vec = _mm256_loadu_ps(x + i);</div>
+<div class="line"><span class="lineno"> 1012</span>            <span class="keyword">const</span> __m256 gamma_vec = gamma ? _mm256_loadu_ps(gamma + i) : _mm256_set1_ps(1.0f);</div>
+<div class="line"><span class="lineno"> 1013</span>            <span class="keyword">const</span> __m256 beta_vec = beta ? _mm256_loadu_ps(beta + i) : _mm256_setzero_ps();</div>
+<div class="line"><span class="lineno"> 1014</span>            <span class="keyword">const</span> __m256 normalized = _mm256_fmadd_ps(</div>
+<div class="line"><span class="lineno"> 1015</span>                x_vec, _mm256_set1_ps(rstd), _mm256_set1_ps(bias));</div>
+<div class="line"><span class="lineno"> 1016</span>            <span class="keyword">const</span> __m256 transformed = _mm256_fmadd_ps(normalized, gamma_vec, beta_vec);</div>
+<div class="line"><span class="lineno"> 1017</span>            <span class="keywordtype">float</span> lanes[8];</div>
+<div class="line"><span class="lineno"> 1018</span>            _mm256_storeu_ps(lanes, transformed);</div>
+<div class="line"><span class="lineno"> 1019</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> lane = 0; lane &lt; 8; ++lane) {</div>
+<div class="line"><span class="lineno"> 1020</span>                y[i + lane] = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(lanes[lane]));</div>
+<div class="line"><span class="lineno"> 1021</span>            }</div>
+<div class="line"><span class="lineno"> 1022</span>        }</div>
+<div class="line"><span class="lineno"> 1023</span>        <span class="keywordflow">for</span> (; i &lt; d_model; ++i) {</div>
+<div class="line"><span class="lineno"> 1024</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> gamma_v = gamma ? gamma[i] : 1.0f;</div>
+<div class="line"><span class="lineno"> 1025</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> beta_v = beta ? beta[i] : 0.0f;</div>
+<div class="line"><span class="lineno"> 1026</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> value = fmaf(fmaf(x[i], rstd, bias), gamma_v, beta_v);</div>
+<div class="line"><span class="lineno"> 1027</span>            y[i] = <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(<a class="code hl_function" href="bf16__utils_8h.html#a174b16a92b3a5972230d7519fc0c5aa3">float_to_bf16</a>(value));</div>
+<div class="line"><span class="lineno"> 1028</span>        }</div>
+<div class="line"><span class="lineno"> 1029</span>        <span class="keywordflow">if</span> (mean_cache) {</div>
+<div class="line"><span class="lineno"> 1030</span>            mean_cache[t] = mean;</div>
+<div class="line"><span class="lineno"> 1031</span>        }</div>
+<div class="line"><span class="lineno"> 1032</span>        <span class="keywordflow">if</span> (rstd_cache) {</div>
+<div class="line"><span class="lineno"> 1033</span>            rstd_cache[t] = rstd;</div>
+<div class="line"><span class="lineno"> 1034</span>        }</div>
+<div class="line"><span class="lineno"> 1035</span>    }</div>
+<div class="line"><span class="lineno"> 1036</span><span class="preprocessor">#endif</span></div>
+<div class="line"><span class="lineno"> 1037</span>}</div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="bf16__utils_8h_source.html#l00038">bf16_to_float()</a>, and <a class="el" href="bf16__utils_8h_source.html#l00090">float_to_bf16()</a>.</p>
 
