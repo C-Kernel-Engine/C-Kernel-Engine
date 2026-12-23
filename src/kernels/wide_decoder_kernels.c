@@ -1030,3 +1030,60 @@ int ck_mla_yarn_step_checked(
       (float)(scale * scale / sqrt((double)stride)), scores, sizeof scores);
   return 0;
 }
+
+int ck_partial_interleaved_rope_checked(
+    const float *query, size_t query_elements, const float *key,
+    size_t key_elements, const float *value, size_t value_elements,
+    const int32_t *position, size_t position_elements, float *packed,
+    size_t packed_elements, size_t r_dim, size_t q_dim, size_t l_dim,
+    size_t p_dim, size_t h_dim, size_t j_dim, size_t d_dim, size_t f_dim,
+    size_t b_dim) {
+  if (!query || !valid_span(query_elements, r_dim, q_dim, 4) || !key ||
+      !valid_span(key_elements, r_dim, l_dim, 4) || !value ||
+      !valid_span(value_elements, r_dim, l_dim, 4) || !position ||
+      !valid_span(position_elements, r_dim, r_dim, 4) || !packed ||
+      !valid_span(packed_elements, r_dim, p_dim, 4))
+    return -1;
+  const Span spans[] = {{query, query_elements * 4},
+                        {key, key_elements * 4},
+                        {value, value_elements * 4},
+                        {position, position_elements * 4},
+                        {packed, packed_elements * 4}};
+  if (!disjoint(spans, sizeof spans / sizeof spans[0], 1))
+    return -1;
+  if (r_dim != 1 || !h_dim || !j_dim || !d_dim || !f_dim || h_dim % j_dim ||
+      b_dim < 2 || position[0] < 0 || f_dim % 2 || f_dim > d_dim ||
+      q_dim % d_dim || q_dim / d_dim != h_dim || l_dim % d_dim ||
+      l_dim / d_dim != j_dim || p_dim < q_dim || p_dim - q_dim != 2 * l_dim)
+    return -1;
+  memcpy(packed, query, query_elements * sizeof(float));
+  memcpy(packed + q_dim, key, key_elements * sizeof(float));
+  memcpy(packed + q_dim + l_dim, value, value_elements * sizeof(float));
+  for (size_t i = 0; i < f_dim; i += 2) {
+    float theta = position[0] * (1.f / powf((float)b_dim, (float)i / f_dim));
+    float c = rn(cosf(theta)), s = rn(sinf(theta));
+    for (size_t h = 0; h < h_dim + j_dim; h++) {
+      float *row = packed + h * d_dim + i;
+      float a = row[0], b = row[1];
+      row[0] = rn(rn(a * c) - rn(b * s));
+      row[1] = rn(rn(b * c) + rn(a * s));
+    }
+  }
+  return 0;
+}
+
+int ck_packed_swiglu_checked(const float *pair, size_t pair_elements,
+                             float *output, size_t output_elements,
+                             size_t r_dim, size_t p_dim, size_t k_dim) {
+  if (!pair || !valid_span(pair_elements, r_dim, p_dim, 4) || !output ||
+      !valid_span(output_elements, r_dim, k_dim, 4))
+    return -1;
+  const Span spans[] = {{pair, pair_elements * 4},
+                        {output, output_elements * 4}};
+  if (!disjoint(spans, sizeof spans / sizeof spans[0], 1))
+    return -1;
+  if (r_dim != 1 || p_dim != 2 * k_dim)
+    return -1;
+  return ck_bf16_swiglu_checked(pair, k_dim, pair + k_dim, k_dim, output,
+                                output_elements, r_dim, k_dim);
+}

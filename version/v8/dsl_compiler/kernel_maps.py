@@ -431,6 +431,8 @@ TEMPLATE_TO_KERNEL_OP = {
     "full_softmax_topk_checked": "full_softmax_topk_checked",
     "routed_bf16_swiglu_checked": "routed_bf16_swiglu_checked",
     "mla_yarn_step_checked": "mla_yarn_step_checked",
+    "partial_interleaved_rope_checked": "partial_interleaved_rope_checked",
+    "packed_swiglu_checked": "packed_swiglu_checked",
     "latent_mxfp4_checked": "latent_mxfp4_checked",
     "residual_add_bf16_checked": "residual_add_bf16_checked",
     "rms_bf16_weight_checked": "rms_bf16_weight_checked",

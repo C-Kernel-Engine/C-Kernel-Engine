@@ -974,6 +974,10 @@ TEST_SUITES = {
         "DeepSeek V2 Lite Generated MLA and Routed Experts", "parity",
         ROOT / "tests" / "test_v8_deepseek_lite.py", timeout_sec=420, pytest=True,
     ),
+    "v8_glm4v": TestSuite(
+        "GLM-4.6V-Flash Text Rotary and Cache Replay", "parity",
+        ROOT / "tests" / "test_v8_glm4v.py", timeout_sec=420, pytest=True,
+    ),
     "tts_kokoro_shape_bounds": TestSuite(
         "TTS Kokoro Extent and Duration Expansion", "kernels",
         ROOT / "tests" / "test_v8_kokoro_shape_bounds.py",

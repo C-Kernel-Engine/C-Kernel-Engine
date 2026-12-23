@@ -1,0 +1,48 @@
+{
+  "partial_interleaved_rope_checked": {
+    "op": "partial_interleaved_rope_checked",
+    "operation_interface": "partial.interleaved.rope.checked.v1",
+    "template_ops": [
+      "partial_interleaved_rope_checked"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "partial_interleaved_rope_ordered_fp32_v1",
+        "validation": "validated",
+        "evidence": "tests/test_v8_glm4v.py"
+      }
+    },
+    "checkpoint": {
+      "id": "decoder.partial_interleaved_rope",
+      "producer": "partial_interleaved_rope_checked",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  },
+  "packed_swiglu_checked": {
+    "op": "packed_swiglu_checked",
+    "operation_interface": "packed.swiglu.checked.v1",
+    "template_ops": [
+      "packed_swiglu_checked"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "packed_swiglu_ordered_fp32_v1",
+        "validation": "validated",
+        "evidence": "tests/test_v8_glm4v.py"
+      }
+    },
+    "checkpoint": {
+      "id": "decoder.packed_swiglu",
+      "producer": "packed_swiglu_checked",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
+  }
+}

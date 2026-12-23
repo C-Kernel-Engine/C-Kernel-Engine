@@ -67,7 +67,18 @@ class CheckedTanhOracleTest(unittest.TestCase):
             out = np.empty_like(src)
             self.assertEqual(self.call(fn, src, out, src.size, 1, 1, 1), 0)
             self.assertTrue(np.signbit(out[1]))
-            np.testing.assert_allclose(out, np.tanh(src.astype('d')), atol=2e-7, rtol=0)
+            expected = np.tanh(src.astype('d'))
+            np.testing.assert_allclose(out, expected, atol=2e-7, rtol=0)
+            error = np.abs(out - expected)
+            worst = int(np.argmax(error))
+            mode = 'avx2' if extra else 'default'
+            print('CKE_NUMERICAL_CASE ' + json.dumps({
+                'case_id': f'audio.tanh-poly9.numpy.{compiler}.{mode}',
+                'name': 'checked polynomial tanh versus NumPy FP64',
+                'provider': 'tanh_strided_poly9_f32_checked', 'status': 'pass',
+                'oracle': 'NumPy tanh', 'max_diff': float(error[worst]),
+                'tolerance': 2e-7, 'worst_index': [worst],
+                'configuration': f'{compiler} -O3 -ffp-contract=off {mode}, 65539 inputs'}))
             for idx in (7, -1):
                 src[idx] = np.nextafter(np.float32(.25), np.float32(1.))
                 ref = np.empty_like(src)

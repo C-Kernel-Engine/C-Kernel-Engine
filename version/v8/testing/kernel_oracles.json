@@ -4124,5 +4124,35 @@
     "cases": [
       "tests/test_v8_deepseek_lite.py::test_generated"
     ]
+  },
+  "packed_swiglu_checked": {
+    "python": "v8_glm4v",
+    "oracle": "pytorch",
+    "cases": [
+      "tests/test_v8_glm4v.py::test_generated"
+    ]
+  },
+  "partial_interleaved_rope_checked": {
+    "python": "v8_glm4v",
+    "oracle": "pytorch",
+    "cases": [
+      "tests/test_v8_glm4v.py::test_generated"
+    ]
+  },
+  "tanh_strided_f32_checked": {
+    "cases": [
+      "audio.tanh-strided.numpy.o0",
+      "audio.tanh-strided.numpy.o3"
+    ],
+    "oracle": "numpy",
+    "python": "tts_audio_tanh_checked"
+  },
+  "tanh_strided_poly9_f32_checked": {
+    "cases": [
+      "audio.tanh-poly9.numpy.cc.default",
+      "tests.test_v8_audio_tanh_checked_oracle.CheckedTanhOracleTest.test_opt_in_polynomial_bound_fallback_and_atomicity"
+    ],
+    "oracle": "numpy",
+    "python": "tts_audio_tanh_checked"
   }
 }
