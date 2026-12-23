@@ -4080,6 +4080,20 @@ void gemv_q4_k_q8_k_prefill_tail_parallel_dispatch(
         x_q8, W, bias, y, 1, N, K);
 }
 
+/* Observation only in a separately built benchmark shim. No production state. */
+#ifdef CK_Q6_BENCH_TRACE
+_Static_assert(QK_K == 256 && sizeof(block_q6_K) == 210 && sizeof(block_q8_K) == 292,
+               "Update Q6 planner payload model for changed block layout");
+static _Thread_local int q6_bench_route[5];
+const int *ck_q6_bench_last_route(void) { return q6_bench_route; }
+static void ck_q6_bench_record(int workers, int tm, int tn, int m4, int parity) {
+    const int route[] = {workers, tm, tn, m4, parity};
+    memcpy(q6_bench_route, route, sizeof(route));
+}
+#else
+#define ck_q6_bench_record(...) ((void)0)
+#endif
+
 static void dispatch_q6_k(
     const void *A, const void *B, const float *bias, float *C,
     int M, int N, int K, int slab)
@@ -4088,6 +4102,7 @@ static void dispatch_q6_k(
         ? NULL : ck_find_prepared_q6_k(B, N, K);
     ck_threadpool_t *pool = ck_threadpool_global();
     if (!pool || ck_threadpool_n_threads(pool) <= 1 || M <= 1 || ck_should_run_gemm_serial(pool, M, N, K)) {
+        ck_q6_bench_record(1, 0, 0, 0, slab);
         if (slab) {
             gemm_nt_q6_k_q8_k_tiled_parity(A, B, bias, C, M, N, K);
         } else if (prepared) {
@@ -4127,6 +4142,8 @@ static void dispatch_q6_k(
         active = ck_min_int(active, q6_cap);
     }
     if (ck_should_use_q6k_q8k_2d_prefill(pool, M, N, K, args.tile_m, args.tile_n)) {
+        ck_q6_bench_record(active, args.tile_m, args.tile_n,
+                           args.use_q6_m4 && !args.use_q6_tiled_parity, args.use_q6_tiled_parity);
         if (ck_gemm_dynamic_schedule_enabled()) {
             const int mt = ck_ceil_div_int(M, args.tile_m);
             const int nt = ck_ceil_div_int(N, args.tile_n);
@@ -4139,6 +4156,7 @@ static void dispatch_q6_k(
                 pool, active, work_gemm_nt_q6_k_q8_k_2d, &args);
         }
     } else {
+        ck_q6_bench_record(active, 0, 0, 0, args.use_q6_tiled_parity);
         ck_threadpool_dispatch_n(pool, active, work_gemm_nt_q6_k_q8_k, &args);
     }
 }

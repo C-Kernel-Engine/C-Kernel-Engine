@@ -2477,6 +2477,8 @@ showtests:
 	@echo "  make nightly-quick    Quick subset (~5 min)"
 	@echo "  make nightly-json     Run all + JSON report"
 	@echo "  make nightly-kernels  Only kernel tests"
+	@echo "  make performance-planner-discovery  Find planner commands, evidence and limitations"
+	@echo "  make performance-plan-q6  Advisory Q6 prefill roofline and schedule comparison"
 	@echo "  make test-kernel-maps v8 kernel-map gate (interfaces, allocations, selection, ABI, registry)"
 	@echo "  make validate-pr-metadata BODY=f  Check a PR body against the Change Metadata gate locally"
 	@echo "  make nightly-bf16     Only BF16 tests"
@@ -4381,6 +4383,19 @@ $(Q80_FP32_GEMM_BIN): $(LIB) benchmarks/bench_q8_0_fp32_gemm.c
 		-L$(BUILD_DIR) -lckernel_engine -lm -lpthread \
 		-Wl,-rpath,$(BUILD_DIR) \
 		-o $(Q80_FP32_GEMM_BIN)
+
+.PHONY: performance-planner-discovery performance-planner-discover
+performance-planner-discovery performance-planner-discover:
+	@$(PYTHON) version/v8/scripts/discover_performance_planner_v8.py
+
+# Advisory benchmark only. Build a private trace-enabled copy of the dispatcher.
+.PHONY: performance-plan-q6
+performance-plan-q6: $(BUILD_DIR)/libckernel_engine.so
+	$(CC) -O3 -march=native -fPIC -shared -DCK_Q6_BENCH_TRACE \
+		-Iinclude -Iversion/v8/src version/v8/src/ck_parallel_prefill_v8.c benchmarks/q6_bandwidth_probe.c \
+		-L$(BUILD_DIR) -lckernel_engine -lpthread -lm -Wl,-rpath,'$$ORIGIN' \
+		-o $(BUILD_DIR)/q6_plan_dispatch.so
+	$(PYTHON) benchmarks/plan_q6_prefill.py --out $(BUILD_DIR)/q6_performance_plan.json $(PLAN_ARGS)
 
 bench-q8-0-fp32-gemm: $(Q80_FP32_GEMM_BIN)
 	@echo "Running fp32 x Q8_0 GEMM benchmark..."
@@ -7355,6 +7370,8 @@ test-kernel-maps:
 	@$(PYTHON) $(PYTHONFLAGS) -m pytest -q \
 		tests/test_v8_circuit_interface_validation.py \
 		tests/test_v8_kernel_dispatch_policy.py \
+		tests/test_v8_performance_planner.py \
+		tests/test_v8_performance_discovery.py \
 		tests/test_v8_kernel_allocation_audit.py \
 		tests/test_v8_quantized_write_bounds.py \
 		tests/test_v8_provider_selection.py \

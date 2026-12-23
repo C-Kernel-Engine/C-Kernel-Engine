@@ -33,6 +33,52 @@ Existing X-Ray, vision, audio, and long-context runners continue to own their
 specialized semantics. The shared envelope reports selection and outcome
 without replacing their numerical acceptance criteria.
 
+## Advisory Q6_K × Q8_K performance plan
+
+On the target Linux CPU, run the existing prefill dispatcher in a separate
+trace-enabled benchmark library. Select allowed physical cores with taskset
+when comparing cache domains. The example CPU numbers are illustrative.
+
+```sh
+taskset -c 0,2,4,6 make performance-plan-q6 \
+  PLAN_ARGS="--threads 4 --m 4 63 64 --n 10240 --k 5120 --iters 20"
+```
+
+Read `build/q6_performance_plan.json`. To use real shapes, replace
+`--n 10240 --k 5120` with `--from-lowered path/to/lowered_prefill_call.json`.
+The existing sweep reader takes the first eight eligible named Q6 calls
+with literal N and K and N at most 32768, then the planner deduplicates N/K.
+M comes from the requested token counts. Inputs are seeded synthetic blocks.
+This benchmarks a kernel schedule, not a full model.
+
+The planner compares default, row, forced 2D and forced four-row reuse on
+identical inputs. Each round shuffles the requests. Every timed output must
+match all reference bytes after poisoning the destination. The reference is
+CKE's own row path, which checks scheduling consistency only. The existing
+independent numerical gates still apply. A serial fallback can execute the
+same path for all four requests. Consult the recorded route, tile, thread
+budget and compact-M4 flag before interpreting timing differences. The
+dispatch budget is not a measurement of busy workers.
+
+For an optional one-pass roofline estimate supply both
+`--bandwidth-gbs` (sustained decimal GB/s) and `--compute-gops` (effective
+dense-equivalent Q6 GOP/s). Calibrate independently on the same affinity
+and thread count, for example with a streaming triad and a cache-resident
+Q6 projection. Record the calibration workload alongside the report.
+The planner divides 2MNK by the compute rate and the packed input plus
+FP32 output bytes by the bandwidth rate, then takes the larger time.
+Unknown rates stay null. The estimate assumes one DRAM transfer per
+payload byte. Warm data can beat it. Effective payload GB/s is not
+measured DRAM traffic. Cache capacity alone cannot establish residency.
+
+Use `--share 0.25` only if this call accounts for a quarter of measured
+critical-path wall time. The resulting Amdahl estimate assumes unchanged
+other work and no new overhead. Before promotion, check first divergence
+with X-Ray, collect hardware counters and rerun the full application.
+Neither the compiler nor the memory planner consumes these reports.
+Nightly `make test-kernel-maps` checks deterministic arithmetic without
+making shared runner speed a release criterion.
+
 ## Cross-modality component sweep
 
 ```sh

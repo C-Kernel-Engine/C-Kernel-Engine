@@ -1,0 +1,108 @@
+"""Offline performance planner inventory. Does not load the engine or run a probe."""
+import argparse
+import ast
+import json
+import os
+from pathlib import Path
+import re
+
+ROOT = Path(__file__).resolve().parents[3]
+DRIVER = "benchmarks/plan_q6_prefill.py"
+GUIDE = "docs/site/q6-prefill-roofline.html"
+POLICY = [
+    "Advisory only. Preserve valid reductions and all exact and tolerance gates.",
+    "Reproduce the first numerical divergence before tuning. A faster route cannot authorize different math.",
+    "Profiles require matching affinity, workers, cache topology and build. Pin one CPU per core within one L3 domain.",
+    "Warm and cold limits are hypotheses. Use hardware counters and full application timings before promotion.",
+]
+# Separate planner capabilities from adjacent tools. Presence is source evidence only.
+ENTRIES = [
+    ("compare", "planner", DRIVER,
+     'make performance-plan-q6 PLAN_ARGS="--threads 4 --m 4 63 64 --iters 20"',
+     "Compare Q6_K x Q8_K prefill routes on Linux. Inspect geometry, actual tile, worker budget and row byte parity.",
+     "build/q6_performance_plan.json"),
+    ("calibrate", "planner", DRIVER,
+     'taskset -c 0,2,4,6 make performance-plan-q6 PLAN_ARGS="--threads 4 --calibrate build/target.json"',
+     "Replace example CPUs first. Measure cache and DRAM read rates plus a Q6 compute proxy. Save raw samples.",
+     "build/target.json"),
+    ("hierarchy", "planner", DRIVER,
+     'taskset -c 0,2,4,6 make performance-plan-q6 PLAN_ARGS="--threads 4 --profile build/target.json --usable-cache 0.8"',
+     "Reuse calibration on the same CPUs. Compare cold and warm L1/L2/L3 cache and DRAM roofline estimates.",
+     "cases[].measurements.default.hierarchy"),
+    ("lowered", "planner", DRIVER,
+     'make performance-plan-q6 PLAN_ARGS="--from-lowered path/to/lowered_prefill_call.json --m 4 64"',
+     "Read eligible static Q6 shapes from lowered IR. The benchmark uses synthetic tensors.",
+     "lowered_sha256"),
+    ("amdahl", "planner", DRIVER,
+     'make performance-plan-q6 PLAN_ARGS="--share 0.25"',
+     "Replace 0.25 with the measured critical-path wall-time fraction for the operation.",
+     "cases[].measurements.*.conditional_application_speedup"),
+    ("dispatch-sweep", "related", "benchmarks/sweep_q6k_prefill_dispatch.py",
+     "make test-q6k-prefill-dispatch-sweep-quick",
+     "Characterize scheduling. A checksum cannot certify numerical parity.", "timings"),
+    ("routing-exact", "related", "benchmarks/bench_q6k_prefill_tile.py",
+     "make test-q6k-prefill-routing-exact",
+     "Verify Q6 scheduling against the row reference. Preserve reduction order and independent arithmetic tests.", "row_exact"),
+    ("xray", "related", "version/v8/scripts/xray_performance_attribution_v8.py",
+     "python3 version/v8/scripts/xray_performance_attribution_v8.py --help",
+     "Attribute generated call times with X-Ray. Use --require-parity with matching capture evidence.",
+     "call timing report"),
+    ("profiler", "related", "scripts/profile_v8_prefill_roofline.sh",
+     "bash scripts/profile_v8_prefill_roofline.sh --help",
+     "Inspect optional Intel Advisor and VTune workflows. Check tools and model artifacts separately.",
+     "external profiler reports"),
+]
+
+
+def inventory(root=ROOT, query=""):
+    makefile = (root / "Makefile").read_text()
+    targets = set(re.findall(r"^([\w-]+):", makefile, re.MULTILINE))
+    source = root / DRIVER
+    flags = sorted({arg.value for call in ast.walk(ast.parse(source.read_text()))
+                    if isinstance(call, ast.Call) and getattr(call.func, "attr", "") == "add_argument"
+                    for arg in call.args if isinstance(arg, ast.Constant)
+                    and isinstance(arg.value, str) and arg.value.startswith("--")}) if source.is_file() else []
+    entries = []
+    for name, kind, path, command, summary, output in ENTRIES:
+        target = re.search(r"\bmake ([\w-]+)", command)
+        missing = []
+        if not (root / path).is_file():
+            missing.append(path)
+        if target and target[1] not in targets:
+            missing.append(target[1])
+        if kind == "planner":
+            missing.extend(sorted(set(re.findall(r"--[\w-]+", command)) - set(flags)))
+        item = dict(id=name, kind=kind, path=path, command=command, summary=summary, output=output,
+                    source_available=not missing, missing=missing)
+        if all(term in json.dumps(item).casefold() for term in query.casefold().split()):
+            entries.append(item)
+    return dict(schema="cke.performance.discovery.v1", advisory_only=True,
+                scope="Q6_K x Q8_K prefill. Source inventory only. No hardware or tool availability check.",
+                guide=GUIDE, policy=POLICY, flags=flags, entries=entries,
+                unavailable=["automatic compiler selection", "IR Visualizer import", "automatic PMU ingestion"])
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--query", default=os.getenv("PLAN_QUERY", ""))
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args()
+    report = inventory(query=args.query)
+    if args.json or os.getenv("PLAN_FORMAT") == "json":
+        print(json.dumps(report, indent=2))
+    else:
+        print(report["scope"])
+        print(*POLICY, sep="\n")
+        for item in report["entries"]:
+            print(f"\n{item['id']} [{item['kind']}]  {item['summary']}")
+            print("  " + (item["command"] if item["source_available"] else "Missing " + ", ".join(item["missing"])))
+            print("  Output  " + item["output"])
+        print("\nGuide  " + GUIDE)
+        print("Unavailable  " + ", ".join(report["unavailable"]))
+        if not report["entries"]:
+            print("No matching entries")
+    return 0 if report["entries"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

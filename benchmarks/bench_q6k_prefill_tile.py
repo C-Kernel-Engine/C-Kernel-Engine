@@ -123,45 +123,36 @@ def _ensure_dispatch_lib(engine_lib: Path, model_lib: Path | None) -> Path:
     return out
 
 
-def _run_one(args: argparse.Namespace) -> int:
+def _configure_mode(mode: str) -> None:
     # Make each benchmark mode explicit. Production chooses from the kernel-map
     # shape contract, while these controls preserve measurable A/B baselines.
-    if args.mode == 'row':
+    if mode == 'row':
         os.environ['CK_DISABLE_Q6K_Q8K_2D_PREFILL'] = '1'
         os.environ.pop('CK_FORCE_Q6K_Q8K_2D_PREFILL', None)
-    elif args.mode in {'2d', 'm4'}:
+    elif mode in {'2d', 'm4'}:
         os.environ['CK_FORCE_Q6K_Q8K_2D_PREFILL'] = '1'
         os.environ.pop('CK_DISABLE_Q6K_Q8K_2D_PREFILL', None)
     else:
         os.environ.pop('CK_FORCE_Q6K_Q8K_2D_PREFILL', None)
         os.environ.pop('CK_DISABLE_Q6K_Q8K_2D_PREFILL', None)
-    if args.mode == 'm4':
+    if mode == 'm4':
         os.environ['CK_ENABLE_Q6K_Q8K_M4_PREFILL'] = '1'
         os.environ.pop('CK_DISABLE_Q6K_Q8K_M4_PREFILL', None)
-    elif args.mode == '2d':
+    elif mode == '2d':
         os.environ.pop('CK_ENABLE_Q6K_Q8K_M4_PREFILL', None)
         os.environ['CK_DISABLE_Q6K_Q8K_M4_PREFILL'] = '1'
     else:
         os.environ.pop('CK_ENABLE_Q6K_Q8K_M4_PREFILL', None)
         os.environ.pop('CK_DISABLE_Q6K_Q8K_M4_PREFILL', None)
 
-    if args.k % QK_K != 0:
-        raise ValueError(f'--k must be divisible by {QK_K}')
-    blocks = args.k // QK_K
-    rng = random.Random(args.seed)
 
-    a = _make_q8_rows(args.m, blocks, rng)
-    b = _make_q6_rows(args.n, blocks, rng)
-    c = (ctypes.c_float * (args.m * args.n))()
-    a_buf = (ctypes.c_ubyte * len(a)).from_buffer(a)
-    b_buf = (ctypes.c_ubyte * len(b)).from_buffer(b)
-
-    engine = ctypes.CDLL(str(args.engine_lib), mode=ctypes.RTLD_GLOBAL)
-    model_path = _ensure_dispatch_lib(args.engine_lib, args.model_lib)
+def _bind_dispatch(engine_lib: Path, model_lib: Path | None, threads: int):
+    engine = ctypes.CDLL(str(engine_lib), mode=ctypes.RTLD_GLOBAL)
+    model_path = _ensure_dispatch_lib(engine_lib, model_lib)
     model = ctypes.CDLL(str(model_path))
     if hasattr(engine, 'ck_set_num_threads'):
         engine.ck_set_num_threads.argtypes = [ctypes.c_int]
-        engine.ck_set_num_threads(args.threads)
+        engine.ck_set_num_threads(threads)
     if hasattr(model, 'ck_parallel_prefill_init'):
         model.ck_parallel_prefill_init()
 
@@ -176,6 +167,24 @@ def _run_one(args: argparse.Namespace) -> int:
         ctypes.c_int,
     ]
     fn.restype = None
+
+    return model, fn
+
+
+def _run_one(args: argparse.Namespace) -> int:
+    _configure_mode(args.mode)
+    if args.k % QK_K != 0:
+        raise ValueError(f'--k must be divisible by {QK_K}')
+    blocks = args.k // QK_K
+    rng = random.Random(args.seed)
+
+    a = _make_q8_rows(args.m, blocks, rng)
+    b = _make_q6_rows(args.n, blocks, rng)
+    c = (ctypes.c_float * (args.m * args.n))()
+    a_buf = (ctypes.c_ubyte * len(a)).from_buffer(a)
+    b_buf = (ctypes.c_ubyte * len(b)).from_buffer(b)
+
+    model, fn = _bind_dispatch(args.engine_lib, args.model_lib, args.threads)
 
     if args.prepare_q6:
         prepare = model.ck_q6_k_prepare_expanded_weight
