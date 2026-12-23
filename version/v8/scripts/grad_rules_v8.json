@@ -7,6 +7,7 @@
     "muon_prepare_f32": "optimizer update"
   },
   "training_provider_rules": {
+    "rmsnorm_forward": "rmsnorm_backward",
     "attention_cross_token_major_checked_f32": "attention_cross_backward",
     "gelu_rows_erf_checked_f32": "gelu_erf_checked_backward",
     "grouped_softmax_weighted_rows_checked_f32": "grouped_weighted_checked_backward",

@@ -6,7 +6,7 @@ import numpy as np
 
 from version.v8.scripts.build_cosmos_action_loop_v8 import build_circuit as action_loop
 from version.v8.scripts.build_flow_unipc_v8 import fixed_schedule
-from version.v8.scripts.checked_circuit_authoring_v8 import concat_bf16, linear, slice_bf16
+from version.v8.scripts.checked_circuit_authoring_v8 import concat_bf16, linear, linear_fp64_contract, slice_bf16
 
 
 PUBLISHED_TIMESTEP_WEIGHTS = {
@@ -157,6 +157,7 @@ def build_circuit(layers, rows, steps, shift, *, frequencies=128, timestep_scale
             linear(projected, feature, projected, 2 * frequencies, width, 1, "time_embedder.linear_1"),
             silu, linear(embedding, activated, embedding, width, width, 1, "time_embedder.linear_2"), cast,
         ]
+    graph.setdefault("required_numerical_contracts", {})["linear_rows_checked"] = linear_fp64_contract()
     graph["name"] = f"{graph['name']}_native_timestep"
     graph["native_entry"]["function"] = "ck_" + graph["name"]
     graph["activation_bindings"] = {name: name for name in buffers}

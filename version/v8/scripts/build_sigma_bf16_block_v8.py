@@ -78,7 +78,7 @@ def build_circuit(rows, *, width=3072, heads=32, kv_heads=8, dim=128, inner=9216
 
     score_rows = 16 if rows >= 64 else 1
     scratch_elements = rows * q_width + score_rows * memory_rows
-    emit("context", "attention_ranges_checked",
+    emit("context", "attention_ranges_bf16_output_only",
          {"query": "q_rotary", "key": key, "value": value, "ranges": "external:ranges"},
          {"Q": rows, "S": memory_rows, "H": heads, "G": kv_heads, "D": dim,
           "X": scratch_elements, "scale": dim ** -0.5, "call_constants": {

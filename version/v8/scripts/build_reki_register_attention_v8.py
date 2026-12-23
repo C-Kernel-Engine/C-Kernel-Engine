@@ -57,7 +57,7 @@ def build_circuit(registers, actions, heads, head_dim, *, history_frames=0, capa
     workspace = rows * width + memory_rows
     ops.append({
         "id": "read_registers",
-        "op": "attention_ranges_checked",
+        "op": "attention_ranges_bf16_output_only",
         "kernel": "attention_ranges_checked_bf16_math",
         "returns_status": True,
         "graph_slots": {

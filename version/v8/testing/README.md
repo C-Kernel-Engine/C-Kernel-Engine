@@ -1,5 +1,7 @@
 # v8 Capability Cases
 
+For numerical mismatches or slow generated code, follow the [oracle replay procedure for contributors and agents](../../../docs/site/v8-runbook.html#oracle-replay).
+
 `capability_cases.json` records how a model capability reaches executable
 evidence. The registration audit verifies that circuits, evidence files,
 model catalog entries, Make targets, and required nightly routes remain
@@ -325,23 +327,42 @@ The compiled context ceiling is 4096. A successful build does not certify that l
 
 The nightly v8_gpt_oss suite compares a small generated model
 against propagated PyTorch state across a sliding-window boundary. For a
-provisioned CPU replay, replace the paths and request explicit prefix lengths.
-This verifies packed bytes against the original checkpoint and checks ordered
-expert selections at every step. PyTorch is used only for verification.
+provisioned CPU replay, choose a fresh artifact directory and a short raw
+prompt. Every prefix is captured. Plan storage for all intermediate tensors.
+Only use trusted local bundles and capture directories.
+
+```sh
+python -m tests.replay_checked_prefixes --model gpt_oss_20b --artifacts build/bringup/gpt_oss_20b capture bundle weights 'The capital of France is'
+```
+
+CKE supplies token IDs in `capture.json`. X-Ray checks the packed bytes
+against the pinned shards and compares the generated execution with the
+ordered reference. The command returns nonzero on incomplete evidence,
+ranking disagreement or a stored tensor difference. It preserves a prior
+capture by refusing to reuse its directory.
+
+To check a separate upstream implementation, feed it those exact token IDs
+in evaluation mode with teacher forcing. Export the scores after **each**
+position before sampling. For example, in the independent validation process,
+use the following with a NumPy array of scores and the actual input IDs.
 
 ```python
-from pathlib import Path
-from server.checked_chat import Worker, dumps
-from version.v8.scripts.bringup_checklist_v8 import capture_checked_prefixes
-worker = Worker(Path("bundle"))
-tokens = worker.encode("The capital of France is")
-worker.close()
-root = Path("build/bringup/gpt_oss_20b")
-root.mkdir(parents=True, exist_ok=True)
-(root / "capture.json").write_text(dumps(dict(
-    runtime=str(Path("bundle").resolve()), checkpoint=str(Path("weights").resolve()), tokens=tokens)))
-print(capture_checked_prefixes(root, root.name, [1, len(tokens)]))
+import numpy as np
+np.savez("upstream.npz", model="gpt_oss_20b", source="OpenAI PyTorch CPU",
+         tokens=np.asarray(input_ids, dtype=np.int64),
+         logits=np.asarray(scores, dtype=np.float32))
 ```
+
+```sh
+python -m tests.replay_checked_prefixes --model gpt_oss_20b --artifacts build/bringup/gpt_oss_20b compare upstream.npz
+```
+
+The export must contain one vocabulary row per position. The comparison
+rechecks the archived X-Ray manifests and reports the first upstream rank
+difference, the top-two margin and logit errors. It exits nonzero on a
+rank change. Equal rankings can still have different logits. The caller
+is responsible for the provenance of the independent export. This test
+is separate from the full context ladder in `make bringup-checklist`.
 
 ### Native comparison boundaries
 
@@ -426,6 +447,22 @@ set with the following command.
 ```sh
 python scripts/nightly_runner.py --kernel-map-tests version/v8/kernel_maps/rwkv7_*.json --json build/rwkv.json
 ```
+
+## Conv1D execution geometry pilot
+
+The four checked AVX2/FMA Conv1D maps describe the existing inner loop using
+`execution_geometry`. Its `selection` is `internal`. The compiler cannot request
+a particular tile. The kernel takes complete interior windows in groups of
+32 frames, then 8, using scalar FMA at boundaries and for other strides.
+The pool may partition output channels. No worker splits the input-channel
+or tap reduction. Each map links to its own registered numerical contract.
+
+Run `python3 -m unittest tests.test_v8_audio_conv_hwfma_oracle tests.test_v8_audio_conv_parallel_oracle`.
+The schema and binding tests run without AVX2. Native cases on supported
+hosts compare boundaries, dilation and worker counts with ordered references.
+Those comparisons check output semantics. They do not trace which interior
+branch ran. Require route evidence before using geometry to tune dispatch.
+Keep host timings and cache topology in profiling artifacts outside these maps.
 
 ## Replay a checked CPU projection
 
@@ -631,9 +668,8 @@ The shared replay checks the CLI, REPL and loopback API for the same answer.
 Keep ck-chat, base/arena.bin, tokens.bin and chatml.json together.
 The CKE BPE encoder reads the ordered merges and inserts ChatML control IDs
 outside user input. This profile accepts a single user message. The compiled
-limit is 4096 tokens. Use the checked prefix example above with runtime
-`small`, artifact folder `build/bringup/lfm2_5_1_2b` and
-`list(range(1, len(tokens) + 1))` to inspect every step of a short prompt.
+limit is 4096 tokens. Use the checked prefix example above with model
+`lfm2_5_1_2b`, bundle `small` and a fresh artifact directory.
 
 Nightly suite `v8_lfm2` checks a generated convolution and attention pair
 through a full history rollover, exact intermediate tensors, an invalid

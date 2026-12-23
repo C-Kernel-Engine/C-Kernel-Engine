@@ -1,4 +1,9 @@
 {
+  "storage_reductions": {
+    "attn_shared_kv": ["attn_shared_kv"],
+    "attn_sliding_shared_kv": ["attn_sliding_shared_kv"],
+    "projection": ["assistant_post_projection", "assistant_pre_projection", "logits", "mlp_down", "mlp_gate_up", "out_proj", "q_proj"]
+  },
   "required_numerical_contracts": {
     "layer.rmsnorm": {
       "operation_interface": "rmsnorm.fp32.v1",

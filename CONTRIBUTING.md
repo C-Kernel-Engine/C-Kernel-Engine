@@ -1,5 +1,7 @@
 # Contributing to CK-Engine
 
+For numerical mismatches or slow generated code, follow the [oracle replay procedure for contributors and agents](docs/site/v8-runbook.html#oracle-replay).
+
 For model changes, follow the [agent bring-up checklist](docs/site/v8-runbook.html#model-bringup) and record the evidence in your PR.
 
 ## Git Workflow (v6.6+)

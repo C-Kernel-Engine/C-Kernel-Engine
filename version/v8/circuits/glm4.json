@@ -1,4 +1,7 @@
 {
+  "storage_reductions": {
+    "projection": ["logits", "mlp_down", "mlp_gate_up", "out_proj"]
+  },
   "version": 2,
   "name": "glm4",
   "family": "glm",
@@ -127,6 +130,65 @@
           "validation": "validated",
           "evidence": "Real GLM-4 H=32/Hkv=2/D=128 captures and the llama.cpp production flash oracle are byte-exact at the attention boundary."
         }
+      }
+    }
+  },
+  "required_numerical_contracts": {
+    "rmsnorm": {
+      "op": "rmsnorm",
+      "operation_interface": "rmsnorm.fp32.v1",
+      "template_ops": [
+        "rmsnorm",
+        "post_ffn_norm"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "rmsnorm_llama_cpu_serial_fp32_output",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/rmsnorm_forward_llama_production.json"
+        },
+        "decode": {
+          "contract_id": "rmsnorm_llama_cpu_production_fp32_output",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/rmsnorm_forward_llama_production.json"
+        }
+      },
+      "checkpoint": {
+        "id": "glm4.rmsnorm.output",
+        "producer": "rmsnorm",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      }
+    },
+    "post_attention_norm": {
+      "op": "rmsnorm",
+      "operation_interface": "rmsnorm.fp32.v1",
+      "template_ops": [
+        "post_attention_norm"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "rmsnorm_native_fp32_lane_sum_strict_scalar",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/rmsnorm_forward.json"
+        },
+        "decode": {
+          "contract_id": "rmsnorm_native_fp32_lane_sum_strict_scalar",
+          "validation": "validated",
+          "evidence": "version/v8/kernel_maps/rmsnorm_forward.json"
+        }
+      },
+      "checkpoint": {
+        "id": "glm4.post_attention_norm.output",
+        "producer": "post_attention_norm",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
       }
     }
   },

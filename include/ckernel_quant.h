@@ -145,6 +145,7 @@ void vec_dot_nvfp4_q8_0(int n, float *output, const void *weights,
 void gemv_nvfp4_q8_0(float *output, const void *weights,
                      const float *weight_scales, const void *activations,
                      int rows, int cols);
+int ck_nvfp4_uses_avx2(void);
 size_t moe_swiglu_nvfp4_workspace_bytes(int hidden_dim, int intermediate_dim);
 int moe_swiglu_expert_forward_nvfp4_workspace(
     const float *hidden, const int *indices, const float *routing_weights,

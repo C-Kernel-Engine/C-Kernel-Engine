@@ -1,4 +1,7 @@
 {
+  "storage_reductions": {
+    "projection": ["logits", "rwkv7_k_proj", "rwkv7_out_proj", "rwkv7_r_proj", "rwkv7_v_proj"]
+  },
   "version": 2,
   "name": "rwkv7",
   "family": "rwkv7",
@@ -19,6 +22,7 @@
     "hybrid_block_pattern": "config.layer_kinds"
   },
   "activation_bindings": {
+    "token_ids": "token_ids",
     "main_stream": "embedded_input",
     "normalized_stream": "layer_input",
     "channelmix_output": "layer_output"
@@ -297,6 +301,35 @@
     }
   },
   "required_numerical_contracts": {
+    "layernorm": {
+      "op": "layernorm",
+      "operation_interface": "layernorm.fp32.contiguous.v1",
+      "template_ops": [
+        "layernorm",
+        "rwkv7_ln0"
+      ],
+      "phases": {
+        "prefill": {
+          "contract_id": "layernorm_native_unrolled_fp32_two_pass",
+          "validation": "validated",
+          "evidence": "tests/test_v8_circuit_providers.py::test_layernorm_unrolled_slice"
+        },
+        "decode": {
+          "contract_id": "layernorm_native_unrolled_fp32_two_pass",
+          "validation": "validated",
+          "evidence": "tests/test_v8_circuit_providers.py::test_layernorm_unrolled_slice"
+        }
+      },
+      "checkpoint": {
+        "id": "rwkv7.layernorm.output",
+        "producer": "layernorm",
+        "logical_layout": "token_major",
+        "axis_names": [
+          "token",
+          "channel"
+        ]
+      }
+    },
     "decoder.rwkv7_shifts": {
       "op": "rwkv7_time_mix_shifts",
       "template_ops": ["rwkv7_time_mix_shifts"],
@@ -554,8 +587,8 @@
       "sequence": ["header", "body", "footer"],
       "header": [
         "rwkv7_trie_tokenizer",
-        "dense_embedding_lookup",
-        {"op": "rwkv7_ln0", "graph_slots": {"inputs": {"input": "main_stream"}, "outputs": {"output": "main_stream"}}}
+        {"op": "dense_embedding_lookup", "graph_slots": {"inputs": {"tokens": "external:token_ids"}, "outputs": {"output": "normalized_stream"}}},
+        {"op": "rwkv7_ln0", "graph_slots": {"inputs": {"input": "normalized_stream"}, "outputs": {"output": "main_stream"}}}
       ],
       "body": {
         "type": "rwkv7_dense",

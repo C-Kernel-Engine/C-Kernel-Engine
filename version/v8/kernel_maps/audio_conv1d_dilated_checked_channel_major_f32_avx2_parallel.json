@@ -124,6 +124,36 @@
     "training": false,
     "backward": false
   },
+  "execution_geometry": {
+    "schema_version": 1,
+    "kind": "conv1d_frame_tiles",
+    "selection": "internal",
+    "numerical_contract": "audio_conv1d_dilated_checked_x86_avx2_parallel_fp32",
+    "required_isa": [
+      "avx2",
+      "fma"
+    ],
+    "vector_axis": "output_frames",
+    "lanes": 8,
+    "interior_tiles": [
+      32,
+      8
+    ],
+    "vector_stride": 1,
+    "boundary": "scalar_fma",
+    "fallback": "scalar_fma",
+    "reduction_axes": [
+      "input_channels",
+      "kernel_taps"
+    ],
+    "split_reduction": false,
+    "parallel": {
+      "axis": "output_channels",
+      "min_workers": 2,
+      "min_channels": 8,
+      "min_output_frames": 16
+    }
+  },
   "numerical_capabilities": [
     {
       "contract_id": "audio_conv1d_dilated_checked_x86_avx2_parallel_fp32",

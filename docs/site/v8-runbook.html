@@ -2066,6 +2066,42 @@ python version/v8/scripts/validate_generated_entry_v8.py "$original_graph" "$bun
 python -m tests.replay_nemochonk_nano build/nano</pre>
     <p>Inspect <code>build/nano/router-report.json</code> and <code>build/nano/rows-8/verification.html</code>. The test widens BF16 gates to FP32 and uses synthetic normalized rows. It covers projection, biased expert selection and normalized unbiased weights for 28 backbone routers and one MTP router at one and eight rows. The offline mutation suite runs under <code>test-numerical-contracts</code>. The checkpoint replay is opt-in.</p>
     <p>The isolated router replay and the bounded session experiment above have different scopes. Only claim the stages with recorded evidence.</p>
+    <h4 id="oracle-replay">Find the first numerical or performance divergence</h4>
+    <p>Use this procedure when a model disagrees with an oracle or a generated path is slow. Start with one failing input. Keep the original artifact, output and tolerance. External frameworks are optional diagnostic tools. Keep them outside the deployed CKE path.</p>
+    <ol>
+        <li><strong>Freeze the experiment.</strong> Record both revisions, checkpoint and input hashes, prompt formatting, CKE token IDs, dtype, quantization blocks, shapes, strides, masks, position IDs, initial state, seed and noise. Pin threads and CPU affinity. Save CPU features, compiler flags, library builds and backend settings. Start with one thread and reset mutable state for every replay.</li>
+        <li><strong>Check the connections.</strong> Compare the reference graph with the circuit, resolved kernel maps, <code>call.json</code>, <code>layout.json</code> and generated C. Match tensor producers and consumers, including views, broadcasting, weight transforms and cache writes. Align fused regions by their inputs and outputs. Independent operations can move. Keep the existing structural and memory gates.</li>
+        <li><strong>Bracket the first error with X-Ray.</strong> Capture block inputs and outputs, then narrow to one operation. Return the intermediate and final output from a diagnostic export. Check the final output against the untouched artifact because observation can change fusion. Replay both implementations on the same saved input. If the local error disappears, walk upstream. Check the next state as well as the current output.</li>
+        <li><strong>Separate arithmetic from dispatch.</strong> Compare the resolved accumulator, reduction order, rounding points, contraction, activation and quantization with the reference. A library call such as <code>addmm</code> leaves the inner loop opaque. Trace the backend before naming an ISA or reduction. Compare a wider independent calculation rounded at the declared boundaries and a replay of the prescribed order. Record absolute error, ULP distance where meaningful and the first bad index. Keep valid alternatives registered. Require a distinct numerical contract for changed arithmetic.</li>
+        <li><strong>Measure the cost.</strong> Time eager, compiled and packaged execution separately. Warm up, then interleave repeated trials of the uninstrumented CKE entry and references. Report median, spread, sample count and cold start separately. Time providers in isolation on identical buffers. Investigate validation, packing, copies, allocation, synchronization and dispatch. Independent medians can overlap or differ in cache state. Use a trace to attribute gaps. Inspect counters for cycles, instructions and cache misses before inferring a memory bottleneck.</li>
+        <li><strong>Change one variable and replay.</strong> Compare the same parent and candidate on each CPU. Preserve finite checks, failure atomicity, tails, padding, alias restrictions and fallback paths. Exercise a second shape and check a complete model before promoting a faster default. Register the regression in the existing suite. Keep noisy latency comparisons off shared correctness gates.</li>
+    </ol>
+    <h4>Capture a PyTorch reference</h4>
+    <p>For a trusted, exportable CPU module, save the readable graph and compare the original output with the packaged result. This example assumes PyTorch 2.8, a single tensor output, fixed example inputs in a tuple and a stateless module. Use the existing model tolerances. Use separate fresh inputs and state for mutable models.</p>
+    <pre>from pathlib import Path
+from zipfile import ZipFile
+import torch
+
+torch.set_num_threads(1)
+model.eval()
+with torch.no_grad():
+    eager = model(*args).clone()
+    exported = torch.export.export(model, args)
+    Path("graph.txt").write_text(exported.graph_module.print_readable(print_output=False))
+    package = torch._inductor.aoti_compile_and_package(exported)
+    with ZipFile(package) as archive:
+        print([p for p in archive.namelist() if p.endswith(".cpp")])
+    run = torch._inductor.aoti_load_package(package)
+    actual = run(*args)
+    torch.testing.assert_close(actual, eager, atol=atol, rtol=rtol)</pre>
+    <p>Inspect the <a href="codegen.html#inspect-cpu-code">wrapper and kernel example</a>. The wrapper exposes call order and buffer reuse. Generated loops can reveal tiles and tails. If export fails, shrink to a representative block and report the missing coverage. An export applies only within its input constraints.</p>
+    <h4>Other references and distributed execution</h4>
+    <ul>
+        <li>For ONNX Runtime, save original and optimized graphs, execution provider assignments and a profile. For TensorRT, inspect engine layer information, precision and profiling output. A fused node alone cannot identify the underlying instructions.</li>
+        <li>For llama.cpp, pin the revision, GGUF tensor types, CPU backend and offload settings. Compare named graph tensors or activation dumps with identical tokens. Quantized comparisons require matching packed data and scales.</li>
+        <li>For distributed runs, first establish a single-rank result. Record rank placement, shard boundaries, collective backend, rank order and reduction dtype. Compare each rank immediately before and after each collective. Reconstruct a small reduction independently from the saved partials. Trace communication and synchronization separately. A local export may omit the communication schedule.</li>
+    </ul>
+    <p><strong>PR evidence for agents.</strong> Include the replay command, environment, artifact hashes, aligned tensor names, first divergence, tolerance, observed and unknown dispatch details, timing distributions, before and after output checks, negative test and untested cases. Label whether evidence covers an operation, a block or an entire model.</p>
 </div>
 
 <div class="card card-blue">

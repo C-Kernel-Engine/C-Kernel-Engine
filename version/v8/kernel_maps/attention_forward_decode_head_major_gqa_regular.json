@@ -1,5 +1,9 @@
 {
-  "tests": {"unit": ["tests/test_v8_circuit_providers.py"]},
+  "tests": {
+    "unit": [
+      "tests/test_v8_circuit_providers.py"
+    ]
+  },
   "id": "attention_forward_decode_head_major_gqa_regular",
   "op": "attention",
   "variant": "decode_head_major_gqa_regular",
@@ -9,18 +13,193 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "q_token", "dtype": "fp32", "shape": ["num_heads", "head_dim"], "desc": "Query for single token [num_heads, head_dim]"},
-    {"name": "k_cache", "dtype": "fp32", "shape": ["num_kv_heads", "cache_capacity", "head_dim"], "desc": "K cache [num_kv_heads, max_seq_len, head_dim]"},
-    {"name": "v_cache", "dtype": "fp32", "shape": ["num_kv_heads", "cache_capacity", "head_dim"], "desc": "V cache [num_kv_heads, max_seq_len, head_dim]"}
+    {
+      "name": "q_token",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "head_dim"
+      ],
+      "desc": "Query for single token [num_heads, head_dim]",
+      "layout": "head_major_contiguous",
+      "storage_class": "activation",
+      "access": "read",
+      "consumption": "required"
+    },
+    {
+      "name": "k_cache",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "cache_capacity",
+        "head_dim"
+      ],
+      "desc": "K cache [num_kv_heads, max_seq_len, head_dim]",
+      "layout": "head_major_capacity_stride",
+      "storage_class": "state",
+      "access": "read",
+      "consumption": "required"
+    },
+    {
+      "name": "v_cache",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "cache_capacity",
+        "head_dim"
+      ],
+      "desc": "V cache [num_kv_heads, max_seq_len, head_dim]",
+      "layout": "head_major_capacity_stride",
+      "storage_class": "state",
+      "access": "read",
+      "consumption": "required"
+    }
   ],
+  "weights": [],
   "outputs": [
-    {"name": "out_token", "dtype": "fp32", "shape": ["num_heads", "head_dim"], "desc": "Output for single token [num_heads, head_dim]"}
+    {
+      "name": "out_token",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "head_dim"
+      ],
+      "desc": "Output for single token [num_heads, head_dim]",
+      "layout": "head_major_contiguous",
+      "storage_class": "activation",
+      "access": "write",
+      "consumption": "required"
+    }
   ],
-  "dims": ["num_heads", "num_kv_heads", "kv_tokens", "cache_capacity", "head_dim", "aligned_head_dim"],
+  "dims": [
+    "num_heads",
+    "num_kv_heads",
+    "kv_tokens",
+    "cache_capacity",
+    "head_dim",
+    "aligned_head_dim"
+  ],
   "impl": {
     "function": "attention_forward_decode_head_major_gqa_regular",
     "c_declaration": "void attention_forward_decode_head_major_gqa_regular(const float *q_token, const float *k_cache, const float *v_cache, float *out_token, int num_heads, int num_kv_heads, int kv_tokens, int cache_capacity, int head_dim, int aligned_head_dim);",
-    "sources": ["src/kernels/attention_kernels.c"]
+    "sources": [
+      "src/kernels/attention_kernels.c"
+    ]
   },
-  "notes": "Regular decode attention for head-major KV cache: single query token attends to all KV cache entries (0..kv_tokens-1)."
+  "notes": "Single-query GQA over the live prefix only. OpenMP partitions independent heads, with serial fallback when OpenMP is disabled or CK_SERIAL_ATTENTION is defined.",
+  "contract_schema_version": 1,
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "implementation": {
+    "isa_dispatch": "compile_time",
+    "threading": {
+      "runtime": "openmp",
+      "work_partition": [
+        "independent_heads"
+      ],
+      "dispatch": [
+        "openmp_parallel_for"
+      ],
+      "reduction_order_effect": "none"
+    }
+  },
+  "provides": {
+    "execution.phase": [
+      "decode"
+    ],
+    "tensor.q.dtype": [
+      "fp32"
+    ],
+    "tensor.kv.dtype": [
+      "fp32"
+    ],
+    "tensor.layout": [
+      "head_major"
+    ],
+    "numerics.attention_reduction": [
+      "fp32_online",
+      "f16_online_single_range"
+    ]
+  },
+  "supported_reductions": {
+    "fp32_online": {
+      "status": "validated",
+      "function": "attention_forward_decode_head_major_gqa_regular",
+      "explicit_selector": true,
+      "selector": "ck_strict_parity_enabled() == 0",
+      "notes": "Ordinary decode uses compile-time SIMD with FP32 online softmax."
+    },
+    "f16_online_single_range": {
+      "status": "validated",
+      "function": "attention_forward_decode_head_major_gqa_regular",
+      "explicit_selector": true,
+      "selector": "ck_strict_parity_enabled() == 1",
+      "notes": "Strict parity rounds Q, K, V and each rescaled value update through FP16."
+    }
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "q_token",
+        "source": "scratch:q_scratch",
+        "cast": "const float*",
+        "ports": [
+          "input:q_token"
+        ]
+      },
+      {
+        "name": "k_cache",
+        "source": "runtime:kv_cache_k_layer",
+        "cast": "const float*",
+        "ports": [
+          "input:k_cache"
+        ]
+      },
+      {
+        "name": "v_cache",
+        "source": "runtime:kv_cache_v_layer",
+        "cast": "const float*",
+        "ports": [
+          "input:v_cache"
+        ]
+      },
+      {
+        "name": "out_token",
+        "source": "output:out",
+        "cast": "float*",
+        "ports": [
+          "output:out_token"
+        ]
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "dim:num_kv_heads"
+      },
+      {
+        "name": "kv_tokens",
+        "source": "runtime:kv_tokens"
+      },
+      {
+        "name": "cache_capacity",
+        "source": "dim:max_seq_len"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "dim:head_dim"
+      }
+    ]
+  },
+  "operation_interface": "attention.decode.head_major.fp32.capacity_stride.v1"
 }

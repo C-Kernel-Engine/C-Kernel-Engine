@@ -146,8 +146,15 @@
           "type": "object",
           "additionalProperties": false,
           "required": ["runtime", "work_partition", "dispatch", "reduction_order_effect"],
+          "if": {"properties": {"runtime": {"const": "openmp"}}},
+          "then": {"properties": {
+            "dispatch": {"const": ["openmp_parallel_for"]},
+            "work_partition": {"const": ["independent_heads"]},
+            "reduction_order_effect": {"const": "none"}
+          }},
+          "else": {"properties": {"dispatch": {"not": {"contains": {"const": "openmp_parallel_for"}}}}},
           "properties": {
-            "runtime": {"enum": ["serial", "ck_threadpool", "external_blas"]},
+            "runtime": {"enum": ["serial", "ck_threadpool", "external_blas", "openmp"]},
             "work_partition": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["serial", "independent_heads", "independent_query_blocks", "cooperative_kv_groups", "kv_chunks_by_workers"]}},
             "dispatch": {
               "type": "array",
@@ -157,6 +164,7 @@
                 "enum": [
                   "inline",
                   "ck_threadpool_dispatch_n",
+                  "openmp_parallel_for",
                   "internal_threaded"
                 ]
               }

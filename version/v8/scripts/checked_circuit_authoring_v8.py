@@ -46,6 +46,33 @@ def select_ordered_bf16_avx2_panel(op):
     del params["call_constants"]["staged_elements"]
     return result
 
+def linear_fp64_contract() -> dict:
+    """Explicit contract for graphs retaining the scalar biased linear provider."""
+    return {
+        "op": "linear_rows_checked",
+        "template_ops": [
+            "linear_rows_checked"
+        ],
+        "phases": {
+            "prefill": {
+                "contract_id": "linear_rows_checked_f32_scalar_fp64_accumulation",
+                "validation": "validated",
+                "evidence": "tests/test_v8_linear_rows_oracle.py"
+            }
+        },
+        "checkpoint": {
+            "id": "checked.linear_rows_checked",
+            "producer": "linear_rows_checked",
+            "logical_layout": "token_major",
+            "axis_names": [
+                "token",
+                "channel"
+            ]
+        },
+        "operation_interface": "linear.row_major.checked.fp32.v1"
+    }
+
+
 def linear(name: str, source: str, output: str, input_width: int,
            output_width: int, rows: int, prefix: str) -> dict:
     return {

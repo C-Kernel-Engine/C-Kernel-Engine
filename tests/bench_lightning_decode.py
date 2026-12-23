@@ -269,6 +269,34 @@ def verified_prompts(root, config):
     return prompts
 
 
+def checkpoint_plan(root, config, capacity):
+    """Count generated weight storage before opening tensors or compiling C."""
+    from math import prod
+    from version.v8.scripts.lightning_mtp_v8 import build_mtp, build_target
+
+    def weight_bytes(schema):
+        return sum(prod(shape) * {"BF16": 2, "F32": 4}[dtype] for shape, dtype in schema.values())
+
+    index = load_unique_json(root / "model.safetensors.index.json")["weight_map"]
+    shards = set(index.values())
+    if not shards or any(not isinstance(s, str) or Path(s).name != s or
+                         not s.endswith(".safetensors") for s in shards):
+        raise ValueError("missing or invalid Lightning shard names")
+    for shard in sorted(shards):
+        if not (root / shard).is_file() or (root / shard).stat().st_size == 0:
+            raise ValueError(f"missing or empty Lightning shard {shard}")
+    target = weight_bytes(build_target(config, capacity)[2])
+    draft = weight_bytes(build_mtp(config, 1, capacity=capacity)[2])
+    # Pair verification shares target weights. The draft has a separate arena.
+    return {
+        "shards": len(shards),
+        "checkpoint_file_bytes": sum((root / s).stat().st_size for s in shards),
+        "target_weight_bytes": target, "draft_weight_bytes": draft,
+        "combined_weight_bytes": target + draft,
+        "scope": "Declared weight payload only. Excludes caches, activations, alignment, compiler and loader memory.",
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--checkpoint", required=True, type=Path)
@@ -276,10 +304,13 @@ def main():
     parser.add_argument("--tokens", default=8, type=int)
     parser.add_argument("--repeats", default=3, type=int)
     parser.add_argument("--oracle", action="store_true")
+    parser.add_argument("--plan-only", action="store_true", help="check shard presence and estimate weight bytes without loading tensors")
     parser.add_argument("--inputs-only", action="store_true", help="verify exact prompt IDs without loading weights")
     args = parser.parse_args()
     if args.tokens < 3 or args.repeats < 1:
         parser.error("two-row verification requires at least three output tokens and one trial")
+    if args.plan_only and (args.inputs_only or args.oracle):
+        parser.error("--plan-only cannot run the oracle or inputs-only mode")
     root = args.checkpoint
     c = load_unique_json(root / "config.json")
     prompts = verified_prompts(root, c)
@@ -300,10 +331,18 @@ def main():
         "results": {},
     }
     args.output.mkdir(parents=True, exist_ok=False)
+    plan = checkpoint_plan(root, c, capacity)
+    plan.update(index_sha256=report["index_sha256"], capacity=capacity)
+    (args.output / "plan.json").write_text(json.dumps(plan, indent=2) + "\n")
+    print(json.dumps(plan), flush=True)
+    if args.plan_only:
+        return
+    started = perf_counter()
     print("Compiling target and verifier", flush=True)
     target = Decoder(args.output / "target", c, capacity, checkpoint=root, verifier=True)
-    print("Compiling draft", flush=True)
+    print(f"Target ready after {perf_counter()-started:.1f}s. Compiling draft", flush=True)
     draft = Decoder(args.output / "draft", c, capacity, checkpoint=root, draft=True)
+    report["startup_seconds"] = perf_counter() - started
     for key, ids in prompts.items():
         print("Measuring", key, ids, flush=True)
         result = measure(target, draft, ids, args, c["eos_token_id"])
