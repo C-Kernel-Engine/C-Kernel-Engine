@@ -446,6 +446,22 @@ set with the following command.
 python scripts/nightly_runner.py --kernel-map-tests version/v8/kernel_maps/rwkv7_*.json --json build/rwkv.json
 ```
 
+## Conv1D execution geometry pilot
+
+The four checked AVX2/FMA Conv1D maps describe the existing inner loop using
+`execution_geometry`. Its `selection` is `internal`. The compiler cannot request
+a particular tile. The kernel takes complete interior windows in groups of
+32 frames, then 8, using scalar FMA at boundaries and for other strides.
+The pool may partition output channels. No worker splits the input-channel
+or tap reduction. Each map links to its own registered numerical contract.
+
+Run `python3 -m unittest tests.test_v8_audio_conv_hwfma_oracle tests.test_v8_audio_conv_parallel_oracle`.
+The schema and binding tests run without AVX2. Native cases on supported
+hosts compare boundaries, dilation and worker counts with ordered references.
+Those comparisons check output semantics. They do not trace which interior
+branch ran. Require route evidence before using geometry to tune dispatch.
+Keep host timings and cache topology in profiling artifacts outside these maps.
+
 ## One-command coverage
 
 Run `make coverage` from the root with the nightly Python environment,
