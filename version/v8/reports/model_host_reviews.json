@@ -125,7 +125,7 @@
       "kind": "Python scheduling",
       "stage": "The document host coordinates checked chunks and the native speech worker.",
       "next": "Test long-text planning, cancellation and recovery separately from waveform arithmetic.",
-      "source_sha256": "4a1f6624f5777f828c43a11f4f02871bc4af008fdefbbbf4a4eb76bfe13f54c6"
+      "source_sha256": "617f5699f58bbe793dad30cc5228f9801ae2e619263eaa490b0240ed859f1daa"
     }
   ],
   "Qwen3-TTS": [
@@ -209,9 +209,9 @@
       "path": "server/session_v8.py",
       "symbol": "SessionV8.generate",
       "kind": "Native delegation",
-      "stage": "The shared wrapper calls native generation and processes streamed tokens and stop markers in Python.",
+      "stage": "The wrapper delegates text generation to native code, filters streamed stop markers and retains only sampled IDs confirmed by the native resident position. Generated sequence arenas own numerical state.",
       "next": "Verify an individual artifact and its request path before crediting a family.",
-      "source_sha256": "a27f8813959f0e37340be87321cd8d734c2b577756a9091cbce64615fe456282"
+      "source_sha256": "882317be5f60a3df7fed154ddc6f6db4563735bc67fe62bca056106873e3596c"
     }
   ],
   "Kyutai REKI": [

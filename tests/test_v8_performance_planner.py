@@ -111,3 +111,66 @@ def test_partial_m4_groups_restart_at_tile_boundary():
     assert row["modeled_warm_bytes"]["l1"] > result["modeled_warm_bytes"]["l1"]
     with pytest.raises(ValueError):
         hierarchical_roofline(plan, route, _capacity(), _rates(), usable=0)
+
+
+def test_geometry_is_deterministic_and_accounts_for_worker_waves():
+    from version.v8.scripts.performance_planner_v8 import q6_geometry
+    plan = q6_prefill(13, 1024, 5120)
+    choices = q6_geometry(plan, 8, _capacity(), _rates())
+    assert choices and choices == q6_geometry(plan, 8, _capacity(), _rates())
+    assert all(c["jobs"] >= 8 and 0 < c["utilization"] <= 1 for c in choices)
+    assert all(c["waves"] == (c["jobs"] + 7) // 8 for c in choices)
+    assert choices[0]["estimate_ms"] == min(c["estimate_ms"] for c in choices)
+    assert q6_geometry(plan, 1, _capacity(), _rates()) == []
+    assert q6_geometry(q6_prefill(2, 1024, 5120), 8, _capacity(), _rates()) == []
+
+
+def test_geometry_holdout_veto_and_reduction_isolation():
+    from version.v8.scripts.performance_planner_v8 import verified_q6_route
+    route = dict(tile=[8, 64], compact_m4=True, tiled_parity=False, dispatch_budget=4)
+    base = dict(route=dict(route, tile=None, compact_m4=False), samples_ms=[10.] * 10)
+    trial = dict(route=route, samples_ms=[5.] * 10)
+    results = {"default": base, "geometry_test": trial}
+    assert verified_q6_route(results)["selected"] == "geometry_test"
+    trial["samples_ms"] = [5., 11.] * 5
+    assert verified_q6_route(results)["selected"] == "default"
+    trial["samples_ms"] = [5.] * 10
+    for row in (base, trial):
+        row["route"]["tiled_parity"] = True
+        assert verified_q6_route(results)["selected"] == "default"
+        row["route"]["tiled_parity"] = False
+
+
+def test_generated_geometry_lookup_is_exact(tmp_path):
+    import subprocess
+    from version.v8.scripts.performance_planner_v8 import q6_geometry_header
+    route = (8, 1024, 5120, 8, 8, 128)
+    for invalid in ([route, route], [(*route[:5], "128")], [(*route[:5], 0)]):
+        with pytest.raises(ValueError):
+            q6_geometry_header(invalid)
+    source = tmp_path / "check.c"
+    source.write_text(q6_geometry_header([route]) + """
+    #include <assert.h>
+    int main(void) {
+        int tm=0, tn=0;
+        assert(!ck_q6_geometry_v1(8,1024,5120,4,&tm,&tn));
+        assert(!ck_q6_geometry_v1(9,1024,5120,8,&tm,&tn));
+        assert(tm==0 && tn==0);
+        assert(ck_q6_geometry_v1(8,1024,5120,8,&tm,&tn));
+        assert(tm==8 && tn==128);
+        return 0;
+    }
+    """)
+    subprocess.run(["cc", "-std=c11", str(source), "-o", str(tmp_path / "check")], check=True)
+    subprocess.run([str(tmp_path / "check")], check=True)
+
+
+def test_geometry_cannot_promote_a_different_worker_budget_or_weak_gain():
+    from version.v8.scripts.performance_planner_v8 import verified_q6_route
+    route = dict(tile=[8, 64], compact_m4=True, tiled_parity=False, dispatch_budget=4)
+    base = dict(route=dict(route, tile=None, compact_m4=False), samples_ms=[10.] * 10)
+    trial = dict(route=dict(route, dispatch_budget=8), samples_ms=[5.] * 10)
+    cases = {"default": base, "geometry_a": trial}
+    assert verified_q6_route(cases)["selected"] == "default"
+    with pytest.raises(ValueError):
+        verified_q6_route(cases, minimum_gain=0.9)

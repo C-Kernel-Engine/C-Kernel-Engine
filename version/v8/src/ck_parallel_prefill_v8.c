@@ -2141,14 +2141,35 @@ static void *ck_get_q4k_packed_meta_x8_cached(const void *B, int N, int K)
     return packed;
 }
 
-static void *ck_get_q4k_packed_vnni_x8_cached(const void *B, int N, int K)
+/* Split only complete x8 groups. Each worker runs the canonical packer
+ * over disjoint storage, including zero padding for the final partial group. */
+typedef struct {
+    const block_q4_K *src;
+    unsigned char *dst;
+    int n, k;
+    size_t groups, group_bytes;
+} ck_q4_pack_job;
+
+static void work_q4_pack_x8(int ith, int nth, void *opaque)
+{
+    const ck_q4_pack_job *job = opaque;
+    const size_t first = job->groups * ith / nth;
+    const size_t end = job->groups * (ith + 1) / nth;
+    const size_t row = first * 8;
+    const size_t stop = end == job->groups ? (size_t)job->n : end * 8;
+    pack_q4_k_to_packed_vnni_x8(job->src + row * (job->k / QK_K),
+                               job->dst + first * job->group_bytes,
+                               (int)(stop - row), job->k);
+}
+
+static void *ck_get_q4k_packed_vnni_x8_cached(const void *B, int N, int K,
+                                               ck_threadpool_t *pool, int active)
 {
     if (!B || N <= 0 || K <= 0 || (K % QK_K) != 0) return NULL;
 
     pthread_mutex_lock(&ck_q4k_packed_vnni_x8_cache_mu);
     for (ck_q4k_packed_vnni_x8_cache_entry_t *e =
-                 ck_q4k_packed_vnni_x8_cache_head;
-         e; e = e->next) {
+                 ck_q4k_packed_vnni_x8_cache_head; e; e = e->next) {
         if (e->src == B && e->N == N && e->K == K) {
             void *packed = e->packed;
             pthread_mutex_unlock(&ck_q4k_packed_vnni_x8_cache_mu);
@@ -2156,12 +2177,17 @@ static void *ck_get_q4k_packed_vnni_x8_cached(const void *B, int N, int K)
         }
     }
 
-    const size_t groups = (size_t)((N + 7) / 8);
-    const size_t blocks = groups * (size_t)(K / QK_K);
-    const size_t bytes = blocks * q4_k_packed_vnni_x8_block_size();
+    const size_t groups = ((size_t)N + 7) / 8;
+    const size_t block_bytes = q4_k_packed_vnni_x8_block_size();
+    const size_t blocks_per_row = (size_t)(K / QK_K);
+    if (!block_bytes || SIZE_MAX / block_bytes / blocks_per_row < groups) {
+        pthread_mutex_unlock(&ck_q4k_packed_vnni_x8_cache_mu);
+        return NULL;
+    }
+    const size_t group_bytes = blocks_per_row * block_bytes;
+    const size_t bytes = groups * group_bytes;
     void *packed = malloc(bytes);
-    ck_q4k_packed_vnni_x8_cache_entry_t *entry =
-            (ck_q4k_packed_vnni_x8_cache_entry_t *)malloc(sizeof(*entry));
+    ck_q4k_packed_vnni_x8_cache_entry_t *entry = malloc(sizeof(*entry));
     if (!packed || !entry) {
         free(packed);
         free(entry);
@@ -2169,7 +2195,28 @@ static void *ck_get_q4k_packed_vnni_x8_cached(const void *B, int N, int K)
         return NULL;
     }
 
-    pack_q4_k_to_packed_vnni_x8(B, packed, N, K);
+    /* Avoid starting a worker for less than 256 KiB of output. Never wait
+     * for the pool while holding the cache lock. Recheck before publishing. */
+    if (pool && active > 1 && bytes >= (512u << 10) && !ck_threadpool_in_dispatch(pool)) {
+        if (groups < (size_t)active) active = (int)groups;
+        if ((bytes >> 18) < (size_t)active) active = (int)(bytes >> 18);
+        ck_q4_pack_job job = {B, packed, N, K, groups, group_bytes};
+        pthread_mutex_unlock(&ck_q4k_packed_vnni_x8_cache_mu);
+        ck_threadpool_dispatch_n(pool, active, work_q4_pack_x8, &job);
+        pthread_mutex_lock(&ck_q4k_packed_vnni_x8_cache_mu);
+        for (ck_q4k_packed_vnni_x8_cache_entry_t *e =
+                 ck_q4k_packed_vnni_x8_cache_head; e; e = e->next) {
+            if (e->src == B && e->N == N && e->K == K) {
+                free(entry);
+                free(packed);
+                packed = e->packed;
+                pthread_mutex_unlock(&ck_q4k_packed_vnni_x8_cache_mu);
+                return packed;
+            }
+        }
+    } else {
+        pack_q4_k_to_packed_vnni_x8(B, packed, N, K);
+    }
     entry->src = B;
     entry->N = N;
     entry->K = K;
@@ -2183,7 +2230,7 @@ static void *ck_get_q4k_packed_vnni_x8_cached(const void *B, int N, int K)
 int ck_q4k_prepare_vnni_x8_weight(const void *B, int N, int K)
 {
     if (!ck_q4k_packed_vnni_x8_available()) return 0;
-    return ck_get_q4k_packed_vnni_x8_cached(B, N, K) != NULL;
+    return ck_get_q4k_packed_vnni_x8_cached(B, N, K, NULL, 1) != NULL;
 }
 
 static const void *ck_find_prepared_q4k_packed_vnni_x8(
@@ -3796,7 +3843,8 @@ void gemm_nt_q4_k_q8_k_pairwise_split_min_parallel_dispatch(
         !serial && packed_rows >= 16 && N >= 512 && K >= 1024 &&
         ck_q4k_packed_vnni_x8_available() &&
         !ck_env_enabled("CK_DISABLE_Q4K_VNNI_X8_PREFILL")) {
-        packed_vnni_x8 = ck_get_q4k_packed_vnni_x8_cached(B, N, K);
+        packed_vnni_x8 = ck_get_q4k_packed_vnni_x8_cached(
+                B, N, K, pool, ck_select_gemm_active_threads(pool, packed_rows, N, K));
     }
     void *packed_x8 = NULL;
     if ((!packed_vnni_x16 && !packed_vnni_x8) ||
@@ -4141,7 +4189,19 @@ static void dispatch_q6_k(
         const int q6_cap = ck_env_int_or2("CK_Q6K_Q8K_THREAD_CAP", NULL, q6_profile_cap);
         active = ck_min_int(active, q6_cap);
     }
-    if (ck_should_use_q6k_q8k_2d_prefill(pool, M, N, K, args.tile_m, args.tile_n)) {
+    /* A build can explicitly include a calibrated, exact-shape schedule.
+     * Never substitute it for prepared weights or another reduction. */
+    int planned = 0;
+#ifdef CK_Q6_GEOMETRY_V1
+    if (!prepared && !slab && !args.use_q6_tiled_parity && !ck_strict_parity_enabled() &&
+        !getenv("CK_PREFILL_TILE_M") && !getenv("CK_PREFILL_TILE_N") &&
+        !getenv("CK_DISABLE_Q6K_Q8K_2D_PREFILL") && !getenv("CK_FORCE_Q6K_Q8K_2D_PREFILL") &&
+        !getenv("CK_DISABLE_Q6K_Q8K_M4_PREFILL") && !getenv("CK_ENABLE_Q6K_Q8K_M4_PREFILL")) {
+        planned = ck_q6_geometry_v1(M, N, K, active, &args.tile_m, &args.tile_n);
+        if (planned) args.use_q6_m4 = 1;
+    }
+#endif
+    if (planned || ck_should_use_q6k_q8k_2d_prefill(pool, M, N, K, args.tile_m, args.tile_n)) {
         ck_q6_bench_record(active, args.tile_m, args.tile_n,
                            args.use_q6_m4 && !args.use_q6_tiled_parity, args.use_q6_tiled_parity);
         if (ck_gemm_dynamic_schedule_enabled()) {

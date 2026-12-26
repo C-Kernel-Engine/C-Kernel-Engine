@@ -10,6 +10,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from collections import OrderedDict
 from math import lcm
+from threading import Lock
+from uuid import uuid4
 from time import monotonic
 from typing import Any, Callable
 
@@ -203,3 +205,99 @@ class ExactPrefixCheckpointCache:
             self.discard(prepared.owner_key)
             self._entries[prepared.owner_key] = prepared.candidate
             self._entry_request_ids[prepared.owner_key] = prepared.request_id
+
+
+@dataclass(frozen=True)
+class _ResidentState:
+    session_id: str
+    slot: int
+    request_id: str
+    generation: int
+    tokens: tuple[int, ...]
+
+
+class ResidentPrefix:
+    """One serialized text session. Only the exact active boundary is restorable."""
+
+    def __init__(self, session, slots=1, budget=0):
+        if slots not in (1, 2, 3) or budget < 0:
+            raise ValueError("invalid resident slots or budget")
+        self.session = session
+        if hasattr(session, "lib") and not hasattr(session.lib, "ck_session_v8_generate_resident_ids"):
+            raise ValueError("resident state requires a rebuilt ck-session-v8")
+        self.slots = slots
+        self.extra_bytes = session.enable_resident_slots(slots, budget) if slots > 1 else 0
+        self._states = OrderedDict()
+        # Delivery cancellation can arrive after the inference lease was released.
+        self._lock = Lock()
+
+    def discard(self, owner_key, *, request_id=None):
+        with self._lock:
+            state = self._states.get(owner_key)
+            if state and (request_id is None or request_id == state.request_id):
+                del self._states[owner_key]
+
+    def generate(self, prompt, *, owner_key, request_id, prompt_ids, flags, cancelled, **kwargs):
+        if not owner_key or not request_id or not flags & CK_SESSION_REQUEST_RAW_PROMPT:
+            raise SessionError(-1, "resident state requires an owner and rendered text")
+        started = monotonic()
+        ids = tuple(prompt_ids if prompt_ids is not None else self.session.encode_ids(prompt))
+        if not ids or len(ids) + kwargs["max_tokens"] > self.session.context_length:
+            raise SessionError(-1, "resident input outside context")
+        if cancelled():
+            raise SessionError(-9, "resident request cancelled")
+        with self._lock:
+            # Invalidate before mutation. The caller holds the native execution lease.
+            prior = self._states.pop(owner_key, None)
+            evicted = False
+            if prior:
+                slot = prior.slot
+            elif len(self._states) == self.slots:
+                slot = self._states.popitem(last=False)[1].slot
+                evicted = True
+            else:
+                occupied = {s.slot for s in self._states.values()}
+                slot = next(i for i in range(self.slots) if i not in occupied)
+        session_id = prior.session_id if prior else uuid4().hex
+        history = prior.tokens if prior else ()
+        common = next((i for i, (a, b) in enumerate(zip(ids, history)) if a != b),
+                      min(len(ids), len(history)))
+        # No logits snapshot, no recurrent truncation, no speculative partial match.
+        reused = len(history) if common == len(history) < len(ids) else 0
+        suffix = ids[reused:]
+        generation = prior.generation if reused else 0
+        if reused:
+            flags |= CK_SESSION_REQUEST_CONTINUE_STATE
+        preparation_ms = (monotonic() - started) * 1000
+        result = self.session.generate(
+            None, "", flags=flags | CK_SESSION_REQUEST_REJECT_PROMPT_TRUNCATION,
+            prompt_ids=suffix, resident=(generation, reused, slot), **kwargs)
+        receipt = result.pop("_resident", None)
+        position = bridge = committed = 0
+        if result["stop_reason"] in (1, 2, 4) and not cancelled():
+            if receipt is None:
+                raise SessionError(-6, "missing resident state receipt")
+            epoch, position, bridge, evaluated = receipt
+            committed = len(evaluated)
+            if (not epoch or position != len(ids) + committed or not 0 <= bridge <= len(suffix) or
+                    result["prompt_tokens"] != len(suffix) or
+                    not 0 <= committed <= result["generated_tokens"]):
+                raise SessionError(-6, "inconsistent resident state receipt")
+            with self._lock:
+                if not cancelled():
+                    self._states[owner_key] = _ResidentState(
+                        session_id, slot, request_id, epoch, ids + evaluated)
+        result["prompt_tokens"] = len(ids)
+        result["prefix_cache"] = {
+            "mode": "resident", "request_id": request_id, "session_id": session_id,
+            "decision": ("extend" if reused else "cold" if not prior else
+                         "no_new_rows" if common == len(history) == len(ids) else "history_changed"),
+            "previous_request_id": prior.request_id if prior else None,
+            "slot": slot, "evicted": evicted,
+            "previous_committed_tokens": len(history), "matching_tokens": common,
+            "reused_tokens": reused, "suffix_tokens": len(suffix),
+            "replayed_tokens": common - reused, "decode_prompt_rows": bridge,
+            "committed_tokens": position, "committed_generated_tokens": committed,
+            "preparation_ms": preparation_ms, "save_ms": 0.0, "restore_ms": 0.0,
+        }
+        return result

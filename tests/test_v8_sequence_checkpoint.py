@@ -711,6 +711,26 @@ int main(int argc, char **argv) {
         CK_SESSION_REQUEST_REJECT_PROMPT_TRUNCATION};
     CKSessionGenerateResultV8 result = {.struct_size=sizeof(result),
         .abi_version=CK_SESSION_ABI_V8_VERSION};
+    /* A token-limit sample is pending. Resume from five, decode three new
+     * rows to the next legal split and batch the final two without replay. */
+    CKSessionResidentV8 live = {0};
+    int32_t five[5] = {1,1,1,1,1};
+    assert(ck_session_v8_generate_resident_ids(session, &request, five, 5,
+        NULL, NULL, &result, &live) == 0);
+    assert(live.position == 5 && live.generation && get_state() == 5);
+    CKSessionResidentV8 stale = live;
+    assert(ck_session_v8_generate_resident_ids(session, &multi, five, 5,
+        NULL, NULL, &multi_result, &live) == 0);
+    assert(live.position == 10 && live.decode_rows == 3);
+    assert(get_embed_seen() == 8 && get_state() == 10);
+    stale.position = live.position;
+    assert(ck_session_v8_generate_resident_ids(session, &multi, five, 1,
+        NULL, NULL, &multi_result, &stale) == CK_SESSION_V8_ERROR_INVALID_ARGUMENT);
+    assert(get_state() == 10);
+    assert(ck_session_v8_reset(session) == 0);
+    assert(ck_session_v8_generate_resident_ids(session, &multi, five, 1,
+        NULL, NULL, &multi_result, &live) == CK_SESSION_V8_ERROR_INVALID_ARGUMENT);
+    assert(get_state() == 0);
     assert(ck_session_v8_generate(session, &request, NULL, NULL, &result) == 0);
     assert(get_state() == 1 && result.stop_reason == CK_SESSION_STOP_TOKEN_LIMIT);
     assert(ck_session_v8_checkpoint_save(session, snapshot, bytes) == 0);

@@ -170,13 +170,26 @@ class KokoroGeneratedWaveformTest(unittest.TestCase):
             candidate['template']['native_entry']['params'].append(
                 {'c_type': 'void *', 'name': 'worker_pool'})
         self.assertGreater(selected, 0)
-        candidate['template']['required_numerical_contracts'][
-            'audio_conv1d_checked']['phases']['prefill']['contract_id'] = {
-                'hwfma': 'audio_conv1d_checked_x86_hwfma_fp32',
-                'avx2_fma': 'audio_conv1d_checked_x86_avx2_fma_fp32',
-                'avx2_parallel': 'audio_conv1d_checked_x86_avx2_parallel_fp32',
-            }[variant]
+        contracts = candidate['template']['required_numerical_contracts']
+        for family in ('audio_conv1d_checked', 'audio_conv1d_dilated_checked'):
+            contracts[family]['phases']['prefill']['contract_id'] = (
+                f'{family}_x86_{variant}_fp32')
         return candidate, selected
+
+    def test_replay_contracts_cover_regular_and_dilated_convolutions(self):
+        # Exercise selection even when the costly full provider runs are off.
+        for variant in ('hwfma', 'avx2_fma', 'avx2_parallel'):
+            with self.subTest(variant=variant):
+                candidate, selected = self.conv_variant(variant)
+                self.assertEqual(selected, 88)
+                contracts = candidate['template']['required_numerical_contracts']
+                for family in ('audio_conv1d_checked', 'audio_conv1d_dilated_checked'):
+                    kernel = f'{family}_channel_major_f32_{variant}'
+                    mapping = ROOT / 'version/v8/kernel_maps' / (kernel + '.json')
+                    capabilities = json.loads(mapping.read_text())['numerical_capabilities']
+                    self.assertIn(contracts[family]['phases']['prefill']['contract_id'],
+                                  {c['contract_id'] for c in capabilities
+                                   if 'prefill' in c['phases']})
 
     @unittest.skipUnless(os.environ.get('CKE_TTS_RUN_HW_FMA_REPLAY'),
                          'asset-backed full-waveform hardware-FMA replay not requested')
@@ -272,7 +285,7 @@ class KokoroGeneratedWaveformTest(unittest.TestCase):
         """Compare the selected provider with serial AVX2 in one run."""
         variants = {}
         for name in ('avx2_fma', 'avx2_parallel'):
-            source, selected = self.conv_variant(name, 4)
+            source, selected = self.conv_variant(name, 8)
             self.assertEqual(selected, 88)
             root = Path(self.temp.name) / f'scaling_{name}'
             root.mkdir()
@@ -296,7 +309,7 @@ class KokoroGeneratedWaveformTest(unittest.TestCase):
         parallel_lib.ck_threadpool_create.restype = ctypes.c_void_p
         parallel_lib.ck_threadpool_destroy.argtypes = [ctypes.c_void_p]
         pools = {count: parallel_lib.ck_threadpool_create(count)
-                 for count in (1, 2, 4)}
+                 for count in (1, 2, 4, 8)}
         self.assertTrue(all(pools.values()))
         arenas = {'serial_avx2': self.arena(variants['avx2_fma'][0])}
         arenas.update({f'parallel_{count}': self.arena(variants['avx2_parallel'][0])
@@ -486,6 +499,11 @@ class KokoroGeneratedWaveformTest(unittest.TestCase):
             ctypes.byref(value) for value in lengths)), 0)
         self.assertEqual(tuple(value.value for value in lengths),
                          (103, 206, 2060, 61800, 12361, 12360, 12361))
+        durations = self.view(self.layout, arena, 'runtime_values', np.int32)[:36]
+        np.testing.assert_array_equal(durations, self.duration['durations'])
+        np.testing.assert_array_equal(
+            self.view(self.layout, arena, 'source_gaussian')[:61800 * 9],
+            self.refs.source['gaussian'].ravel())
         output = self.view(self.layout, arena, 'generator_waveform')
         self.assertTrue(np.isfinite(output[:61800]).all())
         self.assertTrue(np.all(output[61800:] == -91.))
@@ -503,6 +521,9 @@ class KokoroGeneratedWaveformTest(unittest.TestCase):
             'gate': 'diagnostic', 'blocking': False,
             'reason': 'known connected F0 and source/STFT mismatch',
             'max_diff': float(error[point]), 'tolerance': limit,
+            'rmse': float(np.sqrt(np.mean((output[:61800].astype(np.float64)
+                                           - reference) ** 2))),
+            'waveform_sha256': hashlib.sha256(output[:61800].tobytes()).hexdigest(),
             'worst_index': point, 'actual': float(output[point]),
             'reference': float(reference[point]),
             'configuration': '36 phonemes, af_heart, captured Gaussian, 61800 samples',
@@ -624,6 +645,7 @@ class KokoroGeneratedWaveformTest(unittest.TestCase):
         shutil.copy2(ROOT / 'src/kernels/checked_float_buffer.h',
                      root / 'checked_float_buffer.h')
         shutil.copy2(ROOT / 'include/ckernel_tts.h', root / 'ckernel_tts.h')
+        shutil.copy2(ROOT / 'include/ckernel_counter_gaussian.h', root)
         binary = root / 'native-kokoro-wav'
         subprocess.run(['cc', '-std=c11', '-O2', '-Wall', '-Wextra',
             '-Werror', '-pedantic', '-I', str(root), str(root / 'host.c'),
