@@ -982,3 +982,85 @@ int moe_softmax_topk_router_partition_f32_workspace(
     }
     return 0;
 }
+
+/* For a token table the stored order is authoritative. Otherwise the bias
+ * affects membership only. In both cases use unbiased scores for mixing. */
+static int sqrtsoftplus_routes(const float *logits, size_t logits_elements,
+        const float *bias, size_t bias_elements, const int32_t *tokens, size_t token_elements,
+        const int32_t *table, size_t table_elements, size_t vocab,
+        int32_t *indices, size_t indices_elements, float *weights, size_t weights_elements,
+        size_t rows, size_t experts, size_t top_k, float route_scale)
+{
+    size_t n, m, count = 0;
+    if (experts > 1024 || top_k > experts ||
+        !ck_checked_span(rows, experts, experts, &n) || logits_elements < n ||
+        !ck_checked_span(rows, top_k, top_k, &m) || indices_elements < m || weights_elements < m)
+        return -2;
+    if (vocab) {
+        if (!ck_checked_span(vocab, top_k, top_k, &count) ||
+            table_elements < count || token_elements < rows) return -2;
+    } else if (bias_elements < experts) return -2;
+
+    const float *ids = (const float *)(const void *)indices;
+    const float *inputs[] = {logits, vocab ? (const float *)(const void *)table : bias,
+                            (const float *)(const void *)tokens};
+    const size_t sizes[] = {n, vocab ? count : experts, rows};
+    if (!isfinite(route_scale) || route_scale <= 0 || !ck_checked_region(weights, m) ||
+        !ck_checked_region(ids, m) || ck_checked_overlap(weights, m, ids, m)) return -1;
+    for (int i = 0; i < (vocab ? 3 : 2); ++i)
+        if (!ck_checked_region(inputs[i], sizes[i]) ||
+            ck_checked_overlap(inputs[i], sizes[i], weights, m) ||
+            ck_checked_overlap(inputs[i], sizes[i], ids, m)) return -1;
+    if (!ck_checked_finite(logits, n)) return -3;
+    if (!vocab && !ck_checked_finite(bias, experts)) return -3;
+    if (vocab) {
+        for (size_t row = 0; row < rows; ++row) {
+            if (tokens[row] < 0 || (size_t)tokens[row] >= vocab) return -2;
+            const int32_t *selected = table + (size_t)tokens[row] * top_k;
+            for (size_t j = 0; j < top_k; ++j)
+                if (selected[j] < 0 || (size_t)selected[j] >= experts) return -2;
+        }
+    }
+    for (size_t row = 0; row < rows; ++row) {
+        float scores[1024], ranked[1024];
+        int chosen[1024];
+        for (size_t j = 0; j < top_k; ++j) chosen[j] = -1;
+        for (size_t e = 0; e < experts; ++e) {
+            const float x = logits[row*experts+e];
+            scores[e] = sqrtf(x > 20.0f ? x : log1pf(expf(x)));
+            if (!vocab)
+                ck_topk_insert_desc((int)e, scores[e] + bias[e], chosen, ranked, (int)top_k);
+        }
+        float sum = 0;
+        for (size_t j = 0; j < top_k; ++j) {
+            const int e = vocab ? table[(size_t)tokens[row]*top_k+j] : chosen[j];
+            indices[row*top_k+j] = e;
+            weights[row*top_k+j] = scores[e];
+            sum += scores[e];
+        }
+        sum = fmaxf(sum, 0x1p-14f);
+        for (size_t j = 0; j < top_k; ++j)
+            weights[row*top_k+j] = (weights[row*top_k+j] / sum) * route_scale;
+    }
+    return 0;
+}
+
+int sqrtsoftplus_topk_router_checked_f32(const float *logits, size_t logits_elements,
+        const float *bias, size_t bias_elements, int32_t *indices, size_t indices_elements,
+        float *weights, size_t weights_elements, size_t rows, size_t experts,
+        size_t top_k, float route_scale)
+{
+    return sqrtsoftplus_routes(logits, logits_elements, bias, bias_elements, NULL, 0, NULL, 0, 0,
+        indices, indices_elements, weights, weights_elements, rows, experts, top_k, route_scale);
+}
+
+int sqrtsoftplus_table_router_checked_f32(const float *logits, size_t logits_elements,
+        const int32_t *tokens, size_t token_elements, const int32_t *table, size_t table_elements,
+        size_t vocab, int32_t *indices, size_t indices_elements, float *weights,
+        size_t weights_elements, size_t rows, size_t experts, size_t top_k, float route_scale)
+{
+    if (!vocab) return -2;
+    return sqrtsoftplus_routes(logits, logits_elements, NULL, 0, tokens, token_elements,
+        table, table_elements, vocab, indices, indices_elements, weights, weights_elements,
+        rows, experts, top_k, route_scale);
+}

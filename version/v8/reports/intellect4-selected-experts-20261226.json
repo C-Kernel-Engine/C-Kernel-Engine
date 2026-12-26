@@ -1,0 +1,431 @@
+{
+  "cpu": "Intel Core i7-14700T",
+  "conditions": "Shared host under concurrent builds. Warm generated C for one synthetic expert at a time. Diagnostic only. No checkpoint or end-to-end throughput.",
+  "command": "CK_NUM_THREADS=4 taskset -c 0,2,4,6 python -m benchmarks.plan_intellect4 --benchmark PROFILE --repetitions 7",
+  "runs": [
+    {
+      "platform": "Linux-7.0.0-29-generic-x86_64-with-glibc2.43",
+      "requested_threads": "4",
+      "affinity": [
+        0,
+        2,
+        4,
+        6
+      ],
+      "profile": "IQ1_S",
+      "shape": [
+        1,
+        4096,
+        2048
+      ],
+      "measurements": [
+        {
+          "gate_up_down": [
+            "iq1_s",
+            "iq1_s",
+            "iq1_s"
+          ],
+          "weight_bytes": 4915200,
+          "median_ms": 82.232116,
+          "samples_ms": [
+            28.923479,
+            28.214299,
+            55.56558,
+            82.232116,
+            86.943634,
+            105.699112,
+            137.181956
+          ],
+          "equivalent_gops": 0.6120680148860574,
+          "effective_payload_gbs": 0.059772267078716544,
+          "observed_over_estimate": null,
+          "layers": 30
+        },
+        {
+          "gate_up_down": [
+            "iq1_s",
+            "iq1_s",
+            "iq2_xxs"
+          ],
+          "weight_bytes": 5439488,
+          "median_ms": 127.755271,
+          "samples_ms": [
+            127.755271,
+            188.77462,
+            37.15895,
+            99.894166,
+            132.890078,
+            141.934178,
+            74.902254
+          ],
+          "equivalent_gops": 0.3939692476563257,
+          "effective_payload_gbs": 0.04257740567119145,
+          "observed_over_estimate": null,
+          "layers": 1
+        },
+        {
+          "gate_up_down": [
+            "iq1_s",
+            "iq2_xxs",
+            "iq2_xs"
+          ],
+          "weight_bytes": 6225920,
+          "median_ms": 40.861291,
+          "samples_ms": [
+            51.76887,
+            42.202951,
+            40.861291,
+            38.790741,
+            38.774986,
+            37.874506,
+            64.405209
+          ],
+          "equivalent_gops": 1.2317684235674295,
+          "effective_payload_gbs": 0.15236718781107528,
+          "observed_over_estimate": null,
+          "layers": 1
+        },
+        {
+          "gate_up_down": [
+            "iq1_s",
+            "iq2_xxs",
+            "iq2_xxs"
+          ],
+          "weight_bytes": 5963776,
+          "median_ms": 108.429349,
+          "samples_ms": [
+            173.745076,
+            37.492535,
+            108.429349,
+            144.982727,
+            140.645043,
+            52.334166,
+            92.098991
+          ],
+          "equivalent_gops": 0.46418841821138296,
+          "effective_payload_gbs": 0.055001492262025845,
+          "observed_over_estimate": null,
+          "layers": 10
+        },
+        {
+          "gate_up_down": [
+            "iq2_xs",
+            "iq2_s",
+            "iq2_s"
+          ],
+          "weight_bytes": 7798784,
+          "median_ms": 102.275601,
+          "samples_ms": [
+            108.054921,
+            123.386915,
+            164.051768,
+            50.945035,
+            102.275601,
+            57.24713,
+            39.751455
+          ],
+          "equivalent_gops": 0.4921178414781449,
+          "effective_payload_gbs": 0.07625263429153548,
+          "observed_over_estimate": null,
+          "layers": 1
+        }
+      ]
+    },
+    {
+      "platform": "Linux-7.0.0-29-generic-x86_64-with-glibc2.43",
+      "requested_threads": "4",
+      "affinity": [
+        0,
+        2,
+        4,
+        6
+      ],
+      "profile": "IQ2_XS",
+      "shape": [
+        1,
+        4096,
+        2048
+      ],
+      "measurements": [
+        {
+          "gate_up_down": [
+            "iq2_xs",
+            "iq2_xs",
+            "iq2_xs"
+          ],
+          "weight_bytes": 7274496,
+          "median_ms": 33.494434,
+          "samples_ms": [
+            98.872317,
+            66.154834,
+            35.034834,
+            33.494434,
+            32.120342,
+            31.471215,
+            30.971802
+          ],
+          "equivalent_gops": 1.5026869240423648,
+          "effective_payload_gbs": 0.21718521949049804,
+          "observed_over_estimate": null,
+          "layers": 41
+        },
+        {
+          "gate_up_down": [
+            "iq2_xs",
+            "iq2_xs",
+            "iq3_s"
+          ],
+          "weight_bytes": 8454144,
+          "median_ms": 126.723594,
+          "samples_ms": [
+            62.075353,
+            85.371101,
+            161.908124,
+            147.914148,
+            126.916605,
+            126.723594,
+            99.423556
+          ],
+          "equivalent_gops": 0.39717661416705086,
+          "effective_payload_gbs": 0.06671325941087182,
+          "observed_over_estimate": null,
+          "layers": 1
+        },
+        {
+          "gate_up_down": [
+            "iq3_s",
+            "iq3_s",
+            "iq3_s"
+          ],
+          "weight_bytes": 10813440,
+          "median_ms": 64.858365,
+          "samples_ms": [
+            154.024691,
+            117.577754,
+            128.267883,
+            64.858365,
+            32.912443,
+            31.503167,
+            30.656391
+          ],
+          "equivalent_gops": 0.776024002455196,
+          "effective_payload_gbs": 0.1667239067774835,
+          "observed_over_estimate": null,
+          "layers": 1
+        }
+      ]
+    },
+    {
+      "platform": "Linux-7.0.0-29-generic-x86_64-with-glibc2.43",
+      "requested_threads": "4",
+      "affinity": [
+        0,
+        2,
+        4,
+        6
+      ],
+      "profile": "Q3_K_M",
+      "shape": [
+        1,
+        4096,
+        2048
+      ],
+      "measurements": [
+        {
+          "gate_up_down": [
+            "q3_k",
+            "q3_k",
+            "q3_k"
+          ],
+          "weight_bytes": 10813440,
+          "median_ms": 23.082311,
+          "samples_ms": [
+            33.09158,
+            25.336298,
+            23.410426,
+            23.082311,
+            22.748137,
+            21.346239,
+            16.934636
+          ],
+          "equivalent_gops": 2.1805289773627954,
+          "effective_payload_gbs": 0.46847302248028805,
+          "observed_over_estimate": null,
+          "layers": 35
+        },
+        {
+          "gate_up_down": [
+            "q3_k",
+            "q3_k",
+            "q4_k"
+          ],
+          "weight_bytes": 11927552,
+          "median_ms": 16.887811,
+          "samples_ms": [
+            17.033014,
+            16.887811,
+            16.751312,
+            16.792834,
+            16.790275,
+            33.948,
+            40.850931
+          ],
+          "equivalent_gops": 2.9803535816453652,
+          "effective_payload_gbs": 0.706281708150334,
+          "observed_over_estimate": null,
+          "layers": 1
+        },
+        {
+          "gate_up_down": [
+            "q3_k",
+            "q4_k",
+            "q3_k"
+          ],
+          "weight_bytes": 11927552,
+          "median_ms": 28.464011,
+          "samples_ms": [
+            19.671335,
+            18.762494,
+            24.172122,
+            28.464011,
+            47.788281,
+            69.166944,
+            74.709516
+          ],
+          "equivalent_gops": 1.7682556404295937,
+          "effective_payload_gbs": 0.4190397481226381,
+          "observed_over_estimate": null,
+          "layers": 6
+        },
+        {
+          "gate_up_down": [
+            "q4_k",
+            "q4_k",
+            "q4_k"
+          ],
+          "weight_bytes": 14155776,
+          "median_ms": 15.32509,
+          "samples_ms": [
+            16.155758,
+            16.147975,
+            15.32509,
+            15.356341,
+            15.200147,
+            14.858659,
+            14.827472
+          ],
+          "equivalent_gops": 3.2842644317260126,
+          "effective_payload_gbs": 0.9236993714229411,
+          "observed_over_estimate": null,
+          "layers": 1
+        }
+      ]
+    },
+    {
+      "platform": "Linux-7.0.0-29-generic-x86_64-with-glibc2.43",
+      "requested_threads": "4",
+      "affinity": [
+        0,
+        2,
+        4,
+        6
+      ],
+      "profile": "Q4_K_M",
+      "shape": [
+        1,
+        4096,
+        2048
+      ],
+      "measurements": [
+        {
+          "gate_up_down": [
+            "q4_k",
+            "q4_k",
+            "q4_k"
+          ],
+          "weight_bytes": 14155776,
+          "median_ms": 14.872976,
+          "samples_ms": [
+            14.95824,
+            14.872976,
+            14.487219,
+            14.385327,
+            13.841255,
+            14.980042,
+            15.018721
+          ],
+          "equivalent_gops": 3.384100666873933,
+          "effective_payload_gbs": 0.9517783125582936,
+          "observed_over_estimate": null,
+          "layers": 35
+        },
+        {
+          "gate_up_down": [
+            "q4_k",
+            "q4_k",
+            "q5_k"
+          ],
+          "weight_bytes": 15204352,
+          "median_ms": 12.978885,
+          "samples_ms": [
+            12.96186,
+            12.994095,
+            13.129373,
+            12.978885,
+            12.848752,
+            12.972123,
+            13.270262
+          ],
+          "equivalent_gops": 3.8779639391211185,
+          "effective_payload_gbs": 1.1714682732761712,
+          "observed_over_estimate": null,
+          "layers": 1
+        },
+        {
+          "gate_up_down": [
+            "q4_k",
+            "q5_k",
+            "q4_k"
+          ],
+          "weight_bytes": 15204352,
+          "median_ms": 56.839431,
+          "samples_ms": [
+            74.646021,
+            78.559939,
+            80.087949,
+            44.78644,
+            54.239152,
+            56.839431,
+            55.958053
+          ],
+          "equivalent_gops": 0.8855058383677346,
+          "effective_payload_gbs": 0.26749655534025313,
+          "observed_over_estimate": null,
+          "layers": 6
+        },
+        {
+          "gate_up_down": [
+            "q5_k",
+            "q5_k",
+            "q5_k"
+          ],
+          "weight_bytes": 17301504,
+          "median_ms": 32.983728,
+          "samples_ms": [
+            32.983728,
+            74.072446,
+            45.832113,
+            46.457413,
+            22.79188,
+            23.767433,
+            20.951304
+          ],
+          "equivalent_gops": 1.5259538885355834,
+          "effective_payload_gbs": 0.5245466491841068,
+          "observed_over_estimate": null,
+          "layers": 1
+        }
+      ]
+    }
+  ]
+}

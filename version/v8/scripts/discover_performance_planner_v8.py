@@ -45,6 +45,10 @@ ENTRIES = [
      'make performance-plan-q6 PLAN_ARGS="--share 0.25"',
      "Replace 0.25 with the measured critical-path wall-time fraction for the operation.",
      "cases[].measurements.*.conditional_application_speedup"),
+    ("intellect4", "planner", "benchmarks/plan_intellect4.py",
+     'make performance-plan-intellect4 PLAN_ARGS="--memory-gib 160 --reserve-gib 24 --bandwidth-gbs 60"',
+     "Compare resident GGUF bytes and routed reads. Add --benchmark IQ2_XS for generated single-expert CPU timings.",
+     "profiles, synthetic_single_expert"),
     ("dispatch-sweep", "related", "benchmarks/sweep_q6k_prefill_dispatch.py",
      "make test-q6k-prefill-dispatch-sweep-quick",
      "Characterize scheduling. A checksum cannot certify numerical parity.", "timings"),
@@ -94,7 +98,7 @@ def inventory(root=ROOT, query=""):
         if all(term in json.dumps(item).casefold() for term in query.casefold().split()):
             entries.append(item)
     return dict(schema="cke.performance.discovery.v1", advisory_only=True,
-                scope="Serial X-Ray provider impact and Q6_K x Q8_K prefill. Source inventory only. No hardware or tool availability check.",
+                scope="Serial X-Ray provider impact, Q6_K x Q8_K prefill and INTELLECT-4 expert traffic. Source inventory only. No hardware or tool availability check.",
                 guide=GUIDE, policy=POLICY, flags=flags, entries=entries,
                 unavailable=["automatic compiler selection", "IR Visualizer import", "automatic PMU ingestion"])
 

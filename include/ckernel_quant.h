@@ -358,7 +358,7 @@ static inline void unpack_q4_k_scales(const uint8_t *scales,
  * @brief Convert FP16 (ck_half) to FP32 — software implementation
  */
 static inline float ck_fp16_to_fp32_soft(ck_half h) {
-    uint32_t sign = (h & 0x8000) << 16;
+    uint32_t sign = (h & 0x8000u) << 16;
     uint32_t exp = (h >> 10) & 0x1F;
     uint32_t mant = h & 0x3FF;
 

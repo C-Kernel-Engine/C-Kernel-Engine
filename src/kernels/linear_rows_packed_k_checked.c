@@ -1,7 +1,7 @@
 #include "checked_float_buffer.h"
 #include "checked_parallel.h"
 #include "checked_q4_k_activation.h"
-#include "packed_iq2_xs_dot.h"
+#include "packed_low_bit_ordered.h"
 #include "packed_k_dot_ordered.h"
 
 #include <stdatomic.h>
@@ -68,6 +68,28 @@ static int linear_rows_packed_checked(
     }
     return 0;
 }
+
+#define LOW_LINEAR(name, fmt, bytes) \
+static float name##_dot(const float *x, const unsigned char *w, size_t width) \
+{ \
+    return low_dot(x, w, width, bytes, fmt); \
+} \
+int linear_rows_##name##_checked_f32(LINEAR_ARGS) \
+{ \
+    return linear_rows_packed_checked(input, input_elements, weight, weight_bytes, output, \
+                                      output_elements, rows, width, channels, 256, bytes, name##_dot); \
+}
+
+LOW_LINEAR(iq1_s, IQ1_S, 50)
+LOW_LINEAR(iq1_m, IQ1_M, 56)
+LOW_LINEAR(iq2_xxs, IQ2_XXS, 66)
+LOW_LINEAR(iq2_xs, IQ2_XS, 74)
+LOW_LINEAR(iq2_s, IQ2_S, 82)
+LOW_LINEAR(q2_k, Q2_K, 84)
+LOW_LINEAR(iq3_xxs, IQ3_XXS, 98)
+LOW_LINEAR(iq3_s, IQ3_S, 110)
+LOW_LINEAR(iq4_xs, IQ4_XS, 136)
+#undef LOW_LINEAR
 
 int linear_rows_q3_k_checked_f32(LINEAR_ARGS)
 {

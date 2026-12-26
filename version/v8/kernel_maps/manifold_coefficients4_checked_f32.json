@@ -1,0 +1,205 @@
+{
+  "id": "manifold_coefficients4_checked_f32",
+  "op": "manifold_coefficients4_checked",
+  "operation_interface": "manifold.coefficients4.checked.fp32.v1",
+  "variant": "four_streams",
+  "selection": {
+    "status": "candidate",
+    "priority": 100,
+    "equivalence_group": "manifold.coefficients4.checked.fp32.v1",
+    "phases": [
+      "prefill",
+      "decode"
+    ]
+  },
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "mix",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        24
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "scale",
+      "dtype": "fp32",
+      "shape": [
+        3
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "base",
+      "dtype": "fp32",
+      "shape": [
+        24
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        24
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "R"
+  ],
+  "impl": {
+    "function": "manifold_coefficients4_checked_f32",
+    "c_declaration": "int manifold_coefficients4_checked_f32( const float *mix, size_t mix_elements, const float *scale, size_t scale_elements, const float *base, size_t base_elements, float *output, size_t output_elements, size_t rows, size_t iterations, float epsilon);",
+    "sources": [
+      "src/kernels/manifold_streams_checked.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "mix",
+        "source": "activation:mix",
+        "cast": "const float*",
+        "ports": [
+          "input:mix"
+        ]
+      },
+      {
+        "name": "mix_elements",
+        "source": "runtime:mix_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "scale",
+        "source": "weight:scale",
+        "cast": "const float*",
+        "ports": [
+          "weight:scale"
+        ]
+      },
+      {
+        "name": "scale_elements",
+        "source": "runtime:scale_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "base",
+        "source": "weight:base",
+        "cast": "const float*",
+        "ports": [
+          "weight:base"
+        ]
+      },
+      {
+        "name": "base_elements",
+        "source": "runtime:base_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "output_elements",
+        "source": "runtime:output_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "rows",
+        "source": "runtime:rows",
+        "value_type": "size_t"
+      },
+      {
+        "name": "iterations",
+        "source": "runtime:iterations",
+        "value_type": "size_t"
+      },
+      {
+        "name": "epsilon",
+        "source": "param:epsilon"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_intellect4_streams.py"
+    ],
+    "oracle": "Independent NumPy softmax, alternating row and column normalization and einsum"
+  },
+  "notes": "Four residual streams, coefficients stored as pre[4], post[4] and source-major mixing[4,4].",
+  "call_constant_contract": {
+    "shape_symbols": {
+      "R": "rows"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "mix",
+        "elements": "mix_elements",
+        "rows": 1,
+        "width": "mix_elements",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "scale",
+        "elements": "scale_elements",
+        "rows": 1,
+        "width": "scale_elements",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "base",
+        "elements": "base_elements",
+        "rows": 1,
+        "width": "base_elements",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "output",
+        "elements": "output_elements",
+        "rows": 1,
+        "width": "output_elements",
+        "element_bytes": 4
+      }
+    ]
+  }
+}

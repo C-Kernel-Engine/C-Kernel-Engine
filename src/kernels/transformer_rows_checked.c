@@ -414,3 +414,29 @@ int attention_sliding_bounded_checked_f32(
     memcpy(output, work, nq * sizeof(float));
     return 0;
 }
+
+int clamped_swiglu_rows_checked_f32(const float *gate, size_t gate_elements,
+                                   const float *up, size_t up_elements,
+                                   float *output, size_t output_elements,
+                                   size_t elements, float limit)
+{
+    if (!elements || gate_elements < elements || up_elements < elements ||
+        output_elements < elements) return -2;
+    if (!(limit > 0) || !isfinite(limit) ||
+        !ck_checked_region(gate, elements) || !ck_checked_region(up, elements) ||
+        !ck_checked_region(output, elements) ||
+        ck_checked_overlap(gate, elements, output, elements) ||
+        ck_checked_overlap(up, elements, output, elements)) return -1;
+    if (!ck_checked_finite(gate, elements) || !ck_checked_finite(up, elements)) return -3;
+    /* Validate before publishing even for limits that permit overflow. */
+    for (int publish = (double)limit * limit <= FLT_MAX; publish <= 1; ++publish) {
+        for (size_t i = 0; i < elements; ++i) {
+            const float g = fminf(gate[i], limit);
+            const float u = fmaxf(- limit, fminf(up[i], limit));
+            const float value = g / (1.0f + expf(-g)) * u;
+            if (!isfinite(value)) return -3;
+            if (publish) output[i] = value;
+        }
+    }
+    return 0;
+}

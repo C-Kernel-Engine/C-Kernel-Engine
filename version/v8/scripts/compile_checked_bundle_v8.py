@@ -347,7 +347,8 @@ def compile_checked_weight_graph(folder, graph, weights, declarations, *, source
     import numpy as np
 
     from version.v8.scripts.convert_gguf_to_bump_v8 import (
-        GGUFError, GGML_TYPE_IQ2_S, GGML_TYPE_IQ2_XS, GGML_TYPE_IQ3_S, GGML_TYPE_IQ3_XXS,
+        GGUFError, GGML_TYPE_IQ1_S, GGML_TYPE_IQ1_M, GGML_TYPE_IQ2_XXS, GGML_TYPE_IQ4_XS, GGML_TYPE_Q2_K,
+        GGML_TYPE_IQ2_S, GGML_TYPE_IQ2_XS, GGML_TYPE_IQ3_S, GGML_TYPE_IQ3_XXS,
         GGML_TYPE_IQ4_NL, GGML_TYPE_NVFP4, GGML_TYPE_Q3_K, GGML_TYPE_Q4_K, GGML_TYPE_Q5_0,
         GGML_TYPE_Q5_1, GGML_TYPE_Q5_K, GGML_TYPE_Q6_K, GGML_TYPE_Q8_0, ggml_row_bytes,
     )
@@ -356,7 +357,9 @@ def compile_checked_weight_graph(folder, graph, weights, declarations, *, source
                     "Q5_1": GGML_TYPE_Q5_1, "Q6_K": GGML_TYPE_Q6_K,
                     "Q3_K": GGML_TYPE_Q3_K, "IQ2_S": GGML_TYPE_IQ2_S, "IQ2_XS": GGML_TYPE_IQ2_XS,
                     "IQ3_S": GGML_TYPE_IQ3_S, "IQ3_XXS": GGML_TYPE_IQ3_XXS,
-                    "IQ4_NL": GGML_TYPE_IQ4_NL,
+                    "IQ4_NL": GGML_TYPE_IQ4_NL, "IQ4_XS": GGML_TYPE_IQ4_XS,
+                    "IQ1_S": GGML_TYPE_IQ1_S, "IQ1_M": GGML_TYPE_IQ1_M,
+                    "IQ2_XXS": GGML_TYPE_IQ2_XXS, "Q2_K": GGML_TYPE_Q2_K,
                     "NVFP4": GGML_TYPE_NVFP4, "Q8_0": GGML_TYPE_Q8_0}
     if shared_arena is not None:
         if file_backed or (shared_arena.layout is not None and weights is not shared_arena.weights):

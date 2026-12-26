@@ -18,7 +18,7 @@ REGISTRY = MAPS / "KERNEL_REGISTRY.json"
 EXCLUDED = {"KERNEL_REGISTRY.json", "kernel_bindings.json", "kernel_bindings.overlay.json"}
 BUILD_IR = ROOT / "version" / "v8" / "scripts" / "build_ir_v8.py"
 EXPECTED_GOVERNED_MAP_COUNT = 404
-EXPECTED_MAP_OWNED_ABI_COUNT = 730
+EXPECTED_MAP_OWNED_ABI_COUNT = 745
 GLM4_PARITY_PROVIDERS = {
     "rope_forward_qk_pairwise_llama_cpu",
     "rope_precompute_cache_llama_cpu",
@@ -250,6 +250,13 @@ class V8KernelCallABITests(unittest.TestCase):
         call_abis = build_ir_v8.load_kernel_call_abis()
         legacy = build_ir_v8.load_kernel_bindings()
         self.assertEqual(len(call_abis), EXPECTED_MAP_OWNED_ABI_COUNT)
+        self.assertIn("clamped_swiglu_rows_checked_f32", call_abis)
+        for stage in ("coefficients", "pre", "post"):
+            self.assertIn(f"manifold_{stage}4_checked_f32", call_abis)
+        self.assertIn("sqrtsoftplus_topk_router_checked_f32", call_abis)
+        self.assertIn("sqrtsoftplus_table_router_checked_f32", call_abis)
+        for dtype in ("iq1_s", "iq1_m", "iq2_xxs", "iq2_xs", "iq2_s", "q2_k", "iq3_xxs", "iq3_s", "iq4_xs"):
+            self.assertIn(f"linear_rows_{dtype}_checked_f32", call_abis)
         for op in ("axis", "binary", "constant", "conv", "expand", "join",
                    "mm", "pick", "pool", "select", "unary"):
             self.assertIn(f"tensor_{op}_f32_checked", call_abis)
