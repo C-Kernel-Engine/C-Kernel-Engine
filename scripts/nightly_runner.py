@@ -1425,6 +1425,7 @@ TEST_SUITES = {
         ROOT / "tests" / "test_v8_qwen3_tts_pinned_session.py",
         timeout_sec=1800,
         unittest_targets=(
+            "tests.test_v8_qwen3_tts_pinned_session.Qwen3TTSPinnedSessionTest.test_native_prompt_matches_publisher_role_and_text_ids",
             "tests.test_v8_qwen3_tts_pinned_session.Qwen3TTSPinnedSessionTest.test_repeated_pinned_native_synthesis",
         ),
     ),
