@@ -9,6 +9,7 @@ import json
 import os
 import pathlib
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -93,7 +94,7 @@ def patch_status(probe: pathlib.Path, relative_path: str) -> dict[str, Any]:
 
 def compatibility_status(phases: dict[str, Any]) -> str:
     """Require both numerical and executable capture compatibility."""
-    required = ("ck_build", "quick_parity", "fp16_attention", "fp16_gemm", "production_graph_parity", "mtmd_adapter_build", "xray_callback")
+    required = ("quantizer_profile", "ck_build", "quick_parity", "fp16_attention", "fp16_gemm", "production_graph_parity", "mtmd_adapter_build", "xray_callback")
     for phase_name in required:
         status = phases.get(phase_name, {}).get("status")
         if status in {"fail", "error"}:
@@ -119,6 +120,21 @@ def upstream_delta(probe: pathlib.Path, pinned: str, rolling: str, limit: int) -
 def write_report(path: pathlib.Path, report: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def quantizer_profile(probe: pathlib.Path) -> dict[str, Any]:
+    """Reject missing evidence or a stale build with implicit contraction."""
+    path = probe / "build" / "compile_commands.json"
+    if not path.is_file():
+        return {"status": "fail", "reason": "missing compile_commands.json"}
+    entries = [row for row in json.loads(path.read_text(encoding="utf-8"))
+               if pathlib.Path(row["file"]).name == "ggml-quants.c"]
+    if len(entries) != 1:
+        return {"status": "fail", "reason": f"expected one ggml-quants.c entry, found {len(entries)}"}
+    argv = shlex.split(entries[0]["command"])
+    flags = [flag for flag in argv if flag.startswith("-ffp-contract=")]
+    return {"status": "pass" if flags and flags[-1] == "-ffp-contract=off" else "fail",
+            "source": "ggml-quants.c", "command": entries[0]["command"]}
 
 
 def parse_quick_log(path: pathlib.Path) -> dict[str, Any]:
@@ -229,12 +245,14 @@ def main() -> int:
             return 1
         with log_path.open("w", encoding="utf-8") as log:
             result = run(
-                [str(ROOT / "scripts" / "run_parity_smoketest.sh"), "--quick", "--require-kernel-parity"],
+                [str(ROOT / "scripts" / "run_parity_smoketest.sh"), "--quick", "--require-kernel-parity",
+                 "--reference-quantization"],
                 check=False,
                 stdout=log,
                 stderr=subprocess.STDOUT,
                 env=environment,
             )
+        report["phases"]["quantizer_profile"] = quantizer_profile(probe)
         report["phases"]["quick_parity"] = {
             "status": "pass" if result.returncode == 0 else "fail",
             "returncode": result.returncode,

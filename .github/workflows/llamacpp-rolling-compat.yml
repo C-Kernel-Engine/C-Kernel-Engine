@@ -83,7 +83,7 @@ jobs:
           ]
           for patch in patch_phase.get("patches", []):
               lines.append(f"  - `{patch['path']}`: {patch['status']}")
-          for name in ("ck_build", "quick_parity", "production_graph_parity", "mtmd_adapter_build", "xray_callback"):
+          for name in ("quantizer_profile", "ck_build", "quick_parity", "production_graph_parity", "mtmd_adapter_build", "xray_callback"):
               phase = data.get("phases", {}).get(name, {})
               lines.append(f"- {name}: **{phase.get('status', 'not_tested').upper()}**")
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as stream:

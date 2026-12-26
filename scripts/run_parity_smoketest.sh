@@ -33,6 +33,7 @@ VERBOSE=false
 PERF_MODE=false
 PERF_LARGE=false
 REQUIRE_KERNEL_PARITY=false
+REFERENCE_QUANTIZATION=false
 
 # Parse arguments
 while [[ $# -gt 0 ]]; do
@@ -55,6 +56,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         --require-kernel-parity)
             REQUIRE_KERNEL_PARITY=true
+            shift
+            ;;
+        --reference-quantization)
+            REFERENCE_QUANTIZATION=true
             shift
             ;;
         --force-rebuild)
@@ -85,6 +90,7 @@ while [[ $# -gt 0 ]]; do
             echo "  --skip-build    Skip llama.cpp build step (assume already built)"
             echo "  --skip-tests    Build only, don't run tests"
             echo "  --require-kernel-parity  Fail if the llama.cpp or CK kernel helper is unavailable"
+            echo "  --reference-quantization  Build ggml-quants.c with separate multiply and round (CMake 3.19+)"
             echo "  --force-rebuild Force rebuild of llama.cpp (clean build)"
             echo "  --verbose       Verbose output"
             echo "  --help          Show this help"
@@ -265,7 +271,7 @@ if [ "$SKIP_BUILD" = false ]; then
     fi
 
     # Build llama.cpp if needed
-    if [ ! -f "$LLAMA_DIR/build/bin/llama-cli" ]; then
+    if [ ! -f "$LLAMA_DIR/build/bin/llama-cli" ] || [ "$REFERENCE_QUANTIZATION" = true ]; then
         log_step "Building llama.cpp..."
         cd "$LLAMA_DIR"
 
@@ -305,7 +311,12 @@ if [ "$SKIP_BUILD" = false ]; then
             CMAKE_ARGS="$CMAKE_ARGS -DCMAKE_C_FLAGS=$GCC_ARCH -DCMAKE_CXX_FLAGS=$GCC_ARCH"
         fi
 
-        cmake -B build $CMAKE_ARGS
+        extra=()
+        if [ "$REFERENCE_QUANTIZATION" = true ]; then
+            extra+=("-DCMAKE_PROJECT_INCLUDE=$SCRIPT_DIR/llamacpp_reference_quantization.cmake"
+                    -DCMAKE_EXPORT_COMPILE_COMMANDS=ON)
+        fi
+        cmake -B build $CMAKE_ARGS "${extra[@]}"
         cmake --build build -j$(nproc)
 
         cd "$ROOT_DIR"
