@@ -18,6 +18,59 @@ from certify_sequence_checkpoint_v8 import declared_state_regions, signature  # 
 
 
 class SequenceCheckpointTests(unittest.TestCase):
+    def test_resident_partitions_consume_only_new_ids(self):
+        from certify_resident_composition_v8 import plan
+        import random
+        rng = random.Random(26)
+        schedules = ["P20000,P60000,P20000", "P1000,D10000,P1000,P88000"]
+        for _ in range(8):
+            points = [0, *sorted(rng.sample(range(1, 100000), 30)), 100000]
+            schedules.append(",".join(rng.choice("PD") + str(b-a)
+                                      for a, b in zip(points, points[1:])))
+        for spec in schedules:
+            spans = plan(spec, 100000, 64, 64, 4)
+            pos = 0
+            for kind, start, end in spans:
+                self.assertEqual(start, pos)
+                self.assertGreater(end, start)
+                if kind == "prompt" and start:
+                    self.assertGreaterEqual(start, 64)
+                    self.assertEqual(start % 64, 0)
+                pos = end
+            self.assertEqual(pos, 100000)
+        for spec in ("P0", "D2,P-1", "P99999", "P100001", "P100000", "P100000,"):
+            with self.assertRaises(ValueError):
+                plan(spec, 100000, 64, 64, 4)
+
+    def test_resident_mixed_schedule_checks_every_position(self):
+        from certify_resident_composition_v8 import execute, plan
+
+        class Model:
+            def ck_model_kv_cache_reset(self):
+                self.seen = []
+
+            def ck_model_get_active_tokens(self):
+                return len(self.seen)
+
+            def ck_model_embed_tokens(self, ids, count):
+                self.seen.extend(ids[:count])
+                return 0
+
+            def ck_model_decode(self, token, output):
+                self.seen.append(token)
+                return 0
+
+        spans = plan("P64,D3,P65", 132, 64, 64, 1)
+        self.assertEqual(spans, [("prompt", 0, 64), ("decode", 64, 67),
+                                 ("bridge", 67, 128), ("prompt", 128, 132)])
+        ids = list(range(132))
+        model = Model()
+        execute(model, ids, spans)
+        self.assertEqual(model.seen, ids)
+        model.ck_model_decode = lambda token, output: 0
+        with self.assertRaisesRegex(RuntimeError, "failed decode at 64"):
+            execute(model, ids, spans)
+
     def test_probe_requires_declared_recurrent_regions_and_extents(self) -> None:
         buffers = [
             {"name": "kv_cache", "abs_offset": 0, "size": 32,

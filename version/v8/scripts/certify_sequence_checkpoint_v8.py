@@ -103,6 +103,19 @@ def configure(model):
     model.ck_model_get_named_activation_nbytes.restype = C.c_ssize_t
 
 
+def load_sequence_model(bundle):
+    model_path = bundle / "libmodel.so"
+    engine_path = bundle / "libckernel_engine.so"
+    model = C.CDLL(str(model_path), mode=C.RTLD_GLOBAL)
+    C.CDLL(str(engine_path), mode=C.RTLD_GLOBAL)
+    loaded = {line.split()[-1] for line in Path("/proc/self/maps").read_text().splitlines()
+              if len(line.split()) >= 6}
+    if str(model_path) not in loaded or str(engine_path) not in loaded:
+        raise RuntimeError("loaded model/engine library identity mismatch")
+    configure(model)
+    return model, sorted(path for path in loaded if path in (str(model_path), str(engine_path)))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bundle", type=Path, required=True)
@@ -118,15 +131,7 @@ def main():
                                       for p in args.prefix_lengths):
         parser.error("prefix lengths require at least one prefix and the requested suffix")
     bundle = args.bundle.resolve()
-    model_path = bundle / "libmodel.so"
-    engine_path = bundle / "libckernel_engine.so"
-    model = C.CDLL(str(model_path), mode=C.RTLD_GLOBAL)
-    C.CDLL(str(engine_path), mode=C.RTLD_GLOBAL)
-    loaded = {line.split()[-1] for line in Path("/proc/self/maps").read_text().splitlines()
-              if len(line.split()) >= 6}
-    if str(model_path) not in loaded or str(engine_path) not in loaded:
-        raise RuntimeError("loaded model/engine library identity mismatch")
-    configure(model)
+    model, loaded_libraries = load_sequence_model(bundle)
     required_state = declared_state_regions(
         json.loads((bundle / "layout_decode.json").read_text()))
     model.ck_model_get_capabilities.restype = C.c_uint64
@@ -144,8 +149,7 @@ def main():
                       "weights_manifest.json", "config.json", "weights.bump")},
         "probe_sha256": sha_file(Path(__file__)),
         "required_state": required_state,
-        "loaded_libraries": sorted(path for path in loaded if path in
-                                   (str(model_path), str(engine_path))),
+        "loaded_libraries": loaded_libraries,
         "threads": {name: os.environ.get(name) for name in
                     ("CK_NUM_THREADS", "OMP_NUM_THREADS")},
         "cpu": next((line.split(":", 1)[1].strip()
