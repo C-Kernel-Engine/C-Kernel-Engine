@@ -302,7 +302,12 @@ anyone up.</p>
   Standard usage includes the full logical prompt and its cached count.</p>
 <pre><code>python -m server.resident_acceptance BUNDLE --extra-bytes 3000000000 --out probe.json</code></pre>
 <p>Run once per generated bundle. The synthetic test compares interleaved
-  A/B/A with uninterrupted C/C on the same schedule. Add <code>--chat</code>
+  A/B/A with uninterrupted C/C on the same schedule. Add
+  <code>--extra-repeats 144</code> to exercise a longer suffix. In one
+  eight-thread Ryzen Qwen3.8 Dense run, going from 67 committed to 216 input
+  rows required 61 decode rows before 88 batched rows. This took 30.17 s
+  versus 10.42 s cold. Measure both schedules on the target machine.
+  Add <code>--chat</code>
   to report two-turn template stability instead. Use <code>CK_TRACE_POS=1</code>
   only on synthetic data since native traces include token IDs.</p>
 

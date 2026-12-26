@@ -11,7 +11,7 @@ from .serving_bundle import runtime_auto_bos_token, runtime_renderer_tokens
 from version.v8.scripts.ck_chat_completions_v8 import add_chat_completions_route
 
 
-def check(session, budget, template, bundle):
+def check(session, budget, template, bundle, extra_repeats):
     try:
         session.enable_resident_slots(2, 0)
     except ValueError:
@@ -52,7 +52,7 @@ def check(session, budget, template, bundle):
 
         text = " abc" * 64
         first, a = request("A", text)
-        extended = text + first + " tool result: valid"
+        extended = text + first + " tool result: valid" + " abc" * extra_repeats
         _, b = request("B", extended)
         second, resumed = request("A", extended)
         assert b["slot"] != a["slot"] and b["reused_tokens"] == 0
@@ -90,16 +90,20 @@ def main():
     parser.add_argument("bundle", type=Path)
     parser.add_argument("--threads", type=int, default=8)
     parser.add_argument("--extra-bytes", type=int, required=True)
+    parser.add_argument("--extra-repeats", type=int, default=0,
+                        help="Append this many additional repeated input pieces to the tool result")
     parser.add_argument("--chat", action="store_true", help="Report template prefix stability")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
+    if args.extra_repeats < 0 or (args.chat and args.extra_repeats):
+        parser.error("extra repeats require the raw probe and a nonnegative count")
     if not __debug__:
         parser.error("acceptance checks require assertions")
     capacity = json.loads((args.bundle / "layout_decode.json").read_text())["config"]["context_length"]
     template = (args.bundle / "chat_template.jinja").read_text() if args.chat else ""
     session = native.SessionV8.open(args.bundle, context_length=capacity, num_threads=args.threads)
     try:
-        reports = check(session, args.extra_bytes, template, args.bundle)
+        reports = check(session, args.extra_bytes, template, args.bundle, args.extra_repeats)
         args.out.write_text(json.dumps(reports, indent=2) + "\n")
     finally:
         session.close()
