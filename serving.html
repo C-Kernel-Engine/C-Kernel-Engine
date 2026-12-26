@@ -1286,6 +1286,33 @@ It distinguishes a working HTTP connection from a completed tool task.</p>
     per-request state occupies separate native-session-owned slot arenas.</p>
 </div>
 
+<h2 id="resident-composition">Verify a resident sequence before enabling reuse</h2>
+<p>Use a trusted generated Linux bundle with the sequence checkpoint ABI and an
+  explicit multi-token append contract. Supply a JSON array of exact token IDs.
+  Each schedule must consume the same number of IDs as the cold reference.
+  P submits prompt rows and D evaluates known response IDs through decode.
+  Exclude sampled tokens until the model has evaluated them.</p>
+<pre><code>python3 version/v8/scripts/certify_resident_composition_v8.py \
+  --bundle "$BUNDLE" --ids ids.json --tokens 256 \
+  --schedule P64,P128,P64 --schedule P64,D64,P128 \
+  --schedule P64,D32,D32,P64,P64 --schedule P65,P127,P64 \
+  --out build/resident.json</code></pre>
+<p>For a certified 100,000-token bundle use <code>--tokens 100000 --schedule P20000,P60000,P20000</code>.
+  The verifier refuses excess context. A single cold call may still use internal
+  prefill chunks. For an unaligned continuation, the probe decodes only enough
+  new IDs to reach an eligible prefill position or exhaust the segment. This
+  bridge is diagnostic and has no effect on production dispatch.</p>
+<p>Each case starts with one reset. Compare final positions, complete declared
+  state hashes, logit hashes, maximum absolute logit error and top token. A
+  difference exits nonzero. Compare two schedules preserving the same decode
+  rows to separate a request boundary from a change in arithmetic. Use the
+  X-Ray capture path in <code>certify_checkpoint_prefill_equivalence_v8.py</code>
+  to investigate a failing prefill split. Keep the numerical gates intact.</p>
+<p>Span times exclude state hashing and report writing and are unsuitable for
+  comparing cold and warm performance. This probe measures generated ABI
+  calls and positions. Proving HTTP reuse also requires a real rendered history
+  and per-kernel execution counts.</p>
+
 <h2 id="default-path">Default: serialized single-flight serving</h2>
 <p>Without batch flags, one request owns the loaded model end to end. A bounded FIFO queue
 (8 waiters, 30&nbsp;s timeout) absorbs bursts and returns HTTP 429 beyond that. This is deliberate:
@@ -1798,7 +1825,7 @@ An unset variable reports SKIP.</p>
             </div>
             <div style="text-align: right;">
                 <p style="color: #606060; font-size: 0.75rem; margin: 0;">Static docs · C-first execution</p>
-                <p style="color: #606060; font-size: 0.75rem; margin: 0.5rem 0 0 0;">2026-12-23</p>
+                <p style="color: #606060; font-size: 0.75rem; margin: 0.5rem 0 0 0;">2026-12-26</p>
             </div>
         </div>
     </footer>
