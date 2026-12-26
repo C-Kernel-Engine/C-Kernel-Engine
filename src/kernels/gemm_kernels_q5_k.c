@@ -458,7 +458,24 @@ static void dot_q5_k_prepared_q8_k_m4_avx2(
 }
 #endif
 
-#if defined(__ARM_FEATURE_DOTPROD)
+#if defined(CK_ARM_Q5K_STRIDED) && !(defined(__aarch64__) && defined(__ARM_NEON))
+#error "CK_ARM_Q5K_STRIDED requires AArch64 NEON"
+#endif
+
+#if defined(__ARM_FEATURE_DOTPROD) || defined(CK_ARM_Q5K_STRIDED)
+#if defined(CK_ARM_Q5K_STRIDED)
+/* Lane l sums positions l, l+8, l+16 and l+24. Even at the extrema
+ * four products fit in int16 (4 * 31 * 128). Widen before scaling. */
+static inline int16x8_t ck_q5k_strided_dot(int8x16_t a, int8x16_t b,
+                                          const int8_t *q8)
+{
+    int16x8_t sum = vmull_s8(vget_low_s8(a), vld1_s8(q8));
+    sum = vmlal_s8(sum, vget_high_s8(a), vld1_s8(q8 + 8));
+    sum = vmlal_s8(sum, vget_low_s8(b), vld1_s8(q8 + 16));
+    return vmlal_s8(sum, vget_high_s8(b), vld1_s8(q8 + 24));
+}
+#endif
+
 static inline int32_t ck_q5k_hsum_s32x4(int32x4_t v)
 {
     int32_t lanes[4];
@@ -466,7 +483,11 @@ static inline int32_t ck_q5k_hsum_s32x4(int32x4_t v)
     return lanes[0] + lanes[1] + lanes[2] + lanes[3];
 }
 
-/* Q5_K x Q8_K dot using the AArch64 dot-product extension (SDOT), following
+/* The optional strided build preserves the generic eight-lane assignment
+ * and uses widening NEON multiplies. Both paths share unpacking, the
+ * minimum correction and the ordered final reduction.
+ *
+ * Default Q5_K x Q8_K dot using the AArch64 dot-product extension (SDOT), following
  * the same super-block structure as dot_q4_k_q8_k_neon. Q5 codes are in
  * [0,31] - valid non-negative int8 values for vdotq_s32 - so the integer
  * math is exact. The scalar contract keeps eight lane sums live across all
@@ -480,10 +501,10 @@ static inline int32_t ck_q5k_hsum_s32x4(int32x4_t v)
  * bit sb of each qh byte; the qh vectors are shifted right by 2 after each
  * 64-weight group so AND+shift yields the 0x10 contribution. Only base-NEON
  * intrinsics are used alongside vdotq_s32, so nothing here is AArch64-only
- * beyond the dot-product gate itself. Baseline armv8-a builds (no SDOT) keep
+ * beyond the dot-product gate itself. By default armv8-a builds (no SDOT) keep
  * the generic scalar path, which the compiler already autovectorizes (Q4_K
  * and Q5_0 finding: hand-written plain NEON loses to it). */
-static float dot_q5_k_q8_k_row_neon_sdot(const block_q5_K *w,
+static float dot_q5_k_q8_k_row_neon(const block_q5_K *w,
                                          const block_q8_K *x, int nb) {
     const uint8x16_t m4 = vdupq_n_u8(0x0F);
     const uint8x16_t mone = vdupq_n_u8(1);
@@ -540,6 +561,15 @@ static float dot_q5_k_q8_k_row_neon_sdot(const block_q5_K *w,
             qh0 = vshrq_n_u8(qh0, 2);
             qh1 = vshrq_n_u8(qh1, 2);
 
+#if defined(CK_ARM_Q5K_STRIDED)
+            const int16x8_t lo = ck_q5k_strided_dot(a0, a1, q8);
+            const int16x8_t hi = ck_q5k_strided_dot(a2, a3, q8 + 32);
+            q8 += 64;
+            aux_lo = vmlal_n_s16(aux_lo, vget_low_s16(lo), sc[2 * j]);
+            aux_hi = vmlal_n_s16(aux_hi, vget_high_s16(lo), sc[2 * j]);
+            aux_lo = vmlal_n_s16(aux_lo, vget_low_s16(hi), sc[2 * j + 1]);
+            aux_hi = vmlal_n_s16(aux_hi, vget_high_s16(hi), sc[2 * j + 1]);
+#else
             /* Keep the two 16-byte halves in separate accumulators: each
              * vdotq lane covers 4 consecutive positions, giving 8 live
              * position lanes per sub-block (4 here, 4 in the other half). */
@@ -555,12 +585,20 @@ static float dot_q5_k_q8_k_row_neon_sdot(const block_q5_K *w,
             aux_hi = vmlaq_s32(aux_hi, acc_b, sc_lo);
             aux_lo = vmlaq_s32(aux_lo, acc_c, sc_hi);
             aux_hi = vmlaq_s32(aux_hi, acc_d, sc_hi);
+#endif
         }
 
         const float d = CK_FP16_TO_FP32(wb->d) * xb->d;
         const float32x4_t dv = vdupq_n_f32(d);
+#if defined(CK_ARM_Q5K_STRIDED)
+        /* Mirror generic C expressions so the compiler follows the same
+         * contraction policy. vmlaq_f32 can force a separate rounding. */
+        sums_lo += dv * vcvtq_f32_s32(aux_lo);
+        sums_hi += dv * vcvtq_f32_s32(aux_hi);
+#else
         sums_lo = vmlaq_f32(sums_lo, dv, vcvtq_f32_s32(aux_lo));
         sums_hi = vmlaq_f32(sums_hi, dv, vcvtq_f32_s32(aux_hi));
+#endif
 
         const float dmin = CK_FP16_TO_FP32(wb->dmin) * xb->d;
         sumf -= dmin * (float)sumi_mins;
@@ -578,7 +616,7 @@ static float dot_q5_k_q8_k_row_neon_sdot(const block_q5_K *w,
     }
     return sumf;
 }
-#endif /* __ARM_FEATURE_DOTPROD */
+#endif /* SDOT or strided NEON */
 
 /* Llama-compatible dot path: Q5_K weights x Q8_K activations for a full row.
  * Keep the eight lane sums live across all blocks, matching ggml's generic
@@ -589,12 +627,10 @@ static float dot_q5_k_q8_k_row(const block_q5_K *w, const block_q8_K *x, int nb)
     if (!ck_q5k_debug_generic_dot()) {
         return dot_q5_k_q8_k_row_avx2(w, x, nb);
     }
-#elif defined(__ARM_FEATURE_DOTPROD)
-    /* SDOT NEON is integer-exact per block; the eight-live-lane reduction
-     * contract is preserved (consecutive-position lanes, see the kernel
-     * comment). CK_DEBUG_Q5K_GENERIC_DOT=1 still forces the generic path. */
+#elif defined(__ARM_FEATURE_DOTPROD) || defined(CK_ARM_Q5K_STRIDED)
+    /* The generic reference stays available for both NEON variants. */
     if (!ck_q5k_debug_generic_dot()) {
-        return dot_q5_k_q8_k_row_neon_sdot(w, x, nb);
+        return dot_q5_k_q8_k_row_neon(w, x, nb);
     }
 #endif
 
@@ -1177,6 +1213,8 @@ const char *ck_q5_k_provider_name(void)
     }
 #if defined(__AVX2__)
     return "q5_k_q8_k_avx2";
+#elif defined(CK_ARM_Q5K_STRIDED)
+    return "q5_k_q8_k_neon_strided";
 #elif defined(__ARM_FEATURE_DOTPROD)
     return "q5_k_q8_k_neon_sdot";
 #else

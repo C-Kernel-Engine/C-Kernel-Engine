@@ -79922,6 +79922,7 @@
       },
       "tests": {
         "unit": [
+          "unittest/test_q5_k_q8_k_neon_parity.py",
           "tests/test_v8_circuit_providers.py"
         ],
         "parity": [
@@ -79932,7 +79933,7 @@
           }
         ]
       },
-      "notes": "GEMM adapter for Q5_K weights and FP32 input. Each FP32 activation row is quantized internally to canonical Q8_K before the llama-compatible Q5_K x Q8_K dot product.",
+      "notes": "GEMM adapter for Q5_K weights and FP32 input. Each FP32 activation row is quantized internally to canonical Q8_K before the llama-compatible Q5_K x Q8_K dot product. On AArch64, CK_ARM_Q5K_STRIDED=1 builds the row dot with eight strided NEON lanes. The SDOT default groups consecutive terms. Compare the strided dot against CK_DEBUG_Q5K_GENERIC_DOT=1 under the same compiler contraction policy.",
       "name": "gemm_nt_q5_k",
       "_source_file": "gemm_nt_q5_k.json"
     },
@@ -83914,6 +83915,7 @@
       },
       "tests": {
         "unit": [
+          "unittest/test_q5_k_q8_k_neon_parity.py",
           "tests/test_v8_circuit_providers.py",
           "unittest/test_q5k_q8k_llama_production.cpp"
         ],
@@ -83925,7 +83927,7 @@
           }
         ]
       },
-      "notes": "GEMV for Q5_K weights with FP32 activation input; kernel quantizes activations internally to Q8_K for llama-compatible dot math. Q5_K: 5-bit super-block quant with nested scales/mins.",
+      "notes": "GEMV for Q5_K weights with FP32 activation input; kernel quantizes activations internally to Q8_K for llama-compatible dot math. Q5_K: 5-bit super-block quant with nested scales/mins. On AArch64, CK_ARM_Q5K_STRIDED=1 builds the row dot with eight strided NEON lanes. The SDOT default groups consecutive terms. Compare the strided dot against CK_DEBUG_Q5K_GENERIC_DOT=1 under the same compiler contraction policy.",
       "name": "gemv_q5_k",
       "_source_file": "gemv_q5_k.json"
     },
