@@ -92,7 +92,7 @@ var searchData=
   ['sliding_5fdecode_5fimpl_5fgemma4_89',['SLIDING_DECODE_IMPL_GEMMA4',['../attention__kernels__sliding_8c.html#a5c5b435d153c3e7d24d113374c6a60ab',1,'attention_kernels_sliding.c']]],
   ['sliding_5fflash_5fimpl_90',['SLIDING_FLASH_IMPL',['../attention__kernels__sliding_8c.html#ab21dd17029fc259dee0b11f03c1e2a1f',1,'attention_kernels_sliding.c']]],
   ['sliding_5fflash_5fimpl_5fgemma4_91',['SLIDING_FLASH_IMPL_GEMMA4',['../attention__kernels__sliding_8c.html#aaffd946235fad0bbdf00158a14d39baf',1,'attention_kernels_sliding.c']]],
-  ['slot_92',['slot',['../checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc',1,'slot(const ck_diffusion_session *s, span *out, size_t offset, size_t count, size_t width):&#160;checked_diffusion_session.c'],['../rank__bpe_8c.html#ae5a83a18e7dc5a41ca78a0d40d98472b',1,'slot(const char *s, size_t n):&#160;rank_bpe.c']]],
+  ['slot_92',['slot',['../structCKSessionResidentV8.html#a7ff35d525d99741424a908fc5bbfcb1a',1,'CKSessionResidentV8::slot'],['../checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc',1,'slot(const ck_diffusion_session *s, span *out, size_t offset, size_t count, size_t width):&#160;checked_diffusion_session.c'],['../rank__bpe_8c.html#ae5a83a18e7dc5a41ca78a0d40d98472b',1,'slot(const char *s, size_t n):&#160;rank_bpe.c']]],
   ['slot_5fid_93',['slot_id',['../structPCIeDevice.html#a3acd9044981a0acf21e4bbad490782b0',1,'PCIeDevice']]],
   ['slot_5fnumber_94',['slot_number',['../structMemorySlot.html#a2ea9f80423c6a3be54933babf9d1db0f',1,'MemorySlot']]],
   ['slots_95',['slots',['../structMemoryInfo.html#af06394a062088cdac896d705b504ae9b',1,'MemoryInfo']]],

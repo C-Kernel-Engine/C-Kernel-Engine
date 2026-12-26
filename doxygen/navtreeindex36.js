@@ -1,5 +1,12 @@
 var NAVTREEINDEX36 =
 {
+"vision__kernels__bf16_8c.html#a57139580e075be2d5a65cfffc8e84898":[2,0,1,1,230,0],
+"vision__kernels__bf16_8c.html#aee95c2d2b45191471be617739a41ac0d":[2,0,1,1,230,1],
+"vision__kernels__bf16_8c_source.html":[2,0,1,1,230],
+"wide__decoder__kernels_8c.html":[2,0,1,1,231],
+"wide__decoder__kernels_8c.html#a03c83581f787c73b39cfe993776dc22b":[2,0,1,1,231,38],
+"wide__decoder__kernels_8c.html#a185c13ee3fd6647ff311e096539359e6":[2,0,1,1,231,23],
+"wide__decoder__kernels_8c.html#a1d6c3b760cc362b62007ec74dfcf223e":[2,0,1,1,231,40],
 "wide__decoder__kernels_8c.html#a2b45a9a1253f9d014bbe7044029dbdaf":[2,0,1,1,231,3],
 "wide__decoder__kernels_8c.html#a2e486675d361d419bfafea0dc151d367":[2,0,1,1,231,22],
 "wide__decoder__kernels_8c.html#a34e09b36f403dbccb6665d883b35503c":[2,0,1,1,231,28],

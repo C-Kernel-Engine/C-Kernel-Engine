@@ -28,7 +28,7 @@ var searchData=
   ['gated_5fmlp_25',['gated_mlp',['../structCKIRV2Graph.html#a6e330ed95df881c765d7fbb5f5c62d35',1,'CKIRV2Graph::gated_mlp'],['../structCKSectionConfig.html#a3348e1ea8c54d4e25647daa3685da89a',1,'CKSectionConfig::gated_mlp']]],
   ['generated_5frows_26',['generated_rows',['../structck__diffusion__seeded__request.html#afcb1842f2bb20d5c14854b2bedc25c4b',1,'ck_diffusion_seeded_request']]],
   ['generated_5ftokens_27',['generated_tokens',['../structCKSessionGenerateResultV8.html#a3dcccdadb8ba40dfffc7037d76927a12',1,'CKSessionGenerateResultV8']]],
-  ['generation_28',['generation',['../structck__checked__frame__codec.html#a4e50ba44c69ab292085480dc55156073',1,'ck_checked_frame_codec']]],
+  ['generation_28',['generation',['../structCKSessionResidentV8.html#aed4bdd0455d619c92967c4f6d253f88e',1,'CKSessionResidentV8::generation'],['../structck__checked__frame__codec.html#a4e50ba44c69ab292085480dc55156073',1,'ck_checked_frame_codec::generation']]],
   ['generator_5fsamples_29',['generator_samples',['../structCKKokoroShapeV8.html#aba74ccfb8aa33b752a027a8f1ab074f9',1,'CKKokoroShapeV8']]],
   ['generator_5fupsample_5frate_5f0_30',['generator_upsample_rate_0',['../structCKKokoroShapeLimitsV8.html#aca56d1fb4b293fe2b813a344a1bfdf28',1,'CKKokoroShapeLimitsV8']]],
   ['generator_5fupsample_5frate_5f1_31',['generator_upsample_rate_1',['../structCKKokoroShapeLimitsV8.html#af0eeae53e41136625a7fc67a21a7acf7',1,'CKKokoroShapeLimitsV8']]],
