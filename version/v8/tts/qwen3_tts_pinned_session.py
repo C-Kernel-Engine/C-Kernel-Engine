@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Persistent, bounded Qwen3-TTS generated execution for checked text lengths.
 
+Build the native tokenizer with make build/libckernel_tokenizer.so.
 The host imports weights, prepares text IDs and writes PCM. The native checked
 frame-codec shell invokes the circuit-generated prefill, frame and codec entries.
 The fixed seven-token path and optional 1..16-token path retain separate
@@ -203,6 +204,25 @@ def _view(arena, acts, name, dtype, shape):
                       offset=acts[name]["abs_offset"])
 
 
+class _PromptTokenizer:
+    """Load the pinned Qwen vocabulary and ranked merges once per session."""
+
+    def __init__(self, model_dir: Path):
+        from version.v8.scripts.true_bpe_v8 import ByteBPE
+
+        config = json.loads((model_dir / "tokenizer_config.json").read_text())
+        vocab = json.loads((model_dir / "vocab.json").read_text())
+        with (model_dir / "merges.txt").open(encoding="utf-8") as stream:
+            merges = [line.split() for line in stream
+                      if line.strip() and not line.startswith("#version:")]
+        added = [dict(token, id=int(index))
+                 for index, token in config["added_tokens_decoder"].items()]
+        self.bpe = ByteBPE({"added_tokens": added, "model": {"vocab": vocab, "merges": merges}})
+
+    def encode(self, text, *, add_special_tokens=False):
+        return self.bpe.encode(text, add_special_tokens=add_special_tokens).ids
+
+
 def _prompt_ids(model_dir: Path, text: str, tokenizer=None,
                 context_tokens: int | None = CONTEXT_TOKENS, *, base=False):
     if not isinstance(text, str) or not text.strip() or any(ord(c) < 32 for c in text):
@@ -210,8 +230,7 @@ def _prompt_ids(model_dir: Path, text: str, tokenizer=None,
     if "<|" in text or "|>" in text:
         raise ValueError("special-token syntax is unsupported in spoken text")
     if tokenizer is None:
-        from transformers import AutoTokenizer
-        tokenizer = AutoTokenizer.from_pretrained(str(model_dir), local_files_only=True)
+        tokenizer = _PromptTokenizer(model_dir)
     context = tokenizer.encode(text, add_special_tokens=False)
     prefix = tokenizer.encode("<|im_start|>assistant\n", add_special_tokens=False)
     if len(prefix) != 3:
@@ -285,7 +304,6 @@ class PinnedQwenSession:
                  speaker_vector: np.ndarray | None = None, incremental_text: bool = False,
                  codec_frames: int = CODE_FRAMES):
         from safetensors import safe_open
-        from transformers import AutoTokenizer
 
         if incremental_text and not runtime_prompts:
             raise ValueError("incremental text requires runtime prompts")
@@ -356,7 +374,7 @@ class PinnedQwenSession:
         self._cancel_requested = threading.Event()
         self._cancel_callback = CancelCallback(
             lambda _context: int(self._cancel_requested.is_set()))
-        self._tokenizer = AutoTokenizer.from_pretrained(str(self.model_dir), local_files_only=True)
+        self._tokenizer = _PromptTokenizer(self.model_dir)
         self.text_ids, self.codec_ids = _prompt_ids(
             self.model_dir, DEFAULT_TEXT, self._tokenizer, base=self._speaker is not None)
         self.load_seconds = time.monotonic() - started
@@ -485,14 +503,10 @@ def main() -> int:
             if args.speaker_vector.stat().st_size > 8192:
                 raise ValueError("oversized speaker vector file")
             speaker = check_speaker(np.load(args.speaker_vector, allow_pickle=False, mmap_mode="r"))
-        if args.runtime_prompts:
-            from transformers import AutoTokenizer
-            tokenizer = AutoTokenizer.from_pretrained(str(args.model_dir),
-                                                       local_files_only=True)
-            _prompt_ids(args.model_dir, args.text, tokenizer, context_tokens=None, base=speaker is not None)
-        else:
-            _prompt_ids(args.model_dir, args.text, base=speaker is not None)
-    except (OSError, EOFError, ValueError) as exc:
+        _prompt_ids(args.model_dir, args.text,
+                    context_tokens=None if args.runtime_prompts else CONTEXT_TOKENS,
+                    base=speaker is not None)
+    except (OSError, EOFError, ValueError, RuntimeError) as exc:
         parser.error(str(exc))
     with tempfile.TemporaryDirectory(prefix="cke-qwen3tts-") as temp:
         session = PinnedQwenSession(args.model_dir, Path(temp),

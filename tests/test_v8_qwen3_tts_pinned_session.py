@@ -25,6 +25,16 @@ SECOND_FIXTURE = (Path(__file__).resolve().parents[1] / "tests/fixtures/tts"
 
 
 class Qwen3TTSPinnedSessionTest(unittest.TestCase):
+    @unittest.skipUnless(os.getenv("CKE_QWEN3_TTS_MODEL_DIR"), "pinned CustomVoice checkpoint required")
+    def test_native_prompt_matches_publisher_role_and_text_ids(self):
+        model = Path(os.environ["CKE_QWEN3_TTS_MODEL_DIR"])
+        with np.load(SECOND_FIXTURE.with_name("qwen3_tts_customvoice_reference.npz")) as fixture:
+            expected = fixture["text_token_ids"].ravel()
+        text_ids, _ = _prompt_ids(model, DEFAULT_TEXT)
+        # The talker inserts three TTS controls after the role and omits the chat suffix.
+        np.testing.assert_array_equal(text_ids[:3], expected[:3])
+        np.testing.assert_array_equal(text_ids[6:], expected[3:-5])
+
     def test_incremental_rows_cover_each_text_token_then_eos_and_pad(self):
         from version.v8.tts.qwen3_tts_base_prompt import incremental_prompt_plan
 
