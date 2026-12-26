@@ -60,13 +60,15 @@ def _sha256(path: Path) -> str:
 
 
 def synthesize(text: str, config: Path, bundle: Path, output: Path,
-               seed: int, *, technical_mode: str = "natural") -> dict:
+               seed: int, *, technical_mode: str = "natural",
+               prefer_sentence_breaks: bool = False) -> dict:
     if seed < 0 or seed > (1 << 64) - 1:
         raise SpeechError("seed must be an unsigned 64-bit integer")
     if output.exists() or output.is_symlink():
         raise SpeechError("output already exists")
     start = time.monotonic()
-    plan = prepare(text, config, bundle, technical_mode=technical_mode)
+    plan = prepare(text, config, bundle, technical_mode=technical_mode,
+                   prefer_sentence_breaks=prefer_sentence_breaks)
     if len(plan["chunks"]) > MAX_CHUNKS:
         raise SpeechError(f"aggregate WAV supports at most {MAX_CHUNKS} chunks")
     if seed > (1 << 64) - len(plan["chunks"]):
@@ -152,6 +154,7 @@ def synthesize(text: str, config: Path, bundle: Path, output: Path,
             "bundle_identity_sha256": plan["bundle_identity_sha256"],
             "bundle_manifest_sha256": plan["bundle_manifest_sha256"],
             "technical_mode": technical_mode,
+            "prefer_sentence_breaks": prefer_sentence_breaks,
             "pronunciation_expansions": plan.get("pronunciation_expansions", []),
             "output": str(output)}
 
@@ -165,6 +168,8 @@ def main() -> int:
     parser.add_argument("--bundle-dir", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument("--prefer-sentence-breaks", action="store_true",
+                        help="Allow connector words after sentence breaks without a penalty")
     parser.add_argument("--technical-mode", choices=("natural", "exact"),
                         default="natural")
     parser.add_argument("--report", type=Path)
@@ -178,7 +183,8 @@ def main() -> int:
             raise SpeechError("report already exists")
         text = args.text_file.read_text() if args.text_file else sys.stdin.read()
         report = synthesize(text, args.config, args.bundle_dir, args.output,
-                            args.seed, technical_mode=args.technical_mode)
+                            args.seed, technical_mode=args.technical_mode,
+                            prefer_sentence_breaks=args.prefer_sentence_breaks)
         if args.report:
             with args.report.open("x", encoding="utf-8") as stream:
                 json.dump(report, stream, indent=2)

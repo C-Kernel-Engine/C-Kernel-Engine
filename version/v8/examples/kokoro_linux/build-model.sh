@@ -13,4 +13,4 @@ python "$t/build_kokoro_dispatch_bundle.py" --bump-dir "$OUT/bump" \
     --voice-bank "$OUT/af_heart.ckvoice" --runtime-lengths --runtime-experimental-range \
     --conv-provider avx2_parallel --conv-workers 8 --output-dir "$OUT/bundle"
 python "$t/build_kokoro_lexicon_frontend.py" --config "$KOKORO_DIR/config.json" \
-    --misaki-us-gold "$US_GOLD" --output-dir "$OUT/frontend"
+    --misaki-us-gold "$US_GOLD" --include-us-silver --output-dir "$OUT/frontend"

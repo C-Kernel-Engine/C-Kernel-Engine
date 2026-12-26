@@ -7,6 +7,7 @@ Python reference model only. It does not certify generated C waveform execution.
 import argparse
 import hashlib
 import importlib.metadata
+import io
 import json
 from pathlib import Path
 
@@ -24,6 +25,16 @@ MANIFEST = json.loads((ROOT / 'version/v8/tts/reference/fixture_manifest.json').
 
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def load_capture(root, manifest, name):
+    """Use the exact file whose digest was checked, including renamed captures."""
+    entry = manifest['tensors'][name]
+    path = root / entry['file']
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != entry['sha256']:
+        raise RuntimeError(f'capture hash mismatch: {path}')
+    return np.load(io.BytesIO(data), allow_pickle=False)
 
 
 def metrics(reference, actual):
@@ -59,6 +70,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--model-dir', required=True, type=Path)
     parser.add_argument('--capture-dir', required=True, type=Path)
+    parser.add_argument('--thread-sweep', action='store_true',
+                        help='Repeat the same PyTorch inputs at 1, 4 and 8 threads')
     args = parser.parse_args()
     model_dir = args.model_dir.resolve()
     capture_root = args.capture_dir.resolve()
@@ -77,11 +90,12 @@ def main():
         path = model_dir / name
         if digest(path) != expected:
             raise RuntimeError(f'asset hash mismatch: {path}')
-    for name in ('waveform_f32', 'generator_initial_phase_random',
-                 'generator_harmonic_gaussian', 'generator_source_gaussian'):
-        path = capture_root / capture_manifest['tensors'][name]['file']
-        if digest(path) != capture_manifest['tensors'][name]['sha256']:
-            raise RuntimeError(f'capture hash mismatch: {path}')
+    fixture_wav = load_capture(capture_root, capture_manifest, 'waveform_f32')
+    random_values = {
+        key: torch.from_numpy(load_capture(capture_root, capture_manifest, name))
+        for key, name in (('phase', 'generator_initial_phase_random'),
+                          ('harmonic', 'generator_harmonic_gaussian'),
+                          ('source', 'generator_source_gaussian'))}
     torch.set_grad_enabled(False)
     torch.set_num_threads(1)
     Fixture.setUpClass()
@@ -152,25 +166,24 @@ def main():
         module = modules['decoder.generator.noise_convs.0']
         generator = modules['decoder.generator']
         source_module = modules['decoder.generator.m_source']
-        random_values = {
-            'phase': torch.from_numpy(np.load(capture_root / 'generator_initial_phase_random.npy')),
-            'harmonic': torch.from_numpy(np.load(capture_root / 'generator_harmonic_gaussian.npy')),
-            'source': torch.from_numpy(np.load(capture_root / 'generator_source_gaussian.npy')),
-        }
+        if not np.array_equal(random_values['harmonic'].numpy(), case.oracle['gaussian']):
+            raise RuntimeError('live and generated harmonic excitation differ')
 
         def run(replacement=None, f0_override=None):
             hooks = []
             captured = {}
             original_rand, original_randn_like = torch.rand, torch.randn_like
+            pending = random_values.copy()
+
             def fixed_rand(*shape, **kwargs):
                 if tuple(shape) == (1, 9):
-                    return random_values['phase'].clone()
+                    return pending.pop('phase').clone()
                 return original_rand(*shape, **kwargs)
             def fixed_randn_like(value, *args, **kwargs):
                 if tuple(value.shape) == (1, 61800, 9):
-                    return random_values['harmonic'].clone()
+                    return pending.pop('harmonic').clone()
                 if tuple(value.shape) == (1, 61800, 1):
-                    return random_values['source'].clone()
+                    return pending.pop('source').clone()
                 return original_randn_like(value, *args, **kwargs)
             def bind_f0(_module, inputs):
                 actual = inputs[2]
@@ -201,6 +214,8 @@ def main():
             try:
                 output = model(phonemes, style, speed=1.0, return_output=True)
                 captured['audio'] = output.audio.detach().cpu().numpy().copy()
+                if pending:
+                    raise RuntimeError(f'unused captured draws: {sorted(pending)}')
                 return captured
             finally:
                 torch.rand, torch.randn_like = original_rand, original_randn_like
@@ -208,7 +223,6 @@ def main():
                     hook.remove()
 
         baseline = run()
-        fixture_wav = np.load(capture_root / capture_manifest['tensors']['waveform_f32']['file'])
         baseline_report = baseline_reproduction({
             'f0': f0_reference, 'source': source_reference,
             'first_source_conv': baseline_conv, 'waveform': fixture_wav}, {
@@ -217,6 +231,19 @@ def main():
             'waveform': baseline['audio']})
         baseline_mismatch = baseline_report['status'] == 'fail'
         print(json.dumps(baseline_report), flush=True)
+        if args.thread_sweep:
+            try:
+                for threads in (1, 4, 8):
+                    torch.set_num_threads(threads)
+                    first, repeat = run(), run()
+                    print(json.dumps({
+                        'case': 'torch_thread_replay', 'threads': torch.get_num_threads(),
+                        'vs_one_thread': {k: metrics(baseline[k].ravel(), v.ravel())
+                                          for k, v in first.items()},
+                        'vs_repeat': {k: metrics(v.ravel(), repeat[k].ravel())
+                                      for k, v in first.items()}}), flush=True)
+            finally:
+                torch.set_num_threads(1)
         # The interventions below compare with this live baseline. Retained
         # captures remain separate reference evidence when dispatch differs.
         f0_substitution = run(f0_override=f0_generated)

@@ -242,7 +242,8 @@ def _legal_boundary(tokens: list, first: int, end: int,
 
 
 def plan_tokens(text: str, tokens: list, vocab: dict[str, int],
-                supported_counts: set[int]) -> list[dict]:
+                supported_counts: set[int], *,
+                prefer_sentence_breaks: bool = False) -> list[dict]:
     """Choose checked request boundaries from one full-context G2P pass."""
     if not text.strip():
         raise TextPlanError("empty text")
@@ -280,7 +281,10 @@ def plan_tokens(text: str, tokens: list, vocab: dict[str, int],
                     tokens, first, end, allow_connector_tail=True):
                 forced_connector = (end < len(tokens) and
                     tokens[end - 1].text.strip().casefold() in _CONNECTORS)
+                # "The" and "A" naturally start a new sentence. Penalizing
+                # that boundary can split both sentences into fragments.
                 starts_connector = (end < len(tokens) and
+                    (not prefer_sentence_breaks or _boundary_rank(tokens[end - 1]) != 2) and
                     tokens[end].text.strip().casefold() in _CONNECTORS)
                 candidates.append((end, ps, _boundary_rank(tokens[end - 1]),
                                    count, int(forced_connector), int(starts_connector)))
@@ -352,7 +356,8 @@ def plan_tokens(text: str, tokens: list, vocab: dict[str, int],
 
 
 def prepare(text: str, config_path: Path, bundle_path: Path,
-            *, technical_mode: str = "natural") -> dict:
+            *, technical_mode: str = "natural",
+            prefer_sentence_breaks: bool = False) -> dict:
     global _PINNED_PIPELINE, _PINNED_PIPELINE_PID
     spoken_text = text.strip()
     if not spoken_text:
@@ -417,7 +422,8 @@ def prepare(text: str, config_path: Path, bundle_path: Path,
         tokens, path_expansions = expand_technical_paths(
             tokens, lambda word: pipeline.g2p(word)[0], technical_mode)
     expansions = decimal_expansions + path_expansions
-    chunks = plan_tokens(spoken_text, tokens, vocab, set(counts))
+    chunks = plan_tokens(spoken_text, tokens, vocab, set(counts),
+                         prefer_sentence_breaks=prefer_sentence_breaks)
     return {
         "schema": SCHEMA,
         "language": "en-us",
@@ -427,6 +433,7 @@ def prepare(text: str, config_path: Path, bundle_path: Path,
         "full_reference_phonemes": reference_phonemes,
         "planned_phonemes": _phonemes(tokens),
         "technical_mode": technical_mode,
+        "prefer_sentence_breaks": prefer_sentence_breaks,
         "pronunciation_expansions": expansions,
         "normalizations": (["trimmed boundary whitespace"] if text != spoken_text else []) +
                           (["explicit technical decimal pronunciation"]
@@ -450,6 +457,8 @@ def main() -> int:
     source.add_argument("--text-file", type=Path)
     parser.add_argument("--config", required=True, type=Path)
     parser.add_argument("--bundle-dir", required=True, type=Path)
+    parser.add_argument("--prefer-sentence-breaks", action="store_true",
+                        help="Allow connector words after sentence breaks without a penalty")
     parser.add_argument("--technical-mode", choices=("natural", "exact"),
                         default="natural")
     parser.add_argument("--output", required=True, type=Path)
@@ -457,7 +466,8 @@ def main() -> int:
     try:
         text = args.text if args.text is not None else args.text_file.read_text()
         plan = prepare(text, args.config, args.bundle_dir,
-                       technical_mode=args.technical_mode)
+                       technical_mode=args.technical_mode,
+                       prefer_sentence_breaks=args.prefer_sentence_breaks)
         serialized = json.dumps(plan, ensure_ascii=False, indent=2) + "\n"
         descriptor = os.open(args.output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(descriptor, "w", encoding="utf-8") as stream:

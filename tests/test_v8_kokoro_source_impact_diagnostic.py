@@ -6,11 +6,12 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import unittest
 
 import numpy as np
 
-from tests.diagnose_kokoro_source_waveform import baseline_reproduction
+from tests.diagnose_kokoro_source_waveform import baseline_reproduction, load_capture
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -47,6 +48,19 @@ def emit(name, status, reason="", **details):
 
 
 class KokoroSourceImpactDiagnosticTest(unittest.TestCase):
+    def test_verified_capture_is_the_array_used_for_replay(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / 'verified.npy'
+            np.save(path, np.ones(9, np.float32))
+            np.save(root / 'generator_initial_phase_random.npy', np.zeros(9, np.float32))
+            name = 'generator_initial_phase_random'
+            manifest = {'tensors': {name: {'file': path.name, 'sha256': sha256_file(path)}}}
+            np.testing.assert_array_equal(load_capture(root, manifest, name), np.ones(9))
+            np.save(path, np.zeros(9, np.float32))
+            with self.assertRaisesRegex(RuntimeError, 'capture hash mismatch'):
+                load_capture(root, manifest, name)
+
     def test_baseline_reports_every_checkpoint_before_failure(self):
         reference = {name: np.array([0., 1.], np.float32)
                      for name in ('f0', 'source', 'first_source_conv', 'waveform')}

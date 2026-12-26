@@ -90,6 +90,16 @@ class KokoroAccessibilityTextPlanTest(unittest.TestCase):
               fixture_sha256=planner.sha256(FIXTURE),
               cases=len(CASES))
 
+    def test_article_after_period_can_start_a_chunk(self):
+        tokens = [SimpleNamespace(text=word, whitespace=space, phonemes=sound)
+                  for word, space, sound in [
+                      ("Read", "", "ɹˈid"), (".", " ", "."),
+                      ("The", " ", "ðə"), ("test", "", "tˈɛst"), (".", "", ".")]]
+        chunks = planner.plan_tokens("Read. The test.", tokens, VOCAB, set(range(3, 15)),
+                                     prefer_sentence_breaks=True)
+        self.assertEqual([chunk["source_text"] for chunk in chunks],
+                         ["Read.", "The test."])
+
     def test_sentence_list_and_equation_boundaries(self):
         expected = (
             ["Dr. Smith has 12 words."],
