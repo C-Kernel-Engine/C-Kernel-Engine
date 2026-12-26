@@ -130,6 +130,35 @@ class KokoroGeneratedProsodyCompleteTest(unittest.TestCase):
                          manifest['tensors']['waveform_f32']['sha256'])
         return arrays, meta
 
+    def first_adain_errors(self, shared, output, direct, style):
+        """Separate local AdaIN error from drift already in the shared scan."""
+        norm, _ = verified_fixture('prosody_norm')
+        np.testing.assert_array_equal(style, self.duration['predictor_style'])
+        affine = norm['F0_fc_weight'].astype(np.float64) @ style + norm['F0_fc_bias']
+        gamma, beta = np.split(affine[:, None], 2)
+
+        def replay(features):
+            # Reduce over active frames only, with population variance.
+            x = features.astype(np.float64).T
+            centered = x - x.mean(axis=1, keepdims=True)
+            variance = np.mean(centered ** 2, axis=1, keepdims=True)
+            normalized = centered / np.sqrt(variance + 1e-5)
+            scaled = (normalized * norm['F0_norm_weight'].reshape(-1, 1)
+                      + norm['F0_norm_bias'].reshape(-1, 1))
+            return (1 + gamma) * scaled + beta
+
+        native = replay(shared)
+        pinned = replay(direct['predictor_shared_0'])
+        propagated = np.abs(native - pinned)
+        index = np.unravel_index(propagated.argmax(), propagated.shape)
+        return {
+            'native_local': float(np.max(np.abs(output - native))),
+            'reference_local': float(np.max(np.abs(
+                direct['predictor_F0_0_norm1'] - pinned))),
+            'propagated': float(propagated[index]),
+            'propagated_index': [int(value) for value in index],
+        }
+
     def test_direct_full_model_f0_inner_checkpoints_localize_drift(self):
         direct, meta = self.fine_f0_fixture()
         arena = self.arena()
@@ -160,6 +189,7 @@ class KokoroGeneratedProsodyCompleteTest(unittest.TestCase):
             ('f0_block2_conv1', 'predictor_F0_2_conv2', 'channel'),
         )
         results = {}
+        active = {}
         for name, reference_name, layout in checkpoints:
             reference = direct[reference_name]
             item = self.buffers[name]
@@ -182,6 +212,7 @@ class KokoroGeneratedProsodyCompleteTest(unittest.TestCase):
                 actual = np.ndarray((channels, stride), np.float32,
                                     buffer=arena, offset=item['abs_offset'])[:, :length]
             self.assertTrue(np.isfinite(actual).all(), name)
+            active[name] = actual
             error = np.abs(actual - reference)
             index = np.unravel_index(np.argmax(error), error.shape)
             maximum = float(error[index])
@@ -193,6 +224,9 @@ class KokoroGeneratedProsodyCompleteTest(unittest.TestCase):
                 'actual': float(actual[index]),
                 'reference': float(reference[index]),
             }
+        local = self.first_adain_errors(
+            active['prosody_shared_features'], active['f0_norm0_output'],
+            direct, self.view(arena, 'predictor_style')[:128])
         eager_meta = json.loads((ROOT / 'tests/fixtures/tts/'
             'kokoro_encoder_pinned.json').read_text())
         self.assertEqual(eager_meta['attention_implementation'], 'eager')
@@ -237,12 +271,15 @@ class KokoroGeneratedProsodyCompleteTest(unittest.TestCase):
             'max_diff': results['f0_norm0_output']['max_abs'],
             'tolerance': 1e-5,
             'checkpoints': results,
+            'first_adain_fp64': local,
             'configuration': '36 phonemes; A=103; 2A=206; af_heart',
             'reproduction_command': 'python3 -m unittest '
                 'tests.test_v8_kokoro_generated_prosody_complete.'
                 'KokoroGeneratedProsodyCompleteTest.'
                 'test_direct_full_model_f0_inner_checkpoints_localize_drift',
         }))
+        self.assertLessEqual(local['native_local'], 2e-6, local)
+        self.assertLessEqual(local['reference_local'], 2e-6, local)
 
     def test_pinned_pytorch_same_input_replay_separates_upstream_and_local_error(self):
         try:
