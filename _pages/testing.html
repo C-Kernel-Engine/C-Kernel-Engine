@@ -116,6 +116,14 @@ make llamacpp-parity-full</code></pre>
   <p>The smoke test compiles <code>test-kernel-parity.cpp</code> directly.
     For rolling upstream checks, run <code>python scripts/run_llamacpp_rolling_compat.py</code>.
     Its report includes Q4/Q6 graphs and FP16 attention and GEMM.
+    The rolling CPU probe requires CMake 3.19+ and records the compile command
+    for <code>ggml-quants.c</code>. Only this translation unit receives
+    <code>-ffp-contract=off</code> so Q8_K rounds the product before adding
+    the nearest-integer constant. Explicit SIMD dot instructions remain enabled.
+    A fused multiply-add can change a half-bin decision and its block sum.
+    Compare the compiler flags, ISA, thread count and graph path alongside the
+    upstream revision before diagnosing a mismatch. The badge covers this
+    reference profile. Other builds may use different rounding.
     Set <code>CK_LLAMA_ROLLING_CAPTURE_MODEL</code> to a supported local GGUF
     to include callback evidence. Missing capture evidence leaves rolling
     compatibility incomplete.</p>
