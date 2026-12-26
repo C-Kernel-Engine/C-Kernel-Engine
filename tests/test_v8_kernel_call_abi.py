@@ -71,6 +71,9 @@ class V8KernelCallABITests(unittest.TestCase):
         registry = build_ir_v8.load_kernel_registry()
         self.assertEqual(provider["prefill_append_min_prefix"], 64)
         self.assertEqual(provider["prefill_append_alignment"], 64)
+        self.assertEqual(provider["prefill_resident_alignment"], 1)
+        self.assertEqual(build_ir_v8.load_kernel_call_abis()[kernel_id]
+                         ["prefill_resident_alignment"], 1)
         self.assertEqual(build_ir_v8.load_kernel_call_abis()[kernel_id]
                          ["prefill_append_min_prefix"], 64)
         self.assertEqual(build_ir_v8.load_kernel_call_abis()[kernel_id]

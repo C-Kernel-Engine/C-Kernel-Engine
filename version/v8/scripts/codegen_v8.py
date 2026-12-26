@@ -2337,6 +2337,30 @@ def _prefill_row_group_alignment(ops: list[Dict[str, Any]]) -> int:
     return math.lcm(*groups) if groups else 1
 
 
+def _resident_append_alignment(ops: list[Dict[str, Any]]) -> int:
+    """Intersect prior-cache phases with every selected projection row group."""
+    phases = [_prefill_row_group_alignment(ops)]
+    for op in ops:
+        if op.get("prefill_history_scope") == "current_chunk":
+            raise RuntimeError("resident append requires prior-cache attention")
+        if (op.get("op") not in {"attn", "attention"} and
+                not any(k in op for k in ("prefill_append_alignment",
+                                          "prefill_resident_alignment",
+                                          "prefill_history_scope"))):
+            continue
+        phase = op.get("prefill_resident_alignment")
+        ordinary = op.get("prefill_append_alignment")
+        minimum = op.get("prefill_append_min_prefix")
+        if (op.get("prefill_history_scope") != "prior_cache" or
+                any(type(n) is not int or n < 1 for n in (ordinary, phase, minimum))
+                or ordinary % phase):
+            raise RuntimeError("missing or invalid resident append phase contract")
+        phases.append(phase)
+    if len(phases) == 1:
+        raise RuntimeError("resident append needs a prior-cache provider")
+    return math.lcm(*phases)
+
+
 def _prefill_phase_decode_ops(
     decode_ops: list[Dict[str, Any]],
     prefill_ops: list[Dict[str, Any]],
@@ -3194,6 +3218,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--layout", type=Path, required=True, help="Memory layout JSON")
     ap.add_argument("--output", type=Path, required=True, help="Output C file")
     ap.add_argument("--prefill", type=Path, default=None, help="Optional lowered prefill IR for decoder runtimes")
+    ap.add_argument("--resident-append", action="store_true",
+                    help="Emit a separate map-qualified resident suffix entry")
     ap.add_argument("--prefill-layout", type=Path, default=None, help="Optional prefill layout JSON for hybrid decode+prefill runtimes")
     ap.add_argument("--init", type=Path, default=None, help="Optional init_call.json")
     ap.add_argument("--generation-config", type=Path, default=None, help="Optional generation_config.json")
@@ -3287,6 +3313,14 @@ def main(argv: list[str] | None = None) -> int:
                 raise RuntimeError("invalid selected prefill append alignment")
             ir_obj.setdefault("config", {})["prefill_append_alignment"] = (
                 math.lcm(*append_alignments))
+
+    config = ir_obj.setdefault("config", {})
+    config.pop("prefill_resident_alignment", None)
+    if args.resident_append:
+        phase = _resident_append_alignment((prefill_obj or {}).get("operations", []))
+        if phase >= config["prefill_append_alignment"] or config["prefill_append_alignment"] % phase:
+            raise RuntimeError("no finer resident append phase available")
+        config["prefill_resident_alignment"] = phase
 
     init_call_obj = None
     init_path = args.init if args.init is not None else args.ir.parent / "init_call.json"

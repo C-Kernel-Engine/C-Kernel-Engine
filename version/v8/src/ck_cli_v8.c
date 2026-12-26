@@ -181,6 +181,8 @@ typedef struct {
     ck_model_prefill_append_row_group_v8_fn prefill_append_row_group;
     get_int_t prefill_append_min_prefix;
     get_int_t prefill_append_alignment;
+    get_int_t resident_append_alignment;
+    embed_t embed_resident_suffix;
     prefill_t prefill;  /* ck_prefill for batched prefill (optional) */
     write_embeddings_t write_embeddings;
     embed_tokens_at_t embed_tokens_at;
@@ -1908,6 +1910,8 @@ static bool load_model_api(const char *lib_path, ModelAPI *api) {
     CK_BIND_MODEL(ck_model_prefill_append_row_group, prefill_append_row_group);
     CK_BIND_MODEL(ck_model_prefill_append_min_prefix, prefill_append_min_prefix);
     CK_BIND_MODEL(ck_model_prefill_append_alignment, prefill_append_alignment);
+    CK_BIND_MODEL(ck_model_resident_append_alignment, resident_append_alignment);
+    CK_BIND_MODEL(ck_model_embed_resident_suffix, embed_resident_suffix);
     CK_BIND_MODEL(ck_prefill, prefill);
     CK_BIND_MODEL(ck_model_write_embeddings, write_embeddings);
     CK_BIND_MODEL(ck_model_embed_tokens_at, embed_tokens_at);
@@ -2767,6 +2771,7 @@ static int run_token_ids(ModelAPI *api, CLIOptions *opt, int32_t *ids, int n, in
 
     int max_tokens = opt->max_tokens > 0 ? opt->max_tokens : CK_CLI_DEFAULT_MAX_TOKENS;
     int existing_tokens = 0;
+    embed_t append = api->embed;
     if (opt->continue_state) {
         if (!api->get_active_tokens ||
             (existing_tokens = api->get_active_tokens()) <= 0 ||
@@ -2780,20 +2785,30 @@ static int run_token_ids(ModelAPI *api, CLIOptions *opt, int32_t *ids, int n, in
         if (n != 1) {
             const int minimum = api->prefill_append_min_prefix
                 ? api->prefill_append_min_prefix() : 0;
-            const int alignment = api->prefill_append_alignment
+            int alignment = api->prefill_append_alignment
                 ? api->prefill_append_alignment() : 0;
             const int row_group = api->prefill_append_row_group
                 ? api->prefill_append_row_group() : 0;
-            if (minimum < 1 || alignment < 2 || row_group < 1 ||
+            const bool supported = minimum >= 1 && alignment >= 2 && row_group >= 1;
+            if (supported && opt->resident && api->resident_append_alignment &&
+                api->embed_resident_suffix) {
+                const int phase = api->resident_append_alignment();
+                if (phase > 0 && alignment % phase == 0 && phase % row_group == 0) {
+                    alignment = phase;
+                    append = api->embed_resident_suffix;
+                }
+            }
+            if (!supported ||
                 existing_tokens < minimum ||
                 existing_tokens % alignment != 0 ||
                 existing_tokens % row_group != 0) {
                 if (opt->resident) {
-                    int rows = minimum < 1 || alignment < 2 || row_group < 1 ? n : 0;
+                    int rows = supported ? 0 : n;
                     while (rows < n && (
                            existing_tokens + (int64_t)rows < minimum ||
                            (existing_tokens + (int64_t)rows) % alignment ||
                            (existing_tokens + (int64_t)rows) % row_group)) ++rows;
+                    if (append != api->embed && n - rows == 1) ++rows;
                     opt->resident->decode_rows = rows;
                 } else {
                     fprintf(stderr, "Error: unsupported multi-token continuation split\n");
@@ -2901,7 +2916,7 @@ static int run_token_ids(ModelAPI *api, CLIOptions *opt, int32_t *ids, int n, in
                 return -1;
             }
         }
-        if (bridge < n && api->embed(ids + bridge, n - bridge) != 0) {
+        if (bridge < n && append(ids + bridge, n - bridge) != 0) {
             if (cli_cancel_requested(opt)) goto prefill_done;
             fprintf(stderr, "[Model] embed failed\n");
             free(ids);

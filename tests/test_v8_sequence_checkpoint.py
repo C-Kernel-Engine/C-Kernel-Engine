@@ -60,6 +60,12 @@ class SequenceCheckpointTests(unittest.TestCase):
                 self.seen.append(token)
                 return 0
 
+        self.assertEqual(plan("P64,D3,P149", 216, 64, 4, 1),
+                         [("prompt", 0, 64), ("decode", 64, 67),
+                          ("bridge", 67, 68), ("prompt", 68, 216)])
+        self.assertEqual(plan("P67,P2", 69, 64, 4, 1, resident_suffix=True)[-1],
+                         ("bridge", 67, 69))
+        self.assertEqual(plan("P67,P2", 69, 64, 4, 4)[-1], ("prompt", 68, 69))
         spans = plan("P64,D3,P65", 132, 64, 64, 1)
         self.assertEqual(spans, [("prompt", 0, 64), ("decode", 64, 67),
                                  ("bridge", 67, 128), ("prompt", 128, 132)])
@@ -516,6 +522,11 @@ int ck_model_get_vocab_size(void) { return 4; }
 int ck_model_prefill_append_row_group(void) { return 1; }
 int ck_model_prefill_append_min_prefix(void) { return 4; }
 int ck_model_prefill_append_alignment(void) { return 4; }
+int ck_model_resident_append_alignment(void) { return position == 10 ? 2 : 3; }
+int ck_model_embed_resident_suffix(const int32_t *tokens, int count) {
+    if (position != 10 || count < 2) return -1;
+    return ck_model_embed_tokens(tokens, count);
+}
 float *ck_model_get_logits(void) { return logits; }
 int ck_model_get_logits_stride(void) { return 0; }
 int ck_model_can_encode_text(void) { return 1; }
@@ -727,6 +738,10 @@ int main(int argc, char **argv) {
     assert(ck_session_v8_generate_resident_ids(session, &multi, five, 1,
         NULL, NULL, &multi_result, &stale) == CK_SESSION_V8_ERROR_INVALID_ARGUMENT);
     assert(get_state() == 10);
+    assert(ck_session_v8_generate_resident_ids(session, &multi, five, 4,
+        NULL, NULL, &multi_result, &live) == 0);
+    assert(live.position == 14 && live.decode_rows == 0);
+    assert(get_embed_seen() == 10 && get_state() == 14);
     assert(ck_session_v8_reset(session) == 0);
     assert(ck_session_v8_generate_resident_ids(session, &multi, five, 1,
         NULL, NULL, &multi_result, &live) == CK_SESSION_V8_ERROR_INVALID_ARGUMENT);

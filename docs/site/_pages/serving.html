@@ -327,6 +327,31 @@ anyone up.</p>
   <code>suffix_tokens</code>, <code>decode_prompt_rows</code> and
   <code>committed_tokens</code>. Timing per input row counts computed rows only.
   Standard usage includes the full logical prompt and its cached count.</p>
+<h4 id="resident-append">Choosing a smaller resident append boundary</h4>
+<p>For experimental text bundles, lower the calls with the current kernel maps.
+  Add <code>--resident-append</code> to the existing
+  <code>version/v8/scripts/codegen_v8.py</code> command with decode and prefill
+  layouts, then rebuild the generated library and session. This option requires
+  an explicit prior-cache phase on each attention provider. Older lowered calls
+  need regeneration. Ordinary checkpoint append keeps its original alignment.</p>
+<p>The generated <code>ck_model_resident_append_alignment()</code> returns
+  the least common multiple of the resident phases and all projection row
+  groups. Only resident execution calls <code>ck_model_embed_resident_suffix</code>
+  with two or more new IDs. Both entries share capacity and minimum-prefix
+  checks. The tiled F16 provider accepts any query start after 64 committed
+  rows. A four-row projection group then permits starts at 64, 68, 72 and
+  so on. From 67 committed IDs and 149 new IDs, decode one new ID and prefill
+  148. Older bundles still bridge to their ordinary boundary.</p>
+<p>Run the resident composition probe above with 216 IDs and
+  <code>--schedule P68,P148 --schedule P124,P92 --schedule P64,P4,P60,P88 --schedule P212,P4</code>.
+  Separately check <code>--schedule P64,D3,P149 --schedule P64,D4,P60,P88</code>.
+  The two mixed schedules should agree with each other. On the tested Ryzen
+  Qwen3.8 Dense bundle they differ from cold prefill. The probe reports
+  <code>DIFFERENT</code> in that case. Keep the option disabled for workloads
+  requiring exact cold parity. Measure the actual server path with
+  <code>python -m server.resident_acceptance BUNDLE --extra-bytes 3000000000 --extra-repeats 144 --out report.json</code>
+  and compare <code>decode_prompt_rows</code> and prefill time against a
+  separately built control on the same host.</p>
 <pre><code>python -m server.resident_acceptance BUNDLE --extra-bytes 3000000000 --out probe.json</code></pre>
 <p>Run once per generated bundle. The synthetic test compares interleaved
   A/B/A with uninterrupted C/C on the same schedule. Add

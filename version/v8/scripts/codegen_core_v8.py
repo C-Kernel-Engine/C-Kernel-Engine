@@ -3724,7 +3724,36 @@ CK_EXPORT int32_t ck_model_audio_prompt_token_id(int index) {{
             f"        if (g_model->pos > 0 && g_model->pos < "
             f"{prefill_append_min_prefix}) return -3;\n"
         )
-    if prefill_append_alignment > 1:
+    resident = config.get("prefill_resident_alignment")
+    embed_entry = "CK_EXPORT int ck_model_embed_tokens(const int32_t *tokens, int count)"
+    resident_wrappers = ""
+    if resident is not None:
+        if (type(resident) is not int or resident < 1 or
+                not prefill_append_min_prefix or prefill_append_alignment % resident or
+                resident % prefill_append_row_group or uses_persistent_cross_kv_cache):
+            raise RuntimeError("invalid resident append alignment")
+        embed_entry = "static int ck_embed_phase(const int32_t *tokens, int count, int alignment)"
+        prefill_append_guard += (
+            "        if (g_model->pos > 0 && g_model->pos % alignment != 0) return -3;\n"
+        )
+        resident_wrappers = f"""
+CK_EXPORT int ck_model_embed_tokens(const int32_t *tokens, int count) {{
+    return ck_embed_phase(tokens, count, {prefill_append_alignment});
+}}
+
+#ifdef CK_HAS_PREFILL
+CK_EXPORT int ck_model_resident_append_alignment(void) {{
+    return {resident};
+}}
+
+CK_EXPORT int ck_model_embed_resident_suffix(const int32_t *tokens, int count) {{
+    if (!g_model || g_model->pos < {prefill_append_min_prefix} ||
+        g_model->pos % {resident} != 0 || count < 2) return -3;
+    return ck_embed_phase(tokens, count, {resident});
+}}
+#endif
+"""
+    elif prefill_append_alignment > 1:
         prefill_append_guard += (
             f"        if (g_model->pos > 0 && g_model->pos % "
             f"{prefill_append_alignment} != 0) return -3;\n"
@@ -4222,7 +4251,7 @@ CK_EXPORT int ck_model_prefill_append_alignment(void) {{
     return {prefill_append_alignment};
 }}
 
-CK_EXPORT int ck_model_embed_tokens(const int32_t *tokens, int count) {{
+{embed_entry} {{
     if (!g_model || !tokens || count <= 0) return -1;
     if (g_model->pos < 0 || g_model->pos > MAX_SEQ_LEN ||
         count > MAX_SEQ_LEN - g_model->pos) return -3;
@@ -4258,7 +4287,7 @@ CK_EXPORT int ck_model_embed_tokens(const int32_t *tokens, int count) {{
     return 0;
 }}
 
-/* Forward pass (after embed_tokens) */
+{resident_wrappers}/* Forward pass (after embed_tokens) */
 CK_EXPORT int ck_model_forward(float *output) {{
     if (!g_model) return -1;
     /* Logits are already computed by embed_tokens/decode */

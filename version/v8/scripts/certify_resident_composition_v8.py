@@ -16,7 +16,7 @@ import time
 from certify_sequence_checkpoint_v8 import load_sequence_model, declared_state_regions, sha_file, signature
 
 
-def plan(spec, total, minimum, alignment, group):
+def plan(spec, total, minimum, alignment, group, *, resident_suffix=False):
     """Keep request boundaries. Use only new IDs to reach a legal append split."""
     if min(total, alignment, group) < 1 or minimum < 0:
         raise ValueError("invalid geometry")
@@ -32,6 +32,8 @@ def plan(spec, total, minimum, alignment, group):
         if item[0] == "P" and pos:
             aligned = ((max(pos, minimum) + step - 1) // step) * step
             cut = min(aligned, end)
+            if end - cut == 1 and (resident_suffix or end - pos == 1):
+                cut = end
             if cut > pos:
                 spans.append(("bridge", pos, cut))
                 pos = cut
@@ -46,7 +48,7 @@ def plan(spec, total, minimum, alignment, group):
     return spans
 
 
-def execute(model, ids, spans):
+def execute(model, ids, spans, suffix=None):
     model.ck_model_kv_cache_reset()
     if model.ck_model_get_active_tokens() != 0:
         raise RuntimeError("reset did not return to zero")
@@ -57,7 +59,8 @@ def execute(model, ids, spans):
         t0 = time.perf_counter()
         if kind == "prompt":
             tokens = (C.c_int32 * (end - start))(*ids[start:end])
-            if model.ck_model_embed_tokens(tokens, len(tokens)) != 0:
+            embed = suffix if start and suffix is not None else model.ck_model_embed_tokens
+            if embed(tokens, len(tokens)) != 0:
                 raise RuntimeError(f"failed prefill at {start}")
         else:
             for i in range(start, end):
@@ -88,8 +91,20 @@ def run(args, report):
                 model.ck_model_prefill_append_alignment(), model.ck_model_prefill_append_row_group())
     if geometry[0] < 1 or geometry[1] < 2:
         raise ValueError("no certified multi-token continuation contract")
+    suffix = getattr(model, "ck_model_embed_resident_suffix", None)
+    phase = getattr(model, "ck_model_resident_append_alignment", None)
+    if (phase is None) != (suffix is None):
+        raise ValueError("incomplete resident suffix ABI")
+    report["ordinary_alignment"] = geometry[1]
+    if suffix is not None:
+        alignment = phase()
+        if (alignment <= 0 or geometry[1] % alignment or geometry[2] <= 0
+                or alignment % geometry[2]):
+            raise ValueError("incompatible resident suffix geometry")
+        geometry = (geometry[0], alignment, geometry[2])
     schedules = [("cold", [("prompt", 0, len(ids))])]
-    schedules.extend((spec, plan(spec, len(ids), *geometry)) for spec in args.schedule)
+    schedules.extend((spec, plan(spec, len(ids), *geometry, resident_suffix=suffix is not None))
+                     for spec in args.schedule)
     report.update(bundle=str(bundle), tokens=len(ids), capacity=capacity, geometry=geometry,
                   ids_sha256=hashlib.sha256(json.dumps(ids, separators=(",", ":")).encode()).hexdigest(),
                   engine_sha256=sha_file(engine), layout_sha256=sha_file(bundle / "layout_decode.json"),
@@ -102,7 +117,7 @@ def run(args, report):
             raise ValueError("invalid token ID or vocabulary")
         reference = None
         for spec, spans in schedules:
-            records = execute(model, ids, spans)
+            records = execute(model, ids, spans, suffix)
             logits = (C.c_float * vocab)()
             if model.ck_model_forward(logits):
                 raise RuntimeError("forward failed")

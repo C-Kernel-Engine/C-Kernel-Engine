@@ -798,6 +798,9 @@ def generate_ir_lower_3(lowered_ir: Dict, mode: str) -> Dict:
         if call_abi_entry and call_abi_entry.get("prefill_append_alignment"):
             call_op["prefill_append_alignment"] = (
                 call_abi_entry["prefill_append_alignment"])
+        if call_abi_entry and call_abi_entry.get("prefill_resident_alignment"):
+            call_op["prefill_resident_alignment"] = (
+                call_abi_entry["prefill_resident_alignment"])
         if call_abi_entry and call_abi_entry.get("numerical_reduction_order"):
             call_op["numerical_reduction_order"] = (
                 call_abi_entry["numerical_reduction_order"])
