@@ -181,7 +181,7 @@ Functions</h2></td></tr>
 <p>Dispatch to best available GEMM kernel. </p>
 <p>Usage: <a class="el" href="#a17c9d197aff83b06de55a7c5ba3371ad" title="Dispatch to best available GEMM kernel.">CK_GEMM_DISPATCH(y, W, x, M, K)</a>; expands to appropriate kernel call </p>
 
-<p class="definition">Definition at line <a class="el" href="ck__features_8h_source.html#l00174">174</a> of file <a class="el" href="ck__features_8h_source.html">ck_features.h</a>.</p>
+<p class="definition">Definition at line <a class="el" href="ck__features_8h_source.html#l00177">177</a> of file <a class="el" href="ck__features_8h_source.html">ck_features.h</a>.</p>
 
 </div>
 </div>
@@ -203,7 +203,7 @@ Functions</h2></td></tr>
 </div><!-- fragment -->
 <p>Dispatch to best available GEMV kernel. </p>
 
-<p class="definition">Definition at line <a class="el" href="ck__features_8h_source.html#l00189">189</a> of file <a class="el" href="ck__features_8h_source.html">ck_features.h</a>.</p>
+<p class="definition">Definition at line <a class="el" href="ck__features_8h_source.html#l00192">192</a> of file <a class="el" href="ck__features_8h_source.html">ck_features.h</a>.</p>
 
 </div>
 </div>
@@ -219,7 +219,9 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="ck__features_8h_source.html#l00150">150</a> of file <a class="el" href="ck__features_8h_source.html">ck_features.h</a>.</p>
+<p class="definition">Definition at line <a class="el" href="ck__features_8h_source.html#l00153">153</a> of file <a class="el" href="ck__features_8h_source.html">ck_features.h</a>.</p>
+
+<p class="reference">Referenced by <a class="el" href="ck__features_8h_source.html#l00229">ck_get_capabilities()</a>.</p>
 
 </div>
 </div>
@@ -235,7 +237,7 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="ck__features_8h_source.html#l00139">139</a> of file <a class="el" href="ck__features_8h_source.html">ck_features.h</a>.</p>
+<p class="definition">Definition at line <a class="el" href="ck__features_8h_source.html#l00142">142</a> of file <a class="el" href="ck__features_8h_source.html">ck_features.h</a>.</p>
 
 </div>
 </div>
@@ -257,7 +259,7 @@ Functions</h2></td></tr>
 </div><!-- fragment -->
 <p>Dispatch to best available quantized GEMV kernel For INT8/INT4 quantization with VNNI/AMX acceleration. </p>
 
-<p class="definition">Definition at line <a class="el" href="ck__features_8h_source.html#l00205">205</a> of file <a class="el" href="ck__features_8h_source.html">ck_features.h</a>.</p>
+<p class="definition">Definition at line <a class="el" href="ck__features_8h_source.html#l00208">208</a> of file <a class="el" href="ck__features_8h_source.html">ck_features.h</a>.</p>
 
 </div>
 </div>
@@ -273,7 +275,7 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="ck__features_8h_source.html#l00138">138</a> of file <a class="el" href="ck__features_8h_source.html">ck_features.h</a>.</p>
+<p class="definition">Definition at line <a class="el" href="ck__features_8h_source.html#l00141">141</a> of file <a class="el" href="ck__features_8h_source.html">ck_features.h</a>.</p>
 
 </div>
 </div>
@@ -303,64 +305,70 @@ Functions</h2></td></tr>
 
 <p>Get current platform capabilities. </p>
 
-<p class="definition">Definition at line <a class="el" href="ck__features_8h_source.html#l00226">226</a> of file <a class="el" href="ck__features_8h_source.html">ck_features.h</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  226</span>                                                        {</div>
-<div class="line"><span class="lineno">  227</span>    <a class="code hl_struct" href="structck__capability__t.html">ck_capability_t</a> cap = {</div>
-<div class="line"><span class="lineno">  228</span>        .name = <span class="stringliteral">&quot;unknown&quot;</span>,</div>
-<div class="line"><span class="lineno">  229</span>        .width = 32,</div>
-<div class="line"><span class="lineno">  230</span>        .has_fma = 0,</div>
-<div class="line"><span class="lineno">  231</span>        .has_ai_accel = 0,</div>
-<div class="line"><span class="lineno">  232</span>        .best_kernel = <span class="stringliteral">&quot;gemm_ref&quot;</span></div>
-<div class="line"><span class="lineno">  233</span>    };</div>
-<div class="line"><span class="lineno">  234</span> </div>
-<div class="line"><span class="lineno">  235</span><span class="preprocessor">#if defined(CK_HAS_AMX)</span></div>
-<div class="line"><span class="lineno">  236</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#abe5ee8f28c062c14b0f243dfd0546068">name</a> = <span class="stringliteral">&quot;AMX (Intel Sapphire Rapids+)&quot;</span>;</div>
-<div class="line"><span class="lineno">  237</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a691a1ed7473609bba2431299aab8bded">width</a> = 512;</div>
-<div class="line"><span class="lineno">  238</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a30b1549af2a1c4bab2992853b3883994">has_fma</a> = 1;</div>
-<div class="line"><span class="lineno">  239</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a9f5f0f74c73143705dc702efbee3a8d3">has_ai_accel</a> = 1;</div>
-<div class="line"><span class="lineno">  240</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a191ce26013f94ccb8f51a5fa5dd8c04b">best_kernel</a> = <span class="stringliteral">&quot;gemm_amx&quot;</span>;</div>
-<div class="line"><span class="lineno">  241</span><span class="preprocessor">#elif defined(CK_HAS_AVX512)</span></div>
-<div class="line"><span class="lineno">  242</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#abe5ee8f28c062c14b0f243dfd0546068">name</a> = <span class="stringliteral">&quot;AVX-512 (Intel Skylake-X+)&quot;</span>;</div>
-<div class="line"><span class="lineno">  243</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a691a1ed7473609bba2431299aab8bded">width</a> = 512;</div>
-<div class="line"><span class="lineno">  244</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a30b1549af2a1c4bab2992853b3883994">has_fma</a> = 1;</div>
-<div class="line"><span class="lineno">  245</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a9f5f0f74c73143705dc702efbee3a8d3">has_ai_accel</a> = 1;</div>
-<div class="line"><span class="lineno">  246</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a191ce26013f94ccb8f51a5fa5dd8c04b">best_kernel</a> = <span class="stringliteral">&quot;gemm_avx512&quot;</span>;</div>
-<div class="line"><span class="lineno">  247</span><span class="preprocessor">#elif defined(CK_HAS_AVX2_FMA)</span></div>
-<div class="line"><span class="lineno">  248</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#abe5ee8f28c062c14b0f243dfd0546068">name</a> = <span class="stringliteral">&quot;AVX2+FMA (Intel Haswell+)&quot;</span>;</div>
-<div class="line"><span class="lineno">  249</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a691a1ed7473609bba2431299aab8bded">width</a> = 256;</div>
-<div class="line"><span class="lineno">  250</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a30b1549af2a1c4bab2992853b3883994">has_fma</a> = 1;</div>
-<div class="line"><span class="lineno">  251</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a9f5f0f74c73143705dc702efbee3a8d3">has_ai_accel</a> = 0;</div>
-<div class="line"><span class="lineno">  252</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a191ce26013f94ccb8f51a5fa5dd8c04b">best_kernel</a> = <span class="stringliteral">&quot;gemm_avx2&quot;</span>;</div>
-<div class="line"><span class="lineno">  253</span><span class="preprocessor">#elif defined(CK_HAS_AVX)</span></div>
-<div class="line"><span class="lineno">  254</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#abe5ee8f28c062c14b0f243dfd0546068">name</a> = <span class="stringliteral">&quot;AVX (Intel Sandy Bridge+)&quot;</span>;</div>
-<div class="line"><span class="lineno">  255</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a691a1ed7473609bba2431299aab8bded">width</a> = 256;</div>
-<div class="line"><span class="lineno">  256</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a30b1549af2a1c4bab2992853b3883994">has_fma</a> = 0;</div>
-<div class="line"><span class="lineno">  257</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a9f5f0f74c73143705dc702efbee3a8d3">has_ai_accel</a> = 0;</div>
-<div class="line"><span class="lineno">  258</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a191ce26013f94ccb8f51a5fa5dd8c04b">best_kernel</a> = <span class="stringliteral">&quot;gemm_avx&quot;</span>;</div>
-<div class="line"><span class="lineno">  259</span><span class="preprocessor">#elif defined(CK_HAS_NEON)</span></div>
-<div class="line"><span class="lineno">  260</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#abe5ee8f28c062c14b0f243dfd0546068">name</a> = <span class="stringliteral">&quot;NEON (ARM)&quot;</span>;</div>
-<div class="line"><span class="lineno">  261</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a691a1ed7473609bba2431299aab8bded">width</a> = 128;</div>
-<div class="line"><span class="lineno">  262</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a30b1549af2a1c4bab2992853b3883994">has_fma</a> = 1;</div>
-<div class="line"><span class="lineno">  263</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a9f5f0f74c73143705dc702efbee3a8d3">has_ai_accel</a> = 0;</div>
-<div class="line"><span class="lineno">  264</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a191ce26013f94ccb8f51a5fa5dd8c04b">best_kernel</a> = <span class="stringliteral">&quot;gemm_neon&quot;</span>;</div>
-<div class="line"><span class="lineno">  265</span><span class="preprocessor">#elif defined(CK_HAS_ALTIVEC)</span></div>
-<div class="line"><span class="lineno">  266</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#abe5ee8f28c062c14b0f243dfd0546068">name</a> = <span class="stringliteral">&quot;AltiVec (PowerPC)&quot;</span>;</div>
-<div class="line"><span class="lineno">  267</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a691a1ed7473609bba2431299aab8bded">width</a> = 128;</div>
-<div class="line"><span class="lineno">  268</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a30b1549af2a1c4bab2992853b3883994">has_fma</a> = 1;</div>
-<div class="line"><span class="lineno">  269</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a9f5f0f74c73143705dc702efbee3a8d3">has_ai_accel</a> = 0;</div>
-<div class="line"><span class="lineno">  270</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a191ce26013f94ccb8f51a5fa5dd8c04b">best_kernel</a> = <span class="stringliteral">&quot;gemm_altivec&quot;</span>;</div>
-<div class="line"><span class="lineno">  271</span><span class="preprocessor">#endif</span></div>
-<div class="line"><span class="lineno">  272</span> </div>
-<div class="line"><span class="lineno">  273</span>    <span class="keywordflow">return</span> cap;</div>
-<div class="line"><span class="lineno">  274</span>}</div>
-<div class="ttc" id="astructck__capability__t_html"><div class="ttname"><a href="structck__capability__t.html">ck_capability_t</a></div><div class="ttdoc">CPU capability information structure.</div><div class="ttdef"><b>Definition</b> <a href="ck__features_8h_source.html#l00215">ck_features.h:215</a></div></div>
-<div class="ttc" id="astructck__capability__t_html_a191ce26013f94ccb8f51a5fa5dd8c04b"><div class="ttname"><a href="structck__capability__t.html#a191ce26013f94ccb8f51a5fa5dd8c04b">ck_capability_t::best_kernel</a></div><div class="ttdeci">const char * best_kernel</div><div class="ttdef"><b>Definition</b> <a href="ck__features_8h_source.html#l00220">ck_features.h:220</a></div></div>
-<div class="ttc" id="astructck__capability__t_html_a30b1549af2a1c4bab2992853b3883994"><div class="ttname"><a href="structck__capability__t.html#a30b1549af2a1c4bab2992853b3883994">ck_capability_t::has_fma</a></div><div class="ttdeci">int has_fma</div><div class="ttdef"><b>Definition</b> <a href="ck__features_8h_source.html#l00218">ck_features.h:218</a></div></div>
-<div class="ttc" id="astructck__capability__t_html_a691a1ed7473609bba2431299aab8bded"><div class="ttname"><a href="structck__capability__t.html#a691a1ed7473609bba2431299aab8bded">ck_capability_t::width</a></div><div class="ttdeci">int width</div><div class="ttdef"><b>Definition</b> <a href="ck__features_8h_source.html#l00217">ck_features.h:217</a></div></div>
-<div class="ttc" id="astructck__capability__t_html_a9f5f0f74c73143705dc702efbee3a8d3"><div class="ttname"><a href="structck__capability__t.html#a9f5f0f74c73143705dc702efbee3a8d3">ck_capability_t::has_ai_accel</a></div><div class="ttdeci">int has_ai_accel</div><div class="ttdef"><b>Definition</b> <a href="ck__features_8h_source.html#l00219">ck_features.h:219</a></div></div>
-<div class="ttc" id="astructck__capability__t_html_abe5ee8f28c062c14b0f243dfd0546068"><div class="ttname"><a href="structck__capability__t.html#abe5ee8f28c062c14b0f243dfd0546068">ck_capability_t::name</a></div><div class="ttdeci">const char * name</div><div class="ttdef"><b>Definition</b> <a href="ck__features_8h_source.html#l00216">ck_features.h:216</a></div></div>
+<p class="definition">Definition at line <a class="el" href="ck__features_8h_source.html#l00229">229</a> of file <a class="el" href="ck__features_8h_source.html">ck_features.h</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  229</span>                                                        {</div>
+<div class="line"><span class="lineno">  230</span>    <a class="code hl_struct" href="structck__capability__t.html">ck_capability_t</a> cap = {</div>
+<div class="line"><span class="lineno">  231</span>        .name = <span class="stringliteral">&quot;unknown&quot;</span>,</div>
+<div class="line"><span class="lineno">  232</span>        .width = 32,</div>
+<div class="line"><span class="lineno">  233</span>        .has_fma = 0,</div>
+<div class="line"><span class="lineno">  234</span>        .has_ai_accel = 0,</div>
+<div class="line"><span class="lineno">  235</span>        .best_kernel = <span class="stringliteral">&quot;gemm_ref&quot;</span></div>
+<div class="line"><span class="lineno">  236</span>    };</div>
+<div class="line"><span class="lineno">  237</span> </div>
+<div class="line"><span class="lineno">  238</span><span class="preprocessor">#if defined(CK_HAS_AMX)</span></div>
+<div class="line"><span class="lineno">  239</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#abe5ee8f28c062c14b0f243dfd0546068">name</a> = <span class="stringliteral">&quot;AMX (Intel Sapphire Rapids+)&quot;</span>;</div>
+<div class="line"><span class="lineno">  240</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a691a1ed7473609bba2431299aab8bded">width</a> = 512;</div>
+<div class="line"><span class="lineno">  241</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a30b1549af2a1c4bab2992853b3883994">has_fma</a> = 1;</div>
+<div class="line"><span class="lineno">  242</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a9f5f0f74c73143705dc702efbee3a8d3">has_ai_accel</a> = 1;</div>
+<div class="line"><span class="lineno">  243</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a191ce26013f94ccb8f51a5fa5dd8c04b">best_kernel</a> = <span class="stringliteral">&quot;gemm_amx&quot;</span>;</div>
+<div class="line"><span class="lineno">  244</span><span class="preprocessor">#elif defined(CK_HAS_AVX512)</span></div>
+<div class="line"><span class="lineno">  245</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#abe5ee8f28c062c14b0f243dfd0546068">name</a> = <span class="stringliteral">&quot;AVX-512 (Intel Skylake-X+)&quot;</span>;</div>
+<div class="line"><span class="lineno">  246</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a691a1ed7473609bba2431299aab8bded">width</a> = 512;</div>
+<div class="line"><span class="lineno">  247</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a30b1549af2a1c4bab2992853b3883994">has_fma</a> = 1;</div>
+<div class="line"><span class="lineno">  248</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a9f5f0f74c73143705dc702efbee3a8d3">has_ai_accel</a> = 1;</div>
+<div class="line"><span class="lineno">  249</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a191ce26013f94ccb8f51a5fa5dd8c04b">best_kernel</a> = <span class="stringliteral">&quot;gemm_avx512&quot;</span>;</div>
+<div class="line"><span class="lineno">  250</span><span class="preprocessor">#elif defined(CK_HAS_AVX2_FMA)</span></div>
+<div class="line"><span class="lineno">  251</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#abe5ee8f28c062c14b0f243dfd0546068">name</a> = <span class="stringliteral">&quot;AVX2+FMA (Intel Haswell+)&quot;</span>;</div>
+<div class="line"><span class="lineno">  252</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a691a1ed7473609bba2431299aab8bded">width</a> = 256;</div>
+<div class="line"><span class="lineno">  253</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a30b1549af2a1c4bab2992853b3883994">has_fma</a> = 1;</div>
+<div class="line"><span class="lineno">  254</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a9f5f0f74c73143705dc702efbee3a8d3">has_ai_accel</a> = 0;</div>
+<div class="line"><span class="lineno">  255</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a191ce26013f94ccb8f51a5fa5dd8c04b">best_kernel</a> = <span class="stringliteral">&quot;gemm_avx2&quot;</span>;</div>
+<div class="line"><span class="lineno">  256</span><span class="preprocessor">#elif defined(CK_HAS_AVX)</span></div>
+<div class="line"><span class="lineno">  257</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#abe5ee8f28c062c14b0f243dfd0546068">name</a> = <span class="stringliteral">&quot;AVX (Intel Sandy Bridge+)&quot;</span>;</div>
+<div class="line"><span class="lineno">  258</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a691a1ed7473609bba2431299aab8bded">width</a> = 256;</div>
+<div class="line"><span class="lineno">  259</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a30b1549af2a1c4bab2992853b3883994">has_fma</a> = 0;</div>
+<div class="line"><span class="lineno">  260</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a9f5f0f74c73143705dc702efbee3a8d3">has_ai_accel</a> = 0;</div>
+<div class="line"><span class="lineno">  261</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a191ce26013f94ccb8f51a5fa5dd8c04b">best_kernel</a> = <span class="stringliteral">&quot;gemm_avx&quot;</span>;</div>
+<div class="line"><span class="lineno">  262</span><span class="preprocessor">#elif defined(CK_HAS_NEON)</span></div>
+<div class="line"><span class="lineno">  263</span>    <span class="comment">/* This describes the host build. Each loaded model resolves its own providers. */</span></div>
+<div class="line"><span class="lineno">  264</span><span class="preprocessor">    #if defined(CK_HAS_DOTPROD)</span></div>
+<div class="line"><span class="lineno">  265</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#abe5ee8f28c062c14b0f243dfd0546068">name</a> = <span class="stringliteral">&quot;AArch64 NEON + dot product&quot;</span>;</div>
+<div class="line"><span class="lineno">  266</span><span class="preprocessor">    #else</span></div>
+<div class="line"><span class="lineno">  267</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#abe5ee8f28c062c14b0f243dfd0546068">name</a> = <span class="stringliteral">&quot;AArch64 NEON&quot;</span>;</div>
+<div class="line"><span class="lineno">  268</span><span class="preprocessor">    #endif</span></div>
+<div class="line"><span class="lineno">  269</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a691a1ed7473609bba2431299aab8bded">width</a> = 128;</div>
+<div class="line"><span class="lineno">  270</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a30b1549af2a1c4bab2992853b3883994">has_fma</a> = 1;</div>
+<div class="line"><span class="lineno">  271</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a9f5f0f74c73143705dc702efbee3a8d3">has_ai_accel</a> = <a class="code hl_define" href="#a5c942b5a2dda381825a6a773350818dd">CK_HAS_AI_ACCEL</a>;</div>
+<div class="line"><span class="lineno">  272</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a191ce26013f94ccb8f51a5fa5dd8c04b">best_kernel</a> = <span class="stringliteral">&quot;provider-dependent&quot;</span>;</div>
+<div class="line"><span class="lineno">  273</span><span class="preprocessor">#elif defined(CK_HAS_ALTIVEC)</span></div>
+<div class="line"><span class="lineno">  274</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#abe5ee8f28c062c14b0f243dfd0546068">name</a> = <span class="stringliteral">&quot;AltiVec (PowerPC)&quot;</span>;</div>
+<div class="line"><span class="lineno">  275</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a691a1ed7473609bba2431299aab8bded">width</a> = 128;</div>
+<div class="line"><span class="lineno">  276</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a30b1549af2a1c4bab2992853b3883994">has_fma</a> = 1;</div>
+<div class="line"><span class="lineno">  277</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a9f5f0f74c73143705dc702efbee3a8d3">has_ai_accel</a> = 0;</div>
+<div class="line"><span class="lineno">  278</span>    cap.<a class="code hl_variable" href="structck__capability__t.html#a191ce26013f94ccb8f51a5fa5dd8c04b">best_kernel</a> = <span class="stringliteral">&quot;gemm_altivec&quot;</span>;</div>
+<div class="line"><span class="lineno">  279</span><span class="preprocessor">#endif</span></div>
+<div class="line"><span class="lineno">  280</span> </div>
+<div class="line"><span class="lineno">  281</span>    <span class="keywordflow">return</span> cap;</div>
+<div class="line"><span class="lineno">  282</span>}</div>
+<div class="ttc" id="ack__features_8h_html_a5c942b5a2dda381825a6a773350818dd"><div class="ttname"><a href="#a5c942b5a2dda381825a6a773350818dd">CK_HAS_AI_ACCEL</a></div><div class="ttdeci">#define CK_HAS_AI_ACCEL</div><div class="ttdef"><b>Definition</b> <a href="ck__features_8h_source.html#l00153">ck_features.h:153</a></div></div>
+<div class="ttc" id="astructck__capability__t_html"><div class="ttname"><a href="structck__capability__t.html">ck_capability_t</a></div><div class="ttdoc">CPU capability information structure.</div><div class="ttdef"><b>Definition</b> <a href="ck__features_8h_source.html#l00218">ck_features.h:218</a></div></div>
+<div class="ttc" id="astructck__capability__t_html_a191ce26013f94ccb8f51a5fa5dd8c04b"><div class="ttname"><a href="structck__capability__t.html#a191ce26013f94ccb8f51a5fa5dd8c04b">ck_capability_t::best_kernel</a></div><div class="ttdeci">const char * best_kernel</div><div class="ttdef"><b>Definition</b> <a href="ck__features_8h_source.html#l00223">ck_features.h:223</a></div></div>
+<div class="ttc" id="astructck__capability__t_html_a30b1549af2a1c4bab2992853b3883994"><div class="ttname"><a href="structck__capability__t.html#a30b1549af2a1c4bab2992853b3883994">ck_capability_t::has_fma</a></div><div class="ttdeci">int has_fma</div><div class="ttdef"><b>Definition</b> <a href="ck__features_8h_source.html#l00221">ck_features.h:221</a></div></div>
+<div class="ttc" id="astructck__capability__t_html_a691a1ed7473609bba2431299aab8bded"><div class="ttname"><a href="structck__capability__t.html#a691a1ed7473609bba2431299aab8bded">ck_capability_t::width</a></div><div class="ttdeci">int width</div><div class="ttdef"><b>Definition</b> <a href="ck__features_8h_source.html#l00220">ck_features.h:220</a></div></div>
+<div class="ttc" id="astructck__capability__t_html_a9f5f0f74c73143705dc702efbee3a8d3"><div class="ttname"><a href="structck__capability__t.html#a9f5f0f74c73143705dc702efbee3a8d3">ck_capability_t::has_ai_accel</a></div><div class="ttdeci">int has_ai_accel</div><div class="ttdef"><b>Definition</b> <a href="ck__features_8h_source.html#l00222">ck_features.h:222</a></div></div>
+<div class="ttc" id="astructck__capability__t_html_abe5ee8f28c062c14b0f243dfd0546068"><div class="ttname"><a href="structck__capability__t.html#abe5ee8f28c062c14b0f243dfd0546068">ck_capability_t::name</a></div><div class="ttdeci">const char * name</div><div class="ttdef"><b>Definition</b> <a href="ck__features_8h_source.html#l00219">ck_features.h:219</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="ck__features_8h_source.html#l00220">ck_capability_t::best_kernel</a>, <a class="el" href="ck__features_8h_source.html#l00219">ck_capability_t::has_ai_accel</a>, <a class="el" href="ck__features_8h_source.html#l00218">ck_capability_t::has_fma</a>, <a class="el" href="ck__features_8h_source.html#l00216">ck_capability_t::name</a>, and <a class="el" href="ck__features_8h_source.html#l00217">ck_capability_t::width</a>.</p>
+<p class="reference">References <a class="el" href="ck__features_8h_source.html#l00223">ck_capability_t::best_kernel</a>, <a class="el" href="ck__features_8h_source.html#l00153">CK_HAS_AI_ACCEL</a>, <a class="el" href="ck__features_8h_source.html#l00222">ck_capability_t::has_ai_accel</a>, <a class="el" href="ck__features_8h_source.html#l00221">ck_capability_t::has_fma</a>, <a class="el" href="ck__features_8h_source.html#l00219">ck_capability_t::name</a>, and <a class="el" href="ck__features_8h_source.html#l00220">ck_capability_t::width</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="ck__cli__v6_85_8c_source.html#l01196">main()</a>.</p>
 

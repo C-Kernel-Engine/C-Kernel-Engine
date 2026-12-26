@@ -144,6 +144,7 @@ Functions</h2></td></tr>
 <tr class="memitem:ace67baa0aba90a45fb7c13187307698f" id="r_ace67baa0aba90a45fb7c13187307698f"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ace67baa0aba90a45fb7c13187307698f">attention_causal_bounded_checked_f32</a> (const float *q, size_t q_elements, const float *k, size_t k_elements, const float *v, size_t v_elements, float *work, size_t work_elements, float *output, size_t output_elements, size_t heads, size_t kv_heads, size_t tokens, size_t head_dim)</td></tr>
 <tr class="memitem:ac6ccde6ed505aa8ddf108e7ab92ba7d6" id="r_ac6ccde6ed505aa8ddf108e7ab92ba7d6"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac6ccde6ed505aa8ddf108e7ab92ba7d6">attention_sliding_bounded_checked_f32</a> (const float *q, size_t q_elements, const float *k, size_t k_elements, const float *v, size_t v_elements, float *work, size_t work_elements, float *output, size_t output_elements, size_t heads, size_t kv_heads, size_t tokens, size_t head_dim, size_t sliding_window)</td></tr>
 <tr class="memitem:a1b0f4220fed062eec2447b49063c5dd1" id="r_a1b0f4220fed062eec2447b49063c5dd1"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a1b0f4220fed062eec2447b49063c5dd1">channel_scale_rows_checked_f32</a> (const float *input, size_t input_elements, size_t input_stride, const float *scale, size_t scale_elements, float *output, size_t output_elements, size_t output_stride, size_t rows, size_t channels)</td></tr>
+<tr class="memitem:a6b613dabf5169a2d3b7fdec7d5531870" id="r_a6b613dabf5169a2d3b7fdec7d5531870"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a6b613dabf5169a2d3b7fdec7d5531870">clamped_swiglu_rows_checked_f32</a> (const float *gate, size_t gate_elements, const float *up, size_t up_elements, float *output, size_t output_elements, size_t elements, float limit)</td></tr>
 <tr class="memitem:a428e728e6a3e7bfb15bdebd6cd15cba3" id="r_a428e728e6a3e7bfb15bdebd6cd15cba3"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a428e728e6a3e7bfb15bdebd6cd15cba3">rmsnorm_f32_square_f64_sum_rows_checked</a> (const float *input, size_t input_elements, size_t input_stride, const float *gamma, size_t gamma_elements, float *output, size_t output_elements, size_t output_stride, size_t rows, size_t width, float eps)</td></tr>
 <tr class="memitem:a09647dfd91fe70c3e43a4f1eea89743d" id="r_a09647dfd91fe70c3e43a4f1eea89743d"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a09647dfd91fe70c3e43a4f1eea89743d">rmsnorm_rows_checked</a> (const float *input, size_t input_elements, size_t input_stride, const float *gamma, size_t gamma_elements, float *output, size_t output_elements, size_t output_stride, size_t rows, size_t width, float eps, bool f64_sum)</td></tr>
 <tr class="memitem:a69b6c7e371e3861a728b8e331b00e4b8" id="r_a69b6c7e371e3861a728b8e331b00e4b8"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a69b6c7e371e3861a728b8e331b00e4b8">rmsnorm_rows_checked_f32</a> (const float *input, size_t input_elements, size_t input_stride, const float *gamma, size_t gamma_elements, float *output, size_t output_elements, size_t output_stride, size_t rows, size_t width, float eps)</td></tr>
@@ -625,6 +626,83 @@ Functions</h2></td></tr>
 <div class="ttc" id="achecked__float__buffer_8h_html_a80fa111d42598d70e6c6728193a1f8dc"><div class="ttname"><a href="checked__float__buffer_8h.html#a80fa111d42598d70e6c6728193a1f8dc">ck_checked_span</a></div><div class="ttdeci">static int ck_checked_span(size_t rows, size_t width, size_t stride, size_t *span)</div><div class="ttdef"><b>Definition</b> <a href="checked__float__buffer_8h_source.html#l00006">checked_float_buffer.h:6</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="checked__float__buffer_8h_source.html#l00019">ck_checked_finite()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00015">ck_checked_overlap()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00011">ck_checked_region()</a>, and <a class="el" href="checked__float__buffer_8h_source.html#l00006">ck_checked_span()</a>.</p>
+
+</div>
+</div>
+<a id="a6b613dabf5169a2d3b7fdec7d5531870" name="a6b613dabf5169a2d3b7fdec7d5531870"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6b613dabf5169a2d3b7fdec7d5531870">&#9670;&#160;</a></span>clamped_swiglu_rows_checked_f32()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int clamped_swiglu_rows_checked_f32 </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>gate</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>gate_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>up</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>up_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>output</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>output_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float</td>          <td class="paramname"><span class="paramname"><em>limit</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="transformer__rows__checked_8c_source.html#l00418">418</a> of file <a class="el" href="transformer__rows__checked_8c_source.html">transformer_rows_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  422</span>{</div>
+<div class="line"><span class="lineno">  423</span>    <span class="keywordflow">if</span> (!elements || gate_elements &lt; elements || up_elements &lt; elements ||</div>
+<div class="line"><span class="lineno">  424</span>        output_elements &lt; elements) <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  425</span>    <span class="keywordflow">if</span> (!(limit &gt; 0) || !isfinite(limit) ||</div>
+<div class="line"><span class="lineno">  426</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(gate, elements) || !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(up, elements) ||</div>
+<div class="line"><span class="lineno">  427</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(output, elements) ||</div>
+<div class="line"><span class="lineno">  428</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(gate, elements, output, elements) ||</div>
+<div class="line"><span class="lineno">  429</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(up, elements, output, elements)) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  430</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(gate, elements) || !<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(up, elements)) <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  431</span>    <span class="comment">/* Validate before publishing even for limits that permit overflow. */</span></div>
+<div class="line"><span class="lineno">  432</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_function" href="decision__scoring__backward_8c.html#a9c0c6890d6e4f11c644bfa025e272610">publish</a> = (<span class="keywordtype">double</span>)limit * limit &lt;= FLT_MAX; <a class="code hl_function" href="decision__scoring__backward_8c.html#a9c0c6890d6e4f11c644bfa025e272610">publish</a> &lt;= 1; ++<a class="code hl_function" href="decision__scoring__backward_8c.html#a9c0c6890d6e4f11c644bfa025e272610">publish</a>) {</div>
+<div class="line"><span class="lineno">  433</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; elements; ++i) {</div>
+<div class="line"><span class="lineno">  434</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> g = fminf(gate[i], limit);</div>
+<div class="line"><span class="lineno">  435</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> u = fmaxf(- limit, fminf(up[i], limit));</div>
+<div class="line"><span class="lineno">  436</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> value = g / (1.0f + expf(-g)) * u;</div>
+<div class="line"><span class="lineno">  437</span>            <span class="keywordflow">if</span> (!isfinite(value)) <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  438</span>            <span class="keywordflow">if</span> (<a class="code hl_function" href="decision__scoring__backward_8c.html#a9c0c6890d6e4f11c644bfa025e272610">publish</a>) output[i] = value;</div>
+<div class="line"><span class="lineno">  439</span>        }</div>
+<div class="line"><span class="lineno">  440</span>    }</div>
+<div class="line"><span class="lineno">  441</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  442</span>}</div>
+<div class="ttc" id="adecision__scoring__backward_8c_html_a9c0c6890d6e4f11c644bfa025e272610"><div class="ttname"><a href="decision__scoring__backward_8c.html#a9c0c6890d6e4f11c644bfa025e272610">publish</a></div><div class="ttdeci">static int publish(const int32_t *indices, float *dl, float *dr, float *scratch, size_t groups, size_t rows, size_t channels, size_t nl, size_t nr)</div><div class="ttdef"><b>Definition</b> <a href="decision__scoring__backward_8c_source.html#l00036">decision_scoring_backward.c:36</a></div></div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="checked__float__buffer_8h_source.html#l00019">ck_checked_finite()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00015">ck_checked_overlap()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00011">ck_checked_region()</a>, and <a class="el" href="decision__scoring__backward_8c_source.html#l00036">publish()</a>.</p>
 
 </div>
 </div>

@@ -1125,6 +1125,18 @@ compute device: correct first, measurable at every layer, then pushed toward the
     <img src="assets/cke-node-roofline-math.svg" alt="CKE node roofline math">
 </div>
 
+<h2 id="projection-contracts">CPU projection contract sweep</h2>
+<p>Run <code>make performance-plan-projections PLAN_ARGS="--iters 15"</code> on a native host.
+On an Arm CPU with dot-product support, repeat with <code>CK_ARM_ARCH=armv8.2-a+dotprod</code>.
+Archive <code>build/projection_contracts.json</code> before rebuilding. Compare the engine hashes,
+affinity, entry points, packed bytes and samples for the same shape.</p>
+<p>The sweep calls eight C entry points covering FP32, FP16, BF16, Q8_0, Q5_0, Q4_K, Q5_K and Q6_K.
+It exercises one row, two rows and a 16-row prefill with exact binary fractions. An independent FP64
+product checks every output and adjacent guards catch one-element overwrites.
+These inputs deliberately avoid rounding sensitivity. Keep the randomized provider tests and model
+replays for reduction differences. Timing excludes packing and includes the foreign function call.
+Results remain advisory. The compiler still enforces numerical eligibility.</p>
+
 <h2>Measurement Lanes</h2>
 
 <p>The work is split into lanes so we do not confuse different questions. A short chat prompt, a 4096-token prefill

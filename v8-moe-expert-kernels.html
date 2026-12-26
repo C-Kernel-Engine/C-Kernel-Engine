@@ -1060,6 +1060,8 @@
           <td>What runs for every token, independent of routing?</td>
           <td><a href="#moe-grouped-prefill">Section 2: gated shared expert</a> and
             <a href="#laguna-mixed-quant">Section 3: shared expert rows</a></td></tr>
+        <tr><td>INTELLECT-4</td><td>How can we test mixed low-bit experts before downloading weights?</td>
+          <td><a href="#intellect4">Section 6. CPU bring-up and performance planning</a></td></tr>
       </tbody>
     </table>
   </div>
@@ -1549,6 +1551,61 @@ moe_softmax_topk_router_llama_f32   (topk_kernels.c:269, candidate)
       <a href="v8-cohere-kernels.html">Cohere Kernel Story</a> (North composes the Q4_K/Q5_K experts documented
       here).
     </p>
+  </div>
+
+  <div class="mx-section">
+    <h2 id="intellect4">6. INTELLECT-4 CPU bring-up</h2>
+    <p>The <a href="https://huggingface.co/PrimeIntellect/INTELLECT-4/blob/main/config.json">DeepSeek V4 configuration</a>
+      specifies 43 layers with 256 routed experts and six selections per token. The
+      <a href="https://huggingface.co/bartowski/INTELLECT-4-GGUF/tree/d55a07a3a8774bdaff8dd2d4abb2b8876d9e114f/layouts">published GGUF layouts</a>
+      assign formats independently to gate, up and down. For example, the IQ2_XS recipe needs three paths.</p>
+    <div class="mx-table-wrap">
+      <table class="mx-table">
+        <thead><tr><th>Layers</th><th>Gate</th><th>Up</th><th>Down</th></tr></thead>
+        <tbody>
+          <tr><td>0</td><td>IQ2_XS</td><td>IQ2_XS</td><td>IQ3_S</td></tr>
+          <tr><td>1–41</td><td>IQ2_XS</td><td>IQ2_XS</td><td>IQ2_XS</td></tr>
+          <tr><td>42</td><td>IQ3_S</td><td>IQ3_S</td><td>IQ3_S</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>Reproduce the weight-free checks</h3>
+    <pre><code>make v8-intellect4-preflight
+CK_Q3_K_GGML_BASE="$PWD/llama.cpp/build/bin/libggml-base.so" python -m pytest -q tests/test_v8_low_bit_projection.py</code></pre>
+    <p>The first command inventories all ten recipes, checks GGUF spans and exercises generated C for
+      39 distinct combinations. The second recomputes the projection oracle with the pinned GGML build
+      at c0c90515. The reduced expert fixture repeats a decoded row across 256 channels. The gate has
+      an upper limit of 10 and the up projection is clipped to ±10 before SiLU multiplication.</p>
+    <p>Separate tests check token lookup at layer 2 and bias-corrected top-six selection at layer 3.
+      Both normalize unbiased square-root softplus scores with a 2<sup>−14</sup> denominator floor and
+      scale 1.5. The residual probe takes 24 projected values and a supplied branch, applies 20 Sinkhorn
+      iterations to a four-by-four matrix and checks reduction and injection at width 4096.</p>
+    <h3>Budget memory and time a synthetic expert</h3>
+    <pre><code>make performance-planner-discovery PLAN_QUERY=intellect4
+make performance-plan-intellect4 PLAN_ARGS="--memory-gib 160 --reserve-gib 24 --bandwidth-gbs 60"
+CK_NUM_THREADS=4 python -m benchmarks.plan_intellect4 --benchmark IQ2_XS --repetitions 7</code></pre>
+    <p>Supply installed RAM in GiB and measured sustained bandwidth in decimal GB/s.
+      Reserve space for the OS, other processes, KV state, scratch and staging. With a 24 GiB reserve
+      the 81.47 GiB IQ2_XS shards leave 54.53 GiB of margin. Six active experts read 1,905,131,520
+      packed bytes per token across 43 layers. Checking each result before publishing doubles the logical
+      reads to 3,810,263,040 bytes. Cache reuse, compute, shared experts and attention all affect wall time.</p>
+    <p>The benchmark times one generated 4096 × 2048 expert per combination after a warm-up.
+      The <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/reports/intellect4-selected-experts-20261226.json">four-worker i7-14700T samples</a>
+      include concurrent build activity. Remeasure on an idle target before ranking formats.
+      Profile block decoding and ordered accumulation separately. A staged output buffer could eliminate
+      the second pass while preserving failure atomicity. Keep approximate Q8 activations on a separate contract.</p>
+    <h3>Remaining checks before a checkpoint download</h3>
+    <ol>
+      <li>Connect routing to complete expert banks, shared accumulation, mix projections and final reduction.</li>
+      <li>Validate 128-token local attention, 21 sparse 4× layers with top-512 indexing and 20 heavy 128× layers.
+        Compare prefill, chunked execution, decode and restored state around lengths 4, 128, 256, 512 and 2048.</li>
+      <li>Lower all 43 layers through each IR stage, link the generated program and check offsets,
+        cache lifetimes and peak allocation without a checkpoint.</li>
+      <li>Run the regression gates and verify idle host capacity. Once these checks pass, compare IQ2_XS
+        logits against llama.cpp before testing other recipes, chat rendering, reasoning and tool calls.</li>
+    </ol>
+    <p class="mx-note">Five nightly suites cover projection parity, expert combinations, routing,
+      residual transport and planner arithmetic. Timings are diagnostic. Full decoder parity remains open.</p>
   </div>
 
   <div id="mx-svg-overlay" role="dialog" aria-modal="true" aria-label="Expanded diagram">

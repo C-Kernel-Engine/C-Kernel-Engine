@@ -39,6 +39,41 @@ sha256sum -c SHA256SUMS
 <p>The native terminal accepts independent prompts. The HTTP preview binds to loopback and handles one request at a time. GET /v1/models lists the local model. POST /v1/chat/completions accepts a user message with an optional preceding system message. Use greedy decoding and no streaming. The request limit is 64 KiB and the maximum generation budget is 1,024 tokens within model capacity. Python still provides the default host, conversation history, streaming, tools and Responses. The visualizer command writes the HTML prepared at compilation.</p>
 <pre><code>curl -H 'Content-Type: application/json' http://127.0.0.1:8080/v1/chat/completions \
   -d '{"model":"local","messages":[{"role":"user","content":"What is the capital of France?"}],"max_tokens":64}'</code></pre>
+<h3 id="native-worker-image">Run a text worker without Python</h3>
+<p>Use the trusted Linux builder that produced <code>ck-host-v8</code>. The staging tool inspects that local executable with <code>ldd</code>.
+Use a dedicated clean build environment with trusted library paths. It copies the host, dynamic loader and its resolved native dependencies
+into a new build context. The Dockerfile starts from scratch. It runs as UID and GID 65532. Supply a verified, compatible text bundle as a
+read-only mount with files readable by that identity. The model library and tokenizer are executable code. Only mount trusted releases.</p>
+<pre><code>make ck-host-v8
+python3 server/native/stage_worker.py --out build/worker-context
+docker build --network=none -t cke-text:local build/worker-context
+BUNDLE="$PWD/build/text-host"
+(cd "$BUNDLE" &amp;&amp; sha256sum -c SHA256SUMS) &amp;&amp; \
+docker run --rm --network=none --read-only --cap-drop ALL \
+  --mount "type=bind,src=$BUNDLE,dst=/bundle,readonly" \
+  cke-text:local --bundle /bundle --prompt "What is the capital of Canada?" \
+  --temperature 0 --max-tokens 128</code></pre>
+<p>Use the same image without the arguments after <code>cke-text:local</code> to serve on loopback port 8080.
+Use a client in the same network namespace, for example a sidecar in the same Kubernetes pod.
+A Docker published port cannot reach this loopback-only listener. Verify the release checksum file against an independent
+trusted copy before mounting. Keep weights out of the image. Record the builder, library versions, licenses and target ISA.
+Rebuild after system library updates. Use a fresh output directory each time. This preview covers native Linux text bundles.
+Cross-compiled images need a matching target root filesystem and loader. The Arm banner describes features enabled when
+compiling the host. Check the model provider trace separately.</p>
+
+<h3>Control plane and data plane rollout</h3>
+<ol>
+<li>Run the Python DSL compiler in a separate build job. Plan memory, resolve providers, generate C and run the model,
+numerical and deployment checks. Publish a versioned immutable artifact with its target CPU requirements and verified digest.</li>
+<li>Let the orchestrator mount that release and start the C worker. Give inference pods CPU and memory limits for weights,
+state, scratch and concurrency. Keep the container runtime socket outside the compiler. Test a new release before switching traffic.</li>
+<li>Start with a local client. Check model loading, a known prompt, exact token usage and clean shutdown. Compare CLI and HTTP on
+the same tokenizer and template. Keep admission and authentication at the trusted service boundary.</li>
+<li>Before replacing the Python service, require parity for streaming cancellation, tools, multi-turn rendering, Responses,
+resident session isolation and bounded queues. Track request IDs, committed tokens, actual prefill rows and memory per slot.
+The current preview cannot certify these features. Retain a rollback deployment until the parity suite passes.</li>
+</ol>
+
 <h3>Proposed boundaries</h3>
 <pre><code>Build machine    checkpoint → compiler → model, weights, tokenizer and runtime manifest
 Deployment host

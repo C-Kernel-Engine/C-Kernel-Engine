@@ -129,7 +129,7 @@ $(function(){initNavTree('linear__rows__packed__k__checked_8c.html','',''); });
 <div class="textblock"><code>#include &quot;<a class="el" href="checked__float__buffer_8h_source.html">checked_float_buffer.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="checked__parallel_8h_source.html">checked_parallel.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="checked__q4__k__activation_8h_source.html">checked_q4_k_activation.h</a>&quot;</code><br />
-<code>#include &quot;<a class="el" href="packed__iq2__xs__dot_8h_source.html">packed_iq2_xs_dot.h</a>&quot;</code><br />
+<code>#include &quot;<a class="el" href="packed__low__bit__ordered_8h_source.html">packed_low_bit_ordered.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="packed__k__dot__ordered_8h_source.html">packed_k_dot_ordered.h</a>&quot;</code><br />
 <code>#include &lt;stdatomic.h&gt;</code><br />
 </div>
@@ -138,6 +138,7 @@ $(function(){initNavTree('linear__rows__packed__k__checked_8c.html','',''); });
 <tr class="heading"><td colspan="2"><h2 id="header-define-members" class="groupheader"><a id="define-members" name="define-members"></a>
 Macros</h2></td></tr>
 <tr class="memitem:a0d9c588b2a76ce9caa83da835e818ea8" id="r_a0d9c588b2a76ce9caa83da835e818ea8"><td class="memItemLeft" align="right" valign="top">#define&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a0d9c588b2a76ce9caa83da835e818ea8">LINEAR_ARGS</a></td></tr>
+<tr class="memitem:a88b46843c6ac58a5610f0a94824d2df6" id="r_a88b46843c6ac58a5610f0a94824d2df6"><td class="memItemLeft" align="right" valign="top">#define&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a88b46843c6ac58a5610f0a94824d2df6">LOW_LINEAR</a>(name,  fmt,  bytes)</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-typedef-members" class="groupheader"><a id="typedef-members" name="typedef-members"></a>
 Typedefs</h2></td></tr>
@@ -147,10 +148,27 @@ Typedefs</h2></td></tr>
 Functions</h2></td></tr>
 <tr class="memitem:a03c17d688e9a2c47b4a81e919e0386cb" id="r_a03c17d688e9a2c47b4a81e919e0386cb"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a03c17d688e9a2c47b4a81e919e0386cb">gemv_q5_k_q8_k</a> (float *, const void *, const void *, int, int)</td></tr>
 <tr class="memitem:a25fa34152dc1dff08fd484a019a77953" id="r_a25fa34152dc1dff08fd484a019a77953"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a25fa34152dc1dff08fd484a019a77953">gemv_q6_k_q8_k_checked_cpu</a> (float *, const void *, const void *, int, int)</td></tr>
+<tr class="memitem:aa50b71884130b19f406642ed176f5c6a" id="r_aa50b71884130b19f406642ed176f5c6a"><td class="memItemLeft" align="right" valign="top">static float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa50b71884130b19f406642ed176f5c6a">iq1_m_dot</a> (const float *x, const unsigned char *w, size_t width)</td></tr>
+<tr class="memitem:a9d335dec2100d6d82ca67dd57d2f1229" id="r_a9d335dec2100d6d82ca67dd57d2f1229"><td class="memItemLeft" align="right" valign="top">static float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a9d335dec2100d6d82ca67dd57d2f1229">iq1_s_dot</a> (const float *x, const unsigned char *w, size_t width)</td></tr>
+<tr class="memitem:a7fd8b561f065a55674ee5c8c77258b5f" id="r_a7fd8b561f065a55674ee5c8c77258b5f"><td class="memItemLeft" align="right" valign="top">static float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a7fd8b561f065a55674ee5c8c77258b5f">iq2_s_dot</a> (const float *x, const unsigned char *w, size_t width)</td></tr>
+<tr class="memitem:aaf0cbc104900501ea153abd3d6d8761a" id="r_aaf0cbc104900501ea153abd3d6d8761a"><td class="memItemLeft" align="right" valign="top">static float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aaf0cbc104900501ea153abd3d6d8761a">iq2_xs_dot</a> (const float *x, const unsigned char *w, size_t width)</td></tr>
 <tr class="memitem:a6ec5ca2b3452e02cdbb5780facea10e2" id="r_a6ec5ca2b3452e02cdbb5780facea10e2"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a6ec5ca2b3452e02cdbb5780facea10e2">iq2_xs_matvec</a> (float *out, const void *weight, const void *activation, int rows, int width)</td></tr>
+<tr class="memitem:a6f73f33dd2e7b3de5a85c02a2d1c90b7" id="r_a6f73f33dd2e7b3de5a85c02a2d1c90b7"><td class="memItemLeft" align="right" valign="top">static float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a6f73f33dd2e7b3de5a85c02a2d1c90b7">iq2_xxs_dot</a> (const float *x, const unsigned char *w, size_t width)</td></tr>
+<tr class="memitem:aae1e15c8a637652ac5efa0289919d39f" id="r_aae1e15c8a637652ac5efa0289919d39f"><td class="memItemLeft" align="right" valign="top">static float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aae1e15c8a637652ac5efa0289919d39f">iq3_s_dot</a> (const float *x, const unsigned char *w, size_t width)</td></tr>
+<tr class="memitem:af73fb264d025823e8278d07a30ba45fa" id="r_af73fb264d025823e8278d07a30ba45fa"><td class="memItemLeft" align="right" valign="top">static float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af73fb264d025823e8278d07a30ba45fa">iq3_xxs_dot</a> (const float *x, const unsigned char *w, size_t width)</td></tr>
+<tr class="memitem:a91bb412f8b74d0ad7c7962775827863f" id="r_a91bb412f8b74d0ad7c7962775827863f"><td class="memItemLeft" align="right" valign="top">static float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a91bb412f8b74d0ad7c7962775827863f">iq4_xs_dot</a> (const float *x, const unsigned char *w, size_t width)</td></tr>
+<tr class="memitem:a36e1a3868648acab31378566f615bcc5" id="r_a36e1a3868648acab31378566f615bcc5"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a36e1a3868648acab31378566f615bcc5">linear_rows_iq1_m_checked_f32</a> (const float *input, size_t input_elements, const void *weight, size_t weight_bytes, float *output, size_t output_elements, size_t rows, size_t width, size_t channels)</td></tr>
+<tr class="memitem:ae7b0092e9d8c1c6439b7f65873b038ec" id="r_ae7b0092e9d8c1c6439b7f65873b038ec"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae7b0092e9d8c1c6439b7f65873b038ec">linear_rows_iq1_s_checked_f32</a> (const float *input, size_t input_elements, const void *weight, size_t weight_bytes, float *output, size_t output_elements, size_t rows, size_t width, size_t channels)</td></tr>
+<tr class="memitem:aa49db2135582b6478b5478f6fad8aec9" id="r_aa49db2135582b6478b5478f6fad8aec9"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa49db2135582b6478b5478f6fad8aec9">linear_rows_iq2_s_checked_f32</a> (const float *input, size_t input_elements, const void *weight, size_t weight_bytes, float *output, size_t output_elements, size_t rows, size_t width, size_t channels)</td></tr>
+<tr class="memitem:ab4766b94949df4d4d2a2cf582774e565" id="r_ab4766b94949df4d4d2a2cf582774e565"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ab4766b94949df4d4d2a2cf582774e565">linear_rows_iq2_xs_checked_f32</a> (const float *input, size_t input_elements, const void *weight, size_t weight_bytes, float *output, size_t output_elements, size_t rows, size_t width, size_t channels)</td></tr>
 <tr class="memitem:a269f730f8f400c354fe7af233b9a5cba" id="r_a269f730f8f400c354fe7af233b9a5cba"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a269f730f8f400c354fe7af233b9a5cba">linear_rows_iq2_xs_q8_k_checked_f32</a> (const float *input, size_t input_elements, const void *weight, size_t weight_bytes, float *output, size_t output_elements, size_t rows, size_t width, size_t channels, float *work, size_t work_elements)</td></tr>
+<tr class="memitem:abd63493c0c8f2229223ebe5d8b00d3ed" id="r_abd63493c0c8f2229223ebe5d8b00d3ed"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#abd63493c0c8f2229223ebe5d8b00d3ed">linear_rows_iq2_xxs_checked_f32</a> (const float *input, size_t input_elements, const void *weight, size_t weight_bytes, float *output, size_t output_elements, size_t rows, size_t width, size_t channels)</td></tr>
+<tr class="memitem:a4aa13d046ba5339ca2eac65b22144c98" id="r_a4aa13d046ba5339ca2eac65b22144c98"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a4aa13d046ba5339ca2eac65b22144c98">linear_rows_iq3_s_checked_f32</a> (const float *input, size_t input_elements, const void *weight, size_t weight_bytes, float *output, size_t output_elements, size_t rows, size_t width, size_t channels)</td></tr>
+<tr class="memitem:ae3ae8dc13ce5f5cef2aa3d8c87c74e42" id="r_ae3ae8dc13ce5f5cef2aa3d8c87c74e42"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae3ae8dc13ce5f5cef2aa3d8c87c74e42">linear_rows_iq3_xxs_checked_f32</a> (const float *input, size_t input_elements, const void *weight, size_t weight_bytes, float *output, size_t output_elements, size_t rows, size_t width, size_t channels)</td></tr>
+<tr class="memitem:a69856f3b0ad09cb9e57cb0a3cec1a767" id="r_a69856f3b0ad09cb9e57cb0a3cec1a767"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a69856f3b0ad09cb9e57cb0a3cec1a767">linear_rows_iq4_xs_checked_f32</a> (const float *input, size_t input_elements, const void *weight, size_t weight_bytes, float *output, size_t output_elements, size_t rows, size_t width, size_t channels)</td></tr>
 <tr class="memitem:a0f41496ac16010f3f6cda60d22d54946" id="r_a0f41496ac16010f3f6cda60d22d54946"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a0f41496ac16010f3f6cda60d22d54946">linear_rows_packed_checked</a> (const float *input, size_t input_elements, const void *weight, size_t weight_bytes, float *output, size_t output_elements, size_t rows, size_t width, size_t channels, size_t block_width, size_t block_bytes, float(*<a class="el" href="attention__cross__token__major__checked_8c.html#a8645ebc14bd224f816fa123347a1e15e">dot</a>)(const float *, const unsigned char *, size_t))</td></tr>
 <tr class="memitem:ac211b5aa66ea13639fb9bde141b3d629" id="r_ac211b5aa66ea13639fb9bde141b3d629"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac211b5aa66ea13639fb9bde141b3d629">linear_rows_packed_k_q8_k_checked</a> (const float *input, size_t input_elements, const void *weight, size_t weight_bytes, float *output, size_t output_elements, size_t rows, size_t width, size_t channels, float *work, size_t work_elements, size_t block_bytes, size_t weight_alignment, <a class="el" href="#a69aaadc6b2159b3ce97cbb7e6e9a052e">packed_matvec_fn</a> matvec)</td></tr>
+<tr class="memitem:a12ca0cfb16ad9885361c08816fb54cf4" id="r_a12ca0cfb16ad9885361c08816fb54cf4"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a12ca0cfb16ad9885361c08816fb54cf4">linear_rows_q2_k_checked_f32</a> (const float *input, size_t input_elements, const void *weight, size_t weight_bytes, float *output, size_t output_elements, size_t rows, size_t width, size_t channels)</td></tr>
 <tr class="memitem:acfb1f0e6a875ab6a18d556a631adefbf" id="r_acfb1f0e6a875ab6a18d556a631adefbf"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#acfb1f0e6a875ab6a18d556a631adefbf">linear_rows_q3_k_checked_f32</a> (const float *input, size_t input_elements, const void *weight, size_t weight_bytes, float *output, size_t output_elements, size_t rows, size_t width, size_t channels)</td></tr>
 <tr class="memitem:a71da0c0ef01edbec0eb1bf846ee43700" id="r_a71da0c0ef01edbec0eb1bf846ee43700"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a71da0c0ef01edbec0eb1bf846ee43700">linear_rows_q4_k_checked_f32</a> (const float *input, size_t input_elements, const void *weight, size_t weight_bytes, float *output, size_t output_elements, size_t rows, size_t width, size_t channels)</td></tr>
 <tr class="memitem:ac329a05f0889a1eddc051a3b648ca185" id="r_ac329a05f0889a1eddc051a3b648ca185"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ac329a05f0889a1eddc051a3b648ca185">linear_rows_q4_k_q8_k_checked_f32</a> (const float *input, size_t input_elements, const void *weight, size_t weight_bytes, float *output, size_t output_elements, size_t rows, size_t width, size_t channels, float *work, size_t work_elements)</td></tr>
@@ -161,6 +179,7 @@ Functions</h2></td></tr>
 <tr class="memitem:a36f87a25cdfd7462a39a8670282dfe79" id="r_a36f87a25cdfd7462a39a8670282dfe79"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a36f87a25cdfd7462a39a8670282dfe79">linear_rows_q6_k_q8_k_checked_f32</a> (const float *input, size_t input_elements, const void *weight, size_t weight_bytes, float *output, size_t output_elements, size_t rows, size_t width, size_t channels, float *work, size_t work_elements)</td></tr>
 <tr class="memitem:a8d2daa84f2bbf0c9fb47f58204a5946a" id="r_a8d2daa84f2bbf0c9fb47f58204a5946a"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8d2daa84f2bbf0c9fb47f58204a5946a">packed_k_matvec_ranges</a> (size_t begin, size_t <a class="el" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>, void *opaque)</td></tr>
 <tr class="memitem:ada01f968db01009e912399bd91e5ef60" id="r_ada01f968db01009e912399bd91e5ef60"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ada01f968db01009e912399bd91e5ef60">packed_linear_outputs</a> (size_t begin, size_t <a class="el" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>, void *opaque)</td></tr>
+<tr class="memitem:a1338bfef1f68cc40141b9f25f64386cc" id="r_a1338bfef1f68cc40141b9f25f64386cc"><td class="memItemLeft" align="right" valign="top">static float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a1338bfef1f68cc40141b9f25f64386cc">q2_k_dot</a> (const float *x, const unsigned char *w, size_t width)</td></tr>
 </table>
 <a name="doc-define-members" id="doc-define-members"></a><h2 id="header-doc-define-members" class="groupheader">Macro Definition Documentation</h2>
 <a id="a0d9c588b2a76ce9caa83da835e818ea8" name="a0d9c588b2a76ce9caa83da835e818ea8"></a>
@@ -182,7 +201,59 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">   10</span><span class="preprocessor">    const float *input, size_t input_elements, const void *weight, size_t weight_bytes, \</span></div>
 <div class="line"><span class="lineno">   11</span><span class="preprocessor">    float *output, size_t output_elements, size_t rows, size_t width, size_t channels</span></div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00196">linear_rows_iq2_xs_q8_k_checked_f32()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00043">linear_rows_packed_checked()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00133">linear_rows_packed_k_q8_k_checked()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00072">linear_rows_q3_k_checked_f32()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00079">linear_rows_q4_k_checked_f32()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00174">linear_rows_q4_k_q8_k_checked_f32()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00086">linear_rows_q5_1_checked_f32()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00100">linear_rows_q5_k_checked_f32()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00203">linear_rows_q5_k_q8_k_checked_f32()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00093">linear_rows_q6_k_checked_f32()</a>, and <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00181">linear_rows_q6_k_q8_k_checked_f32()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00218">linear_rows_iq2_xs_q8_k_checked_f32()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00043">linear_rows_packed_checked()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00155">linear_rows_packed_k_q8_k_checked()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00094">linear_rows_q3_k_checked_f32()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00101">linear_rows_q4_k_checked_f32()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00196">linear_rows_q4_k_q8_k_checked_f32()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00108">linear_rows_q5_1_checked_f32()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00122">linear_rows_q5_k_checked_f32()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00225">linear_rows_q5_k_q8_k_checked_f32()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00115">linear_rows_q6_k_checked_f32()</a>, and <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00203">linear_rows_q6_k_q8_k_checked_f32()</a>.</p>
+
+</div>
+</div>
+<a id="a88b46843c6ac58a5610f0a94824d2df6" name="a88b46843c6ac58a5610f0a94824d2df6"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a88b46843c6ac58a5610f0a94824d2df6">&#9670;&#160;</a></span>LOW_LINEAR</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">#define LOW_LINEAR</td>
+          <td>(</td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>name</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>fmt</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"></td>          <td class="paramname"><span class="paramname"><em>bytes</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<b>Value:</b><div class="fragment"><div class="line"><span class="keyword">static</span> <span class="keywordtype">float</span> name##_dot(<span class="keyword">const</span> <span class="keywordtype">float</span> *x, <span class="keyword">const</span> <span class="keywordtype">unsigned</span> <span class="keywordtype">char</span> *w, <span class="keywordtype">size_t</span> width) \</div>
+<div class="line">{ \</div>
+<div class="line">    <span class="keywordflow">return</span> <a class="code hl_function" href="packed__low__bit__ordered_8h.html#ae0417b506199594e6516d12272b3fbdf">low_dot</a>(x, w, width, bytes, fmt); \</div>
+<div class="line">} \</div>
+<div class="line"><span class="keywordtype">int</span> linear_rows_##name##_checked_f32(<a class="code hl_define" href="#a0d9c588b2a76ce9caa83da835e818ea8">LINEAR_ARGS</a>) \</div>
+<div class="line">{ \</div>
+<div class="line">    <span class="keywordflow">return</span> <a class="code hl_function" href="#a0f41496ac16010f3f6cda60d22d54946">linear_rows_packed_checked</a>(input, input_elements, weight, weight_bytes, output, \</div>
+<div class="line">                                      output_elements, rows, width, channels, 256, bytes, name##_dot); \</div>
+<div class="line">}</div>
+<div class="ttc" id="alinear__rows__packed__k__checked_8c_html_a0d9c588b2a76ce9caa83da835e818ea8"><div class="ttname"><a href="#a0d9c588b2a76ce9caa83da835e818ea8">LINEAR_ARGS</a></div><div class="ttdeci">#define LINEAR_ARGS</div><div class="ttdef"><b>Definition</b> <a href="linear__rows__packed__k__checked_8c_source.html#l00009">linear_rows_packed_k_checked.c:9</a></div></div>
+<div class="ttc" id="alinear__rows__packed__k__checked_8c_html_a0f41496ac16010f3f6cda60d22d54946"><div class="ttname"><a href="#a0f41496ac16010f3f6cda60d22d54946">linear_rows_packed_checked</a></div><div class="ttdeci">static int linear_rows_packed_checked(const float *input, size_t input_elements, const void *weight, size_t weight_bytes, float *output, size_t output_elements, size_t rows, size_t width, size_t channels, size_t block_width, size_t block_bytes, float(*dot)(const float *, const unsigned char *, size_t))</div><div class="ttdef"><b>Definition</b> <a href="linear__rows__packed__k__checked_8c_source.html#l00043">linear_rows_packed_k_checked.c:43</a></div></div>
+<div class="ttc" id="apacked__low__bit__ordered_8h_html_ae0417b506199594e6516d12272b3fbdf"><div class="ttname"><a href="packed__low__bit__ordered_8h.html#ae0417b506199594e6516d12272b3fbdf">low_dot</a></div><div class="ttdeci">static float low_dot(const float *input, const unsigned char *weight, size_t width, size_t bytes, enum low_format fmt)</div><div class="ttdef"><b>Definition</b> <a href="packed__low__bit__ordered_8h_source.html#l00115">packed_low_bit_ordered.h:115</a></div></div>
+</div><!-- fragment -->
+<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00072">72</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   72</span><span class="preprocessor">#define LOW_LINEAR(name, fmt, bytes) \</span></div>
+<div class="line"><span class="lineno">   73</span><span class="preprocessor">static float name##_dot(const float *x, const unsigned char *w, size_t width) \</span></div>
+<div class="line"><span class="lineno">   74</span><span class="preprocessor">{ \</span></div>
+<div class="line"><span class="lineno">   75</span><span class="preprocessor">    return low_dot(x, w, width, bytes, fmt); \</span></div>
+<div class="line"><span class="lineno">   76</span><span class="preprocessor">} \</span></div>
+<div class="line"><span class="lineno">   77</span><span class="preprocessor">int linear_rows_##name##_checked_f32(LINEAR_ARGS) \</span></div>
+<div class="line"><span class="lineno">   78</span><span class="preprocessor">{ \</span></div>
+<div class="line"><span class="lineno">   79</span><span class="preprocessor">    return linear_rows_packed_checked(input, input_elements, weight, weight_bytes, output, \</span></div>
+<div class="line"><span class="lineno">   80</span><span class="preprocessor">                                      output_elements, rows, width, channels, 256, bytes, name##_dot); \</span></div>
+<div class="line"><span class="lineno">   81</span><span class="preprocessor">}</span></div>
+</div><!-- fragment -->
+<p class="reference">Referenced by <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00084">iq1_m_dot()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00087">iq2_s_dot()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00086">iq2_xs_dot()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00085">iq2_xxs_dot()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00090">iq3_s_dot()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00089">iq3_xxs_dot()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00091">iq4_xs_dot()</a>, and <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00088">linear_rows_q2_k_checked_f32()</a>.</p>
 
 </div>
 </div>
@@ -199,7 +270,7 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00110">110</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
+<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00132">132</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
 
 </div>
 </div>
@@ -316,7 +387,159 @@ Functions</h2></td></tr>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="gemm__kernels__q6k__q8k_8c_source.html#l00292">gemv_q6_k_q8_k_ref()</a>, and <a class="el" href="ckernel__quant_8h_source.html#l00165">QK_K</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00181">linear_rows_q6_k_q8_k_checked_f32()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00203">linear_rows_q6_k_q8_k_checked_f32()</a>.</p>
+
+</div>
+</div>
+<a id="aa50b71884130b19f406642ed176f5c6a" name="aa50b71884130b19f406642ed176f5c6a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa50b71884130b19f406642ed176f5c6a">&#9670;&#160;</a></span>iq1_m_dot()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">float iq1_m_dot </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>x</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const unsigned char *</td>          <td class="paramname"><span class="paramname"><em>w</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>width</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00084">84</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
+
+<p class="reference">References <a class="el" href="packed__low__bit__ordered_8h_source.html#l00022">IQ1_M</a>, and <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00072">LOW_LINEAR</a>.</p>
+
+</div>
+</div>
+<a id="a9d335dec2100d6d82ca67dd57d2f1229" name="a9d335dec2100d6d82ca67dd57d2f1229"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9d335dec2100d6d82ca67dd57d2f1229">&#9670;&#160;</a></span>iq1_s_dot()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">float iq1_s_dot </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>x</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const unsigned char *</td>          <td class="paramname"><span class="paramname"><em>w</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>width</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00083">83</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
+
+<p class="reference">References <a class="el" href="packed__low__bit__ordered_8h_source.html#l00022">IQ1_S</a>.</p>
+
+</div>
+</div>
+<a id="a7fd8b561f065a55674ee5c8c77258b5f" name="a7fd8b561f065a55674ee5c8c77258b5f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a7fd8b561f065a55674ee5c8c77258b5f">&#9670;&#160;</a></span>iq2_s_dot()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">float iq2_s_dot </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>x</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const unsigned char *</td>          <td class="paramname"><span class="paramname"><em>w</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>width</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00087">87</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
+
+<p class="reference">References <a class="el" href="packed__low__bit__ordered_8h_source.html#l00022">IQ2_S</a>, and <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00072">LOW_LINEAR</a>.</p>
+
+</div>
+</div>
+<a id="aaf0cbc104900501ea153abd3d6d8761a" name="aaf0cbc104900501ea153abd3d6d8761a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aaf0cbc104900501ea153abd3d6d8761a">&#9670;&#160;</a></span>iq2_xs_dot()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">float iq2_xs_dot </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>x</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const unsigned char *</td>          <td class="paramname"><span class="paramname"><em>w</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>width</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00086">86</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
+
+<p class="reference">References <a class="el" href="packed__low__bit__ordered_8h_source.html#l00022">IQ2_XS</a>, and <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00072">LOW_LINEAR</a>.</p>
 
 </div>
 </div>
@@ -362,19 +585,403 @@ Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00188">188</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  189</span>{</div>
-<div class="line"><span class="lineno">  190</span>    <span class="keyword">const</span> <a class="code hl_struct" href="structck__block__iq2__xs.html">ck_block_iq2_xs</a> *packed = weight;</div>
-<div class="line"><span class="lineno">  191</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> blocks = (size_t)width / <a class="code hl_define" href="ckernel__quant_8h.html#afd2f43dcca46f268b2008cb200198e50">QK_K</a>;</div>
-<div class="line"><span class="lineno">  192</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; rows; ++row)</div>
-<div class="line"><span class="lineno">  193</span>        out[row] = <a class="code hl_function" href="packed__iq2__xs__dot_8h.html#a3c6f6d0fb1563cc7dec6464b715def63">ck_dot_iq2_xs_q8_k</a>(blocks, packed + (<span class="keywordtype">size_t</span>)row * blocks, activation);</div>
-<div class="line"><span class="lineno">  194</span>}</div>
+<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00210">210</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  211</span>{</div>
+<div class="line"><span class="lineno">  212</span>    <span class="keyword">const</span> <a class="code hl_struct" href="structck__block__iq2__xs.html">ck_block_iq2_xs</a> *packed = weight;</div>
+<div class="line"><span class="lineno">  213</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> blocks = (size_t)width / <a class="code hl_define" href="ckernel__quant_8h.html#afd2f43dcca46f268b2008cb200198e50">QK_K</a>;</div>
+<div class="line"><span class="lineno">  214</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; rows; ++row)</div>
+<div class="line"><span class="lineno">  215</span>        out[row] = <a class="code hl_function" href="packed__iq2__xs__dot_8h.html#a3c6f6d0fb1563cc7dec6464b715def63">ck_dot_iq2_xs_q8_k</a>(blocks, packed + (<span class="keywordtype">size_t</span>)row * blocks, activation);</div>
+<div class="line"><span class="lineno">  216</span>}</div>
 <div class="ttc" id="apacked__iq2__xs__dot_8h_html_a3c6f6d0fb1563cc7dec6464b715def63"><div class="ttname"><a href="packed__iq2__xs__dot_8h.html#a3c6f6d0fb1563cc7dec6464b715def63">ck_dot_iq2_xs_q8_k</a></div><div class="ttdeci">static float ck_dot_iq2_xs_q8_k(size_t blocks, const ck_block_iq2_xs *weights, const block_q8_K *input)</div><div class="ttdef"><b>Definition</b> <a href="packed__iq2__xs__dot_8h_source.html#l00027">packed_iq2_xs_dot.h:27</a></div></div>
 <div class="ttc" id="astructck__block__iq2__xs_html"><div class="ttname"><a href="structck__block__iq2__xs.html">ck_block_iq2_xs</a></div><div class="ttdef"><b>Definition</b> <a href="packed__iq2__xs__dot_8h_source.html#l00011">packed_iq2_xs_dot.h:11</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="packed__iq2__xs__dot_8h_source.html#l00027">ck_dot_iq2_xs_q8_k()</a>, and <a class="el" href="ckernel__quant_8h_source.html#l00165">QK_K</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00196">linear_rows_iq2_xs_q8_k_checked_f32()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00218">linear_rows_iq2_xs_q8_k_checked_f32()</a>.</p>
+
+</div>
+</div>
+<a id="a6f73f33dd2e7b3de5a85c02a2d1c90b7" name="a6f73f33dd2e7b3de5a85c02a2d1c90b7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6f73f33dd2e7b3de5a85c02a2d1c90b7">&#9670;&#160;</a></span>iq2_xxs_dot()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">float iq2_xxs_dot </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>x</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const unsigned char *</td>          <td class="paramname"><span class="paramname"><em>w</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>width</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00085">85</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
+
+<p class="reference">References <a class="el" href="packed__low__bit__ordered_8h_source.html#l00022">IQ2_XXS</a>, and <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00072">LOW_LINEAR</a>.</p>
+
+</div>
+</div>
+<a id="aae1e15c8a637652ac5efa0289919d39f" name="aae1e15c8a637652ac5efa0289919d39f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aae1e15c8a637652ac5efa0289919d39f">&#9670;&#160;</a></span>iq3_s_dot()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">float iq3_s_dot </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>x</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const unsigned char *</td>          <td class="paramname"><span class="paramname"><em>w</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>width</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00090">90</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
+
+<p class="reference">References <a class="el" href="packed__low__bit__ordered_8h_source.html#l00022">IQ3_S</a>, and <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00072">LOW_LINEAR</a>.</p>
+
+</div>
+</div>
+<a id="af73fb264d025823e8278d07a30ba45fa" name="af73fb264d025823e8278d07a30ba45fa"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af73fb264d025823e8278d07a30ba45fa">&#9670;&#160;</a></span>iq3_xxs_dot()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">float iq3_xxs_dot </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>x</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const unsigned char *</td>          <td class="paramname"><span class="paramname"><em>w</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>width</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00089">89</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
+
+<p class="reference">References <a class="el" href="packed__low__bit__ordered_8h_source.html#l00022">IQ3_XXS</a>, and <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00072">LOW_LINEAR</a>.</p>
+
+</div>
+</div>
+<a id="a91bb412f8b74d0ad7c7962775827863f" name="a91bb412f8b74d0ad7c7962775827863f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a91bb412f8b74d0ad7c7962775827863f">&#9670;&#160;</a></span>iq4_xs_dot()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">float iq4_xs_dot </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>x</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const unsigned char *</td>          <td class="paramname"><span class="paramname"><em>w</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>width</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00091">91</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
+
+<p class="reference">References <a class="el" href="packed__low__bit__ordered_8h_source.html#l00022">IQ4_XS</a>, and <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00072">LOW_LINEAR</a>.</p>
+
+</div>
+</div>
+<a id="a36e1a3868648acab31378566f615bcc5" name="a36e1a3868648acab31378566f615bcc5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a36e1a3868648acab31378566f615bcc5">&#9670;&#160;</a></span>linear_rows_iq1_m_checked_f32()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int linear_rows_iq1_m_checked_f32 </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>input</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>input_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const void *</td>          <td class="paramname"><span class="paramname"><em>weight</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>weight_bytes</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>output</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>output_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>rows</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>width</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>channels</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00084">84</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
+
+</div>
+</div>
+<a id="ae7b0092e9d8c1c6439b7f65873b038ec" name="ae7b0092e9d8c1c6439b7f65873b038ec"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae7b0092e9d8c1c6439b7f65873b038ec">&#9670;&#160;</a></span>linear_rows_iq1_s_checked_f32()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int linear_rows_iq1_s_checked_f32 </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>input</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>input_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const void *</td>          <td class="paramname"><span class="paramname"><em>weight</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>weight_bytes</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>output</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>output_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>rows</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>width</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>channels</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00083">83</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
+
+</div>
+</div>
+<a id="aa49db2135582b6478b5478f6fad8aec9" name="aa49db2135582b6478b5478f6fad8aec9"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa49db2135582b6478b5478f6fad8aec9">&#9670;&#160;</a></span>linear_rows_iq2_s_checked_f32()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int linear_rows_iq2_s_checked_f32 </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>input</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>input_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const void *</td>          <td class="paramname"><span class="paramname"><em>weight</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>weight_bytes</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>output</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>output_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>rows</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>width</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>channels</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00087">87</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
+
+</div>
+</div>
+<a id="ab4766b94949df4d4d2a2cf582774e565" name="ab4766b94949df4d4d2a2cf582774e565"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab4766b94949df4d4d2a2cf582774e565">&#9670;&#160;</a></span>linear_rows_iq2_xs_checked_f32()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int linear_rows_iq2_xs_checked_f32 </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>input</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>input_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const void *</td>          <td class="paramname"><span class="paramname"><em>weight</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>weight_bytes</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>output</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>output_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>rows</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>width</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>channels</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00086">86</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
 
 </div>
 </div>
@@ -442,16 +1049,248 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00196">196</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  197</span>{</div>
-<div class="line"><span class="lineno">  198</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#ac211b5aa66ea13639fb9bde141b3d629">linear_rows_packed_k_q8_k_checked</a>(input, input_elements, weight, weight_bytes, output,</div>
-<div class="line"><span class="lineno">  199</span>        output_elements, rows, width, channels, work, work_elements, <span class="keyword">sizeof</span>(<a class="code hl_struct" href="structck__block__iq2__xs.html">ck_block_iq2_xs</a>),</div>
-<div class="line"><span class="lineno">  200</span>        _Alignof(<a class="code hl_struct" href="structck__block__iq2__xs.html">ck_block_iq2_xs</a>), <a class="code hl_function" href="#a6ec5ca2b3452e02cdbb5780facea10e2">iq2_xs_matvec</a>);</div>
-<div class="line"><span class="lineno">  201</span>}</div>
-<div class="ttc" id="alinear__rows__packed__k__checked_8c_html_a6ec5ca2b3452e02cdbb5780facea10e2"><div class="ttname"><a href="#a6ec5ca2b3452e02cdbb5780facea10e2">iq2_xs_matvec</a></div><div class="ttdeci">static void iq2_xs_matvec(float *out, const void *weight, const void *activation, int rows, int width)</div><div class="ttdef"><b>Definition</b> <a href="linear__rows__packed__k__checked_8c_source.html#l00188">linear_rows_packed_k_checked.c:188</a></div></div>
-<div class="ttc" id="alinear__rows__packed__k__checked_8c_html_ac211b5aa66ea13639fb9bde141b3d629"><div class="ttname"><a href="#ac211b5aa66ea13639fb9bde141b3d629">linear_rows_packed_k_q8_k_checked</a></div><div class="ttdeci">static int linear_rows_packed_k_q8_k_checked(const float *input, size_t input_elements, const void *weight, size_t weight_bytes, float *output, size_t output_elements, size_t rows, size_t width, size_t channels, float *work, size_t work_elements, size_t block_bytes, size_t weight_alignment, packed_matvec_fn matvec)</div><div class="ttdef"><b>Definition</b> <a href="linear__rows__packed__k__checked_8c_source.html#l00133">linear_rows_packed_k_checked.c:133</a></div></div>
+<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00218">218</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  219</span>{</div>
+<div class="line"><span class="lineno">  220</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#ac211b5aa66ea13639fb9bde141b3d629">linear_rows_packed_k_q8_k_checked</a>(input, input_elements, weight, weight_bytes, output,</div>
+<div class="line"><span class="lineno">  221</span>        output_elements, rows, width, channels, work, work_elements, <span class="keyword">sizeof</span>(<a class="code hl_struct" href="structck__block__iq2__xs.html">ck_block_iq2_xs</a>),</div>
+<div class="line"><span class="lineno">  222</span>        _Alignof(<a class="code hl_struct" href="structck__block__iq2__xs.html">ck_block_iq2_xs</a>), <a class="code hl_function" href="#a6ec5ca2b3452e02cdbb5780facea10e2">iq2_xs_matvec</a>);</div>
+<div class="line"><span class="lineno">  223</span>}</div>
+<div class="ttc" id="alinear__rows__packed__k__checked_8c_html_a6ec5ca2b3452e02cdbb5780facea10e2"><div class="ttname"><a href="#a6ec5ca2b3452e02cdbb5780facea10e2">iq2_xs_matvec</a></div><div class="ttdeci">static void iq2_xs_matvec(float *out, const void *weight, const void *activation, int rows, int width)</div><div class="ttdef"><b>Definition</b> <a href="linear__rows__packed__k__checked_8c_source.html#l00210">linear_rows_packed_k_checked.c:210</a></div></div>
+<div class="ttc" id="alinear__rows__packed__k__checked_8c_html_ac211b5aa66ea13639fb9bde141b3d629"><div class="ttname"><a href="#ac211b5aa66ea13639fb9bde141b3d629">linear_rows_packed_k_q8_k_checked</a></div><div class="ttdeci">static int linear_rows_packed_k_q8_k_checked(const float *input, size_t input_elements, const void *weight, size_t weight_bytes, float *output, size_t output_elements, size_t rows, size_t width, size_t channels, float *work, size_t work_elements, size_t block_bytes, size_t weight_alignment, packed_matvec_fn matvec)</div><div class="ttdef"><b>Definition</b> <a href="linear__rows__packed__k__checked_8c_source.html#l00155">linear_rows_packed_k_checked.c:155</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00188">iq2_xs_matvec()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00009">LINEAR_ARGS</a>, and <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00133">linear_rows_packed_k_q8_k_checked()</a>.</p>
+<p class="reference">References <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00210">iq2_xs_matvec()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00009">LINEAR_ARGS</a>, and <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00155">linear_rows_packed_k_q8_k_checked()</a>.</p>
+
+</div>
+</div>
+<a id="abd63493c0c8f2229223ebe5d8b00d3ed" name="abd63493c0c8f2229223ebe5d8b00d3ed"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#abd63493c0c8f2229223ebe5d8b00d3ed">&#9670;&#160;</a></span>linear_rows_iq2_xxs_checked_f32()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int linear_rows_iq2_xxs_checked_f32 </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>input</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>input_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const void *</td>          <td class="paramname"><span class="paramname"><em>weight</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>weight_bytes</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>output</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>output_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>rows</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>width</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>channels</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00085">85</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
+
+</div>
+</div>
+<a id="a4aa13d046ba5339ca2eac65b22144c98" name="a4aa13d046ba5339ca2eac65b22144c98"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4aa13d046ba5339ca2eac65b22144c98">&#9670;&#160;</a></span>linear_rows_iq3_s_checked_f32()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int linear_rows_iq3_s_checked_f32 </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>input</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>input_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const void *</td>          <td class="paramname"><span class="paramname"><em>weight</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>weight_bytes</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>output</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>output_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>rows</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>width</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>channels</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00090">90</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
+
+</div>
+</div>
+<a id="ae3ae8dc13ce5f5cef2aa3d8c87c74e42" name="ae3ae8dc13ce5f5cef2aa3d8c87c74e42"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae3ae8dc13ce5f5cef2aa3d8c87c74e42">&#9670;&#160;</a></span>linear_rows_iq3_xxs_checked_f32()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int linear_rows_iq3_xxs_checked_f32 </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>input</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>input_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const void *</td>          <td class="paramname"><span class="paramname"><em>weight</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>weight_bytes</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>output</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>output_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>rows</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>width</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>channels</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00089">89</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
+
+</div>
+</div>
+<a id="a69856f3b0ad09cb9e57cb0a3cec1a767" name="a69856f3b0ad09cb9e57cb0a3cec1a767"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a69856f3b0ad09cb9e57cb0a3cec1a767">&#9670;&#160;</a></span>linear_rows_iq4_xs_checked_f32()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int linear_rows_iq4_xs_checked_f32 </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>input</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>input_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const void *</td>          <td class="paramname"><span class="paramname"><em>weight</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>weight_bytes</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>output</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>output_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>rows</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>width</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>channels</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00091">91</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
 
 </div>
 </div>
@@ -568,7 +1407,7 @@ Functions</h2></td></tr>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="checked__float__buffer_8h_source.html#l00019">ck_checked_finite()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00015">ck_checked_overlap()</a>, <a class="el" href="checked__parallel_8h_source.html#l00024">ck_checked_parallel_for()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00011">ck_checked_region()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00006">ck_checked_span()</a>, <a class="el" href="attention__cross__token__major__checked_8c_source.html#l00021">dot()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00009">LINEAR_ARGS</a>, and <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00023">packed_linear_outputs()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00072">linear_rows_q3_k_checked_f32()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00079">linear_rows_q4_k_checked_f32()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00086">linear_rows_q5_1_checked_f32()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00100">linear_rows_q5_k_checked_f32()</a>, and <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00093">linear_rows_q6_k_checked_f32()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00094">linear_rows_q3_k_checked_f32()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00101">linear_rows_q4_k_checked_f32()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00108">linear_rows_q5_1_checked_f32()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00122">linear_rows_q5_k_checked_f32()</a>, and <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00115">linear_rows_q6_k_checked_f32()</a>.</p>
 
 </div>
 </div>
@@ -659,51 +1498,111 @@ Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00133">133</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  136</span>{</div>
-<div class="line"><span class="lineno">  137</span>    <span class="keywordtype">size_t</span> in, out;</div>
-<div class="line"><span class="lineno">  138</span>    <span class="keywordflow">if</span> (width &gt; INT_MAX || channels &gt; INT_MAX || !width || width % <a class="code hl_define" href="ckernel__quant_8h.html#afd2f43dcca46f268b2008cb200198e50">QK_K</a> ||</div>
-<div class="line"><span class="lineno">  139</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#a80fa111d42598d70e6c6728193a1f8dc">ck_checked_span</a>(rows, width, width, &amp;in) ||</div>
-<div class="line"><span class="lineno">  140</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#a80fa111d42598d70e6c6728193a1f8dc">ck_checked_span</a>(rows, channels, channels, &amp;out) ||</div>
-<div class="line"><span class="lineno">  141</span>        input_elements &lt; in || output_elements &lt; out) <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">  142</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> blocks = width / <a class="code hl_define" href="ckernel__quant_8h.html#afd2f43dcca46f268b2008cb200198e50">QK_K</a>;</div>
-<div class="line"><span class="lineno">  143</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> row_bytes = blocks * block_bytes;</div>
-<div class="line"><span class="lineno">  144</span>    <span class="keywordflow">if</span> (channels &gt; SIZE_MAX / row_bytes || weight_bytes != channels * row_bytes ||</div>
-<div class="line"><span class="lineno">  145</span>        rows &gt; SIZE_MAX / <span class="keyword">sizeof</span>(<a class="code hl_struct" href="structblock__q8__K.html">block_q8_K</a>) / blocks) <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">  146</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> packed_bytes = rows * blocks * <span class="keyword">sizeof</span>(<a class="code hl_struct" href="structblock__q8__K.html">block_q8_K</a>);</div>
-<div class="line"><span class="lineno">  147</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> packed_elements = packed_bytes / <span class="keyword">sizeof</span>(float);</div>
-<div class="line"><span class="lineno">  148</span>    <span class="keywordflow">if</span> (packed_elements &gt; work_elements || out &gt; work_elements - packed_elements) <span class="keywordflow">return</span> -2;</div>
-<div class="line"><span class="lineno">  149</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> needed = packed_elements + out;</div>
-<div class="line"><span class="lineno">  150</span>    <span class="keywordflow">if</span> (!weight || (uintptr_t)weight % weight_alignment ||</div>
-<div class="line"><span class="lineno">  151</span>        (uintptr_t)weight &gt; UINTPTR_MAX - weight_bytes || !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(input, in) ||</div>
-<div class="line"><span class="lineno">  152</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(output, out) || !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(work, needed) ||</div>
-<div class="line"><span class="lineno">  153</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(input, in, output, out) || <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(work, needed, input, in) ||</div>
-<div class="line"><span class="lineno">  154</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(work, needed, output, out)) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  155</span>    <span class="keyword">const</span> uintptr_t dst = (uintptr_t)output, weights = (uintptr_t)weight, scratch = (uintptr_t)work;</div>
-<div class="line"><span class="lineno">  156</span>    <span class="keywordflow">if</span> ((dst &lt; weights + weight_bytes &amp;&amp; weights &lt; dst + out * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>)) ||</div>
-<div class="line"><span class="lineno">  157</span>        (scratch &lt; weights + weight_bytes &amp;&amp; weights &lt; scratch + needed * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>))) <span class="keywordflow">return</span> -1;</div>
-<div class="line"><span class="lineno">  158</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(input, in)) <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">  159</span>    <span class="keywordtype">unsigned</span> <span class="keywordtype">char</span> *packed = (<span class="keywordtype">unsigned</span> <span class="keywordtype">char</span> *)work;</div>
-<div class="line"><span class="lineno">  160</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> row = 0; row &lt; rows; ++row) {</div>
-<div class="line"><span class="lineno">  161</span>        <span class="keywordflow">if</span> (<a class="code hl_function" href="checked__q4__k__activation_8h.html#aa50a7e41fa0f41da494b9f9fa2fc2099">ck_pack_q4_input_q8_k</a>(input + row * width, packed + row * blocks * <span class="keyword">sizeof</span>(<a class="code hl_struct" href="structblock__q8__K.html">block_q8_K</a>), width))</div>
-<div class="line"><span class="lineno">  162</span>            <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">  163</span>    }</div>
-<div class="line"><span class="lineno">  164</span>    <span class="keyword">struct </span>q8_k_linear_work task = {</div>
-<div class="line"><span class="lineno">  165</span>        .weights = weight, .activations = (<span class="keyword">const</span> <a class="code hl_struct" href="structblock__q8__K.html">block_q8_K</a> *)work, .staged = work + packed_elements,</div>
-<div class="line"><span class="lineno">  166</span>        .width = width, .channels = channels, .weight_row_bytes = row_bytes, .matvec = matvec,</div>
-<div class="line"><span class="lineno">  167</span>    };</div>
-<div class="line"><span class="lineno">  168</span>    <a class="code hl_function" href="checked__parallel_8h.html#a7081faaa75564b9eb08d0e433cd84f9b">ck_checked_parallel_for</a>(out, 128, <a class="code hl_function" href="#a8d2daa84f2bbf0c9fb47f58204a5946a">packed_k_matvec_ranges</a>, &amp;task);</div>
-<div class="line"><span class="lineno">  169</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(task.staged, out)) <span class="keywordflow">return</span> -3;</div>
-<div class="line"><span class="lineno">  170</span>    memcpy(output, task.staged, out * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
-<div class="line"><span class="lineno">  171</span>    <span class="keywordflow">return</span> 0;</div>
-<div class="line"><span class="lineno">  172</span>}</div>
+<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00155">155</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  158</span>{</div>
+<div class="line"><span class="lineno">  159</span>    <span class="keywordtype">size_t</span> in, out;</div>
+<div class="line"><span class="lineno">  160</span>    <span class="keywordflow">if</span> (width &gt; INT_MAX || channels &gt; INT_MAX || !width || width % <a class="code hl_define" href="ckernel__quant_8h.html#afd2f43dcca46f268b2008cb200198e50">QK_K</a> ||</div>
+<div class="line"><span class="lineno">  161</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#a80fa111d42598d70e6c6728193a1f8dc">ck_checked_span</a>(rows, width, width, &amp;in) ||</div>
+<div class="line"><span class="lineno">  162</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#a80fa111d42598d70e6c6728193a1f8dc">ck_checked_span</a>(rows, channels, channels, &amp;out) ||</div>
+<div class="line"><span class="lineno">  163</span>        input_elements &lt; in || output_elements &lt; out) <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  164</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> blocks = width / <a class="code hl_define" href="ckernel__quant_8h.html#afd2f43dcca46f268b2008cb200198e50">QK_K</a>;</div>
+<div class="line"><span class="lineno">  165</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> row_bytes = blocks * block_bytes;</div>
+<div class="line"><span class="lineno">  166</span>    <span class="keywordflow">if</span> (channels &gt; SIZE_MAX / row_bytes || weight_bytes != channels * row_bytes ||</div>
+<div class="line"><span class="lineno">  167</span>        rows &gt; SIZE_MAX / <span class="keyword">sizeof</span>(<a class="code hl_struct" href="structblock__q8__K.html">block_q8_K</a>) / blocks) <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  168</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> packed_bytes = rows * blocks * <span class="keyword">sizeof</span>(<a class="code hl_struct" href="structblock__q8__K.html">block_q8_K</a>);</div>
+<div class="line"><span class="lineno">  169</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> packed_elements = packed_bytes / <span class="keyword">sizeof</span>(float);</div>
+<div class="line"><span class="lineno">  170</span>    <span class="keywordflow">if</span> (packed_elements &gt; work_elements || out &gt; work_elements - packed_elements) <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  171</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> needed = packed_elements + out;</div>
+<div class="line"><span class="lineno">  172</span>    <span class="keywordflow">if</span> (!weight || (uintptr_t)weight % weight_alignment ||</div>
+<div class="line"><span class="lineno">  173</span>        (uintptr_t)weight &gt; UINTPTR_MAX - weight_bytes || !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(input, in) ||</div>
+<div class="line"><span class="lineno">  174</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(output, out) || !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(work, needed) ||</div>
+<div class="line"><span class="lineno">  175</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(input, in, output, out) || <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(work, needed, input, in) ||</div>
+<div class="line"><span class="lineno">  176</span>        <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(work, needed, output, out)) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  177</span>    <span class="keyword">const</span> uintptr_t dst = (uintptr_t)output, weights = (uintptr_t)weight, scratch = (uintptr_t)work;</div>
+<div class="line"><span class="lineno">  178</span>    <span class="keywordflow">if</span> ((dst &lt; weights + weight_bytes &amp;&amp; weights &lt; dst + out * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>)) ||</div>
+<div class="line"><span class="lineno">  179</span>        (scratch &lt; weights + weight_bytes &amp;&amp; weights &lt; scratch + needed * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>))) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno">  180</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(input, in)) <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  181</span>    <span class="keywordtype">unsigned</span> <span class="keywordtype">char</span> *packed = (<span class="keywordtype">unsigned</span> <span class="keywordtype">char</span> *)work;</div>
+<div class="line"><span class="lineno">  182</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> row = 0; row &lt; rows; ++row) {</div>
+<div class="line"><span class="lineno">  183</span>        <span class="keywordflow">if</span> (<a class="code hl_function" href="checked__q4__k__activation_8h.html#aa50a7e41fa0f41da494b9f9fa2fc2099">ck_pack_q4_input_q8_k</a>(input + row * width, packed + row * blocks * <span class="keyword">sizeof</span>(<a class="code hl_struct" href="structblock__q8__K.html">block_q8_K</a>), width))</div>
+<div class="line"><span class="lineno">  184</span>            <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  185</span>    }</div>
+<div class="line"><span class="lineno">  186</span>    <span class="keyword">struct </span>q8_k_linear_work task = {</div>
+<div class="line"><span class="lineno">  187</span>        .weights = weight, .activations = (<span class="keyword">const</span> <a class="code hl_struct" href="structblock__q8__K.html">block_q8_K</a> *)work, .staged = work + packed_elements,</div>
+<div class="line"><span class="lineno">  188</span>        .width = width, .channels = channels, .weight_row_bytes = row_bytes, .matvec = matvec,</div>
+<div class="line"><span class="lineno">  189</span>    };</div>
+<div class="line"><span class="lineno">  190</span>    <a class="code hl_function" href="checked__parallel_8h.html#a7081faaa75564b9eb08d0e433cd84f9b">ck_checked_parallel_for</a>(out, 128, <a class="code hl_function" href="#a8d2daa84f2bbf0c9fb47f58204a5946a">packed_k_matvec_ranges</a>, &amp;task);</div>
+<div class="line"><span class="lineno">  191</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(task.staged, out)) <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno">  192</span>    memcpy(output, task.staged, out * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
+<div class="line"><span class="lineno">  193</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno">  194</span>}</div>
 <div class="ttc" id="achecked__q4__k__activation_8h_html_aa50a7e41fa0f41da494b9f9fa2fc2099"><div class="ttname"><a href="checked__q4__k__activation_8h.html#aa50a7e41fa0f41da494b9f9fa2fc2099">ck_pack_q4_input_q8_k</a></div><div class="ttdeci">static int ck_pack_q4_input_q8_k(const float *input, unsigned char *packed, size_t width)</div><div class="ttdef"><b>Definition</b> <a href="checked__q4__k__activation_8h_source.html#l00013">checked_q4_k_activation.h:13</a></div></div>
-<div class="ttc" id="alinear__rows__packed__k__checked_8c_html_a8d2daa84f2bbf0c9fb47f58204a5946a"><div class="ttname"><a href="#a8d2daa84f2bbf0c9fb47f58204a5946a">packed_k_matvec_ranges</a></div><div class="ttdeci">static void packed_k_matvec_ranges(size_t begin, size_t end, void *opaque)</div><div class="ttdef"><b>Definition</b> <a href="linear__rows__packed__k__checked_8c_source.html#l00119">linear_rows_packed_k_checked.c:119</a></div></div>
+<div class="ttc" id="alinear__rows__packed__k__checked_8c_html_a8d2daa84f2bbf0c9fb47f58204a5946a"><div class="ttname"><a href="#a8d2daa84f2bbf0c9fb47f58204a5946a">packed_k_matvec_ranges</a></div><div class="ttdeci">static void packed_k_matvec_ranges(size_t begin, size_t end, void *opaque)</div><div class="ttdef"><b>Definition</b> <a href="linear__rows__packed__k__checked_8c_source.html#l00141">linear_rows_packed_k_checked.c:141</a></div></div>
 <div class="ttc" id="astructblock__q8__K_html"><div class="ttname"><a href="structblock__q8__K.html">block_q8_K</a></div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00242">ckernel_quant.h:242</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="checked__float__buffer_8h_source.html#l00019">ck_checked_finite()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00015">ck_checked_overlap()</a>, <a class="el" href="checked__parallel_8h_source.html#l00024">ck_checked_parallel_for()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00011">ck_checked_region()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00006">ck_checked_span()</a>, <a class="el" href="checked__q4__k__activation_8h_source.html#l00013">ck_pack_q4_input_q8_k()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00009">LINEAR_ARGS</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00119">packed_k_matvec_ranges()</a>, and <a class="el" href="ckernel__quant_8h_source.html#l00165">QK_K</a>.</p>
+<p class="reference">References <a class="el" href="checked__float__buffer_8h_source.html#l00019">ck_checked_finite()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00015">ck_checked_overlap()</a>, <a class="el" href="checked__parallel_8h_source.html#l00024">ck_checked_parallel_for()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00011">ck_checked_region()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00006">ck_checked_span()</a>, <a class="el" href="checked__q4__k__activation_8h_source.html#l00013">ck_pack_q4_input_q8_k()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00009">LINEAR_ARGS</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00141">packed_k_matvec_ranges()</a>, and <a class="el" href="ckernel__quant_8h_source.html#l00165">QK_K</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00196">linear_rows_iq2_xs_q8_k_checked_f32()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00174">linear_rows_q4_k_q8_k_checked_f32()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00203">linear_rows_q5_k_q8_k_checked_f32()</a>, and <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00181">linear_rows_q6_k_q8_k_checked_f32()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00218">linear_rows_iq2_xs_q8_k_checked_f32()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00196">linear_rows_q4_k_q8_k_checked_f32()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00225">linear_rows_q5_k_q8_k_checked_f32()</a>, and <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00203">linear_rows_q6_k_q8_k_checked_f32()</a>.</p>
+
+</div>
+</div>
+<a id="a12ca0cfb16ad9885361c08816fb54cf4" name="a12ca0cfb16ad9885361c08816fb54cf4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a12ca0cfb16ad9885361c08816fb54cf4">&#9670;&#160;</a></span>linear_rows_q2_k_checked_f32()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int linear_rows_q2_k_checked_f32 </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>input</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>input_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const void *</td>          <td class="paramname"><span class="paramname"><em>weight</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>weight_bytes</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>output</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>output_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>rows</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>width</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>channels</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00088">88</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
+
+<p class="reference">References <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00072">LOW_LINEAR</a>, and <a class="el" href="packed__low__bit__ordered_8h_source.html#l00022">Q2_K</a>.</p>
 
 </div>
 </div>
@@ -761,13 +1660,12 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00072">72</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   73</span>{</div>
-<div class="line"><span class="lineno">   74</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#a0f41496ac16010f3f6cda60d22d54946">linear_rows_packed_checked</a>(input, input_elements, weight, weight_bytes, output,</div>
-<div class="line"><span class="lineno">   75</span>                                      output_elements, rows, width, channels, <a class="code hl_define" href="ckernel__quant_8h.html#afd2f43dcca46f268b2008cb200198e50">QK_K</a>, <span class="keyword">sizeof</span>(<a class="code hl_struct" href="structblock__q3__K.html">block_q3_K</a>),</div>
-<div class="line"><span class="lineno">   76</span>                                      <a class="code hl_function" href="packed__k__dot__ordered_8h.html#ae43f01bbb2deda33184e218cde181522">ck_packed_q3_k_dot_ordered</a>);</div>
-<div class="line"><span class="lineno">   77</span>}</div>
-<div class="ttc" id="alinear__rows__packed__k__checked_8c_html_a0f41496ac16010f3f6cda60d22d54946"><div class="ttname"><a href="#a0f41496ac16010f3f6cda60d22d54946">linear_rows_packed_checked</a></div><div class="ttdeci">static int linear_rows_packed_checked(const float *input, size_t input_elements, const void *weight, size_t weight_bytes, float *output, size_t output_elements, size_t rows, size_t width, size_t channels, size_t block_width, size_t block_bytes, float(*dot)(const float *, const unsigned char *, size_t))</div><div class="ttdef"><b>Definition</b> <a href="linear__rows__packed__k__checked_8c_source.html#l00043">linear_rows_packed_k_checked.c:43</a></div></div>
+<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00094">94</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   95</span>{</div>
+<div class="line"><span class="lineno">   96</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#a0f41496ac16010f3f6cda60d22d54946">linear_rows_packed_checked</a>(input, input_elements, weight, weight_bytes, output,</div>
+<div class="line"><span class="lineno">   97</span>                                      output_elements, rows, width, channels, <a class="code hl_define" href="ckernel__quant_8h.html#afd2f43dcca46f268b2008cb200198e50">QK_K</a>, <span class="keyword">sizeof</span>(<a class="code hl_struct" href="structblock__q3__K.html">block_q3_K</a>),</div>
+<div class="line"><span class="lineno">   98</span>                                      <a class="code hl_function" href="packed__k__dot__ordered_8h.html#ae43f01bbb2deda33184e218cde181522">ck_packed_q3_k_dot_ordered</a>);</div>
+<div class="line"><span class="lineno">   99</span>}</div>
 <div class="ttc" id="apacked__k__dot__ordered_8h_html_ae43f01bbb2deda33184e218cde181522"><div class="ttname"><a href="packed__k__dot__ordered_8h.html#ae43f01bbb2deda33184e218cde181522">ck_packed_q3_k_dot_ordered</a></div><div class="ttdeci">static float ck_packed_q3_k_dot_ordered(const float *input, const unsigned char *weight, size_t width)</div><div class="ttdef"><b>Definition</b> <a href="packed__k__dot__ordered_8h_source.html#l00054">packed_k_dot_ordered.h:54</a></div></div>
 <div class="ttc" id="astructblock__q3__K_html"><div class="ttname"><a href="structblock__q3__K.html">block_q3_K</a></div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00169">ckernel_quant.h:169</a></div></div>
 </div><!-- fragment -->
@@ -829,12 +1727,12 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00079">79</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   80</span>{</div>
-<div class="line"><span class="lineno">   81</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#a0f41496ac16010f3f6cda60d22d54946">linear_rows_packed_checked</a>(input, input_elements, weight, weight_bytes, output,</div>
-<div class="line"><span class="lineno">   82</span>                                      output_elements, rows, width, channels, <a class="code hl_define" href="ckernel__quant_8h.html#afd2f43dcca46f268b2008cb200198e50">QK_K</a>, <span class="keyword">sizeof</span>(<a class="code hl_struct" href="structblock__q4__K.html">block_q4_K</a>),</div>
-<div class="line"><span class="lineno">   83</span>                                      <a class="code hl_function" href="packed__k__dot__ordered_8h.html#a0d264e43322a9e2457cd254fc9c32148">ck_packed_q4_k_dot_ordered</a>);</div>
-<div class="line"><span class="lineno">   84</span>}</div>
+<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00101">101</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  102</span>{</div>
+<div class="line"><span class="lineno">  103</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#a0f41496ac16010f3f6cda60d22d54946">linear_rows_packed_checked</a>(input, input_elements, weight, weight_bytes, output,</div>
+<div class="line"><span class="lineno">  104</span>                                      output_elements, rows, width, channels, <a class="code hl_define" href="ckernel__quant_8h.html#afd2f43dcca46f268b2008cb200198e50">QK_K</a>, <span class="keyword">sizeof</span>(<a class="code hl_struct" href="structblock__q4__K.html">block_q4_K</a>),</div>
+<div class="line"><span class="lineno">  105</span>                                      <a class="code hl_function" href="packed__k__dot__ordered_8h.html#a0d264e43322a9e2457cd254fc9c32148">ck_packed_q4_k_dot_ordered</a>);</div>
+<div class="line"><span class="lineno">  106</span>}</div>
 <div class="ttc" id="apacked__k__dot__ordered_8h_html_a0d264e43322a9e2457cd254fc9c32148"><div class="ttname"><a href="packed__k__dot__ordered_8h.html#a0d264e43322a9e2457cd254fc9c32148">ck_packed_q4_k_dot_ordered</a></div><div class="ttdeci">static float ck_packed_q4_k_dot_ordered(const float *input, const unsigned char *weight, size_t width)</div><div class="ttdef"><b>Definition</b> <a href="packed__k__dot__ordered_8h_source.html#l00129">packed_k_dot_ordered.h:129</a></div></div>
 <div class="ttc" id="astructblock__q4__K_html"><div class="ttname"><a href="structblock__q4__K.html">block_q4_K</a></div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00192">ckernel_quant.h:192</a></div></div>
 </div><!-- fragment -->
@@ -906,15 +1804,15 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00174">174</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  175</span>{</div>
-<div class="line"><span class="lineno">  176</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#ac211b5aa66ea13639fb9bde141b3d629">linear_rows_packed_k_q8_k_checked</a>(input, input_elements, weight, weight_bytes, output,</div>
-<div class="line"><span class="lineno">  177</span>        output_elements, rows, width, channels, work, work_elements, <span class="keyword">sizeof</span>(<a class="code hl_struct" href="structblock__q4__K.html">block_q4_K</a>),</div>
-<div class="line"><span class="lineno">  178</span>        _Alignof(<a class="code hl_struct" href="structblock__q4__K.html">block_q4_K</a>), <a class="code hl_function" href="checked__q4__k__activation_8h.html#a9d68609ac196627840d5d75c131d0c76">gemv_q4_k_q8_k_avx2</a>);</div>
-<div class="line"><span class="lineno">  179</span>}</div>
+<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00196">196</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  197</span>{</div>
+<div class="line"><span class="lineno">  198</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#ac211b5aa66ea13639fb9bde141b3d629">linear_rows_packed_k_q8_k_checked</a>(input, input_elements, weight, weight_bytes, output,</div>
+<div class="line"><span class="lineno">  199</span>        output_elements, rows, width, channels, work, work_elements, <span class="keyword">sizeof</span>(<a class="code hl_struct" href="structblock__q4__K.html">block_q4_K</a>),</div>
+<div class="line"><span class="lineno">  200</span>        _Alignof(<a class="code hl_struct" href="structblock__q4__K.html">block_q4_K</a>), <a class="code hl_function" href="checked__q4__k__activation_8h.html#a9d68609ac196627840d5d75c131d0c76">gemv_q4_k_q8_k_avx2</a>);</div>
+<div class="line"><span class="lineno">  201</span>}</div>
 <div class="ttc" id="achecked__q4__k__activation_8h_html_a9d68609ac196627840d5d75c131d0c76"><div class="ttname"><a href="checked__q4__k__activation_8h.html#a9d68609ac196627840d5d75c131d0c76">gemv_q4_k_q8_k_avx2</a></div><div class="ttdeci">void gemv_q4_k_q8_k_avx2(float *, const void *, const void *, int, int)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q4k__q8k__avx2_8c_source.html#l00137">gemm_kernels_q4k_q8k_avx2.c:137</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="gemm__kernels__q4k__q8k__avx2_8c_source.html#l00137">gemv_q4_k_q8_k_avx2()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00009">LINEAR_ARGS</a>, and <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00133">linear_rows_packed_k_q8_k_checked()</a>.</p>
+<p class="reference">References <a class="el" href="gemm__kernels__q4k__q8k__avx2_8c_source.html#l00137">gemv_q4_k_q8_k_avx2()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00009">LINEAR_ARGS</a>, and <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00155">linear_rows_packed_k_q8_k_checked()</a>.</p>
 
 </div>
 </div>
@@ -972,12 +1870,12 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00086">86</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   87</span>{</div>
-<div class="line"><span class="lineno">   88</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#a0f41496ac16010f3f6cda60d22d54946">linear_rows_packed_checked</a>(input, input_elements, weight, weight_bytes, output,</div>
-<div class="line"><span class="lineno">   89</span>                                      output_elements, rows, width, channels, <a class="code hl_define" href="ckernel__quant_8h.html#a836a94f5a50863402da0b8505992fc51">QK5_1</a>, <span class="keyword">sizeof</span>(<a class="code hl_struct" href="structblock__q5__1.html">block_q5_1</a>),</div>
-<div class="line"><span class="lineno">   90</span>                                      <a class="code hl_function" href="packed__k__dot__ordered_8h.html#a4ec550075c5d90e843dcbc808e74d578">ck_packed_q5_1_dot_ordered</a>);</div>
-<div class="line"><span class="lineno">   91</span>}</div>
+<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00108">108</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  109</span>{</div>
+<div class="line"><span class="lineno">  110</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#a0f41496ac16010f3f6cda60d22d54946">linear_rows_packed_checked</a>(input, input_elements, weight, weight_bytes, output,</div>
+<div class="line"><span class="lineno">  111</span>                                      output_elements, rows, width, channels, <a class="code hl_define" href="ckernel__quant_8h.html#a836a94f5a50863402da0b8505992fc51">QK5_1</a>, <span class="keyword">sizeof</span>(<a class="code hl_struct" href="structblock__q5__1.html">block_q5_1</a>),</div>
+<div class="line"><span class="lineno">  112</span>                                      <a class="code hl_function" href="packed__k__dot__ordered_8h.html#a4ec550075c5d90e843dcbc808e74d578">ck_packed_q5_1_dot_ordered</a>);</div>
+<div class="line"><span class="lineno">  113</span>}</div>
 <div class="ttc" id="ackernel__quant_8h_html_a836a94f5a50863402da0b8505992fc51"><div class="ttname"><a href="ckernel__quant_8h.html#a836a94f5a50863402da0b8505992fc51">QK5_1</a></div><div class="ttdeci">#define QK5_1</div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00085">ckernel_quant.h:85</a></div></div>
 <div class="ttc" id="apacked__k__dot__ordered_8h_html_a4ec550075c5d90e843dcbc808e74d578"><div class="ttname"><a href="packed__k__dot__ordered_8h.html#a4ec550075c5d90e843dcbc808e74d578">ck_packed_q5_1_dot_ordered</a></div><div class="ttdeci">static float ck_packed_q5_1_dot_ordered(const float *input, const unsigned char *weight, size_t width)</div><div class="ttdef"><b>Definition</b> <a href="packed__k__dot__ordered_8h_source.html#l00029">packed_k_dot_ordered.h:29</a></div></div>
 <div class="ttc" id="astructblock__q5__1_html"><div class="ttname"><a href="structblock__q5__1.html">block_q5_1</a></div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00087">ckernel_quant.h:87</a></div></div>
@@ -1040,12 +1938,12 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00100">100</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  101</span>{</div>
-<div class="line"><span class="lineno">  102</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#a0f41496ac16010f3f6cda60d22d54946">linear_rows_packed_checked</a>(input, input_elements, weight, weight_bytes, output,</div>
-<div class="line"><span class="lineno">  103</span>                                      output_elements, rows, width, channels, <a class="code hl_define" href="ckernel__quant_8h.html#afd2f43dcca46f268b2008cb200198e50">QK_K</a>, <span class="keyword">sizeof</span>(<a class="code hl_struct" href="structblock__q5__K.html">block_q5_K</a>),</div>
-<div class="line"><span class="lineno">  104</span>                                      <a class="code hl_function" href="packed__k__dot__ordered_8h.html#a15c77b579965746306b439d98cf246d7">ck_packed_q5_k_dot_ordered</a>);</div>
-<div class="line"><span class="lineno">  105</span>}</div>
+<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00122">122</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  123</span>{</div>
+<div class="line"><span class="lineno">  124</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#a0f41496ac16010f3f6cda60d22d54946">linear_rows_packed_checked</a>(input, input_elements, weight, weight_bytes, output,</div>
+<div class="line"><span class="lineno">  125</span>                                      output_elements, rows, width, channels, <a class="code hl_define" href="ckernel__quant_8h.html#afd2f43dcca46f268b2008cb200198e50">QK_K</a>, <span class="keyword">sizeof</span>(<a class="code hl_struct" href="structblock__q5__K.html">block_q5_K</a>),</div>
+<div class="line"><span class="lineno">  126</span>                                      <a class="code hl_function" href="packed__k__dot__ordered_8h.html#a15c77b579965746306b439d98cf246d7">ck_packed_q5_k_dot_ordered</a>);</div>
+<div class="line"><span class="lineno">  127</span>}</div>
 <div class="ttc" id="apacked__k__dot__ordered_8h_html_a15c77b579965746306b439d98cf246d7"><div class="ttname"><a href="packed__k__dot__ordered_8h.html#a15c77b579965746306b439d98cf246d7">ck_packed_q5_k_dot_ordered</a></div><div class="ttdeci">static float ck_packed_q5_k_dot_ordered(const float *input, const unsigned char *weight, size_t width)</div><div class="ttdef"><b>Definition</b> <a href="packed__k__dot__ordered_8h_source.html#l00033">packed_k_dot_ordered.h:33</a></div></div>
 <div class="ttc" id="astructblock__q5__K_html"><div class="ttname"><a href="structblock__q5__K.html">block_q5_K</a></div><div class="ttdef"><b>Definition</b> <a href="ckernel__quant_8h_source.html#l00200">ckernel_quant.h:200</a></div></div>
 </div><!-- fragment -->
@@ -1117,17 +2015,17 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00203">203</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  204</span>{</div>
-<div class="line"><span class="lineno">  205</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#ac211b5aa66ea13639fb9bde141b3d629">linear_rows_packed_k_q8_k_checked</a>(input, input_elements, weight, weight_bytes, output,</div>
-<div class="line"><span class="lineno">  206</span>        output_elements, rows, width, channels, work, work_elements, <a class="code hl_function" href="ckernel__dtype_8h.html#a5c8c0745aaf531bc18faf5fbabe496e3">ck_dtype_block_bytes</a>(<a class="code hl_enumvalue" href="ckernel__dtype_8h.html#a9d2373b6c685cf9421a6fb638964aa65a6a160e6789b7978dbb4e68f80c28850d">CK_DT_Q5_K</a>),</div>
-<div class="line"><span class="lineno">  207</span>        _Alignof(uint16_t), <a class="code hl_function" href="ckernel__engine_8h.html#a52a3b8297ab2727dbe0f75fdb5f78a3d">gemv_q5_k_q8_k</a>);</div>
-<div class="line"><span class="lineno">  208</span>}</div>
+<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00225">225</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  226</span>{</div>
+<div class="line"><span class="lineno">  227</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#ac211b5aa66ea13639fb9bde141b3d629">linear_rows_packed_k_q8_k_checked</a>(input, input_elements, weight, weight_bytes, output,</div>
+<div class="line"><span class="lineno">  228</span>        output_elements, rows, width, channels, work, work_elements, <a class="code hl_function" href="ckernel__dtype_8h.html#a5c8c0745aaf531bc18faf5fbabe496e3">ck_dtype_block_bytes</a>(<a class="code hl_enumvalue" href="ckernel__dtype_8h.html#a9d2373b6c685cf9421a6fb638964aa65a6a160e6789b7978dbb4e68f80c28850d">CK_DT_Q5_K</a>),</div>
+<div class="line"><span class="lineno">  229</span>        _Alignof(uint16_t), <a class="code hl_function" href="ckernel__engine_8h.html#a52a3b8297ab2727dbe0f75fdb5f78a3d">gemv_q5_k_q8_k</a>);</div>
+<div class="line"><span class="lineno">  230</span>}</div>
 <div class="ttc" id="ackernel__dtype_8h_html_a5c8c0745aaf531bc18faf5fbabe496e3"><div class="ttname"><a href="ckernel__dtype_8h.html#a5c8c0745aaf531bc18faf5fbabe496e3">ck_dtype_block_bytes</a></div><div class="ttdeci">static size_t ck_dtype_block_bytes(CKDataType dt)</div><div class="ttdoc">Get bytes per block for quantized types.</div><div class="ttdef"><b>Definition</b> <a href="ckernel__dtype_8h_source.html#l00114">ckernel_dtype.h:114</a></div></div>
 <div class="ttc" id="ackernel__dtype_8h_html_a9d2373b6c685cf9421a6fb638964aa65a6a160e6789b7978dbb4e68f80c28850d"><div class="ttname"><a href="ckernel__dtype_8h.html#a9d2373b6c685cf9421a6fb638964aa65a6a160e6789b7978dbb4e68f80c28850d">CK_DT_Q5_K</a></div><div class="ttdeci">@ CK_DT_Q5_K</div><div class="ttdef"><b>Definition</b> <a href="ckernel__dtype_8h_source.html#l00047">ckernel_dtype.h:47</a></div></div>
 <div class="ttc" id="ackernel__engine_8h_html_a52a3b8297ab2727dbe0f75fdb5f78a3d"><div class="ttname"><a href="ckernel__engine_8h.html#a52a3b8297ab2727dbe0f75fdb5f78a3d">gemv_q5_k_q8_k</a></div><div class="ttdeci">void gemv_q5_k_q8_k(float *y, const void *W, const void *x_q8, int M, int K)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q5__k_8c_source.html#l01008">gemm_kernels_q5_k.c:1008</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="ckernel__dtype_8h_source.html#l00047">CK_DT_Q5_K</a>, <a class="el" href="ckernel__dtype_8h_source.html#l00114">ck_dtype_block_bytes()</a>, <a class="el" href="gemm__kernels__q5__k_8c_source.html#l01008">gemv_q5_k_q8_k()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00009">LINEAR_ARGS</a>, and <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00133">linear_rows_packed_k_q8_k_checked()</a>.</p>
+<p class="reference">References <a class="el" href="ckernel__dtype_8h_source.html#l00047">CK_DT_Q5_K</a>, <a class="el" href="ckernel__dtype_8h_source.html#l00114">ck_dtype_block_bytes()</a>, <a class="el" href="gemm__kernels__q5__k_8c_source.html#l01008">gemv_q5_k_q8_k()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00009">LINEAR_ARGS</a>, and <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00155">linear_rows_packed_k_q8_k_checked()</a>.</p>
 
 </div>
 </div>
@@ -1185,12 +2083,12 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00093">93</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   94</span>{</div>
-<div class="line"><span class="lineno">   95</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#a0f41496ac16010f3f6cda60d22d54946">linear_rows_packed_checked</a>(input, input_elements, weight, weight_bytes, output,</div>
-<div class="line"><span class="lineno">   96</span>                                      output_elements, rows, width, channels, <a class="code hl_define" href="ckernel__quant_8h.html#afd2f43dcca46f268b2008cb200198e50">QK_K</a>, <span class="keyword">sizeof</span>(<a class="code hl_struct" href="structblock__q6__K.html">block_q6_K</a>),</div>
-<div class="line"><span class="lineno">   97</span>                                      <a class="code hl_function" href="packed__k__dot__ordered_8h.html#aea7b9446e0762519b3d02822ac57b35a">ck_packed_q6_k_dot_ordered</a>);</div>
-<div class="line"><span class="lineno">   98</span>}</div>
+<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00115">115</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  116</span>{</div>
+<div class="line"><span class="lineno">  117</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#a0f41496ac16010f3f6cda60d22d54946">linear_rows_packed_checked</a>(input, input_elements, weight, weight_bytes, output,</div>
+<div class="line"><span class="lineno">  118</span>                                      output_elements, rows, width, channels, <a class="code hl_define" href="ckernel__quant_8h.html#afd2f43dcca46f268b2008cb200198e50">QK_K</a>, <span class="keyword">sizeof</span>(<a class="code hl_struct" href="structblock__q6__K.html">block_q6_K</a>),</div>
+<div class="line"><span class="lineno">  119</span>                                      <a class="code hl_function" href="packed__k__dot__ordered_8h.html#aea7b9446e0762519b3d02822ac57b35a">ck_packed_q6_k_dot_ordered</a>);</div>
+<div class="line"><span class="lineno">  120</span>}</div>
 <div class="ttc" id="apacked__k__dot__ordered_8h_html_aea7b9446e0762519b3d02822ac57b35a"><div class="ttname"><a href="packed__k__dot__ordered_8h.html#aea7b9446e0762519b3d02822ac57b35a">ck_packed_q6_k_dot_ordered</a></div><div class="ttdeci">static float ck_packed_q6_k_dot_ordered(const float *input, const unsigned char *weight, size_t width)</div><div class="ttdef"><b>Definition</b> <a href="packed__k__dot__ordered_8h_source.html#l00027">packed_k_dot_ordered.h:27</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="packed__k__dot__ordered_8h_source.html#l00027">ck_packed_q6_k_dot_ordered()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00009">LINEAR_ARGS</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00043">linear_rows_packed_checked()</a>, and <a class="el" href="ckernel__quant_8h_source.html#l00165">QK_K</a>.</p>
@@ -1261,15 +2159,15 @@ Functions</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00181">181</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  182</span>{</div>
-<div class="line"><span class="lineno">  183</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#ac211b5aa66ea13639fb9bde141b3d629">linear_rows_packed_k_q8_k_checked</a>(input, input_elements, weight, weight_bytes, output,</div>
-<div class="line"><span class="lineno">  184</span>        output_elements, rows, width, channels, work, work_elements, <span class="keyword">sizeof</span>(<a class="code hl_struct" href="structblock__q6__K.html">block_q6_K</a>),</div>
-<div class="line"><span class="lineno">  185</span>        _Alignof(<a class="code hl_struct" href="structblock__q6__K.html">block_q6_K</a>), <a class="code hl_function" href="gemm__kernels__q6k__q8k_8c.html#a16b625c7c1bcf40e4e787abb007eca90">gemv_q6_k_q8_k_checked_cpu</a>);</div>
-<div class="line"><span class="lineno">  186</span>}</div>
+<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00203">203</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  204</span>{</div>
+<div class="line"><span class="lineno">  205</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#ac211b5aa66ea13639fb9bde141b3d629">linear_rows_packed_k_q8_k_checked</a>(input, input_elements, weight, weight_bytes, output,</div>
+<div class="line"><span class="lineno">  206</span>        output_elements, rows, width, channels, work, work_elements, <span class="keyword">sizeof</span>(<a class="code hl_struct" href="structblock__q6__K.html">block_q6_K</a>),</div>
+<div class="line"><span class="lineno">  207</span>        _Alignof(<a class="code hl_struct" href="structblock__q6__K.html">block_q6_K</a>), <a class="code hl_function" href="gemm__kernels__q6k__q8k_8c.html#a16b625c7c1bcf40e4e787abb007eca90">gemv_q6_k_q8_k_checked_cpu</a>);</div>
+<div class="line"><span class="lineno">  208</span>}</div>
 <div class="ttc" id="agemm__kernels__q6k__q8k_8c_html_a16b625c7c1bcf40e4e787abb007eca90"><div class="ttname"><a href="gemm__kernels__q6k__q8k_8c.html#a16b625c7c1bcf40e4e787abb007eca90">gemv_q6_k_q8_k_checked_cpu</a></div><div class="ttdeci">void gemv_q6_k_q8_k_checked_cpu(float *out, const void *weights, const void *input, int rows, int width)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q6k__q8k_8c_source.html#l00816">gemm_kernels_q6k_q8k.c:816</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="gemm__kernels__q6k__q8k_8c_source.html#l00816">gemv_q6_k_q8_k_checked_cpu()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00009">LINEAR_ARGS</a>, and <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00133">linear_rows_packed_k_q8_k_checked()</a>.</p>
+<p class="reference">References <a class="el" href="gemm__kernels__q6k__q8k_8c_source.html#l00816">gemv_q6_k_q8_k_checked_cpu()</a>, <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00009">LINEAR_ARGS</a>, and <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00155">linear_rows_packed_k_q8_k_checked()</a>.</p>
 
 </div>
 </div>
@@ -1305,26 +2203,26 @@ Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00119">119</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  120</span>{</div>
-<div class="line"><span class="lineno">  121</span>    <span class="keyword">const</span> <span class="keyword">struct </span>q8_k_linear_work *work = opaque;</div>
-<div class="line"><span class="lineno">  122</span>    <span class="keywordflow">while</span> (begin &lt; <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>) {</div>
-<div class="line"><span class="lineno">  123</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> row = begin / work-&gt;channels, channel = begin % work-&gt;channels;</div>
-<div class="line"><span class="lineno">  124</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> <a class="code hl_variable" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a> = work-&gt;channels - channel, remaining = <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a> - begin;</div>
-<div class="line"><span class="lineno">  125</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> = <a class="code hl_variable" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a> &lt; remaining ? <a class="code hl_variable" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a> : remaining;</div>
-<div class="line"><span class="lineno">  126</span>        work-&gt;matvec(work-&gt;staged + begin, work-&gt;weights + channel * work-&gt;weight_row_bytes,</div>
-<div class="line"><span class="lineno">  127</span>                            work-&gt;activations + row * (work-&gt;width / <a class="code hl_define" href="ckernel__quant_8h.html#afd2f43dcca46f268b2008cb200198e50">QK_K</a>),</div>
-<div class="line"><span class="lineno">  128</span>                            (<span class="keywordtype">int</span>)<a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>, (<span class="keywordtype">int</span>)work-&gt;width);</div>
-<div class="line"><span class="lineno">  129</span>        begin += <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>;</div>
-<div class="line"><span class="lineno">  130</span>    }</div>
-<div class="line"><span class="lineno">  131</span>}</div>
+<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00141">141</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  142</span>{</div>
+<div class="line"><span class="lineno">  143</span>    <span class="keyword">const</span> <span class="keyword">struct </span>q8_k_linear_work *work = opaque;</div>
+<div class="line"><span class="lineno">  144</span>    <span class="keywordflow">while</span> (begin &lt; <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a>) {</div>
+<div class="line"><span class="lineno">  145</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> row = begin / work-&gt;channels, channel = begin % work-&gt;channels;</div>
+<div class="line"><span class="lineno">  146</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> <a class="code hl_variable" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a> = work-&gt;channels - channel, remaining = <a class="code hl_variable" href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a> - begin;</div>
+<div class="line"><span class="lineno">  147</span>        <span class="keyword">const</span> <span class="keywordtype">size_t</span> <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> = <a class="code hl_variable" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a> &lt; remaining ? <a class="code hl_variable" href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a> : remaining;</div>
+<div class="line"><span class="lineno">  148</span>        work-&gt;matvec(work-&gt;staged + begin, work-&gt;weights + channel * work-&gt;weight_row_bytes,</div>
+<div class="line"><span class="lineno">  149</span>                            work-&gt;activations + row * (work-&gt;width / <a class="code hl_define" href="ckernel__quant_8h.html#afd2f43dcca46f268b2008cb200198e50">QK_K</a>),</div>
+<div class="line"><span class="lineno">  150</span>                            (<span class="keywordtype">int</span>)<a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>, (<span class="keywordtype">int</span>)work-&gt;width);</div>
+<div class="line"><span class="lineno">  151</span>        begin += <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>;</div>
+<div class="line"><span class="lineno">  152</span>    }</div>
+<div class="line"><span class="lineno">  153</span>}</div>
 <div class="ttc" id="atrue__bpe_8h_html_a285d5f1034d0ed4a1f78c79ebaecee31"><div class="ttname"><a href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00219">true_bpe.h:219</a></div></div>
 <div class="ttc" id="atrue__bpe_8h_html_abf33d3f8e74eb48d5a4394c67ac4f1cd"><div class="ttname"><a href="true__bpe_8h.html#abf33d3f8e74eb48d5a4394c67ac4f1cd">left</a></div><div class="ttdeci">const char * left</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00148">true_bpe.h:148</a></div></div>
 <div class="ttc" id="autf8_8c_html_a204a3f4fa39b9c007f9784d3e4af4667"><div class="ttname"><a href="utf8_8c.html#a204a3f4fa39b9c007f9784d3e4af4667">end</a></div><div class="ttdeci">uint32_t end</div><div class="ttdef"><b>Definition</b> <a href="utf8_8c_source.html#l00215">utf8.c:215</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00219">count</a>, <a class="el" href="utf8_8c_source.html#l00215">end</a>, <a class="el" href="true__bpe_8h_source.html#l00148">left</a>, and <a class="el" href="ckernel__quant_8h_source.html#l00165">QK_K</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00133">linear_rows_packed_k_q8_k_checked()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00155">linear_rows_packed_k_q8_k_checked()</a>.</p>
 
 </div>
 </div>
@@ -1383,6 +2281,42 @@ Functions</h2></td></tr>
 <p class="reference">References <a class="el" href="utf8_8c_source.html#l00215">end</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00043">linear_rows_packed_checked()</a>.</p>
+
+</div>
+</div>
+<a id="a1338bfef1f68cc40141b9f25f64386cc" name="a1338bfef1f68cc40141b9f25f64386cc"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1338bfef1f68cc40141b9f25f64386cc">&#9670;&#160;</a></span>q2_k_dot()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">float q2_k_dot </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>x</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const unsigned char *</td>          <td class="paramname"><span class="paramname"><em>w</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>width</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="linear__rows__packed__k__checked_8c_source.html#l00088">88</a> of file <a class="el" href="linear__rows__packed__k__checked_8c_source.html">linear_rows_packed_k_checked.c</a>.</p>
 
 </div>
 </div>

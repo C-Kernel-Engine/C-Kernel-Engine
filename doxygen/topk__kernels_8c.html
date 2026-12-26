@@ -160,6 +160,9 @@ Functions</h2></td></tr>
 <tr class="memdesc:ae9070cfb82f7058378d853e59fddc89c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Commit one verified speculative token and update decode counters.  <br /></td></tr>
 <tr class="memitem:add5a945b527fa38fbc30c72bf93cae1c" id="r_add5a945b527fa38fbc30c72bf93cae1c"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#add5a945b527fa38fbc30c72bf93cae1c">speculative_verify_greedy_f32</a> (const float *target_logits, int <a class="el" href="true__bpe_8h.html#aa47c8f70dd1f7e8ed4d6c282015f9697">vocab_size</a>, int draft_token, int *accepted, int *verified_token)</td></tr>
 <tr class="memdesc:add5a945b527fa38fbc30c72bf93cae1c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Greedy one-token speculative verification.  <br /></td></tr>
+<tr class="memitem:ad3fe7f59b4d0eeb0e3873e6b505d9d64" id="r_ad3fe7f59b4d0eeb0e3873e6b505d9d64"><td class="memItemLeft" align="right" valign="top">static int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ad3fe7f59b4d0eeb0e3873e6b505d9d64">sqrtsoftplus_routes</a> (const float *logits, size_t logits_elements, const float *bias, size_t bias_elements, const int32_t *tokens, size_t token_elements, const int32_t *<a class="el" href="rank__bpe_8c.html#a9958d3f946cb4d274f9996bfafff555c">table</a>, size_t table_elements, size_t <a class="el" href="rank__bpe_8c.html#a75a2d2fddbe2bfb72b3a7bb43b94a293">vocab</a>, int32_t *indices, size_t indices_elements, float *weights, size_t weights_elements, size_t rows, size_t experts, size_t top_k, float route_scale)</td></tr>
+<tr class="memitem:a98b455a4d623fb270927e5d65326e061" id="r_a98b455a4d623fb270927e5d65326e061"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a98b455a4d623fb270927e5d65326e061">sqrtsoftplus_table_router_checked_f32</a> (const float *logits, size_t logits_elements, const int32_t *tokens, size_t token_elements, const int32_t *<a class="el" href="rank__bpe_8c.html#a9958d3f946cb4d274f9996bfafff555c">table</a>, size_t table_elements, size_t <a class="el" href="rank__bpe_8c.html#a75a2d2fddbe2bfb72b3a7bb43b94a293">vocab</a>, int32_t *indices, size_t indices_elements, float *weights, size_t weights_elements, size_t rows, size_t experts, size_t top_k, float route_scale)</td></tr>
+<tr class="memitem:a407671e66e3106eef49214023b667b17" id="r_a407671e66e3106eef49214023b667b17"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a407671e66e3106eef49214023b667b17">sqrtsoftplus_topk_router_checked_f32</a> (const float *logits, size_t logits_elements, const float *bias, size_t bias_elements, int32_t *indices, size_t indices_elements, float *weights, size_t weights_elements, size_t rows, size_t experts, size_t top_k, float route_scale)</td></tr>
 <tr class="memitem:a559424098821dde264a3eadf38ee2fce" id="r_a559424098821dde264a3eadf38ee2fce"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a559424098821dde264a3eadf38ee2fce">swap_route</a> (int *a, int *b)</td></tr>
 <tr class="memitem:a3ced6292072f7fb17630a298120e04d2" id="r_a3ced6292072f7fb17630a298120e04d2"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a3ced6292072f7fb17630a298120e04d2">topk_batched_f32</a> (const float *scores, int num_tokens, int n_experts, int k, int *indices, float *weights)</td></tr>
 <tr class="memdesc:a3ced6292072f7fb17630a298120e04d2"><td class="mdescLeft">&#160;</td><td class="mdescRight">Batched top-K selection for multiple tokens.  <br /></td></tr>
@@ -421,7 +424,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  682</span>    }</div>
 <div class="line"><span class="lineno">  683</span>}</div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="topk__kernels_8c_source.html#l00685">group_limited_topk_router_f32_impl()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="topk__kernels_8c_source.html#l00685">group_limited_topk_router_f32_impl()</a>, and <a class="el" href="topk__kernels_8c_source.html#l00988">sqrtsoftplus_routes()</a>.</p>
 
 </div>
 </div>
@@ -1581,6 +1584,349 @@ CK-ENGINE KERNEL RULES:</h1>
 <p class="reference">References <a class="el" href="topk__kernels_8c_source.html#l00502">argmax_f32()</a>, and <a class="el" href="true__bpe_8h_source.html#l00207">vocab_size</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="checked__text__session_8c_source.html#l00158">generate()</a>.</p>
+
+</div>
+</div>
+<a id="ad3fe7f59b4d0eeb0e3873e6b505d9d64" name="ad3fe7f59b4d0eeb0e3873e6b505d9d64"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ad3fe7f59b4d0eeb0e3873e6b505d9d64">&#9670;&#160;</a></span>sqrtsoftplus_routes()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">int sqrtsoftplus_routes </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>logits</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>logits_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>bias</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>bias_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const int32_t *</td>          <td class="paramname"><span class="paramname"><em>tokens</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>token_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const int32_t *</td>          <td class="paramname"><span class="paramname"><em>table</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>table_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>vocab</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int32_t *</td>          <td class="paramname"><span class="paramname"><em>indices</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>indices_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>weights</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>weights_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>rows</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>experts</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>top_k</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float</td>          <td class="paramname"><span class="paramname"><em>route_scale</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel static">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="topk__kernels_8c_source.html#l00988">988</a> of file <a class="el" href="topk__kernels_8c_source.html">topk_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  993</span>{</div>
+<div class="line"><span class="lineno">  994</span>    <span class="keywordtype">size_t</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, m, <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> = 0;</div>
+<div class="line"><span class="lineno">  995</span>    <span class="keywordflow">if</span> (experts &gt; 1024 || top_k &gt; experts ||</div>
+<div class="line"><span class="lineno">  996</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#a80fa111d42598d70e6c6728193a1f8dc">ck_checked_span</a>(rows, experts, experts, &amp;<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>) || logits_elements &lt; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> ||</div>
+<div class="line"><span class="lineno">  997</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#a80fa111d42598d70e6c6728193a1f8dc">ck_checked_span</a>(rows, top_k, top_k, &amp;m) || indices_elements &lt; m || weights_elements &lt; m)</div>
+<div class="line"><span class="lineno">  998</span>        <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno">  999</span>    <span class="keywordflow">if</span> (<a class="code hl_variable" href="rank__bpe_8c.html#a75a2d2fddbe2bfb72b3a7bb43b94a293">vocab</a>) {</div>
+<div class="line"><span class="lineno"> 1000</span>        <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#a80fa111d42598d70e6c6728193a1f8dc">ck_checked_span</a>(<a class="code hl_variable" href="rank__bpe_8c.html#a75a2d2fddbe2bfb72b3a7bb43b94a293">vocab</a>, top_k, top_k, &amp;<a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>) ||</div>
+<div class="line"><span class="lineno"> 1001</span>            table_elements &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> || token_elements &lt; rows) <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno"> 1002</span>    } <span class="keywordflow">else</span> <span class="keywordflow">if</span> (bias_elements &lt; experts) <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno"> 1003</span> </div>
+<div class="line"><span class="lineno"> 1004</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> *<a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a> = (<span class="keyword">const</span> <span class="keywordtype">float</span> *)(<span class="keyword">const</span> <span class="keywordtype">void</span> *)indices;</div>
+<div class="line"><span class="lineno"> 1005</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> *inputs[] = {logits, <a class="code hl_variable" href="rank__bpe_8c.html#a75a2d2fddbe2bfb72b3a7bb43b94a293">vocab</a> ? (<span class="keyword">const</span> <span class="keywordtype">float</span> *)(<span class="keyword">const</span> <span class="keywordtype">void</span> *)<a class="code hl_variable" href="rank__bpe_8c.html#a9958d3f946cb4d274f9996bfafff555c">table</a> : bias,</div>
+<div class="line"><span class="lineno"> 1006</span>                            (<span class="keyword">const</span> <span class="keywordtype">float</span> *)(<span class="keyword">const</span> <span class="keywordtype">void</span> *)tokens};</div>
+<div class="line"><span class="lineno"> 1007</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> sizes[] = {<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>, <a class="code hl_variable" href="rank__bpe_8c.html#a75a2d2fddbe2bfb72b3a7bb43b94a293">vocab</a> ? <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a> : experts, rows};</div>
+<div class="line"><span class="lineno"> 1008</span>    <span class="keywordflow">if</span> (!isfinite(route_scale) || route_scale &lt;= 0 || !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(weights, m) ||</div>
+<div class="line"><span class="lineno"> 1009</span>        !<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(<a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, m) || <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(weights, m, <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, m)) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno"> 1010</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; (<a class="code hl_variable" href="rank__bpe_8c.html#a75a2d2fddbe2bfb72b3a7bb43b94a293">vocab</a> ? 3 : 2); ++i)</div>
+<div class="line"><span class="lineno"> 1011</span>        <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#ada07e31487d86edb37408386003ac841">ck_checked_region</a>(inputs[i], sizes[i]) ||</div>
+<div class="line"><span class="lineno"> 1012</span>            <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(inputs[i], sizes[i], weights, m) ||</div>
+<div class="line"><span class="lineno"> 1013</span>            <a class="code hl_function" href="checked__float__buffer_8h.html#af87b7012571dc9a40b8e31c52e773abe">ck_checked_overlap</a>(inputs[i], sizes[i], <a class="code hl_variable" href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a>, m)) <span class="keywordflow">return</span> -1;</div>
+<div class="line"><span class="lineno"> 1014</span>    <span class="keywordflow">if</span> (!<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(logits, <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>)) <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno"> 1015</span>    <span class="keywordflow">if</span> (!<a class="code hl_variable" href="rank__bpe_8c.html#a75a2d2fddbe2bfb72b3a7bb43b94a293">vocab</a> &amp;&amp; !<a class="code hl_function" href="checked__float__buffer_8h.html#a1b266161b71bde9ca8d45c2fb5ac889a">ck_checked_finite</a>(bias, experts)) <span class="keywordflow">return</span> -3;</div>
+<div class="line"><span class="lineno"> 1016</span>    <span class="keywordflow">if</span> (<a class="code hl_variable" href="rank__bpe_8c.html#a75a2d2fddbe2bfb72b3a7bb43b94a293">vocab</a>) {</div>
+<div class="line"><span class="lineno"> 1017</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> row = 0; row &lt; rows; ++row) {</div>
+<div class="line"><span class="lineno"> 1018</span>            <span class="keywordflow">if</span> (tokens[row] &lt; 0 || (<span class="keywordtype">size_t</span>)tokens[row] &gt;= <a class="code hl_variable" href="rank__bpe_8c.html#a75a2d2fddbe2bfb72b3a7bb43b94a293">vocab</a>) <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno"> 1019</span>            <span class="keyword">const</span> int32_t *selected = <a class="code hl_variable" href="rank__bpe_8c.html#a9958d3f946cb4d274f9996bfafff555c">table</a> + (size_t)tokens[row] * top_k;</div>
+<div class="line"><span class="lineno"> 1020</span>            <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> j = 0; j &lt; top_k; ++j)</div>
+<div class="line"><span class="lineno"> 1021</span>                <span class="keywordflow">if</span> (selected[j] &lt; 0 || (<span class="keywordtype">size_t</span>)selected[j] &gt;= experts) <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno"> 1022</span>        }</div>
+<div class="line"><span class="lineno"> 1023</span>    }</div>
+<div class="line"><span class="lineno"> 1024</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> row = 0; row &lt; rows; ++row) {</div>
+<div class="line"><span class="lineno"> 1025</span>        <span class="keywordtype">float</span> scores[1024], ranked[1024];</div>
+<div class="line"><span class="lineno"> 1026</span>        <span class="keywordtype">int</span> chosen[1024];</div>
+<div class="line"><span class="lineno"> 1027</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> j = 0; j &lt; top_k; ++j) chosen[j] = -1;</div>
+<div class="line"><span class="lineno"> 1028</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> e = 0; e &lt; experts; ++e) {</div>
+<div class="line"><span class="lineno"> 1029</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> x = logits[row*experts+e];</div>
+<div class="line"><span class="lineno"> 1030</span>            scores[e] = sqrtf(x &gt; 20.0f ? x : log1pf(expf(x)));</div>
+<div class="line"><span class="lineno"> 1031</span>            <span class="keywordflow">if</span> (!<a class="code hl_variable" href="rank__bpe_8c.html#a75a2d2fddbe2bfb72b3a7bb43b94a293">vocab</a>)</div>
+<div class="line"><span class="lineno"> 1032</span>                <a class="code hl_function" href="#a9dc5d560c77f2007215b056557df5b1c">ck_topk_insert_desc</a>((<span class="keywordtype">int</span>)e, scores[e] + bias[e], chosen, ranked, (<span class="keywordtype">int</span>)top_k);</div>
+<div class="line"><span class="lineno"> 1033</span>        }</div>
+<div class="line"><span class="lineno"> 1034</span>        <span class="keywordtype">float</span> sum = 0;</div>
+<div class="line"><span class="lineno"> 1035</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> j = 0; j &lt; top_k; ++j) {</div>
+<div class="line"><span class="lineno"> 1036</span>            <span class="keyword">const</span> <span class="keywordtype">int</span> e = <a class="code hl_variable" href="rank__bpe_8c.html#a75a2d2fddbe2bfb72b3a7bb43b94a293">vocab</a> ? <a class="code hl_variable" href="rank__bpe_8c.html#a9958d3f946cb4d274f9996bfafff555c">table</a>[(size_t)tokens[row]*top_k+j] : chosen[j];</div>
+<div class="line"><span class="lineno"> 1037</span>            indices[row*top_k+j] = e;</div>
+<div class="line"><span class="lineno"> 1038</span>            weights[row*top_k+j] = scores[e];</div>
+<div class="line"><span class="lineno"> 1039</span>            sum += scores[e];</div>
+<div class="line"><span class="lineno"> 1040</span>        }</div>
+<div class="line"><span class="lineno"> 1041</span>        sum = fmaxf(sum, 0x1p-14f);</div>
+<div class="line"><span class="lineno"> 1042</span>        <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> j = 0; j &lt; top_k; ++j)</div>
+<div class="line"><span class="lineno"> 1043</span>            weights[row*top_k+j] = (weights[row*top_k+j] / sum) * route_scale;</div>
+<div class="line"><span class="lineno"> 1044</span>    }</div>
+<div class="line"><span class="lineno"> 1045</span>    <span class="keywordflow">return</span> 0;</div>
+<div class="line"><span class="lineno"> 1046</span>}</div>
+<div class="ttc" id="arank__bpe_8c_html_a75a2d2fddbe2bfb72b3a7bb43b94a293"><div class="ttname"><a href="rank__bpe_8c.html#a75a2d2fddbe2bfb72b3a7bb43b94a293">vocab</a></div><div class="ttdeci">static struct @236002360271213013055311032264324035235157317340 vocab[END]</div></div>
+<div class="ttc" id="arank__bpe_8c_html_a9958d3f946cb4d274f9996bfafff555c"><div class="ttname"><a href="rank__bpe_8c.html#a9958d3f946cb4d274f9996bfafff555c">table</a></div><div class="ttdeci">static int table[SIZE]</div><div class="ttdef"><b>Definition</b> <a href="rank__bpe_8c_source.html#l00015">rank_bpe.c:15</a></div></div>
+<div class="ttc" id="atokenizer_8h_html_a115bba665e9d8c38fea5507a93c4749c"><div class="ttname"><a href="tokenizer_8h.html#a115bba665e9d8c38fea5507a93c4749c">ids</a></div><div class="ttdeci">const int32_t * ids</div><div class="ttdef"><b>Definition</b> <a href="tokenizer_8h_source.html#l00450">tokenizer.h:450</a></div></div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="checked__float__buffer_8h_source.html#l00019">ck_checked_finite()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00015">ck_checked_overlap()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00011">ck_checked_region()</a>, <a class="el" href="checked__float__buffer_8h_source.html#l00006">ck_checked_span()</a>, <a class="el" href="topk__kernels_8c_source.html#l00670">ck_topk_insert_desc()</a>, <a class="el" href="true__bpe_8h_source.html#l00219">count</a>, <a class="el" href="tokenizer_8h_source.html#l00450">ids</a>, <a class="el" href="rank__bpe_8c_source.html#l00018">n</a>, <a class="el" href="rank__bpe_8c_source.html#l00015">table</a>, and <a class="el" href="rank__bpe_8c.html#a75a2d2fddbe2bfb72b3a7bb43b94a293">vocab</a>.</p>
+
+<p class="reference">Referenced by <a class="el" href="topk__kernels_8c_source.html#l01057">sqrtsoftplus_table_router_checked_f32()</a>, and <a class="el" href="topk__kernels_8c_source.html#l01048">sqrtsoftplus_topk_router_checked_f32()</a>.</p>
+
+</div>
+</div>
+<a id="a98b455a4d623fb270927e5d65326e061" name="a98b455a4d623fb270927e5d65326e061"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a98b455a4d623fb270927e5d65326e061">&#9670;&#160;</a></span>sqrtsoftplus_table_router_checked_f32()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int sqrtsoftplus_table_router_checked_f32 </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>logits</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>logits_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const int32_t *</td>          <td class="paramname"><span class="paramname"><em>tokens</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>token_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const int32_t *</td>          <td class="paramname"><span class="paramname"><em>table</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>table_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>vocab</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int32_t *</td>          <td class="paramname"><span class="paramname"><em>indices</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>indices_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>weights</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>weights_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>rows</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>experts</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>top_k</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float</td>          <td class="paramname"><span class="paramname"><em>route_scale</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="topk__kernels_8c_source.html#l01057">1057</a> of file <a class="el" href="topk__kernels_8c_source.html">topk_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno"> 1061</span>{</div>
+<div class="line"><span class="lineno"> 1062</span>    <span class="keywordflow">if</span> (!<a class="code hl_variable" href="rank__bpe_8c.html#a75a2d2fddbe2bfb72b3a7bb43b94a293">vocab</a>) <span class="keywordflow">return</span> -2;</div>
+<div class="line"><span class="lineno"> 1063</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#ad3fe7f59b4d0eeb0e3873e6b505d9d64">sqrtsoftplus_routes</a>(logits, logits_elements, NULL, 0, tokens, token_elements,</div>
+<div class="line"><span class="lineno"> 1064</span>        <a class="code hl_variable" href="rank__bpe_8c.html#a9958d3f946cb4d274f9996bfafff555c">table</a>, table_elements, <a class="code hl_variable" href="rank__bpe_8c.html#a75a2d2fddbe2bfb72b3a7bb43b94a293">vocab</a>, indices, indices_elements, weights, weights_elements,</div>
+<div class="line"><span class="lineno"> 1065</span>        rows, experts, top_k, route_scale);</div>
+<div class="line"><span class="lineno"> 1066</span>}</div>
+<div class="ttc" id="atopk__kernels_8c_html_ad3fe7f59b4d0eeb0e3873e6b505d9d64"><div class="ttname"><a href="#ad3fe7f59b4d0eeb0e3873e6b505d9d64">sqrtsoftplus_routes</a></div><div class="ttdeci">static int sqrtsoftplus_routes(const float *logits, size_t logits_elements, const float *bias, size_t bias_elements, const int32_t *tokens, size_t token_elements, const int32_t *table, size_t table_elements, size_t vocab, int32_t *indices, size_t indices_elements, float *weights, size_t weights_elements, size_t rows, size_t experts, size_t top_k, float route_scale)</div><div class="ttdef"><b>Definition</b> <a href="topk__kernels_8c_source.html#l00988">topk_kernels.c:988</a></div></div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="topk__kernels_8c_source.html#l00988">sqrtsoftplus_routes()</a>, <a class="el" href="rank__bpe_8c_source.html#l00015">table</a>, and <a class="el" href="rank__bpe_8c.html#a75a2d2fddbe2bfb72b3a7bb43b94a293">vocab</a>.</p>
+
+</div>
+</div>
+<a id="a407671e66e3106eef49214023b667b17" name="a407671e66e3106eef49214023b667b17"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a407671e66e3106eef49214023b667b17">&#9670;&#160;</a></span>sqrtsoftplus_topk_router_checked_f32()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int sqrtsoftplus_topk_router_checked_f32 </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>logits</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>logits_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>bias</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>bias_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int32_t *</td>          <td class="paramname"><span class="paramname"><em>indices</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>indices_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>weights</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>weights_elements</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>rows</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>experts</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t</td>          <td class="paramname"><span class="paramname"><em>top_k</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float</td>          <td class="paramname"><span class="paramname"><em>route_scale</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="definition">Definition at line <a class="el" href="topk__kernels_8c_source.html#l01048">1048</a> of file <a class="el" href="topk__kernels_8c_source.html">topk_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno"> 1052</span>{</div>
+<div class="line"><span class="lineno"> 1053</span>    <span class="keywordflow">return</span> <a class="code hl_function" href="#ad3fe7f59b4d0eeb0e3873e6b505d9d64">sqrtsoftplus_routes</a>(logits, logits_elements, bias, bias_elements, NULL, 0, NULL, 0, 0,</div>
+<div class="line"><span class="lineno"> 1054</span>        indices, indices_elements, weights, weights_elements, rows, experts, top_k, route_scale);</div>
+<div class="line"><span class="lineno"> 1055</span>}</div>
+</div><!-- fragment -->
+<p class="reference">References <a class="el" href="topk__kernels_8c_source.html#l00988">sqrtsoftplus_routes()</a>.</p>
 
 </div>
 </div>

@@ -519,7 +519,7 @@ $(function(){initNavTree('ckernel__quant_8h_source.html','',''); });
 <div class="line"><a id="l00359" name="l00359"></a><span class="lineno">  359</span><span class="comment"> */</span></div>
 <div class="foldopen" id="foldopen00360" data-start="{" data-end="}">
 <div class="line"><a id="l00360" name="l00360"></a><span class="lineno"><a class="line" href="ckernel__quant_8h.html#a2cf3aaa4006ac78864e9e7d149d814e2">  360</a></span><span class="keyword">static</span> <span class="keyword">inline</span> <span class="keywordtype">float</span> <a class="code hl_function" href="ckernel__quant_8h.html#a2cf3aaa4006ac78864e9e7d149d814e2">ck_fp16_to_fp32_soft</a>(<a class="code hl_typedef" href="ckernel__quant_8h.html#a6519446e531e4f1f13522326934a938f">ck_half</a> h) {</div>
-<div class="line"><a id="l00361" name="l00361"></a><span class="lineno">  361</span>    uint32_t sign = (h &amp; 0x8000) &lt;&lt; 16;</div>
+<div class="line"><a id="l00361" name="l00361"></a><span class="lineno">  361</span>    uint32_t sign = (h &amp; 0x8000u) &lt;&lt; 16;</div>
 <div class="line"><a id="l00362" name="l00362"></a><span class="lineno">  362</span>    uint32_t exp = (h &gt;&gt; 10) &amp; 0x1F;</div>
 <div class="line"><a id="l00363" name="l00363"></a><span class="lineno">  363</span>    uint32_t mant = h &amp; 0x3FF;</div>
 <div class="line"><a id="l00364" name="l00364"></a><span class="lineno">  364</span> </div>
