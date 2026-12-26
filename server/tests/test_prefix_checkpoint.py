@@ -78,6 +78,25 @@ def test_exact_prefix_hit_and_changed_prefix_fallback():
     assert len(session.restores) == 1
 
 
+@pytest.mark.parametrize("old_bos", [False, True])
+def test_same_prompt_with_changed_implicit_bos_never_restores(old_bos):
+    session = FakeSession()
+    cache = ExactPrefixCheckpointCache(session, max_bytes=192, identity="loaded-instance")
+    prompt = "<|im_start|>user\n" + "A " * 80
+    ids = [10, 3263, 1010] + [1065] * 80
+    session.tokens[prompt] = ([1] if old_bos else []) + ids
+    first = cache.prepare(prompt, output_tokens=4, flags=CK_SESSION_REQUEST_RAW_PROMPT)
+    cache.settle(first, success=True)
+    assert cache.bytes_used == 192
+
+    session.tokens[prompt] = ([] if old_bos else [1]) + ids
+    changed = cache.prepare(prompt, output_tokens=4, flags=CK_SESSION_REQUEST_RAW_PROMPT)
+    assert changed.reused_tokens == 0
+    assert not session.restores
+    assert session.prefills[-1][0] == tuple(session.tokens[prompt][:64])
+    cache.settle(changed, success=True)
+
+
 def test_exact_hit_never_samples_missing_logits_and_cancel_discards_candidate():
     session = FakeSession()
     cache = ExactPrefixCheckpointCache(session, max_bytes=192, identity="loaded-instance")
