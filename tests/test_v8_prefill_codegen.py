@@ -153,6 +153,22 @@ int main(void) {
                 codegen_v8._prefill_row_group_alignment(
                     [{"prefill_row_group": bad}])
 
+    def test_resident_phase_requires_explicit_cache_and_all_row_groups(self):
+        phase = codegen_v8._resident_append_alignment
+        attn = dict(prefill_history_scope="prior_cache", prefill_append_alignment=64,
+                    prefill_append_min_prefix=64, prefill_resident_alignment=1)
+        self.assertEqual(phase([attn, {"prefill_row_group": 4}]), 4)
+        self.assertEqual(phase([attn, dict(attn, prefill_resident_alignment=8),
+                                {"prefill_row_group": 4}]), 8)
+        for bad in (None, True, 0, -1, 3, "4"):
+            with self.assertRaises(RuntimeError):
+                phase([attn, dict(attn, prefill_resident_alignment=bad)])
+        for ops in ([], [attn, {"op": "attn"}],
+                    [attn, {"prefill_history_scope": "current_chunk"}],
+                    [attn, {"prefill_history_scope": "prior_cache"}]):
+            with self.assertRaises(RuntimeError):
+                phase(ops)
+
     def test_grouped_append_rejects_before_mutation_and_uses_prefill_continuation(self):
         compiler = shutil.which("cc")
         if compiler is None:
@@ -160,7 +176,7 @@ int main(void) {
         source = codegen_core_v8.emit_model_and_api(
             layout={"memory": {"activations": {"buffers": []}}},
             config={"prefill_append_row_group": 4, "prefill_append_min_prefix": 64,
-                    "prefill_append_alignment": 64},
+                    "prefill_append_alignment": 64, "prefill_resident_alignment": 4},
         )
         ordinary = codegen_core_v8.emit_model_and_api(
             layout={"memory": {"activations": {"buffers": []}}}, config={},
@@ -225,7 +241,19 @@ int main(void) {
     const int32_t token = 7;
     if (ck_model_prefill_append_row_group() != 4) return 1;
     if (ck_model_prefill_append_min_prefix() != 64) return 6;
-    if (ck_model_prefill_append_alignment() != 64) return 9;
+    if (ck_model_prefill_append_alignment() != 64 ||
+        ck_model_resident_append_alignment() != 4) return 9;
+    int32_t pair[] = {1,2};
+    for (int pos = 0; pos <= 256; pos++) {
+        storage.pos = pos;
+        if (pos >= 64 && pos <= 254 && pos % 4 == 0) {
+            if (pos % 64 && ck_model_embed_tokens(pair, 2) != -3) return 11;
+            if (ck_model_embed_resident_suffix(pair, 2) || storage.pos != pos+2)
+                return 12;
+        } else if (ck_model_embed_resident_suffix(pair, 2) != -3 ||
+                   storage.pos != pos) return 13;
+    }
+    prefill_calls = 0;
     storage.pos = 255; storage.state = 91;
     if (ck_model_embed_tokens(&token, 2) != -3 || storage.pos != 255 ||
         storage.state != 91 || prefill_calls || decode_calls) return 8;

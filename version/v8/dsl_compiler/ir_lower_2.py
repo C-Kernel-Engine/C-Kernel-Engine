@@ -2604,6 +2604,14 @@ def load_kernel_call_abis(
             raise RuntimeError(
                 f"HARD CALL ABI FAULT: kernel {kernel_id!r} has an invalid "
                 "prefill_append_alignment contract.")
+        resident = doc.get("prefill_resident_alignment")
+        if resident is not None and (
+                type(resident) is not int or resident < 1 or
+                not prefill_append_min_prefix or not prefill_append_alignment or
+                prefill_append_alignment % resident):
+            raise RuntimeError(
+                f"HARD CALL ABI FAULT: kernel {kernel_id!r} has an invalid "
+                "prefill_resident_alignment contract.")
         if prefill_row_reduction is not None and (
                 doc.get("op") != "gemm" or
                 not isinstance(prefill_row_reduction, str) or
@@ -2689,6 +2697,7 @@ def load_kernel_call_abis(
                if prefill_append_min_prefix else {}),
             **({"prefill_append_alignment": prefill_append_alignment}
                if prefill_append_alignment else {}),
+            **({"prefill_resident_alignment": resident} if resident else {}),
             **({"numerical_reduction_order": numerical_reduction_order}
                if isinstance(numerical_reduction_order, str) and numerical_reduction_order else {}),
         }
