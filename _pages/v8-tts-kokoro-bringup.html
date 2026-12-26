@@ -1476,6 +1476,47 @@ retains every trial, loaded libraries, compile commands, test counts and limitat
 No live speech service was replaced.</p>
 </section>
 
+<section id="speech-replay">
+<h2>Check Kokoro output with Whisper</h2>
+<p>Run <code>make test-kokoro-whisper-assets</code> on a host with four exported directories.
+The target requires all four exports and includes a spoken number.
+The standard nightly still reports unavailable asset cases as untested.</p>
+<table>
+<thead>
+<tr>
+<th>Environment variable</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CKE_TTS_ROUNDTRIP_BUNDLE_DIR</td>
+<td>Runtime-length Kokoro bundle with the 64-slot generated library</td>
+</tr>
+<tr>
+<td>CKE_TTS_ROUNDTRIP_FRONTEND_DIR</td>
+<td>Number-capable native-kokoro-text and us-gold.cklex</td>
+</tr>
+<tr>
+<td>CKE_TTS_ROUNDTRIP_WHISPER_ENCODER_DIR</td>
+<td>Generated English-capable Whisper encoder</td>
+</tr>
+<tr>
+<td>CKE_TTS_ROUNDTRIP_WHISPER_DECODER_DIR</td>
+<td>Matching Whisper decoder</td>
+</tr>
+</tbody>
+</table>
+<p>Set <code>CKE_TTS_ROUNDTRIP_RETAIN_DIR</code> to retain WAVs and ASR reports.
+Each case checks PCM16 length, signal variation, audio identity and expected text.
+Peak, RMS and samples at the PCM rails are diagnostics. Waveform parity requires a
+separate same-noise reference. The transcript gate only measures text recovery.</p>
+<p>For the Nemotron frontend, predictor and joint, run
+<code>python -m pytest -q -s tests/test_v8_nemotron_{asr_waveform,asr_predictor,asr_rnnt_joint,native_rnnt_decode}.py</code>
+in Bash. The synthetic fixtures exercise centered padding, a 256-token recurrent
+trajectory and both projection boundaries. Released captures have separate skips.</p>
+</section>
+
 <section id="linux-reader-checks">
 <h2>Checking the Kokoro Linux reader</h2>
 <p>Run these commands from the CKE root in the pinned Kokoro and Misaki environment.
