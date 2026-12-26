@@ -1325,6 +1325,25 @@ anyone up.</p>
     <figcaption>Request lifecycle and two-request timeline for the default path. Every transition shown exists in code today; sources in the diagram footer.</figcaption>
 </figure>
 
+<h3 id="advancing-checkpoints">Reusing a growing text prompt</h3>
+<p>On a certified append bundle, <code>--prefix-checkpoint-cache-bytes</code>
+  opts the serialized server into a bounded cache of native prompt snapshots.
+  Budget for at least one complete snapshot including alignment. This mode
+  copies state on restore and periodically when advancing. Measure the copy
+  cost before enabling it. Batch2 uses a separate execution path.</p>
+<p>Only an exact match of the saved token prefix can resume. The server keeps
+  a trailing portion editable and advances an aligned checkpoint when the
+  next safe cut moves by at least the larger of the alignment step and the
+  tail allowance (up to 1,024 tokens). It reuses the same allocation and
+  publishes the new boundary only on success. A failed update can leave the
+  owner without a checkpoint. Rewriting early instructions can force a cold
+  request. Client-supplied owner keys do not authenticate users.</p>
+<p>On hits, inspect <code>usage.prompt_tokens_details.cached_tokens</code> in
+  Chat Completions or <code>usage.input_tokens_details.cached_tokens</code> in
+  Responses. For streaming Chat request <code>stream_options.include_usage</code>.
+  Prompt totals include the reused prefix. Rows evaluated to advance the
+  snapshot count as new work. Generated replies are outside this snapshot.</p>
+
 <h2 id="batch2">Experimental: two-slot batched decode (batch2)</h2>
 <p>Merged in PR&nbsp;#709 (native/host loop) and PR&nbsp;#715 (HTTP wiring). When enabled, two
 requests can share one generated-C decode call per tick: projection GEMMs run batched at M=2 with
