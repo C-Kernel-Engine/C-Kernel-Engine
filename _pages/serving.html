@@ -327,6 +327,31 @@ anyone up.</p>
   <code>suffix_tokens</code>, <code>decode_prompt_rows</code> and
   <code>committed_tokens</code>. Timing per input row counts computed rows only.
   Standard usage includes the full logical prompt and its cached count.</p>
+<h4 id="resident-append">Choosing a smaller resident append boundary</h4>
+<p>For experimental text bundles, lower the calls with the current kernel maps.
+  Add <code>--resident-append</code> to the existing
+  <code>version/v8/scripts/codegen_v8.py</code> command with decode and prefill
+  layouts, then rebuild the generated library and session. This option requires
+  an explicit prior-cache phase on each attention provider. Older lowered calls
+  need regeneration. Ordinary checkpoint append keeps its original alignment.</p>
+<p>The generated <code>ck_model_resident_append_alignment()</code> returns
+  the least common multiple of the resident phases and all projection row
+  groups. Only resident execution calls <code>ck_model_embed_resident_suffix</code>
+  with two or more new IDs. Both entries share capacity and minimum-prefix
+  checks. The tiled F16 provider accepts any query start after 64 committed
+  rows. A four-row projection group then permits starts at 64, 68, 72 and
+  so on. From 67 committed IDs and 149 new IDs, decode one new ID and prefill
+  148. Older bundles still bridge to their ordinary boundary.</p>
+<p>Run the resident composition probe above with 216 IDs and
+  <code>--schedule P68,P148 --schedule P124,P92 --schedule P64,P4,P60,P88 --schedule P212,P4</code>.
+  Separately check <code>--schedule P64,D3,P149 --schedule P64,D4,P60,P88</code>.
+  The two mixed schedules should agree with each other. On the tested Ryzen
+  Qwen3.8 Dense bundle they differ from cold prefill. The probe reports
+  <code>DIFFERENT</code> in that case. Keep the option disabled for workloads
+  requiring exact cold parity. Measure the actual server path with
+  <code>python -m server.resident_acceptance BUNDLE --extra-bytes 3000000000 --extra-repeats 144 --out report.json</code>
+  and compare <code>decode_prompt_rows</code> and prefill time against a
+  separately built control on the same host.</p>
 <pre><code>python -m server.resident_acceptance BUNDLE --extra-bytes 3000000000 --out probe.json</code></pre>
 <p>Run once per generated bundle. The synthetic test compares interleaved
   A/B/A with uninterrupted C/C on the same schedule. Add
@@ -406,6 +431,47 @@ cks-v8-serve … --batch-http-extra-bytes BYTES \
         </ul>
     </div>
 </div>
+
+<h2 id="native-worker-plan">Plan for a standalone C serving worker</h2>
+<p>This is a migration plan. The current HTTP application uses Python.
+  The C session API in <code>include/ck_session_v8.h</code> already supports
+  generated text, token IDs, resident continuation and cancellation.
+  <code>make v8-static-chat BUNDLE=...</code> links a Linux text runner to
+  generated C and the native tokenizer. <code>tools/ck_server.c</code> emits
+  demonstration tokens and cannot validate model serving.</p>
+<ol>
+  <li>Measure the existing application first. Record cold prefill, resident
+    suffix rows, first token, decode and queue time. Use the
+    <a href="q6-prefill-roofline.html#provider-impact">performance planner</a>
+    to prioritize generated calls. Retain a replay corpus with exact token IDs,
+    tool events, cancellation points, usage and state boundaries.</li>
+  <li>Keep compilation in a builder image. Lower, generate, inspect and
+    cross-compile for an explicit OS, ABI and ISA. Include the layout,
+    required features, weights and tokenizer fingerprints, compiler revision,
+    reduction contracts and test results in a release manifest. Verify it on
+    the target CPU. Never infer target features from the builder.</li>
+  <li>Link a worker entry point in place of the static chat main. Share the
+    session API with the CLI and REPL. Ship one executable plus read-only
+    model and tokenizer data. Start it in a clean container without Python,
+    a compiler, source checkout or network downloads. Reject incompatible
+    bundles before readiness. Keep generated kernels independent of HTTP.</li>
+  <li>Start with one serialized execution queue, bounded request sizes and
+    loopback health and text endpoints. Use a tested HTTP parser, native
+    tokenization, streaming backpressure and cancellation. Compare Chat,
+    Responses, SSE framing, stop conditions and tool calls with the existing
+    server. Keep unsupported routes on the existing deployment. Use an
+    authenticated gateway for access control and routing.</li>
+  <li>Route follow-up requests to the same worker and owner. Keep mutable
+    state private and commit only evaluated tokens. Test interleaved sessions,
+    disconnects, eviction and restart. A process restart starts cold unless
+    a compatible checkpoint has been verified. Enable batching only after
+    isolation and single-request parity pass.</li>
+  <li>Promote one model, precision and hardware configuration at a time.
+    Compare p50 and p95 latency, memory, throughput, numerical traces and a
+    real tool workflow. Canary traffic on the verified worker, drain before
+    replacement and retain the previous deployment for rollback. Extend the
+    same gates to vision and audio before advertising those endpoints.</li>
+</ol>
 
 <h2 id="roadmap">Planned: continuous batching</h2>
 <p>Batch2 already admits and retires requests at decode boundaries within two fixed slots.
