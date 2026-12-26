@@ -57,3 +57,55 @@ def test_shared_prefill_runtime_has_no_qwen36_shape_dispatch() -> None:
     assert "qwen36_recurrent_qkv" not in source
     assert "ck_should_use_qwen36" not in source
     assert "qwen36_decode_shape" not in source
+
+
+def test_parallel_x8_pack_is_byte_exact_and_cached(tmp_path):
+    """Exercise the real packer and pool without downloading model weights."""
+    import subprocess
+
+    src = tmp_path / "packing.c"
+    src.write_text(r'''
+#include "ck_parallel_prefill_v8.c"
+#include <assert.h>
+
+static void check(ck_threadpool_t *pool, int n, int k, int active, int parallel) {
+    size_t input_bytes = (size_t)n * (k / QK_K) * sizeof(block_q4_K);
+    size_t bytes = (size_t)((n + 7) / 8) * (k / QK_K) * q4_k_packed_vnni_x8_block_size();
+    unsigned char *input = malloc(input_bytes);
+    void *reference = malloc(bytes);
+    assert(input && reference);
+    for (size_t i=0; i<input_bytes; ++i) input[i] = (unsigned char)(i * 17u + i / 257u);
+    pack_q4_k_to_packed_vnni_x8(input, reference, n, k);
+    ck_threadpool_profile_reset(pool);
+    void *out = ck_get_q4k_packed_vnni_x8_cached(input, n, k, pool, active);
+    assert(out && !memcmp(out, reference, bytes));
+    assert(ck_get_q4k_packed_vnni_x8_cached(input, n, k, pool, active) == out);
+    ck_threadpool_profile_t stats;
+    ck_threadpool_profile_snapshot(pool, &stats);
+    assert(stats.dispatch_count == (uint64_t)parallel);
+    ck_parallel_prefill_release_transient_caches();
+    free(input);
+    free(reference);
+}
+static void nested(int ith, int nth, void *arg) {
+    (void)nth;
+    if (ith == 0) check(arg, 1024, 5120, 4, 0);
+}
+int main(void) {
+    ck_threadpool_t *pool = ck_threadpool_create(4);
+    assert(pool);
+    check(pool, 9, 256, 4, 0);
+    check(pool, 1024, 5120, 1, 0);
+    check(pool, 1024, 5120, 4, 1);
+    check(pool, 1031, 5120, 3, 1);
+    ck_threadpool_dispatch_n(pool, 4, nested, pool);
+    ck_threadpool_destroy(pool);
+    return 0;
+}
+''')
+    binary = tmp_path / "packing"
+    subprocess.run(["cc", "-O2", "-std=gnu11", "-ffunction-sections", "-fdata-sections",
+                    "-Iinclude", "-Iversion/v8/src", str(src), "src/ck_threadpool.c", "src/ckernel_strict.c",
+                    "src/kernels/gemm_kernels_q4k_q8k_vnni.c", "-Wl,--gc-sections",
+                    "-lm", "-pthread", "-o", str(binary)], cwd=ROOT, check=True)
+    subprocess.run([str(binary)], check=True, timeout=30)
