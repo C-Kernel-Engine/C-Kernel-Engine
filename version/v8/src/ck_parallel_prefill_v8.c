@@ -4141,7 +4141,19 @@ static void dispatch_q6_k(
         const int q6_cap = ck_env_int_or2("CK_Q6K_Q8K_THREAD_CAP", NULL, q6_profile_cap);
         active = ck_min_int(active, q6_cap);
     }
-    if (ck_should_use_q6k_q8k_2d_prefill(pool, M, N, K, args.tile_m, args.tile_n)) {
+    /* A build can explicitly include a calibrated, exact-shape schedule.
+     * Never substitute it for prepared weights or another reduction. */
+    int planned = 0;
+#ifdef CK_Q6_GEOMETRY_V1
+    if (!prepared && !slab && !args.use_q6_tiled_parity && !ck_strict_parity_enabled() &&
+        !getenv("CK_PREFILL_TILE_M") && !getenv("CK_PREFILL_TILE_N") &&
+        !getenv("CK_DISABLE_Q6K_Q8K_2D_PREFILL") && !getenv("CK_FORCE_Q6K_Q8K_2D_PREFILL") &&
+        !getenv("CK_DISABLE_Q6K_Q8K_M4_PREFILL") && !getenv("CK_ENABLE_Q6K_Q8K_M4_PREFILL")) {
+        planned = ck_q6_geometry_v1(M, N, K, active, &args.tile_m, &args.tile_n);
+        if (planned) args.use_q6_m4 = 1;
+    }
+#endif
+    if (planned || ck_should_use_q6k_q8k_2d_prefill(pool, M, N, K, args.tile_m, args.tile_n)) {
         ck_q6_bench_record(active, args.tile_m, args.tile_n,
                            args.use_q6_m4 && !args.use_q6_tiled_parity, args.use_q6_tiled_parity);
         if (ck_gemm_dynamic_schedule_enabled()) {

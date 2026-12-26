@@ -129,3 +129,86 @@ def hierarchical_roofline(plan, route, capacities, rates, *, usable=0.8):
                 fits=fits, modeled_warm_bytes=traffic, modeled_warm_ms=stages,
                 warm_estimate_ms=warm, warm_limits=[k for k, t in stages.items() if t == warm],
                 cold_estimate_ms=max(warm, plan["ideal_bytes"] / (1e6 * rates["dram"])))
+
+
+def q6_geometry(plan, workers, capacities, rates, *, usable=0.8):
+    """Rank existing M4 output partitions. Tail waves pay for their busiest tile.
+
+    This is a shortlist, not a dispatch decision. Count packed panel bytes,
+    available jobs and worker imbalance before observing any route timings.
+    """
+    if type(workers) is not int or workers < 1:
+        raise ValueError("invalid worker count")
+    m, n, _ = plan["shape"]
+    if m < 4 or workers == 1:
+        return []
+    candidates = []
+    for tm in (4, 8, 16, 32, 64):
+        if tm > max(4, 2 * m - 1):
+            break
+        for tn in (16, 32, 64, 128, 256):
+            jobs = ((m + tm - 1) // tm) * ((n + tn - 1) // tn)
+            if jobs < workers or tn > n:
+                continue
+            route = dict(tile=[tm, tn], dispatch_budget=workers, compact_m4=True)
+            cost = hierarchical_roofline(plan, route, capacities, rates, usable=usable)
+            waves = (jobs + workers - 1) // workers
+            utilization = m * n / (workers * waves * min(m, tm) * tn)
+            candidates.append(dict(tile=[tm, tn], jobs=jobs, waves=waves,
+                                   utilization=utilization, panel_bytes=cost["panel_bytes"],
+                                   fits_l2=cost["fits"]["l2"], limits=cost["warm_limits"],
+                                   estimate_ms=cost["warm_estimate_ms"] / utilization))
+    # For equal ceilings prefer private-cache fit and fewer dispatch jobs.
+    return sorted(candidates, key=lambda c: (c["estimate_ms"], not c["fits_l2"],
+                                             c["jobs"], c["tile"]))
+
+
+def verified_q6_route(measurements, *, minimum_gain=1.05):
+    """Select on alternating rounds. Veto on independent held-out rounds."""
+    if not isfinite(minimum_gain) or minimum_gain < 1.05:
+        raise ValueError("require at least five percent paired gain")
+    baseline = measurements["default"]
+    samples = baseline["samples_ms"]
+    if len(samples) < 10 or baseline["route"]["tiled_parity"]:
+        return dict(selected="default", reason="insufficient samples or distinct arithmetic")
+    def valid(times):
+        return len(times) == len(samples) and all(isfinite(t) and t > 0 for t in times)
+    if not valid(samples):
+        raise ValueError("invalid baseline timings")
+    candidates = []
+    for name, row in measurements.items():
+        route = row["route"]
+        if (not name.startswith("geometry_") or route == baseline["route"]
+                or route["dispatch_budget"] != baseline["route"]["dispatch_budget"]
+                or not route["compact_m4"] or route["tiled_parity"]
+                or not route["tile"] or not valid(row["samples_ms"])):
+            continue
+        ratios = [a / b for a, b in zip(samples, row["samples_ms"])]
+        candidates.append((median(ratios[::2]), name, ratios[1::2]))
+    if not candidates:
+        return dict(selected="default", reason="no compatible candidate")
+    gain, name, holdout = max(candidates)
+    wins = sum(x > 1 for x in holdout)
+    median_gain = median(samples) / median(measurements[name]["samples_ms"])
+    promote = (min(gain, median(holdout), median_gain) >= minimum_gain
+               and wins * 5 >= 4 * len(holdout))
+    return dict(selected=name if promote else "default", candidate=name,
+                training_gain=gain, holdout_gain=median(holdout), median_gain=median_gain,
+                holdout_wins=wins, holdout_count=len(holdout),
+                reason="verified" if promote else "unstable or below threshold")
+
+
+def q6_geometry_header(routes):
+    """Generate an opt-in native lookup with no user-supplied C fragments."""
+    lines = ["#define CK_Q6_GEOMETRY_V1 1",
+             "static inline int ck_q6_geometry_v1(int m, int n, int k, int workers, int *tm, int *tn) {"]
+    seen = set()
+    for m, n, k, workers, tm, tn in routes:
+        if (any(type(x) is not int or not 0 < x <= 2147483647 for x in (m, n, k, workers, tm, tn))
+                or m < 4 or workers < 2 or k % 256 or tm not in (4, 8, 16, 32, 64)
+                or tn not in (16, 32, 64, 128, 256) or (m, n, k, workers) in seen):
+            raise ValueError("invalid or duplicate Q6 geometry")
+        seen.add((m, n, k, workers))
+        lines.append(f"    if (m == {m} && n == {n} && k == {k} && workers == {workers}) "
+                     f"{{ *tm = {tm}; *tn = {tn}; return 1; }}")
+    return "\n".join(lines + ["    return 0;", "}", ""])
