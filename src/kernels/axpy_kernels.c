@@ -30,6 +30,7 @@
 
 #include "ckernel_engine.h"
 #include "ckernel_dtype.h"
+#include "ckernel_quant.h"
 #include "ck_threadpool.h"
 #include "bf16_utils.h"
 
@@ -922,6 +923,49 @@ static size_t ck_moe_q4k_llama_projection_scratch_bytes(
 #endif
 }
 
+#if defined(__AVX512VNNI__) && defined(__AVX512BW__) && defined(__AVX512DQ__) && defined(__FMA__) && !defined(CK_NO_AVX512_VNNI)
+#define CK_MOE_DIRECT_SPLIT_MIN 1
+/* A one-use expert projection need not materialize the full x8 repack.
+ * Integer dots are exact (32*15*128*63*8 fits i32). Preserve the two
+ * independent FP32 streams and the final subtraction of the packed GEMV. */
+static void ck_moe_q4k_direct_split_min(
+    float *out, const block_q4_K *weights, const block_q8_K *input,
+    int outputs, int blocks)
+{
+    const __m512i mask = _mm512_set1_epi8(15);
+    for (int row = 0; row < outputs; ++row) {
+        float sum = 0.0f, minimum = 0.0f;
+        for (int b = 0; b < blocks; ++b) {
+            const block_q4_K *w = weights + (size_t)row * blocks + b;
+            const block_q8_K *x = input + b;
+            uint8_t scales[8], mins[8];
+            unpack_q4_k_scales(w->scales, scales, mins);
+            __m512i total = _mm512_setzero_si512();
+            for (int j = 0; j < 4; ++j) {
+                const __m256i packed = _mm256_loadu_si256(
+                    (const __m256i *)(w->qs + j * 32));
+                const __m512i both = _mm512_inserti64x4(
+                    _mm512_castsi256_si512(packed), _mm256_srli_epi16(packed, 4), 1);
+                const __m512i dots = _mm512_dpbusd_epi32(_mm512_setzero_si512(),
+                    _mm512_and_si512(both, mask), _mm512_loadu_si512(x->qs + j * 64));
+                const __m512i scale = _mm512_mask_blend_epi32(0xff00,
+                    _mm512_set1_epi32(scales[2*j]), _mm512_set1_epi32(scales[2*j+1]));
+                total = _mm512_add_epi32(total, _mm512_mullo_epi32(dots, scale));
+            }
+            const __m256i sums = _mm256_madd_epi16(
+                _mm256_loadu_si256((const __m256i *)x->bsums), _mm256_set1_epi16(1));
+            const __m256i m = _mm256_cvtepu8_epi32(_mm_loadl_epi64((const __m128i *)mins));
+            const int correction = _mm512_reduce_add_epi32(
+                _mm512_zextsi256_si512(_mm256_mullo_epi32(sums, m)));
+            sum = fmaf((float)_mm512_reduce_add_epi32(total),
+                       CK_FP16_TO_FP32(w->d) * x->d, sum);
+            minimum = fmaf((float)correction, CK_FP16_TO_FP32(w->dmin) * x->d, minimum);
+        }
+        out[row] = (sum - minimum) + 0.0f;
+    }
+}
+#endif
+
 static void ck_moe_q4k_llama_projection(
     float *output,
     const void *weights,
@@ -933,9 +977,13 @@ static void ck_moe_q4k_llama_projection(
 #if defined(__AVX512F__) && defined(__AVX512BW__) && defined(__AVX512DQ__)
     if (scratch && output_dim > 0 && input_dim > 0 &&
         output_dim % 16 == 0 && input_dim % 256 == 0) {
+#if defined(CK_MOE_DIRECT_SPLIT_MIN)
+        ck_moe_q4k_direct_split_min(output, weights, input_q8, output_dim, input_dim / QK_K);
+#else
         pack_q4_k_to_packed_meta_x8(weights, scratch, output_dim, input_dim);
         gemm_nt_q4_k_packed_meta_x8_q8_k_gemv_order(
             input_q8, scratch, NULL, output, 1, output_dim, input_dim);
+#endif
         return;
     }
     gemv_q4_k_q8_k(output, weights, input_q8, output_dim, input_dim);

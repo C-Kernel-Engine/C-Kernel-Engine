@@ -86,9 +86,8 @@ class ExpertReuseTest(unittest.TestCase):
 
     def run_case(self, kind: str, rows: int, experts: int, top_k: int,
                  distinct_routes: bool = False, baseline_workspace: bool = False,
-                 intermediate: int = 256, reset_stats: bool = True,
+                 intermediate: int = 256, reset_stats: bool = True, hidden: int = 256,
                  reuse_barrier: Barrier | None = None) -> tuple[np.ndarray, tuple[int, ...]]:
-        hidden = 256
         rng = np.random.default_rng(0xC0DE + rows + experts)
         x = np.ascontiguousarray(rng.normal(0, 0.2, (rows, hidden)), dtype=np.float32)
         indices = np.empty((rows, top_k), dtype=np.int32)
@@ -141,6 +140,17 @@ class ExpertReuseTest(unittest.TestCase):
                     self.assertEqual(packs, 2 * distinct)
                     self.assertGreater(packed_bytes, 0)
                     self.assertEqual((reuse_calls, fallbacks), (1, 0))
+
+    def test_single_use_matches_reused_packs_across_superblocks(self) -> None:
+        # The direct VNNI path must match the packed x8 provider through
+        # separate running scale and min FMAs, including odd block counts.
+        for kind in ("q5_0", "q8_0"):
+            for hidden in (768, 2560):
+                with self.subTest(kind=kind, hidden=hidden):
+                    _, measured = self.run_case(kind, rows=512, experts=2,
+                                                top_k=1, hidden=hidden)
+                    self.assertEqual(measured[4:], (1, 0))
+                    self.assertGreater(measured[2], 0)
 
     def test_sparse_routes_keep_baseline(self) -> None:
         _, measured = self.run_case("q8_0", rows=512, experts=512,

@@ -38,6 +38,22 @@ class MoEExpertReuseContractTests(unittest.TestCase):
                         f"moe_swiglu_expert_forward_q4k_{kind}{suffix}",
                     )
 
+    def test_projection_geometry_preserves_weight_reuse_and_arithmetic(self) -> None:
+        for kind in ("q5_0", "q8_0"):
+            for suffix in ("", "_reuse"):
+                provider = self.by_id[f"moe_swiglu_expert_forward_q4k_{kind}{suffix}"]
+                geo = provider["execution_geometry"]
+                self.assertEqual(geo["numerical_contract"], provider["numerical_contract"])
+                self.assertFalse(geo["split_reduction"])
+                projection = geo["single_use"]
+                self.assertEqual(projection["accumulation"], "separate_scale_min_fma_then_subtract")
+                direct, packed = projection["compiled_paths"]
+                self.assertEqual(direct["dot_elements"], 64)
+                self.assertIn("avx512vnni", direct["required_isa"])
+                self.assertEqual(packed["storage"], "packed_meta_x8")
+                if suffix:
+                    self.assertEqual(geo["repeated_use"]["storage"], packed["storage"])
+
     def test_reuse_workspace_is_bounded_for_flash_next_shape(self) -> None:
         dims = {"R": 2323, "H": 2560, "I": 640, "E": 512, "K": 10}
         for kind in ("q5_0", "q8_0"):
