@@ -55,8 +55,11 @@
     #if defined(__ARM_FEATURE_SVE2)
         #define CK_HAS_SVE2 1
     #endif
-    #if defined(__ARM_FEATURE_NEON)
+    #if defined(__ARM_NEON) || defined(__ARM_NEON__) || defined(__ARM_FEATURE_NEON)
         #define CK_HAS_NEON 1
+        #if defined(__ARM_FEATURE_DOTPROD)
+            #define CK_HAS_DOTPROD 1
+        #endif
     #endif
 #endif
 
@@ -144,7 +147,7 @@
     #define CK_HAS_AI_ACCEL 1
 #elif defined(CK_HAS_AVX512VNNI)
     #define CK_HAS_AI_ACCEL 1
-#elif defined(CK_HAS_VNNI)
+#elif defined(CK_HAS_VNNI) || defined(CK_HAS_DOTPROD)
     #define CK_HAS_AI_ACCEL 1
 #else
     #define CK_HAS_AI_ACCEL 0
@@ -257,11 +260,16 @@ static inline ck_capability_t ck_get_capabilities(void) {
     cap.has_ai_accel = 0;
     cap.best_kernel = "gemm_avx";
 #elif defined(CK_HAS_NEON)
-    cap.name = "NEON (ARM)";
+    /* This describes the host build. Each loaded model resolves its own providers. */
+    #if defined(CK_HAS_DOTPROD)
+    cap.name = "AArch64 NEON + dot product";
+    #else
+    cap.name = "AArch64 NEON";
+    #endif
     cap.width = 128;
     cap.has_fma = 1;
-    cap.has_ai_accel = 0;
-    cap.best_kernel = "gemm_neon";
+    cap.has_ai_accel = CK_HAS_AI_ACCEL;
+    cap.best_kernel = "provider-dependent";
 #elif defined(CK_HAS_ALTIVEC)
     cap.name = "AltiVec (PowerPC)";
     cap.width = 128;
