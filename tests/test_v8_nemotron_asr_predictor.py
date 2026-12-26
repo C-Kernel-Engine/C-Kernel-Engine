@@ -1,6 +1,7 @@
 """Generated two-layer RNNT predictor and its explicit recurrent state."""
 
 import hashlib
+import json
 import os
 from pathlib import Path
 
@@ -17,6 +18,12 @@ def check_predictor(tmp_path, weights, tokens, projected, hidden, cell):
     run, arena, view, _ = compile_checked_weight_graph(
         tmp_path, graph, weights, declarations, source_config=config,
     )
+    calls = json.loads((tmp_path / "call.json").read_text())["operations"]
+    assert [(row["template_op_id"], row["function"]) for row in calls[1:]] == [
+        ("lstm_0", "audio_lstm_step_out_of_place_f32"),
+        ("lstm_1", "audio_lstm_step_out_of_place_f32"),
+        ("project", "linear_rows_checked_f32"),
+    ]
     input_rows = [view(f"{kind}_in_{layer}") for kind in ("hidden", "cell") for layer in range(2)]
     output_rows = [view(f"{kind}_out_{layer}") for kind in ("hidden", "cell") for layer in range(2)]
     token = view("token", np.int32)
@@ -68,7 +75,7 @@ def test_synthetic_predictor_and_state(tmp_path):
     lstm = torch.nn.LSTM(11, 11, num_layers=2, batch_first=True).eval()
     lstm.load_state_dict({name.removeprefix("lstm."): torch.from_numpy(value)
                           for name, value in weights.items() if name.startswith("lstm.")})
-    tokens = [12, 8, 6, 8, 5, 1]
+    tokens = [12, 8, 6, 8, 5, 1] + rng.integers(0, 13, size=250).tolist()
     predictions, hidden, cell = [], [], []
     state = None
     with torch.inference_mode():

@@ -32,6 +32,8 @@ def check_generated(tmp_path, weights, acoustic, prediction, expected, *, atol, 
     activated = np.maximum(projected + prediction, 0)
     fp64_scores = (activated.astype(np.float64) @ weights["joint.head.weight"].T
                    + weights["joint.head.bias"]).astype(np.float32)
+    np.testing.assert_array_equal(view("projected"), projected)
+    np.testing.assert_array_equal(view("activated"), activated)
     np.testing.assert_array_equal(scores, fp64_scores)
     np.testing.assert_allclose(scores, expected, atol=atol, rtol=rtol)
     np.testing.assert_array_equal(scores.argmax(1), expected.argmax(1))

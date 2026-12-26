@@ -9967,3 +9967,10 @@ bringup-checklist:
 .PHONY: show-ai-families ai-compatibility
 show-ai-families ai-compatibility:
 	@$(PYTHON) version/v8/scripts/ai_families_v8.py --model "$(if $(MODEL),$(MODEL),all)" $(FAMILY_ARGS)
+
+# Explicit asset-backed certification. The ordinary nightly keeps reporting
+# unavailable rows when these four generated artifacts are absent.
+.PHONY: test-kokoro-whisper-assets
+test-kokoro-whisper-assets:
+	@$(PYTHON) -c 'import os, sys; from tests.test_v8_kokoro_whisper_roundtrip import REQUIRED_ENV; missing = [k for k in REQUIRED_ENV if not os.getenv(k)]; sys.exit("Missing assets " + ", ".join(missing) if missing else 0)'
+	@CKE_TTS_RUN_WHISPER_ROUNDTRIP=1 CKE_TTS_RUN_NUMBER_TEXT_FULL=1 $(PYTHON) -m unittest tests.test_v8_kokoro_whisper_roundtrip.KokoroWhisperRoundTripTest.test_generated_speech_round_trip
