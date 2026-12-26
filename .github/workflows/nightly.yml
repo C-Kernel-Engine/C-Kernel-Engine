@@ -138,6 +138,9 @@ jobs:
             unittest/test_q5_k_q8_k_neon_parity.py \
             unittest/test_q5_1_q8_1_neon_parity.py
 
+      - name: Check native worker packaging and Arm build capabilities
+        run: python -m unittest server.tests.test_native_worker
+
       - name: Verify portable normalization fixture on native ARM64
         if: always()
         env:
