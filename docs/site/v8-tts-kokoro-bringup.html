@@ -2504,6 +2504,38 @@ retains every trial, loaded libraries, compile commands, test counts and limitat
 No live speech service was replaced.</p>
 </section>
 
+<section id="linux-reader-checks">
+<h2>Checking the Kokoro Linux reader</h2>
+<p>Run these commands from the CKE root in the pinned Kokoro and Misaki environment.
+Set <code>KOKORO_DIR</code> to the checkpoint directory, <code>US_GOLD</code> to
+Misaki’s pinned US Gold JSON and <code>OUT</code> to a new absolute output directory.</p>
+<pre><code>sh version/v8/examples/kokoro_linux/build-model.sh
+sh version/v8/examples/kokoro_linux/build.sh</code></pre>
+<p>The example fills missing words from Misaki’s digest-checked US Silver dictionary.
+Gold takes precedence even for entries without a default pronunciation.
+Keep <code>frontend/us-gold.cklex</code> with its sidecar. The frontend manifest
+records both digests and the Silver count. For Gold alone, run
+<code>version/v8/tts/build_kokoro_lexicon_frontend.py</code> without
+<code>--include-us-silver</code>.</p>
+<p>To compare document plans, run <code>version/v8/tts/speak_kokoro_text.py</code>
+with and without <code>--prefer-sentence-breaks</code>. Compare the source spans,
+style rows and durations in the JSON reports. This option removes the penalty for
+starting a chunk with a connector such as “The” after a sentence break.
+The default keeps the original plan.</p>
+<h3>Comparing the connected waveform</h3>
+<p>Set <code>CAPTURE</code> to the directory from the
+<a href="#reference">pinned reference capture</a>. The sweep replays the same
+draws at 1, 4 and 8 PyTorch threads and repeats each run. Generated C consumes
+the harmonic Gaussian. Midpoint downsampling discards the initial phase
+perturbation and the decoder ignores the extra source noise output.</p>
+<pre><code>export CK_NUM_THREADS=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+python -m tests.diagnose_kokoro_source_waveform --model-dir "$KOKORO_DIR" --capture-dir "$CAPTURE" --thread-sweep
+CKE_TTS_RUN_PARALLEL_SCALING=1 CKE_TTS_RUN_HW_FMA_REPLAY=1 python -m unittest -v tests.test_v8_kokoro_generated_waveform</code></pre>
+<p>Read the <code>kokoro.waveform.connected-diagnostic-v1</code> JSON even when
+the suite exits successfully. The strict maximum absolute limit is 0.0002.
+The native seed-42 WAVs check reader execution separately.</p>
+</section>
+
 <section id="linux-speech-readback">
 <h2>Linux speech readback on P3 and Ryzen</h2>
 <p>Kokoro returned a checked WAV for <strong>13 written words in 11.74 seconds</strong> through the warm Linux service. The WAV contains <strong>6.225 seconds of speech</strong>. A separate Ming3 run took <strong>1,713.34 seconds for 100 written words</strong> and produced <strong>48.24 seconds of speech</strong>. The machine-readable record contains the exact text, transcripts, clocks, per-clip hashes, waveform comparisons and playback observations. <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/tts/evidence/linux_tts_readback_20261130.json">Download the measurements</a>.</p>
