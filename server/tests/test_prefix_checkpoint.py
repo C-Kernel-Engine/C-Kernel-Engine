@@ -31,9 +31,9 @@ class FakeSession:
     def decode_ids(self, ids):
         return bytes(ids)
 
-    def prefill_ids(self, ids, *, reserved_tokens):
+    def prefill_ids(self, ids, *, reserved_tokens, continue_state=False):
         self.prefills.append((tuple(ids), reserved_tokens))
-        self.state = tuple(ids)
+        self.state = (self.state if continue_state else ()) + tuple(ids)
 
     def checkpoint_save(self, snapshot):
         self.snapshots[snapshot.address] = self.state
@@ -368,3 +368,100 @@ def test_incomplete_stream_delivery_discards_after_disconnect():
     with pytest.raises(ClientDisconnect):
         asyncio.run(response(scope, receive, send))
     assert order == ["disconnect", "discard"]
+
+
+def test_growing_prefix_reuses_storage_and_counts_all_submitted_rows():
+    session = FakeSession()
+    cache = ExactPrefixCheckpointCache(session, max_bytes=192, identity="instance")
+    for size, reused, cut in [(80, 0, 64), (208, 64, 128), (272, 128, 128), (400, 128, 256)]:
+        session.prefills.clear()
+        text = "".join(chr(i + 1) for i in range(size))
+        prepared = cache.prepare(text, output_tokens=4, flags=CK_SESSION_REQUEST_RAW_PROMPT)
+        assert prepared.reused_tokens == reused
+        assert prepared.suffix_tokens == size - reused
+        assert tuple(session.state) == tuple(range(1, cut + 1))
+        advanced = tuple(i for chunk, _ in session.prefills for i in chunk)
+        assert advanced + prepared.prompt_ids == tuple(range(reused + 1, size + 1))
+        assert cache.bytes_used == 192
+        assert len(session.snapshots) == 1
+        cache.settle(prepared, success=True)
+    assert (cache.hits, cache.misses) == (3, 1)
+
+
+@pytest.mark.parametrize("failure", ["save", "generation", "cancel"])
+def test_interrupted_advance_never_publishes_partial_state(failure, monkeypatch):
+    session = FakeSession()
+    cache = ExactPrefixCheckpointCache(session, max_bytes=192, identity="instance")
+    flags = CK_SESSION_REQUEST_RAW_PROMPT
+    cache.settle(cache.prepare("a" * 80, output_tokens=1, flags=flags), success=True)
+    original = session.checkpoint_save
+    cancelled = False
+
+    def save(snapshot):
+        nonlocal cancelled
+        original(snapshot)
+        if failure == "save":
+            raise RuntimeError("save interrupted")
+        cancelled = failure == "cancel"
+
+    with monkeypatch.context() as patch:
+        patch.setattr(session, "checkpoint_save", save)
+        if failure == "generation":
+            pending = cache.prepare("a" * 208, output_tokens=1, flags=flags)
+            cache.settle(pending, success=False)
+        else:
+            with pytest.raises(SessionError if failure == "cancel" else RuntimeError):
+                cache.prepare("a" * 208, output_tokens=1, flags=flags, cancelled=lambda: cancelled)
+    assert cache.bytes_used == 0
+    retry = cache.prepare("a" * 272, output_tokens=1, flags=flags)
+    assert retry.reused_tokens == 0
+    cache.settle(retry, success=True)
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_chat_reports_advanced_checkpoint_usage(stream):
+    import json
+    from version.v8.scripts.ck_chat_completions_v8 import add_chat_completions_route
+
+    app = create_app(FakeSession(), model="test", context_length=512,
+                     chat_template="", allow_untemplated=True,
+                     flags=CK_SESSION_REQUEST_RAW_PROMPT, prefix_cache_bytes=192,
+                     extra_route_registrar=add_chat_completions_route)
+    with TestClient(app) as client:
+        for n, reused in [(80, 0), (208, 64), (272, 128)]:
+            payload = {"model": "test", "messages": [{"role": "user", "content": "a" * n}],
+                       "max_tokens": 1, "stream": stream}
+            if stream:
+                payload["stream_options"] = {"include_usage": True}
+            response = client.post("/v1/chat/completions", json=payload)
+            assert response.status_code == 200
+            if stream:
+                rows = [json.loads(line[6:]) for line in response.iter_lines()
+                        if line.startswith("data: {")]
+                usage, = [row["usage"] for row in rows if row.get("usage")]
+            else:
+                usage = response.json()["usage"]
+            assert usage["prompt_tokens"] == n
+            assert usage.get("prompt_tokens_details", {}).get("cached_tokens", 0) == reused
+
+
+def test_long_growing_requests_bound_replay_and_never_skip_changed_history():
+    session = FakeSession()
+    session.context_length = 131072
+    ids = list(range(100000))
+    cache = ExactPrefixCheckpointCache(session, max_bytes=192, identity="instance")
+    previous = 0
+    for size in [20000, 80000, *range(81000, 100001, 1000)]:
+        session.tokens["history"] = ids[:size]
+        session.prefills.clear()
+        prepared = cache.prepare("history", output_tokens=1, flags=CK_SESSION_REQUEST_RAW_PROMPT)
+        assert 0 <= previous - prepared.reused_tokens < 2048 + cache.step
+        assert session.state + prepared.prompt_ids == tuple(ids[:size])
+        assert sum(len(chunk) for chunk, _ in session.prefills) + len(prepared.prompt_ids) == (
+            size - prepared.reused_tokens)
+        cache.settle(prepared, success=True)
+        previous = size
+    session.tokens["history"][50000] += 1
+    changed = cache.prepare("history", output_tokens=1, flags=CK_SESSION_REQUEST_RAW_PROMPT)
+    assert changed.reused_tokens == 0
+    cache.settle(changed, success=True)

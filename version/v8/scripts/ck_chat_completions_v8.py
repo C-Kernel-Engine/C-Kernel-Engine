@@ -189,6 +189,18 @@ def _cke_performance(
     return profile
 
 
+def _chat_usage(usage: dict[str, Any]) -> dict[str, Any]:
+    result = {
+        "prompt_tokens": usage.get("input_tokens", 0),
+        "completion_tokens": usage.get("output_tokens", 0),
+        "total_tokens": usage.get("total_tokens", 0),
+    }
+    cached = (usage.get("input_tokens_details") or {}).get("cached_tokens", 0)
+    if cached:
+        result["prompt_tokens_details"] = {"cached_tokens": cached}
+    return result
+
+
 def _chat_completion(
     response: dict[str, Any], *, request_total_ms: float
 ) -> dict[str, Any]:
@@ -235,11 +247,7 @@ def _chat_completion(
                 "finish_reason": _finish_reason(response),
             }
         ],
-        "usage": {
-            "prompt_tokens": usage.get("input_tokens", 0),
-            "completion_tokens": usage.get("output_tokens", 0),
-            "total_tokens": usage.get("total_tokens", 0),
-        },
+        "usage": _chat_usage(usage),
     }
     performance = _cke_performance(response, request_total_ms)
     if performance is not None:
@@ -254,7 +262,7 @@ def _chat_chunk(
     *,
     delta: dict[str, Any],
     finish_reason: str | None = None,
-    usage: dict[str, int] | None = None,
+    usage: dict[str, Any] | None = None,
     cke_performance: dict[str, Any] | None = None,
 ) -> str:
     payload: dict[str, Any] = {
@@ -404,11 +412,7 @@ async def _chat_stream(
                     body.model,
                     created,
                     delta={},
-                    usage={
-                        "prompt_tokens": usage.get("input_tokens", 0),
-                        "completion_tokens": usage.get("output_tokens", 0),
-                        "total_tokens": usage.get("total_tokens", 0),
-                    },
+                    usage=_chat_usage(usage),
                 )
             terminal_sent = True
         elif event_type in {"response.failed", "response.cancelled", "error"}:

@@ -94,6 +94,18 @@ class ExactPrefixCheckpointCache:
                 len(ids) + output_tokens > self.session.context_length):
             self.misses += 1
             return ordinary
+        # Leave a bounded suffix outside a snapshot. Harnesses may
+        # revise trailing prompt items (for example, removing a first-turn
+        # reminder) before appending a tool result. Exact ID comparison still
+        # decides whether the checkpoint is reusable. Keep at least two IDs
+        # for generation because snapshots contain no logits.
+        latest = ((len(ids) - 2) // self.step) * self.step
+        earliest = ((self.minimum + self.step - 1) // self.step) * self.step
+        tail = min(1024, max(2, len(ids) // 4))
+        target = ((len(ids) - tail) // self.step) * self.step
+        cut = max(earliest, min(latest, target))
+        reused = 0
+        restore_seconds = 0.0
         snapshot = None
         entry = self._entries.get(owner_key)
         if entry is not None:
@@ -113,31 +125,28 @@ class ExactPrefixCheckpointCache:
                     return ordinary
                 if cancelled is not None and cancelled():
                     raise SessionError(-9, "request cancelled after checkpoint restore")
-                self.hits += 1
-                self._entries.move_to_end(owner_key)
-                return PreparedPrefix(
-                    "", flags | CK_SESSION_REQUEST_CONTINUE_STATE |
-                    CK_SESSION_REQUEST_REJECT_PROMPT_TRUNCATION,
-                    len(ids), len(prefix), len(suffix_ids), 0.0,
-                    monotonic() - started, prompt_ids=tuple(suffix_ids),
-                    owner_key=owner_key, request_id=request_id)
-        # Do not keep an old owner snapshot alive in this stack frame when
-        # eviction makes room for its replacement.
+                reused = len(prefix)
+                restore_seconds = monotonic() - started
+                # Amortize full-state copies. Small edits can continue from
+                # the same snapshot until another bounded tail accumulates.
+                if cut - reused < max(self.step, tail):
+                    self.hits += 1
+                    self._entries.move_to_end(owner_key)
+                    return PreparedPrefix(
+                        "", flags | CK_SESSION_REQUEST_CONTINUE_STATE |
+                        CK_SESSION_REQUEST_REJECT_PROMPT_TRUNCATION,
+                        len(ids), reused, len(suffix_ids), 0.0,
+                        restore_seconds, prompt_ids=tuple(suffix_ids),
+                        owner_key=owner_key, request_id=request_id)
+                # Transfer this allocation into the pending reservation.
+                # A failed in-place save must never leave a published entry.
+                self.discard(owner_key)
+            else:
+                snapshot = None
         entry = None
-        snapshot = None
-        # Leave a bounded suffix outside the first snapshot. Harnesses may
-        # revise trailing prompt items (for example, removing a first-turn
-        # reminder) before appending a tool result. Exact ID comparison still
-        # decides whether the checkpoint is reusable. Keep at least two IDs
-        # for generation because snapshots contain no logits.
-        latest = ((len(ids) - 2) // self.step) * self.step
-        earliest = ((self.minimum + self.step - 1) // self.step) * self.step
         if latest < earliest:
             self.misses += 1
             return ordinary
-        tail = min(1024, max(2, len(ids) // 4))
-        target = ((len(ids) - tail) // self.step) * self.step
-        cut = max(earliest, min(latest, target))
         suffix_ids = ids[cut:]
         # Evict before constructing the candidate. Counting only committed
         # entries permits two full snapshots to coexist at a one-entry budget.
@@ -147,8 +156,14 @@ class ExactPrefixCheckpointCache:
         try:
             if cancelled is not None and cancelled():
                 raise SessionError(-9, "request cancelled before prefix prefill")
-            candidate = SequenceCheckpointV8(self.size, self.snapshot_alignment)
-            self.session.prefill_ids(ids[:cut], reserved_tokens=len(suffix_ids) + output_tokens)
+            reserve = len(suffix_ids) + output_tokens
+            if reused:
+                candidate = snapshot
+                self.session.prefill_ids(ids[reused:cut], reserved_tokens=reserve,
+                                         continue_state=True)
+            else:
+                candidate = SequenceCheckpointV8(self.size, self.snapshot_alignment)
+                self.session.prefill_ids(ids[:cut], reserved_tokens=reserve)
             if cancelled is not None and cancelled():
                 raise SessionError(-9, "request cancelled after prefix prefill")
             started = monotonic()
@@ -167,11 +182,14 @@ class ExactPrefixCheckpointCache:
             self._reserved_bytes -= self.allocation_bytes
             raise
         save_seconds = monotonic() - started
-        self.misses += 1
+        if reused:
+            self.hits += 1
+        else:
+            self.misses += 1
         return PreparedPrefix(
             "", flags | CK_SESSION_REQUEST_CONTINUE_STATE |
             CK_SESSION_REQUEST_REJECT_PROMPT_TRUNCATION,
-            len(ids), 0, len(ids), save_seconds, 0.0,
+            len(ids), reused, len(ids) - reused, save_seconds, restore_seconds,
             (tuple(ids[:cut]), candidate), tuple(suffix_ids), owner_key,
             request_id)
 
