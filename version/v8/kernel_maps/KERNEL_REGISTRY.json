@@ -117132,6 +117132,44 @@
           "src/kernels/swiglu_kernels.c"
         ]
       },
+      "execution_geometry": {
+        "schema_version": 1,
+        "kind": "moe_gate_up_projection",
+        "selection": "internal",
+        "numerical_contract": "q4_k_q8_k_gate_up_ggml_swiglu_q5_0_q8_0_down_weighted_fp32",
+        "reduction_axes": [
+          "H"
+        ],
+        "split_reduction": false,
+        "single_use": {
+          "weight_block_elements": 256,
+          "output_multiple": 16,
+          "accumulation": "separate_scale_min_fma_then_subtract",
+          "compiled_paths": [
+            {
+              "required_isa": [
+                "avx512f",
+                "avx512bw",
+                "avx512dq",
+                "avx512vnni",
+                "fma"
+              ],
+              "disabled_by": "CK_NO_AVX512_VNNI",
+              "storage": "direct_q4_k",
+              "dot_elements": 64
+            },
+            {
+              "required_isa": [
+                "avx512f",
+                "avx512bw",
+                "avx512dq"
+              ],
+              "storage": "packed_meta_x8"
+            }
+          ]
+        },
+        "fallback": "gemv_q4_k_q8_k"
+      },
       "implementation": {
         "isa_dispatch": "runtime",
         "threading": {
@@ -117417,6 +117455,49 @@
           "src/kernels/swiglu_kernels.c",
           "src/kernels/gemm_kernels_q4k_q8k_vnni.c"
         ]
+      },
+      "execution_geometry": {
+        "schema_version": 1,
+        "kind": "moe_gate_up_projection",
+        "selection": "internal",
+        "numerical_contract": "q4_k_q8_k_gate_up_ggml_swiglu_q5_0_q8_0_down_weighted_fp32",
+        "reduction_axes": [
+          "H"
+        ],
+        "split_reduction": false,
+        "single_use": {
+          "weight_block_elements": 256,
+          "output_multiple": 16,
+          "accumulation": "separate_scale_min_fma_then_subtract",
+          "compiled_paths": [
+            {
+              "required_isa": [
+                "avx512f",
+                "avx512bw",
+                "avx512dq",
+                "avx512vnni",
+                "fma"
+              ],
+              "disabled_by": "CK_NO_AVX512_VNNI",
+              "storage": "direct_q4_k",
+              "dot_elements": 64
+            },
+            {
+              "required_isa": [
+                "avx512f",
+                "avx512bw",
+                "avx512dq"
+              ],
+              "storage": "packed_meta_x8"
+            }
+          ]
+        },
+        "fallback": "gemv_q4_k_q8_k",
+        "repeated_use": {
+          "storage": "packed_meta_x8",
+          "min_rows": 512,
+          "min_assignments_per_bucket_exclusive": 2
+        }
       },
       "implementation": {
         "isa_dispatch": "runtime",
@@ -118660,6 +118741,44 @@
           "src/kernels/swiglu_kernels.c"
         ]
       },
+      "execution_geometry": {
+        "schema_version": 1,
+        "kind": "moe_gate_up_projection",
+        "selection": "internal",
+        "numerical_contract": "q4_k_q8_k_gate_up_ggml_swiglu_q8_0_q8_0_down_weighted_fp32",
+        "reduction_axes": [
+          "H"
+        ],
+        "split_reduction": false,
+        "single_use": {
+          "weight_block_elements": 256,
+          "output_multiple": 16,
+          "accumulation": "separate_scale_min_fma_then_subtract",
+          "compiled_paths": [
+            {
+              "required_isa": [
+                "avx512f",
+                "avx512bw",
+                "avx512dq",
+                "avx512vnni",
+                "fma"
+              ],
+              "disabled_by": "CK_NO_AVX512_VNNI",
+              "storage": "direct_q4_k",
+              "dot_elements": 64
+            },
+            {
+              "required_isa": [
+                "avx512f",
+                "avx512bw",
+                "avx512dq"
+              ],
+              "storage": "packed_meta_x8"
+            }
+          ]
+        },
+        "fallback": "gemv_q4_k_q8_k"
+      },
       "implementation": {
         "isa_dispatch": "runtime",
         "threading": {
@@ -118945,6 +119064,49 @@
           "src/kernels/swiglu_kernels.c",
           "src/kernels/gemm_kernels_q4k_q8k_vnni.c"
         ]
+      },
+      "execution_geometry": {
+        "schema_version": 1,
+        "kind": "moe_gate_up_projection",
+        "selection": "internal",
+        "numerical_contract": "q4_k_q8_k_gate_up_ggml_swiglu_q8_0_q8_0_down_weighted_fp32",
+        "reduction_axes": [
+          "H"
+        ],
+        "split_reduction": false,
+        "single_use": {
+          "weight_block_elements": 256,
+          "output_multiple": 16,
+          "accumulation": "separate_scale_min_fma_then_subtract",
+          "compiled_paths": [
+            {
+              "required_isa": [
+                "avx512f",
+                "avx512bw",
+                "avx512dq",
+                "avx512vnni",
+                "fma"
+              ],
+              "disabled_by": "CK_NO_AVX512_VNNI",
+              "storage": "direct_q4_k",
+              "dot_elements": 64
+            },
+            {
+              "required_isa": [
+                "avx512f",
+                "avx512bw",
+                "avx512dq"
+              ],
+              "storage": "packed_meta_x8"
+            }
+          ]
+        },
+        "fallback": "gemv_q4_k_q8_k",
+        "repeated_use": {
+          "storage": "packed_meta_x8",
+          "min_rows": 512,
+          "min_assignments_per_bucket_exclusive": 2
+        }
       },
       "implementation": {
         "isa_dispatch": "runtime",
