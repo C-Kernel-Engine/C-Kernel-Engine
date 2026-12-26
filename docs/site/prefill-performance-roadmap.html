@@ -1181,6 +1181,38 @@
       fallback evidence with each compiled bundle. Today this Q6 compilation step is opt-in.</p>
   </section>
 
+  <section id="planner-audit">
+    <h2>Which optimization can close a measured gap?</h2>
+    <p>Start with the <a href="deterministic-memory.html#planner-contracts">final calls and memory layout</a>
+      from the same build. Memory planning assigns storage and binds operands. Performance analysis uses the
+      resulting calls to estimate cost. If a tile needs more scratch space, the compiler must verify a new layout
+      before using it. A timing estimate cannot authorize a change in reduction order.</p>
+    <h3>Prefill · find the largest opportunity in the request</h3>
+    <p>In <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1842">one eight-worker Ryzen trace</a>,
+      Qwen3.8 Dense spent 49.56% of a 216-token prefill in Q4 projections and 27.97% in Q6.
+      The build already used a local Q6 schedule. If Q4 alone ran twice as fast, the 7.03-second request
+      would take about 5.29 seconds, a projected 1.33× speedup. Even eliminating every Q6 cost would leave
+      about 5.06 seconds. A target below that requires work outside Q6. Repeat this calculation for each
+      workload because the provider mix changes with model and prompt length.</p>
+    <h3>Decode · isolate the arithmetic before choosing a route</h3>
+    <p>The <a href="q6-prefill-roofline.html#matched-gemv">matched GEMV diagnostic</a> checks activation
+      quantization separately, then runs individual matrix-vector kernels on identical packed blocks.
+      In <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1846">the reported P3 run</a>,
+      Q8_0 x4 reduced the isolated 2560 × 640 projection from 59.62 to 49.70 microseconds.
+      Two generated-model replays showed no consistent benefit. The evidence supports keeping the existing route.</p>
+    <p>All seven P3 comparisons passed. On a different Ryzen build the generic Q4_K path differed on
+      532 of 640 outputs while the AVX2 entry point matched all 640. The diagnostic rejected the mismatch.
+      The builds used different oracle revisions, so isolate the build and numerical contract before attributing
+      a difference to hardware. These tests leave the Qwen decode regression above open.</p>
+    <pre><code>make performance-planner-discovery PLAN_QUERY=provider-impact
+make performance-planner-discovery PLAN_QUERY=geometry
+make performance-planner-discovery PLAN_QUERY=gemv</code></pre>
+    <p>These commands list the available measurements. For a deployment decision, compare the original and
+      candidate bundles on the same host with the same tokens, thread placement and compiler flags.
+      Check logits and state first. Then publish the change in prefill and decode separately, including
+      cases where the original schedule won.</p>
+  </section>
+
   <h2>Which changes helped other workloads?</h2>
   <p>The following experiments compare two CKE configurations on the same workload.
     Their baseline is the earlier CKE path. The oracle checks numerical behavior separately.</p>
