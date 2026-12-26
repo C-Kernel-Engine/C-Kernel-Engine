@@ -48,7 +48,7 @@ from .chat_render import TemplateRenderError, render_selected_template
 
 from .routes.conversations import router as conversations_router
 from .runtime import load_manifest_templates
-from .prefix_checkpoint import ExactPrefixCheckpointCache
+from .prefix_checkpoint import ExactPrefixCheckpointCache, ResidentPrefix
 from .schemas.common import ResponseStatus
 from .schemas.content import ResponseOutputText
 from .schemas.output_items import (
@@ -446,7 +446,12 @@ def _performance_profile(result: dict[str, Any]) -> dict[str, Any]:
     cache = result.get("prefix_cache")
     if isinstance(cache, dict):
         profile["prefix_cache"] = cache
-        profile["computed_prefill_tokens"] = int(cache.get("suffix_tokens") or 0)
+        computed = int(cache.get("suffix_tokens") or 0)
+        profile["computed_prefill_tokens"] = computed
+        if cache.get("mode") == "resident":
+            profile["prefill_ms_per_token"] = round(prefill_ms / computed, 2) if computed else 0.0
+            profile["prefill_tokens_per_sec"] = (
+                round(1000 * computed / prefill_ms, 2) if prefill_ms > 0 else 0.0)
     return profile
 
 
@@ -1806,6 +1811,9 @@ def create_app(
     extra_route_registrar: Callable[[APIRouter, Callable[..., Any]], None] | None = None,
     batch_http=None,
     prefix_cache_bytes: int | None = None,
+    resident_prefix: bool = False,
+    resident_slots: int = 1,
+    resident_extra_bytes: int = 0,
 ):
     """Build the live Responses FastAPI app around a session (real or fake).
 
@@ -1834,6 +1842,12 @@ def create_app(
         raise ValueError("request_prompt_byte_cap must be a positive byte count")
     if batch_http is not None and context_length != batch_http.context_length:
         raise ValueError("batch HTTP context must match the loaded native session")
+    if resident_slots not in (1, 2, 3) or resident_extra_bytes < 0:
+        raise ValueError("invalid resident slot count or budget")
+    if not resident_prefix and (resident_slots != 1 or resident_extra_bytes):
+        raise ValueError("resident slots require resident prefix mode")
+    if resident_prefix and (prefix_cache_bytes is not None or batch_http is not None):
+        raise ValueError("resident prefix requires exclusive serialized execution")
     if prefix_cache_bytes is not None and batch_http is not None:
         raise ValueError("checkpoint prefix cache requires serialized session ownership")
 
@@ -1853,6 +1867,8 @@ def create_app(
         identity=server_instance_id + ":" + hashlib.sha256(
             json.dumps(attestation, sort_keys=True).encode()).hexdigest())
         if prefix_cache_bytes is not None else None)
+    if resident_prefix:
+        prefix_cache = ResidentPrefix(session, resident_slots, resident_extra_bytes)
     response_store: OrderedDict[str, dict[str, Any]] = OrderedDict()
     response_history_store: OrderedDict[str, list[dict[str, Any]]] = OrderedDict()
     response_store_lock = threading.Lock()
@@ -1903,7 +1919,11 @@ def create_app(
         effective_serving["batch_output_token_cap"] = batch_http.max_output_tokens
         effective_serving["batch_output_byte_cap"] = batch_http.max_output_bytes
         effective_serving["batch_delivery_timeout_seconds"] = batch_http.delivery_timeout
-    if prefix_cache is not None:
+    if resident_prefix:
+        effective_serving["execution_mode"] = "experimental_resident_prefix"
+        effective_serving["resident_slots"] = resident_slots
+        effective_serving["resident_extra_bytes"] = prefix_cache.extra_bytes
+    elif prefix_cache is not None:
         effective_serving["execution_mode"] = "experimental_exact_prefix_checkpoint"
         effective_serving["prefix_cache_byte_budget"] = prefix_cache.max_bytes
         effective_serving["prefix_checkpoint_bytes"] = prefix_cache.size
@@ -1922,6 +1942,12 @@ def create_app(
         started = time.monotonic()
         def was_cancelled():
             return lease.cancelled is not None and lease.cancelled.is_set()
+        if resident_prefix:
+            return prefix_cache.generate(
+                prompt, owner_key=owner_key, request_id=request_id, flags=flags,
+                prompt_ids=prompt_ids, cancelled=was_cancelled, max_tokens=max_tokens,
+                temperature=temperature, top_p=top_p, on_token=on_token,
+                stop_on_text=stop_on_text, stop_at_eos=stop_at_eos)
         try:
             prepared = prefix_cache.prepare(prompt, output_tokens=max_tokens,
                                             flags=flags, owner_key=owner_key,
@@ -1975,6 +2001,9 @@ def create_app(
 
     def _prefix_owner_key(body) -> str:
         conv = _conversation_echo(body)
+        if resident_prefix and (conv or body.prompt_cache_key or body.safety_identifier):
+            return json.dumps([body.user, body.safety_identifier,
+                               conv.get("id") if conv else None, body.prompt_cache_key])
         if conv is not None and conv.get("id"):
             return "conversation:" + str(conv["id"])
         if body.prompt_cache_key:
@@ -2262,7 +2291,7 @@ def create_app(
             count_tokens = getattr(session, "count_tokens", None)
             if callable(count_tokens):
                 try:
-                    if (prefix_cache is None and batch_http is None
+                    if ((prefix_cache is None or resident_prefix) and batch_http is None
                             and effective_flags & CK_SESSION_REQUEST_RAW_PROMPT):
                         encode_once = getattr(session, "encode_prompt_once", None)
                         if callable(encode_once):
@@ -3433,6 +3462,7 @@ def create_app(
         think_enabled = _resolve_thinking_mode(body) == "visible"
         chunks: list[str] = []
         result: dict[str, Any] | None = None
+        request_id = f"resp_{uuid.uuid4().hex[:24]}"
         non_stream_reasoning_id = (
             f"rsn_{uuid.uuid4().hex[:24]}" if think_enabled else None
         )
@@ -3487,7 +3517,7 @@ def create_app(
                     flags=effective_flags,
                     stop_on_text=stop_markers,
                     stop_at_eos=stop_at_eos,
-                    owner_key=_prefix_owner_key(body),
+                    owner_key=_prefix_owner_key(body), request_id=request_id,
                     prompt_ids=prompt_ids,
                 )
             except SessionBusyError:
@@ -3517,7 +3547,7 @@ def create_app(
                 )
                 err_resp = build_response(
                     body,
-                    response_id=f"resp_{uuid.uuid4().hex[:24]}",
+                    response_id=request_id,
                     message_id=f"msg_{uuid.uuid4().hex[:24]}",
                     created_at=int(time.time()),
                     completed_at=int(time.time()),
@@ -3538,7 +3568,7 @@ def create_app(
         finally:
             monitor_stop.set()
             if prefix_cache is not None and disconnect_cancelled.is_set():
-                prefix_cache.discard(_prefix_owner_key(body))
+                prefix_cache.discard(_prefix_owner_key(body), request_id=request_id)
             if monitor_thread is not None:
                 monitor_thread.join(timeout=1.0)
             lease.release()
@@ -3618,7 +3648,7 @@ def create_app(
             item_status = "incomplete"
         final_resp = build_response(
             body,
-            response_id=f"resp_{uuid.uuid4().hex[:24]}",
+            response_id=request_id,
             message_id=f"msg_{uuid.uuid4().hex[:24]}",
             created_at=int(time.time()),
             completed_at=int(time.time()),
