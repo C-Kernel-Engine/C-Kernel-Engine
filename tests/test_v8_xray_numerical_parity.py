@@ -34,6 +34,16 @@ def digest(path: Path) -> str:
 
 
 class XRayNumericalParityTests(unittest.TestCase):
+    def test_logical_vision_bytes_distinguish_zero_sign_without_failing_numeric_gate(self):
+        ref = np.array([[0., 1.], [2., 3.]], dtype=np.float32).T
+        actual = ref.copy()
+        self.assertTrue(xray._metrics(ref, actual, ["patch", "channel"])["byte_exact"])
+        actual[0, 0] = -0.
+        metrics = xray._metrics(ref, actual, ["patch", "channel"])
+        self.assertFalse(metrics["byte_exact"])
+        self.assertEqual(metrics["exact_ratio"], 1.)
+        self.assertEqual(metrics["max_abs"], 0.)
+
     def test_bf16_ulp_threshold_tracks_representable_steps(self):
         threshold = {
             "cosine_min": 0.99,
@@ -228,6 +238,31 @@ class XRayNumericalParityTests(unittest.TestCase):
         self.assertEqual(result["comparisons"][0]["classification"], "MATCH")
         self.assertTrue(result["comparisons"][0]["metrics"]["byte_exact"])
         self.assertIsNone(result["first_non_exact_checkpoint"])
+
+    def test_multimodal_checkpoint_coverage_stops_at_first_failure(self):
+        order = ["vision.layer.0.output", "vision.projector.output",
+                 "decoder.mixed_prefill.input", "decoder.logits"]
+        subject, oracle = [], []
+        for index, checkpoint in enumerate(order):
+            left, right = self.root / f"ck{index}", self.root / f"ref{index}"
+            ref = np.ones((2, 3), dtype=np.float32)
+            got = ref.copy()
+            got[0, 0] += [0., 1e-5, 1., 0.][index]
+            got.tofile(left)
+            ref.tofile(right)
+            subject.append(self.entry(checkpoint, left))
+            oracle.append(self.entry(checkpoint, right))
+        report = xray.compare_manifests(self.manifest("ck", subject),
+                                        self.manifest("pytorch", oracle), self.profile,
+                                        checkpoint_order=order)
+        self.assertEqual(report["status"], "fail")
+        self.assertEqual(report["checkpoint_evidence"], {
+            "EXACT": order[:1], "WITHIN_CONTRACT": order[1:2],
+            "DIVERGED": order[2:3], "UNRESOLVED": order[3:],
+        })
+        self.assertEqual(report["first_divergence"]["checkpoint_id"], order[2])
+        self.assertEqual(xray._checkpoint_evidence(order, report["comparisons"], order[:1])
+                         ["UNRESOLVED"], [order[0], order[3]])
 
     def test_reports_first_non_exact_checkpoint_without_mislabeling_material_failure(self):
         a = self.root / "a.f32"; b = self.root / "b.f32"

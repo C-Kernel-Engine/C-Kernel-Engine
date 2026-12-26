@@ -167,6 +167,7 @@ def main():
     ap.add_argument("--n", type=int)
     ap.add_argument("--k", type=int)
     ap.add_argument("--from-lowered", type=Path, help="extract up to eight static Q6 N/K pairs")
+    ap.add_argument("--layout", type=Path, help="bind a prefill layout to --from-lowered for X-Ray")
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--iters", type=int, default=10)
     ap.add_argument("--seed", type=int, default=1234)
@@ -182,6 +183,11 @@ def main():
     host = target()
     if not 1 <= args.threads <= len(host["affinity"]) or args.iters < 1:
         ap.error("use available CPUs and at least one iteration")
+    if args.layout and not args.from_lowered:
+        ap.error("--layout requires --from-lowered")
+    for source in (args.layout, args.from_lowered):
+        if source and source.resolve() == args.out.resolve():
+            ap.error("report cannot overwrite compiler artifacts")
     if args.calibrate or args.profile:
         if args.calibrate and (args.from_lowered or args.n is not None or args.k is not None):
             ap.error("calibration uses a fixed compute shape")
@@ -224,6 +230,7 @@ def main():
                   provider=bench._q6_provider_name(engine),
                   map_contract=json.loads(kernel_map.read_text())["numerical_contract"],
                   sha256={p.name: digest(p) for p in (engine, shim, kernel_map)},
+                  layout_sha256=digest(args.layout) if args.layout else None,
                   lowered_sha256=digest(args.from_lowered) if args.from_lowered else None,
                   calibration=dict(bandwidth_gbs=args.bandwidth_gbs, compute_gops=args.compute_gops),
                   threads=args.threads, seed=args.seed, critical_path_share=args.share,

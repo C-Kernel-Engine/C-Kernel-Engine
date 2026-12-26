@@ -1597,6 +1597,88 @@ Inspect the first failed boundary even when both engines select the same token.<
 </ol>
 <p>For Gemma, rebuild the exact encoder, check generated calls and loaded library identities, and repeat the prefix comparison at 0.01. Trace the earliest remaining difference. OCR quality and serving remain separate under #851 and #894. Both models require fresh artifact-backed runs to establish current end-to-end parity.</p>
 
+<section id="q6-xray">
+<h2>Q6 prefill replay and numerical evidence</h2>
+<p>Start with a trusted generated v8 text runtime with final call IR, layouts, init calls,
+weights.bump and weights_manifest.map. Use the same runtime inputs on each host.
+The capture rebuilds the profiled C entry in a temporary directory. It requires
+the ordinary standalone decoder ABI with one final logits row. Use a fresh process,
+one logical CPU per physical core, and a single L3 domain. Pin all steps on each host.</p>
+<pre><code class="language-bash">make performance-planner-discovery PLAN_QUERY=q6-xray
+make build/libckernel_engine.so build/libckernel_tokenizer.so
+CPUS=0,2,4,6
+RUN=/path/to/runtime
+taskset -c &quot;$CPUS&quot; make performance-plan-q6 PLAN_ARGS=&quot;--threads 4 --iters 20 --calibrate build/local.json&quot;
+taskset -c &quot;$CPUS&quot; python3 benchmarks/plan_q6_prefill.py --threads 4 --iters 20 \
+  --profile build/local.json --m 16 --from-lowered &quot;$RUN/lowered_prefill_call.json&quot; \
+  --layout &quot;$RUN/layout_prefill.json&quot;
+taskset -c &quot;$CPUS&quot; python3 benchmarks/q6_xray_report.py capture --run &quot;$RUN&quot; \
+  --plan build/q6_performance_plan.json --ids {10..25} --out build/host.json
+python3 benchmarks/q6_xray_report.py dashboard build/host.json build/other-host.json
+</code></pre>
+<p>The capture keeps the CK_PROFILE trace and FP32 logits. Treat these files as
+sensitive model outputs. Use unique filenames. Recalibrate after changing the
+provider, build, affinity or cache domain. Regenerate the plan after lowering or
+compaction. Missing shapes retain a null estimate and make the sum unresolved.
+The measured time covers only matching Q6 calls. The warm estimate uses the
+synthetic default schedule. The model can use a different route, bias, cache state
+or degree of parallelism. Dispatch remains unchanged.</p>
+<h3>Gemma 3 diagnostic on 467c8340a4</h3>
+<p>One 16-token prefill using IDs 10 through 25 produced 426 timed calls, including
+nine Q6 calls. The weights.bump SHA-256 was
+<code>135b9286ec3f35b9f4a8a76f8c182eb759464683d568d857fe94e1b95ca79819</code>.
+The synthetic Q6 scheduler matched its row reference on all three builds.</p>
+<table>
+<thead>
+<tr>
+<th>Host</th>
+<th>Engine build</th>
+<th>Engine SHA prefix</th>
+<th style="text-align:right">Top ID</th>
+<th style="text-align:right">Max absolute logits difference from Intel</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>i7-14700T</td>
+<td>native AVX2</td>
+<td>b62cf0ef8152</td>
+<td style="text-align:right">142590</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td>Ryzen 9 9950X3D</td>
+<td>native AVX-512 enabled</td>
+<td>7eb436631940</td>
+<td style="text-align:right">50196</td>
+<td style="text-align:right">3.656994</td>
+</tr>
+<tr>
+<td>Ryzen 9 9950X3D</td>
+<td>AVX2 engine</td>
+<td>9e9b776ebe40</td>
+<td style="text-align:right">142590</td>
+<td style="text-align:right">0</td>
+</tr>
+</tbody>
+</table>
+<p>The two AVX2 runs matched across all 262144 FP32 logits. The native Ryzen run
+differed reproducibly. Separate hidden captures matched through layer 0 and the
+second layer's exported Q/K after RoPE and head-major V. The first observed
+difference was layer 1 attention output before gating, max absolute 0.013687134.
+The regular attention implementation has different 8- and 16-lane reductions.
+Determining which backend is more accurate requires an independent oracle. All three Q6 provider labels were identical. Calibration flagged noisy probes, so timing comparisons remain inconclusive.</p>
+<h3>Interpreting X-Ray checkpoint evidence</h3>
+<p>The numerical report partitions the requested comparison order. EXACT means
+matching canonical element bytes, including signed zeros. WITHIN_CONTRACT
+means different bytes passed the existing profile. DIVERGED records failed
+comparisons. UNRESOLVED includes absent or unreadable evidence, unbound
+contracts and checkpoints beyond a stopped comparison. Consult the full
+verdict for structural failures and ranking checks. A missing checkpoint still
+fails the existing gate. Task quality and hardware timing require their own
+evidence.</p>
+</section>
+
 <h2>X-Ray in the Wider Architecture</h2>
 
 <p>
