@@ -49,3 +49,10 @@ def test_text_alias():
     result = discover("reduction", "text", "performance-planner-discover")
     assert result.returncode == 0, result.stderr
     assert "routing-exact" in result.stdout and "Advisory only" in result.stdout
+
+
+def test_quantized_oracle_is_discoverable():
+    entry, = inventory(query="llama.cpp Q5_0")["entries"]
+    assert entry["source_available"] and entry["kind"] == "related"
+    assert "make performance-plan-gemv" in entry["command"]
+    assert "nonzero" in entry["summary"]

@@ -4388,6 +4388,17 @@ $(Q80_FP32_GEMM_BIN): $(LIB) benchmarks/bench_q8_0_fp32_gemm.c
 performance-planner-discovery performance-planner-discover:
 	@$(PYTHON) version/v8/scripts/discover_performance_planner_v8.py
 
+# Offline single-core oracle. Preserve the JSONL even on a numerical difference.
+.PHONY: performance-plan-gemv
+performance-plan-gemv: $(BUILD_DIR)/libckernel_engine.so
+	$(CXX) -O3 -std=c++17 -I$(Q4Q6_LLAMA_CPP_DIR)/ggml/include -I$(Q4Q6_LLAMA_CPP_DIR)/ggml/src \
+		benchmarks/bench_matched_gemv.cpp -L$(Q4Q6_LLAMA_CPP_BIN_DIR) -lggml-cpu -lggml-base -ldl \
+		-o $(BUILD_DIR)/bench_matched_gemv
+	@sha256sum $(BUILD_DIR)/libckernel_engine.so $(Q4Q6_LLAMA_CPP_BIN_DIR)/libggml-cpu.so $(Q4Q6_LLAMA_CPP_BIN_DIR)/libggml-base.so >$(BUILD_DIR)/gemv.sha256
+	@LD_LIBRARY_PATH=$(Q4Q6_LLAMA_CPP_BIN_DIR):$$LD_LIBRARY_PATH \
+		$(BUILD_DIR)/bench_matched_gemv $(BUILD_DIR)/libckernel_engine.so >$(BUILD_DIR)/gemv.jsonl; \
+		status=$$?; echo "Matched GEMV results in $(BUILD_DIR)/gemv.jsonl"; exit $$status
+
 # Advisory benchmark only. Build a private trace-enabled copy of the dispatcher.
 .PHONY: performance-plan-q6
 performance-plan-q6: $(BUILD_DIR)/libckernel_engine.so
