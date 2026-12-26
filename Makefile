@@ -9990,3 +9990,12 @@ show-ai-families ai-compatibility:
 test-kokoro-whisper-assets:
 	@$(PYTHON) -c 'import os, sys; from tests.test_v8_kokoro_whisper_roundtrip import REQUIRED_ENV; missing = [k for k in REQUIRED_ENV if not os.getenv(k)]; sys.exit("Missing assets " + ", ".join(missing) if missing else 0)'
 	@CKE_TTS_RUN_WHISPER_ROUNDTRIP=1 CKE_TTS_RUN_NUMBER_TEXT_FULL=1 $(PYTHON) -m unittest tests.test_v8_kokoro_whisper_roundtrip.KokoroWhisperRoundTripTest.test_generated_speech_round_trip
+
+.PHONY: v8-intellect4-preflight
+v8-intellect4-preflight:
+	@$(PYTHON) -m version.v8.scripts.intellect4_preflight
+	@$(PYTHON) -m pytest -q tests/test_v8_low_bit_projection.py tests/test_v8_intellect4_expert.py tests/test_v8_intellect4_router.py tests/test_v8_intellect4_streams.py tests/test_v8_intellect4_planner.py
+
+.PHONY: performance-plan-intellect4
+performance-plan-intellect4:
+	@$(PYTHON) -m benchmarks.plan_intellect4 $(PLAN_ARGS)

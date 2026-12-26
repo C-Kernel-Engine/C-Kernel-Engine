@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 852,
+      "total": 867,
       "by_op": {
         "adaptive_residual_rows_f32_checked": 1,
         "adaptive_rmsnorm_rows_bf16_checked": 1,
@@ -124,6 +124,7 @@
         "channel_l2_scale_bf16_checked": 1,
         "channel_scale_rows_checked": 1,
         "clamped_relu2_checked": 1,
+        "clamped_swiglu_rows_checked": 1,
         "clip_strided_checked": 1,
         "column_slice_f32_checked": 1,
         "concat_feature_rows_checked": 1,
@@ -241,6 +242,15 @@
         "linear_rows_checked": 4,
         "linear_rows_checked_no_bias": 9,
         "linear_rows_dynamic_bias_bf16_checked": 1,
+        "linear_rows_iq1_m_checked": 1,
+        "linear_rows_iq1_s_checked": 1,
+        "linear_rows_iq2_s_checked": 1,
+        "linear_rows_iq2_xs_checked": 1,
+        "linear_rows_iq2_xxs_checked": 1,
+        "linear_rows_iq3_s_checked": 1,
+        "linear_rows_iq3_xxs_checked": 1,
+        "linear_rows_iq4_xs_checked": 1,
+        "linear_rows_q2_k_checked": 1,
         "linear_rows_q3_k_checked": 1,
         "linear_rows_q4_k_checked": 1,
         "linear_rows_q4_k_q8_k_checked": 1,
@@ -258,6 +268,9 @@
         "mamba_rmsnorm_gate": 1,
         "mamba_selective_scan": 1,
         "mamba_selective_state_update_decode": 1,
+        "manifold_coefficients4_checked": 1,
+        "manifold_post4_checked": 1,
+        "manifold_pre4_checked": 1,
         "mean_rows_f32_checked": 1,
         "message_control_rows_checked": 1,
         "mla_attention": 4,
@@ -405,6 +418,8 @@
         "split_q_gate_backward": 1,
         "split_qkv_packed_head_major": 1,
         "split_rope_pack_checked": 1,
+        "sqrtsoftplus_table_router_checked": 1,
+        "sqrtsoftplus_topk_router_checked": 1,
         "ssm_conv1d": 4,
         "ssm_conv1d_backward": 1,
         "standardize_vector_f32_checked": 1,
@@ -54338,6 +54353,173 @@
       "_source_file": "clamped_relu2_checked.json"
     },
     {
+      "id": "clamped_swiglu_rows_checked_f32",
+      "op": "clamped_swiglu_rows_checked",
+      "operation_interface": "swiglu.clamp_before_silu.checked.fp32.v1",
+      "variant": "checked_scalar_fp32",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "equivalence_group": "swiglu.clamp_before_silu.checked.fp32.v1",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "gate",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "up",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "N"
+      ],
+      "impl": {
+        "function": "clamped_swiglu_rows_checked_f32",
+        "c_declaration": "int clamped_swiglu_rows_checked_f32(const float *gate, size_t gate_elements, const float *up, size_t up_elements, float *output, size_t output_elements, size_t elements, float limit);",
+        "sources": [
+          "src/kernels/transformer_rows_checked.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "gate",
+            "source": "activation:gate",
+            "cast": "const float*",
+            "ports": [
+              "input:gate"
+            ]
+          },
+          {
+            "name": "gate_elements",
+            "source": "runtime:gate_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "up",
+            "source": "activation:up",
+            "cast": "const float*",
+            "ports": [
+              "input:up"
+            ]
+          },
+          {
+            "name": "up_elements",
+            "source": "runtime:up_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "elements",
+            "source": "runtime:elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "limit",
+            "source": "param:limit"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_intellect4_expert.py"
+        ],
+        "oracle": "NumPy asymmetric gate clamp, symmetric up clamp and SiLU times up"
+      },
+      "notes": "Clamp gate from above and up symmetrically before SiLU multiplication.",
+      "call_constant_contract": {
+        "shape_symbols": {
+          "N": "elements"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "gate",
+            "elements": "gate_elements",
+            "rows": 1,
+            "width": "elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "up",
+            "elements": "up_elements",
+            "rows": 1,
+            "width": "elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": 1,
+            "width": "elements",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "name": "clamped_swiglu_rows_checked_f32",
+      "_source_file": "clamped_swiglu_rows_checked_f32.json"
+    },
+    {
       "id": "clip_strided_f32_checked",
       "op": "clip_strided_checked",
       "operation_interface": "activation.clip.checked.strided.fp32.v1",
@@ -106861,6 +107043,746 @@
       "_source_file": "linear_rows_dynamic_bias_bf16_checked.json"
     },
     {
+      "id": "linear_rows_iq1_m_checked_f32",
+      "op": "linear_rows_iq1_m_checked",
+      "operation_interface": "linear.row_major.checked.iq1_m_fp32_ordered.v1",
+      "variant": "iq1_m",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "phases": [
+          "prefill",
+          "decode"
+        ],
+        "equivalence_group": "linear.row_major.checked.iq1_m_fp32_ordered.v1"
+      },
+      "quant": {
+        "weight": "iq1_m",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "weight",
+          "dtype": "iq1_m",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "K",
+        "N"
+      ],
+      "impl": {
+        "function": "linear_rows_iq1_m_checked_f32",
+        "c_declaration": "int linear_rows_iq1_m_checked_f32(const float* input, size_t input_elements, const void* weight, size_t weight_bytes, float* output, size_t output_elements, size_t rows, size_t width, size_t channels);",
+        "sources": [
+          "src/kernels/linear_rows_packed_k_checked.c",
+          "src/kernels/dequant_kernels.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "weight",
+            "source": "weight:weight",
+            "cast": "const void*",
+            "ports": [
+              "weight:weight"
+            ]
+          },
+          {
+            "name": "weight_bytes",
+            "source": "runtime:weight_bytes",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:rows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "width",
+            "source": "runtime:width",
+            "value_type": "size_t"
+          },
+          {
+            "name": "channels",
+            "source": "runtime:channels",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "M": "rows",
+          "K": "width",
+          "N": "channels"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "input_elements",
+            "rows": "rows",
+            "width": "width",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "weight",
+            "elements": "weight_bytes",
+            "rows": 1,
+            "width": "weight_bytes",
+            "element_bytes": 1,
+            "storage_dtype": "iq1_m"
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": "rows",
+            "width": "channels",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_low_bit_projection.py"
+        ],
+        "oracle": "Pinned GGML dequantize_row and ordered FP64 scalar dot with FP32 output"
+      },
+      "notes": "Packed GGUF weights. Each dot expands one block at a time and accumulates in channel order in FP64.",
+      "name": "linear_rows_iq1_m_checked_f32",
+      "_source_file": "linear_rows_iq1_m_checked_f32.json"
+    },
+    {
+      "id": "linear_rows_iq1_s_checked_f32",
+      "op": "linear_rows_iq1_s_checked",
+      "operation_interface": "linear.row_major.checked.iq1_s_fp32_ordered.v1",
+      "variant": "iq1_s",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "phases": [
+          "prefill",
+          "decode"
+        ],
+        "equivalence_group": "linear.row_major.checked.iq1_s_fp32_ordered.v1"
+      },
+      "quant": {
+        "weight": "iq1_s",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "weight",
+          "dtype": "iq1_s",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "K",
+        "N"
+      ],
+      "impl": {
+        "function": "linear_rows_iq1_s_checked_f32",
+        "c_declaration": "int linear_rows_iq1_s_checked_f32(const float* input, size_t input_elements, const void* weight, size_t weight_bytes, float* output, size_t output_elements, size_t rows, size_t width, size_t channels);",
+        "sources": [
+          "src/kernels/linear_rows_packed_k_checked.c",
+          "src/kernels/dequant_kernels.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "weight",
+            "source": "weight:weight",
+            "cast": "const void*",
+            "ports": [
+              "weight:weight"
+            ]
+          },
+          {
+            "name": "weight_bytes",
+            "source": "runtime:weight_bytes",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:rows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "width",
+            "source": "runtime:width",
+            "value_type": "size_t"
+          },
+          {
+            "name": "channels",
+            "source": "runtime:channels",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "M": "rows",
+          "K": "width",
+          "N": "channels"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "input_elements",
+            "rows": "rows",
+            "width": "width",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "weight",
+            "elements": "weight_bytes",
+            "rows": 1,
+            "width": "weight_bytes",
+            "element_bytes": 1,
+            "storage_dtype": "iq1_s"
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": "rows",
+            "width": "channels",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_low_bit_projection.py"
+        ],
+        "oracle": "Pinned GGML dequantize_row and ordered FP64 scalar dot with FP32 output"
+      },
+      "notes": "Packed GGUF weights. Each dot expands one block at a time and accumulates in channel order in FP64.",
+      "name": "linear_rows_iq1_s_checked_f32",
+      "_source_file": "linear_rows_iq1_s_checked_f32.json"
+    },
+    {
+      "id": "linear_rows_iq2_s_checked_f32",
+      "op": "linear_rows_iq2_s_checked",
+      "operation_interface": "linear.row_major.checked.iq2_s_fp32_ordered.v1",
+      "variant": "iq2_s",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "phases": [
+          "prefill",
+          "decode"
+        ],
+        "equivalence_group": "linear.row_major.checked.iq2_s_fp32_ordered.v1"
+      },
+      "quant": {
+        "weight": "iq2_s",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "weight",
+          "dtype": "iq2_s",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "K",
+        "N"
+      ],
+      "impl": {
+        "function": "linear_rows_iq2_s_checked_f32",
+        "c_declaration": "int linear_rows_iq2_s_checked_f32(const float* input, size_t input_elements, const void* weight, size_t weight_bytes, float* output, size_t output_elements, size_t rows, size_t width, size_t channels);",
+        "sources": [
+          "src/kernels/linear_rows_packed_k_checked.c",
+          "src/kernels/dequant_kernels.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "weight",
+            "source": "weight:weight",
+            "cast": "const void*",
+            "ports": [
+              "weight:weight"
+            ]
+          },
+          {
+            "name": "weight_bytes",
+            "source": "runtime:weight_bytes",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:rows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "width",
+            "source": "runtime:width",
+            "value_type": "size_t"
+          },
+          {
+            "name": "channels",
+            "source": "runtime:channels",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "M": "rows",
+          "K": "width",
+          "N": "channels"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "input_elements",
+            "rows": "rows",
+            "width": "width",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "weight",
+            "elements": "weight_bytes",
+            "rows": 1,
+            "width": "weight_bytes",
+            "element_bytes": 1,
+            "storage_dtype": "iq2_s"
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": "rows",
+            "width": "channels",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_low_bit_projection.py"
+        ],
+        "oracle": "Pinned GGML dequantize_row and ordered FP64 scalar dot with FP32 output"
+      },
+      "notes": "Packed GGUF weights. Each dot expands one block at a time and accumulates in channel order in FP64.",
+      "name": "linear_rows_iq2_s_checked_f32",
+      "_source_file": "linear_rows_iq2_s_checked_f32.json"
+    },
+    {
+      "id": "linear_rows_iq2_xs_checked_f32",
+      "op": "linear_rows_iq2_xs_checked",
+      "operation_interface": "linear.row_major.checked.iq2_xs_fp32_ordered.v1",
+      "variant": "iq2_xs",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "phases": [
+          "prefill",
+          "decode"
+        ],
+        "equivalence_group": "linear.row_major.checked.iq2_xs_fp32_ordered.v1"
+      },
+      "quant": {
+        "weight": "iq2_xs",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "weight",
+          "dtype": "iq2_xs",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "K",
+        "N"
+      ],
+      "impl": {
+        "function": "linear_rows_iq2_xs_checked_f32",
+        "c_declaration": "int linear_rows_iq2_xs_checked_f32(const float* input, size_t input_elements, const void* weight, size_t weight_bytes, float* output, size_t output_elements, size_t rows, size_t width, size_t channels);",
+        "sources": [
+          "src/kernels/linear_rows_packed_k_checked.c",
+          "src/kernels/dequant_kernels.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "weight",
+            "source": "weight:weight",
+            "cast": "const void*",
+            "ports": [
+              "weight:weight"
+            ]
+          },
+          {
+            "name": "weight_bytes",
+            "source": "runtime:weight_bytes",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:rows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "width",
+            "source": "runtime:width",
+            "value_type": "size_t"
+          },
+          {
+            "name": "channels",
+            "source": "runtime:channels",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "M": "rows",
+          "K": "width",
+          "N": "channels"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "input_elements",
+            "rows": "rows",
+            "width": "width",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "weight",
+            "elements": "weight_bytes",
+            "rows": 1,
+            "width": "weight_bytes",
+            "element_bytes": 1,
+            "storage_dtype": "iq2_xs"
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": "rows",
+            "width": "channels",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_low_bit_projection.py"
+        ],
+        "oracle": "Pinned GGML dequantize_row and ordered FP64 scalar dot with FP32 output"
+      },
+      "notes": "Packed GGUF weights. Each dot expands one block at a time and accumulates in channel order in FP64.",
+      "name": "linear_rows_iq2_xs_checked_f32",
+      "_source_file": "linear_rows_iq2_xs_checked_f32.json"
+    },
+    {
       "numerical_contract": "iq2_xs_q8_k_integer_block_dot_ordered_fp32",
       "id": "linear_rows_iq2_xs_q8_k_checked_f32",
       "op": "linear_rows_checked_no_bias",
@@ -107081,6 +108003,746 @@
       "notes": "GGUF IQ2_XS weights with Q8_K activations. Accumulate exact signed integer block sums before the ordered FP32 block reduction. Stage output in planned scratch and publish only finite results.",
       "name": "linear_rows_iq2_xs_q8_k_checked_f32",
       "_source_file": "linear_rows_iq2_xs_q8_k_checked_f32.json"
+    },
+    {
+      "id": "linear_rows_iq2_xxs_checked_f32",
+      "op": "linear_rows_iq2_xxs_checked",
+      "operation_interface": "linear.row_major.checked.iq2_xxs_fp32_ordered.v1",
+      "variant": "iq2_xxs",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "phases": [
+          "prefill",
+          "decode"
+        ],
+        "equivalence_group": "linear.row_major.checked.iq2_xxs_fp32_ordered.v1"
+      },
+      "quant": {
+        "weight": "iq2_xxs",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "weight",
+          "dtype": "iq2_xxs",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "K",
+        "N"
+      ],
+      "impl": {
+        "function": "linear_rows_iq2_xxs_checked_f32",
+        "c_declaration": "int linear_rows_iq2_xxs_checked_f32(const float* input, size_t input_elements, const void* weight, size_t weight_bytes, float* output, size_t output_elements, size_t rows, size_t width, size_t channels);",
+        "sources": [
+          "src/kernels/linear_rows_packed_k_checked.c",
+          "src/kernels/dequant_kernels.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "weight",
+            "source": "weight:weight",
+            "cast": "const void*",
+            "ports": [
+              "weight:weight"
+            ]
+          },
+          {
+            "name": "weight_bytes",
+            "source": "runtime:weight_bytes",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:rows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "width",
+            "source": "runtime:width",
+            "value_type": "size_t"
+          },
+          {
+            "name": "channels",
+            "source": "runtime:channels",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "M": "rows",
+          "K": "width",
+          "N": "channels"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "input_elements",
+            "rows": "rows",
+            "width": "width",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "weight",
+            "elements": "weight_bytes",
+            "rows": 1,
+            "width": "weight_bytes",
+            "element_bytes": 1,
+            "storage_dtype": "iq2_xxs"
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": "rows",
+            "width": "channels",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_low_bit_projection.py"
+        ],
+        "oracle": "Pinned GGML dequantize_row and ordered FP64 scalar dot with FP32 output"
+      },
+      "notes": "Packed GGUF weights. Each dot expands one block at a time and accumulates in channel order in FP64.",
+      "name": "linear_rows_iq2_xxs_checked_f32",
+      "_source_file": "linear_rows_iq2_xxs_checked_f32.json"
+    },
+    {
+      "id": "linear_rows_iq3_s_checked_f32",
+      "op": "linear_rows_iq3_s_checked",
+      "operation_interface": "linear.row_major.checked.iq3_s_fp32_ordered.v1",
+      "variant": "iq3_s",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "phases": [
+          "prefill",
+          "decode"
+        ],
+        "equivalence_group": "linear.row_major.checked.iq3_s_fp32_ordered.v1"
+      },
+      "quant": {
+        "weight": "iq3_s",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "weight",
+          "dtype": "iq3_s",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "K",
+        "N"
+      ],
+      "impl": {
+        "function": "linear_rows_iq3_s_checked_f32",
+        "c_declaration": "int linear_rows_iq3_s_checked_f32(const float* input, size_t input_elements, const void* weight, size_t weight_bytes, float* output, size_t output_elements, size_t rows, size_t width, size_t channels);",
+        "sources": [
+          "src/kernels/linear_rows_packed_k_checked.c",
+          "src/kernels/dequant_kernels.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "weight",
+            "source": "weight:weight",
+            "cast": "const void*",
+            "ports": [
+              "weight:weight"
+            ]
+          },
+          {
+            "name": "weight_bytes",
+            "source": "runtime:weight_bytes",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:rows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "width",
+            "source": "runtime:width",
+            "value_type": "size_t"
+          },
+          {
+            "name": "channels",
+            "source": "runtime:channels",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "M": "rows",
+          "K": "width",
+          "N": "channels"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "input_elements",
+            "rows": "rows",
+            "width": "width",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "weight",
+            "elements": "weight_bytes",
+            "rows": 1,
+            "width": "weight_bytes",
+            "element_bytes": 1,
+            "storage_dtype": "iq3_s"
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": "rows",
+            "width": "channels",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_low_bit_projection.py"
+        ],
+        "oracle": "Pinned GGML dequantize_row and ordered FP64 scalar dot with FP32 output"
+      },
+      "notes": "Packed GGUF weights. Each dot expands one block at a time and accumulates in channel order in FP64.",
+      "name": "linear_rows_iq3_s_checked_f32",
+      "_source_file": "linear_rows_iq3_s_checked_f32.json"
+    },
+    {
+      "id": "linear_rows_iq3_xxs_checked_f32",
+      "op": "linear_rows_iq3_xxs_checked",
+      "operation_interface": "linear.row_major.checked.iq3_xxs_fp32_ordered.v1",
+      "variant": "iq3_xxs",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "phases": [
+          "prefill",
+          "decode"
+        ],
+        "equivalence_group": "linear.row_major.checked.iq3_xxs_fp32_ordered.v1"
+      },
+      "quant": {
+        "weight": "iq3_xxs",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "weight",
+          "dtype": "iq3_xxs",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "K",
+        "N"
+      ],
+      "impl": {
+        "function": "linear_rows_iq3_xxs_checked_f32",
+        "c_declaration": "int linear_rows_iq3_xxs_checked_f32(const float* input, size_t input_elements, const void* weight, size_t weight_bytes, float* output, size_t output_elements, size_t rows, size_t width, size_t channels);",
+        "sources": [
+          "src/kernels/linear_rows_packed_k_checked.c",
+          "src/kernels/dequant_kernels.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "weight",
+            "source": "weight:weight",
+            "cast": "const void*",
+            "ports": [
+              "weight:weight"
+            ]
+          },
+          {
+            "name": "weight_bytes",
+            "source": "runtime:weight_bytes",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:rows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "width",
+            "source": "runtime:width",
+            "value_type": "size_t"
+          },
+          {
+            "name": "channels",
+            "source": "runtime:channels",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "M": "rows",
+          "K": "width",
+          "N": "channels"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "input_elements",
+            "rows": "rows",
+            "width": "width",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "weight",
+            "elements": "weight_bytes",
+            "rows": 1,
+            "width": "weight_bytes",
+            "element_bytes": 1,
+            "storage_dtype": "iq3_xxs"
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": "rows",
+            "width": "channels",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_low_bit_projection.py"
+        ],
+        "oracle": "Pinned GGML dequantize_row and ordered FP64 scalar dot with FP32 output"
+      },
+      "notes": "Packed GGUF weights. Each dot expands one block at a time and accumulates in channel order in FP64.",
+      "name": "linear_rows_iq3_xxs_checked_f32",
+      "_source_file": "linear_rows_iq3_xxs_checked_f32.json"
+    },
+    {
+      "id": "linear_rows_iq4_xs_checked_f32",
+      "op": "linear_rows_iq4_xs_checked",
+      "operation_interface": "linear.row_major.checked.iq4_xs_fp32_ordered.v1",
+      "variant": "iq4_xs",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "phases": [
+          "prefill",
+          "decode"
+        ],
+        "equivalence_group": "linear.row_major.checked.iq4_xs_fp32_ordered.v1"
+      },
+      "quant": {
+        "weight": "iq4_xs",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "weight",
+          "dtype": "iq4_xs",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "K",
+        "N"
+      ],
+      "impl": {
+        "function": "linear_rows_iq4_xs_checked_f32",
+        "c_declaration": "int linear_rows_iq4_xs_checked_f32(const float* input, size_t input_elements, const void* weight, size_t weight_bytes, float* output, size_t output_elements, size_t rows, size_t width, size_t channels);",
+        "sources": [
+          "src/kernels/linear_rows_packed_k_checked.c",
+          "src/kernels/dequant_kernels.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "weight",
+            "source": "weight:weight",
+            "cast": "const void*",
+            "ports": [
+              "weight:weight"
+            ]
+          },
+          {
+            "name": "weight_bytes",
+            "source": "runtime:weight_bytes",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:rows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "width",
+            "source": "runtime:width",
+            "value_type": "size_t"
+          },
+          {
+            "name": "channels",
+            "source": "runtime:channels",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "M": "rows",
+          "K": "width",
+          "N": "channels"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "input_elements",
+            "rows": "rows",
+            "width": "width",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "weight",
+            "elements": "weight_bytes",
+            "rows": 1,
+            "width": "weight_bytes",
+            "element_bytes": 1,
+            "storage_dtype": "iq4_xs"
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": "rows",
+            "width": "channels",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_low_bit_projection.py"
+        ],
+        "oracle": "Pinned GGML dequantize_row and ordered FP64 scalar dot with FP32 output"
+      },
+      "notes": "Packed GGUF weights. Each dot expands one block at a time and accumulates in channel order in FP64.",
+      "name": "linear_rows_iq4_xs_checked_f32",
+      "_source_file": "linear_rows_iq4_xs_checked_f32.json"
     },
     {
       "id": "linear_rows_modelopt_e4m3fn_checked_f32",
@@ -108111,6 +109773,191 @@
       "notes": "Weights are packed before execution. FP32 FMA in ascending input-channel order, then FP32 bias. All rows must succeed before output publication.",
       "name": "linear_rows_panel32_checked_f32",
       "_source_file": "linear_rows_panel32_checked_f32.json"
+    },
+    {
+      "id": "linear_rows_q2_k_checked_f32",
+      "op": "linear_rows_q2_k_checked",
+      "operation_interface": "linear.row_major.checked.q2_k_fp32_ordered.v1",
+      "variant": "q2_k",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "phases": [
+          "prefill",
+          "decode"
+        ],
+        "equivalence_group": "linear.row_major.checked.q2_k_fp32_ordered.v1"
+      },
+      "quant": {
+        "weight": "q2_k",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "weight",
+          "dtype": "q2_k",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "row_major_contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "K",
+        "N"
+      ],
+      "impl": {
+        "function": "linear_rows_q2_k_checked_f32",
+        "c_declaration": "int linear_rows_q2_k_checked_f32(const float* input, size_t input_elements, const void* weight, size_t weight_bytes, float* output, size_t output_elements, size_t rows, size_t width, size_t channels);",
+        "sources": [
+          "src/kernels/linear_rows_packed_k_checked.c",
+          "src/kernels/dequant_kernels.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float*",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "weight",
+            "source": "weight:weight",
+            "cast": "const void*",
+            "ports": [
+              "weight:weight"
+            ]
+          },
+          {
+            "name": "weight_bytes",
+            "source": "runtime:weight_bytes",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:rows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "width",
+            "source": "runtime:width",
+            "value_type": "size_t"
+          },
+          {
+            "name": "channels",
+            "source": "runtime:channels",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "M": "rows",
+          "K": "width",
+          "N": "channels"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "input_elements",
+            "rows": "rows",
+            "width": "width",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "weight",
+            "elements": "weight_bytes",
+            "rows": 1,
+            "width": "weight_bytes",
+            "element_bytes": 1,
+            "storage_dtype": "q2_k"
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": "rows",
+            "width": "channels",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_low_bit_projection.py"
+        ],
+        "oracle": "Pinned GGML dequantize_row and ordered FP64 scalar dot with FP32 output"
+      },
+      "notes": "Packed GGUF weights. Each dot expands one block at a time and accumulates in channel order in FP64.",
+      "name": "linear_rows_q2_k_checked_f32",
+      "_source_file": "linear_rows_q2_k_checked_f32.json"
     },
     {
       "id": "linear_rows_q3_k_checked_f32",
@@ -111804,6 +113651,595 @@
       "notes": "One step stages convolution and recurrence before publication. Two steps use a private verifier arena with consecutive state frontiers. Discard both on failure. Packed FP32 parameters contain convolution, bias, dt bias, negative exponential of A_log, D and norm weight.",
       "name": "mamba2_step_checked_f32",
       "_source_file": "mamba2_step_checked_f32.json"
+    },
+    {
+      "id": "manifold_coefficients4_checked_f32",
+      "op": "manifold_coefficients4_checked",
+      "operation_interface": "manifold.coefficients4.checked.fp32.v1",
+      "variant": "four_streams",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "equivalence_group": "manifold.coefficients4.checked.fp32.v1",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "mix",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            24
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "scale",
+          "dtype": "fp32",
+          "shape": [
+            3
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "base",
+          "dtype": "fp32",
+          "shape": [
+            24
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            24
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "R"
+      ],
+      "impl": {
+        "function": "manifold_coefficients4_checked_f32",
+        "c_declaration": "int manifold_coefficients4_checked_f32( const float *mix, size_t mix_elements, const float *scale, size_t scale_elements, const float *base, size_t base_elements, float *output, size_t output_elements, size_t rows, size_t iterations, float epsilon);",
+        "sources": [
+          "src/kernels/manifold_streams_checked.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "mix",
+            "source": "activation:mix",
+            "cast": "const float*",
+            "ports": [
+              "input:mix"
+            ]
+          },
+          {
+            "name": "mix_elements",
+            "source": "runtime:mix_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "scale",
+            "source": "weight:scale",
+            "cast": "const float*",
+            "ports": [
+              "weight:scale"
+            ]
+          },
+          {
+            "name": "scale_elements",
+            "source": "runtime:scale_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "base",
+            "source": "weight:base",
+            "cast": "const float*",
+            "ports": [
+              "weight:base"
+            ]
+          },
+          {
+            "name": "base_elements",
+            "source": "runtime:base_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:rows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "iterations",
+            "source": "runtime:iterations",
+            "value_type": "size_t"
+          },
+          {
+            "name": "epsilon",
+            "source": "param:epsilon"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_intellect4_streams.py"
+        ],
+        "oracle": "Independent NumPy softmax, alternating row and column normalization and einsum"
+      },
+      "notes": "Four residual streams, coefficients stored as pre[4], post[4] and source-major mixing[4,4].",
+      "call_constant_contract": {
+        "shape_symbols": {
+          "R": "rows"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "mix",
+            "elements": "mix_elements",
+            "rows": 1,
+            "width": "mix_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "scale",
+            "elements": "scale_elements",
+            "rows": 1,
+            "width": "scale_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "base",
+            "elements": "base_elements",
+            "rows": 1,
+            "width": "base_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": 1,
+            "width": "output_elements",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "name": "manifold_coefficients4_checked_f32",
+      "_source_file": "manifold_coefficients4_checked_f32.json"
+    },
+    {
+      "id": "manifold_post4_checked_f32",
+      "op": "manifold_post4_checked",
+      "operation_interface": "manifold.post4.checked.fp32.v1",
+      "variant": "four_streams",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "equivalence_group": "manifold.post4.checked.fp32.v1",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "streams",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            4,
+            "W"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "coefficients",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            24
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "branch",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "W"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            4,
+            "W"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "R",
+        "W"
+      ],
+      "impl": {
+        "function": "manifold_post4_checked_f32",
+        "c_declaration": "int manifold_post4_checked_f32(const float *streams, size_t stream_elements, const float *coefficients, size_t coefficient_elements, const float *branch, size_t branch_elements, float *output, size_t output_elements, size_t rows, size_t width);",
+        "sources": [
+          "src/kernels/manifold_streams_checked.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "streams",
+            "source": "activation:streams",
+            "cast": "const float*",
+            "ports": [
+              "input:streams"
+            ]
+          },
+          {
+            "name": "stream_elements",
+            "source": "runtime:stream_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "coefficients",
+            "source": "activation:coefficients",
+            "cast": "const float*",
+            "ports": [
+              "input:coefficients"
+            ]
+          },
+          {
+            "name": "coefficient_elements",
+            "source": "runtime:coefficient_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "branch",
+            "source": "activation:branch",
+            "cast": "const float*",
+            "ports": [
+              "input:branch"
+            ]
+          },
+          {
+            "name": "branch_elements",
+            "source": "runtime:branch_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:rows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "width",
+            "source": "runtime:width",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_intellect4_streams.py"
+        ],
+        "oracle": "Independent NumPy softmax, alternating row and column normalization and einsum"
+      },
+      "notes": "Four residual streams, coefficients stored as pre[4], post[4] and source-major mixing[4,4].",
+      "call_constant_contract": {
+        "shape_symbols": {
+          "R": "rows",
+          "W": "width"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "streams",
+            "elements": "stream_elements",
+            "rows": 1,
+            "width": "stream_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "coefficients",
+            "elements": "coefficient_elements",
+            "rows": 1,
+            "width": "coefficient_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "branch",
+            "elements": "branch_elements",
+            "rows": 1,
+            "width": "branch_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": 1,
+            "width": "output_elements",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "name": "manifold_post4_checked_f32",
+      "_source_file": "manifold_post4_checked_f32.json"
+    },
+    {
+      "id": "manifold_pre4_checked_f32",
+      "op": "manifold_pre4_checked",
+      "operation_interface": "manifold.pre4.checked.fp32.v1",
+      "variant": "four_streams",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "equivalence_group": "manifold.pre4.checked.fp32.v1",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "streams",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            4,
+            "W"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "coefficients",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            24
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "W"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "R",
+        "W"
+      ],
+      "impl": {
+        "function": "manifold_pre4_checked_f32",
+        "c_declaration": "int manifold_pre4_checked_f32(const float *streams, size_t stream_elements, const float *coefficients, size_t coefficient_elements, float *output, size_t output_elements, size_t rows, size_t width);",
+        "sources": [
+          "src/kernels/manifold_streams_checked.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "streams",
+            "source": "activation:streams",
+            "cast": "const float*",
+            "ports": [
+              "input:streams"
+            ]
+          },
+          {
+            "name": "stream_elements",
+            "source": "runtime:stream_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "coefficients",
+            "source": "activation:coefficients",
+            "cast": "const float*",
+            "ports": [
+              "input:coefficients"
+            ]
+          },
+          {
+            "name": "coefficient_elements",
+            "source": "runtime:coefficient_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:rows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "width",
+            "source": "runtime:width",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_intellect4_streams.py"
+        ],
+        "oracle": "Independent NumPy softmax, alternating row and column normalization and einsum"
+      },
+      "notes": "Four residual streams, coefficients stored as pre[4], post[4] and source-major mixing[4,4].",
+      "call_constant_contract": {
+        "shape_symbols": {
+          "R": "rows",
+          "W": "width"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "streams",
+            "elements": "stream_elements",
+            "rows": 1,
+            "width": "stream_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "coefficients",
+            "elements": "coefficient_elements",
+            "rows": 1,
+            "width": "coefficient_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": 1,
+            "width": "output_elements",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "name": "manifold_pre4_checked_f32",
+      "_source_file": "manifold_pre4_checked_f32.json"
     },
     {
       "id": "mean_rows_f32_checked",
@@ -181846,6 +184282,480 @@
       ],
       "name": "split_rope_pack_checked",
       "_source_file": "split_rope_pack_checked.json"
+    },
+    {
+      "id": "sqrtsoftplus_table_router_checked_f32",
+      "op": "sqrtsoftplus_table_router_checked",
+      "operation_interface": "moe.router.sqrtsoftplus_table.checked.fp32.v1",
+      "variant": "table_checked_f32",
+      "selection": {
+        "status": "candidate",
+        "priority": 90,
+        "phases": [
+          "prefill",
+          "decode"
+        ],
+        "equivalence_group": "moe.router.sqrtsoftplus_table.checked.fp32.v1"
+      },
+      "quant": {
+        "weight": "i32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "logits",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "E"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "tokens",
+          "dtype": "i32",
+          "shape": [
+            "R"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "table",
+          "dtype": "i32",
+          "shape": [
+            "V",
+            "K"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "indices",
+          "dtype": "i32",
+          "shape": [
+            "R",
+            "K"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "weights",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "K"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "R",
+        "E",
+        "K",
+        "V"
+      ],
+      "impl": {
+        "function": "sqrtsoftplus_table_router_checked_f32",
+        "c_declaration": "int sqrtsoftplus_table_router_checked_f32(const float *logits, size_t logits_elements, const int32_t *tokens, size_t token_elements, const int32_t *table, size_t table_elements, size_t vocab, int32_t *indices, size_t indices_elements, float *weights, size_t weights_elements, size_t rows, size_t experts, size_t top_k, float route_scale);",
+        "sources": [
+          "src/kernels/topk_kernels.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "logits",
+            "source": "activation:logits",
+            "cast": "const float*",
+            "ports": [
+              "input:logits"
+            ]
+          },
+          {
+            "name": "logits_elements",
+            "source": "runtime:logits_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "tokens",
+            "source": "activation:tokens",
+            "cast": "const int32_t*",
+            "ports": [
+              "input:tokens"
+            ]
+          },
+          {
+            "name": "token_elements",
+            "source": "runtime:token_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "table",
+            "source": "weight:table",
+            "cast": "const int32_t*",
+            "ports": [
+              "weight:table"
+            ]
+          },
+          {
+            "name": "table_elements",
+            "source": "runtime:table_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "vocab",
+            "source": "runtime:vocab",
+            "value_type": "size_t"
+          },
+          {
+            "name": "indices",
+            "source": "output:indices",
+            "cast": "int32_t*",
+            "ports": [
+              "output:indices"
+            ]
+          },
+          {
+            "name": "indices_elements",
+            "source": "runtime:indices_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "weights",
+            "source": "output:weights",
+            "cast": "float*",
+            "ports": [
+              "output:weights"
+            ]
+          },
+          {
+            "name": "weights_elements",
+            "source": "runtime:weights_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:rows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "experts",
+            "source": "runtime:experts",
+            "value_type": "size_t"
+          },
+          {
+            "name": "top_k",
+            "source": "runtime:top_k",
+            "value_type": "size_t"
+          },
+          {
+            "name": "route_scale",
+            "source": "param:route_scale"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "R": "rows",
+          "E": "experts",
+          "K": "top_k",
+          "V": "vocab"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "logits",
+            "elements": "logits_elements",
+            "rows": "rows",
+            "width": "experts",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "tokens",
+            "elements": "token_elements",
+            "rows": 1,
+            "width": "rows",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "table",
+            "elements": "table_elements",
+            "rows": "vocab",
+            "width": "top_k",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "indices",
+            "elements": "indices_elements",
+            "rows": "rows",
+            "width": "top_k",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "weights",
+            "elements": "weights_elements",
+            "rows": "rows",
+            "width": "top_k",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_intellect4_router.py"
+        ],
+        "oracle": "NumPy logaddexp sqrt with unbiased selected-score normalization"
+      },
+      "notes": "Select by correction bias or token table, then normalize unbiased sqrt-softplus scores with a 2^-14 floor.",
+      "name": "sqrtsoftplus_table_router_checked_f32",
+      "_source_file": "sqrtsoftplus_table_router_checked_f32.json"
+    },
+    {
+      "id": "sqrtsoftplus_topk_router_checked_f32",
+      "op": "sqrtsoftplus_topk_router_checked",
+      "operation_interface": "moe.router.sqrtsoftplus_topk.checked.fp32.v1",
+      "variant": "topk_checked_f32",
+      "selection": {
+        "status": "candidate",
+        "priority": 90,
+        "phases": [
+          "prefill",
+          "decode"
+        ],
+        "equivalence_group": "moe.router.sqrtsoftplus_topk.checked.fp32.v1"
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "logits",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "E"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "E"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "indices",
+          "dtype": "i32",
+          "shape": [
+            "R",
+            "K"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "weights",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "K"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "R",
+        "E",
+        "K"
+      ],
+      "impl": {
+        "function": "sqrtsoftplus_topk_router_checked_f32",
+        "c_declaration": "int sqrtsoftplus_topk_router_checked_f32(const float *logits, size_t logits_elements, const float *bias, size_t bias_elements, int32_t *indices, size_t indices_elements, float *weights, size_t weights_elements, size_t rows, size_t experts, size_t top_k, float route_scale);",
+        "sources": [
+          "src/kernels/topk_kernels.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "logits",
+            "source": "activation:logits",
+            "cast": "const float*",
+            "ports": [
+              "input:logits"
+            ]
+          },
+          {
+            "name": "logits_elements",
+            "source": "runtime:logits_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "bias",
+            "source": "weight:bias",
+            "cast": "const float*",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "bias_elements",
+            "source": "runtime:bias_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "indices",
+            "source": "output:indices",
+            "cast": "int32_t*",
+            "ports": [
+              "output:indices"
+            ]
+          },
+          {
+            "name": "indices_elements",
+            "source": "runtime:indices_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "weights",
+            "source": "output:weights",
+            "cast": "float*",
+            "ports": [
+              "output:weights"
+            ]
+          },
+          {
+            "name": "weights_elements",
+            "source": "runtime:weights_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:rows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "experts",
+            "source": "runtime:experts",
+            "value_type": "size_t"
+          },
+          {
+            "name": "top_k",
+            "source": "runtime:top_k",
+            "value_type": "size_t"
+          },
+          {
+            "name": "route_scale",
+            "source": "param:route_scale"
+          }
+        ]
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "R": "rows",
+          "E": "experts",
+          "K": "top_k"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "logits",
+            "elements": "logits_elements",
+            "rows": "rows",
+            "width": "experts",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "bias",
+            "elements": "bias_elements",
+            "rows": 1,
+            "width": "experts",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "indices",
+            "elements": "indices_elements",
+            "rows": "rows",
+            "width": "top_k",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "weights",
+            "elements": "weights_elements",
+            "rows": "rows",
+            "width": "top_k",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_intellect4_router.py"
+        ],
+        "oracle": "NumPy logaddexp sqrt with unbiased selected-score normalization"
+      },
+      "notes": "Select by correction bias or token table, then normalize unbiased sqrt-softplus scores with a 2^-14 floor.",
+      "name": "sqrtsoftplus_topk_router_checked_f32",
+      "_source_file": "sqrtsoftplus_topk_router_checked_f32.json"
     },
     {
       "id": "ssm_conv1d_backward",

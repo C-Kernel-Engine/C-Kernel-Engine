@@ -2771,10 +2771,16 @@ GGML_TYPE_IQ1_S = 19
 GGML_TYPE_IQ4_NL = 20
 GGML_TYPE_IQ3_S = 21
 GGML_TYPE_IQ2_S = 22
+GGML_TYPE_IQ4_XS = 23
+GGML_TYPE_IQ1_M = 29
 GGML_TYPE_NVFP4 = 40
 
 # Directory geometry is not a claim that the converter can execute each type.
 _GGUF_LOW_BIT_BLOCKS = {
+    GGML_TYPE_IQ1_S: (256, 50),
+    GGML_TYPE_IQ1_M: (256, 56),
+    GGML_TYPE_Q2_K: (256, 84),
+    GGML_TYPE_IQ4_XS: (256, 136),
     GGML_TYPE_Q3_K: (256, 110),
     GGML_TYPE_IQ2_XXS: (256, 66),
     GGML_TYPE_IQ2_XS: (256, 74),
@@ -2819,6 +2825,8 @@ def ggml_type_name(t: int) -> str:
         GGML_TYPE_IQ2_XS: "IQ2_XS",
         GGML_TYPE_IQ3_XXS: "IQ3_XXS",
         GGML_TYPE_IQ1_S: "IQ1_S",
+        GGML_TYPE_IQ1_M: "IQ1_M",
+        GGML_TYPE_IQ4_XS: "IQ4_XS",
         GGML_TYPE_IQ4_NL: "IQ4_NL",
         GGML_TYPE_IQ3_S: "IQ3_S",
         GGML_TYPE_IQ2_S: "IQ2_S",
@@ -2987,7 +2995,8 @@ def validate_gguf_payload(tensors, data_start, alignment, file_size, *, require_
         # Unknown storage types may be present outside the selected model scope.
         # Their start is checkable even when their full extent is not.
         size = 1
-        if tensor.ggml_type in VISION_GGUF_WEIGHT_TYPES or tensor.ggml_type in (GGML_TYPE_IQ4_NL, GGML_TYPE_Q3_K):
+        if (tensor.ggml_type in VISION_GGUF_WEIGHT_TYPES or tensor.ggml_type == GGML_TYPE_IQ4_NL
+                or tensor.ggml_type in _GGUF_LOW_BIT_BLOCKS):
             try:
                 size = ggml_tensor_bytes(tensor)
             except GGUFError as exc:

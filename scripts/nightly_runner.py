@@ -1846,6 +1846,26 @@ TEST_SUITES = {
         "TTS Runtime Extent IR Contract", "kernels",
         ROOT / "tests" / "test_v8_runtime_extent_contract.py",
     ),
+    "low_bit_projection": TestSuite(
+        "GGUF low-bit generated projection parity and source spans", "kernels",
+        ROOT / "tests" / "test_v8_low_bit_projection.py", pytest=True, timeout_sec=300,
+    ),
+    "intellect4_expert": TestSuite(
+        "INTELLECT-4 mixed-format selected expert parity", "inference",
+        ROOT / "tests" / "test_v8_intellect4_expert.py", pytest=True, timeout_sec=1200,
+    ),
+    "intellect4_router": TestSuite(
+        "INTELLECT-4 table and top-k routing parity", "inference",
+        ROOT / "tests" / "test_v8_intellect4_router.py", pytest=True, timeout_sec=180,
+    ),
+    "intellect4_streams": TestSuite(
+        "INTELLECT-4 Sinkhorn and residual transport parity", "inference",
+        ROOT / "tests" / "test_v8_intellect4_streams.py", pytest=True, timeout_sec=180,
+    ),
+    "intellect4_planner": TestSuite(
+        "INTELLECT-4 packed byte and bandwidth accounting", "inference",
+        ROOT / "tests" / "test_v8_intellect4_planner.py", pytest=True, timeout_sec=120,
+    ),
     "intellect3_router": TestSuite(
         "INTELLECT-3 Generated Router", "inference",
         ROOT / "tests" / "test_v8_intellect3_router.py", pytest=True, timeout_sec=180,

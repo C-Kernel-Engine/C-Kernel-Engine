@@ -4247,5 +4247,148 @@
     ],
     "oracle": "numpy",
     "python": "tts_audio_tanh_checked"
+  },
+  "linear_rows_iq1_m_checked_f32": {
+    "cases": [
+      "tests/test_v8_low_bit_projection.py::test_generated_low_bit_projection[iq1_m]"
+    ],
+    "oracle": "ggml_dequantize_numpy_fp64",
+    "python": "low_bit_projection"
+  },
+  "linear_rows_iq1_s_checked_f32": {
+    "cases": [
+      "tests/test_v8_low_bit_projection.py::test_generated_low_bit_projection[iq1_s]"
+    ],
+    "oracle": "ggml_dequantize_numpy_fp64",
+    "python": "low_bit_projection"
+  },
+  "linear_rows_iq2_s_checked_f32": {
+    "cases": [
+      "tests/test_v8_low_bit_projection.py::test_generated_low_bit_projection[iq2_s]"
+    ],
+    "oracle": "ggml_dequantize_numpy_fp64",
+    "python": "low_bit_projection"
+  },
+  "linear_rows_iq2_xs_checked_f32": {
+    "cases": [
+      "tests/test_v8_low_bit_projection.py::test_generated_low_bit_projection[iq2_xs]"
+    ],
+    "oracle": "ggml_dequantize_numpy_fp64",
+    "python": "low_bit_projection"
+  },
+  "linear_rows_iq2_xxs_checked_f32": {
+    "cases": [
+      "tests/test_v8_low_bit_projection.py::test_generated_low_bit_projection[iq2_xxs]"
+    ],
+    "oracle": "ggml_dequantize_numpy_fp64",
+    "python": "low_bit_projection"
+  },
+  "linear_rows_iq3_s_checked_f32": {
+    "cases": [
+      "tests/test_v8_low_bit_projection.py::test_generated_low_bit_projection[iq3_s]"
+    ],
+    "oracle": "ggml_dequantize_numpy_fp64",
+    "python": "low_bit_projection"
+  },
+  "linear_rows_iq3_xxs_checked_f32": {
+    "cases": [
+      "tests/test_v8_low_bit_projection.py::test_generated_low_bit_projection[iq3_xxs]"
+    ],
+    "oracle": "ggml_dequantize_numpy_fp64",
+    "python": "low_bit_projection"
+  },
+  "linear_rows_iq4_xs_checked_f32": {
+    "cases": [
+      "tests/test_v8_low_bit_projection.py::test_generated_low_bit_projection[iq4_xs]"
+    ],
+    "oracle": "ggml_dequantize_numpy_fp64",
+    "python": "low_bit_projection"
+  },
+  "linear_rows_q2_k_checked_f32": {
+    "cases": [
+      "tests/test_v8_low_bit_projection.py::test_generated_low_bit_projection[q2_k]"
+    ],
+    "oracle": "ggml_dequantize_numpy_fp64",
+    "python": "low_bit_projection"
+  },
+  "manifold_pre4_checked_f32": {
+    "cases": [
+      "tests/test_v8_intellect4_streams.py::test_generated_stream_mix"
+    ],
+    "oracle": "numpy",
+    "python": "intellect4_streams"
+  },
+  "manifold_post4_checked_f32": {
+    "cases": [
+      "tests/test_v8_intellect4_streams.py::test_generated_stream_mix"
+    ],
+    "oracle": "numpy",
+    "python": "intellect4_streams"
+  },
+  "manifold_coefficients4_checked_f32": {
+    "cases": [
+      "tests/test_v8_intellect4_streams.py::test_generated_stream_mix"
+    ],
+    "oracle": "numpy",
+    "python": "intellect4_streams"
+  },
+  "sqrtsoftplus_table_router_checked_f32": {
+    "cases": [
+      "tests/test_v8_intellect4_router.py::test_generated_routes[table]"
+    ],
+    "oracle": "numpy",
+    "python": "intellect4_router"
+  },
+  "sqrtsoftplus_topk_router_checked_f32": {
+    "cases": [
+      "tests/test_v8_intellect4_router.py::test_generated_routes[topk]"
+    ],
+    "oracle": "numpy",
+    "python": "intellect4_router"
+  },
+  "clamped_swiglu_rows_checked_f32": {
+    "cases": [
+      "tests/test_v8_intellect4_expert.py::test_selected_expert[iq1_m-iq1_m-iq1_m]",
+      "tests/test_v8_intellect4_expert.py::test_selected_expert[iq1_m-iq2_s-iq2_s]",
+      "tests/test_v8_intellect4_expert.py::test_selected_expert[iq1_m-iq2_s-iq2_xs]",
+      "tests/test_v8_intellect4_expert.py::test_selected_expert[iq1_s-iq1_s-iq1_s]",
+      "tests/test_v8_intellect4_expert.py::test_selected_expert[iq1_s-iq1_s-iq2_xxs]",
+      "tests/test_v8_intellect4_expert.py::test_selected_expert[iq1_s-iq2_xxs-iq2_xs]",
+      "tests/test_v8_intellect4_expert.py::test_selected_expert[iq1_s-iq2_xxs-iq2_xxs]",
+      "tests/test_v8_intellect4_expert.py::test_selected_expert[iq2_s-iq2_s-iq2_s]",
+      "tests/test_v8_intellect4_expert.py::test_selected_expert[iq2_s-iq2_s-iq3_s]",
+      "tests/test_v8_intellect4_expert.py::test_selected_expert[iq2_s-iq2_s-iq3_xxs]",
+      "tests/test_v8_intellect4_expert.py::test_selected_expert[iq2_s-iq3_s-iq2_s]",
+      "tests/test_v8_intellect4_expert.py::test_selected_expert[iq2_s-iq3_s-iq3_s]",
+      "tests/test_v8_intellect4_expert.py::test_selected_expert[iq2_s-iq3_xxs-iq2_s]",
+      "tests/test_v8_intellect4_expert.py::test_selected_expert[iq2_xs-iq2_s-iq2_s]",
+      "tests/test_v8_intellect4_expert.py::test_selected_expert[iq2_xs-iq2_xs-iq2_xs]",
+      "tests/test_v8_intellect4_expert.py::test_selected_expert[iq2_xs-iq2_xs-iq3_s]",
+      "tests/test_v8_intellect4_expert.py::test_selected_expert[iq2_xxs-iq2_s-iq2_s]",
+      "tests/test_v8_intellect4_expert.py::test_selected_expert[iq2_xxs-iq2_s-iq3_xxs]",
+      "tests/test_v8_intellect4_expert.py::test_selected_expert[iq2_xxs-iq2_xxs-iq2_s]",
+      "tests/test_v8_intellect4_expert.py::test_selected_expert[iq2_xxs-iq2_xxs-iq2_xxs]",
+      "tests/test_v8_intellect4_expert.py::test_selected_expert[iq2_xxs-iq3_xxs-iq2_s]",
+      "tests/test_v8_intellect4_expert.py::test_selected_expert[iq3_s-iq3_s-iq3_s]",
+      "tests/test_v8_intellect4_expert.py::test_selected_expert[iq3_s-iq4_xs-iq4_xs]",
+      "tests/test_v8_intellect4_expert.py::test_selected_expert[iq3_xxs-iq3_s-iq3_s]",
+      "tests/test_v8_intellect4_expert.py::test_selected_expert[iq3_xxs-iq3_xxs-iq3_xxs]",
+      "tests/test_v8_intellect4_expert.py::test_selected_expert[iq4_xs-iq4_xs-iq4_xs]",
+      "tests/test_v8_intellect4_expert.py::test_selected_expert[iq4_xs-iq4_xs-q5_k]",
+      "tests/test_v8_intellect4_expert.py::test_selected_expert[iq4_xs-q5_k-iq4_xs]",
+      "tests/test_v8_intellect4_expert.py::test_selected_expert[q2_k-q2_k-q2_k]",
+      "tests/test_v8_intellect4_expert.py::test_selected_expert[q2_k-q4_k-q2_k]",
+      "tests/test_v8_intellect4_expert.py::test_selected_expert[q2_k-q4_k-q3_k]",
+      "tests/test_v8_intellect4_expert.py::test_selected_expert[q2_k-q4_k-q4_k]",
+      "tests/test_v8_intellect4_expert.py::test_selected_expert[q3_k-q3_k-q3_k]",
+      "tests/test_v8_intellect4_expert.py::test_selected_expert[q3_k-q3_k-q4_k]",
+      "tests/test_v8_intellect4_expert.py::test_selected_expert[q3_k-q4_k-q3_k]",
+      "tests/test_v8_intellect4_expert.py::test_selected_expert[q4_k-q4_k-q4_k]",
+      "tests/test_v8_intellect4_expert.py::test_selected_expert[q4_k-q4_k-q5_k]",
+      "tests/test_v8_intellect4_expert.py::test_selected_expert[q4_k-q5_k-q4_k]",
+      "tests/test_v8_intellect4_expert.py::test_selected_expert[q5_k-q5_k-q5_k]"
+    ],
+    "oracle": "numpy",
+    "python": "intellect4_expert"
   }
 }
