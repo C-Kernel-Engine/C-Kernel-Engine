@@ -239,3 +239,57 @@ def test_geometry_cannot_promote_a_different_worker_budget_or_weak_gain():
     assert verified_q6_route(cases)["selected"] == "default"
     with pytest.raises(ValueError):
         verified_q6_route(cases, minimum_gain=0.9)
+
+
+def test_rank_serial_providers_includes_unprofiled_work_and_separates_reductions():
+    from version.v8.scripts.performance_planner_v8 import rank_providers
+
+    ops = [dict(idx=i, call_abi=dict(kernel_id="projection"),
+                resolved_execution=dict(kernel_id="projection", numerical_contract=contract))
+           for i, contract in enumerate(("tree", "tree", "linear"))]
+    rows = [dict(kernel="matmul", start_us=t, end_us=t + 200, time_us=200)
+            for t in (0, 250, 500)]
+    result = rank_providers(ops, rows, 1, 2, target_ms=0.7)
+    assert result["unprofiled_ms"] == pytest.approx(0.4)
+    first, second = result["providers"]
+    assert result["physical_totals"] == [
+        dict(kernel="matmul", calls=3, groups=2, wall_share=pytest.approx(0.6))]
+    assert first["call_indices"] == [0, 1]
+    assert first["projected_ms"] == pytest.approx(0.8)
+    assert first["required_speedup"] == pytest.approx(4)
+    assert second["required_speedup"] is None
+    for invalid in (0, 1, math.inf, math.nan, True):
+        with pytest.raises(ValueError):
+            rank_providers(ops, rows, 1, invalid)
+    with pytest.raises(ValueError):
+        rank_providers(ops, rows, 0.5, 2)
+    with pytest.raises(ValueError):
+        rank_providers(ops, [rows[0], rows[0], rows[2]], 1, 2)
+    with pytest.raises(ValueError):
+        rank_providers(ops, rows[:-1], 1, 2)
+    ops[0]["call_abi"]["kernel_id"] = "other"
+    with pytest.raises(ValueError):
+        rank_providers(ops, rows, 1, 2)
+
+
+def test_last_token_profile_requires_declared_physical_provider(xray):
+    from version.v8.scripts.xray_performance_attribution_v8 import check_call_coverage
+
+    implementation = dict(weight_storage=dict(format="q6_k", block_elements=256, block_bytes=210),
+                          activation_storage=dict(format="q8_k", block_elements=256),
+                          diagnostic_providers=dict(fp32_activation="float", row_quantized="row"))
+    call = dict(idx=0, section="footer", op="logits", layer=-1, function=xray.Q6,
+                call_abi=dict(owner="kernel_map", kernel_id=xray.Q6),
+                resolved_execution=dict(kernel_id=xray.Q6, numerical_contract="exact",
+                                        implementation=implementation))
+    row = dict(call_idx=0, section="footer", op="logits", layer=-1, mode="prefill",
+               kernel="row", time_us=10)
+    ir = dict(mode="prefill", config=dict(logits_layout="last", embed_dim=256), operations=[call])
+    check_call_coverage([row], ir, "prefill")
+    for wrong in ("other", xray.Q6):
+        with pytest.raises(ValueError, match="wrong physical"):
+            check_call_coverage([dict(row, kernel=wrong)], ir, "prefill")
+    call["call_abi"]["last_token_dispatch"] = "preserve_provider"
+    with pytest.raises(ValueError, match="wrong physical"):
+        check_call_coverage([row], ir, "prefill")
+    check_call_coverage([dict(row, kernel=xray.Q6)], ir, "prefill")

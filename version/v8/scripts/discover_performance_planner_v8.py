@@ -17,6 +17,10 @@ POLICY = [
 ]
 # Separate planner capabilities from adjacent tools. Presence is source evidence only.
 ENTRIES = [
+    ("provider-impact", "planner", "version/v8/scripts/xray_performance_attribution_v8.py",
+     "python3 version/v8/scripts/xray_performance_attribution_v8.py --ck-profile trace.json --call-ir lowered_prefill_call.json --ck-wall-ms 100 --plan-speedup 2 --json-out impact.json",
+     "Replace example wall time with the same serial invocation. Rank conditional gains per provider before geometry tuning.",
+     "performance_plan.providers"),
     ("geometry", "planner", DRIVER,
      'taskset -c 0-7 make performance-plan-q6 PLAN_ARGS="--threads 8 --profile build/cpu.json --geometry --m 8 32 64 --n 1024 --k 5120 --iters 20"',
      "Rank M4 tiles, require byte parity and held-out timing gains, then compile and replay on fresh data.",
@@ -65,11 +69,15 @@ ENTRIES = [
 def inventory(root=ROOT, query=""):
     makefile = (root / "Makefile").read_text()
     targets = set(re.findall(r"^([\w-]+):", makefile, re.MULTILINE))
-    source = root / DRIVER
-    flags = sorted({arg.value for call in ast.walk(ast.parse(source.read_text()))
-                    if isinstance(call, ast.Call) and getattr(call.func, "attr", "") == "add_argument"
-                    for arg in call.args if isinstance(arg, ast.Constant)
-                    and isinstance(arg.value, str) and arg.value.startswith("--")}) if source.is_file() else []
+    def options(source):
+        if not source.is_file():
+            return []
+        return sorted({arg.value for call in ast.walk(ast.parse(source.read_text()))
+                       if isinstance(call, ast.Call) and getattr(call.func, "attr", "") == "add_argument"
+                       for arg in call.args if isinstance(arg, ast.Constant)
+                       and isinstance(arg.value, str) and arg.value.startswith("--")})
+
+    flags = options(root / DRIVER)
     entries = []
     for name, kind, path, command, summary, output in ENTRIES:
         target = re.search(r"\bmake ([\w-]+)", command)
@@ -79,13 +87,14 @@ def inventory(root=ROOT, query=""):
         if target and target[1] not in targets:
             missing.append(target[1])
         if kind == "planner":
-            missing.extend(sorted(set(re.findall(r"--[\w-]+", command)) - set(flags)))
+            available = flags if path == DRIVER else options(root / path)
+            missing.extend(sorted(set(re.findall(r"--[\w-]+", command)) - set(available)))
         item = dict(id=name, kind=kind, path=path, command=command, summary=summary, output=output,
                     source_available=not missing, missing=missing)
         if all(term in json.dumps(item).casefold() for term in query.casefold().split()):
             entries.append(item)
     return dict(schema="cke.performance.discovery.v1", advisory_only=True,
-                scope="Q6_K x Q8_K prefill. Source inventory only. No hardware or tool availability check.",
+                scope="Serial X-Ray provider impact and Q6_K x Q8_K prefill. Source inventory only. No hardware or tool availability check.",
                 guide=GUIDE, policy=POLICY, flags=flags, entries=entries,
                 unavailable=["automatic compiler selection", "IR Visualizer import", "automatic PMU ingestion"])
 
