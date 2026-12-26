@@ -1537,17 +1537,36 @@ def _resolve_decoder_chat_contract(
     if resolved_mode == "none":
         return None
 
+    explicit = None
     if resolved_mode != "auto":
         explicit = _load_builtin_chat_contract(resolved_mode)
-        if explicit is not None:
+        if explicit is not None and resolved_mode != "qwen3vl":
             return explicit
 
     meta = _read_gguf_metadata(
         decoder_gguf,
-        {"general.architecture", "tokenizer.chat_template"},
+        {"general.architecture", "general.name", "tokenizer.chat_template",
+         "tokenizer.ggml.add_bos_token"},
     )
-    gguf_template_contract = _fallback_chat_contract_from_template_text(meta.get("tokenizer.chat_template"))
+    template = meta.get("tokenizer.chat_template")
+    gguf_template_contract = _fallback_chat_contract_from_template_text(template)
     arch = str(meta.get("general.architecture") or "").strip().lower()
+    # The Instruct checkpoint shares the Thinking architecture and vocabulary.
+    # Its template has no reasoning turn, and even a one-token answer may end.
+    if (arch == "qwen3vl" and resolved_mode in {"auto", "qwen3vl"}
+            and "instruct" in str(meta.get("general.name") or "").lower()
+            and gguf_template_contract and gguf_template_contract["name"] == "chatml_auto"
+            and "think" not in str(template).lower()):
+        return {
+            **gguf_template_contract,
+            "semantic_contract_name": "qwen3vl_instruct",
+            "add_bos_token": bool(meta.get("tokenizer.ggml.add_bos_token", False)),
+            "min_response_tokens": 0,
+            "token_stop_markers": ["<|im_end|>", "<|endoftext|>"],
+            "stop_text_markers": ["<|im_end|>", "<|endoftext|>"],
+        }
+    if explicit is not None:
+        return explicit
     architecture_contract = _load_builtin_chat_contract(arch) if arch else None
     if resolved_mode == "auto" and gguf_template_contract is not None:
         return _compose_compatible_auto_chat_contracts(
@@ -4697,13 +4716,14 @@ def main(argv: list[str] | None = None) -> int:
     formatted_prompt = str(prompt_segments["formatted_prompt"])
     prompt_before_text = str(prompt_segments["before_text"])
     prompt_after_text = str(prompt_segments["after_text"])
-    before_add_bos = not _segment_text_has_bos_prefix(prompt_before_text)
+    add_bos = bool((chat_contract or {}).get("add_bos_token", True))
+    before_add_bos = add_bos and not _segment_text_has_bos_prefix(prompt_before_text)
     prompt_prefix_token_ids = _encode_prompt_segment(
         tokenizer,
         prompt_before_text,
         add_bos=bool(before_add_bos),
     ) if prompt_before_text else []
-    after_add_bos = not bool(prompt_prefix_token_ids or prompt_segments["uses_image_chunks"])
+    after_add_bos = add_bos and not bool(prompt_prefix_token_ids or prompt_segments["uses_image_chunks"])
     if after_add_bos and _segment_text_has_bos_prefix(prompt_after_text):
         after_add_bos = False
     token_ids = _encode_prompt_segment(
@@ -5148,6 +5168,7 @@ def main(argv: list[str] | None = None) -> int:
         "generated_token_count": int(len(decoder_report.get("generated_token_ids", []) or [])),
         "generated_text": str(decoder_report.get("generated_text") or ""),
         "generated_text_raw": str(decoder_report.get("generated_text_raw") or ""),
+        "generation_stop_token_id": decoder_report.get("generation_stop_token_id"),
         "generation_stop_reason": str(decoder_report.get("generation_stop_reason") or "disabled"),
         "timings": {
             str(k): (float(v) if isinstance(v, float) else int(v) if isinstance(v, int) else str(v))

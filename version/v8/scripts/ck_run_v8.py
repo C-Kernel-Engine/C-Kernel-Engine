@@ -628,7 +628,8 @@ def _parse_requirement_packages() -> list[str]:
 def _missing_python_packages() -> list[str]:
     missing: list[str] = []
     for pkg in _parse_requirement_packages():
-        if importlib.util.find_spec(pkg.replace("-", "_")) is None:
+        module = "PIL" if pkg.lower() == "pillow" else pkg.replace("-", "_")
+        if importlib.util.find_spec(module) is None:
             missing.append(pkg)
     return missing
 
