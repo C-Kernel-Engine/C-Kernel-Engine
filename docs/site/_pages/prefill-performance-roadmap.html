@@ -14,16 +14,37 @@
 <div class="container prefill-report">
   <h1>Prefill Performance Roadmap</h1>
   <p class="lead">
-    On Qwen3.5 0.8B Q4_K_M, the December CKE build processed a 128-token prompt 4.9× as fast as the June build on a Core i7-14700T and 3.6× as fast on a Ryzen 9 9950X3D. Against the same pinned llama.cpp revision, the i7 trials split three apiece. On Ryzen, CKE reached 53% of the reference rate. On the same hardware, the December build decoded fewer Qwen3.5 tokens per second in this short replay.
+    On Qwen3.5 0.8B Q4_K_M, median time to process 128 tokens fell from 1,358 to 269 ms on a Core i7-14700T and from 569 to 158 ms on a Ryzen 9 9950X3D. On the i7, CKE and llama.cpp each won three trials. On Ryzen, llama.cpp took 84 ms, leaving about 74 ms to close.
   </p>
   <p>See <a href="#performance-plan">how the compiler uses a performance plan</a> to choose work for each CPU
     and how we measure the distance to a modeled hardware limit.</p>
   <section id="pp128">
     <h2>128-token prefill on two CPUs · 26 December 2026</h2>
-    <p>How much faster does the same model process a prompt after six months of CKE changes?
+    <p>Prefill processes the prompt and produces the scores for the first token.
       We compared CKE <code>a1ac8d8399</code> and <code>510ad8d4e3</code> with llama.cpp <code>c0c90515ab</code> on each host.
-      The month labels identify code revisions. Both ran on the same day with the same <a href="#memory-bandwidth">memory configuration</a> on each host.
+      The month labels identify code revisions. Both ran on the same day with the same memory configuration on each host.
       Each rate is the median of six requests. Higher is faster. Read the CPU and model together. The i7 used eight performance cores and four efficiency cores.</p>
+    <h3 id="prefill-latency">How long until the model can choose its first token?</h3>
+    <p>The timer covers prompt processing through first logits on an initialized model.
+      User-visible time to first token (TTFT) also includes queueing, tokenization, sampling and delivery.
+      The eight forced decode steps are a separate diagnostic.</p>
+    <div role="region" aria-label="Prefill latency" tabindex="0" style="overflow-x:auto">
+      <table class="table"><caption>Median prefill time in milliseconds for 128 tokens, lower is faster.
+        Medians use the six elapsed times directly. Gemma 3 differs on the first token and remains diagnostic.</caption>
+      <thead><tr><th>Model</th><th>CPU</th><th>June CKE</th><th>December CKE</th><th>llama.cpp</th></tr></thead>
+      <tbody>
+        <tr><td>Qwen3.5 0.8B</td><td>i7 mixed</td><td>1,358</td><td>269</td><td>295</td></tr>
+        <tr><td>Qwen3.5 0.8B</td><td>Ryzen 9</td><td>569</td><td>158</td><td>84</td></tr>
+        <tr><td>Qwen2 0.5B</td><td>i7 mixed</td><td>993</td><td>180</td><td>286</td></tr>
+        <tr><td>Qwen2 0.5B</td><td>Ryzen 9</td><td>467</td><td>101</td><td>66</td></tr>
+        <tr><td>Gemma 3 270M</td><td>i7 mixed</td><td>3,547</td><td>163</td><td>99</td></tr>
+        <tr><td>Gemma 3 270M</td><td>Ryzen 9</td><td>1,213</td><td>149</td><td>49</td></tr>
+      </tbody></table>
+    </div>
+    <p><strong>Next prefill target.</strong> On Ryzen, use X-Ray to identify which calls could save a meaningful
+      share of those 74 ms. Test a candidate on the same prompt, verify logits and state under the model’s
+      numerical contract, then time the whole prefill again. Track both the fixed reference and a separately
+      dated current reference so advances in either engine remain visible.</p>
     <figure class="pp128-chart" style="margin:1.25em 0;padding:1em;border:1px solid #82959677;border-radius:10px">
 <figcaption style="margin:0 0 1em;text-align:left"><strong>Qwen prefill as a share of llama.cpp throughput</strong><br>June and December CKE builds on a shared scale. The vertical line marks 100%.</figcaption>
 <div style="margin:.85em 0 .3em;font-weight:600">Qwen3.5 0.8B · i7 mixed</div>
@@ -51,8 +72,8 @@
 <tr><td>Gemma 3 270M Q5_K_M</td><td>Ryzen 9</td><td>105.6</td><td>859.3</td><td>2687.2</td><td>8.14×</td><td>131.4 / 196.4</td><td>2 → 7</td></tr>
 </tbody></table>
 </div>
-    <p>Qwen2 showed the clearest i7 prefill lead. December CKE reached 710 versus 447 tok/s and finished ahead in all six trials. The reference decoded faster at 92 versus 71 tok/s. On Ryzen, Qwen2 prefill rose from 14% to 65% of the reference rate and Qwen3.5 from 15% to 53%. These ratios compare the two CKE builds with a fixed reference.</p>
-    <p>The December Qwen builds matched llama.cpp’s highest-scoring token on all nine rows. Full logits differed. Gemma 3 still chose a different first token, so its timings are diagnostic. We repeated ID 100 for prefill, then forced IDs 101–108 one at a time. Quality needs a separate evaluation on natural prompts.</p>
+    <p>Qwen2 showed the clearest i7 prefill lead. December CKE reached 710 versus 447 tok/s and finished ahead in all six trials. On Ryzen, Qwen2 prefill rose from 14% to 65% of the reference rate and Qwen3.5 from 15% to 53%. These ratios compare the two CKE builds with a fixed reference.</p>
+    <p>See <a href="#memory-bandwidth">decode and memory conditions</a> for the separate generation results. The December Qwen builds matched llama.cpp’s highest-scoring token on all nine rows. Full logits differed. Gemma 3 still chose a different first token, so its timings are diagnostic. We repeated ID 100 for prefill, then forced IDs 101–108 one at a time. Quality needs a separate evaluation on natural prompts.</p>
 
     <h3>What changed when we repeated the test?</h3>
     <p>On the i7’s twelve efficiency cores alone, December CKE processed 151 versus 147 tok/s on Qwen3.5 and 238 versus 193 on Qwen2. The ranges overlapped. A second Ryzen run on Qwen3.5 gave 196 → 782 tok/s against 1,488 for llama.cpp. The ratio stayed near 53%. The raw download retains the loaded i7 pilot separately.</p>
@@ -121,33 +142,19 @@
       <code>M=128, N=896, K=4864</code>, which explains why dispatch depends on shape.</p>
   </section>
 
-  <section id="memory-bandwidth">
-    <h2>How memory capacity changes the decode comparison</h2>
-    <p><strong>Both revisions ran on 26 December on each host.</strong> June and December identify the source
-      revisions. The Ryzen replay used the same four DIMMs and 160 GB configuration for both builds.
-      Qwen3.5 decoded at 67.0 and 47.4 tok/s respectively on this eight-token test. The gap needs investigation.
-      A DIMM change between older experiments cannot explain this within-session difference.</p>
-    <p>Historical Ryzen results need a separate comparison. The machine moved from two DIMMs to four
-      to fit larger models. The <a href="https://www.amd.com/en/products/processors/desktops/ryzen/9000-series/amd-ryzen-9-9950x3d.html">9950X3D has two memory channels</a>.
-      Populating four slots can lower the configured transfer rate. A decoder that streams most of its weights
-      for each token can then generate fewer tokens per second with identical code.</p>
-    <p>Across two 64-bit channels, the theoretical peak in GB/s is MT/s × 8 bytes × 2 channels ÷ 1,000.
-      At 6,000 MT/s that gives 96 GB/s. At 4,000 or 3,600 MT/s it gives 64 or 57.6 GB/s.
-      These examples imply a 33–40% reduction in peak bandwidth. The historical configured rates were
-      not recorded. A DIMM’s advertised speed cannot establish the active rate or predict an exact token rate.</p>
-    <p>A separate 512 MiB streaming-read probe on the same 12 Ryzen CPUs yielded medians of
-      51.4, 50.6 and 51.2 GB/s. This measures sustained reads after the replay. We have no comparable
-      two-DIMM measurement. See the <a href="assets/pp128-20261226.json">raw read samples</a>. For future comparisons, record DIMM population, capacity, active MT/s,
-      channel count, placement and measured bandwidth alongside the build and workload.
-      To isolate the memory effect, replay a fixed binary and model before and after the hardware change.</p>
-  </section>
-
   <section id="performance-plan">
     <h2>How the v8 performance planner chooses a tile</h2>
     <p>A gap to llama.cpp tells us how two builds compare. How much faster could this CPU run the same projection?
       The <a href="q6-prefill-roofline.html#geometry">Q6 performance planner</a> uses shapes from the DSL compiler
       and a calibrated hardware profile to estimate that headroom. A tile is the block of output rows and columns
       assigned to one job. Larger tiles can reuse weights but leave workers idle at the end of a projection.</p>
+    <p><strong>First check <a href="q6-prefill-roofline.html#cpu-placement">CPU placement</a>.</strong>
+      Compare core classes and shared cache domains before calibrating a tile. The mixed i7 and two-domain
+      Ryzen results above describe whole requests. Calibrate each uniform group separately.
+      In a <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1849">separate GB10 CPU replay</a>,
+      Gemma 3 270M Q5_K_M processed 18 prompt tokens in a median 152.6 ms on five cores and 233.3 ms
+      across all twenty. First logits and greedy IDs matched across the tested placements within that build.
+      Replay the actual model before choosing a group.</p>
     <ol>
       <li><strong>Choose the operation.</strong> Use a serial <a href="q6-prefill-roofline.html#provider-impact">X-Ray trace</a>
         to rank providers by their share of request time. Even doubling the speed of a provider that takes 20% of
@@ -205,6 +212,27 @@ make performance-planner-discovery PLAN_QUERY=gemv</code></pre>
       Check logits and state first. Then publish the change in prefill and decode separately, including
       cases where the original schedule won.</p>
   </section>
+
+  <details id="memory-bandwidth">
+    <summary>Decode context and the Ryzen memory upgrade</summary>
+    <p><strong>Both revisions ran on 26 December on each host.</strong> June and December identify the source
+      revisions. The Ryzen replay used the same four DIMMs and 160 GB configuration for both builds.
+      Qwen3.5 decoded at 67.0 and 47.4 tok/s respectively on this eight-token test. The gap needs investigation.
+      A DIMM change between older experiments cannot explain this within-session difference.</p>
+    <p>Historical Ryzen results need a separate comparison. The machine moved from two DIMMs to four
+      to fit larger models. The <a href="https://www.amd.com/en/products/processors/desktops/ryzen/9000-series/amd-ryzen-9-9950x3d.html">9950X3D has two memory channels</a>.
+      Populating four slots can lower the configured transfer rate. A decoder that streams most of its weights
+      for each token can then generate fewer tokens per second with identical code.</p>
+    <p>Across two 64-bit channels, the theoretical peak in GB/s is MT/s × 8 bytes × 2 channels ÷ 1,000.
+      At 6,000 MT/s that gives 96 GB/s. At 4,000 or 3,600 MT/s it gives 64 or 57.6 GB/s.
+      These examples imply a 33–40% reduction in peak bandwidth. The historical configured rates were
+      not recorded. A DIMM’s advertised speed cannot establish the active rate or predict an exact token rate.</p>
+    <p>A separate 512 MiB streaming-read probe on the same 12 Ryzen CPUs yielded medians of
+      51.4, 50.6 and 51.2 GB/s. This measures sustained reads after the replay. We have no comparable
+      two-DIMM measurement. See the <a href="assets/pp128-20261226.json">raw read samples</a>. For future comparisons, record DIMM population, capacity, active MT/s,
+      channel count, placement and measured bandwidth alongside the build and workload.
+      To isolate the memory effect, replay a fixed binary and model before and after the hardware change.</p>
+  </details>
 
   <h2>Which changes helped other workloads?</h2>
   <p>The following experiments compare two CKE configurations on the same workload.
