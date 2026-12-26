@@ -51,6 +51,78 @@ def amdahl_speedup(fraction, speedup, overhead=0.0):
     return 1 / (1 - fraction + fraction / speedup + overhead)
 
 
+def rank_providers(calls, rows, wall_ms, speedup, *, target_ms=None):
+    """What if one physical implementation sped up on this serial trace?
+
+    X-Ray validates order and coverage first. Keep different contracts apart,
+    and keep all uninstrumented work in the wall-time denominator.
+    """
+    if any(type(n) not in (float, int) or not isfinite(n) or n <= 0
+           for n in (wall_ms, speedup, *(() if target_ms is None else (target_ms,)))):
+        raise ValueError("expected positive finite time and speedup")
+    if speedup <= 1:
+        raise ValueError("hypothetical provider speedup must exceed one")
+    groups = {}
+    previous_end = 0.0
+    for op, row in zip(calls, rows, strict=True):
+        elapsed = row["time_us"]
+        if type(elapsed) not in (float, int) or not isfinite(elapsed) or elapsed < 0:
+            raise ValueError("invalid timer")
+        start, end = row.get("start_us"), row.get("end_us")
+        # CK_PROFILE rounds each of these three fields to 0.1 microseconds.
+        if (any(type(t) not in (float, int) or not isfinite(t) for t in (start, end))
+                or start < previous_end or end < start or end > wall_ms * 1000 + 0.05
+                or abs(end - start - elapsed) > 0.151):
+            raise ValueError("invalid or overlapping CK_PROFILE intervals")
+        previous_end = end
+        abi = op.get("call_abi") or {}
+        execution = op.get("resolved_execution") or {}
+        provider = abi.get("kernel_id") or execution.get("kernel_id")
+        if provider and execution.get("kernel_id", provider) != provider:
+            raise ValueError("inconsistent provider identity")
+        contract = execution.get("numerical_contract")
+        reduction = op.get("prefill_row_reduction")
+        if any(value is not None and not isinstance(value, str)
+               for value in (provider, contract, reduction)):
+            raise ValueError("invalid provider or numerical contract")
+        key = (provider, row["kernel"], contract, reduction)
+        # Incomplete identities are useful individual timings, never evidence
+        # that another call has the same reduction or optimization opportunity.
+        if not provider or not key[2]:
+            key += (op["idx"],)
+        group = groups.setdefault(key, dict(selected_map=provider, kernel=row["kernel"],
+                                            contract=key[2], row_reduction=key[3],
+                                            call_indices=[], time_us=0.0))
+        group["time_us"] += elapsed
+        group["call_indices"].append(op["idx"])
+    total = sum(g["time_us"] for g in groups.values()) / 1000
+    if not groups or total > wall_ms:
+        raise ValueError("need non-overlapping timers within the same measured wall interval")
+    # Aggregate physical symbols for profiling only. They can span distinct
+    # reductions, so do not apply a shared speedup to these totals.
+    physical = {}
+    ranked = sorted(groups.values(), key=lambda g: -g["time_us"])
+    for group in ranked:
+        ms = group["time_us"] / 1000
+        share = ms / wall_ms
+        bucket = physical.setdefault(group["kernel"], dict(kernel=group["kernel"], calls=0,
+                                                          wall_share=0.0, groups=0))
+        bucket["wall_share"] += share
+        bucket["calls"] += len(group["call_indices"])
+        bucket["groups"] += 1
+        floor = wall_ms - ms
+        factor = amdahl_speedup(share, speedup)
+        group.update(wall_share=share, projected_speedup=factor, projected_ms=wall_ms / factor,
+                     irreducible_ms_if_only_this_group_changes=floor)
+        if target_ms is not None:
+            group["required_speedup"] = (1.0 if target_ms >= wall_ms else
+                                         ms / (target_ms - floor) if target_ms > floor else None)
+    return dict(scenario="one_provider_at_a_time", assumed_speedup=speedup,
+                wall_ms=wall_ms, target_ms=target_ms, unprofiled_ms=wall_ms - total,
+                physical_totals=sorted(physical.values(), key=lambda g: -g["wall_share"]),
+                providers=ranked)
+
+
 # Profiles are local to a benchmark build and CPU placement. The compiler never
 # reads these files. Retain raw trials so reported rates can be recomputed.
 LEVELS = ("l1", "l2", "l3", "dram")

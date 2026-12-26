@@ -137,7 +137,24 @@ def check_call_coverage(rows, call_ir, mode):
         call = expected.pop(index, None) if type(index) is int else None
         if row.get("mode") != mode or not call or any(row.get(key) != call.get(key) for key in ("op", "layer", "section")):
             raise ValueError(f"unmatched or repeated profile call {index}")
-        if call.get("function") and call["function"] != row.get("kernel"):
+        expected_function = call.get("function")
+        config = call_ir.get("config") or {}
+        abi = call.get("call_abi") or {}
+        # Last-only logits lower to the map's row provider unless the ABI
+        # explicitly preserves the GEMM. Require exactly the emitted symbol.
+        if (mode == "prefill" and call.get("op") == "logits"
+                and str(config.get("logits_layout", "")).lower() == "last"
+                and int(config.get("embed_dim", 0)) > 0
+                and abi.get("owner") == "kernel_map"
+                and abi.get("last_token_dispatch") != "preserve_provider"):
+            if __package__:
+                from .codegen_capabilities_v8 import resolved_quantized_linear_emission
+            else:
+                from codegen_capabilities_v8 import resolved_quantized_linear_emission
+            linear = resolved_quantized_linear_emission(call)
+            if linear and linear.get("row_quantized_function"):
+                expected_function = linear["row_quantized_function"]
+        if expected_function and expected_function != row.get("kernel"):
             raise ValueError(f"wrong physical kernel at profile call {index}")
 
 
@@ -217,6 +234,7 @@ def main() -> int:
     parser.add_argument("--prompt-tokens", type=int, help="Expected positions for --position-trace")
     parser.add_argument("--mode", choices=("prefill", "decode"), default="prefill")
     parser.add_argument("--ck-wall-ms", type=float)
+    parser.add_argument("--plan-speedup", type=float, help="Rank individual provider gains on one serial trace")
     parser.add_argument("--llama-wall-ms", type=float)
     parser.add_argument("--call-ir", type=Path, help="Require one matching timer for each declared call")
     parser.add_argument("--numerical-report", type=Path, help="Locate the first failing checkpoint in this capture")
@@ -227,6 +245,8 @@ def main() -> int:
 
     if args.require_parity and not (args.numerical_report and args.call_ir):
         parser.error("--require-parity needs --numerical-report and --call-ir")
+    if args.plan_speedup is not None and (not args.ck_profile or not args.call_ir or args.ck_wall_ms is None):
+        parser.error("--plan-speedup requires --ck-profile, --call-ir and --ck-wall-ms")
     if args.position_trace:
         if (not args.call_ir or args.mode != "prefill" or not args.prompt_tokens
                 or args.prompt_tokens < 1 or args.require_parity or args.numerical_report
@@ -266,6 +286,13 @@ def main() -> int:
         ck_wall_ms=args.ck_wall_ms,
         llama_wall_ms=args.llama_wall_ms,
     )
+    if args.plan_speedup is not None:
+        if __package__:
+            from .performance_planner_v8 import rank_providers
+        else:
+            from performance_planner_v8 import rank_providers
+        report["performance_plan"] = rank_providers(
+            ir["operations"], rows, args.ck_wall_ms, args.plan_speedup, target_ms=args.llama_wall_ms)
     if args.numerical_report:
         numerical = json.loads(args.numerical_report.read_text())
         report["first_failing_call_time"] = failing_call_time(report, numerical, ir)

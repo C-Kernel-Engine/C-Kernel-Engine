@@ -45,7 +45,8 @@ def correlate(ir, trace, plan, tokens):
         cases[shape] = case["measurements"]["default"]
     result = []
     for call, row in zip(ir["operations"], rows, strict=True):
-        if call["function"] != Q6:
+        # Last-token GEMV is not an M-row GEMM calibration case.
+        if call["function"] != Q6 or row["kernel"] != Q6:
             continue
         execution = call["resolved_execution"]
         if execution["kernel_id"] != Q6 or execution["numerical_contract"] != plan["map_contract"]:

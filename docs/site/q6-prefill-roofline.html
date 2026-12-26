@@ -1084,6 +1084,31 @@ taskset -c 0-7 make performance-plan-q6 PLAN_ARGS="--threads 8 --profile build/c
     It helps wide Q6_K shapes such as Nanbeige MLP-down, but can regress narrower Qwen2/Gemma/Qwen3.5 shapes.
   </div>
 
+  <h2 id="provider-impact">Choose what to optimize first</h2>
+  <p>Use one serial, non-overlapping CK_PROFILE capture from a generated model.
+    Record elapsed wall time around the same invocation. Replace the example
+    time below. Use a single matching prefill or decode call graph and keep
+    the original lowered call JSON. Dropped, repeated or reordered calls
+    invalidate the report.</p>
+  <pre><code>make performance-planner-discovery PLAN_QUERY=provider-impact
+python3 version/v8/scripts/xray_performance_attribution_v8.py \
+  --ck-profile trace.json --call-ir lowered_prefill_call.json \
+  --ck-wall-ms 100 --plan-speedup 2 --json-out impact.json</code></pre>
+  <p>Start with <code>performance_plan.physical_totals</code> for measured
+    hotspots. A symbol may implement several contracts. The separate
+    <code>providers</code> list models one group at a time and isolates
+    calls lacking a complete identity. For wall time W and group time T,
+    a hypothetical factor S gives W − T + T/S. This includes unprofiled
+    costs and assumes everything else stays constant. Never add the
+    projected speedups. With a matched <code>--llama-wall-ms</code> target,
+    a null required speedup means this group alone cannot close the gap.</p>
+  <p>The last-token logits projection can use the selected map’s single-row
+    function. X-Ray verifies that symbol and excludes the row from Q6 matrix
+    calibration. Repeat the measurement on held-out prompts and verify
+    numerical evidence with <code>--numerical-report</code> and
+    <code>--require-parity</code> before changing any route. A timing report
+    alone cannot certify a reduction or select a deployment profile.</p>
+
   <h2 id="discovery">Find performance planner commands</h2>
   <pre><code>make performance-planner-discovery
 make performance-planner-discovery PLAN_QUERY=cache PLAN_FORMAT=json</code></pre>

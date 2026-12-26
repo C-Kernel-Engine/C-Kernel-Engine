@@ -407,6 +407,47 @@ cks-v8-serve … --batch-http-extra-bytes BYTES \
     </div>
 </div>
 
+<h2 id="native-worker-plan">Plan for a standalone C serving worker</h2>
+<p>This is a migration plan. The current HTTP application uses Python.
+  The C session API in <code>include/ck_session_v8.h</code> already supports
+  generated text, token IDs, resident continuation and cancellation.
+  <code>make v8-static-chat BUNDLE=...</code> links a Linux text runner to
+  generated C and the native tokenizer. <code>tools/ck_server.c</code> emits
+  demonstration tokens and cannot validate model serving.</p>
+<ol>
+  <li>Measure the existing application first. Record cold prefill, resident
+    suffix rows, first token, decode and queue time. Use the
+    <a href="q6-prefill-roofline.html#provider-impact">performance planner</a>
+    to prioritize generated calls. Retain a replay corpus with exact token IDs,
+    tool events, cancellation points, usage and state boundaries.</li>
+  <li>Keep compilation in a builder image. Lower, generate, inspect and
+    cross-compile for an explicit OS, ABI and ISA. Include the layout,
+    required features, weights and tokenizer fingerprints, compiler revision,
+    reduction contracts and test results in a release manifest. Verify it on
+    the target CPU. Never infer target features from the builder.</li>
+  <li>Link a worker entry point in place of the static chat main. Share the
+    session API with the CLI and REPL. Ship one executable plus read-only
+    model and tokenizer data. Start it in a clean container without Python,
+    a compiler, source checkout or network downloads. Reject incompatible
+    bundles before readiness. Keep generated kernels independent of HTTP.</li>
+  <li>Start with one serialized execution queue, bounded request sizes and
+    loopback health and text endpoints. Use a tested HTTP parser, native
+    tokenization, streaming backpressure and cancellation. Compare Chat,
+    Responses, SSE framing, stop conditions and tool calls with the existing
+    server. Keep unsupported routes on the existing deployment. Use an
+    authenticated gateway for access control and routing.</li>
+  <li>Route follow-up requests to the same worker and owner. Keep mutable
+    state private and commit only evaluated tokens. Test interleaved sessions,
+    disconnects, eviction and restart. A process restart starts cold unless
+    a compatible checkpoint has been verified. Enable batching only after
+    isolation and single-request parity pass.</li>
+  <li>Promote one model, precision and hardware configuration at a time.
+    Compare p50 and p95 latency, memory, throughput, numerical traces and a
+    real tool workflow. Canary traffic on the verified worker, drain before
+    replacement and retain the previous deployment for rollback. Extend the
+    same gates to vision and audio before advertising those endpoints.</li>
+</ol>
+
 <h2 id="roadmap">Planned: continuous batching</h2>
 <p>Batch2 already admits and retires requests at decode boundaries within two fixed slots.
 The optional staged path can pause between generated decode-replay prompt chunks.
