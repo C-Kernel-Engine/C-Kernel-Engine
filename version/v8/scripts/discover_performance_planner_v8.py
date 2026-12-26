@@ -17,6 +17,11 @@ POLICY = [
 ]
 # Separate planner capabilities from adjacent tools. Presence is source evidence only.
 ENTRIES = [
+    ("placement", "planner", "benchmarks/plan_cpu_placement.py",
+     'make performance-plan-placement PLAN_ARGS="--singles --iters 15"',
+     "Measure CPU masks by core class and L3 domain on heterogeneous ARM or x86 Linux. "
+     "Compare checksummed read rates and exact Q6 projection outputs before considering affinity.",
+     "build/cpu_placement.json"),
     ("matched-gemv", "related", "benchmarks/bench_matched_gemv.cpp",
      "taskset -c 5 make performance-plan-gemv",
      "Choose an available CPU. Compare Q4_K, Q5_K, Q6_K, Q5_0 and Q8_0 against a built llama.cpp CPU oracle. "

@@ -293,3 +293,46 @@ def test_last_token_profile_requires_declared_physical_provider(xray):
     with pytest.raises(ValueError, match="wrong physical"):
         check_call_coverage([row], ir, "prefill")
     check_call_coverage([dict(row, kernel=xray.Q6)], ir, "prefill")
+
+
+def test_cpu_placement_separates_core_class_and_llc(tmp_path):
+    from benchmarks.plan_cpu_placement import discover, placements
+    for cpu in range(6):
+        base = tmp_path / f"cpu{cpu}"
+        siblings = "0,4" if cpu in (0, 4) else str(cpu)
+        for path, value in {
+            "topology/thread_siblings_list": siblings,
+            "regs/identification/midr_el1": "0x410fd871" if cpu % 2 == 0 else "0x410fd851",
+            "cache/index3/level": "3",
+            "cache/index3/type": "Unified",
+            "cache/index3/size": "8192K" if cpu < 2 else "16384K",
+            "cache/index3/shared_cpu_list": "0-1" if cpu < 2 else "2-5",
+        }.items():
+            (base / path).parent.mkdir(parents=True, exist_ok=True)
+            (base / path).write_text(value)
+    # CPU 5 is not allowed. CPU 4 is an SMT sibling of an allowed CPU.
+    cores = discover(tmp_path, [4, 3, 0, 2, 1])
+    masks = placements(cores, singles=True)
+    assert masks == [(0,), (1,), (2,), (3,), (0, 1), (0, 2), (1, 3), (2, 3), (0, 1, 2, 3)]
+    assert cores[0]["caches"]["3"]["size"] != cores[2]["caches"]["3"]["size"]
+    assert placements(discover(tmp_path, [4])) == [(4,)]
+    with pytest.raises(ValueError, match="sibling"):
+        discover(tmp_path, [6])
+
+
+def test_placement_requires_same_output_and_shape_across_masks():
+    from benchmarks.plan_cpu_placement import summarize_masks
+    def run(cpu, ms):
+        case = dict(plan=dict(shape=[16, 1024, 1024]), row_byte_exact=True,
+                    row_reference_sha256="fixed", measurements=dict(default=dict(median_ms=ms)))
+        return dict(cpus=[cpu], cases=[case])
+    a, b = run(5, 2), run(10, 1)
+    assert summarize_masks([a, b])[0]["fastest_observed_cpus"] == [10]
+    with pytest.raises(ValueError, match="distinct"):
+        summarize_masks([a, a])
+    for field, bad in (("row_byte_exact", False), ("row_reference_sha256", "diverged"),
+                       ("plan", {"shape": [1, 1024, 1024]})):
+        b = run(10, 1)
+        b["cases"][0][field] = bad
+        with pytest.raises(ValueError):
+            summarize_masks([a, b])
