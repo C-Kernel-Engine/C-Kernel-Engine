@@ -969,7 +969,7 @@ test-tokenizer-quick: $(LIB_TOKENIZER)
 
 .PHONY: test-v8-gguf-bytelevel-pretokenizer
 test-v8-gguf-bytelevel-pretokenizer: $(LIB_TOKENIZER)
-	@$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_gguf_bytelevel_pretokenizer.py
+	@$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_gguf_bytelevel_pretokenizer.py tests/test_v8_cascade3_chat_ids.py
 
 test-tokenizer-llama: $(LIB_TOKENIZER)
 	@echo ""
