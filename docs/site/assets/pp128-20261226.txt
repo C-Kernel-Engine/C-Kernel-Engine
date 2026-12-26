@@ -1,0 +1,77 @@
+CPU replay • 26 December 2026
+
+Use clean Linux checkouts and local GGUF files matching measurements.json.
+Use the benchmark files accompanying this report from a separate directory.
+The CKE scripts execute native code. Use trusted libraries and artifacts only.
+
+1. Prepare the two CKE revisions in separate trees.
+
+git worktree add --detach ../cke-june a1ac8d839924f27cddcc26168d22a9ca4e3f0017
+git worktree add --detach ../cke-dec 510ad8d4e351676df18aa629e07fd1fc095909f1
+
+Use the v8 build environment for both trees. Set OLD and NEW to absolute
+paths to the two trees. Set GGUF to one of these exact files from the model
+catalog in benchmarks/compare_ck_llama_v8.py and verify its SHA-256.
+
+unsloth/Qwen3.5-0.8B-GGUF    Qwen3.5-0.8B-Q4_K_M.gguf
+Qwen/Qwen2-0.5B-Instruct-GGUF    qwen2-0_5b-instruct-q4_k_m.gguf
+unsloth/gemma-3-270m-it-GGUF    gemma-3-270m-it-Q5_K_M.gguf
+
+export CC=gcc CXX=g++ CK_V8_COMPILER=gcc OPENBLAS_NUM_THREADS=1
+export CK_NUM_THREADS=12 OMP_NUM_THREADS=1
+# Ryzen only. Use the same flags for both CKE kernel libraries. The June
+# native BF16 path references unavailable AMX helpers on this non-AMX host.
+# Leave MAKEFLAGS unset on the i7. These options do not change llama.cpp.
+# export MAKEFLAGS='AVX_FLAGS=-mavx512f\ -mavx512bw\ -mavx512dq\ -mavx512vl\ -mfma\ -mavx512vnni\ -mavxvnni\ -mssse3'
+KEY=$(basename "$GGUF" .gguf)
+for SRC in "$OLD" "$NEW"; do
+  (cd "$SRC" && python version/v8/scripts/ck_run_v8.py run "$GGUF" \
+    --run "$SRC/build/$KEY" --context-len 512 --prompt Hello \
+    --max-tokens 1 --temperature 0)
+done
+
+The Hello request exercises the bundle build. No part of it enters the timed request.
+Use fresh build directories and no kernel or prefill policy overrides.
+
+unset MAKEFLAGS
+
+2. Use the llama.cpp submodule at the December pin.
+
+git -C "$NEW" submodule update --init -- third_party/oracles/llama.cpp
+L="$NEW/third_party/oracles/llama.cpp"
+test "$(git -C "$L" rev-parse HEAD)" = c0c90515ab6c9f3c891e6a8e138d6f5a55d83c61
+cmake -S "$L" -B "$L/build" -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=ON \
+  -DGGML_BLAS=OFF -DGGML_OPENMP=ON -DBUILD_SHARED_LIBS=ON
+cmake --build "$L/build" --target llama -j6
+g++ -O2 -std=c++17 -I"$L/include" -I"$L/ggml/include" replay_pp128.cpp \
+  -L"$L/build/bin" -Wl,-rpath,"$L/build/bin" -lllama -ldl -o replay_pp128
+
+3. Select physical cores for this host, with one hardware thread per core.
+Use CPUs 0,2,4,6,8,10,12,14,16-19 on the i7 and 0-11 on the Ryzen.
+For the supplemental i7 efficiency-core series, use 16-27.
+The original loaded pilot used CPUs 0,2,4,6,8,10,12,14,16-19 without --wait-idle.
+On a different machine check lscpu -e=CPU,CORE before adapting the mask.
+
+CPUS=0,2,4,6,8,10,12,14,16-19
+for SRC in "$OLD" "$NEW"; do
+  taskset -c "$CPUS" ./replay_pp128 cke "$SRC/build/$KEY" warm.f32
+done
+OMP_NUM_THREADS=12 taskset -c "$CPUS" ./replay_pp128 llama "$GGUF" warm.f32
+taskset -c "$CPUS" python replay_pp128.py --wait-idle ./replay_pp128 \
+  "$OLD/build/$KEY" "$NEW/build/$KEY" "$GGUF" "$KEY.json"
+
+The three priming calls are discarded. Each timed trial uses a new process.
+Token 100 repeats 128 times, followed by one call each for IDs 101 through 108.
+Timing starts after model and context initialization. It includes embedding,
+inference and synchronization. File writes, row comparisons and sampling are
+outside the interval. Model loading and preparation can differ materially.
+Report median(128000 / prefill_ms) and median(8000 / decode8_ms) over the six
+engine orders. Report the spread. Do not interpret nine matching argmaxes as
+full-logit equality, task accuracy or certification of the model.
+
+The preflight samples /proc/stat over the allowed CPUs for two seconds and
+requires less than 0.5 CPU of aggregate work before launching each process.
+It stops after 15 minutes without a quiet interval. The process-lifetime
+estimate of other activity includes startup and can miss SMT contention.
+Run on a dedicated host when possible. The separate i7 pilot ran without
+the idle check. All runs used GCC 15.2.0 and Python with NumPy and hashlib.file_digest.
