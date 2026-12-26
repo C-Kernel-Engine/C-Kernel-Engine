@@ -17,6 +17,10 @@ POLICY = [
 ]
 # Separate planner capabilities from adjacent tools. Presence is source evidence only.
 ENTRIES = [
+    ("geometry", "planner", DRIVER,
+     'taskset -c 0-7 make performance-plan-q6 PLAN_ARGS="--threads 8 --profile build/cpu.json --geometry --m 8 32 64 --n 1024 --k 5120 --iters 20"',
+     "Rank M4 tiles, require byte parity and held-out timing gains, then compile and replay on fresh data.",
+     "cases[].geometry, verified_header"),
     ("compare", "planner", DRIVER,
      'make performance-plan-q6 PLAN_ARGS="--threads 4 --m 4 63 64 --iters 20"',
      "Compare Q6_K x Q8_K prefill routes on Linux. Inspect geometry, actual tile, worker budget and row byte parity.",

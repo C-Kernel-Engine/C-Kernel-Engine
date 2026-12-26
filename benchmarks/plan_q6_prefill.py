@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import random
 import sys
+import subprocess
 import time
 import tempfile
 
@@ -19,7 +20,7 @@ ROOT = bench.ROOT
 sys.path.insert(0, str(ROOT))
 from version.v8.scripts.performance_planner_v8 import (
     PROFILE_SCHEMA, amdahl_speedup, cache_domains, hierarchical_roofline,
-    profile_rates, q6_prefill, summarize,
+    profile_rates, q6_prefill, summarize, q6_geometry, verified_q6_route, q6_geometry_header,
 )
 
 
@@ -47,18 +48,18 @@ def target():
                      "CK_ENABLE_Q6K_", "CK_DISABLE_Q6K_", "CK_FORCE_Q6K_", "CK_GEMV_"))})
 
 
-def observe(args, plan, model, fn):
+def observe(args, plan, model, fn, shortlist=(), compiled=None):
     m, n, k = plan["shape"]
-    rng = random.Random(args.seed)
+    rng = random.Random(args.seed + int(compiled is not None))
     a = bench._make_q8_rows(m, k // bench.QK_K, rng)
     b = bench._make_q6_rows(n, k // bench.QK_K, rng)
     inputs = [(ct.c_ubyte * len(buf)).from_buffer(buf) for buf in (a, b)]
     out = (ct.c_float * (m * n))()
     call = (*inputs, None, out, m, n, k)
-    trace = model.ck_q6_bench_last_route
-    trace.restype = ct.POINTER(ct.c_int)
 
-    def route():
+    def route(current=model):
+        trace = current.ck_q6_bench_last_route
+        trace.restype = ct.POINTER(ct.c_int)
         workers, tm, tn, m4, parity = trace()[:5]
         return dict(dispatch_budget=workers, partition="tiles" if tm else "rows_or_serial",
                     tile=[tm, tn] if tm else None, compact_m4=bool(m4), tiled_parity=bool(parity))
@@ -75,23 +76,40 @@ def observe(args, plan, model, fn):
     if not all(map(math.isfinite, out)):
         raise RuntimeError("non-finite row reference")
     modes = ["default", "row", "2d", "m4"]
+    tiles = {f"geometry_{tm}x{tn}": (tm, tn) for tm, tn in shortlist}
+    if compiled:
+        modes = ["default", "geometry_compiled"]
+    modes.extend(tiles)
     results = {mode: [] for mode in modes}
     routes = {}
     for iteration in range(args.iters):
         rng.shuffle(modes)
         for mode in modes:
-            bench._configure_mode(mode)
-            fn(*call)  # untimed warmup after changing policy
+            if tiles:
+                for key in ("CK_PREFILL_TILE_M", "CK_PREFILL_TILE_N"):
+                    os.environ.pop(key, None)
+            if mode in tiles:
+                tm, tn = tiles[mode]
+                os.environ.update(CK_PREFILL_TILE_M=str(tm), CK_PREFILL_TILE_N=str(tn))
+                bench._configure_mode("m4")
+            else:
+                bench._configure_mode(mode)
+            current, invoke = compiled if mode == "geometry_compiled" else (model, fn)
+            invoke(*call)  # untimed warmup after changing policy
             ct.memset(out, 0xff, ct.sizeof(out))
             start = time.perf_counter_ns()
-            fn(*call)
+            invoke(*call)
             elapsed = time.perf_counter_ns() - start
-            actual = route()
+            actual = route(current)
             if routes.setdefault(mode, actual) != actual:
                 raise RuntimeError(f"{mode} dispatch changed within a measurement")
             if bytes(out) != reference:
                 raise RuntimeError(f"{mode} differs from the row reference at sample {iteration}")
             results[mode].append(elapsed / 1e6)
+    if tiles:
+        for key in ("CK_PREFILL_TILE_M", "CK_PREFILL_TILE_N"):
+            os.environ.pop(key, None)
+        bench._configure_mode("default")
     rows = {mode: dict(route=routes[mode], **summarize(plan, samples))
             for mode, samples in results.items()}
     for name, row in rows.items():
@@ -161,6 +179,56 @@ def save(path, data):
     Path(out.name).replace(path)
 
 
+def replay_compiled(args, report, engine, model, fn):
+    """Replay the proposed schedule on a second seed without forcing the route."""
+    proposed = []
+    for case in report["cases"]:
+        selected = case["geometry"]["decision"]["selected"]
+        if selected != "default":
+            route = case["measurements"][selected]["route"]
+            proposed.append((*case["plan"]["shape"], route["dispatch_budget"], *route["tile"]))
+    report["verified_header"] = None
+    while proposed:
+        approved = compiled_trial(args, report, engine, model, fn, proposed)
+        if approved == proposed:
+            report["verified_header"] = q6_geometry_header(approved)
+            break
+        proposed = approved
+
+
+def compiled_trial(args, report, engine, model, fn, proposed):
+    shapes = {r[:3] for r in proposed}
+    with tempfile.TemporaryDirectory(dir=ROOT / "build") as directory:
+        header = Path(directory) / "schedule.h"
+        header.write_text(q6_geometry_header(proposed))
+        shim = Path(directory) / "planned.so"
+        subprocess.run([bench._compiler(), "-O3", "-march=native", "-fPIC", "-shared",
+                        "-DCK_Q6_BENCH_TRACE", "-include", str(header), "-Iinclude", "-Iversion/v8/src",
+                        "version/v8/src/ck_parallel_prefill_v8.c", "benchmarks/q6_bandwidth_probe.c",
+                        "-Lbuild", "-lckernel_engine", "-lpthread", "-lm", "-o", str(shim)],
+                       cwd=ROOT, check=True)
+        compiled = bench._bind_dispatch(engine, shim, args.threads)
+        approved = []
+        for case in report["cases"]:
+            replay = observe(args, case["plan"], model, fn, compiled=compiled)
+            measured = replay["measurements"]
+            selected = case["geometry"]["decision"]["selected"]
+            if tuple(case["plan"]["shape"]) not in shapes:
+                selected = "default"
+            expected = case["measurements"][selected]["route"]
+            actual = measured["geometry_compiled"]
+            if actual["route"] != expected:
+                raise RuntimeError("compiled schedule did not reproduce the selected route")
+            decision = verified_q6_route(measured)
+            if decision["selected"] != "default":
+                approved.append((*case["plan"]["shape"], expected["dispatch_budget"], *expected["tile"]))
+            case["geometry"].setdefault("replays", []).append(dict(
+                seed=args.seed + 1, decision=decision, header_sha256=digest(header),
+                row_reference_sha256=replay["row_reference_sha256"], measurements=measured))
+            print("Compiled", case["plan"]["shape"], decision["reason"], actual["vs_default"])
+        return approved
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--m", type=int, nargs="+", default=[4, 63, 64])
@@ -178,8 +246,17 @@ def main():
     profile.add_argument("--profile", type=Path, help="require a matching calibration profile")
     ap.add_argument("--usable-cache", type=float, default=0.8)
     ap.add_argument("--out", type=Path, default=ROOT / "build/q6_performance_plan.json")
+    ap.add_argument("--geometry", action="store_true",
+                    help="rank compact M4 tiles, measure three and verify held-out speedups")
+    ap.add_argument("--header", type=Path, help="create a new local schedule header after compiled verification")
     args = ap.parse_args()
+    if args.header and (not args.geometry or args.header.exists() or args.header.resolve() == args.out.resolve()):
+        ap.error("--header requires --geometry and a new, separate output path")
+    if args.geometry and len(set(args.m)) != len(args.m):
+        ap.error("geometry requires unique row counts")
     host = target()
+    if args.geometry and (not args.profile or args.iters < 10 or host["overrides"]):
+        ap.error("geometry needs --profile, at least ten trials and no dispatch overrides")
     if not 1 <= args.threads <= len(host["affinity"]) or args.iters < 1:
         ap.error("use available CPUs and at least one iteration")
     if args.calibrate or args.profile:
@@ -249,7 +326,11 @@ def main():
     for plan in plans:
         if args.profile:
             plan = q6_prefill(*plan["shape"], bandwidth_gbs=rates["dram"], compute_gops=rates["compute"])
-        case = observe(args, plan, model, fn)
+        ranked = q6_geometry(plan, args.threads, capacity, rates, usable=args.usable_cache) if args.geometry else []
+        case = observe(args, plan, model, fn, [r["tile"] for r in ranked[:3]])
+        if args.geometry:
+            case["geometry"] = dict(ranked=ranked, decision=verified_q6_route(case["measurements"]))
+            print("Geometry", case["geometry"]["decision"])
         if args.profile:
             for row in case["measurements"].values():
                 hierarchy = hierarchical_roofline(plan, row["route"], capacity, rates,
@@ -277,12 +358,21 @@ def main():
         for name, row in case["measurements"].items():
             print(f"  {name:8} {row['median_ms']:8.3f} ms {row['equivalent_gops']:8.2f} eq.GOP/s "
                   f"{row['vs_default']:.2f}x default", row["route"])
+    if args.geometry:
+        replay_compiled(args, report, engine, model, fn)
     save(args.out, report)
+    if args.header:
+        if report["verified_header"] is None:
+            print("No stable improvement. No header created.")
+        else:
+            with args.header.open("x") as out:
+                out.write(report["verified_header"])
+            print("Verified local header", args.header)
     print("Advisory only. No policy updates. Report", args.out)
 
 
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, ValueError, KeyError, RuntimeError) as exc:
+    except (OSError, ValueError, KeyError, RuntimeError, subprocess.CalledProcessError) as exc:
         sys.exit(f"Q6 planner: {exc}")
