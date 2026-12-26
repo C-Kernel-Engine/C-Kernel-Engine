@@ -1483,6 +1483,10 @@ test-v8-serve-localhost-e2e:
 	$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_serve_localhost_e2e.py
 	$(PYTHON) $(PYTHONFLAGS) version/v8/scripts/test_serve_localhost_e2e.py
 
+.PHONY: performance-plan-projections
+performance-plan-projections: $(BUILD_DIR)/libckernel_engine.so
+	$(PYTHON) benchmarks/sweep_projection_contracts.py --lib $< --out $(BUILD_DIR)/projection_contracts.json $(PLAN_ARGS)
+
 .PHONY: test-arm-spark-baseline
 test-arm-spark-baseline:
 ifeq ($(IS_ARM_ARCH),)

@@ -17,6 +17,10 @@ POLICY = [
 ]
 # Separate planner capabilities from adjacent tools. Presence is source evidence only.
 ENTRIES = [
+    ("projections", "related", "benchmarks/sweep_projection_contracts.py",
+     'make performance-plan-projections PLAN_ARGS="--iters 15"',
+     "Check exact dyadic FP32, FP16, BF16, Q8_0, Q5_0, Q4_K, Q5_K and Q6_K products on CPU builds.",
+     "build/projection_contracts.json"),
     ("placement", "planner", "benchmarks/plan_cpu_placement.py",
      'make performance-plan-placement PLAN_ARGS="--singles --iters 15"',
      "Measure CPU masks by core class and L3 domain on heterogeneous ARM or x86 Linux. "
