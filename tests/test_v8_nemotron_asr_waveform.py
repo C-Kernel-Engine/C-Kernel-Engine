@@ -106,3 +106,35 @@ def test_released_recording_after_eviction(tmp_path):
     assert tokenizer.decode(events[events != runtime.decoder.blank].tolist()) == (
         "Hello from CKE. Hello from CKE, hello from CKE"
     )
+
+
+def test_centered_stft_and_log_mel_boundaries(tmp_path):
+    """Read the unmasked last frame from the generated graph before host trimming."""
+    import json
+    from version.v8.scripts.build_nemotron_asr_waveform_frontend import build_frontend
+    from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
+
+    graph, config = build_frontend(640)
+    run, arena, view, _ = compile_checked_weight_graph(tmp_path, graph, {}, {}, source_config=config)
+    calls = json.loads((tmp_path / "call.json").read_text())["operations"]
+    functions = {call["template_op_id"]: call["function"] for call in calls}
+    assert functions["stft"] == "audio_stft_power_centered_window_f32"
+    assert functions["log_mel"] == "audio_log_mel_time_major_f32"
+
+    # An impulse at either boundary and a final silent replay catch padding
+    # errors and stale scratch. Evaluate the direct FP32 path against FP64 FFT.
+    for position in (0, 319, 639, None):
+        pcm = np.zeros(640, dtype=np.float32)
+        if position is not None:
+            pcm[position] = 0.5
+        view("pcm")[:] = pcm
+        assert run(arena, len(arena)) == 0
+        emphasized = pcm.astype(np.float64)
+        emphasized[1:] -= 0.97 * pcm[:-1].astype(np.float64)
+        windows = np.lib.stride_tricks.sliding_window_view(np.pad(emphasized, 200), 400)[::160]
+        power = np.abs(np.fft.rfft(windows * np.hanning(400), n=512)) ** 2
+        np.testing.assert_allclose(view("power"), power, rtol=1e-5, atol=1e-6)
+        # Isolate log-mel arithmetic using the actual stored power and filters.
+        # test_native_pcm_frontend independently reconstructs the Slaney bank.
+        mel = view("power").astype(np.float64) @ view("mel_filters").T
+        np.testing.assert_allclose(view("output"), np.log(mel + 2 ** -24), atol=1e-5, rtol=1e-5)

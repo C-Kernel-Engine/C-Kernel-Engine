@@ -4,6 +4,7 @@ The transcript gate checks known text. It does not certify Kokoro's separate
 waveform comparison against the pinned PyTorch model.
 """
 
+import array
 import hashlib
 import json
 import os
@@ -67,7 +68,26 @@ def _report(case: str, stage: str, status: str, reason: str,
     print("CKE_NUMERICAL_CASE " + json.dumps(data, sort_keys=True))
 
 
+def _pcm_metrics(pcm, frames):
+    if len(pcm) != 2 * frames or not frames:
+        raise ValueError("incomplete PCM payload")
+    samples = array.array("h", pcm)
+    if sys.byteorder != "little":
+        samples.byteswap()
+    if max(samples) == min(samples):
+        raise ValueError("constant PCM output")
+    return {"peak_pcm16": max(map(abs, samples)),
+            "rail_samples": samples.count(-32768) + samples.count(32767),
+            "rms_pcm16": (sum(x * x for x in samples) / frames) ** 0.5}
+
+
 class KokoroWhisperRoundTripTest(unittest.TestCase):
+    def test_pcm_integrity(self):
+        self.assertEqual(_pcm_metrics(bytes.fromhex("0080ff7f0000"), 3)["rail_samples"], 2)
+        for pcm in (bytes(5), bytes(6), b"ab" * 3):
+            with self.assertRaises(ValueError):
+                _pcm_metrics(pcm, 3)
+
     def test_public_audio_entry_uses_importable_worker_target(self):
         scripts = str(ROOT / "version/v8/scripts")
         if scripts not in sys.path:
@@ -154,6 +174,7 @@ class KokoroWhisperRoundTripTest(unittest.TestCase):
                 ], capture_output=True, text=True, timeout=120)
                 tts_reason = ""
                 wav_hash = ""
+                metrics = {}
                 if tts.returncode:
                     tts_reason = f"native text-to-WAV exited {tts.returncode}: {tts.stderr[-300:]}"
                 else:
@@ -161,16 +182,18 @@ class KokoroWhisperRoundTripTest(unittest.TestCase):
                         with wave.open(str(wav), "rb") as audio:
                             geometry = (audio.getnchannels(), audio.getsampwidth(),
                                         audio.getframerate(), audio.getnframes())
+                            pcm = audio.readframes(expected_samples)
                         if geometry != (1, 2, 24000, expected_samples):
                             tts_reason = f"unexpected WAV geometry: {geometry}"
                         else:
+                            metrics = _pcm_metrics(pcm, expected_samples)
                             wav_hash = _hash(wav)
-                    except (OSError, wave.Error) as error:
+                    except (OSError, wave.Error, EOFError, ValueError) as error:
                         tts_reason = f"invalid native WAV: {error}"
                 _report(case, "tts", "fail" if tts_reason else "pass",
                         tts_reason, phoneme_count=count,
                         generated_library_sha256=manifest["buckets"][str(count)][
-                            "library_sha256"], wav_sha256=wav_hash)
+                            "library_sha256"], wav_sha256=wav_hash, **metrics)
                 _report(case, "waveform_parity", "not_tested",
                         "this round trip has no same-noise pinned waveform oracle; "
                         "connected PyTorch parity remains a separate failing suite",
