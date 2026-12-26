@@ -75,3 +75,29 @@ It stops after 15 minutes without a quiet interval. The process-lifetime
 estimate of other activity includes startup and can miss SMT contention.
 Run on a dedicated host when possible. The separate i7 pilot ran without
 the idle check. All runs used GCC 15.2.0 and Python with NumPy and hashlib.file_digest.
+
+4. Record the memory configuration for each replay.
+
+The runner records UTC time and Linux MemTotal automatically. Pass the verified
+configuration to replay_pp128.py, for example --installed-gb 160 --populated-dimms 4
+--channels 2 on the Ryzen. Add --configured-mt-s only with a verified active
+rate from firmware or the Configured Memory Speed field in dmidecode -t 17.
+Omit unknown values. Never substitute the kit rating. Capture these details
+before changing DIMMs, firmware settings or the CPU placement.
+
+For the supplemental read test, run the following from a built CKE source
+tree with CPUS set to the same 12 CPUs as the replay. The original follow-up
+used the December tree on Ryzen and the documentation worktree on Intel.
+The read probe checks worker sums and discards the first pass per allocation.
+Keep this separate from single-L3 planner calibration.
+mkdir -p build/pp128-audit
+gcc -O3 -march=native -fPIC -shared -Iinclude -Iversion/v8/src benchmarks/q6_bandwidth_probe.c -Lbuild -lckernel_engine -lpthread -lm -Wl,-rpath,'$ORIGIN/..' -o build/pp128-audit/scan.so
+export CK_NUM_THREADS=12 OMP_NUM_THREADS=1
+taskset -c "$CPUS" .venv/bin/python - <<'PY'
+import ctypes as ct,sys,json,os,statistics
+sys.path.insert(0,'benchmarks')
+from plan_q6_prefill import read_rates
+lib=ct.CDLL('build/pp128-audit/scan.so')
+runs=[read_rates(lib,12,{'stream':512<<20})['stream'] for i in range(3)]
+print(json.dumps(dict(affinity=sorted(os.sched_getaffinity(0)),read_gbs=runs,medians=list(map(statistics.median,runs)))))
+PY

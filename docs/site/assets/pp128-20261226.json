@@ -25,13 +25,132 @@
       "cpu": "Intel Core i7-14700T, 8 P and 4 E cores",
       "isa": "AVX2 and AVX-VNNI",
       "llama_sha256": "8f45c45324bcc54da4cf2ea7393eaeb97318d425d435219d856dddcfa779da34",
-      "ggml_cpu_sha256": "90cab16934b1599a0f6dcd68bf75c3726d6381e22d804d31ae3121b4d47294fe"
+      "ggml_cpu_sha256": "90cab16934b1599a0f6dcd68bf75c3726d6381e22d804d31ae3121b4d47294fe",
+      "memory": {
+        "os_memtotal_kib": 64413800,
+        "configured_mt_s": null,
+        "installed_gb": null,
+        "populated_dimms": null,
+        "channels": null,
+        "followup_probe": {
+          "date": "2026-12-26",
+          "method": "CKE read_rates with 512 MiB and 12 workers. GB/s decimal. Three separate allocations, one warmup each. Shared hosts after replay. Not a DRAM counter or a single-cache-domain calibration.",
+          "affinity": [
+            0,
+            2,
+            4,
+            6,
+            8,
+            10,
+            12,
+            14,
+            16,
+            17,
+            18,
+            19
+          ],
+          "read_gbs": [
+            [
+              63.894347269987605,
+              62.296439020909155,
+              51.46198337117868,
+              58.48874359164871,
+              59.187102078740494,
+              59.571791795039545,
+              61.75268119642783
+            ],
+            [
+              44.56897992342745,
+              46.4489389954848,
+              51.916013458099805,
+              48.65917503060286,
+              57.43385221708604,
+              61.77291718635946,
+              53.11365682906749
+            ],
+            [
+              47.286899952173215,
+              51.365607332531376,
+              57.46232633251125,
+              60.3903236521636,
+              52.59709666437254,
+              52.19730287723235,
+              45.494804247579616
+            ]
+          ],
+          "medians": [
+            59.571791795039545,
+            51.916013458099805,
+            52.19730287723235
+          ]
+        }
+      }
     },
     "Ryzen": {
       "cpu": "AMD Ryzen 9 9950X3D",
       "isa": "AVX-512/VNNI, CKE kernel build without AVX-512 BF16",
       "llama_sha256": "5af6cfa1924b93007b0ce66555684ba5035dcae0dd8717def442ffe14a30aa0c",
-      "ggml_cpu_sha256": "0c002e0a1e5bfab84b724158dbe279d27cc55119711ded12b544e6ce34f7a886"
+      "ggml_cpu_sha256": "0c002e0a1e5bfab84b724158dbe279d27cc55119711ded12b544e6ce34f7a886",
+      "memory": {
+        "os_memtotal_kib": 157968924,
+        "configured_mt_s": null,
+        "installed_gb": 160,
+        "populated_dimms": 4,
+        "channels": 2,
+        "source": "Operator-reported capacity and configuration, four SPD devices observed. CPU supports two channels. Configured transfer speed unavailable.",
+        "followup_probe": {
+          "date": "2026-12-26",
+          "method": "CKE read_rates with 512 MiB and 12 workers. GB/s decimal. Three separate allocations, one warmup each. Shared hosts after replay. Not a DRAM counter or a single-cache-domain calibration.",
+          "affinity": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "read_gbs": [
+            [
+              44.49289843747475,
+              48.2042500373516,
+              51.442776840447884,
+              51.39264614829697,
+              52.48268313228526,
+              53.42185391715524,
+              53.2408602943889
+            ],
+            [
+              50.657097177916704,
+              50.0036789983587,
+              50.99614672425968,
+              50.564033380694795,
+              49.76739482106898,
+              49.04094052720502,
+              52.182118149006286
+            ],
+            [
+              46.446142170923615,
+              47.41194152669924,
+              50.30131860619907,
+              52.94726609287693,
+              51.930988433037975,
+              52.754975641363515,
+              51.21263496522948
+            ]
+          ],
+          "medians": [
+            51.442776840447884,
+            50.564033380694795,
+            51.21263496522948
+          ]
+        }
+      }
     }
   },
   "protocol": "Wait for less than half a busy CPU across the mask for two seconds before starting each timed process. Approximate other_cpu_cores_estimate covers the subprocess lifetime including startup. Shared hosts, no isolation guarantee.",
@@ -4325,5 +4444,6 @@
         ]
       }
     }
-  }
+  },
+  "replay_date": "2026-12-26"
 }

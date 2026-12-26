@@ -14,7 +14,7 @@
 <div class="container prefill-report">
   <h1>Prefill Performance Roadmap</h1>
   <p class="lead">
-    On Qwen3.5 0.8B Q4_K_M, the December CKE build processed a 128-token prompt 4.9× as fast as the June build on a Core i7-14700T and 3.6× as fast on a Ryzen 9 9950X3D. Against the same pinned llama.cpp revision, the i7 trials split three apiece. On Ryzen, CKE reached 53% of the reference rate. Qwen3.5 decode slowed on both hosts.
+    On Qwen3.5 0.8B Q4_K_M, the December CKE build processed a 128-token prompt 4.9× as fast as the June build on a Core i7-14700T and 3.6× as fast on a Ryzen 9 9950X3D. Against the same pinned llama.cpp revision, the i7 trials split three apiece. On Ryzen, CKE reached 53% of the reference rate. On the same hardware, the December build decoded fewer Qwen3.5 tokens per second in this short replay.
   </p>
   <p>See <a href="#performance-plan">how the compiler uses a performance plan</a> to choose work for each CPU
     and how we measure the distance to a modeled hardware limit.</p>
@@ -22,7 +22,7 @@
     <h2>128-token prefill on two CPUs · 26 December 2026</h2>
     <p>How much faster does the same model process a prompt after six months of CKE changes?
       We compared CKE <code>a1ac8d8399</code> and <code>510ad8d4e3</code> with llama.cpp <code>c0c90515ab</code> on each host.
-      The June and December columns below are measurements from this replay.
+      The month labels identify code revisions. Both ran on the same day with the same <a href="#memory-bandwidth">memory configuration</a> on each host.
       Each rate is the median of six requests. Higher is faster. Read the CPU and model together. The i7 used eight performance cores and four efficiency cores.</p>
     <figure class="pp128-chart" style="margin:1.25em 0;padding:1em;border:1px solid #82959677;border-radius:10px">
 <figcaption style="margin:0 0 1em;text-align:left"><strong>Qwen prefill as a share of llama.cpp throughput</strong><br>June and December CKE builds on a shared scale. The vertical line marks 100%.</figcaption>
@@ -121,6 +121,27 @@
       <code>M=128, N=896, K=4864</code>, which explains why dispatch depends on shape.</p>
   </section>
 
+  <section id="memory-bandwidth">
+    <h2>How memory capacity changes the decode comparison</h2>
+    <p><strong>Both revisions ran on 26 December on each host.</strong> June and December identify the source
+      revisions. The Ryzen replay used the same four DIMMs and 160 GB configuration for both builds.
+      Qwen3.5 decoded at 67.0 and 47.4 tok/s respectively on this eight-token test. The gap needs investigation.
+      A DIMM change between older experiments cannot explain this within-session difference.</p>
+    <p>Historical Ryzen results need a separate comparison. The machine moved from two DIMMs to four
+      to fit larger models. The <a href="https://www.amd.com/en/products/processors/desktops/ryzen/9000-series/amd-ryzen-9-9950x3d.html">9950X3D has two memory channels</a>.
+      Populating four slots can lower the configured transfer rate. A decoder that streams most of its weights
+      for each token can then generate fewer tokens per second with identical code.</p>
+    <p>Across two 64-bit channels, the theoretical peak in GB/s is MT/s × 8 bytes × 2 channels ÷ 1,000.
+      At 6,000 MT/s that gives 96 GB/s. At 4,000 or 3,600 MT/s it gives 64 or 57.6 GB/s.
+      These examples imply a 33–40% reduction in peak bandwidth. The historical configured rates were
+      not recorded. A DIMM’s advertised speed cannot establish the active rate or predict an exact token rate.</p>
+    <p>A separate 512 MiB streaming-read probe on the same 12 Ryzen CPUs yielded medians of
+      51.4, 50.6 and 51.2 GB/s. This measures sustained reads after the replay. We have no comparable
+      two-DIMM measurement. See the <a href="assets/pp128-20261226.json">raw read samples</a>. For future comparisons, record DIMM population, capacity, active MT/s,
+      channel count, placement and measured bandwidth alongside the build and workload.
+      To isolate the memory effect, replay a fixed binary and model before and after the hardware change.</p>
+  </section>
+
   <section id="performance-plan">
     <h2>How the v8 performance planner chooses a tile</h2>
     <p>A gap to llama.cpp tells us how two builds compare. How much faster could this CPU run the same projection?
@@ -175,7 +196,7 @@
     <p>All seven P3 comparisons passed. On a different Ryzen build the generic Q4_K path differed on
       532 of 640 outputs while the AVX2 entry point matched all 640. The diagnostic rejected the mismatch.
       The builds used different oracle revisions, so isolate the build and numerical contract before attributing
-      a difference to hardware. These tests leave the Qwen decode regression above open.</p>
+      a difference to hardware. These tests leave the cause of the Qwen decode difference open.</p>
     <pre><code>make performance-planner-discovery PLAN_QUERY=provider-impact
 make performance-planner-discovery PLAN_QUERY=geometry
 make performance-planner-discovery PLAN_QUERY=gemv</code></pre>
