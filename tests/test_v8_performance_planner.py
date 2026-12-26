@@ -102,6 +102,71 @@ def test_capacity_changes_the_hypothesis_not_the_arithmetic():
     assert plan["estimate_ms"] is None
 
 
+@pytest.fixture
+def xray(monkeypatch):
+    from pathlib import Path
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "benchmarks"))
+    import q6_xray_report
+    return q6_xray_report
+
+
+def test_correlate_by_final_call_and_runtime_shape(xray):
+    ops, rows = [], []
+    for layer in (0, 1):
+        ops.append(dict(idx=layer, layer=layer, op="mlp_down", function=xray.Q6, section="body",
+                        resolved_execution=dict(kernel_id=xray.Q6, numerical_contract="contract"),
+                        args=[dict(name="M", expr="1024"), dict(name="N", expr="640"),
+                              dict(name="K", expr="2048")]))
+        rows.append(dict(mode="prefill", call_idx=layer, layer=layer, op="mlp_down",
+                         kernel=xray.Q6, section="body", time_us=100 + layer))
+    ir = dict(mode="prefill", operations=ops)
+    trace = dict(entries=rows, dropped_entries=0, total_entries=2)
+    case = dict(plan=dict(shape=[16, 640, 2048]), row_byte_exact=True,
+                measurements=dict(default=dict(route={}, hierarchy=dict(warm_estimate_ms=0.1))))
+    plan = dict(map_contract="contract", cases=[case])
+    result = xray.correlate(ir, trace, plan, 16)
+    assert [r["observed_over_warm"] for r in result] == [1, 1.01]
+    assert [r["call_idx"] for r in result] == [0, 1]
+    assert xray.correlate(ir, trace, plan, 8)[0]["estimate_us"] is None
+    for change in (dict(entries=rows[::-1]), dict(dropped_entries=1)):
+        with pytest.raises(ValueError):
+            xray.correlate(ir, {**trace, **change}, plan, 16)
+    for change in (dict(map_contract="other"), dict(cases=[case, case]),
+                   dict(cases=[dict(case, row_byte_exact=False)])):
+        with pytest.raises(ValueError):
+            xray.correlate(ir, trace, {**plan, **change}, 16)
+
+
+def test_dashboard_compares_only_same_workload_and_keeps_unknown_costs(xray):
+    import base64
+    import struct
+    report = dict(schema=xray.SCHEMA, phase="prefill", provider=xray.Q6, prompt_sha256="prompt",
+                  engine_sha256="engine",
+                  target=dict(cpu={"model name": "cpu"}, affinity=[0]),
+                  calibration=dict(noisy_probes=["compute"]), artifacts={"layout": "a"},
+                  calls=[dict(estimate_us=None, measured_us=8)],
+                  logits_f32le=base64.b64encode(struct.pack("<ff", 1., 2.)))
+    second = dict(report, logits_f32le=base64.b64encode(struct.pack("<ff", 2., 1.)))
+    text = xray.dashboard([report, second])
+    assert "unresolved" in text and "different" in text and "compute" in text
+    for change in (dict(artifacts={"layout": "b"}), dict(prompt_sha256="different"),
+                   dict(logits_f32le=base64.b64encode(struct.pack("<ff", 1., math.nan)))):
+        with pytest.raises(ValueError):
+            xray.dashboard([report, {**report, **change}])
+
+
+def test_reject_plan_after_relowering_or_compaction(xray):
+    plan = dict(layout_sha256="layout", lowered_sha256="ir")
+    fingerprints = {xray.CALLS: "ir", xray.LAYOUT: "layout"}
+    xray.verify_artifacts(plan, fingerprints)
+    for key in fingerprints:
+        with pytest.raises(ValueError):
+            xray.verify_artifacts(plan, {**fingerprints, key: "changed"})
+    del plan["layout_sha256"]
+    with pytest.raises(ValueError):
+        xray.verify_artifacts(plan, fingerprints)
+
+
 def test_partial_m4_groups_restart_at_tile_boundary():
     plan = q6_prefill(8, 128, 256)
     route = dict(tile=[3, 32], compact_m4=True, dispatch_budget=2)

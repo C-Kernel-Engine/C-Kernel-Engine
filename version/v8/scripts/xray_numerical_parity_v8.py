@@ -335,7 +335,10 @@ def _metrics(
         "exact_elements": exact_elements,
         "total_elements": total_elements,
         "exact_ratio": exact_elements / total_elements if total_elements else 1.0,
-        "byte_exact": exact_elements == total_elements,
+        # Equality alone conflates +0 and -0. Compare the canonical tensors
+        # in logical order, including non-contiguous vision exports.
+        "byte_exact": (exact_elements == total_elements and reference.dtype == actual.dtype
+                       and np.array_equal(np.signbit(reference), np.signbit(actual))),
         "bf16_abs_floor": bf16_abs_floor,
         "max_bf16_ulp_over_abs_floor": (
             _max_bf16_ulp_distance(reference, actual, abs_floor=bf16_abs_floor)
@@ -451,6 +454,28 @@ def _load_planner():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def _checkpoint_evidence(order, rows, unresolved):
+    """Partition requested edges without changing any numerical verdict."""
+    groups = {key: [] for key in ("EXACT", "WITHIN_CONTRACT", "DIVERGED", "UNRESOLVED")}
+    observed = {row["checkpoint_id"]: row for row in rows}
+    for checkpoint in order:
+        row = observed.get(checkpoint, {})
+        metrics = row.get("metrics", {})
+        if not row or row.get("classification") in {
+            "MISSING_CHECKPOINT", "MISSING_TOLERANCE_PROFILE", "DIAGNOSTIC_EXPORT_MAPPING",
+        }:
+            state = "UNRESOLVED"
+        elif row.get("status") == "fail":
+            state = "DIVERGED"
+        elif (checkpoint in unresolved or not metrics.get("total_elements")
+              or not metrics.get("finite") or row.get("status") != "pass"):
+            state = "UNRESOLVED"
+        else:
+            state = "EXACT" if metrics["byte_exact"] else "WITHIN_CONTRACT"
+        groups[state].append(checkpoint)
+    return groups
 
 
 def compare_manifests(
@@ -598,6 +623,7 @@ def compare_manifests(
         "drift_progression": _drift_progression(rows),
         "last_passing_checkpoint": last_passing_checkpoint,
         "unresolved_contract_checkpoints": unresolved_contracts,
+        "checkpoint_evidence": _checkpoint_evidence(active_order, rows, unresolved_contracts),
         "ranking_divergence": ranking,
         "next_plan": plan,
         "architecture_policy": ARCHITECTURE_POLICY,

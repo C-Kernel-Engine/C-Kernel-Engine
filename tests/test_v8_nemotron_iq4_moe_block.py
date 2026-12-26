@@ -64,7 +64,12 @@ def check_block(folder, m, weights, x, *, require_bias_effect=False, q8_activati
     logits = dot(norm, get("ffn_gate_inp.weight"))
     scores = (1 / (1 + np.exp(-logits.astype(np.float64)))).astype(np.float32)
     corrected = scores + get("exp_probs_b.bias")
-    ids = np.argsort(-corrected, axis=1, kind="stable")[:, :m.top_k]
+    order = np.argsort(-corrected, axis=1, kind="stable")
+    ids = order[:, :m.top_k]
+    if m.top_k < corrected.shape[1]:
+        ranked = np.take_along_axis(corrected, order, axis=1)
+        margin = ranked[:, m.top_k - 1] - ranked[:, m.top_k]
+        print(f"minimum corrected top-k margin={margin.min():.9g}")
     if require_bias_effect:
         unbiased = np.argsort(-scores, axis=1, kind="stable")[:, :m.top_k]
         assert np.any(np.sort(unbiased, axis=1) != np.sort(ids, axis=1))
@@ -165,3 +170,29 @@ def test_released_nemotron_iq4_moe_block(tmp_path):
     x = np.random.default_rng(503).normal(0, 0.1, (1, geometry.width)).astype(np.float32)
     check_block(tmp_path / "build", geometry, weights, x)
     check_block(tmp_path / "q8", geometry, weights, x, q8_activations=True)
+
+
+def test_router_cutoff_and_fixed_expert_replay(tmp_path):
+    """Perturb a gate just across top-k, then pin selection via correction bias.
+
+    The selector ranks corrected probabilities but mixes original probabilities.
+    Keeping the changed expert outside the fixed set isolates the routing effect.
+    All three executions use the same packed experts and generated block.
+    """
+    m, weights, x = synthetic_block(1)
+    gate = weights["blk.1.ffn_gate_inp.weight"]
+    bias = weights["blk.1.exp_probs_b.bias"]
+    gate.fill(0)
+    bias[:] = [0.2, 0.18, 0.16, 0.14, 0.12, 0, -1e-6, -0.1]
+    baseline = check_block(tmp_path / "base", m, weights, x)
+    # Change only expert 6. Choose a well-conditioned component of the
+    # independent RMS-normalized input to give a positive 8e-6 gate logit.
+    wide = x[0].astype(np.float64)
+    normalized = wide / np.sqrt(np.mean(wide ** 2) + m.epsilon) * weights["blk.1.attn_norm.weight"]
+    column = np.argmax(np.abs(normalized))
+    gate[6, column] = 8e-6 / normalized[column]
+    natural = check_block(tmp_path / "natural", m, weights, x)
+    assert not np.array_equal(baseline, natural)
+    bias[6] = -0.1
+    fixed = check_block(tmp_path / "fixed", m, weights, x)
+    np.testing.assert_array_equal(fixed, baseline)
