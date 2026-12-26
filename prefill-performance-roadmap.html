@@ -1035,6 +1035,26 @@
     The current CK prefill path is correct and auditable, but the Q4_K_M gap against llama.cpp is now mostly a layout and microkernel problem.
   </p>
 
+  <h2 id="moe-single-use">Measure Q4_K expert packing separately from arithmetic</h2>
+  <p>On the Flash Next 8K bundle, a Ryzen CPU profile of repeated 32-token
+    prefill attributed about 29% of sampled user cycles to packing Q4_K
+    weights into the x8 layout. That percentage includes packing across
+    the process. It is not a percentage of request latency.</p>
+  <p>For a gate or up projection consumed once, AVX-512 VNNI can read
+    the original Q4_K blocks and evaluate 64 elements at a time. Each
+    256-element block contributes to two independent FP32 accumulators,
+    one for scaled dots and one for the minimum correction. Subtract once
+    after the last block. The x8 path remains available for repeated
+    expert buckets and other eligible builds. Both paths accept the
+    original workspace, so the memory planner keeps its existing bounds.</p>
+  <p>Build the native library and run
+    <code>python -m pytest unittest/test_moe_q4k_expert_reuse.py</code>.
+    On an AVX-512 VNNI build set <code>CKE_MOE_REUSE_REQUIRE_REUSE=1</code>.
+    Compare single-use and bucketed outputs bit for bit with odd and even
+    numbers of superblocks. Record major faults, worker affinity, wall
+    time and complete logits when comparing generated bundles. An
+    unchanged CKE result preserves any existing oracle discrepancy.</p>
+
   <h2 id="q4-pack-geometry">Q4_K packing on prefill cache misses</h2>
   <p>Measure preparation inside the generated request as well as the dot
     products. A transient packed representation may be released at a phase
