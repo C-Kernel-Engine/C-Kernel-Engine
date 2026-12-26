@@ -220,6 +220,23 @@ taskset -c 0,2,4,6 make performance-plan-q6 \
 python -B version/v8/scripts/ck_run_v8.py run build/regression-runs/qwen2 \
   --run build/qwen2-tuned --context-len 1024 --generate-only --sweep-kernels --sweep-kernels-full</code></pre>
 
+  <h2 id="matched-gemv">Compare quantized CPU projections with llama.cpp</h2>
+  <p>Build the pinned CPU oracle as described in the <a href="testing.html">testing guide</a>.
+    Select one available Linux CPU and run the offline comparison.</p>
+  <pre><code>taskset -c 5 make performance-plan-gemv</code></pre>
+  <p>Read <code>build/gemv.jsonl</code> alongside <code>build/gemv.sha256</code>.
+    The fixture checks CKE activation bytes separately and passes identical ggml
+    blocks to both implementations. It covers 2560 outputs of width 640 for
+    Q5_0 and Q8_0, plus 640 outputs of width 2560 for Q4_K, Q5_K and Q6_K.
+    Each sample averages eight calls after warmup. Twelve rounds in A/B/B/A
+    order produce 24 samples per implementation. Packing is outside timing.</p>
+  <p>A byte mismatch returns a failure after all comparisons. Check the
+    selected reduction, ISA and compiler profile before changing an implementation.
+    An alternate symbol may fall back on unsupported CPUs. Preserve both valid
+    reductions. Compare the corresponding generated call and its measured time
+    share before proposing a route. These warm matrix-vector measurements
+    exclude expert routing, repacking, multithreading and serving.</p>
+
   <h2>Reproduction</h2>
   <pre><code>make build/libckernel_engine.so
 make test-q6k-prefill-dispatch-sweep-quick

@@ -17,6 +17,11 @@ POLICY = [
 ]
 # Separate planner capabilities from adjacent tools. Presence is source evidence only.
 ENTRIES = [
+    ("matched-gemv", "related", "benchmarks/bench_matched_gemv.cpp",
+     "taskset -c 5 make performance-plan-gemv",
+     "Choose an available CPU. Compare Q4_K, Q5_K, Q6_K, Q5_0 and Q8_0 against a built llama.cpp CPU oracle. "
+     "Check activation bytes and output differences before comparing warm medians. Differences return nonzero.",
+     "build/gemv.jsonl, build/gemv.sha256"),
     ("provider-impact", "planner", "version/v8/scripts/xray_performance_attribution_v8.py",
      "python3 version/v8/scripts/xray_performance_attribution_v8.py --ck-profile trace.json --call-ir lowered_prefill_call.json --ck-wall-ms 100 --plan-speedup 2 --json-out impact.json",
      "Replace example wall time with the same serial invocation. Rank conditional gains per provider before geometry tuning.",
