@@ -6,10 +6,28 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from tests.replay_nemotron_decision import decode, prepare, run
+from tests.replay_nemotron_decision import decode, prepare, run, yarn
 from version.v8.decision.nemotron_decision import build, options
 from version.v8.decision.packed_question_layout import PackedQuestionLayout
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
+
+
+def test_yarn_periods_are_rounded_before_inversion():
+    """A one-ULP period change flips the BF16 sine at position 223, pair 15."""
+    from decimal import Decimal, localcontext
+
+    settings = dict(rope_theta=5_000_000., original_max_position_embeddings=16384,
+                    beta_fast=32., beta_slow=1., factor=16.)
+    actual = yarn(128, settings)
+    # Independent high-precision powers. The pinned YaRN ramp spans pairs 18..33.
+    with localcontext() as ctx:
+        ctx.prec = 60
+        periods = np.array([float(Decimal(5_000_000) ** (Decimal(i) / 64))
+                            for i in range(64)], dtype=np.float32)
+    blend = np.array([min(15, max(0, i - 18)) for i in range(64)], dtype=np.float32) / 15
+    expected = (1 - blend) / periods + blend / (16 * periods)
+    assert actual.dtype == np.float32
+    np.testing.assert_array_equal(actual, expected)
 
 
 def test_isolated_reads(tmp_path):

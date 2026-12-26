@@ -36,7 +36,10 @@ def yarn(dim, settings):
     stop = math.ceil(boundary(settings["beta_slow"]))
     pairs = np.arange(dim // 2, dtype=np.float32)
     blend = np.clip((pairs - start) / (stop - start), 0, 1)
-    period = np.power(np.float32(theta), pairs * (2 / dim))
+    # Vector powf dispatch can change the BF16 rotation on different hosts.
+    # Round each scalar period to FP32 before the existing reciprocal and blend.
+    period = np.array([math.pow(theta, 2 * i / dim) for i in range(dim // 2)],
+                      dtype=np.float32)
     return (1 - blend) / period + blend / (settings["factor"] * period)
 
 
