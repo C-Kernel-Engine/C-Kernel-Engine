@@ -212,6 +212,30 @@ int ck_session_v8_generate_ids(
     void *user_data,
     CKSessionGenerateResultV8 *result);
 
+/* Optional serialized, exact-ID text path. Start with generation=position=0.
+ * For strict extensions supply the last successful pair and CONTINUE_STATE.
+ * Both fields are checked under the session lock before any suffix executes.
+ * On success position counts evaluated IDs only. decode_rows counts prompt
+ * rows run through decode to reach a legal append split (or the entire suffix
+ * when the bundle has no certified batched append). Never persist this handle. */
+typedef struct CKSessionResidentV8 {
+    uint64_t generation;
+    int32_t position;
+    int32_t decode_rows;
+    uint32_t slot;
+} CKSessionResidentV8;
+
+/* Reserve one or two additional generated sequence arenas once, before use.
+ * Slot zero is the default arena. needed_bytes excludes that existing arena. */
+int ck_session_v8_enable_resident_slots(CKSessionV8 *session, uint32_t slots,
+                                         size_t budget, size_t *needed_bytes);
+
+int ck_session_v8_generate_resident_ids(
+    CKSessionV8 *session, const CKSessionGenerateRequestV8 *request,
+    const int32_t *prompt_ids, int32_t prompt_id_count,
+    ck_session_token_callback_v8 callback, void *user_data,
+    CKSessionGenerateResultV8 *result, CKSessionResidentV8 *resident);
+
 /* One already-preprocessed visual block between exact rendered token segments.
  * Buffers remain caller-owned and immutable until generate_visual returns.
  * prefix_float_count must equal prefix_tokens * prefix_width (including any

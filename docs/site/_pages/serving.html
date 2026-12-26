@@ -270,6 +270,42 @@ anyone up.</p>
     <figcaption>Request lifecycle and two-request timeline for the default path. Every transition shown exists in code today; sources in the diagram footer.</figcaption>
 </figure>
 
+<h3 id="resident-prefix">Resuming evaluated text in memory</h3>
+<p>Rebuild with <code>make ck-session-v8</code>. For a trusted loopback
+  server add <code>--resident-prefix</code> to the v8 serve command.
+  The default keeps one live sequence. For two, add
+  <code>--resident-slots 2 --resident-extra-bytes 3000000000</code>.
+  The byte value is an example ceiling on additional generated state arenas.
+  The bundle must support sequence switching for extra slots. Up to three
+  sequences share model weights and execute one at a time. Batch HTTP and
+  checkpoint caching are separate, mutually exclusive modes.</p>
+<p>Use stable user and conversation identifiers. Anonymous requests share
+  one owner. These keys do not authenticate clients. A new owner evicts
+  the least recently used idle slot when full. Restarting drops all state.
+  The server retains evaluated token IDs, including assistant tokens,
+  and checks the native generation and active position under the session
+  lock. A final sampled token can still be pending. No checkpoint is
+  copied on a hit. A changed or shorter history requires cold execution.
+  An identical history also runs cold because the server saves no logits.
+  Chat templates can change earlier IDs when re-rendering reasoning or tools.</p>
+<p>Only a strict token extension resumes. New rows run through decode until
+  a certified multi-row append boundary is available. Some bundles require
+  decode for the entire suffix. This can be slower for large additions.
+  Prefill and decode arithmetic may differ. Check numerical parity for
+  your bundle before enabling the mode. A hit alone cannot certify it.</p>
+<p>Inspect <code>performance.prefix_cache</code> on Responses or
+  <code>cke_performance.prefix_cache</code> on Chat. Link request IDs via
+  <code>previous_request_id</code> and the opaque resident <code>session_id</code>.
+  Compare <code>matching_tokens</code>, <code>reused_tokens</code>,
+  <code>suffix_tokens</code>, <code>decode_prompt_rows</code> and
+  <code>committed_tokens</code>. Timing per input row counts computed rows only.
+  Standard usage includes the full logical prompt and its cached count.</p>
+<pre><code>python -m server.resident_acceptance BUNDLE --extra-bytes 3000000000 --out probe.json</code></pre>
+<p>Run once per generated bundle. The synthetic test compares interleaved
+  A/B/A with uninterrupted C/C on the same schedule. Add <code>--chat</code>
+  to report two-turn template stability instead. Use <code>CK_TRACE_POS=1</code>
+  only on synthetic data since native traces include token IDs.</p>
+
 <h3 id="advancing-checkpoints">Reusing a growing text prompt</h3>
 <p>On a certified append bundle, <code>--prefix-checkpoint-cache-bytes</code>
   opts the serialized server into a bounded cache of native prompt snapshots.

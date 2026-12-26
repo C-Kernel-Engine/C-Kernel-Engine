@@ -392,6 +392,7 @@ typedef struct {
     const char *prompt_tokens_file;
     bool reject_prompt_token_truncation;
     bool continue_state;
+    CKSessionResidentV8 *resident;
     bool state_mutated;
     bool admission_rejected;
     const char *admission_message;
@@ -2787,11 +2788,20 @@ static int run_token_ids(ModelAPI *api, CLIOptions *opt, int32_t *ids, int n, in
                 existing_tokens < minimum ||
                 existing_tokens % alignment != 0 ||
                 existing_tokens % row_group != 0) {
-                fprintf(stderr, "Error: unsupported multi-token continuation split\n");
-                opt->admission_rejected = true;
-                opt->admission_message = "unsupported multi-token continuation split";
-                free(ids);
-                return -1;
+                if (opt->resident) {
+                    int rows = minimum < 1 || alignment < 2 || row_group < 1 ? n : 0;
+                    while (rows < n && (
+                           existing_tokens + (int64_t)rows < minimum ||
+                           (existing_tokens + (int64_t)rows) % alignment ||
+                           (existing_tokens + (int64_t)rows) % row_group)) ++rows;
+                    opt->resident->decode_rows = rows;
+                } else {
+                    fprintf(stderr, "Error: unsupported multi-token continuation split\n");
+                    opt->admission_rejected = true;
+                    opt->admission_message = "unsupported multi-token continuation split";
+                    free(ids);
+                    return -1;
+                }
             }
         }
     }
@@ -2879,7 +2889,19 @@ static int run_token_ids(ModelAPI *api, CLIOptions *opt, int32_t *ids, int n, in
             return -1;
         }
     } else {
-        if (api->embed(ids, n) != 0) {
+        if (opt->resident && opt->continue_state && n == 1)
+            opt->resident->decode_rows = 1;
+        const int bridge = opt->resident ? opt->resident->decode_rows : 0;
+        for (int i = 0; i < bridge; ++i) {
+            if (cli_cancel_requested(opt)) goto prefill_done;
+            if (api->decode(ids[i], NULL) != 0 ||
+                api->get_active_tokens() != existing_tokens + i + 1) {
+                if (cli_cancel_requested(opt)) goto prefill_done;
+                free(ids);
+                return -1;
+            }
+        }
+        if (bridge < n && api->embed(ids + bridge, n - bridge) != 0) {
             if (cli_cancel_requested(opt)) goto prefill_done;
             fprintf(stderr, "[Model] embed failed\n");
             free(ids);
@@ -2887,6 +2909,10 @@ static int run_token_ids(ModelAPI *api, CLIOptions *opt, int32_t *ids, int n, in
         }
 
         if (cli_cancel_requested(opt)) goto prefill_done;
+        if (opt->resident && api->get_active_tokens() != existing_tokens + n) {
+            free(ids);
+            return -1;
+        }
         if (api->forward(NULL) != 0) {
             fprintf(stderr, "[Model] forward failed\n");
             free(ids);
@@ -5936,6 +5962,11 @@ struct CKSessionV8 {
     int batch_poisoned;
     unsigned batch_poison_reset_mask;
     int checkpoint_ready;
+    uint64_t state_generation;
+    uint64_t resident_ticket[3];
+    uint32_t extra_states;
+    void *resident_arena[2];
+    uint64_t resident_handle[3];
 };
 
 static void session_progress_set_phase(CKSessionV8 *session, int phase) {
@@ -6073,10 +6104,62 @@ fail:
     return failure_status;
 }
 
+static void release_resident_states(CKSessionV8 *session) {
+    while (session->extra_states) {
+        uint32_t index = session->extra_states--;
+        session->api.sequence_destroy(session->resident_handle[index]);
+        free(session->resident_arena[index - 1]);
+    }
+}
+
+int ck_session_v8_enable_resident_slots(CKSessionV8 *session, uint32_t slots,
+                                         size_t budget, size_t *needed_bytes) {
+    if (!session || !needed_bytes || slots < 2 || slots > 3)
+        return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
+    if (pthread_mutex_trylock(&session->generation_lock) != 0)
+        return CK_SESSION_V8_ERROR_BUSY;
+    int rc = CK_SESSION_V8_ERROR_CAPABILITY;
+    *needed_bytes = 0;
+    size_t bytes = 0, alignment = 0;
+    ModelAPI *api = &session->api;
+    if (session->batch_enabled || session->extra_states ||
+        !(api->descriptor.capabilities & CK_MODEL_CAP_SEQUENCE_STATE_SWITCH) ||
+        !api->sequence_default || !api->sequence_create || !api->sequence_destroy ||
+        !api->sequence_activate || !api->sequence_requirements ||
+        api->sequence_requirements(&bytes, &alignment) || !bytes ||
+        bytes > SIZE_MAX / (slots - 1) || alignment < sizeof(void *) ||
+        (alignment & (alignment - 1))) goto done;
+    *needed_bytes = bytes * (slots - 1);
+    if (*needed_bytes > budget) {
+        rc = CK_SESSION_V8_ERROR_BUFFER_TOO_SMALL;
+        goto done;
+    }
+    session->resident_handle[0] = api->sequence_default();
+    if (!session->resident_handle[0]) goto done;
+    for (uint32_t i = 1; i < slots; ++i) {
+        void *arena = NULL;
+        if (posix_memalign(&arena, alignment, bytes) ||
+            api->sequence_create(arena, bytes, &session->resident_handle[i]) ||
+            !session->resident_handle[i]) {
+            free(arena);
+            release_resident_states(session);
+            rc = CK_SESSION_V8_ERROR_RUNTIME;
+            goto done;
+        }
+        session->resident_arena[i - 1] = arena;
+        session->extra_states++;
+    }
+    rc = CK_SESSION_V8_OK;
+done:
+    pthread_mutex_unlock(&session->generation_lock);
+    return rc;
+}
+
 void ck_session_v8_close(CKSessionV8 *session) {
     if (!session) return;
     ck_session_v8_cancel(session);
     pthread_mutex_lock(&session->generation_lock);
+    release_resident_states(session);
     if (session->batch_enabled) {
         for (int i = 0; i < 2; ++i) {
             if (session->batch_slot[i].handle && session->api.sequence_destroy)
@@ -6288,6 +6371,7 @@ static int session_run_visual(CKSessionV8 *session, CLIOptions *opt,
     g_prefill_time_ms = g_decode_time_ms = 0.0;
     g_decode_count = 0;
     opt->state_mutated = true;
+    session->resident_ticket[0] = 0;
     session->checkpoint_ready = 0;
     api->kv_reset();
     int status = api->forward_segments_grid_ex(v->tokens_before,
@@ -6323,7 +6407,7 @@ static int ck_session_v8_generate_impl(
     const CKSessionVisualInputV8 *visual,
     ck_session_token_callback_v8 callback,
     void *user_data,
-    CKSessionGenerateResultV8 *result) {
+    CKSessionGenerateResultV8 *result, CKSessionResidentV8 *resident) {
     if (!session || !request || !request->user_text || !result ||
         (prompt_ids && prompt_id_count <= 0) ||
         (!prompt_ids && prompt_id_count != 0) ||
@@ -6376,7 +6460,20 @@ static int ck_session_v8_generate_impl(
     }
     const bool continue_state =
         (request->flags & CK_SESSION_REQUEST_CONTINUE_STATE) != 0;
-    if (continue_state &&
+    uint32_t slot = resident ? resident->slot : 0;
+    if (resident) {
+        resident->decode_rows = 0;
+        if (!session->api.get_active_tokens || !session->api.kv_reset ||
+            !session->api.decode || slot > session->extra_states || (continue_state
+                ? (!resident->generation || resident->generation != session->resident_ticket[slot])
+                : (resident->generation || resident->position))) {
+            free(owned_ids);
+            pthread_mutex_unlock(&session->generation_lock);
+            return session_error(session, CK_SESSION_V8_ERROR_INVALID_ARGUMENT,
+                                 "invalid or stale resident position");
+        }
+    }
+    if (!resident && continue_state &&
         (!(request->flags & CK_SESSION_REQUEST_RAW_PROMPT) ||
          !session->checkpoint_ready || !session->api.get_active_tokens)) {
         free(owned_ids);
@@ -6385,6 +6482,22 @@ static int ck_session_v8_generate_impl(
                              "continuation requires a checked prefix and raw suffix");
     }
 
+    if (slot && session->api.sequence_activate(session->resident_handle[slot])) {
+        free(owned_ids);
+        pthread_mutex_unlock(&session->generation_lock);
+        return CK_SESSION_V8_ERROR_RUNTIME;
+    }
+    if (resident && continue_state && resident->position != session->api.get_active_tokens()) {
+        free(owned_ids);
+        if (slot && session->api.sequence_activate(session->resident_handle[0])) {
+            session->checkpoint_ready = 0;
+            memset(session->resident_ticket, 0, sizeof(session->resident_ticket));
+            pthread_mutex_unlock(&session->generation_lock);
+            return CK_SESSION_V8_ERROR_RUNTIME;
+        }
+        pthread_mutex_unlock(&session->generation_lock);
+        return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
+    }
     memset((char *)result + 2 * sizeof(uint32_t), 0,
             sizeof(*result) - 2 * sizeof(uint32_t));
     pthread_mutex_lock(&session->progress_lock);
@@ -6413,6 +6526,8 @@ static int ck_session_v8_generate_impl(
     opt.reject_prompt_token_truncation =
         (request->flags & CK_SESSION_REQUEST_REJECT_PROMPT_TRUNCATION) != 0;
     opt.continue_state = continue_state;
+    opt.resident = resident;
+    if (resident) opt.reject_prompt_token_truncation = true;
     opt.ignore_eos = (request->flags & CK_SESSION_REQUEST_IGNORE_EOS) != 0;
     opt.timestamps = (request->flags & CK_SESSION_REQUEST_TIMESTAMPS) != 0;
     opt.quiet_output = true;
@@ -6428,6 +6543,13 @@ static int ck_session_v8_generate_impl(
         ? run_token_ids(&session->api, &opt, owned_ids, prompt_id_count,
                         prompt_id_count)
         : run_prompt(&session->api, &opt, request->user_text);
+    if (resident && status == 0 && result->stop_reason != CK_SESSION_STOP_CANCELLED) {
+        int position = session->api.get_active_tokens();
+        int64_t prompt_end = (int64_t)resident->position + prompt_id_count;
+        if (!opt.state_mutated || result->stop_reason == CK_SESSION_STOP_RUNTIME_ERROR ||
+            position < prompt_end || position > prompt_end + result->generated_tokens)
+            status = -1;
+    }
     if (status != 0) {
         session_error(session,
                       opt.admission_rejected ? CK_SESSION_V8_ERROR_INVALID_ARGUMENT :
@@ -6447,9 +6569,20 @@ static int ck_session_v8_generate_impl(
         opt.state_mutated && session->api.kv_reset) {
         session->api.kv_reset();
     }
+    const bool valid = opt.state_mutated && !visual && status == 0 &&
+        result->stop_reason != CK_SESSION_STOP_CANCELLED;
     if (opt.state_mutated) {
-        session->checkpoint_ready = !visual && status == 0 &&
-            result->stop_reason != CK_SESSION_STOP_CANCELLED;
+        if (!slot) session->checkpoint_ready = valid;
+        session->resident_ticket[slot] = resident && valid ? ++session->state_generation : 0;
+    }
+    if (resident) {
+        resident->generation = valid ? session->resident_ticket[slot] : 0;
+        resident->position = valid ? session->api.get_active_tokens() : 0;
+    }
+    if (slot && session->api.sequence_activate(session->resident_handle[0])) {
+        status = -1;
+        session->checkpoint_ready = 0;
+        memset(session->resident_ticket, 0, sizeof(session->resident_ticket));
     }
     session_progress_set_phase(session, CK_SESSION_PROGRESS_COMPLETE);
     pthread_mutex_unlock(&session->generation_lock);
@@ -6463,7 +6596,7 @@ int ck_session_v8_generate(CKSessionV8 *session,
                            ck_session_token_callback_v8 callback, void *user_data,
                            CKSessionGenerateResultV8 *result) {
     return ck_session_v8_generate_impl(session, request, NULL, 0, NULL,
-                                       callback, user_data, result);
+                                       callback, user_data, result, NULL);
 }
 
 int ck_session_v8_generate_ids(CKSessionV8 *session,
@@ -6476,7 +6609,7 @@ int ck_session_v8_generate_ids(CKSessionV8 *session,
         return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
     return ck_session_v8_generate_impl(session, request, prompt_ids,
                                        prompt_id_count, NULL, callback, user_data,
-                                       result);
+                                       result, NULL);
 }
 
 int ck_session_v8_generate_visual(CKSessionV8 *session,
@@ -6488,7 +6621,16 @@ int ck_session_v8_generate_visual(CKSessionV8 *session,
         visual->abi_version != CK_SESSION_ABI_V8_VERSION)
         return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
     return ck_session_v8_generate_impl(session, request, NULL, 0, visual,
-                                       callback, user_data, result);
+                                       callback, user_data, result, NULL);
+}
+
+int ck_session_v8_generate_resident_ids(
+    CKSessionV8 *session, const CKSessionGenerateRequestV8 *request,
+    const int32_t *ids, int32_t count, ck_session_token_callback_v8 callback,
+    void *user_data, CKSessionGenerateResultV8 *result, CKSessionResidentV8 *resident) {
+    if (!resident || !ids || count <= 0) return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
+    return ck_session_v8_generate_impl(session, request, ids, count, NULL,
+                                       callback, user_data, result, resident);
 }
 
 int ck_session_v8_prefill_ids(CKSessionV8 *session,
@@ -6556,6 +6698,7 @@ int ck_session_v8_prefill_ids(CKSessionV8 *session,
         session->api.set_cancel_flag(&session->cancel_requested);
     if (session->api.set_progress_callback)
         session->api.set_progress_callback(session_progress_layer, session);
+    session->resident_ticket[0] = 0;
     session->checkpoint_ready = 0;
     if (!continuing) session->api.kv_reset();
     if (session->api.embed(tokens, token_count) != 0 ||
@@ -6632,6 +6775,7 @@ int ck_session_v8_reset(CKSessionV8 *session) {
         return CK_SESSION_V8_ERROR_BUSY;
     }
     if (session->api.kv_reset) session->api.kv_reset();
+    memset(session->resident_ticket, 0, sizeof(session->resident_ticket));
     session->checkpoint_ready = 0;
     atomic_store_explicit(&session->cancel_requested, 0, memory_order_relaxed);
     pthread_mutex_unlock(&session->generation_lock);
@@ -6695,7 +6839,10 @@ int ck_session_v8_checkpoint_restore(CKSessionV8 *session,
     status = handle && session->api.checkpoint_restore(
         handle, snapshot, snapshot_bytes) == 0
         ? CK_SESSION_V8_OK : CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
-    if (status == CK_SESSION_V8_OK) session->checkpoint_ready = 1;
+    if (status == CK_SESSION_V8_OK) {
+        session->resident_ticket[0] = 0;
+        session->checkpoint_ready = 1;
+    }
     pthread_mutex_unlock(&session->generation_lock);
     return status;
 }
@@ -6718,6 +6865,10 @@ int ck_session_v8_batch2_enable(CKSessionV8 *session, size_t max_extra_bytes,
         pthread_mutex_unlock(&session->generation_lock);
         return *needed_bytes <= max_extra_bytes
             ? CK_SESSION_V8_OK : CK_SESSION_V8_ERROR_BUFFER_TOO_SMALL;
+    }
+    if (session->extra_states) {
+        pthread_mutex_unlock(&session->generation_lock);
+        return CK_SESSION_V8_ERROR_BUSY;
     }
     const uint64_t required = CK_MODEL_CAP_SEQUENCE_STATE_SWITCH |
         CK_MODEL_CAP_BATCH_DECODE_TWO_ROWS;

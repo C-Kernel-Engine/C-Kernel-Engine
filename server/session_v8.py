@@ -106,6 +106,11 @@ class _GenerateRequest(ctypes.Structure):
     ]
 
 
+class _Resident(ctypes.Structure):
+    _fields_ = [("generation", ctypes.c_uint64), ("position", ctypes.c_int32),
+                ("decode_rows", ctypes.c_int32), ("slot", ctypes.c_uint32)]
+
+
 class _GenerateResult(ctypes.Structure):
     _fields_ = [
         ("struct_size", ctypes.c_uint32),
@@ -287,12 +292,14 @@ def _configure_abi(lib: Any, name: str) -> None:
         fn.argtypes = [ctypes.c_void_p, ctypes.c_void_p,
                        ctypes.POINTER(_VisualInput), ctypes.c_void_p,
                        ctypes.c_void_p, ctypes.POINTER(_GenerateResult)]
-    elif name == "ck_session_v8_generate_ids":
+    elif name in ("ck_session_v8_generate_ids", "ck_session_v8_generate_resident_ids"):
         fn.restype = ctypes.c_int
         fn.argtypes = [ctypes.c_void_p, ctypes.c_void_p,
                        ctypes.POINTER(ctypes.c_int32), ctypes.c_int32,
                        ctypes.c_void_p, ctypes.c_void_p,
                        ctypes.POINTER(_GenerateResult)]
+        if name == "ck_session_v8_generate_resident_ids":
+            fn.argtypes = [*fn.argtypes, ctypes.POINTER(_Resident)]
     elif name == "ck_session_v8_get_progress":
         fn.restype = ctypes.c_int
         fn.argtypes = [ctypes.c_void_p, ctypes.POINTER(_Progress)]
@@ -675,6 +682,23 @@ class SessionV8:
                 raise SessionError(-7, "generated stop-token count changed")
             return tuple(int(output[i]) for i in range(count))
 
+    def enable_resident_slots(self, slots: int, budget: int) -> int:
+        if slots not in (2, 3) or not 0 <= budget <= ctypes.c_size_t(-1).value:
+            raise ValueError("invalid resident slot count or byte budget")
+        with self._lock:
+            if not self.session:
+                raise SessionError(-6, "closed native session")
+            fn = self.lib.ck_session_v8_enable_resident_slots
+            fn.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_size_t,
+                           ctypes.POINTER(ctypes.c_size_t)]
+            fn.restype = ctypes.c_int
+            needed = ctypes.c_size_t()
+            status = fn(self.session, slots, budget, ctypes.byref(needed))
+            if needed.value > budget:
+                raise ValueError(f"resident slots need {needed.value} extra bytes")
+            _raise_native_error(self.lib, self.session, "enable_resident_slots", status)
+            return needed.value
+
     def checkpoint_requirements(self) -> tuple[int, int]:
         with self._lock:
             if self.session is None:
@@ -976,6 +1000,7 @@ class SessionV8:
         stop_at_eos: bool = False,
         prompt_ids: Sequence[int] | None = None,
         _visual_input: _VisualInput | None = None,
+        resident: tuple[int, int, int] | None = None,
     ) -> dict[str, Any]:
         request = _GenerateRequest(
             struct_size=ctypes.sizeof(_GenerateRequest),
@@ -995,6 +1020,10 @@ class SessionV8:
         if stop_at_eos:
             stop_markers.append("<eos>")
 
+        receipt = _Resident(resident[0], resident[1], 0, resident[2]) if resident is not None else None
+        if receipt is not None and (prompt_ids is None or _visual_input is not None):
+            raise ValueError("resident execution requires exact text token IDs")
+        sampled: list[int] = []
         emitted: list[str] = []
         visible_len = 0
         buffered = ""
@@ -1005,6 +1034,8 @@ class SessionV8:
         def callback(_user_data, token_id, text_bytes, text_len, _sequence_index):
             nonlocal buffered, callback_stopped, last_token_id, visible_len
             last_token_id = int(token_id)
+            if receipt is not None:
+                sampled.append(last_token_id)
             text = ctypes.string_at(text_bytes, text_len).decode("utf-8", "replace")
             emitted.append(text)
             # Retain only a possible stop-marker prefix between callbacks.
@@ -1056,14 +1087,17 @@ class SessionV8:
                     any(type(token) is not int or not 0 <= token <= 0x7FFFFFFF
                         for token in prompt_ids)):
                 raise ValueError("invalid exact prompt token IDs")
+            symbol = ("ck_session_v8_generate_resident_ids" if receipt is not None
+                      else "ck_session_v8_generate_ids")
             try:
-                _configure_abi(self.lib, "ck_session_v8_generate_ids")
+                _configure_abi(self.lib, symbol)
             except AttributeError as exc:
                 raise SessionError(-5, "native exact-token generation is unavailable") from exc
             values = (ctypes.c_int32 * len(prompt_ids))(*prompt_ids)
-            status = self.lib.ck_session_v8_generate_ids(
+            extra = (ctypes.byref(receipt),) if receipt is not None else ()
+            status = getattr(self.lib, symbol)(
                 self.session, ctypes.byref(request), values, len(prompt_ids),
-                callback, None, ctypes.byref(result))
+                callback, None, ctypes.byref(result), *extra)
         if status == self.CK_OK and not callback_stopped:
             final_text = truncate_stop_markers("".join(emitted), stop_markers)
             pending = final_text[visible_len:]
@@ -1079,13 +1113,22 @@ class SessionV8:
                 msg += f": {native_msg}"
             exc_cls = _SESSION_STATUS_EXCEPTIONS.get(status, SessionError)
             raise exc_cls(status, msg)
-        return {
+        data = {
             "prompt_tokens": int(result.prompt_tokens),
             "generated_tokens": int(result.generated_tokens),
             "stop_reason": int(result.stop_reason),
             "prefill_time_ms": float(result.prefill_time_ms),
             "decode_time_ms": float(result.decode_time_ms),
         }
+
+        if receipt is not None and receipt.generation:
+            committed = receipt.position - resident[1] - len(prompt_ids)
+            if not 0 <= committed <= len(sampled) or len(sampled) != result.generated_tokens:
+                raise SessionError(-6, "resident token accounting mismatch")
+            # Private data, consumed by the lease owner before response assembly.
+            data["_resident"] = (receipt.generation, receipt.position,
+                                 receipt.decode_rows, tuple(sampled[:committed]))
+        return data
 
     def cancel(self) -> None:
         self.lib.ck_session_v8_cancel(self.session)

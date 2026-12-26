@@ -295,6 +295,12 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         "--request-prompt-byte-cap", type=int, default=None,
         help="Optional rendered-prompt UTF-8 byte limit, independent of model token capacity",
     )
+    parser.add_argument("--resident-slots", type=int, choices=(1, 2, 3), default=1,
+                        help="Total sequential resident arenas including the default")
+    parser.add_argument("--resident-extra-bytes", type=int, default=0,
+                        help="Memory budget for additional resident arenas")
+    parser.add_argument("--resident-prefix", action="store_true",
+                        help="Experimental single-user loopback text continuation. Exact evaluated IDs only.")
     parser.add_argument(
         "--prefix-checkpoint-cache-bytes", type=int, default=None,
         help="Opt in to one exact-token prefix checkpoint with this total byte budget; requires a certified append bundle",
@@ -424,6 +430,8 @@ def main(argv: list[str] | None = None) -> int:
         argv = argv[1:]
 
     args = _build_arg_parser().parse_args(argv)
+    if args.resident_prefix and args.host not in ("127.0.0.1", "::1", "localhost"):
+        raise ValueError("--resident-prefix requires a trusted loopback server")
 
     if args.no_build and args.serving_variant is not None:
         raise ValueError("--serving-variant requires bundle construction; use the explicit serving resolver for an existing bundle")
@@ -656,6 +664,9 @@ def main(argv: list[str] | None = None) -> int:
             allow_untemplated=args.no_chat_template and args.allow_raw_prompt,
             batch_http=batch_http,
             prefix_cache_bytes=args.prefix_checkpoint_cache_bytes,
+            resident_prefix=args.resident_prefix,
+            resident_slots=args.resident_slots,
+            resident_extra_bytes=args.resident_extra_bytes,
         )
     except Exception:
         if batch_http is not None:
