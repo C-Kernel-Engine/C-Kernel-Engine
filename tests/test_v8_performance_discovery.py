@@ -56,3 +56,9 @@ def test_quantized_oracle_is_discoverable():
     assert entry["source_available"] and entry["kind"] == "related"
     assert "make performance-plan-gemv" in entry["command"]
     assert "nonzero" in entry["summary"]
+
+
+def test_cpu_placement_has_a_runnable_target():
+    entry, = inventory(query="heterogeneous ARM")["entries"]
+    assert entry["source_available"] and entry["id"] == "placement"
+    assert "make performance-plan-placement" in entry["command"]

@@ -1248,6 +1248,37 @@ taskset -c 0,2,4,6 make performance-plan-q6 \
 python -B version/v8/scripts/ck_run_v8.py run build/regression-runs/qwen2 \
   --run build/qwen2-tuned --context-len 1024 --generate-only --sweep-kernels --sweep-kernels-full</code></pre>
 
+  <h2 id="cpu-placement">Choose CPU groups before tuning tiles</h2>
+  <p>Linux process affinity limits which CPUs the CKE worker pool can use.
+    Inspect that set first. The placement probe selects one allowed thread
+    per physical core and compares each core class, each L3 domain, their
+    intersections and the full set. On Arm it uses the implementer and part
+    in MIDR when available. Elsewhere it can use core type or maximum
+    frequency as a hint. Neither frequency nor capacity measures bandwidth.</p>
+  <pre><code>python3 benchmarks/plan_cpu_placement.py --inventory --out build/masks.json
+make performance-plan-placement PLAN_ARGS="--singles --iters 15"</code></pre>
+  <p>On a Linux AArch64 target that supports integer dot products, add
+    <code>CK_ARM_ARCH=armv8.2-a+dotprod</code> to the make command.
+    Use <code>taskset</code> to restrict the starting CPU set, particularly
+    on hosts with more than 64 physical cores. Unset <code>CK_THREAD_AFFINITY</code>.
+    Each candidate starts a new process so cached topology and pool creation
+    reflect its mask. Linux may move workers inside the mask.</p>
+  <p>Read <code>build/cpu_placement.json</code>. Each mask measures a
+    checksummed 128 MiB streaming read and warm Q6_K × Q8_K projections
+    with 1 and 16 input rows and N = K = 1024. The report records library
+    hashes, cache sharing, dispatch budgets, timings and output digests.
+    A changed output blocks comparison. The fastest observed mask is advisory
+    for that shape. No route is installed. Streaming throughput includes
+    dispatch and cache effects and does not measure DRAM bus traffic.</p>
+  <p>Retest the actual generated model with identical inputs under several
+    masks. Measure prefill and decode separately. For a fixed placement,
+    minimize prefill time plus expected decode steps times latency per step.
+    A different worker budget for each phase requires a separate measurement
+    of switching cost. Keep the memory planner responsible for lifetimes,
+    alignment and workspace capacity. Never pool independent L3 sizes into
+    an assumed shared cache. Repeat under representative co-tenant load
+    before deploying on systems with unified CPU and GPU memory.</p>
+
   <h2 id="matched-gemv">Compare quantized CPU projections with llama.cpp</h2>
   <p>Build the pinned CPU oracle as described in the <a href="testing.html">testing guide</a>.
     Select one available Linux CPU and run the offline comparison.</p>

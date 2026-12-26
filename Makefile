@@ -4400,12 +4400,17 @@ performance-plan-gemv: $(BUILD_DIR)/libckernel_engine.so
 		status=$$?; echo "Matched GEMV results in $(BUILD_DIR)/gemv.jsonl"; exit $$status
 
 # Advisory benchmark only. Build a private trace-enabled copy of the dispatcher.
-.PHONY: performance-plan-q6
-performance-plan-q6: $(BUILD_DIR)/libckernel_engine.so
+.PHONY: performance-plan-q6 performance-plan-placement performance-plan-probe
+performance-plan-probe: $(BUILD_DIR)/libckernel_engine.so
 	$(CC) -O3 -march=native -fPIC -shared -DCK_Q6_BENCH_TRACE \
 		-Iinclude -Iversion/v8/src version/v8/src/ck_parallel_prefill_v8.c benchmarks/q6_bandwidth_probe.c \
 		-L$(BUILD_DIR) -lckernel_engine -lpthread -lm -Wl,-rpath,'$$ORIGIN' \
 		-o $(BUILD_DIR)/q6_plan_dispatch.so
+
+performance-plan-placement: performance-plan-probe
+	$(PYTHON) benchmarks/plan_cpu_placement.py --out $(BUILD_DIR)/cpu_placement.json $(PLAN_ARGS)
+
+performance-plan-q6: performance-plan-probe
 	$(PYTHON) benchmarks/plan_q6_prefill.py --out $(BUILD_DIR)/q6_performance_plan.json $(PLAN_ARGS)
 
 bench-q8-0-fp32-gemm: $(Q80_FP32_GEMM_BIN)
