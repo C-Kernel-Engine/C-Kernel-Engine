@@ -7,6 +7,24 @@
     The current CK prefill path is correct and auditable, but the Q4_K_M gap against llama.cpp is now mostly a layout and microkernel problem.
   </p>
 
+  <h2 id="q4-pack-geometry">Q4_K packing on prefill cache misses</h2>
+  <p>Measure preparation inside the generated request as well as the dot
+    products. A transient packed representation may be released at a phase
+    boundary. A microbenchmark that keeps the packed weights hot misses
+    that cost.</p>
+  <p>The pairwise split-min dispatcher partitions large VNNI x8 packing
+    jobs at eight-output boundaries. The final group owns its padding.
+    The active GEMM worker count, available groups and a 256 KiB output
+    budget per worker bound the dispatch. Small packs, nested calls and
+    load-time preparation keep the serial packer. Cache hits need no
+    packing. This changes neither the mathematical reduction nor the
+    retention policy.</p>
+  <p>Run <code>python -m pytest tests/test_v8_kernel_dispatch_policy.py</code>
+    for byte comparisons, worker dispatch counts, partial groups and
+    cache reuse. For model acceptance compare generated builds with the
+    same token IDs, affinity, weights and context. Check logits, position
+    and every persistent tensor before comparing prompt times.</p>
+
   <div class="alert alert-info">
     <strong>Current signal:</strong>
     Qwen3.5 0.8B Q4_K_M decode is close enough to be useful for model bring-up. The first safe perf lane showed

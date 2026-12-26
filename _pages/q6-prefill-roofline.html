@@ -10,6 +10,46 @@ permalink: /q6-prefill-roofline/
     Why the Q6_K x Q8_K 2D prefill scheduler is shape-gated instead of enabled globally.
   </p>
 
+  <h2 id="geometry">Measure, compile and replay a local geometry</h2>
+  <p>Start with a fixed numerical contract. The planner explores compact
+    four-row reuse for Q6_K weights and Q8_K inputs. Prepared weights,
+    strict parity, explicit tile overrides and slab reductions keep their
+    existing paths. The production defaults stay unchanged.</p>
+  <pre><code>make performance-planner-discovery PLAN_QUERY=geometry
+taskset -c 0-7 make performance-plan-q6 PLAN_ARGS="--threads 8 --calibrate build/cpu.json"
+taskset -c 0-7 make performance-plan-q6 PLAN_ARGS="--threads 8 --profile build/cpu.json --geometry --m 8 32 64 --from-lowered /path/to/lowered_prefill_call.json --iters 20 --header build/q6-local.h"</code></pre>
+  <p>Choose one logical CPU per physical core in a single L3 domain.
+    Use the same build, CPU set and worker count for calibration and replay.
+    For a single projection replace <code>--from-lowered ...</code> with
+    <code>--n 1024 --k 5120</code>. Each shape uses synthetic packed inputs.
+    Calibration measures read rates and a compute proxy. Neither measures
+    the actual DRAM traffic of the model.</p>
+  <ol>
+    <li>Rank tiles by the predicted warm time divided by estimated worker
+      utilization. Utilization counts useful output cells across complete
+      worker waves including partial tiles. Prefer L2 fit and fewer jobs
+      when estimates tie. Inspect <code>cases[].geometry.ranked</code>.</li>
+    <li>Measure the top three alongside the existing schedules. Require
+      byte equality with the row reference on every timed run. Select by
+      paired speedup on alternating rounds. Require at least 1.05 times
+      the default speed on both halves and on the ratio of medians, plus
+      wins in at least four fifths of held-out rounds.</li>
+    <li>Compile a private dispatch library and repeat on a different seed
+      without forcing tiles. Check the actual route. Drop failed choices
+      and rebuild until the exact remaining schedule passes. Inspect
+      <code>geometry.replays</code> and <code>verified_header</code> in
+      <code>build/q6_performance_plan.json</code>.</li>
+  </ol>
+  <p>The optional header requires a new output path. No stable winner
+    leaves the header absent. For a separate candidate bundle set
+    <code>CK_V8_EXTRA_CFLAGS="-include $PWD/build/q6-local.h"</code>
+    only for its v8 model compilation. The header checks shape and active
+    worker count. It cannot detect CPU migration or a different build.
+    Recalibrate after changes to hardware, placement, compiler or engine.
+    Keep the baseline bundle. Compare full logits and state at the same
+    positions, collect repeated model timings and use X-Ray before adopting
+    a schedule. A projection gain alone cannot predict application latency.</p>
+
   <div class="alert alert-info">
     <strong>Summary:</strong>
     the 2D scheduler is a load-balancing optimization, not a replacement for row-split prefill.
