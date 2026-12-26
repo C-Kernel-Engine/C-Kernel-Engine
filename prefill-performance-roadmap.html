@@ -3,12 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Prefill Performance Roadmap  | C-Kernel-Engine</title>
-    <meta name="description" content="C-Kernel-Engine documentation for a CPU-native AI runtime, kernels, code generation, training, and inference on Linux systems.">
+    <title>CPU prefill benchmarks and performance roadmap | C-Kernel-Engine</title>
+    <meta name="description" content="Compare June and December 2026 Qwen and Gemma prefill and decode on Intel and AMD. See how the v8 compiler uses a measured Q6 performance plan.">
     <meta name="robots" content="index,follow">
     <link rel="canonical" href="https://c-kernel-engine.github.io/C-Kernel-Engine/prefill-performance-roadmap.html">
-    <meta property="og:title" content="Prefill Performance Roadmap  | C-Kernel-Engine">
-    <meta property="og:description" content="C-Kernel-Engine documentation for a CPU-native AI runtime, kernels, code generation, training, and inference on Linux systems.">
+    <meta property="og:title" content="CPU prefill benchmarks and performance roadmap | C-Kernel-Engine">
+    <meta property="og:description" content="Compare June and December 2026 Qwen and Gemma prefill and decode on Intel and AMD. See how the v8 compiler uses a measured Q6 performance plan.">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://c-kernel-engine.github.io/C-Kernel-Engine/prefill-performance-roadmap.html">
     <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
@@ -1029,11 +1029,207 @@
     </header>
     <main>
 
-<div class="container">
+<style>
+  .prefill-report { overflow-wrap: anywhere }
+  .prefill-report .alert { display: block }
+  .prefill-report .measure { width: 100% }
+  .prefill-report .measure td:not(:first-child) { white-space: nowrap }
+  @media (max-width: 800px) {
+    .prefill-report > table { display: block; overflow-x: auto }
+    .prefill-report pre { white-space: pre-wrap }
+  }
+</style>
+<div class="container prefill-report">
   <h1>Prefill Performance Roadmap</h1>
   <p class="lead">
-    The current CK prefill path is correct and auditable, but the Q4_K_M gap against llama.cpp is now mostly a layout and microkernel problem.
+    On Qwen3.5 0.8B Q4_K_M, the December CKE build processed a 128-token prompt 4.9× as fast as the June build on a Core i7-14700T and 3.6× as fast on a Ryzen 9 9950X3D. Against the same pinned llama.cpp revision, the i7 trials split three apiece. On Ryzen, CKE reached 53% of the reference rate. Qwen3.5 decode slowed on both hosts.
   </p>
+  <p>See <a href="#performance-plan">how the compiler uses a performance plan</a> to choose work for each CPU
+    and how we measure the distance to a modeled hardware limit.</p>
+  <section id="pp128">
+    <h2>128-token prefill on two CPUs · 26 December 2026</h2>
+    <p>How much faster does the same model process a prompt after six months of CKE changes?
+      We compared CKE <code>a1ac8d8399</code> and <code>510ad8d4e3</code> with llama.cpp <code>c0c90515ab</code> on each host.
+      The June and December columns below are measurements from this replay.
+      Each rate is the median of six requests. Higher is faster. Read the CPU and model together. The i7 used eight performance cores and four efficiency cores.</p>
+    <figure class="pp128-chart" style="margin:1.25em 0;padding:1em;border:1px solid #82959677;border-radius:10px">
+<figcaption style="margin:0 0 1em;text-align:left"><strong>Qwen prefill as a share of llama.cpp throughput</strong><br>June and December CKE builds on a shared scale. The vertical line marks 100%.</figcaption>
+<div style="margin:.85em 0 .3em;font-weight:600">Qwen3.5 0.8B · i7 mixed</div>
+<div style="display:flex;align-items:center;gap:.5em;font-size:.91em;font-variant-numeric:tabular-nums"><span style="width:2.5em">Jun</span><div aria-hidden="true" style="background:#82959620;flex:1;position:relative"><div style="height:.77em;width:12.333%;background:#8998a8"></div><div style="position:absolute;top:-.3em;bottom:-.3em;left:55.5556%;border-left:2px solid currentColor"></div></div><span style="text-align:right;width:3.6em">22.2%</span></div>
+<div style="display:flex;align-items:center;gap:.5em;font-size:.91em;font-variant-numeric:tabular-nums"><span style="width:2.5em">Dec</span><div aria-hidden="true" style="background:#82959620;flex:1;position:relative"><div style="height:.77em;width:60.854%;background:#139784"></div><div style="position:absolute;top:-.3em;bottom:-.3em;left:55.5556%;border-left:2px solid currentColor"></div></div><span style="text-align:right;width:3.6em">109.5%</span></div>
+<div style="margin:.85em 0 .3em;font-weight:600">Qwen3.5 0.8B · Ryzen 9</div>
+<div style="display:flex;align-items:center;gap:.5em;font-size:.91em;font-variant-numeric:tabular-nums"><span style="width:2.5em">Jun</span><div aria-hidden="true" style="background:#82959620;flex:1;position:relative"><div style="height:.77em;width:8.186%;background:#8998a8"></div><div style="position:absolute;top:-.3em;bottom:-.3em;left:55.5556%;border-left:2px solid currentColor"></div></div><span style="text-align:right;width:3.6em">14.7%</span></div>
+<div style="display:flex;align-items:center;gap:.5em;font-size:.91em;font-variant-numeric:tabular-nums"><span style="width:2.5em">Dec</span><div aria-hidden="true" style="background:#82959620;flex:1;position:relative"><div style="height:.77em;width:29.546%;background:#139784"></div><div style="position:absolute;top:-.3em;bottom:-.3em;left:55.5556%;border-left:2px solid currentColor"></div></div><span style="text-align:right;width:3.6em">53.2%</span></div>
+<div style="margin:.85em 0 .3em;font-weight:600">Qwen2 0.5B · i7 mixed</div>
+<div style="display:flex;align-items:center;gap:.5em;font-size:.91em;font-variant-numeric:tabular-nums"><span style="width:2.5em">Jun</span><div aria-hidden="true" style="background:#82959620;flex:1;position:relative"><div style="height:.77em;width:16.023%;background:#8998a8"></div><div style="position:absolute;top:-.3em;bottom:-.3em;left:55.5556%;border-left:2px solid currentColor"></div></div><span style="text-align:right;width:3.6em">28.8%</span></div>
+<div style="display:flex;align-items:center;gap:.5em;font-size:.91em;font-variant-numeric:tabular-nums"><span style="width:2.5em">Dec</span><div aria-hidden="true" style="background:#82959620;flex:1;position:relative"><div style="height:.77em;width:88.269%;background:#139784"></div><div style="position:absolute;top:-.3em;bottom:-.3em;left:55.5556%;border-left:2px solid currentColor"></div></div><span style="text-align:right;width:3.6em">158.9%</span></div>
+<div style="margin:.85em 0 .3em;font-weight:600">Qwen2 0.5B · Ryzen 9</div>
+<div style="display:flex;align-items:center;gap:.5em;font-size:.91em;font-variant-numeric:tabular-nums"><span style="width:2.5em">Jun</span><div aria-hidden="true" style="background:#82959620;flex:1;position:relative"><div style="height:.77em;width:7.802%;background:#8998a8"></div><div style="position:absolute;top:-.3em;bottom:-.3em;left:55.5556%;border-left:2px solid currentColor"></div></div><span style="text-align:right;width:3.6em">14.0%</span></div>
+<div style="display:flex;align-items:center;gap:.5em;font-size:.91em;font-variant-numeric:tabular-nums"><span style="width:2.5em">Dec</span><div aria-hidden="true" style="background:#82959620;flex:1;position:relative"><div style="height:.77em;width:36.061%;background:#139784"></div><div style="position:absolute;top:-.3em;bottom:-.3em;left:55.5556%;border-left:2px solid currentColor"></div></div><span style="text-align:right;width:3.6em">64.9%</span></div>
+<small>Ratio of median rates on each CPU. Shared machines and overlapping timing ranges limit comparisons.</small></figure>
+<div style="overflow-x:auto" role="region" tabindex="0" aria-label="Rates in tokens per second. PP denotes prefill. Top 1 counts matches with llama.cpp out of nine rows.">
+<table class="measure" style="font-variant-numeric:tabular-nums"><caption>Rates in tokens per second. PP denotes prefill. Top 1 counts matches with llama.cpp out of nine rows.</caption>
+<thead><tr><th scope="col">Model</th><th scope="col">CPU</th><th scope="col">June PP</th><th scope="col">Dec PP</th><th scope="col">llama.cpp PP</th><th scope="col">Dec / June</th><th scope="col">Decode Dec / llama.cpp</th><th scope="col">Top 1 June → Dec</th></tr></thead>
+<tbody>
+<tr><td>Qwen3.5 0.8B Q4_K_M</td><td>i7 mixed</td><td>96.4</td><td>475.8</td><td>434.3</td><td>4.93×</td><td>32.9 / 50.3</td><td>4 → 9</td></tr>
+<tr><td>Qwen3.5 0.8B Q4_K_M</td><td>Ryzen 9</td><td>225.0</td><td>812.3</td><td>1527.3</td><td>3.61×</td><td>47.4 / 74.3</td><td>4 → 9</td></tr>
+<tr><td>Qwen2 0.5B Q4_K_M</td><td>i7 mixed</td><td>128.9</td><td>710.2</td><td>447.0</td><td>5.51×</td><td>70.6 / 91.9</td><td>7 → 9</td></tr>
+<tr><td>Qwen2 0.5B Q4_K_M</td><td>Ryzen 9</td><td>274.0</td><td>1266.5</td><td>1951.2</td><td>4.62×</td><td>103.3 / 118.6</td><td>9 → 9</td></tr>
+<tr><td>Gemma 3 270M Q5_K_M</td><td>i7 mixed</td><td>36.1</td><td>786.2</td><td>1296.4</td><td>21.78×</td><td>107.8 / 125.2</td><td>2 → 5</td></tr>
+<tr><td>Gemma 3 270M Q5_K_M</td><td>Ryzen 9</td><td>105.6</td><td>859.3</td><td>2687.2</td><td>8.14×</td><td>131.4 / 196.4</td><td>2 → 7</td></tr>
+</tbody></table>
+</div>
+    <p>Qwen2 showed the clearest i7 prefill lead. December CKE reached 710 versus 447 tok/s and finished ahead in all six trials. The reference decoded faster at 92 versus 71 tok/s. On Ryzen, Qwen2 prefill rose from 14% to 65% of the reference rate and Qwen3.5 from 15% to 53%. These ratios compare the two CKE builds with a fixed reference.</p>
+    <p>The December Qwen builds matched llama.cpp’s highest-scoring token on all nine rows. Full logits differed. Gemma 3 still chose a different first token, so its timings are diagnostic. We repeated ID 100 for prefill, then forced IDs 101–108 one at a time. Quality needs a separate evaluation on natural prompts.</p>
+
+    <h3>What changed when we repeated the test?</h3>
+    <p>On the i7’s twelve efficiency cores alone, December CKE processed 151 versus 147 tok/s on Qwen3.5 and 238 versus 193 on Qwen2. The ranges overlapped. A second Ryzen run on Qwen3.5 gave 196 → 782 tok/s against 1,488 for llama.cpp. The ratio stayed near 53%. The raw download retains the loaded i7 pilot separately.</p>
+    <details>
+      <summary>Additional placements and reruns</summary>
+      <div style="overflow-x:auto" role="region" tabindex="0" aria-label="Supplementary checks. Median tokens per second in a separate series.">
+<table class="measure" style="font-variant-numeric:tabular-nums"><caption>Supplementary checks. Median tokens per second in a separate series.</caption>
+<thead><tr><th scope="col">Model</th><th scope="col">Placement</th><th scope="col">June PP</th><th scope="col">Dec PP</th><th scope="col">llama.cpp PP</th><th scope="col">Decode Dec / llama.cpp</th><th scope="col">Dec top 1</th></tr></thead>
+<tbody>
+<tr><td>Qwen3.5 0.8B</td><td>Ryzen replication</td><td>196.5</td><td>782.1</td><td>1487.6</td><td>48.8 / 68.6</td><td>9/9</td></tr>
+<tr><td>Qwen2 0.5B</td><td>Ryzen replication</td><td>219.9</td><td>1167.3</td><td>1571.0</td><td>99.7 / 110.8</td><td>9/9</td></tr>
+<tr><td>Gemma 3 270M</td><td>Ryzen replication</td><td>100.3</td><td>852.5</td><td>3098.6</td><td>161.2 / 165.1</td><td>7/9</td></tr>
+<tr><td>Qwen3.5 0.8B</td><td>i7 E cores</td><td>45.7</td><td>150.8</td><td>147.2</td><td>14.8 / 27.1</td><td>9/9</td></tr>
+<tr><td>Qwen2 0.5B</td><td>i7 E cores</td><td>64.6</td><td>238.1</td><td>193.0</td><td>39.4 / 35.3</td><td>9/9</td></tr>
+<tr><td>Gemma 3 270M</td><td>i7 E cores</td><td>14.1</td><td>336.9</td><td>348.4</td><td>52.1 / 69.2</td><td>5/9</td></tr>
+</tbody></table>
+</div>
+    </details>
+    <details>
+      <summary>How to reproduce the comparison and read the ranges</summary>
+      <p>Use the <a href="assets/pp128-20261226.json">raw trials, engine identities and artifact hashes</a>
+        and <a href="assets/pp128-20261226.txt">build and replay commands</a>.
+        The benchmark sources are <code>benchmarks/replay_pp128.cpp</code> and <code>benchmarks/replay_pp128.py</code>.
+        Each group uses the same source GGUF across the three builds. Both CKE versions use their default
+        generated execution policies. The June Gemma 3 bundle uses sequential decode for prefill.
+        The December bundle uses batched prefill. That change affects the whole request, so the difference
+        cannot be attributed to one kernel.</p>
+      <p>Each run uses twelve physical cores, a 512-token context and one sequence.
+        The Intel mask includes eight performance cores and four efficiency cores. Both hosts had intermittent competition for compute and memory bandwidth. We waited for a low-activity window before each launch. The reported ranges retain all six trials, including stalls. The Ryzen mask spans
+        two CPU cache domains. Both CKE kernel libraries on Ryzen use the same AVX-512/VNNI instruction set
+        without AVX-512 BF16. The June BF16 build referenced unavailable AMX functions. We run all six permutations so each build goes first, second and last twice. Each timed request starts in a fresh process after initialization.
+        Three separate priming runs per model and host warm the file cache. Loading, weight preparation
+        during initialization, sampling and HTTP handling are outside the timer.
+        The fixed input measures execution cost. It says little about response quality or first-request
+        latency including startup.</p>
+      <p>For each build, divide 128 by the prompt time in seconds. For decode, divide eight by the sum
+        of the eight timed single-token calls. Compare the medians within one row. The reference stays
+        fixed to isolate CKE changes. These trials cannot establish a historical trend against
+        successive releases of llama.cpp.</p>
+      <div style="overflow-x:auto" role="region" tabindex="0" aria-label="Median tokens per second with minimum and maximum in parentheses">
+<table class="measure" style="font-variant-numeric:tabular-nums"><caption>Median tokens per second with minimum and maximum in parentheses</caption>
+<thead><tr><th scope="col">Model</th><th scope="col">CPU</th><th scope="col">Phase</th><th scope="col">June CKE</th><th scope="col">December CKE</th><th scope="col">llama.cpp</th></tr></thead>
+<tbody>
+<tr><td>Qwen3.5 0.8B</td><td>i7</td><td>Prefill</td><td>96.4 (73.3–115.9)</td><td>475.8 (317.7–506.8)</td><td>434.3 (313.6–547.8)</td></tr>
+<tr><td>Qwen3.5 0.8B</td><td>i7</td><td>Decode</td><td>34.7 (23.1–48.2)</td><td>32.9 (25.9–36.8)</td><td>50.3 (32.1–59.1)</td></tr>
+<tr><td>Qwen3.5 0.8B</td><td>Ryzen</td><td>Prefill</td><td>225.0 (212.5–248.6)</td><td>812.3 (761.1–849.7)</td><td>1527.3 (1495.2–1556.0)</td></tr>
+<tr><td>Qwen3.5 0.8B</td><td>Ryzen</td><td>Decode</td><td>67.0 (65.3–69.2)</td><td>47.4 (42.1–50.5)</td><td>74.3 (72.7–75.3)</td></tr>
+<tr><td>Qwen2 0.5B</td><td>i7</td><td>Prefill</td><td>128.9 (125.7–132.6)</td><td>710.2 (700.3–713.8)</td><td>447.0 (435.7–455.5)</td></tr>
+<tr><td>Qwen2 0.5B</td><td>i7</td><td>Decode</td><td>78.6 (44.8–79.1)</td><td>70.6 (68.7–71.8)</td><td>91.9 (90.4–92.9)</td></tr>
+<tr><td>Qwen2 0.5B</td><td>Ryzen</td><td>Prefill</td><td>274.0 (246.5–324.0)</td><td>1266.5 (1215.9–1295.9)</td><td>1951.2 (90.3–1961.9)</td></tr>
+<tr><td>Qwen2 0.5B</td><td>Ryzen</td><td>Decode</td><td>117.0 (111.9–119.9)</td><td>103.3 (102.1–106.3)</td><td>118.6 (117.0–125.1)</td></tr>
+<tr><td>Gemma 3 270M</td><td>i7</td><td>Prefill</td><td>36.1 (34.8–39.5)</td><td>786.2 (773.8–800.6)</td><td>1296.4 (1287.6–1306.1)</td></tr>
+<tr><td>Gemma 3 270M</td><td>i7</td><td>Decode</td><td>35.4 (31.6–38.7)</td><td>107.8 (95.1–111.3)</td><td>125.2 (123.6–128.1)</td></tr>
+<tr><td>Gemma 3 270M</td><td>Ryzen</td><td>Prefill</td><td>105.6 (74.9–111.8)</td><td>859.3 (778.3–888.1)</td><td>2687.2 (80.7–3099.6)</td></tr>
+<tr><td>Gemma 3 270M</td><td>Ryzen</td><td>Decode</td><td>90.3 (67.7–110.6)</td><td>131.4 (100.7–164.1)</td><td>196.4 (5.4–210.3)</td></tr>
+</tbody></table>
+</div>
+    </details>
+    <h3 id="june-2026-baseline">Where the original i7 figure came from</h3>
+    <p>The <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/a1ac8d839924f27cddcc26168d22a9ca4e3f0017/docs/site/_pages/prefill-performance-roadmap.html">June 2026 roadmap</a>
+      reported about 31 tok/s for CKE and 78 tok/s for llama.cpp on Qwen3.5 0.8B Q4_K_M on one i7.
+      The <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/a1ac8d839924f27cddcc26168d22a9ca4e3f0017/scripts/perf_stat_v8_prefill_compare.py">original profiler</a>
+      supplied explicit tokens to CKE and a prompt length to llama-bench. It did not establish identical
+      IDs across engines. That result motivated the work on weight layout. Use the matched rows above for
+      comparisons. The original x8 sweep also found a slower compact projection at
+      <code>M=128, N=896, K=4864</code>, which explains why dispatch depends on shape.</p>
+  </section>
+
+  <section id="performance-plan">
+    <h2>How the v8 performance planner chooses a tile</h2>
+    <p>A gap to llama.cpp tells us how two builds compare. How much faster could this CPU run the same projection?
+      The <a href="q6-prefill-roofline.html#geometry">Q6 performance planner</a> uses shapes from the DSL compiler
+      and a calibrated hardware profile to estimate that headroom. A tile is the block of output rows and columns
+      assigned to one job. Larger tiles can reuse weights but leave workers idle at the end of a projection.</p>
+    <ol>
+      <li><strong>Choose the operation.</strong> Use a serial <a href="q6-prefill-roofline.html#provider-impact">X-Ray trace</a>
+        to rank providers by their share of request time. Even doubling the speed of a provider that takes 20% of
+        a request saves at most 10% of that request’s time if everything else stays fixed.</li>
+      <li><strong>Calculate the geometry.</strong> Read the output width and reduction depth from
+        <code>lowered_prefill_call.json</code> and supply the prompt row counts to test. For each eligible Q6_K × Q8_K
+        tile, estimate compute time and traffic time at each cache level and DRAM. Divide the largest warm estimate
+        by worker utilization. With the same shape, profile and worker count, the ranking is deterministic.
+        L2 fit, job count and tile dimensions break ties.</li>
+      <li><strong>Compile and verify.</strong> Time the three leading candidates against existing schedules.
+        Require byte equality with the row reference, at least a 5% speedup on both halves and the ratio of medians,
+        and wins in at least 80% of held-out rounds. Compile the candidate dispatch and replay on a fresh seed.
+        A verified header can be included in a separate v8 model build. Unmatched shapes or worker counts keep
+        the default route.</li>
+    </ol>
+    <p>In <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1835">the eight-core Ryzen replay</a>,
+      four of twelve Qwen3.8 Dense cases retained a tile after compilation. Eight kept the default.
+      The generated model matched baseline final logits and state signatures at 8, 32 and 64 tokens.
+      The 128-token benchmarks on this page used default schedules and measure changes across two revisions.</p>
+    <p><strong>What to track next.</strong> Record measured projection time divided by its modeled time
+      alongside full-request latency. A ratio of 1.5 means the projection took 50% longer than the estimate.
+      The roofline depends on cache residency and calibrated rates. Check those assumptions with counters before
+      treating the difference as recoverable. As DSL coverage expands, carry the profile, verified schedule and
+      fallback evidence with each compiled bundle. Today this Q6 compilation step is opt-in.</p>
+  </section>
+
+  <section id="planner-audit">
+    <h2>Which optimization can close a measured gap?</h2>
+    <p>Start with the <a href="deterministic-memory.html#planner-contracts">final calls and memory layout</a>
+      from the same build. Memory planning assigns storage and binds operands. Performance analysis uses the
+      resulting calls to estimate cost. If a tile needs more scratch space, the compiler must verify a new layout
+      before using it. A timing estimate cannot authorize a change in reduction order.</p>
+    <h3>Prefill · find the largest opportunity in the request</h3>
+    <p>In <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1842">one eight-worker Ryzen trace</a>,
+      Qwen3.8 Dense spent 49.56% of a 216-token prefill in Q4 projections and 27.97% in Q6.
+      The build already used a local Q6 schedule. If Q4 alone ran twice as fast, the 7.03-second request
+      would take about 5.29 seconds, a projected 1.33× speedup. Even eliminating every Q6 cost would leave
+      about 5.06 seconds. A target below that requires work outside Q6. Repeat this calculation for each
+      workload because the provider mix changes with model and prompt length.</p>
+    <h3>Decode · isolate the arithmetic before choosing a route</h3>
+    <p>The <a href="q6-prefill-roofline.html#matched-gemv">matched GEMV diagnostic</a> checks activation
+      quantization separately, then runs individual matrix-vector kernels on identical packed blocks.
+      In <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/1846">the reported P3 run</a>,
+      Q8_0 x4 reduced the isolated 2560 × 640 projection from 59.62 to 49.70 microseconds.
+      Two generated-model replays showed no consistent benefit. The evidence supports keeping the existing route.</p>
+    <p>All seven P3 comparisons passed. On a different Ryzen build the generic Q4_K path differed on
+      532 of 640 outputs while the AVX2 entry point matched all 640. The diagnostic rejected the mismatch.
+      The builds used different oracle revisions, so isolate the build and numerical contract before attributing
+      a difference to hardware. These tests leave the Qwen decode regression above open.</p>
+    <pre><code>make performance-planner-discovery PLAN_QUERY=provider-impact
+make performance-planner-discovery PLAN_QUERY=geometry
+make performance-planner-discovery PLAN_QUERY=gemv</code></pre>
+    <p>These commands list the available measurements. For a deployment decision, compare the original and
+      candidate bundles on the same host with the same tokens, thread placement and compiler flags.
+      Check logits and state first. Then publish the change in prefill and decode separately, including
+      cases where the original schedule won.</p>
+  </section>
+
+  <h2>Which changes helped other workloads?</h2>
+  <p>The following experiments compare two CKE configurations on the same workload.
+    Their baseline is the earlier CKE path. The oracle checks numerical behavior separately.</p>
+  <div class="alert alert-success">
+    <strong>Measured result — Qwen3.6 Q4_K_M exact batched prefill (2026-07-30, PR #277):</strong>
+    Exact head-parallel DeltaNet prefill plus the measured AVX-512 VNNI x16 Q4_K prefill shapes cut a 29-token
+    templated prompt on Qwen3.6-27B Q4_K_M from <code>6682.61 ms</code> (<code>4.34 tok/s</code>) to
+    <code>2588.18 ms</code> (<code>11.20 tok/s</code>) — about 61% less prompt time and 2.6x the previous CKE
+    batched-prefill throughput, measured on an ICX native AVX-512/VNNI build inside a 14-CPU cgroup.
+    The lane is still opt-in (<code>CK_V8_FORCE_BATCHED_PREFILL=1</code>) until 1K-context logit parity is certified.
+    Operator steps: <a href="v8-runbook.html#qwen36-optimized-prefill">v8 Runbook — Qwen3.6 Q4_K_M optimized prefill</a>.
+  </div>
+
+  <div class="alert alert-success">
+    <strong>Qwen3-VL AVX2 update (2026-07-18):</strong>
+    On the i7-14700T, the exact Q4_K x Q8_K provider now reuses each packed weight block across a two-token output tile while preserving llama.cpp's split-min reduction order. For the 1008-token visual mixed-prefill workload, profiled Q4 projection time fell from <code>54.32 s</code> to <code>34.75 s</code> and mixed-prefill wall time fell from <code>77.21 s</code> to <code>56.87 s</code>. The real llama.cpp production oracle remains bit-exact.
+  </div>
 
   <h2 id="moe-single-use">Measure Q4_K expert packing separately from arithmetic</h2>
   <p>On the Flash Next 8K bundle, a Ryzen CPU profile of repeated 32-token
@@ -1072,30 +1268,6 @@
     cache reuse. For model acceptance compare generated builds with the
     same token IDs, affinity, weights and context. Check logits, position
     and every persistent tensor before comparing prompt times.</p>
-
-  <div class="alert alert-info">
-    <strong>Current signal:</strong>
-    Qwen3.5 0.8B Q4_K_M decode is close enough to be useful for model bring-up. The first safe perf lane showed
-    canonical CK prefill around <code>31 tok/s</code> while llama.cpp was around <code>78 tok/s</code> on the local i7.
-    After x8 testing, the dispatch matrix showed x8 winning for short/medium prefill shapes and losing for the
-    longer <code>M=128,N=896,K=4864</code> compact-down shape. Treat the exact numbers as host-local; the durable
-    signal is that layout and shape-gated dispatch, not math, are the bottlenecks.
-  </div>
-
-  <div class="alert alert-success">
-    <strong>Measured result — Qwen3.6 Q4_K_M exact batched prefill (2026-07-30, PR #277):</strong>
-    Exact head-parallel DeltaNet prefill plus the measured AVX-512 VNNI x16 Q4_K prefill shapes cut a 29-token
-    templated prompt on Qwen3.6-27B Q4_K_M from <code>6682.61 ms</code> (<code>4.34 tok/s</code>) to
-    <code>2588.18 ms</code> (<code>11.20 tok/s</code>) — about 61% less prompt time and 2.6x the previous CKE
-    batched-prefill throughput, measured on an ICX native AVX-512/VNNI build inside a 14-CPU cgroup.
-    The lane is still opt-in (<code>CK_V8_FORCE_BATCHED_PREFILL=1</code>) until 1K-context logit parity is certified.
-    Operator steps: <a href="v8-runbook.html#qwen36-optimized-prefill">v8 Runbook — Qwen3.6 Q4_K_M optimized prefill</a>.
-  </div>
-
-  <div class="alert alert-success">
-    <strong>Qwen3-VL AVX2 update (2026-07-18):</strong>
-    On the i7-14700T, the exact Q4_K x Q8_K provider now reuses each packed weight block across a two-token output tile while preserving llama.cpp's split-min reduction order. For the 1008-token visual mixed-prefill workload, profiled Q4 projection time fell from <code>54.32 s</code> to <code>34.75 s</code> and mixed-prefill wall time fell from <code>77.21 s</code> to <code>56.87 s</code>. The real llama.cpp production oracle remains bit-exact.
-  </div>
 
   <h2>Why Prefill Is Different</h2>
   <p>
@@ -1470,14 +1642,14 @@ make profile-v8-prefill-perf-stat</code></pre>
   <h2>Remaining Performance Work</h2>
   <p>
     The Qwen3.6 Q4 x16 prefill shapes and the exact head-parallel DeltaNet items above are completed, measured work.
-    The next measured targets, in order, are planned work — none of them are implemented yet:
+    For each remaining target, verify the impact on a complete request. The <a href="xray.html#q6-xray">Q6 replay</a> already joins planner estimates to measured calls.
   </p>
   <ol>
     <li>Q6 recurrent QKV and MLP-down short-wide GEMM providers.</li>
     <li>Q8 recurrent output projection.</li>
     <li>Reduction of threadpool barriers and intermediate-buffer traffic.</li>
-    <li>Per-layer CKE-versus-llama.cpp performance attribution.</li>
-    <li>Separate first-token and steady-state decode analysis.</li>
+    <li>Use per-layer attribution to explain regressions in the matched replay.</li>
+    <li>Extend the eight-step decode sample to sustained generation and report time to first token including startup.</li>
     <li>Resolution of the 353-token / 1K-token numerical accumulation drift that currently keeps Qwen3.6 batched prefill opt-in.</li>
   </ol>
 
