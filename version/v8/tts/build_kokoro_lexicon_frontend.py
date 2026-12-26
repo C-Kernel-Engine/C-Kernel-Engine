@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Export a bounded, dictionary-only native English Kokoro frontend.
 
-The source lexicon is pinned Misaki US gold. Export chooses its DEFAULT entry
+Pinned Misaki US gold takes precedence over optional US silver. Export chooses its DEFAULT entry
 when a word has context-dependent pronunciations; this is a separate, limited
 pronunciation contract, not full Misaki G2P parity.
 """
@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+from importlib.resources import files
 from pathlib import Path
 import re
 import subprocess
@@ -22,6 +23,7 @@ from build_kokoro_request_runtime import ROOT
 MISAKI_COMMIT = "fba1236595f2d2bf21d414ba6e57d25256afada3"
 KOKORO_ASSET_COMMIT = "e8a90b41091c3c5b70375c47cc959799920fa4d6"
 MISAKI_US_GOLD_SHA256 = "dc414872a49a28ae6c141463d502fd945f3b2fde040484fdc47d00cc4612686f"
+MISAKI_US_SILVER_SHA256 = "de8f67be911bb6c659187b4a65fd966b6a30e56350e0f790d763210b053ac475"
 KOKORO_CONFIG_SHA256 = "5abb01e2403b072bf03d04fde160443e209d7a0dad49a423be15196b9b43c17f"
 SOURCE = ROOT / "version/v8/tts/native_kokoro_lexicon_text.c"
 SESSION_SOURCE = ROOT / "version/v8/tts/native_kokoro_speech_session.c"
@@ -37,7 +39,8 @@ def sha256(path: Path) -> str:
 
 
 def build_frontend(config_path: Path, lexicon_path: Path, output: Path,
-                   *, config_sha256: str = KOKORO_CONFIG_SHA256,
+                   *, include_us_silver: bool = False,
+                   config_sha256: str = KOKORO_CONFIG_SHA256,
                    lexicon_sha256: str = MISAKI_US_GOLD_SHA256) -> dict:
     if output.is_symlink() or (output.exists() and
             (not output.is_dir() or any(output.iterdir()))):
@@ -46,6 +49,13 @@ def build_frontend(config_path: Path, lexicon_path: Path, output: Path,
         raise ValueError("frontend source assets do not match pinned hashes")
     vocab = json.loads(config_path.read_text())["vocab"]
     source = json.loads(lexicon_path.read_text())
+    gold = source.keys()
+    if include_us_silver:
+        silver = files("misaki.data").joinpath("us_silver.json").read_bytes()
+        if hashlib.sha256(silver).hexdigest() != MISAKI_US_SILVER_SHA256:
+            raise ValueError("Misaki US silver does not match pinned hash")
+        # Even a context-only gold entry must not acquire a silver default.
+        source = json.loads(silver) | source
     for symbol in (" ", ".", ",", "!", "?"):
         if not isinstance(vocab.get(symbol), int):
             raise ValueError(f"missing Kokoro punctuation symbol {symbol!r}")
@@ -114,6 +124,10 @@ def build_frontend(config_path: Path, lexicon_path: Path, output: Path,
                      "cardinals 0..20 and basic punctuation; unsupported words/forms "
                      "rejected; model supports only bundled ID counts",
         }
+        if include_us_silver:
+            report["source_us_silver_sha256"] = MISAKI_US_SILVER_SHA256
+            report["silver_word_count"] = len(entries.keys() - gold)
+            report["scope"] = "US silver fallback for absent gold words. " + report["scope"]
         (stage / "frontend_manifest.json").write_text(json.dumps(report, indent=2) + "\n")
         if output.is_symlink() or (output.exists() and
                 (not output.is_dir() or any(output.iterdir()))):
@@ -127,9 +141,11 @@ def main() -> None:
     parser.add_argument("--config", required=True, type=Path)
     parser.add_argument("--misaki-us-gold", required=True, type=Path)
     parser.add_argument("--output-dir", required=True, type=Path)
+    parser.add_argument("--include-us-silver", action="store_true",
+                        help="Fill missing words from the pinned Misaki package dictionary")
     args = parser.parse_args()
     print(json.dumps(build_frontend(args.config, args.misaki_us_gold,
-                                    args.output_dir), indent=2))
+                                    args.output_dir, include_us_silver=args.include_us_silver), indent=2))
 
 
 if __name__ == "__main__":

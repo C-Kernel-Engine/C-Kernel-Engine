@@ -10,6 +10,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 import wave
 
 import numpy as np
@@ -174,6 +175,39 @@ class KokoroNativeLexiconTextTest(unittest.TestCase):
                 "KokoroNativeLexiconTextTest."
                 "test_bounded_cardinals_use_dictionary_pronunciations",
         }, sort_keys=True))
+
+    def test_silver_fallback_is_pinned_and_preserves_gold(self):
+        config = self.root / "config.json"
+        source = self.root / "us_gold.json"
+        silver = self.root / "us_silver.json"
+        phones = json.loads(source.read_text())
+        phones["ambiguous"] = {"NOUN": phones["hello"]}
+        source.write_text(json.dumps(phones))
+        silver.write_text(json.dumps({
+            "tests": phones["hello"], "changes": phones["there"],
+            "starts": phones["read"], "hello": phones["there"],
+            "ambiguous": phones["hello"], "invalid": "☃"}))
+        self.export = self.root / "extended"
+
+        def export():
+            return frontend.build_frontend(
+                config, source, self.export, include_us_silver=True,
+                config_sha256=_hash(config), lexicon_sha256=_hash(source))
+
+        with mock.patch.object(frontend, "files", return_value=self.root):
+            with self.assertRaisesRegex(ValueError, "silver"):
+                export()
+            self.assertFalse(self.export.exists())
+            with mock.patch.object(frontend, "MISAKI_US_SILVER_SHA256", _hash(silver)):
+                report = export()
+        self.assertEqual(report["silver_word_count"], 3)
+        self.assertEqual(report["source_us_silver_sha256"], _hash(silver))
+        for word, original in (("tests", "hello"), ("changes", "there"),
+                               ("starts", "read"), ("hello", "hello")):
+            run, output = self.invoke(word, word + ".wav")
+            self.assertEqual(run.returncode, 0, run.stderr)
+            self.assertEqual(output.read_text(),
+                             self.invoke(original, word + "-gold.wav")[1].read_text())
 
     def test_export_rejects_wrong_source_before_publication(self):
         target = self.root / "rejected-export"
