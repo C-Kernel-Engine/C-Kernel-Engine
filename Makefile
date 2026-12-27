@@ -562,6 +562,7 @@ SRCS    := src/backend_native.c \
 	           src/kernels/gemm_batch_int8.c \
 	           src/kernels/fused/fused_rmsnorm_linear.c \
 	           src/kernels/gemm_kernels_q8_0.c \
+	           src/kernels/gemm_kernels_gguf_lowbit.c \
 	           src/kernels/gemm_kernels_nvfp4.c \
 	           src/kernels/gemm_kernels_q8_0_q8_0_contract.c \
 	           src/kernels/gemv_omp.c \
@@ -1979,7 +1980,7 @@ test-v8-artifact-compile-matrix: $(BUILD_DIR)/libckernel_engine.so $(BUILD_DIR)/
 .PHONY: test-v8-muse-glimmer-contracts
 test-v8-muse-glimmer-contracts: $(BUILD_DIR)/libckernel_engine.so
 	@echo "Running Muse-Glimmer text compiler and exact BF16 kernel contracts..."
-	@$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_muse_glimmer_text.py
+	@$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_muse_glimmer_text.py tests/test_v8_muse_glimmer_gguf.py
 	@CK_ENGINE_SO=$(BUILD_DIR)/libckernel_engine.so \
 		CK_MUSE_SKIP_ONEDNN_ATTENTION=$(if $(filter 1,$(USE_ONEDNN)),0,1) \
 		LD_LIBRARY_PATH=$(BUILD_DIR):$$LD_LIBRARY_PATH \
