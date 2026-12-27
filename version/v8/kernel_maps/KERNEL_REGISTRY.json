@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 871,
+      "total": 873,
       "by_op": {
         "adaptive_residual_rows_f32_checked": 1,
         "adaptive_rmsnorm_rows_bf16_checked": 1,
@@ -128,6 +128,7 @@
         "clip_strided_checked": 1,
         "column_slice_f32_checked": 1,
         "compressed_window_step_checked": 1,
+        "compressed_window_step_mx_checked": 1,
         "concat_feature_rows_checked": 1,
         "concat_features_bf16_checked": 1,
         "concat_flat_f32_checked": 2,
@@ -361,6 +362,7 @@
         "routed_clamped_bank_checked": 1,
         "routed_geglu_bf16_checked": 2,
         "routed_mxfp4_swiglu_checked": 1,
+        "routed_packed_clamped_checked": 1,
         "routed_relu2_experts_checked": 3,
         "routed_softcapped_experts_checked": 25,
         "routed_swiglu_experts_checked": 6,
@@ -55216,6 +55218,349 @@
       },
       "name": "compressed_window_step_checked_f32",
       "_source_file": "compressed_window_step_checked_f32.json"
+    },
+    {
+      "id": "compressed_window_step_mx_checked_f32",
+      "op": "compressed_window_step_mx_checked",
+      "operation_interface": "compressed.window.step.mx.checked.fp32.v1",
+      "variant": "mx_roundtrip",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "equivalence_group": "compressed.window.step.mx.checked.fp32.v1",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "position",
+          "dtype": "i32",
+          "shape": [
+            1
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "queries",
+          "dtype": "fp32",
+          "shape": [
+            1,
+            "Q"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "features",
+          "dtype": "fp32",
+          "shape": [
+            1,
+            "F"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "cache",
+          "dtype": "fp32",
+          "shape": [
+            "C"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "params",
+          "dtype": "fp32",
+          "shape": [
+            "P"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            1,
+            "O"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "candidate",
+          "dtype": "fp32",
+          "shape": [
+            "C"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "Q",
+        "F",
+        "C",
+        "P",
+        "O"
+      ],
+      "impl": {
+        "function": "compressed_window_step_mx_checked_f32",
+        "c_declaration": "int compressed_window_step_mx_checked_f32( const int32_t *position, size_t position_elements, const float *queries, size_t queries_elements, const float *features, size_t features_elements, const float *cache, size_t cache_elements, const float *params, size_t params_elements, float *output, size_t output_elements, float *candidate, size_t candidate_elements, size_t heads, size_t dim, size_t index_heads, size_t index_dim, size_t pairs, size_t window, size_t capacity, size_t ratio, size_t top_k);",
+        "sources": [
+          "src/kernels/compressed_window_checked.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "position",
+            "source": "activation:position",
+            "cast": "const int32_t*",
+            "ports": [
+              "input:position"
+            ]
+          },
+          {
+            "name": "position_elements",
+            "source": "runtime:position_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "queries",
+            "source": "activation:queries",
+            "cast": "const float*",
+            "ports": [
+              "input:queries"
+            ]
+          },
+          {
+            "name": "queries_elements",
+            "source": "runtime:queries_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "features",
+            "source": "activation:features",
+            "cast": "const float*",
+            "ports": [
+              "input:features"
+            ]
+          },
+          {
+            "name": "features_elements",
+            "source": "runtime:features_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "cache",
+            "source": "activation:cache",
+            "cast": "const float*",
+            "ports": [
+              "input:cache"
+            ]
+          },
+          {
+            "name": "cache_elements",
+            "source": "runtime:cache_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "params",
+            "source": "weight:params",
+            "cast": "const float*",
+            "ports": [
+              "weight:params"
+            ]
+          },
+          {
+            "name": "params_elements",
+            "source": "runtime:params_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "candidate",
+            "source": "output:candidate",
+            "cast": "float*",
+            "ports": [
+              "output:candidate"
+            ]
+          },
+          {
+            "name": "candidate_elements",
+            "source": "runtime:candidate_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "heads",
+            "source": "runtime:heads",
+            "value_type": "size_t"
+          },
+          {
+            "name": "dim",
+            "source": "runtime:dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "index_heads",
+            "source": "runtime:index_heads",
+            "value_type": "size_t"
+          },
+          {
+            "name": "index_dim",
+            "source": "runtime:index_dim",
+            "value_type": "size_t"
+          },
+          {
+            "name": "pairs",
+            "source": "runtime:pairs",
+            "value_type": "size_t"
+          },
+          {
+            "name": "window",
+            "source": "runtime:window",
+            "value_type": "size_t"
+          },
+          {
+            "name": "capacity",
+            "source": "runtime:capacity",
+            "value_type": "size_t"
+          },
+          {
+            "name": "ratio",
+            "source": "runtime:ratio",
+            "value_type": "size_t"
+          },
+          {
+            "name": "top_k",
+            "source": "runtime:top_k",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_intellect4_precision.py"
+        ],
+        "oracle": "Independent NumPy E4M3 and E2M1 lattice with dense Hadamard rotation"
+      },
+      "notes": "Round non-rotary KV in E4M3 groups of 64 and Hadamard index keys and queries in E2M1 groups of 32. Cache holds dequantized numbers.",
+      "call_constant_contract": {
+        "shape_symbols": {
+          "Q": "queries_elements",
+          "F": "features_elements",
+          "C": "candidate_elements",
+          "P": "params_elements",
+          "O": "output_elements"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "position",
+            "elements": "position_elements",
+            "rows": 1,
+            "width": "position_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "queries",
+            "elements": "queries_elements",
+            "rows": 1,
+            "width": "queries_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "features",
+            "elements": "features_elements",
+            "rows": 1,
+            "width": "features_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "cache",
+            "elements": "cache_elements",
+            "rows": 1,
+            "width": "cache_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "params",
+            "elements": "params_elements",
+            "rows": 1,
+            "width": "params_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": 1,
+            "width": "output_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "candidate",
+            "elements": "candidate_elements",
+            "rows": 1,
+            "width": "candidate_elements",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "name": "compressed_window_step_mx_checked_f32",
+      "_source_file": "compressed_window_step_mx_checked_f32.json"
     },
     {
       "id": "concat_feature_rows_checked_f32",
@@ -157909,6 +158254,512 @@
       ],
       "name": "routed_mxfp4_swiglu_checked",
       "_source_file": "routed_mxfp4_swiglu_checked.json"
+    },
+    {
+      "id": "routed_packed_clamped_checked_f32",
+      "op": "routed_packed_clamped_checked",
+      "operation_interface": "routed.packed.clamped.checked.fp32.v1",
+      "variant": "single_token",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "equivalence_group": "routed.packed.clamped.checked.fp32.v1",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "hidden",
+          "dtype": "fp32",
+          "shape": [
+            1,
+            "W"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "ids",
+          "dtype": "i32",
+          "shape": [
+            1,
+            "K"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "routes",
+          "dtype": "fp32",
+          "shape": [
+            1,
+            "K"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "lookup",
+          "dtype": "i32",
+          "shape": [
+            "E"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "gate",
+          "dtype": "i8",
+          "shape": [
+            "GATE_BYTES"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "up",
+          "dtype": "i8",
+          "shape": [
+            "UP_BYTES"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "down",
+          "dtype": "i8",
+          "shape": [
+            "DOWN_BYTES"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "shared_gate",
+          "dtype": "i8",
+          "shape": [
+            "SHARED_GATE_BYTES"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "shared_up",
+          "dtype": "i8",
+          "shape": [
+            "SHARED_UP_BYTES"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "shared_down",
+          "dtype": "i8",
+          "shape": [
+            "SHARED_DOWN_BYTES"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            1,
+            "W"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "W",
+        "K",
+        "S",
+        "I",
+        "E",
+        "GATE_BYTES",
+        "UP_BYTES",
+        "DOWN_BYTES",
+        "SHARED_GATE_BYTES",
+        "SHARED_UP_BYTES",
+        "SHARED_DOWN_BYTES"
+      ],
+      "impl": {
+        "function": "routed_packed_clamped_checked_f32",
+        "c_declaration": "int routed_packed_clamped_checked_f32( const float *hidden, size_t hidden_elements, const int32_t *ids, size_t ids_elements, const float *routes, size_t routes_elements, const int32_t *lookup, size_t lookup_elements, const void *gate, size_t gate_bytes, const void *up, size_t up_bytes, const void *down, size_t down_bytes, const void *shared_gate, size_t shared_gate_bytes, const void *shared_up, size_t shared_up_bytes, const void *shared_down, size_t shared_down_bytes, float *output, size_t output_elements, size_t width, size_t inner, size_t experts, size_t slots, size_t top_k, size_t gate_type, size_t up_type, size_t down_type, size_t shared_gate_type, size_t shared_up_type, size_t shared_down_type);",
+        "sources": [
+          "src/kernels/routed_packed_clamped_checked.c",
+          "src/kernels/linear_rows_packed_k_checked.c",
+          "src/kernels/linear_rows_q8_0_checked.c",
+          "src/kernels/transformer_rows_checked.c",
+          "src/kernels/dequant_kernels.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "hidden",
+            "source": "activation:hidden",
+            "cast": "const float*",
+            "ports": [
+              "input:hidden"
+            ]
+          },
+          {
+            "name": "hidden_elements",
+            "source": "runtime:hidden_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "ids",
+            "source": "activation:ids",
+            "cast": "const int32_t*",
+            "ports": [
+              "input:ids"
+            ]
+          },
+          {
+            "name": "ids_elements",
+            "source": "runtime:ids_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "routes",
+            "source": "activation:routes",
+            "cast": "const float*",
+            "ports": [
+              "input:routes"
+            ]
+          },
+          {
+            "name": "routes_elements",
+            "source": "runtime:routes_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "lookup",
+            "source": "activation:lookup",
+            "cast": "const int32_t*",
+            "ports": [
+              "input:lookup"
+            ]
+          },
+          {
+            "name": "lookup_elements",
+            "source": "runtime:lookup_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "gate",
+            "source": "weight:gate",
+            "cast": "const void*",
+            "ports": [
+              "weight:gate"
+            ]
+          },
+          {
+            "name": "gate_bytes",
+            "source": "runtime:gate_bytes",
+            "value_type": "size_t"
+          },
+          {
+            "name": "up",
+            "source": "weight:up",
+            "cast": "const void*",
+            "ports": [
+              "weight:up"
+            ]
+          },
+          {
+            "name": "up_bytes",
+            "source": "runtime:up_bytes",
+            "value_type": "size_t"
+          },
+          {
+            "name": "down",
+            "source": "weight:down",
+            "cast": "const void*",
+            "ports": [
+              "weight:down"
+            ]
+          },
+          {
+            "name": "down_bytes",
+            "source": "runtime:down_bytes",
+            "value_type": "size_t"
+          },
+          {
+            "name": "shared_gate",
+            "source": "weight:shared_gate",
+            "cast": "const void*",
+            "ports": [
+              "weight:shared_gate"
+            ]
+          },
+          {
+            "name": "shared_gate_bytes",
+            "source": "runtime:shared_gate_bytes",
+            "value_type": "size_t"
+          },
+          {
+            "name": "shared_up",
+            "source": "weight:shared_up",
+            "cast": "const void*",
+            "ports": [
+              "weight:shared_up"
+            ]
+          },
+          {
+            "name": "shared_up_bytes",
+            "source": "runtime:shared_up_bytes",
+            "value_type": "size_t"
+          },
+          {
+            "name": "shared_down",
+            "source": "weight:shared_down",
+            "cast": "const void*",
+            "ports": [
+              "weight:shared_down"
+            ]
+          },
+          {
+            "name": "shared_down_bytes",
+            "source": "runtime:shared_down_bytes",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "width",
+            "source": "runtime:width",
+            "value_type": "size_t"
+          },
+          {
+            "name": "inner",
+            "source": "runtime:inner",
+            "value_type": "size_t"
+          },
+          {
+            "name": "experts",
+            "source": "runtime:experts",
+            "value_type": "size_t"
+          },
+          {
+            "name": "slots",
+            "source": "runtime:slots",
+            "value_type": "size_t"
+          },
+          {
+            "name": "top_k",
+            "source": "runtime:top_k",
+            "value_type": "size_t"
+          },
+          {
+            "name": "gate_type",
+            "source": "runtime:gate_type",
+            "value_type": "size_t"
+          },
+          {
+            "name": "up_type",
+            "source": "runtime:up_type",
+            "value_type": "size_t"
+          },
+          {
+            "name": "down_type",
+            "source": "runtime:down_type",
+            "value_type": "size_t"
+          },
+          {
+            "name": "shared_gate_type",
+            "source": "runtime:shared_gate_type",
+            "value_type": "size_t"
+          },
+          {
+            "name": "shared_up_type",
+            "source": "runtime:shared_up_type",
+            "value_type": "size_t"
+          },
+          {
+            "name": "shared_down_type",
+            "source": "runtime:shared_down_type",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_intellect4_precision.py"
+        ],
+        "oracle": "GGML decoded rows and independent NumPy selected and shared expert sum"
+      },
+      "notes": "Packed GGUF expert slots with explicit physical byte spans. Separate shared expert. Six GGML type IDs specify the projections.",
+      "call_constant_contract": {
+        "shape_symbols": {
+          "W": "width",
+          "K": "top_k",
+          "S": "slots",
+          "I": "inner",
+          "E": "experts",
+          "GATE_BYTES": "gate_bytes",
+          "UP_BYTES": "up_bytes",
+          "DOWN_BYTES": "down_bytes",
+          "SHARED_GATE_BYTES": "shared_gate_bytes",
+          "SHARED_UP_BYTES": "shared_up_bytes",
+          "SHARED_DOWN_BYTES": "shared_down_bytes"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "hidden",
+            "elements": "hidden_elements",
+            "rows": 1,
+            "width": "hidden_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "ids",
+            "elements": "ids_elements",
+            "rows": 1,
+            "width": "ids_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "routes",
+            "elements": "routes_elements",
+            "rows": 1,
+            "width": "routes_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "lookup",
+            "elements": "lookup_elements",
+            "rows": 1,
+            "width": "lookup_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": 1,
+            "width": "output_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "gate",
+            "elements": "gate_bytes",
+            "rows": 1,
+            "width": "gate_bytes",
+            "element_bytes": 1,
+            "storage_dtype": "i8"
+          },
+          {
+            "pointer": "up",
+            "elements": "up_bytes",
+            "rows": 1,
+            "width": "up_bytes",
+            "element_bytes": 1,
+            "storage_dtype": "i8"
+          },
+          {
+            "pointer": "down",
+            "elements": "down_bytes",
+            "rows": 1,
+            "width": "down_bytes",
+            "element_bytes": 1,
+            "storage_dtype": "i8"
+          },
+          {
+            "pointer": "shared_gate",
+            "elements": "shared_gate_bytes",
+            "rows": 1,
+            "width": "shared_gate_bytes",
+            "element_bytes": 1,
+            "storage_dtype": "i8"
+          },
+          {
+            "pointer": "shared_up",
+            "elements": "shared_up_bytes",
+            "rows": 1,
+            "width": "shared_up_bytes",
+            "element_bytes": 1,
+            "storage_dtype": "i8"
+          },
+          {
+            "pointer": "shared_down",
+            "elements": "shared_down_bytes",
+            "rows": 1,
+            "width": "shared_down_bytes",
+            "element_bytes": 1,
+            "storage_dtype": "i8"
+          }
+        ]
+      },
+      "name": "routed_packed_clamped_checked_f32",
+      "_source_file": "routed_packed_clamped_checked_f32.json"
     },
     {
       "id": "routed_relu2_experts_checked_bf16",

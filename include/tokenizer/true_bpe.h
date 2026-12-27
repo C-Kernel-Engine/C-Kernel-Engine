@@ -58,10 +58,12 @@ typedef enum {
     CK_BPE_PRETOKENIZER_DIGIT_TRIPLES = 3,
     CK_BPE_PRETOKENIZER_CASE_SPLIT = 4,
     CK_BPE_PRETOKENIZER_CASE_SPLIT_TRIPLES = 5,
-    CK_BPE_PRETOKENIZER_CL100K = 6
+    CK_BPE_PRETOKENIZER_CL100K = 6,
+    CK_BPE_PRETOKENIZER_CJK_TRIPLES = 7
 } CKBPEPretokenizer;
 
 /* Bindings must reject older builds that would silently use GPT-2 boundaries. */
+CK_TRUE_BPE_API int ck_true_bpe_cjk_triples_policy(void);
 CK_TRUE_BPE_API int ck_true_bpe_case_split_policy(void);
 CK_TRUE_BPE_API int ck_true_bpe_case_split_triples_policy(void);
 

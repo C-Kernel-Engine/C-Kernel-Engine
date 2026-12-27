@@ -2317,6 +2317,14 @@ void attention_forward_causal_head_major_gqa_flash_strided_f16kv_workspace(
     int aligned_head_dim, int kv_stride_tokens,
     float *rounded_kv, size_t rounded_kv_bytes);
 
+/* Append contiguous token-major FP32 Q/K/V to a head-major KV ring.
+ * Caller owns both cache arrays [kv_heads, capacity, dim] and the output
+ * [rows, heads, dim]. All arrays must be disjoint. pos is absolute. */
+void attention_gqa_ring_append_f32(const float *q, const float *k, const float *v,
+                                   float *keys, float *values, float *out,
+                                   int rows, int heads, int kv_heads, int dim,
+                                   int pos, int capacity);
+
 // Decode attention for a single token using a KV cache (flash-style).
 //   q_token: [num_heads, aligned_head_dim]
 //   k_cache/v_cache: [num_kv_heads, cache_capacity, aligned_head_dim]

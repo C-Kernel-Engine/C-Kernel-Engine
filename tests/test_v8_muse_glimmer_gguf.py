@@ -245,3 +245,61 @@ def test_lowbit_gate_contract():
     after["runs"].pop("gemma3/IQ2_S")
     with pytest.raises(ValueError):
         compare(before, after, .15)
+
+
+@pytest.mark.parametrize("capacity,start,rows,heads,kv_heads", [
+    (80, 0, 67, 32, 2), (75, 70, 11, 12, 3), (67, 159, 71, 32, 2),
+    (1, 3, 9, 8, 8), (2048, 2047, 3, 32, 2),
+])
+def test_parallel_ring_matches_serial_heads(decoder, capacity, start, rows, heads, kv_heads):
+    import ctypes as ct
+
+    rng = np.random.default_rng(2304)
+    dim = 128
+    q = rng.standard_normal((rows, heads, dim), dtype=np.float32)
+    k, v = rng.standard_normal((2, rows, kv_heads, dim), dtype=np.float32)
+    keys, values = rng.standard_normal((2, kv_heads, capacity, dim), dtype=np.float32)
+    ref_k, ref_v = keys.copy(), values.copy()
+    actual = np.full_like(q, np.nan)
+    expected = np.empty_like(q)
+    serial = decoder.lib.attention_forward_decode_head_major_gqa_flash
+    serial.argtypes = [ct.c_void_p]*4 + [ct.c_int]*6
+    serial.restype = None
+    for j in range(rows):
+        slot = (start+j) % capacity
+        ref_k[:, slot] = k[j]
+        ref_v[:, slot] = v[j]
+        serial(q[j].ctypes.data, ref_k.ctypes.data, ref_v.ctypes.data,
+               expected[j].ctypes.data, heads, kv_heads, min(start+j+1, capacity),
+               capacity, dim, dim)
+    decoder.lib.attention_gqa_ring_append_f32(
+        q.ctypes.data, k.ctypes.data, v.ctypes.data, keys.ctypes.data, values.ctypes.data,
+        actual.ctypes.data, rows, heads, kv_heads, dim, start, capacity)
+    for a, b in ((keys, ref_k), (values, ref_v), (actual, expected)):
+        np.testing.assert_array_equal(a.view("u4"), b.view("u4"))
+
+
+def test_ring_planner_counts_visible_keys():
+    from version.v8.scripts.performance_planner_v8 import gqa_ring_plan
+
+    for pos in (0, 1792, 2047, 2048, 4096):
+        plan = gqa_ring_plan(256, 32, 2, 128, pos, 2048)
+        assert plan["query_key_pairs"] == 32 * sum(min(pos+j+1, 2048) for j in range(256))
+        assert plan["cache_bytes"] == 4 * 1024**2
+        assert plan["overwrite_barriers"] == min(256, max(0, pos+256-2048))
+    with pytest.raises(ValueError):
+        gqa_ring_plan(1, 7, 2, 128, 0, 2048)
+
+
+@pytest.mark.skipif(not os.getenv("CK_MUSE15_ROLLOVER"), reason="requires 1.5 UD-Q4_K_XL GGUF")
+def test_real_muse15_retrieval_across_window():
+    import gguf
+
+    ids = (muse.ROOT / "tests/fixtures/muse15/rollover.ids").read_text().split()
+    assert len(ids) == 2304
+    lib = muse.bind_engine(muse.ROOT / "build/libckernel_engine.so")
+    reader = gguf.GGUFReader(os.environ["CK_MUSE15_ROLLOVER"])
+    decoder = muse.Decoder(reader, lib, 2560)
+    # Match the live benchmark up to and including the first special token.
+    expected = [8233, 2995, 1273, 220, 32415, 30, 26, 200007]
+    assert muse.generate(decoder, list(map(int, ids)), len(expected), set()) == expected

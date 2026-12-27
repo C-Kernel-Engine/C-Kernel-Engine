@@ -4,6 +4,24 @@ from math import isfinite
 from statistics import median
 
 
+def gqa_ring_plan(rows, heads, kv_heads, dim, pos, capacity):
+    """FP32 cache footprint and work for attention_gqa_ring_append_f32."""
+    if (any(type(x) is not int or not 0 < x <= 2147483647
+            for x in (rows, heads, kv_heads, dim, capacity))
+            or type(pos) is not int or pos < 0 or pos + rows > 2147483647 or heads % kv_heads):
+        raise ValueError("invalid grouped-query ring geometry")
+    fresh = min(rows, max(0, capacity - pos))
+    wrapped = rows - fresh
+    # Fresh query r sees pos+r+1 tokens. Once full, each query sees capacity.
+    pairs = fresh * (2 * pos + fresh + 1) // 2 + wrapped * capacity
+    return dict(cache_bytes=2 * capacity * kv_heads * dim * 4,
+                query_key_pairs=pairs * heads, dot_and_value_ops=4 * pairs * heads * dim,
+                prefix_rows=fresh, overwrite_barriers=wrapped,
+                prefix_tasks=fresh * heads, tasks_per_overwrite=heads if wrapped else 0,
+                parallel_prefix=fresh * heads * (pos + fresh) >= 2048,
+                parallel_overwrite=wrapped > 0 and heads * capacity >= 2048)
+
+
 def lowbit_panel(kind, m, n, k):
     """Ideal packed payload for an ordered FP32 or Q8_K activation projection."""
     sizes = {"IQ1_S": 50, "IQ1_M": 56, "Q2_K": 84, "IQ4_XS": 136,

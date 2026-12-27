@@ -142,6 +142,31 @@ taskset -c 16-31 &quot;$out/compare&quot; &quot;$MODEL_DIR/muse.gguf&quot; 16 &g
 CK_NUM_THREADS=16 taskset -c 16-31 .venv/bin/python benchmarks/bench_muse_glimmer_gguf.py \
   &quot;$MODEL_DIR/muse.gguf&quot; --reference &quot;$out/reference.txt&quot;
 </code></pre>
+<h3 id="rollover">Attention past the 2,048-token window</h3>
+<p>The text shapes in Meta's <a href="https://huggingface.co/meta-models/Muse-Glimmer-30B/raw/main/config.json">original config</a>
+and <a href="https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/raw/main/config.json">1.5 config</a>
+match. Both have 52 layers, 32 query heads and two KV heads. The maximum
+position increases from 131,072 to 1,048,576. With this runner's FP32 KV
+layout, 13 global layers at the new limit need 26 GiB. The other 39 layers
+need 156 MiB for their 2,048-token rings. These are storage estimates only.</p>
+<p>An unused suffix can accept every new key and value before attention starts.
+Each query sees exactly its causal prefix. After rollover, the worker pool finishes
+all heads for a query before the next write can replace any visible slot.
+The planner reports the number of overwrite barriers, visible query-key pairs
+and cache bytes for each 256-token chunk.</p>
+<p>Use the oracle built above and the checked-in IDs for a synthetic station
+log. The first line gives a phrase, and the last question requests it after 2,304
+input tokens including BOS. The benchmark runs twice and compares nine greedy
+decisions each time, including decisions after special tokens.</p>
+<pre class="muse-command"><code>ids=tests/fixtures/muse15/rollover.ids
+taskset -c 16-31 "$out/compare" "$MODEL_DIR/muse.gguf" 16 "$ids" &gt; "$out/rollover.txt"
+CK_NUM_THREADS=16 OPENBLAS_NUM_THREADS=1 taskset -c 16-31 .venv/bin/python benchmarks/bench_muse_glimmer_gguf.py   "$MODEL_DIR/muse.gguf" --rollover-ids "$ids" --reference "$out/rollover.txt"</code></pre>
+<p>On a shared Ryzen 9950X3D with 16 workers and UD-Q4_K_XL, warm prefill went from 26.09 to 59.73 tokens/s on the default route. With a 256-token Q4 profile the two parallel runs reached 57.16 and 69.09, versus 70.96 and 64.67 for llama.cpp. The second comparison measured 2.58 versus 2.27 decode tokens/s. Each comparison has just one warm sample. All nine decisions matched in every trial.</p>
+<p>All runs retrieved <code>ORCHID 7402</code>. The optional checkpoint test
+uses <code>CK_MUSE15_ROLLOVER</code>. See
+<code>docs/notes/artifacts/muse15_rollover_ryzen_2026-12-27.json</code> for
+the individual measurements. One prompt cannot establish general retrieval
+accuracy or million-token throughput.</p>
 <h3>Quantization coverage</h3>
 <p><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/docs/notes/artifacts/muse15_gguf_inventory_2026-12-27.json">The release inventory</a>
 records 16 base text GGUFs. It excludes separate vision projectors and
