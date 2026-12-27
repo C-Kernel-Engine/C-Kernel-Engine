@@ -87,3 +87,28 @@ def test_native_panel_tail():
     finally:
         lib.ck_parallel_prefill_release_transient_caches()
     assert result["decision"]["exact"]
+
+
+def test_cold_q4_segments_execute_both_routes(tmp_path):
+    import os
+    import subprocess
+    import sys
+    import json
+
+    root = Path(__file__).resolve().parents[1]
+    engine = root / "build/libckernel_engine.so"
+    if not engine.exists() or not sys.platform.startswith("linux") or len(os.sched_getaffinity(0)) < 2:
+        pytest.skip("requires a native Linux engine and two CPUs")
+    lib = ct.CDLL(str(engine))
+    if not (lib.ck_q4k_packed_vnni_x8_available() and lib.ck_q4k_packed_vnni_x16_available()):
+        pytest.skip("requires x8 and x16 VNNI")
+    report = tmp_path / "results.json"
+    subprocess.run([sys.executable, str(root / "benchmarks/plan_q4_segments.py"),
+                    "--rows", "4", "32", "18", "--shape", "1024", "4096",
+                    "--workers", "2", "--iters", "10", "--out", str(report)],
+                   check=True, timeout=90)
+    row, = json.loads(report.read_text())["runs"]
+    assert row["decision"]["exact"]
+    for samples in row["samples"].values():
+        assert len(samples) == 10
+        assert all(s["dispatch_ms"] > 0 and s["average_cpu_cores"] > 0 for s in samples)

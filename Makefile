@@ -4422,7 +4422,10 @@ performance-plan-gemv: $(BUILD_DIR)/libckernel_engine.so
 		status=$$?; echo "Matched GEMV results in $(BUILD_DIR)/gemv.jsonl"; exit $$status
 
 # Advisory benchmark only. Build a private trace-enabled copy of the dispatcher.
-.PHONY: performance-plan-q4 gate-quantized-projections
+.PHONY: performance-plan-q4 gate-quantized-projections performance-plan-q4-segments
+performance-plan-q4-segments: $(BUILD_DIR)/libckernel_engine.so
+	@$(PYTHON) benchmarks/plan_q4_segments.py $(PLAN_ARGS)
+
 performance-plan-q4: $(BUILD_DIR)/libckernel_engine.so
 	@$(PYTHON) benchmarks/plan_q4_prefill.py $(PLAN_ARGS)
 

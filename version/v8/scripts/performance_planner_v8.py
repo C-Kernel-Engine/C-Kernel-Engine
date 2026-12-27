@@ -68,7 +68,7 @@ def amdahl_speedup(fraction, speedup, overhead=0.0):
     return 1 / (1 - fraction + fraction / speedup + overhead)
 
 
-def rank_providers(calls, rows, wall_ms, speedup, *, target_ms=None):
+def rank_providers(calls, rows, wall_ms, speedup, *, target_ms=None, workers=None):
     """What if one physical implementation sped up on this serial trace?
 
     X-Ray validates order and coverage first. Keep different contracts apart,
@@ -152,7 +152,17 @@ def rank_providers(calls, rows, wall_ms, speedup, *, target_ms=None):
         if target_ms is not None:
             group["required_speedup"] = (1.0 if target_ms >= wall_ms else
                                          ms / (target_ms - floor) if target_ms > floor else None)
+    occupancy = None
+    if workers is not None:
+        if type(workers) is not int or workers <= 0 or not has_cpu or not total:
+            raise ValueError("worker accounting needs positive workers and complete CPU timers")
+        # Gaps between timers are unknown. They cannot be charged as idle CPU.
+        cpu_ms = sum(group["cpu_time_us"] for group in ranked) / 1000
+        occupancy = dict(workers=workers, covered_wall_ms=total, coverage=total / wall_ms,
+                         process_cpu_ms=cpu_ms, average_cpu_cores=cpu_ms / total,
+                         worker_capacity_fraction=cpu_ms / (workers * total))
     return dict(scenario="one_provider_at_a_time", assumed_speedup=speedup,
+                profiled_occupancy=occupancy,
                 wall_ms=wall_ms, target_ms=target_ms, unprofiled_ms=wall_ms - total,
                 physical_totals=sorted(physical.values(), key=lambda g: -g["wall_share"]),
                 providers=ranked)
@@ -411,3 +421,35 @@ def verified_arm_gemv(geometry, trials, *, min_gain=1.05):
     return dict(provider=chosen, required_reduction=reduction, rejected=rejected,
                 median_ns=times, minimum_gain=min_gain,
                 holdout_speedup=times[baseline][1] / times[chosen][1])
+
+
+def q4_segment_header(routes):
+    """One opt-in x16 layout per measured segment sequence. M=0 defers x8 packing."""
+    lines = ["#define CK_Q4_SEGMENTS_V1 1",
+             "static inline int ck_q4_segments_v1(int m, int n, int k, int workers) {"]
+    seen = set()
+    for rows, n, k, workers in routes:
+        key = n, k, workers
+        if (not rows or any(type(v) is not int or not 0 < v <= 2147483647
+                            for v in (*rows, *key)) or min(rows) < 4 or max(rows) > 512
+                or n % 16 or k % 256 or workers < 2 or key in seen):
+            raise ValueError("invalid or duplicate Q4 segment geometry")
+        seen.add(key)
+        match = " || ".join(f"m == {m}" for m in sorted(set(rows)))
+        lines.append(f"    if (n == {n} && k == {k} && workers == {workers}) return m == 0 || {match};")
+    lines.extend(["    (void)m; (void)n; (void)k; (void)workers;", "    return 0;", "}"])
+    return "\n".join(lines) + "\n"
+
+
+def cpu_occupancy(wall_ns, cpu_ns, workers, dispatch_ns, completion_wait_ns):
+    """Report process occupancy, without inferring useful work from busy time."""
+    values = wall_ns, cpu_ns, workers, dispatch_ns, completion_wait_ns
+    if (any(type(v) is not int or v < 0 for v in values) or not wall_ns or not workers
+            or completion_wait_ns > dispatch_ns or dispatch_ns > wall_ns):
+        raise ValueError("invalid sequential pool counters")
+    return dict(wall_ms=wall_ns / 1e6, process_cpu_ms=cpu_ns / 1e6,
+                average_cpu_cores=cpu_ns / wall_ns,
+                worker_capacity_fraction=cpu_ns / (workers * wall_ns),
+                dispatch_ms=dispatch_ns / 1e6,
+                outside_dispatch_ms=(wall_ns - dispatch_ns) / 1e6,
+                completion_wait_ms=completion_wait_ns / 1e6)
