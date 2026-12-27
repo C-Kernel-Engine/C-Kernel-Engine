@@ -562,6 +562,7 @@ SRCS    := src/backend_native.c \
 	           src/kernels/gemm_batch_int8.c \
 	           src/kernels/fused/fused_rmsnorm_linear.c \
 	           src/kernels/gemm_kernels_q8_0.c \
+	           src/kernels/gemm_kernels_gguf_lowbit.c \
 	           src/kernels/gemm_kernels_nvfp4.c \
 	           src/kernels/gemm_kernels_q8_0_q8_0_contract.c \
 	           src/kernels/gemv_omp.c \
@@ -1979,7 +1980,7 @@ test-v8-artifact-compile-matrix: $(BUILD_DIR)/libckernel_engine.so $(BUILD_DIR)/
 .PHONY: test-v8-muse-glimmer-contracts
 test-v8-muse-glimmer-contracts: $(BUILD_DIR)/libckernel_engine.so
 	@echo "Running Muse-Glimmer text compiler and exact BF16 kernel contracts..."
-	@$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_muse_glimmer_text.py
+	@$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_muse_glimmer_text.py tests/test_v8_muse_glimmer_gguf.py
 	@CK_ENGINE_SO=$(BUILD_DIR)/libckernel_engine.so \
 		CK_MUSE_SKIP_ONEDNN_ATTENTION=$(if $(filter 1,$(USE_ONEDNN)),0,1) \
 		LD_LIBRARY_PATH=$(BUILD_DIR):$$LD_LIBRARY_PATH \
@@ -4416,6 +4417,10 @@ performance-plan-probe: $(BUILD_DIR)/libckernel_engine.so
 		-Iinclude -Iversion/v8/src version/v8/src/ck_parallel_prefill_v8.c benchmarks/q6_bandwidth_probe.c \
 		-L$(BUILD_DIR) -lckernel_engine -lpthread -lm -Wl,-rpath,'$$ORIGIN' \
 		-o $(BUILD_DIR)/q6_plan_dispatch.so
+
+.PHONY: performance-plan-lowbit
+performance-plan-lowbit: $(BUILD_DIR)/libckernel_engine.so
+	@OPENBLAS_NUM_THREADS=1 $(PYTHON) benchmarks/plan_lowbit_prefill.py $(PLAN_ARGS)
 
 performance-plan-placement: performance-plan-probe
 	$(PYTHON) benchmarks/plan_cpu_placement.py --out $(BUILD_DIR)/cpu_placement.json $(PLAN_ARGS)
