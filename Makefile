@@ -562,6 +562,7 @@ SRCS    := src/backend_native.c \
 	           src/kernels/gemm_batch_int8.c \
 	           src/kernels/fused/fused_rmsnorm_linear.c \
 	           src/kernels/gemm_kernels_q8_0.c \
+	           src/kernels/attention_gqa_ring.c \
 	           src/kernels/gemm_kernels_gguf_lowbit.c \
 	           src/kernels/gemm_kernels_nvfp4.c \
 	           src/kernels/gemm_kernels_q8_0_q8_0_contract.c \
