@@ -1058,7 +1058,9 @@ taskset -c 16 make gate-quantized-projections PLAN_ARGS="--baseline build/refere
     <p>The warmup checks every logit row after prefill and each forced decode step.
       Timed repeats check the last row. Inspect <code>sibling_busy_fraction</code>
       for competing activity on SMT siblings outside the selected CPU set.
-      Missing counters produce null. Busy siblings never waive a failure. Each phase independently fails above 5% median
+      The comparison fails closed if sibling activity cannot be established
+      or exceeds 5% in any timed repeat. This conservative screening threshold
+      does not guarantee isolation from other workloads. Each phase independently fails above 5% median
       regression by default. Use <code>--candidate-profile strict</code> or
       <code>native</code> to probe the runtime parity switch. A mismatch fails
       exact replay and requires X-Ray investigation. This comparison cannot

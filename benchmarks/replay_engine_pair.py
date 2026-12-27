@@ -132,6 +132,22 @@ def compare(a, b, prompt, decode, limit):
     first = next((prompt + i for i, pair in enumerate(zip(a["logits"], b["logits"]))
                   if pair[0] != pair[1]), None)
     report = dict(first_different_committed_length=first, passed=first is None)
+    # A positive speed ratio can be caused by a neighbor exiting mid-run.
+    # This is a conservative screening rule, never a route promotion signal.
+    siblings = a.get("sibling_cpus")
+    if siblings == [] and b.get("sibling_cpus") == []:
+        report["sibling_screen"] = "no_external_siblings"
+    elif not siblings or siblings != b.get("sibling_cpus"):
+        report["sibling_screen"] = "unknown"
+    else:
+        loads = [x.get("sibling_busy_fraction", []) for x in (a, b)]
+        if any(len(values) != len(x["samples_ns"]) or
+               any(v is None or not 0 <= v <= 1 for v in values)
+               for values, x in zip(loads, (a, b))):
+            report["sibling_screen"] = "unknown"
+        else:
+            report["sibling_screen"] = "busy" if any(max(v) > .05 for v in loads) else "quiet"
+    report["passed"] &= report["sibling_screen"] in ("no_external_siblings", "quiet")
     for i, phase in enumerate(["prefill", "decode"] if decode else ["prefill"]):
         old, new = (median(row[i] for row in x["samples_ns"]) for x in (a, b))
         if min(old, new) <= 0:

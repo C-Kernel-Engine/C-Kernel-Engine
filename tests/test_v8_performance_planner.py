@@ -45,9 +45,14 @@ def test_provisioned_engine_pair(tmp_path):
 def test_engine_pair_rejects_transient_divergence_and_phase_regression():
     from benchmarks.replay_engine_pair import compare
 
-    base = dict(logits=["abc", "def", "ghi"], samples_ns=[[10, 20]] * 3)
+    base = dict(logits=["abc", "def", "ghi"], samples_ns=[[10, 20]] * 3, sibling_cpus=[])
     fast = dict(base, samples_ns=[[5, 19]] * 3)
     assert compare(base, fast, 100, 2, 0)["passed"]
+    quiet = dict(base, sibling_cpus=[8], sibling_busy_fraction=[.01] * 3)
+    busy = dict(fast, sibling_cpus=[8], sibling_busy_fraction=[.01, .87, .01])
+    assert compare(quiet, quiet, 100, 2, .05)["passed"]
+    assert not compare(quiet, busy, 100, 2, .05)["passed"]
+    assert not compare(quiet, dict(busy, sibling_busy_fraction=[]), 100, 2, .05)["passed"]
     different = dict(fast, logits=["abc", "xyz", "ghi"])
     row = compare(base, different, 100, 2, 0)
     assert not row["passed"] and row["first_different_committed_length"] == 101
