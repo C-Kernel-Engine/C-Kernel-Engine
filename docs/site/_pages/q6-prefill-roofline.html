@@ -338,6 +338,35 @@ CK_REQUIRE_Q5K_STRIDED=1 python3 -m pytest -q unittest/test_q5_k_q8_k_neon_parit
     keep the serial packer. Check packed bytes and partial groups with
     <code>python -m pytest tests/test_v8_q4k_decode_m2.py</code>.</p>
 
+  <h2 id="q4-segments">Plan across prompt segments</h2>
+  <p>For a mixed prompt with four initial text rows, 128 image rows and 18 final text rows,
+    time the complete projection sequence. Packing only the long segment differently can leave
+    the runtime building multiple representations of the same weights. Use an unprofiled engine build
+    on Linux with both VNNI implementations. Pin one logical CPU per physical core.</p>
+  <pre><code>taskset -c 0-5 make performance-plan-q4-segments PLAN_ARGS="--rows 4 128 18 --shape 1024 4096 --shape 4096 4096 --shape 24576 4096 --shape 4096 12288 --workers 6 --iters 12 --header build/segments.h"</code></pre>
+  <p>Each trial starts with cold packed caches and includes one preparation attempt, all segments,
+    and cache release. The default side assumes this projection fits the preparation budget.
+    New random inputs and weights exercise exact outputs including residual GEMV rows. Both
+    calibration and holdout must meet the existing Q4 gain and consistency thresholds.
+    The optional header matches individual measured row counts, dimensions and worker counts.
+    It defers eager x8 preparation for matching weight shapes. Unmeasured row counts can still
+    pack x8 on demand. A different mix of segments needs a fresh benchmark.</p>
+  <p>For generated bridge builds use a private compiler wrapper. Keep the header immutable for
+    that build and use a new wrapper path and clean build directory when changing profiles.</p>
+  <pre><code>printf '#!/bin/sh\nexec gcc -include "%s/build/segments.h" "$@"\n' "$PWD" &gt; build/cc-segments
+chmod +x build/cc-segments
+export CK_V8_COMPILER="$PWD/build/cc-segments"</code></pre>
+  <p>Rerun the same application and compare it with default dispatch. Set
+    <code>CK_DISABLE_Q4K_AVX512_X16_PREFILL=1</code> to disable this profile.
+    Measure process startup separately. The planner excludes model loading, image encoding and sampling.</p>
+  <p>Inspect <code>build/q4-segments.json</code> for process CPU time, worker capacity fraction,
+    time outside pool dispatch and completion waits. In X-Ray, pass <code>--ck-workers 6</code>
+    with <code>--plan-speedup</code> to see aggregate occupancy and timer coverage.
+    Intervals without timers remain unknown. High occupancy alone cannot establish efficient work.
+    Check per-thread timelines for imbalance or spinning and use measured bandwidth and arithmetic
+    intensity to interpret the roofline. Only promote a profile after verifying end-to-end latency
+    and numerical parity.</p>
+
   <h2 id="q4-pack">Measure Q4_K x16 packing</h2>
   <p>Keep a copy of the baseline engine before rebuilding with the same flags.
     The benchmark checks every packed byte on pre-touched buffers, including a 257-channel tail.
