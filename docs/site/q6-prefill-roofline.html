@@ -1427,6 +1427,18 @@ CK_REQUIRE_Q5K_STRIDED=1 python3 -m pytest -q unittest/test_q5_k_q8_k_neon_parit
     share before proposing a route. These warm matrix-vector measurements
     exclude expert routing, repacking, multithreading and serving.</p>
 
+  <h2 id="pool-occupancy">Check worker utilization before changing reductions</h2>
+  <p>With a complete CK_PROFILE JSON capture and call IR, X-Ray's <code>--plan-speedup</code> report includes
+    <code>average_cpu_cores</code> for each provider and physical symbol when CPU timers are present.
+    This is summed process CPU time divided by summed elapsed time. Compare it with the assigned physical
+    cores on an isolated run. Spinning and other process threads also consume CPU. Check pool dispatch
+    time and completion waits separately before attributing a gap to synchronization.</p>
+  <p>Measure both first use and warm calls. Short prompt segments can require an additional Q4_K metadata
+    layout. On a cache miss the x8 metadata packer now splits large weights at eight-row boundaries using
+    the existing pool, with a 512 KiB threshold and at least 256 KiB per worker. Tiny and nested calls
+    keep the serial packer. Check packed bytes and partial groups with
+    <code>python -m pytest tests/test_v8_q4k_decode_m2.py</code>.</p>
+
   <h2 id="q4-pack">Measure Q4_K x16 packing</h2>
   <p>Keep a copy of the baseline engine before rebuilding with the same flags.
     The benchmark checks every packed byte on pre-touched buffers, including a 257-channel tail.

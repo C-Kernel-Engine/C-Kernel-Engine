@@ -338,35 +338,6 @@ def test_placement_requires_same_output_and_shape_across_masks():
             summarize_masks([a, b])
 
 
-def test_arm_gemv_filters_arithmetic_before_measured_gain():
-    import json
-    from pathlib import Path
-    from version.v8.scripts.performance_planner_v8 import verified_arm_gemv
-
-    source = Path(__file__).resolve().parents[1] / "version/v8/kernel_maps/gemv_q5_k.json"
-    geo = json.loads(source.read_text())["execution_geometry"]
-    ref, neon, sdot = "q5_k_q8_k_ref", "q5_k_q8_k_neon_strided", "q5_k_q8_k_neon_sdot"
-    trials = {name: [dict(seed=i, samples_ns=[t] * 5, exact=True) for i in (26, 27)]
-              for name, t in ((ref, 100), (neon, 50), (sdot, 30))}
-    result = verified_arm_gemv(geo, trials)
-    assert result["provider"] == neon
-    assert result["holdout_speedup"] == 2
-    assert result["rejected"][sdot] == "different reduction"
-    trials[neon][1]["exact"] = False
-    assert verified_arm_gemv(geo, trials)["provider"] == ref
-    trials[neon][1].update(exact=True, samples_ns=[99] * 5)
-    assert verified_arm_gemv(geo, trials)["provider"] == ref
-    trials[neon][1]["samples_ns"][0] = math.nan
-    with pytest.raises(ValueError, match="timing"):
-        verified_arm_gemv(geo, trials)
-    trials[neon][1]["seed"] = 26
-    with pytest.raises(ValueError, match="unmatched"):
-        verified_arm_gemv(geo, trials)
-    del trials[neon]
-    with pytest.raises(ValueError, match="missing"):
-        verified_arm_gemv(geo, trials)
-
-
 def test_mixed_compiler_shapes_use_live_rows_and_validate_scratch():
     from version.v8.scripts.performance_planner_v8 import MIXED_PREFILL, mixed_shapes
     fn, contract, _ = MIXED_PREFILL["q5_k"]
@@ -515,3 +486,54 @@ int main(void) {
                    cwd=Path(__file__).resolve().parents[1], check=True)
     subprocess.run([binary], check=True, timeout=30,
                    env={k: v for k, v in os.environ.items() if not k.startswith("CK_")})
+
+
+def test_arm_gemv_filters_arithmetic_before_measured_gain():
+    import json
+    from pathlib import Path
+    from version.v8.scripts.performance_planner_v8 import verified_arm_gemv
+
+    source = Path(__file__).resolve().parents[1] / "version/v8/kernel_maps/gemv_q5_k.json"
+    geo = json.loads(source.read_text())["execution_geometry"]
+    ref, neon, sdot = "q5_k_q8_k_ref", "q5_k_q8_k_neon_strided", "q5_k_q8_k_neon_sdot"
+    trials = {name: [dict(seed=i, samples_ns=[t] * 5, exact=True) for i in (26, 27)]
+              for name, t in ((ref, 100), (neon, 50), (sdot, 30))}
+    result = verified_arm_gemv(geo, trials)
+    assert result["provider"] == neon
+    assert result["holdout_speedup"] == 2
+    assert result["rejected"][sdot] == "different reduction"
+    trials[neon][1]["exact"] = False
+    assert verified_arm_gemv(geo, trials)["provider"] == ref
+    trials[neon][1].update(exact=True, samples_ns=[99] * 5)
+    assert verified_arm_gemv(geo, trials)["provider"] == ref
+    trials[neon][1]["samples_ns"][0] = math.nan
+    with pytest.raises(ValueError, match="timing"):
+        verified_arm_gemv(geo, trials)
+    trials[neon][1]["seed"] = 26
+    with pytest.raises(ValueError, match="unmatched"):
+        verified_arm_gemv(geo, trials)
+    del trials[neon]
+    with pytest.raises(ValueError, match="missing"):
+        verified_arm_gemv(geo, trials)
+
+
+def test_provider_cpu_occupancy_is_time_weighted_and_optional():
+    from version.v8.scripts.performance_planner_v8 import rank_providers
+
+    ops = [dict(idx=i, call_abi=dict(kernel_id="projection"),
+                resolved_execution=dict(numerical_contract=contract))
+           for i, contract in enumerate(("tree", "tree", "linear"))]
+    rows = [dict(kernel="dot", start_us=a, end_us=b, time_us=b-a, cpu_time_us=cpu)
+            for a, b, cpu in [(0, 100, 100), (100, 400, 1500), (400, 500, 200)]]
+    report = rank_providers(ops, rows, 1, 2)
+    assert [g["average_cpu_cores"] for g in report["providers"]] == [4, 2]
+    assert report["physical_totals"][0]["average_cpu_cores"] == pytest.approx(3.6)
+    for bad in (None, -1, math.nan, math.inf, True):
+        rows[0]["cpu_time_us"] = bad
+        with pytest.raises(ValueError, match="CPU timer"):
+            rank_providers(ops, rows, 1, 2)
+    del rows[0]["cpu_time_us"]
+    with pytest.raises(ValueError, match="coverage"):
+        rank_providers(ops, rows, 1, 2)
+    zero = dict(kernel="dot", start_us=0, end_us=0, time_us=0, cpu_time_us=0)
+    assert rank_providers(ops[:1], [zero], 1, 2)["providers"][0]["average_cpu_cores"] is None
