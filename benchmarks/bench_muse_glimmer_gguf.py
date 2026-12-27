@@ -11,7 +11,7 @@ import gguf
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "version/v8/scripts"))
+sys.path.insert(0, str(ROOT / "benchmarks"))
 from run_muse_glimmer_gguf_v8 import Decoder, bind_engine
 
 

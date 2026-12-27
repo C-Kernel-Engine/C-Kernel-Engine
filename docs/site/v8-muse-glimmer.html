@@ -1069,7 +1069,7 @@ the 15,686,273,120-byte GGUF and tokenizer. Use trusted checkpoint files.</p>
 mkdir -p &quot;$MODEL_DIR&quot;
 curl -fL https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF/resolve/main/Muse-Glimmer-1.5-30B-UD-Q4_K_XL.gguf -o &quot;$MODEL_DIR/muse.gguf&quot;
 curl -fL https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/resolve/main/tokenizer.json -o &quot;$MODEL_DIR/tokenizer.json&quot;
-CK_NUM_THREADS=10 .venv/bin/python version/v8/scripts/run_muse_glimmer_gguf_v8.py \
+CK_NUM_THREADS=10 .venv/bin/python benchmarks/run_muse_glimmer_gguf_v8.py \
   &quot;$MODEL_DIR/muse.gguf&quot; --tokenizer &quot;$MODEL_DIR/tokenizer.json&quot; \
   --raw --prompt 'The capital of France is' --max-new-tokens 8
 </code></pre>
@@ -1111,7 +1111,7 @@ To include the stored reference IDs in the tests, run</p>
 through EOT. The final user-facing answer was <code>4</code>. The raw JSON includes
 the model's other channels. Peak RSS was about 28.6 GiB on this host,
 including mapped weights.</p>
-<pre class="muse-command"><code class="language-bash">CK_NUM_THREADS=12 .venv/bin/python version/v8/scripts/run_muse_glimmer_gguf_v8.py \
+<pre class="muse-command"><code class="language-bash">CK_NUM_THREADS=12 .venv/bin/python benchmarks/run_muse_glimmer_gguf_v8.py \
   &quot;$MODEL_DIR/muse.gguf&quot; --tokenizer &quot;$MODEL_DIR/tokenizer.json&quot; \
   --prompt 'What is 2+2? Reply with just the number.' \
   --reasoning-effort low --date 2026-12-27 --max-new-tokens 64

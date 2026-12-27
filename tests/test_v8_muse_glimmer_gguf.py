@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from version.v8.scripts import run_muse_glimmer_gguf_v8 as muse
+from benchmarks import run_muse_glimmer_gguf_v8 as muse
 
 
 def test_greedy_consumes_prompt_once_and_stops_on_eot():

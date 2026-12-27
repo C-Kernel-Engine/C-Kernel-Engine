@@ -1,4 +1,4 @@
-"""CPU text bring-up for Unsloth Muse Glimmer 1.5 GGUFs.
+"""Experimental CPU benchmark and text bring-up for Unsloth Muse Glimmer 1.5 GGUFs.
 
 Direct GGUF mapping, CKE kernels, single-sequence greedy decoding. This is
 independent of the safetensors BF16 circuit and its numerical certification.
@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[1]
 
 
 # GGML weight type -> CKE provider suffix and activation storage.
