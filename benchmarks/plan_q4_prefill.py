@@ -20,10 +20,21 @@ from performance_planner_v8 import packed_q4_plan, q4_geometry_header, summarize
 SHAPES = {
     "muse": [(4096, 6656), (256, 6656), (6656, 4096), (19968, 6656), (6656, 19968)],
     "qwen3": [(4096, 4096), (1024, 4096), (12288, 4096), (4096, 12288)],
+    # Qwen3-VL-8B packs gate and up into a single output panel.
+    "qwen3vl": [(1024, 4096), (4096, 4096), (24576, 4096), (4096, 12288)],
     "gemma3": [(4096, 2560), (1024, 2560), (2560, 4096), (10240, 2560), (2560, 10240)],
     "llama3": [(14336, 4096), (4096, 14336)],
 }
 P, I = ct.c_void_p, ct.c_int
+
+
+def projection_groups(families):
+    """One measurement per geometry, even when several families use it."""
+    groups = {}
+    for family in dict.fromkeys(families or SHAPES):
+        for shape in SHAPES[family]:
+            groups.setdefault(shape, []).append(family)
+    return groups
 
 
 def projection(lib, m, n, k, workers, count):
@@ -114,18 +125,17 @@ def main():
     if not pool or lib.ck_threadpool_n_threads(P(pool)) != args.workers:
         parser.error("thread pool differs from requested worker count")
     cases = [
-        (family, projection(lib, args.tokens, n, k, args.workers, args.iters))
-        for family in dict.fromkeys(args.family or SHAPES)
-        for n, k in SHAPES[family]
+        (families, projection(lib, args.tokens, n, k, args.workers, args.iters))
+        for (n, k), families in projection_groups(args.family).items()
     ]
     for _ in range(args.iters + 1):
-        for family, case in cases:
+        for _, case in cases:
             next(case)
     runs = []
-    for family, case in cases:
+    for families, case in cases:
         row = next(case)
-        runs.append({"family": family, **row})
-        print(family, row["shape"], row["decision"], flush=True)
+        runs.append({"family": families[0], "families": families, **row})
+        print(",".join(families), row["shape"], row["decision"], flush=True)
     routes = [(*r["shape"], r["workers"]) for r in runs if r["decision"]["selected"] == "x16_4m"]
     report = {
         "runs": runs,

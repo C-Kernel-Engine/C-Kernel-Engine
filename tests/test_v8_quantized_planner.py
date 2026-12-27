@@ -4,12 +4,23 @@ from pathlib import Path
 import pytest
 
 from benchmarks import gate_quantized_projections as gate
-from benchmarks.plan_q4_prefill import projection
+from benchmarks.plan_q4_prefill import projection, projection_groups
 from version.v8.scripts.performance_planner_v8 import (
     packed_q4_plan,
     q4_geometry_header,
     verified_q4_route,
 )
+
+
+def test_fused_vl_geometry_shares_one_measurement_per_route():
+    vl = projection_groups(["qwen3vl"])
+    assert set(vl) == {(1024, 4096), (4096, 4096), (24576, 4096), (4096, 12288)}
+    both = projection_groups(["qwen3", "qwen3vl", "qwen3"])
+    assert len(both) == 5
+    assert both[24576, 4096] == ["qwen3vl"]
+    assert both[12288, 4096] == ["qwen3"]
+    assert both[4096, 4096] == ["qwen3", "qwen3vl"]
+    assert q4_geometry_header([(128, n, k, 6) for n, k in both]).count("return 1;") == 5
 
 
 def test_padded_panel_bytes():
