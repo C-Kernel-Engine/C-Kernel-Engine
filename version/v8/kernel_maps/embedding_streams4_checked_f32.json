@@ -1,0 +1,172 @@
+{
+  "id": "embedding_streams4_checked_f32",
+  "op": "embedding_streams4_checked",
+  "operation_interface": "embedding.streams4.checked.fp32.v1",
+  "variant": "single_token",
+  "selection": {
+    "status": "candidate",
+    "priority": 100,
+    "equivalence_group": "embedding.streams4.checked.fp32.v1",
+    "phases": [
+      "prefill",
+      "decode"
+    ]
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "tokens",
+      "dtype": "i32",
+      "shape": [
+        1
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "table",
+      "dtype": "fp32",
+      "shape": [
+        "V",
+        "W"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        1,
+        4,
+        "W"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "V",
+    "W"
+  ],
+  "impl": {
+    "function": "embedding_streams4_checked_f32",
+    "c_declaration": "int embedding_streams4_checked_f32( const int32_t *tokens, size_t tokens_elements, const float *table, size_t table_elements, float *output, size_t output_elements, size_t vocab, size_t width);",
+    "sources": [
+      "src/kernels/stream_decode_checked.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "tokens",
+        "source": "activation:tokens",
+        "cast": "const int32_t*",
+        "ports": [
+          "input:tokens"
+        ]
+      },
+      {
+        "name": "tokens_elements",
+        "source": "runtime:tokens_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "table",
+        "source": "weight:table",
+        "cast": "const float*",
+        "ports": [
+          "weight:table"
+        ]
+      },
+      {
+        "name": "table_elements",
+        "source": "runtime:table_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "output_elements",
+        "source": "runtime:output_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "vocab",
+        "source": "runtime:vocab",
+        "value_type": "size_t"
+      },
+      {
+        "name": "width",
+        "source": "runtime:width",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_intellect4_decode.py"
+    ],
+    "oracle": "NumPy dense causal prefill with separate compressor reduction"
+  },
+  "notes": "Repeat one checked token embedding across four residual streams.",
+  "call_constant_contract": {
+    "shape_symbols": {
+      "V": "vocab",
+      "W": "width"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "tokens",
+        "elements": "tokens_elements",
+        "rows": 1,
+        "width": "tokens_elements",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "table",
+        "elements": "table_elements",
+        "rows": 1,
+        "width": "table_elements",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "output",
+        "elements": "output_elements",
+        "rows": 1,
+        "width": "output_elements",
+        "element_bytes": 4
+      }
+    ]
+  }
+}
