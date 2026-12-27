@@ -87,6 +87,25 @@ static void check(ck_threadpool_t *pool, int n, int k, int active, int parallel)
     free(input);
     free(reference);
 }
+static void lifetime(void) {
+    block_q4_K weights[8] = {0}, lazy[8] = {0};
+    assert(setenv("CK_PREFILL_RETAIN_Q4_X8", "0", 1) == 0);
+    assert(ck_q4k_prepare_vnni_x8_weight(weights, 8, 256));
+    ck_parallel_prefill_release_transient_caches();
+    assert(!ck_find_prepared_q4k_packed_vnni_x8(weights, 8, 256));
+    assert(setenv("CK_PREFILL_RETAIN_Q4_X8", "1", 1) == 0);
+    assert(ck_q4k_prepare_vnni_x8_weight(weights, 8, 256));
+    const void *pack = ck_find_prepared_q4k_packed_vnni_x8(weights, 8, 256);
+    assert(pack);
+    assert(ck_prepare_x8_entry(lazy, 8, 256, 0));
+    for (int i=0; i<3; ++i) {
+        ck_parallel_prefill_release_transient_caches();
+        assert(ck_find_prepared_q4k_packed_vnni_x8(weights, 8, 256) == pack);
+        assert(!ck_find_prepared_q4k_packed_vnni_x8(lazy, 8, 256));
+    }
+    ck_q4k_packed_weight_cache_clear();
+    assert(!ck_find_prepared_q4k_packed_vnni_x8(weights, 8, 256));
+}
 static void nested(int ith, int nth, void *arg) {
     (void)nth;
     if (ith == 0) check(arg, 1024, 5120, 4, 0);
@@ -94,6 +113,7 @@ static void nested(int ith, int nth, void *arg) {
 int main(void) {
     ck_threadpool_t *pool = ck_threadpool_create(4);
     assert(pool);
+    if (ck_q4k_packed_vnni_x8_available()) lifetime();
     check(pool, 9, 256, 4, 0);
     check(pool, 1024, 5120, 1, 0);
     check(pool, 1024, 5120, 4, 1);
@@ -104,7 +124,7 @@ int main(void) {
 }
 ''')
     binary = tmp_path / "packing"
-    subprocess.run(["cc", "-O2", "-std=gnu11", "-ffunction-sections", "-fdata-sections",
+    subprocess.run(["cc", "-O2", "-march=native", "-std=gnu11", "-ffunction-sections", "-fdata-sections",
                     "-Iinclude", "-Iversion/v8/src", str(src), "src/ck_threadpool.c", "src/ckernel_strict.c",
                     "src/kernels/gemm_kernels_q4k_q8k_vnni.c", "-Wl,--gc-sections",
                     "-lm", "-pthread", "-o", str(binary)], cwd=ROOT, check=True)
