@@ -311,6 +311,15 @@ CK_REQUIRE_Q5K_STRIDED=1 python3 -m pytest -q unittest/test_q5_k_q8_k_neon_parit
     share before proposing a route. These warm matrix-vector measurements
     exclude expert routing, repacking, multithreading and serving.</p>
 
+  <h2 id="q4-pack">Measure Q4_K x16 packing</h2>
+  <p>Keep a copy of the baseline engine before rebuilding with the same flags.
+    The benchmark checks every packed byte on pre-touched buffers, including a 257-channel tail.
+    The AVX-512 VNNI path transposes 16 rows at a time. Partial panels retain the scalar path.</p>
+  <pre><code>taskset -c 20 python benchmarks/bench_q4_x16_pack.py --before /path/to/previous.so --pairs 10</code></pre>
+  <p>On Ryzen 9950X3D, serial packing was 1.40–1.83× faster across five shapes, with byte equality on ten alternating pairs per shape. With the Muse 1.5 benchmark and Q4 planner together, first prefill reached 19.72 versus 55.10 tokens/s in llama.cpp. Warm medians reached 62.74 versus 55.79 for prefill and 2.855 versus 2.854 for decode. All nine decisions matched in six runs. The model run used UD-Q4_K_XL with 16 workers, 32 input tokens and eight decode steps.
+    It includes parallel packing and the locally generated profile. First prefill includes
+    allocation and conversion. See <code>docs/notes/artifacts/q4_x16_packing_ryzen_2026-12-27.json</code>.</p>
+
   <h2>Reproduction</h2>
   <pre><code>make build/libckernel_engine.so
 make test-q6k-prefill-dispatch-sweep-quick
