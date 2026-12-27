@@ -139,11 +139,12 @@ var searchData=
   ['ckernel_5ftoken_5fspan_5fmean_2eh_136',['ckernel_token_span_mean.h',['../ckernel__token__span__mean_8h.html',1,'']]],
   ['ckernel_5ftransformer_5frows_5fchecked_2eh_137',['ckernel_transformer_rows_checked.h',['../ckernel__transformer__rows__checked_8h.html',1,'']]],
   ['ckernel_5ftts_2eh_138',['ckernel_tts.h',['../ckernel__tts_8h.html',1,'']]],
-  ['concat_5ffeatures_5fbf16_5fchecked_2ec_139',['concat_features_bf16_checked.c',['../concat__features__bf16__checked_8c.html',1,'']]],
-  ['concat_5fi32_5fchecked_2ec_140',['concat_i32_checked.c',['../concat__i32__checked_8c.html',1,'']]],
-  ['conv1d_5ftoken_5fmajor_5fbf16_5fchecked_2ec_141',['conv1d_token_major_bf16_checked.c',['../conv1d__token__major__bf16__checked_8c.html',1,'']]],
-  ['conv1d_5ftoken_5fmajor_5fbf16_5fpacked_5fchecked_2ec_142',['conv1d_token_major_bf16_packed_checked.c',['../conv1d__token__major__bf16__packed__checked_8c.html',1,'']]],
-  ['copy_5fi32_5fspan_5fchecked_2ec_143',['copy_i32_span_checked.c',['../copy__i32__span__checked_8c.html',1,'']]],
-  ['cpu_5ffeatures_2ec_144',['cpu_features.c',['../cpu__features_8c.html',1,'']]],
-  ['cpu_5ffeatures_2eh_145',['cpu_features.h',['../cpu__features_8h.html',1,'']]]
+  ['compressed_5fwindow_5fchecked_2ec_139',['compressed_window_checked.c',['../compressed__window__checked_8c.html',1,'']]],
+  ['concat_5ffeatures_5fbf16_5fchecked_2ec_140',['concat_features_bf16_checked.c',['../concat__features__bf16__checked_8c.html',1,'']]],
+  ['concat_5fi32_5fchecked_2ec_141',['concat_i32_checked.c',['../concat__i32__checked_8c.html',1,'']]],
+  ['conv1d_5ftoken_5fmajor_5fbf16_5fchecked_2ec_142',['conv1d_token_major_bf16_checked.c',['../conv1d__token__major__bf16__checked_8c.html',1,'']]],
+  ['conv1d_5ftoken_5fmajor_5fbf16_5fpacked_5fchecked_2ec_143',['conv1d_token_major_bf16_packed_checked.c',['../conv1d__token__major__bf16__packed__checked_8c.html',1,'']]],
+  ['copy_5fi32_5fspan_5fchecked_2ec_144',['copy_i32_span_checked.c',['../copy__i32__span__checked_8c.html',1,'']]],
+  ['cpu_5ffeatures_2ec_145',['cpu_features.c',['../cpu__features_8c.html',1,'']]],
+  ['cpu_5ffeatures_2eh_146',['cpu_features.h',['../cpu__features_8h.html',1,'']]]
 ];

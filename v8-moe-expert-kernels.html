@@ -1585,8 +1585,8 @@ CK_Q3_K_GGML_BASE="$PWD/llama.cpp/build/bin/libggml-base.so" python -m pytest -q
 make performance-plan-intellect4 PLAN_ARGS="--memory-gib 160 --reserve-gib 24 --bandwidth-gbs 60"
 CK_NUM_THREADS=4 python -m benchmarks.plan_intellect4 --benchmark IQ2_XS --repetitions 7</code></pre>
     <p>Supply installed RAM in GiB and measured sustained bandwidth in decimal GB/s.
-      Reserve space for the OS, other processes, KV state, scratch and staging. With a 24 GiB reserve
-      the 81.47 GiB IQ2_XS shards leave 54.53 GiB of margin. Six active experts read 1,905,131,520
+      Reserve space for the OS, other processes, scratch and staging. With a 24 GiB reserve
+      the 81.47 GiB IQ2_XS shards leave 54.53 GiB before cache allocation. Six active experts read 1,905,131,520
       packed bytes per token across 43 layers. Checking each result before publishing doubles the logical
       reads to 3,810,263,040 bytes. Cache reuse, compute, shared experts and attention all affect wall time.</p>
     <p>The benchmark times one generated 4096 × 2048 expert per combination after a warm-up.
@@ -1594,18 +1594,32 @@ CK_NUM_THREADS=4 python -m benchmarks.plan_intellect4 --benchmark IQ2_XS --repet
       include concurrent build activity. Remeasure on an idle target before ranking formats.
       Profile block decoding and ordered accumulation separately. A staged output buffer could eliminate
       the second pass while preserving failure atomicity. Keep approximate Q8 activations on a separate contract.</p>
+    <h3>Replay the 43-layer schedule</h3>
+    <pre><code>python -m pytest -q tests/test_v8_intellect4_decode.py
+make performance-plan-intellect4 PLAN_ARGS="--context 8192 --memory-gib 160 --reserve-gib 24"</code></pre>
+    <p>The generated program takes one token through embedding, four residual streams, low-rank
+      attention, table or bias routing, six selected experts and one shared expert to the final logits.
+      An independent NumPy prefill computes all experts and a dense causal mask. The fixture keeps the
+      <a href="https://huggingface.co/PrimeIntellect/INTELLECT-4/blob/77108025f8f549cb7a31a0d344ad4ce10ad46812/config.json">published layer schedule</a>
+      at width 8 with 256 routed experts, depth-scaled residual branches and 17 vocabulary entries. It checks 258 positions, every top
+      prediction, RMS error below 0.000001 and maximum logit error at most 0.00001.</p>
+    <p>Two layers use a 128-token local window. The next 41 alternate overlapping 4× compression with
+      a sparse index and 128× compression with dense history. Each layer returns a tentative cache.
+      The host commits all 43 only after the logits succeed. Tests reject stale positions, retry after
+      a last-layer fault, restore a prefix bit for bit and replay each attention mode through token 2053.
+      A separate full-size attention step tests 64 heads of width 512, selecting 512 of 513 blocks.</p>
+    <p>The planner charges both FP32 cache copies separately from the OS and scratch reserve. At 8192
+      tokens they need 0.254 GiB. Copying the full cache per step is useful for checking recovery but
+      expensive for long contexts. Before serving, benchmark staging only the changed rows.</p>
     <h3>Remaining checks before a checkpoint download</h3>
     <ol>
-      <li>Connect routing to complete expert banks, shared accumulation, mix projections and final reduction.</li>
-      <li>Validate 128-token local attention, 21 sparse 4× layers with top-512 indexing and 20 heavy 128× layers.
-        Compare prefill, chunked execution, decode and restored state around lengths 4, 128, 256, 512 and 2048.</li>
-      <li>Lower all 43 layers through each IR stage, link the generated program and check offsets,
-        cache lifetimes and peak allocation without a checkpoint.</li>
-      <li>Run the regression gates and verify idle host capacity. Once these checks pass, compare IQ2_XS
-        logits against llama.cpp before testing other recipes, chat rendering, reasoning and tool calls.</li>
+      <li>Bind the real GGUF tensor inventory, including mixed-format expert banks, to a full-width graph.</li>
+      <li>Compare the reference FP32 cache with FP8 KV rounding and rotated FP4 index selection.
+        Check peak memory, tokenizer behavior and idle capacity on the target host.</li>
+      <li>Once those pass, compare IQ2_XS checkpoint logits with llama.cpp before evaluating other recipes.</li>
     </ol>
-    <p class="mx-note">Five nightly suites cover projection parity, expert combinations, routing,
-      residual transport and planner arithmetic. Timings are diagnostic. Full decoder parity remains open.</p>
+    <p class="mx-note">Six registered suites cover low-bit projections, experts, routing, residual transport,
+      resource planning and synthetic decode. Checkpoint parity remains open.</p>
   </div>
 
   <div id="mx-svg-overlay" role="dialog" aria-modal="true" aria-label="Expanded diagram">

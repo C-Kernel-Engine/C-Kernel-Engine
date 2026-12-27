@@ -26,7 +26,7 @@ var searchData=
   ['norm2_23',['norm2',['../wide__decoder__kernels_8c.html#aae8cb8920381ceddddb3a04542553317',1,'wide_decoder_kernels.c']]],
   ['norm_5fimpl_24',['norm_impl',['../layernorm__rows__checked_8c.html#ac8a9bdd794b55b9b300d159eeed6e7fc',1,'layernorm_rows_checked.c']]],
   ['norm_5ftype_25',['norm_type',['../structCKSectionConfig.html#a96ef28b42bf7654f3eeb5167950f31e9',1,'CKSectionConfig']]],
-  ['normalize_26',['normalize',['../gqa__mix__l2__bf16__checked_8c.html#ad0dffa767e4fbb2f3e42396384c4afeb',1,'gqa_mix_l2_bf16_checked.c']]],
+  ['normalize_26',['normalize',['../compressed__window__checked_8c.html#a82abc521d794a242fdec39a9ce5020db',1,'normalize(float *x, const float *gamma, size_t n):&#160;compressed_window_checked.c'],['../gqa__mix__l2__bf16__checked_8c.html#ad0dffa767e4fbb2f3e42396384c4afeb',1,'normalize(uint16_t *row, size_t dim, float target, float temperature):&#160;gqa_mix_l2_bf16_checked.c']]],
   ['normalize_5faxis_27',['normalize_axis',['../manifold__streams__checked_8c.html#a3ab535ab46aca39269ab1fa047ff5700',1,'manifold_streams_checked.c']]],
   ['normalize_5frange_28',['normalize_range',['../layernorm__rows__checked_8c.html#a84d9f29b87b245f927ee3ed5f6082113',1,'layernorm_rows_checked.c']]],
   ['not_20used_20in_20v6_206_29',['NOT USED IN v6 6',['../ckernel__codegen_8c.html#autotoc_md13',1,'LEGACY CODE - NOT USED IN v6.6'],['../ckernel__orchestration_8c.html#autotoc_md16',1,'LEGACY CODE - NOT USED IN v6.6'],['../ckernel__orchestration_8h.html#autotoc_md3',1,'LEGACY HEADER - NOT USED IN v6.6']]],
