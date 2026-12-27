@@ -181,7 +181,7 @@ def main():
     if args.child:
         run(bundle, args.baseline, args.prompt, args.decode, args.repeats, args.output, args.candidate_profile)
         return 0
-    report = dict(prompt=args.prompt, decode=args.decode, affinity=sorted(os.sched_getaffinity(0)),
+    report = dict(prompt=args.prompt, decode_steps=args.decode, affinity=sorted(os.sched_getaffinity(0)),
                   workers=os.getenv("CK_NUM_THREADS"), max_regression=args.max_regression,
                   pattern="100 + (i % 97)", bundle={name: fingerprint(bundle/name)
                   for name in ("libmodel.so", "weights.bump", "weights_manifest.map")})

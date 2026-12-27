@@ -25,6 +25,7 @@ def test_engine_pair_sibling_activity(tmp_path):
 
 def test_provisioned_engine_pair(tmp_path):
     """Optional dedicated-runner gate. Never time a shared CI host by default."""
+    import json
     import os
     import subprocess
     import sys
@@ -37,9 +38,13 @@ def test_provisioned_engine_pair(tmp_path):
         pytest.fail("set all three CK_REPLAY paths")
     driver = Path(__file__).resolve().parents[1] / "benchmarks" / "replay_engine_pair.py"
     for prompt, decode in ((100, 32), (1000, 0)):
+        output = tmp_path / f"pair-{prompt}.json"
         subprocess.run([sys.executable, str(driver), *(os.environ[name] for name in names),
                         "--prompt", str(prompt), "--decode", str(decode),
-                        "--output", str(tmp_path / f"pair-{prompt}.json")], check=True, timeout=1800)
+                        "--output", str(output)], check=True, timeout=1800)
+        report = json.loads(output.read_text())
+        assert report["decode_steps"] == decode
+        assert ("decode" in report) == bool(decode)
 
 
 def test_engine_pair_rejects_transient_divergence_and_phase_regression():
