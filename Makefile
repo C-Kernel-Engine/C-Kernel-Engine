@@ -562,6 +562,7 @@ SRCS    := src/backend_native.c \
 	           src/kernels/gemm_batch_int8.c \
 	           src/kernels/fused/fused_rmsnorm_linear.c \
 	           src/kernels/gemm_kernels_q8_0.c \
+	           src/kernels/gemm_kernels_gguf_lowbit.c \
 	           src/kernels/gemm_kernels_nvfp4.c \
 	           src/kernels/gemm_kernels_q8_0_q8_0_contract.c \
 	           src/kernels/gemv_omp.c \
@@ -1489,6 +1490,17 @@ test-v8-serve-localhost-e2e:
 	$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_serve_localhost_e2e.py
 	$(PYTHON) $(PYTHONFLAGS) version/v8/scripts/test_serve_localhost_e2e.py
 
+ARM_Q5_PLAN_DIR := $(BUILD_DIR)/arm-q5
+.PHONY: performance-plan-arm-q5
+performance-plan-arm-q5:
+	@grep -qw asimddp /proc/cpuinfo || { echo "Requires Linux AArch64 with dot product"; exit 1; }
+	@set -e; for variant in generic strided sdot; do \
+	  arch=armv8-a; stride=0; dir="$(ARM_Q5_PLAN_DIR)/$$variant"; \
+	  case $$variant in strided) stride=1;; sdot) arch=armv8.2-a+dotprod;; esac; \
+	  $(MAKE) BUILD_DIR="$$dir" CK_ARM_NATIVE=0 CK_ARM_ARCH="$$arch" CK_ARM_Q5K_STRIDED=$$stride NATIVE_TUNE_FLAGS_SUPPORTED=-mtune=generic "$$dir/libckernel_engine.so"; \
+	done
+	OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 CK_NUM_THREADS=1 $(PYTHON) benchmarks/plan_arm_q5.py --builds $(ARM_Q5_PLAN_DIR) --out $(BUILD_DIR)/arm_q5_plan.json $(PLAN_ARGS)
+
 .PHONY: performance-plan-projections
 performance-plan-projections: $(BUILD_DIR)/libckernel_engine.so
 	$(PYTHON) benchmarks/sweep_projection_contracts.py --lib $< --out $(BUILD_DIR)/projection_contracts.json $(PLAN_ARGS)
@@ -1979,7 +1991,7 @@ test-v8-artifact-compile-matrix: $(BUILD_DIR)/libckernel_engine.so $(BUILD_DIR)/
 .PHONY: test-v8-muse-glimmer-contracts
 test-v8-muse-glimmer-contracts: $(BUILD_DIR)/libckernel_engine.so
 	@echo "Running Muse-Glimmer text compiler and exact BF16 kernel contracts..."
-	@$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_muse_glimmer_text.py
+	@$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_muse_glimmer_text.py tests/test_v8_muse_glimmer_gguf.py
 	@CK_ENGINE_SO=$(BUILD_DIR)/libckernel_engine.so \
 		CK_MUSE_SKIP_ONEDNN_ATTENTION=$(if $(filter 1,$(USE_ONEDNN)),0,1) \
 		LD_LIBRARY_PATH=$(BUILD_DIR):$$LD_LIBRARY_PATH \
@@ -4423,6 +4435,10 @@ performance-plan-probe: $(BUILD_DIR)/libckernel_engine.so
 		-Iinclude -Iversion/v8/src version/v8/src/ck_parallel_prefill_v8.c benchmarks/q6_bandwidth_probe.c \
 		-L$(BUILD_DIR) -lckernel_engine -lpthread -lm -Wl,-rpath,'$$ORIGIN' \
 		-o $(BUILD_DIR)/q6_plan_dispatch.so
+
+.PHONY: performance-plan-lowbit
+performance-plan-lowbit: $(BUILD_DIR)/libckernel_engine.so
+	@OPENBLAS_NUM_THREADS=1 $(PYTHON) benchmarks/plan_lowbit_prefill.py $(PLAN_ARGS)
 
 performance-plan-placement: performance-plan-probe
 	$(PYTHON) benchmarks/plan_cpu_placement.py --out $(BUILD_DIR)/cpu_placement.json $(PLAN_ARGS)
@@ -10011,7 +10027,7 @@ test-kokoro-whisper-assets:
 .PHONY: v8-intellect4-preflight
 v8-intellect4-preflight:
 	@$(PYTHON) -m version.v8.scripts.intellect4_preflight
-	@$(PYTHON) -m pytest -q tests/test_v8_low_bit_projection.py tests/test_v8_intellect4_expert.py tests/test_v8_intellect4_router.py tests/test_v8_intellect4_streams.py tests/test_v8_intellect4_planner.py
+	@$(PYTHON) -m pytest -q tests/test_v8_low_bit_projection.py tests/test_v8_intellect4_expert.py tests/test_v8_intellect4_router.py tests/test_v8_intellect4_streams.py tests/test_v8_intellect4_planner.py tests/test_v8_intellect4_decode.py
 
 .PHONY: performance-plan-intellect4
 performance-plan-intellect4:

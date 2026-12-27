@@ -4,6 +4,23 @@ from math import isfinite
 from statistics import median
 
 
+def lowbit_panel(kind, m, n, k):
+    """Ideal packed payload for an ordered FP32 or Q8_K activation projection."""
+    sizes = {"IQ1_S": 50, "IQ1_M": 56, "Q2_K": 84, "IQ4_XS": 136,
+             "IQ2_XXS": 66, "IQ2_XS": 74, "IQ2_S": 82, "IQ3_XXS": 98,
+             "IQ3_S": 110, "Q3_K": 110}
+    if (kind not in sizes or any(type(x) is not int or x <= 0 for x in (m, n, k))
+            or k % 256):
+        raise ValueError("invalid low-bit panel")
+    activation = "f32" if kind in {"IQ1_S", "IQ1_M", "Q2_K", "IQ4_XS"} else "q8_k"
+    payload = {"weights": n * (k // 256) * sizes[kind], "output": m * n * 4,
+               activation: m * (k // 256) * (1024 if activation == "f32" else 292)}
+    tiled = m > 1 and kind in {"IQ2_XXS", "IQ2_S", "IQ3_XXS", "IQ3_S"}
+    return dict(shape=[m, n, k], activation=activation, equivalent_ops=2*m*n*k,
+                payload_bytes=payload, ideal_bytes=sum(payload.values()), estimate_ms=None,
+                vnni_candidate_tile=[32, 4] if tiled else None)
+
+
 def q6_prefill(m, n, k, *, bandwidth_gbs=None, compute_gops=None):
     """Ideal one-pass payload for packed inputs, no bias and a fresh FP32 output."""
     if any(type(x) is not int or x <= 0 for x in (m, n, k)) or k % 256:
@@ -330,3 +347,49 @@ def q4_geometry_header(routes):
         lines.append(f"    if (m == {m} && n == {n} && k == {k} && workers == {workers}) return 1;")
     lines.extend(["    (void)m; (void)n; (void)k; (void)workers;", "    return 0;", "}"])
     return "\n".join(lines) + "\n"
+
+
+def verified_arm_gemv(geometry, trials, *, min_gain=1.05):
+    """Recommend within one exact reduction, CPU, shape and pair of fresh inputs."""
+    if not isfinite(min_gain) or min_gain < 1:
+        raise ValueError("invalid minimum gain")
+    paths = geometry["compiled_paths"]
+    names = [path["provider"] for path in paths]
+    if not names or len(set(names)) != len(names) or set(trials) != set(names):
+        raise ValueError("missing or duplicate provider")
+    baseline = geometry["reference"]
+    if baseline not in trials:
+        raise ValueError("missing reference")
+    ref_runs = trials[baseline]
+    if len(ref_runs) != 2 or ref_runs[0]["seed"] == ref_runs[1]["seed"]:
+        raise ValueError("expected distinct calibration and holdout seeds")
+    reduction = next(p["reduction"] for p in paths if p["provider"] == baseline)
+    rejected, times = {}, {}
+    for path in paths:
+        name = path["provider"]
+        runs = trials[name]
+        if len(runs) != 2:
+            raise ValueError("expected calibration and holdout")
+        pair = []
+        for run, ref in zip(runs, ref_runs):
+            samples = run["samples_ns"]
+            if run["seed"] != ref["seed"] or len(samples) != len(ref["samples_ns"]):
+                raise ValueError("unmatched inputs or sample counts")
+            if len(samples) < 3 or any(type(x) is not int or x <= 0 for x in samples):
+                raise ValueError("invalid timing samples")
+            pair.append(median(samples))
+        times[name] = pair
+        if path["reduction"] != reduction:
+            rejected[name] = "different reduction"
+        elif any(run["exact"] is not True for run in runs):
+            rejected[name] = "byte mismatch"
+    if baseline in rejected:
+        raise ValueError("invalid reference")
+    for name in names:
+        if name != baseline and name not in rejected and any(
+                b <= c or b / c < min_gain for b, c in zip(times[baseline], times[name])):
+            rejected[name] = "insufficient gain on calibration or holdout"
+    chosen = min((n for n in names if n not in rejected), key=lambda n: (times[n][0], n))
+    return dict(provider=chosen, required_reduction=reduction, rejected=rejected,
+                median_ns=times, minimum_gain=min_gain,
+                holdout_speedup=times[baseline][1] / times[chosen][1])

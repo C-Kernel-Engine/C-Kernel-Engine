@@ -145,6 +145,24 @@ void gemm_nt_q8_0_q8_0_contract_parallel_dispatch(
     const float *A, const void *B, const float *bias, float *C,
     int M, int N, int K);
 
+/* Dense GGUF matmul. Ordered providers consume FP32 activations.
+ * NVFP4 returns the block-scaled product before the tensor scale. */
+#define CK_DECLARE_GGUF_DENSE(name) \
+    void gemm_nt_##name##_parallel_dispatch( \
+        const void *A, const void *B, const float *bias, float *C, int M, int N, int K)
+CK_DECLARE_GGUF_DENSE(iq1_s_ordered);
+CK_DECLARE_GGUF_DENSE(iq1_m_ordered);
+CK_DECLARE_GGUF_DENSE(q2_k_ordered);
+CK_DECLARE_GGUF_DENSE(iq4_xs_ordered);
+CK_DECLARE_GGUF_DENSE(iq2_xxs_q8_k);
+CK_DECLARE_GGUF_DENSE(iq2_xs_q8_k);
+CK_DECLARE_GGUF_DENSE(iq2_s_q8_k);
+CK_DECLARE_GGUF_DENSE(iq3_xxs_q8_k);
+CK_DECLARE_GGUF_DENSE(iq3_s_q8_k);
+CK_DECLARE_GGUF_DENSE(q3_k_q8_k);
+CK_DECLARE_GGUF_DENSE(nvfp4_q8_0);
+#undef CK_DECLARE_GGUF_DENSE
+
 void gemm_nt_q4_k_q8_k_parallel_dispatch(
     const void *A, const void *B, const float *bias, float *C,
     int M, int N, int K);

@@ -110,11 +110,15 @@ jobs:
             unittest/test_elementwise_neon_parity.py \
             unittest/test_q5_k_q8_k_neon_parity.py \
             unittest/test_q5_1_q8_1_neon_parity.py
+          mkdir -p "$RUNNER_TEMP/q5/generic"
+          cp build/libckernel_engine.so build/.ck_build_flags "$RUNNER_TEMP/q5/generic/"
 
       - name: Check the optional strided Q5_K reduction against generic bytes
         run: |
           make CK_ARM_Q5K_STRIDED=1 NATIVE_TUNE_FLAGS_SUPPORTED="-mtune=generic" build/libckernel_engine.so
           CK_REQUIRE_Q5K_STRIDED=1 python -m pytest -q unittest/test_q5_k_q8_k_neon_parity.py
+          mkdir -p "$RUNNER_TEMP/q5/strided"
+          cp build/libckernel_engine.so build/.ck_build_flags "$RUNNER_TEMP/q5/strided/"
 
       - name: Rebuild engine with ARM dot-product ISA and rerun NEON parity
         # Baseline armv8-a builds keep the scalar Q4_K dot (no SDOT); this
@@ -150,6 +154,13 @@ jobs:
             unittest/test_elementwise_neon_parity.py \
             unittest/test_q5_k_q8_k_neon_parity.py \
             unittest/test_q5_1_q8_1_neon_parity.py
+          mkdir -p "$RUNNER_TEMP/q5/sdot"
+          cp build/libckernel_engine.so build/.ck_build_flags "$RUNNER_TEMP/q5/sdot/"
+
+      - name: Compare Arm Q5_K reductions without a timing gate
+        run: |
+          python -m pytest -q tests/test_v8_performance_planner.py -k arm_gemv
+          CK_NUM_THREADS=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python benchmarks/plan_arm_q5.py --require-parity --builds "$RUNNER_TEMP/q5" --m 32 --k 1024 4096 --iters 5 --out build/arm_q5_plan.json
 
       - name: Check native worker packaging and Arm build capabilities
         run: python -m unittest server.tests.test_native_worker
@@ -277,6 +288,9 @@ jobs:
           pip install -c .github/requirements-nightly-constraints.txt -r version/v8/requirements.txt
           pip install -c .github/requirements-nightly-constraints.txt huggingface_hub torch Pillow
 
+      - name: Verify GGUF test dependencies
+        run: python -c "import gguf, jinja2"
+
       - name: Verify frozen v7 tree and exercise v8 without the archive
         run: |
           python scripts/check_v7_archive.py
@@ -294,6 +308,8 @@ jobs:
           make -j$(nproc)
           make build/libckernel_tokenizer.so
           make libck_parity.so
+          CK_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1 python -m pytest -q tests/test_v8_muse_glimmer_gguf.py
+          CK_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1 python benchmarks/plan_lowbit_prefill.py --iters 1
           echo ""
           echo "=== Built libraries ==="
           ls -la build/*.so 2>/dev/null || echo "No .so files"

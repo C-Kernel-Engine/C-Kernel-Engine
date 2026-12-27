@@ -1862,6 +1862,10 @@ TEST_SUITES = {
         "INTELLECT-4 Sinkhorn and residual transport parity", "inference",
         ROOT / "tests" / "test_v8_intellect4_streams.py", pytest=True, timeout_sec=180,
     ),
+    "intellect4_decode": TestSuite(
+        "INTELLECT-4 synthetic 43-layer token and compressed cache parity", "inference",
+        ROOT / "tests" / "test_v8_intellect4_decode.py", pytest=True, timeout_sec=300,
+    ),
     "intellect4_planner": TestSuite(
         "INTELLECT-4 packed byte and bandwidth accounting", "inference",
         ROOT / "tests" / "test_v8_intellect4_planner.py", pytest=True, timeout_sec=120,
