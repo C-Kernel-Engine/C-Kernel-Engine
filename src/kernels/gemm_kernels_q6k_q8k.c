@@ -1625,6 +1625,67 @@ void gemm_nt_q6_k_q8_k(const void *A_q8,
 
 /* The pinned x86 GGML tiled graph reduces each 256-value slab in integer
  * arithmetic, then applies FP32 scales with one fused accumulation per slab. */
+#if defined(__AVX512VNNI__) && defined(__AVX512VL__) && defined(__FMA__) && !defined(CK_DISABLE_Q6_SLAB_X8)
+/* Each lane owns an output column. Transpose one slab into groups of
+ * four unsigned codes once for the entire input tile. No model-side pack.
+ * 256 * 32 * 128 * 128 fits int32, so only the slab FMA order matters. */
+static void q6_slab_x8(const block_q8_K *A, const block_q6_K *W,
+                       const float *bias, float *C, int N, int nb, int m0, int m1)
+{
+    const size_t stride = (size_t)nb * sizeof(*W);
+    const __m256i offsets = _mm256_mullo_epi32(_mm256_set1_epi32((int)stride),
+                                                _mm256_setr_epi32(0,1,2,3,4,5,6,7));
+    const __m256i low = _mm256_set1_epi8(15);
+    const __m256i high = _mm256_set1_epi8(48);
+    for (int b = 0; b < nb; ++b) {
+        __m256i codes[64], scales[16];
+        float factors[8];
+        for (int i = 0; i < 8; ++i)
+            factors[i] = GGML_FP16_TO_FP32(W[(size_t)i * nb + b].d);
+        const __m256 d = _mm256_loadu_ps(factors);
+        for (int j = 0; j < 2; ++j) {
+            for (int l = 0; l < 8; ++l) {
+                const uint8_t *p = W[b].ql + 64*j + 4*l;
+                const uint8_t *h = W[b].qh + 32*j + 4*l;
+                const __m256i x = _mm256_i32gather_epi32((const int *)p, offsets, 1);
+                const __m256i y = _mm256_i32gather_epi32((const int *)(p+32), offsets, 1);
+                const __m256i z = _mm256_i32gather_epi32((const int *)h, offsets, 1);
+                __m256i *q = codes + 32*j + l;
+                q[0] = (x & low) | (_mm256_slli_epi32(z, 4) & high);
+                q[8] = (y & low) | (_mm256_slli_epi32(z, 2) & high);
+                q[16] = (_mm256_srli_epi32(x, 4) & low) | (z & high);
+                q[24] = (_mm256_srli_epi32(y, 4) & low) | (_mm256_srli_epi32(z, 2) & high);
+            }
+        }
+        for (int g = 0; g < 16; g += 4) {
+            const __m256i s = _mm256_i32gather_epi32((const int *)(W[b].scales+g), offsets, 1);
+            for (int i = 0; i < 4; ++i)
+                scales[g+i] = _mm256_srai_epi32(_mm256_slli_epi32(s, 24-8*i), 24);
+        }
+        for (int m = m0; m < m1; ++m) {
+            const block_q8_K *a = A + (size_t)m * nb + b;
+            __m256i total = _mm256_setzero_si256();
+            for (int g = 0; g < 16; ++g) {
+                __m256i dot = _mm256_set1_epi32(-32 * (int)a->bsums[g]);
+                for (int j = 0; j < 4; ++j) {
+                    int32_t x;
+                    memcpy(&x, a->qs + 16*g + 4*j, sizeof(x));
+                    dot = _mm256_dpbusd_epi32(dot, codes[4*g+j], _mm256_set1_epi32(x));
+                }
+                total = _mm256_add_epi32(total, _mm256_mullo_epi32(dot, scales[g]));
+            }
+            float *out = C + (size_t)m * N;
+            const __m256 prev = b ? _mm256_loadu_ps(out) : _mm256_setzero_ps();
+            __m256 acc = _mm256_fmadd_ps(_mm256_mul_ps(d, _mm256_cvtepi32_ps(total)),
+                                         _mm256_set1_ps(a->d), prev);
+            if (b == nb - 1)
+                acc = _mm256_add_ps(acc, bias ? _mm256_loadu_ps(bias) : _mm256_setzero_ps());
+            _mm256_storeu_ps(out, acc);
+        }
+    }
+}
+#endif
+
 void gemm_nt_q6_k_q8_k_tiled_parity_tile(const void *A_q8,
                                          const void *B,
                                          const float *bias,
@@ -1637,6 +1698,13 @@ void gemm_nt_q6_k_q8_k_tiled_parity_tile(const void *A_q8,
     const block_q8_K *A = (const block_q8_K *) A_q8;
     const block_q6_K *W = (const block_q6_K *) B;
     const int nb = K / QK_K;
+#if defined(__AVX512VNNI__) && defined(__AVX512VL__) && defined(__FMA__) && !defined(CK_DISABLE_Q6_SLAB_X8)
+    if (m1 - m0 >= 8 && (size_t)nb <= INT32_MAX / (7 * sizeof(*W))) {
+        for (; n1 - n0 >= 8; n0 += 8)
+            q6_slab_x8(A, W + (size_t)n0 * nb, bias ? bias+n0 : NULL,
+                       C+n0, N, nb, m0, m1);
+    }
+#endif
     for (int m = m0; m < m1; ++m) {
         for (int n = n0; n < n1; ++n) {
             float acc = 0.0f;

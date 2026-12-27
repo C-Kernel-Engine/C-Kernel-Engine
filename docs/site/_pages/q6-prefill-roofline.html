@@ -38,6 +38,25 @@ permalink: /q6-prefill-roofline/
       experiment excludes HTTP serving, cross-request prefix reuse and concurrency.</p>
   </section>
 
+  <section id="slab-x8">
+    <h2>Test eight output columns without changing slab order</h2>
+    <p>For AVX512 VNNI with VL and FMA, the integer slab provider shares one
+      unpacked 256-element slab across at least eight input rows. Eight lanes
+      own independent columns. Each lane applies one FP32 FMA per slab and
+      adds bias at the end. The remaining columns use the existing reduction.
+      The temporary codes and scales cost 2,560 bytes per worker. Compile with
+      <code>-DCK_DISABLE_Q6_SLAB_X8</code> for a matched control.</p>
+    <p>For rounded KV and FP32 queries of width 128, stage eight independent
+      scores before the ordered online softmax. Keep the original query or
+      score scaling, scalar exponential and value update order. Workers acquire
+      the team width and dispatch epoch together, so inactive workers can skip
+      jobs without reading a stale descriptor.</p>
+    <p>Run <code>make test-threadpool</code> and
+      <code>python -m pytest tests/test_v8_kernel_dispatch_policy.py tests/test_v8_causal_fp32_attention.py</code>.
+      Compare the same model and forced tokens with fresh KV for each trial.
+      Report prefill and decode separately. More active CPU time can include
+      spin waits, so use elapsed time and verify logits before accepting a change.</p>
+  </section>
   <section id="packed-q4">
     <h2>Profile packed Q4_K prefill</h2>
     <p>Build the normal engine first. Pin one hardware thread per physical core and use the same worker count and CPU set when replaying the profile. This example uses the two CCDs of a Ryzen 9950X3D.</p>

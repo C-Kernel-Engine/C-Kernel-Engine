@@ -53,6 +53,9 @@ def test_causal_fp32_query_strided(engine, dim, prescale):
         decode(row.ctypes.data, k.ctypes.data, v.ctypes.data, actual.ctypes.data,
                h, g, i + 1, capacity, dim, width)
         np.testing.assert_allclose(actual[:, :dim], expected[:, i], atol=2e-6, rtol=2e-6)
+        if dim == 128:
+            # Compare the staged prefill with the one-query decode path at every prefix.
+            np.testing.assert_array_equal(actual.view(np.uint32), result[:, i].view(np.uint32))
         np.testing.assert_array_equal(actual[:, dim:], 0)
 
 
