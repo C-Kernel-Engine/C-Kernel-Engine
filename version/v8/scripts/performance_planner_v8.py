@@ -303,6 +303,52 @@ def q6_geometry_header(routes):
     return "\n".join(lines + ["    return 0;", "}", ""])
 
 
+def packed_q4_plan(m, n, k, lanes):
+    """One read of an interleaved Q4_K panel including unpacked scale bytes."""
+    if (any(type(v) is not int or v <= 0 for v in (m, n, k, lanes))
+            or k % 256 or lanes not in (8, 16)):
+        raise ValueError("invalid Q4_K projection geometry")
+    padded = (n + lanes - 1) // lanes * lanes
+    # 128 nibble bytes + 16 scale/min bytes + two binary16 scales + one byte per lane for the active count and padding.
+    payload = dict(q4_k_interleaved=padded * (k // 256) * 149,
+                   q8_k=m * (k // 256) * 292, fp32=m*n*4)
+    return dict(shape=[m, n, k], equivalent_ops=2*m*n*k, payload_bytes=payload,
+                ideal_bytes=sum(payload.values()), estimate_ms=None)
+
+
+def verified_q4_route(baseline, candidate, *, exact, minimum_gain=1.05):
+    """Choose between two implementations of the pairwise split-min reduction."""
+    if (len(baseline) != len(candidate) or len(baseline) < 10 or len(baseline) % 2
+            or not all(isfinite(t) and t > 0 for t in [*baseline, *candidate])
+            or not isfinite(minimum_gain) or minimum_gain < 1):
+        raise ValueError("need at least five valid pairs in each half")
+    gains = [a / b for a, b in zip(baseline, candidate)]
+    train, holdout = gains[::2], gains[1::2]
+    overall = median(baseline) / median(candidate)
+    wins = sum(r > 1 for r in holdout)
+    promote = (exact is True and min(median(train), median(holdout), overall) >= minimum_gain
+               and wins * 5 >= len(holdout) * 4)
+    return dict(selected="x16_4m" if promote else "default", exact=exact,
+                training_gain=median(train), holdout_gain=median(holdout), median_gain=overall,
+                holdout_wins=wins, holdout_count=len(holdout))
+
+
+def q4_geometry_header(routes):
+    """Emit numeric keys only. A different shape or thread count falls through."""
+    lines = ["#define CK_Q4_GEOMETRY_V1 1",
+             "static inline int ck_q4_geometry_v1(int m, int n, int k, int workers) {"]
+    seen = set()
+    for m, n, k, workers in routes:
+        key = m, n, k, workers
+        if (any(type(v) is not int or not 0 < v <= 2147483647 for v in key)
+                or m < 16 or m % 4 or k % 256 or workers < 2 or key in seen):
+            raise ValueError("invalid or duplicate Q4_K route")
+        seen.add(key)
+        lines.append(f"    if (m == {m} && n == {n} && k == {k} && workers == {workers}) return 1;")
+    lines.extend(["    (void)m; (void)n; (void)k; (void)workers;", "    return 0;", "}"])
+    return "\n".join(lines) + "\n"
+
+
 def verified_arm_gemv(geometry, trials, *, min_gain=1.05):
     """Recommend within one exact reduction, CPU, shape and pair of fresh inputs."""
     if not isfinite(min_gain) or min_gain < 1:

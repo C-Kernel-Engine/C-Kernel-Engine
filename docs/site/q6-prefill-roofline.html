@@ -1034,6 +1034,19 @@ permalink: /q6-prefill-roofline/
 
 <div class="container">
   <h1>Q6_K Prefill Roofline Notes</h1>
+  <section id="packed-q4">
+    <h2>Profile packed Q4_K prefill</h2>
+    <p>Build the normal engine first. Pin one hardware thread per physical core and use the same worker count and CPU set when replaying the profile. This example uses the two CCDs of a Ryzen 9950X3D.</p>
+    <pre><code>taskset -c 16-31 make performance-plan-q4 PLAN_ARGS="--workers 16 --iters 30 --header build/q4-local.h"
+make -B CC="gcc -include $PWD/build/q4-local.h" build/libckernel_engine.so</code></pre>
+    <p>The planner rotates through 16 projections from Muse, Qwen3, Gemma3 and Llama3. It compares the production pairwise dispatcher with a prepacked 16-lane, four-row AVX-512 VNNI kernel. Each pair must be byte-identical, including bias. Median speedup must reach 1.05× on alternating training and holdout pairs and overall, with at least 80% holdout wins. The opt-in header matches M, N, K and workers. It preserves existing map routes and requires the ISA at runtime. Rebuild without the header when changing CPU, compiler or affinity. Set CK_DISABLE_Q4K_AVX512_X16_PREFILL=1 to disable planned dispatch.</p>
+    <p>On UD-Q4_K_XL with the separate Muse 1.5 benchmark, a 32-token prompt and eight decode steps, CKE reached 60.78 prefill and 2.84 decode tokens/s versus llama.cpp at 58.90 and 2.99. These are five warm medians. One CKE prefill fell to 46.10. First prefill with packing reached only 16.40 versus 53.20. Keep the original GGUF and a second packed copy of selected matrices in the memory budget. See <code>docs/notes/artifacts/packed_q4_ryzen_2026-12-27.json</code> for timings and greedy decisions. The other families have projection evidence only.</p>
+    <h3>Shared projection gate</h3>
+    <pre><code>taskset -c 16 make gate-quantized-projections PLAN_ARGS="--out build/reference.json --iters 51"
+taskset -c 16 make gate-quantized-projections PLAN_ARGS="--baseline build/reference.json --iters 51 --limit 0.15"</code></pre>
+    <p>Capture a reference before rebuilding on the same machine. A median latency increase above the chosen fraction fails any of 40 panels. These single-thread panels use the full hidden widths and 64 or 65 output channels, with 1 or 32 tokens, for Q4_K, Q5_K, Q5_0, Q6_K and Q8_0. Each timed result must exactly match the dyadic reference and preserve both guards. Hosted nightly workers run correctness only because their CPU and placement vary.</p>
+  </section>
+
   <p class="lead">
     Why the Q6_K x Q8_K 2D prefill scheduler is shape-gated instead of enabled globally.
   </p>

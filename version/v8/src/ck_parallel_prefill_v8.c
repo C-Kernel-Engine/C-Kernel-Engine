@@ -238,6 +238,9 @@ extern size_t q4_k_packed_vnni_x16_block_size(void);
 extern int ck_q4k_packed_vnni_x16_available(void);
 extern void pack_q4_k_to_packed_vnni_x16(
     const void *src, void *dst, int N, int K);
+extern void gemm_nt_q4_k_packed_vnni_x16_q8_k_split_min_threaded_4m(
+    const void *A_q8, const void *B_packed_vnni_x16, const float *bias,
+    float *C, int M, int N, int K, int threads);
 extern void gemm_nt_q4_k_packed_vnni_x16_q8_k_split_min_threaded_16m(
     const void *A_q8, const void *B_packed_vnni_x16, const float *bias,
     float *C, int M, int N, int K, int threads);
@@ -2162,6 +2165,18 @@ static void work_q4_pack_x8(int ith, int nth, void *opaque)
                                (int)(stop - row), job->k);
 }
 
+static void work_q4_pack_x16(int ith, int nth, void *opaque)
+{
+    const ck_q4_pack_job *job = opaque;
+    const size_t first = job->groups * ith / nth;
+    const size_t end = job->groups * (ith + 1) / nth;
+    const size_t row = first * 16;
+    const size_t stop = end == job->groups ? (size_t)job->n : end * 16;
+    pack_q4_k_to_packed_vnni_x16(job->src + row * (job->k / QK_K),
+                               job->dst + first * job->group_bytes,
+                               (int)(stop - row), job->k);
+}
+
 static void *ck_get_q4k_packed_vnni_x8_cached(const void *B, int N, int K,
                                                ck_threadpool_t *pool, int active)
 {
@@ -2328,20 +2343,45 @@ static void *ck_get_q4k_packed_vnni_x16_cached(const void *B, int N, int K)
         }
     }
 
-    const size_t groups = (size_t)((N + 15) / 16);
-    const size_t blocks = groups * (size_t)(K / QK_K);
-    const size_t bytes = blocks * q4_k_packed_vnni_x16_block_size();
+    const size_t groups = ((size_t)N + 15) / 16;
+    const size_t group_bytes = (size_t)(K / QK_K) * q4_k_packed_vnni_x16_block_size();
+    if (!group_bytes || groups > SIZE_MAX / group_bytes) {
+        pthread_mutex_unlock(&ck_q4k_packed_vnni_x16_cache_mu);
+        return NULL;
+    }
+    const size_t bytes = groups * group_bytes;
     void *packed = malloc(bytes);
-    ck_q4k_packed_vnni_x16_cache_entry_t *entry =
-            (ck_q4k_packed_vnni_x16_cache_entry_t *)malloc(sizeof(*entry));
+    ck_q4k_packed_vnni_x16_cache_entry_t *entry = malloc(sizeof(*entry));
     if (!packed || !entry) {
         free(packed);
         free(entry);
         pthread_mutex_unlock(&ck_q4k_packed_vnni_x16_cache_mu);
         return NULL;
     }
-
-    pack_q4_k_to_packed_vnni_x16(B, packed, N, K);
+    ck_threadpool_t *pool = ck_threadpool_global();
+    int active = pool ? ck_threadpool_n_threads(pool) : 1;
+    /* Avoid starting a worker for less than 256 KiB of output. Never wait
+     * for the pool while holding the cache lock. Recheck before publishing. */
+    if (pool && active > 1 && bytes >= (512u << 10) && !ck_threadpool_in_dispatch(pool)) {
+        if (groups < (size_t)active) active = (int)groups;
+        if ((bytes >> 18) < (size_t)active) active = (int)(bytes >> 18);
+        ck_q4_pack_job job = {B, packed, N, K, groups, group_bytes};
+        pthread_mutex_unlock(&ck_q4k_packed_vnni_x16_cache_mu);
+        ck_threadpool_dispatch_n(pool, active, work_q4_pack_x16, &job);
+        pthread_mutex_lock(&ck_q4k_packed_vnni_x16_cache_mu);
+        for (ck_q4k_packed_vnni_x16_cache_entry_t *e =
+                 ck_q4k_packed_vnni_x16_cache_head; e; e = e->next) {
+            if (e->src == B && e->N == N && e->K == K) {
+                free(entry);
+                free(packed);
+                packed = e->packed;
+                pthread_mutex_unlock(&ck_q4k_packed_vnni_x16_cache_mu);
+                return packed;
+            }
+        }
+    } else {
+        pack_q4_k_to_packed_vnni_x16(B, packed, N, K);
+    }
     entry->src = B;
     entry->N = N;
     entry->K = K;
@@ -3834,7 +3874,17 @@ void gemm_nt_q4_k_q8_k_pairwise_split_min_parallel_dispatch(
         ? ck_q4k_avx512_x16_prefill_route(packed_rows, N, K)
         : NULL;
     void *packed_vnni_x16 = NULL;
-    if (x16_route) {
+    /* Profiles are optional and match an exact measured geometry. Avoid
+     * changing the provider for any residual rows or existing map route. */
+    int planned_four = 0;
+#ifdef CK_Q4_GEOMETRY_V1
+    if (!serial && !x16_route && M == packed_rows && M >= 16 &&
+            !ck_env_enabled("CK_DISABLE_Q4K_AVX512_X16_PREFILL") &&
+            ck_q4k_packed_vnni_x16_available()) {
+        planned_four = ck_q4_geometry_v1(M, N, K, ck_select_gemm_active_threads(pool, M, N, K));
+    }
+#endif
+    if (x16_route || planned_four) {
         packed_vnni_x16 =
                 ck_get_q4k_packed_vnni_x16_cached(B, N, K);
     }
@@ -3869,7 +3919,11 @@ void gemm_nt_q4_k_q8_k_pairwise_split_min_parallel_dispatch(
         int active = ck_select_gemm_active_threads(pool, packed_rows, N, K);
         /* The map-selected x16 route preserves the same pairwise split-min
          * arithmetic as x8 while doubling output lanes per dot product. */
-        if (packed_vnni_x16) {
+        if (packed_vnni_x16 && planned_four) {
+            ck_q4k_prefill_debug_dispatch("avx512_vnni_x16_4m", M, N, K, active);
+            gemm_nt_q4_k_packed_vnni_x16_q8_k_split_min_threaded_4m(
+                    A, packed_vnni_x16, bias, C, packed_rows, N, K, active);
+        } else if (packed_vnni_x16) {
             active = ck_select_q4k_avx512_x16_threads(
                     pool, packed_rows, N, K, x16_route);
             ck_q4k_prefill_debug_dispatch(

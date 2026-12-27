@@ -78,12 +78,14 @@ def verify(storage, expected):
     np.testing.assert_array_equal(storage[1:-1], expected.ravel())
 
 
-def measure(engine, kind, m, n, k, repeats):
-    # k <= 1024 and |activation code| <= 7 keep integer partial sums under
+def measure(engine, kind, m, n, k, repeats, *, amplitude=7):
+    # Limit activation magnitude for wide cases to keep integer partial sums under
     # 2**24 even at max Q5_K scale. All operands and results are dyadic.
+    if not 1 <= amplitude <= 7 or k * amplitude * 31 * 63 >= 2**24:
+        raise ValueError("projection exceeds exact FP32 fixture bounds")
     rng = np.random.default_rng(26)
     act = "q8_k" if kind.endswith("_k") else "q8_0" if kind.endswith("_0") else "fp32"
-    a, x = blocks(rng.integers(-7, 8, (m, k)).astype("f4") / 16, act, rng)
+    a, x = blocks(rng.integers(-amplitude, amplitude+1, (m, k)).astype("f4") / 16, act, rng)
     b, w = blocks(rng.integers(-7, 8, (n, k)).astype("f4") / 16, kind, rng)
     expected = x.astype(float) @ w.astype(float).T
     storage = np.full(m * n + 2, -1234567, dtype="f4")

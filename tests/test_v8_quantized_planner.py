@@ -1,0 +1,89 @@
+import ctypes as ct
+from pathlib import Path
+
+import pytest
+
+from benchmarks import gate_quantized_projections as gate
+from benchmarks.plan_q4_prefill import projection
+from version.v8.scripts.performance_planner_v8 import (
+    packed_q4_plan,
+    q4_geometry_header,
+    verified_q4_route,
+)
+
+
+def test_padded_panel_bytes():
+    plan = packed_q4_plan(32, 17, 512, 16)
+    assert plan["ideal_bytes"] == 32 * 2 * (149 + 292) + 4 * 32 * 17
+    with pytest.raises(ValueError):
+        packed_q4_plan(32, 17, 500, 16)
+
+
+def test_promotion_requires_parity_and_both_halves():
+    def choice(candidate, exact=True):
+        return verified_q4_route([10] * 10, candidate, exact=exact)["selected"]
+
+    assert choice([9] * 10) == "x16_4m"
+    assert choice([9] * 10, False) == "default"
+    assert choice([9, 10] * 5) == "default"
+    assert choice([9, 11] * 2 + [9] * 6) == "default"
+    assert choice([9.9] * 10) == "default"
+    with pytest.raises(ValueError):
+        choice([float("nan")] * 10)
+
+
+def test_header_uses_exact_keys():
+    key = (32, 4096, 6656, 16)
+    assert "m == 32 && n == 4096 && k == 6656 && workers == 16" in q4_geometry_header([key])
+    for invalid in ([key, key], [(33, 1, 256, 2)], [(32, "1", 256, 2)]):
+        with pytest.raises(ValueError):
+            q4_geometry_header(invalid)
+
+
+def report():
+    return {
+        "environment": {"cpu": "fixture", "threads": "1", "affinity": [0]},
+        "runs": [
+            dict(
+                family=f,
+                weight=w,
+                shape=[m, n, k],
+                symbol=gate.SYMBOLS[w],
+                samples_ns=[100] * 5,
+                output_sha256="a" * 64,
+            )
+            for f, w, m, n, k in gate.cases()
+        ],
+    }
+
+
+def test_panel_gate():
+    old, new = report(), report()
+    assert not gate.compare(old, new, 0)
+    new["runs"][0]["samples_ns"] = [116] * 5
+    assert len(gate.compare(old, new, 0.15)) == 1
+    for mutate in (
+        lambda r: r["runs"].pop(),
+        lambda r: r["runs"].append(r["runs"][0]),
+        lambda r: r["runs"][0].update(output_sha256="b" * 64),
+        lambda r: r["runs"][0].update(samples_ns=[float("nan")] * 5),
+        lambda r: r["environment"].update(threads="3"),
+    ):
+        new = report()
+        mutate(new)
+        with pytest.raises(ValueError):
+            gate.compare(old, new, 0.15)
+
+
+def test_native_panel_tail():
+    path = Path(__file__).resolve().parents[1] / "build/libckernel_engine.so"
+    if not path.exists():
+        pytest.skip("build CKE first")
+    lib = ct.CDLL(str(path))
+    if not lib.ck_q4k_packed_vnni_x16_available():
+        pytest.skip("requires AVX-512 VNNI")
+    try:
+        result = list(projection(lib, 32, 529, 1024, 2, 10))[-1]
+    finally:
+        lib.ck_parallel_prefill_release_transient_caches()
+    assert result["decision"]["exact"]
