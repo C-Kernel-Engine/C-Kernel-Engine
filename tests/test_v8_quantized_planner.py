@@ -82,5 +82,8 @@ def test_native_panel_tail():
     lib = ct.CDLL(str(path))
     if not lib.ck_q4k_packed_vnni_x16_available():
         pytest.skip("requires AVX-512 VNNI")
-    result = list(projection(lib, 32, 529, 1024, 2, 10))[-1]
+    try:
+        result = list(projection(lib, 32, 529, 1024, 2, 10))[-1]
+    finally:
+        lib.ck_parallel_prefill_release_transient_caches()
     assert result["decision"]["exact"]
