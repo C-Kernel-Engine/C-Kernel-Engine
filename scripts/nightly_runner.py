@@ -3211,6 +3211,10 @@ TEST_SUITES = {
     ),
 }
 
+# Hosted run 52140703194 spent 782s on one passing pytest group alone.
+# The dashboard also builds the full map gate without a prior same-run pass.
+KERNEL_MAP_TIMEOUT_SEC = 1500
+
 # Make targets to run (non-Python tests)
 MAKE_TARGETS = {
     "provider_matrix": {
@@ -3513,8 +3517,7 @@ MAKE_TARGETS = {
         "name": "v8 Kernel Map Contracts",
         "category": "inference",
         "target": "v8-kernel-map-contracts",
-        # The same gate completed inside the dashboard in 636s on hosted EPYC.
-        "timeout_sec": 900,
+        "timeout_sec": KERNEL_MAP_TIMEOUT_SEC,
         "env": {"PYTEST_ADDOPTS": "--durations=10 -vv"},
     },
     "v8_model_memory_plans": {
@@ -3657,7 +3660,7 @@ MAKE_TARGETS = {
         "category": "inference",
         "target": "test-architecture-contracts",
         "reuse_passed": ("v8-kernel-map-contracts",),
-        "timeout_sec": 900,
+        "timeout_sec": KERNEL_MAP_TIMEOUT_SEC,
     },
     "v8_regression_fast": {
         "name": "v8 Inference Regression (fast)",
