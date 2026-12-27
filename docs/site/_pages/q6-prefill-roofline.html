@@ -336,6 +336,35 @@ CK_REQUIRE_Q5K_STRIDED=1 python3 -m pytest -q unittest/test_q5_k_q8_k_neon_parit
     keep the serial packer. Check packed bytes and partial groups with
     <code>python -m pytest tests/test_v8_q4k_decode_m2.py</code>.</p>
 
+  <section id="performance-ledger">
+    <h2>Check experiment history before tuning</h2>
+    <pre><code>make performance-ledger
+make performance-ledger PLAN_QUERY="q8 default" PLAN_FORMAT=json
+taskset -c 2-7 make performance-plan-vision-tiles PLAN_ARGS="--shape q8 512 1152 1152 --workers 6 --history-only"</code></pre>
+    <p>The first two commands are offline. They read reviewed snapshots in
+      <code>docs/notes/artifacts/performance-ledger</code> and the current user's SQLite history.
+      The last command compares the requested route with related observations using the
+      local build. It does not time kernels or emit a header. An empty differences list means
+      the recorded fields match. Check conditions such as contention and power limits separately.</p>
+    <p>Vision tiles and Q4 segment probes append an experiment after timing. Each records
+      the engine and source hashes, CPU, cache domains, affinity, compiler, scheduling
+      overrides digest, shapes, worker count, uses and paired times. Rejections identify
+      insufficient gain or too few held-out wins. A numerical mismatch records the failed
+      pair and still stops the probe. Failed launches and incomplete runs are not timing
+      evidence. Older imported evidence with missing fields remains historical.</p>
+    <p>For example, the Ryzen Q8 512 by 1152 by 1152 trial missed its holdout gain.
+      A second trial improved the median but won only three of six held-out pairs.
+      Both kept the default. Review both before spending another run on that tile.
+      Use the replay command when the implementation, hardware, workload or validation
+      goal changes. History never promotes a route or relaxes numerical gates.</p>
+    <p>The default file is <code>$XDG_CACHE_HOME/ck-engine/performance-ledger.sqlite3</code>
+      with <code>~/.cache</code> as the cache root fallback. Set <code>CK_PERFORMANCE_LEDGER</code>
+      to a local file for an isolated run. Worktrees using the same account share the default.
+      For another host, export a unique ID prefix and review the JSON before committing it.
+      Keep the database local. Do not commit binaries, model inputs or prompts.</p>
+    <pre><code>python version/v8/scripts/performance_ledger_v8.py --export "$ID" --directory build
+# Review build/&lt;full-id&gt;.json and copy it to docs/notes/artifacts/performance-ledger/</code></pre>
+  </section>
   <h2 id="vision-tiles">Measure projection geometry and scheduling together</h2>
   <p>On Linux x86 with AVX512 VNNI, compare four-row tiles against the existing
     mixed FP16-weight / FP32-input and Q8_0 contract projections. Specify the actual

@@ -14,6 +14,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "version/v8/scripts"))
+import performance_ledger_v8 as ledger
 from performance_planner_v8 import cpu_occupancy, q4_segment_header, verified_q4_route
 
 P, I = ct.c_void_p, ct.c_int
@@ -42,7 +43,7 @@ def probe(directory, routes, engine):
     return lib
 
 
-def compare(lib, pool, route, pairs, uses=1):
+def compare(lib, pool, route, pairs, identity, uses=1):
     rows, n, k, workers = route
     execution_rows = rows * uses
     calls = ct.c_uint.in_dll(lib, "ck_q4_segment_calls")
@@ -82,6 +83,7 @@ def compare(lib, pool, route, pairs, uses=1):
                 raise ValueError("unexpected preparation route")
             samples[name].append(cpu_occupancy(wall, cpu, workers, counters[1], counters[3]))
         if not np.isfinite(out["default"]).all() or out["default"].tobytes() != out["x16"].tobytes():
+            ledger.mismatch("q4-segments", identity, route, uses, pairs, rep)
             raise ValueError(f"segment mismatch for {route} pair {rep}")
     decision = verified_q4_route(*([s["wall_ms"] for s in times] for times in samples.values()), exact=True)
     return dict(route=route, uses=uses, samples=samples, decision=decision)
@@ -97,6 +99,8 @@ def main():
     parser.add_argument("--iters", type=int, default=12)
     parser.add_argument("--out", type=Path, default=ROOT / "build/q4-segments.json")
     parser.add_argument("--header", type=Path)
+    parser.add_argument("--history-only", action="store_true",
+                        help="show previous trials and changed conditions without running kernels")
     args = parser.parse_args()
     if args.uses < 1 or sum(args.rows)*args.uses > 2147483647:
         parser.error("invalid projection reuse count")
@@ -106,14 +110,18 @@ def main():
     routes = [(args.rows, n, k, args.workers) for n, k in args.shape]
     os.environ["CK_NUM_THREADS"] = str(args.workers)
     engine = ROOT / "build/libckernel_engine.so"
+    identity = ledger.preflight("q4-segments", routes, args, engine)
+    if identity is None:
+        return
     with tempfile.TemporaryDirectory() as d:
         lib = probe(Path(d), routes, engine)
         pool = P(lib.ck_threadpool_global())
         if not pool or lib.ck_threadpool_n_threads(pool) != args.workers:
             parser.error("unexpected worker count")
-        runs = [compare(lib, pool, route, args.iters, args.uses) for route in routes]
+        runs = [compare(lib, pool, route, args.iters, identity, args.uses) for route in routes]
     report = dict(affinity=affinity, engine_sha256=hashlib.sha256(engine.read_bytes()).hexdigest(), runs=runs)
     args.out.write_text(json.dumps(report, indent=2) + "\n")
+    ledger.archive("q4-segments", identity, runs)
     selected = [r["route"] for r in runs if r["decision"]["selected"] == "x16_4m"]
     if args.header:
         args.header.write_text(q4_segment_header(selected))

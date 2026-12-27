@@ -89,7 +89,8 @@ def test_native_panel_tail():
     assert result["decision"]["exact"]
 
 
-def test_cold_q4_segments_execute_both_routes(tmp_path):
+def test_cold_q4_segments_execute_both_routes(tmp_path, monkeypatch):
+    monkeypatch.setenv("CK_PERFORMANCE_LEDGER", str(tmp_path / "history.sqlite3"))
     import os
     import subprocess
     import sys
@@ -130,7 +131,8 @@ def test_vision_exact_geometry():
         assert verified_tile_route([10]*12, times, exact=exact)["selected"] == selected
 
 
-def test_native_vision_tiles(tmp_path):
+def test_native_vision_tiles(tmp_path, monkeypatch):
+    monkeypatch.setenv("CK_PERFORMANCE_LEDGER", str(tmp_path / "history.sqlite3"))
     import json
     import os
     import subprocess
