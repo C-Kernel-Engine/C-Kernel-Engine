@@ -17,6 +17,13 @@ POLICY = [
 ]
 # Separate planner capabilities from adjacent tools. Presence is source evidence only.
 ENTRIES = [
+    ("packed-q4", "planner", "benchmarks/plan_q4_prefill.py",
+     'make performance-plan-q4 PLAN_ARGS="--workers 16 --iters 20 --header build/q4.h"',
+     "Verify packed Q4_K geometry for Muse, Gemma, Qwen and Llama on VNNI.", "build/q4-plan.json"),
+    ("quantized-panels", "related", "benchmarks/gate_quantized_projections.py",
+     "make gate-quantized-projections",
+     "Check full-width decode and prefill panels with optional pinned latency baseline.",
+     "build/quantized-projections.json"),
     ("projections", "related", "benchmarks/sweep_projection_contracts.py",
      'make performance-plan-projections PLAN_ARGS="--iters 15"',
      "Check exact dyadic FP32, FP16, BF16, Q8_0, Q5_0, Q4_K, Q5_K and Q6_K products on CPU builds.",
@@ -112,7 +119,7 @@ def inventory(root=ROOT, query=""):
         if all(term in json.dumps(item).casefold() for term in query.casefold().split()):
             entries.append(item)
     return dict(schema="cke.performance.discovery.v1", advisory_only=True,
-                scope="Serial X-Ray provider impact, Q6_K x Q8_K prefill and INTELLECT-4 expert traffic. Source inventory only. No hardware or tool availability check.",
+                scope="Serial X-Ray provider impact, Q4_K and Q6_K x Q8_K prefill and INTELLECT-4 expert traffic. Source inventory only. No hardware or tool availability check.",
                 guide=GUIDE, policy=POLICY, flags=flags, entries=entries,
                 unavailable=["automatic compiler selection", "IR Visualizer import", "automatic PMU ingestion"])
 

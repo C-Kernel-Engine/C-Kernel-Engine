@@ -92,8 +92,10 @@ jobs:
           make build/libckernel_engine.so
           ldd -r build/libckernel_engine.so
           CK_NUM_THREADS=2 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python benchmarks/sweep_projection_contracts.py --out build/projection_contracts.json
+          make gate-quantized-projections PLAN_ARGS="--iters 5"
           python -m pytest -q \
             tests/test_projection_sweep.py \
+            tests/test_v8_quantized_planner.py \
             'tests/test_v8_q3_k_projection.py::test_generated_q3_k_projection[synthetic]' \
             tests/test_v8_inkling2_iq2_xs_projection.py::test_generated_iq2_xs_projection_matches_independent_sign_and_scale_fixture \
             unittest/test_bump_alloc_mixed.py \
@@ -140,6 +142,7 @@ jobs:
           make CK_ARM_ARCH="armv8.2-a+dotprod" NATIVE_TUNE_FLAGS_SUPPORTED="-mtune=generic" build/libckernel_engine.so
           ldd -r build/libckernel_engine.so
           CK_NUM_THREADS=2 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python benchmarks/sweep_projection_contracts.py --out build/projection_contracts.json
+          make gate-quantized-projections PLAN_ARGS="--iters 5"
           CK_REQUIRE_Q4K_NEON=1 CK_REQUIRE_Q5_0_NEON=1 CK_REQUIRE_Q5K_NEON=1 CK_REQUIRE_Q5_1_NEON=1 python -m pytest -q -rs \
             unittest/test_q6k_q8k_neon_parity.py \
             unittest/test_q4k_q8k_neon_parity.py \
@@ -294,6 +297,11 @@ jobs:
           echo ""
           echo "=== Built libraries ==="
           ls -la build/*.so 2>/dev/null || echo "No .so files"
+
+      - name: Check quantized projection panels and planner
+        run: |
+          make gate-quantized-projections PLAN_ARGS="--iters 5"
+          CK_NUM_THREADS=2 python -m pytest -q tests/test_v8_quantized_planner.py
 
       - name: Validate parity library ABI
         run: |

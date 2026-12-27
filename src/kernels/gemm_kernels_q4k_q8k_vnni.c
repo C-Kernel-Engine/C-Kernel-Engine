@@ -1206,14 +1206,8 @@ static inline void accum_q4_k_packed_vnni_x16_q8_k_16m_superblock(
         const block_q8_K *x[16], int rows)
 {
 #if defined(CK_HAS_AVX512_VNNI_512)
-    float wd[16];
-    float wdmin[16];
-    for (int lane = 0; lane < 16; ++lane) {
-        wd[lane] = CK_FP16_TO_FP32(w->d[lane]);
-        wdmin[lane] = CK_FP16_TO_FP32(w->dmin[lane]);
-    }
-    const __m512 weight_scale = _mm512_loadu_ps(wd);
-    const __m512 weight_min_scale = _mm512_loadu_ps(wdmin);
+    const __m512 weight_scale = _mm512_cvtph_ps(_mm256_loadu_si256((const __m256i *)w->d));
+    const __m512 weight_min_scale = _mm512_cvtph_ps(_mm256_loadu_si256((const __m256i *)w->dmin));
     const __m512i nibble_mask = _mm512_set1_epi8(0x0f);
 
     for (int pair = 0; pair < QK_K / 64; ++pair) {
@@ -2962,8 +2956,11 @@ static void ck_q4k_dispatch_tiles(ck_threadpool_t *pool, int active,
     }
 }
 
-static void gemm_q4_packed_vnni_x16_q8k_16m_thread_fn(
-        int ith, int nth, void *args)
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((always_inline))
+#endif
+static inline void gemm_q4_vnni_x16_tiles(
+        int ith, int nth, void *args, int tile)
 {
     gemm_q4_packed_vnni_x16_thread_work_t *a =
             (gemm_q4_packed_vnni_x16_thread_work_t *)args;
@@ -2971,13 +2968,16 @@ static void gemm_q4_packed_vnni_x16_q8k_16m_thread_fn(
         return;
     }
 
-    const int row_tiles = (a->M + 15) / 16;
+    const int row_tiles = (a->M + tile - 1) / tile;
     const int total = row_tiles * a->groups;
-    for (int job = ith; job < total; job += nth) {
+    /* Adjacent row tiles reuse one packed weight group on the same core. */
+    const int first = tile == 4 ? (int)((int64_t)total * ith / nth) : ith;
+    const int end = tile == 4 ? (int)((int64_t)total * (ith + 1) / nth) : total;
+    for (int job = first; job < end; job += tile == 4 ? 1 : nth) {
         const int group = job / row_tiles;
         const int row_tile = job - group * row_tiles;
-        const int m0 = row_tile * 16;
-        const int rows = (m0 + 16 <= a->M) ? 16 : (a->M - m0);
+        const int m0 = row_tile * tile;
+        const int rows = (m0 + tile <= a->M) ? tile : (a->M - m0);
         const int n0 = group * 16;
         const int active = (n0 + 16 <= a->N) ? 16 : (a->N - n0);
         if (rows <= 0 || active <= 0 || group >= a->groups) {
@@ -2995,8 +2995,13 @@ static void gemm_q4_packed_vnni_x16_q8k_16m_thread_fn(
                 x[row] = a->A + (size_t)(m0 + row) *
                                   (size_t)a->blocks_per_row + (size_t)block;
             }
-            accum_q4_k_packed_vnni_x16_q8_k_16m_superblock(
-                    acc, acc_min, weights, x, rows);
+            if (tile == 4 && rows == 4) {
+                accum_q4_k_packed_vnni_x16_q8_k_16m_superblock(
+                        acc, acc_min, weights, x, 4);
+            } else {
+                accum_q4_k_packed_vnni_x16_q8_k_16m_superblock(
+                        acc, acc_min, weights, x, rows);
+            }
         }
 
         for (int row = 0; row < rows; ++row) {
@@ -3015,6 +3020,16 @@ static void gemm_q4_packed_vnni_x16_q8k_16m_thread_fn(
 #endif
         }
     }
+}
+
+static void gemm_q4_packed_vnni_x16_q8k_16m_thread_fn(int ith, int nth, void *args)
+{
+    gemm_q4_vnni_x16_tiles(ith, nth, args, 16);
+}
+
+static void gemm_q4_packed_vnni_x16_q8k_4m_thread_fn(int ith, int nth, void *args)
+{
+    gemm_q4_vnni_x16_tiles(ith, nth, args, 4);
 }
 
 void gemm_nt_q4_k_packed_meta_x8_q8_k_threaded_mtile(const void *A_q8,
@@ -3260,9 +3275,9 @@ void gemm_nt_q4_k_packed_vnni_x8_q8_k_split_min_threaded_4m(
                           gemm_q4_packed_vnni_x8_q8k_4m_range, &work);
 }
 
-void gemm_nt_q4_k_packed_vnni_x16_q8_k_split_min_threaded_16m(
+static void dispatch_q4_vnni_x16(
         const void *A_q8, const void *B_packed_vnni_x16, const float *bias,
-        float *C, int M, int N, int K, int active_threads)
+        float *C, int M, int N, int K, int active_threads, int tile, ck_work_fn_t worker)
 {
     if (!A_q8 || !B_packed_vnni_x16 || !C ||
         M <= 0 || N <= 0 || K <= 0 || (K % QK_K) != 0 ||
@@ -3272,7 +3287,7 @@ void gemm_nt_q4_k_packed_vnni_x16_q8_k_split_min_threaded_16m(
     ck_threadpool_t *pool = ck_threadpool_global();
     const int pool_threads = pool ? ck_threadpool_capacity(pool) : 1;
     const int groups = (N + 15) / 16;
-    const int jobs = ((M + 15) / 16) * groups;
+    const int jobs = ((M + tile - 1) / tile) * groups;
     if (active_threads <= 0 || active_threads > pool_threads) {
         active_threads = pool_threads;
     }
@@ -3289,14 +3304,30 @@ void gemm_nt_q4_k_packed_vnni_x16_q8_k_split_min_threaded_16m(
         .groups = groups,
     };
     if (active_threads <= 1 || !pool) {
-        gemm_q4_packed_vnni_x16_q8k_16m_thread_fn(0, 1, &work);
+        worker(0, 1, &work);
         return;
     }
     ck_threadpool_dispatch_n(
             pool, active_threads,
-            gemm_q4_packed_vnni_x16_q8k_16m_thread_fn, &work);
+            worker, &work);
 }
 
+
+void gemm_nt_q4_k_packed_vnni_x16_q8_k_split_min_threaded_4m(
+        const void *A_q8, const void *B_packed_vnni_x16, const float *bias,
+        float *C, int M, int N, int K, int active_threads)
+{
+    dispatch_q4_vnni_x16(A_q8, B_packed_vnni_x16, bias, C, M, N, K, active_threads,
+                          4, gemm_q4_packed_vnni_x16_q8k_4m_thread_fn);
+}
+
+void gemm_nt_q4_k_packed_vnni_x16_q8_k_split_min_threaded_16m(
+        const void *A_q8, const void *B_packed_vnni_x16, const float *bias,
+        float *C, int M, int N, int K, int active_threads)
+{
+    dispatch_q4_vnni_x16(A_q8, B_packed_vnni_x16, bias, C, M, N, K, active_threads,
+                          16, gemm_q4_packed_vnni_x16_q8k_16m_thread_fn);
+}
 
 static void gemm_q4_packed_meta_x16_mtile_thread_fn(int ith, int nth, void *args)
 {
