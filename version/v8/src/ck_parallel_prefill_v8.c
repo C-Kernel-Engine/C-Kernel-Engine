@@ -319,6 +319,8 @@ extern void gemm_nt_q6_k_q8_k_tiled_parity_tile(const void *A, const void *B,
 extern void gemm_nt_q8_0_q8_0_contract(const float *A, const void *B,
                                         const float *bias, float *C,
                                         int M, int N, int K);
+extern void gemm_nt_q8_0_q8_0_contract_m2(const float *, const void *, const float *,
+                                            float *, int, int, int);
 extern void gemv_q8_0_q8_0_contract(float *y, const void *W,
                                      const float *x, int M, int K);
 extern int ck_strict_parity_enabled(void);
@@ -2283,10 +2285,25 @@ static void *ck_get_q4k_packed_vnni_x8_cached(const void *B, int N, int K,
     return packed;
 }
 
-int ck_q4k_prepare_vnni_x8_weight(const void *B, int N, int K)
+static int ck_prepare_vnni_x8(const void *B, int N, int K)
 {
     if (!ck_q4k_packed_vnni_x8_available()) return 0;
-    return ck_get_q4k_packed_vnni_x8_cached(B, N, K, NULL, 1) != NULL;
+    ck_threadpool_t *pool = ck_threadpool_global();
+    return ck_get_q4k_packed_vnni_x8_cached(
+            B, N, K, pool, pool ? ck_threadpool_n_threads(pool) : 1) != NULL;
+}
+
+int ck_q4k_prepare_vnni_x8_weight(const void *B, int N, int K)
+{
+#ifdef CK_Q4_SEGMENTS_V1
+    /* A different segment can still materialize x8 lazily. Expert preparation
+     * is independent of the dense projection schedule. */
+    ck_threadpool_t *pool = ck_threadpool_global();
+    if (pool && ck_q4k_packed_vnni_x16_available() &&
+        !ck_env_enabled("CK_DISABLE_Q4K_AVX512_X16_PREFILL") &&
+        ck_q4_segments_v1(0, N, K, ck_threadpool_n_threads(pool))) return 0;
+#endif
+    return ck_prepare_vnni_x8(B, N, K);
 }
 
 static const void *ck_find_prepared_q4k_packed_vnni_x8(
@@ -2321,8 +2338,8 @@ int ck_moe_prepare_q4k_gate_up_vnni_x8(
         return 0;
     }
     const int output_rows = intermediate_dim * n_experts;
-    return ck_q4k_prepare_vnni_x8_weight(gate, output_rows, hidden_dim) +
-           ck_q4k_prepare_vnni_x8_weight(up, output_rows, hidden_dim);
+    return ck_prepare_vnni_x8(gate, output_rows, hidden_dim) +
+           ck_prepare_vnni_x8(up, output_rows, hidden_dim);
 }
 
 int moe_swiglu_expert_forward_q4k_q5k_auto_prepared_workspace(
@@ -2962,7 +2979,15 @@ static void work_gemm_nt_q8_0_q8_0_m2n4_output_tiles(
 static inline void work_gemm_nt_q8_0_q8_0_contract_rows(
         const gemm_args_t *a, int begin, int end)
 {
-    for (int m = begin; m < end; ++m) {
+    int m = begin;
+    if (a->K > 0 && a->K <= 8192 && a->K % 32 == 0) {
+        for (; m + 1 < end; m += 2) {
+            gemm_nt_q8_0_q8_0_contract_m2(
+                (const float *)a->A + (size_t)m * a->K, a->B, a->bias,
+                a->C + (size_t)m * a->N, 2, a->N, a->K);
+        }
+    }
+    for (; m < end; ++m) {
         float *output = a->C + (size_t)m * (size_t)a->N;
         gemv_q8_0_q8_0_contract(
             output, a->B,
@@ -3930,6 +3955,16 @@ void gemm_nt_q4_k_q8_k_pairwise_split_min_parallel_dispatch(
 #endif
     }
 #endif
+#ifdef CK_Q4_SEGMENTS_V1
+    /* Segment profiles also certify the GEMV-order tail against default
+     * dispatch. Keep the existing map and full-row profile precedence. */
+    if (!serial && !x16_route && !planned_four && packed_rows >= 4 &&
+            !ck_env_enabled("CK_DISABLE_Q4K_AVX512_X16_PREFILL") &&
+            ck_q4k_packed_vnni_x16_available()) {
+        planned_four = ck_q4_segments_v1(M, N, K,
+                ck_select_gemm_active_threads(pool, packed_rows, N, K));
+    }
+#endif
     if (x16_route || planned_four) {
         packed_vnni_x16 =
                 ck_get_q4k_packed_vnni_x16_cached(B, N, K);
@@ -3966,6 +4001,9 @@ void gemm_nt_q4_k_q8_k_pairwise_split_min_parallel_dispatch(
         /* The map-selected x16 route preserves the same pairwise split-min
          * arithmetic as x8 while doubling output lanes per dot product. */
         if (packed_vnni_x16 && planned_four) {
+#ifdef CK_Q4_SEGMENT_PROBE
+            ++ck_q4_segment_calls;
+#endif
             ck_q4k_prefill_debug_dispatch("avx512_vnni_x16_4m", M, N, K, active);
             gemm_nt_q4_k_packed_vnni_x16_q8_k_split_min_threaded_4m(
                     A, packed_vnni_x16, bias, C, packed_rows, N, K, active);

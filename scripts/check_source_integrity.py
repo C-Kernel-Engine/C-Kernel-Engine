@@ -110,6 +110,8 @@ def _unmerged_paths(root: Path) -> list[str]:
 
 
 def _is_conflict_marker(line: str) -> bool:
+    if not line.startswith(MARKER_PREFIXES):
+        return False
     stripped = line.rstrip("\r\n")
     return any(
         stripped == prefix or stripped.startswith(prefix + " ")

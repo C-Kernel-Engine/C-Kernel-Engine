@@ -526,6 +526,12 @@ def test_provider_cpu_occupancy_is_time_weighted_and_optional():
     rows = [dict(kernel="dot", start_us=a, end_us=b, time_us=b-a, cpu_time_us=cpu)
             for a, b, cpu in [(0, 100, 100), (100, 400, 1500), (400, 500, 200)]]
     report = rank_providers(ops, rows, 1, 2)
+    occupied = rank_providers(ops, rows, 1, 2, workers=6)["profiled_occupancy"]
+    assert occupied["worker_capacity_fraction"] == pytest.approx(.6)
+    assert occupied["coverage"] == .5
+    assert occupied["average_cpu_cores"] == pytest.approx(3.6)
+    with pytest.raises(ValueError, match="worker accounting"):
+        rank_providers(ops, rows, 1, 2, workers=0)
     assert [g["average_cpu_cores"] for g in report["providers"]] == [4, 2]
     assert report["physical_totals"][0]["average_cpu_cores"] == pytest.approx(3.6)
     for bad in (None, -1, math.nan, math.inf, True):
@@ -537,3 +543,26 @@ def test_provider_cpu_occupancy_is_time_weighted_and_optional():
         rank_providers(ops, rows, 1, 2)
     zero = dict(kernel="dot", start_us=0, end_us=0, time_us=0, cpu_time_us=0)
     assert rank_providers(ops[:1], [zero], 1, 2)["providers"][0]["average_cpu_cores"] is None
+
+
+def test_q4_segment_keys_and_cpu_accounting():
+    from version.v8.scripts.performance_planner_v8 import cpu_occupancy, q4_segment_header
+
+    route = ([4, 128, 18], 512, 1024, 6)
+    header = q4_segment_header([route])
+    assert "m == 0 || m == 4 || m == 18 || m == 128" in header
+    assert "n == 512 && k == 1024 && workers == 6" in header
+    for invalid in ([route, route], [([], 512, 256, 4)], [([3], 512, 256, 4)],
+                    [([18], 513, 256, 4)], [([18], 512, 255, 4)],
+                    [(["4"], 512, 256, 4)], [([18], 512, 256, 1)]):
+        with pytest.raises(ValueError):
+            q4_segment_header(invalid)
+    result = cpu_occupancy(10_000_000, 35_000_000, 5, 8_000_000, 500_000)
+    assert result["worker_capacity_fraction"] == pytest.approx(.7)
+    assert result["average_cpu_cores"] == 3.5
+    assert result["outside_dispatch_ms"] == 2
+    assert result["completion_wait_ms"] == .5
+    for invalid in ((0, 1, 1, 0, 0), (1, -1, 1, 0, 0), (1, 1, 0, 0, 0),
+                    (1, 1, 1, 2, 0), (1, 1, 1, 0, 1)):
+        with pytest.raises(ValueError):
+            cpu_occupancy(*invalid)

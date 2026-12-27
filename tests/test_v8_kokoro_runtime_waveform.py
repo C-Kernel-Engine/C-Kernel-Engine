@@ -15,6 +15,8 @@ import wave
 
 import numpy as np
 
+from tests.kokoro_waveform_diagnostics import WAVEFORM_LIMIT, phase_report, waveform_report
+
 from tests.v8_checked_graph_test_support import compile_native_graph
 from tests.v8_kokoro_duration_fixture_support import prepare_duration_fixture
 from tests.test_v8_kokoro_generator_stage0_join import join_weights_and_references
@@ -154,8 +156,9 @@ class KokoroRuntimeWaveformTest(unittest.TestCase):
         self.assertEqual(self.fn(arena, len(arena), *(
             ctypes.byref(value) for value in expected_lengths)), 0)
         self.assertEqual(expected_lengths[5].value, 36600)
-        expected_pcm = np.rint(np.clip(self.view(arena,
-            'generator_waveform', (76800,))[:36600], -1, 1) *
+        samples = self.view(arena, 'generator_waveform', (76800,))[:36600]
+        measured = waveform_report(samples, reference['waveform_f32'].ravel())
+        expected_pcm = np.rint(np.clip(samples, -1, 1) *
             np.float32(32767)).astype('<i2').tobytes()
         output = self.buffers['generator_waveform']
         package = root / 'prepared-captured-noise.cktts'
@@ -203,8 +206,9 @@ class KokoroRuntimeWaveformTest(unittest.TestCase):
         committed_wav = ROOT / published['retained_wav']
         self.assertEqual(hashlib.sha256(committed_wav.read_bytes()).hexdigest(),
                          published['wav_sha256'])
-        evidence = {'scope': '13-ID captured-Gaussian diagnostic WAV; '
-                'connected numerical parity remains FAIL',
+        evidence = {'scope': '13-ID captured-Gaussian diagnostic WAV',
+            'numerical_status': measured['status'].upper() + ', connected diagnostic',
+            'connected_waveform': measured,
             'text': 'Hello there.', 'voice': 'af_heart',
             'voice_row': 10, 'samples': 36600, 'sample_rate': 24000,
             'library_sha256': digest,
@@ -227,7 +231,7 @@ class KokoroRuntimeWaveformTest(unittest.TestCase):
             'name': 'standalone native generated 13-ID diagnostic WAV',
             'provider': 'generated_kokoro_runtime_waveform',
             'dtype': 'fp32', 'direction': 'inference',
-            'oracle': 'native WAV header and retained pinned full-model capture',
+            'oracle': 'native WAV header and generated PCM bytes',
             'status': 'pass', 'gate': 'execution', 'blocking': True,
             'max_diff': 0, 'tolerance': 0,
             'configuration': '13 IDs; af_heart row 10; captured Gaussian',
@@ -330,6 +334,19 @@ class KokoroRuntimeWaveformTest(unittest.TestCase):
             phase_metrics = checkpoint_metrics(phase[:valid].T, reference_phase)
             waveform_metrics = checkpoint_metrics(waveform[:samples],
                                                   reference_waveform)
+            # The compact 13-ID fixture has no upstream phase oracle.
+            # Never compare its samples against a different utterance.
+            upstream = {}
+            if count in (8, 36):
+                name = 'generator_source_phase' if count == 8 else 'phase'
+                expected_phase = reference[name].reshape(11, valid)
+                actual_phase = self.view(arena, 'source_stft_channels',
+                                         (22, 15361))[11:, :valid]
+                upstream['source_phase'] = phase_report(actual_phase, expected_phase)
+                key = 'generator_source_samples' if count == 8 else 'source'
+                upstream['excitation'] = checkpoint_metrics(
+                    self.view(arena, 'source_waveform', (76800,))[:samples].reshape(1, -1),
+                    reference[key].reshape(1, -1))
             reference_rms = float(np.sqrt(np.mean(
                 reference_waveform.astype(np.float64) ** 2)))
             reference_peak = float(np.max(np.abs(reference_waveform)))
@@ -339,17 +356,18 @@ class KokoroRuntimeWaveformTest(unittest.TestCase):
                 'provider': 'generated_kokoro_runtime_waveform',
                 'dtype': 'fp32', 'direction': 'inference',
                 'oracle': 'pinned PyTorch 2.8 direct full-model captures',
-                'status': 'fail' if waveform_metrics['max_abs'] > 2e-4 else 'pass',
+                'status': 'fail' if waveform_metrics['max_abs'] > WAVEFORM_LIMIT else 'pass',
                 'gate': 'diagnostic', 'blocking': False,
                 'reason': 'Connected source and join differences remain '
                           'under numerical investigation',
                 'configuration': f'{count} IDs; af_heart row {row}; '
                     f'frames={valid}; captured Gaussian',
-                'max_diff': waveform_metrics['max_abs'], 'tolerance': 2e-4,
+                'max_diff': waveform_metrics['max_abs'], 'tolerance': WAVEFORM_LIMIT,
                 'rmse': waveform_metrics['rmse'],
                 'worst_index': waveform_metrics['worst_index'],
                 'actual': waveform_metrics['actual'],
                 'reference': waveform_metrics['reference'],
+                'source_diagnostics': upstream,
                 'checkpoint_metrics': {'join': join_metrics,
                     'final_activation': final, 'conv_post': conv_metrics,
                     'magnitude': magnitude_metrics, 'phase': phase_metrics,
