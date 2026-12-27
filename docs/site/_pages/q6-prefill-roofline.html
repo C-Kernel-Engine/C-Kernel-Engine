@@ -336,6 +336,20 @@ CK_REQUIRE_Q5K_STRIDED=1 python3 -m pytest -q unittest/test_q5_k_q8_k_neon_parit
     keep the serial packer. Check packed bytes and partial groups with
     <code>python -m pytest tests/test_v8_q4k_decode_m2.py</code>.</p>
 
+  <section id="q6-slab">
+    <h2>Reuse Q6 weights across four rows</h2>
+    <p>First confirm the generated C calls <code>gemm_nt_q6_k_q8_k_slab_dispatch</code>.
+      This probe keeps the integer sum over each 256-element block before scaling and FMA.
+      The independent floating-point lane reduction has a different contract.</p>
+    <pre><code>taskset -c 2-7 make performance-plan-q6-slab PLAN_ARGS="--shape 128 2560 10496 --workers 6 --history-only"
+taskset -c 2-7 make performance-plan-q6-slab PLAN_ARGS="--shape 128 2560 10496 --workers 6 --header build/slab.h"</code></pre>
+    <p>On Linux with AVX2, FMA and F16C, inspect <code>build/q6-slab.json</code>.
+      The probe counts actual tiles and requires finite byte-identical results with and without bias.
+      Only accepted rows, output widths, inner widths and active worker counts enter the header.
+      Compile the engine and generated runtime together with the same absolute
+      <code>-include</code> path. Recheck logits, generated tokens and elapsed time on the target.
+      Leave the header out to retain defaults. Serial work, strict mode and short tails use the original path.</p>
+  </section>
   <section id="performance-ledger">
     <h2>Check experiment history before tuning</h2>
     <pre><code>make performance-ledger
@@ -346,7 +360,7 @@ taskset -c 2-7 make performance-plan-vision-tiles PLAN_ARGS="--shape q8 512 1152
       The last command compares the requested route with related observations using the
       local build. It does not time kernels or emit a header. An empty differences list means
       the recorded fields match. Check conditions such as contention and power limits separately.</p>
-    <p>Vision tiles and Q4 segment probes append an experiment after timing. Each records
+    <p>Vision tile, Q6 slab and Q4 segment probes append an experiment after timing. Each records
       the engine and source hashes, CPU, cache domains, affinity, compiler, scheduling
       overrides digest, shapes, worker count, uses and paired times. Rejections identify
       insufficient gain or too few held-out wins. A numerical mismatch records the failed
@@ -408,6 +422,12 @@ export CK_V8_COMPILER="$PWD/build/cc-segments"</code></pre>
   <p>Rerun the same application and compare it with default dispatch. Set
     <code>CK_DISABLE_Q4K_AVX512_X16_PREFILL=1</code> to disable this profile.
     Measure process startup separately. The planner excludes model loading, image encoding and sampling.</p>
+  <p>Use <code>--independent-rows --rows 29 128</code> to test two separate cold prompt
+    lengths. Each must independently justify deferring eager weight packing for that projection.
+    Without this flag, the rows describe consecutive segments sharing preparation.
+    Review <code>selected</code> in the report for the combined decision. Unmeasured lengths
+    can still pay for lazy packing during prefill. Compare time to first token and total CLI
+    time across representative prompts before deployment.</p>
   <p>Inspect <code>build/q4-segments.json</code> for process CPU time, worker capacity fraction,
     time outside pool dispatch and completion waits. In X-Ray, pass <code>--ck-workers 6</code>
     with <code>--plan-speedup</code> to see aggregate occupancy and timer coverage.

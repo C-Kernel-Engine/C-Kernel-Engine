@@ -19,8 +19,12 @@ POLICY = [
 ENTRIES = [
     ("ledger", "planner", "version/v8/scripts/performance_ledger_v8.py",
      "make performance-ledger PLAN_QUERY=q8",
-     "Search prior wins and rejected tiles before benchmarking. Use --history-only on vision and Q4 segments.",
+     "Search prior wins and rejected tiles before benchmarking. Use --history-only on vision, Q6 slabs and Q4 segments.",
      "docs/notes/artifacts/performance-ledger and local cache"),
+    ("q6-slab", "planner", "benchmarks/plan_q6_slab.py",
+     'taskset -c 2-7 make performance-plan-q6-slab PLAN_ARGS="--shape 128 2560 10496 --workers 6 --history-only"',
+     "Check exact integer-slab Q6_K projection history before measuring four-row weight reuse.",
+     "build/q6-slab.json"),
     ("vision-tiles", "planner", "benchmarks/plan_vision_tiles.py",
      'taskset -c 2-7 make performance-plan-vision-tiles PLAN_ARGS="--shape q8 512 1152 1152 --workers 6 --history-only"',
      "Compare exact FP16 and Q8 worker geometry and scheduling. Remove --history-only to rerun.",

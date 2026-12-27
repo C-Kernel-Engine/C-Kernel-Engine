@@ -304,6 +304,10 @@ extern void gemm_nt_q4_k_packed_meta_q8_k_tile(const void *A_q8,
                                                int m0, int m1, int n0, int n1);
 extern void gemm_nt_q6_k_q8_k(const void *A, const void *B, const float *bias,
                                 float *C, int M, int N, int K);
+#ifdef CK_Q6_SLAB_M4
+extern void ck_q6_slab_m4_tile(const void *, const void *, const float *, float *,
+                               int, int, int, int, int, int, int);
+#endif
 extern void gemm_nt_q6_k_q8_k_tiled_parity(const void *A, const void *B,
                                             const float *bias, float *C,
                                             int M, int N, int K);
@@ -455,6 +459,9 @@ typedef struct {
     int          use_q6_m4;   /* Reuse Q6 unpack across four token rows */
     int          use_q5_slab;
     int          use_q6_tiled_parity; /* Batched GGML integer-slab reduction */
+#ifdef CK_Q6_SLAB_M4
+    int          use_q6_slab_m4;
+#endif
     int          use_q6_prepared; /* B is expanded Q6 integer metadata */
 } gemm_args_t;
 
@@ -3189,6 +3196,13 @@ static void work_gemm_nt_q6_k_q8_k(int ith, int nth, void *args)
     if (r0 >= a->M) return;
 
     if (a->use_q6_tiled_parity) {
+#ifdef CK_Q6_SLAB_M4
+        if (a->use_q6_slab_m4) {
+            ck_q6_slab_m4_tile(a->A, a->B, a->bias, a->C,
+                               a->M, a->N, a->K, r0, r1, 0, a->N);
+            return;
+        }
+#endif
         gemm_nt_q6_k_q8_k_tiled_parity(
             (const char *)a->A + (size_t)r0 * a->A_row_bytes,
             a->B, a->bias, a->C + (size_t)r0 * a->N,
@@ -3230,6 +3244,13 @@ static inline void work_gemm_nt_q6_k_q8_k_2d_job(
     const int n0 = jn * tile_n;
     const int n1 = ck_min_int(n0 + tile_n, a->N);
     if (a->use_q6_tiled_parity) {
+#ifdef CK_Q6_SLAB_M4
+        if (a->use_q6_slab_m4) {
+            ck_q6_slab_m4_tile(a->A, a->B, a->bias, a->C,
+                               a->M, a->N, a->K, m0, m1, n0, n1);
+            return;
+        }
+#endif
         gemm_nt_q6_k_q8_k_tiled_parity_tile(a->A, a->B, a->bias, a->C,
                                              a->M, a->N, a->K, m0, m1, n0, n1);
     } else if (a->use_q6_prepared) {
@@ -4311,6 +4332,10 @@ static void dispatch_q6_k(
         const int q6_cap = ck_env_int_or2("CK_Q6K_Q8K_THREAD_CAP", NULL, q6_profile_cap);
         active = ck_min_int(active, q6_cap);
     }
+#ifdef CK_Q6_SLAB_M4
+    args.use_q6_slab_m4 = slab && !ck_strict_parity_enabled() &&
+        CK_Q6_SLAB_M4(M, N, K, active);
+#endif
     /* A build can explicitly include a calibrated, exact-shape schedule.
      * Never substitute it for prepared weights or another reduction. */
     int planned = 0;

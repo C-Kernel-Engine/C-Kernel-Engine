@@ -4428,6 +4428,10 @@ performance-plan-gemv: $(BUILD_DIR)/libckernel_engine.so
 
 # Advisory benchmark only. Build a private trace-enabled copy of the dispatcher.
 .PHONY: performance-plan-q4 gate-quantized-projections performance-plan-q4-segments
+.PHONY: performance-plan-q6-slab
+performance-plan-q6-slab: $(BUILD_DIR)/libckernel_engine.so
+	@$(PYTHON) benchmarks/plan_q6_slab.py $(PLAN_ARGS)
+
 .PHONY: performance-plan-vision-tiles
 performance-plan-vision-tiles: $(BUILD_DIR)/libckernel_engine.so
 	@$(PYTHON) benchmarks/plan_vision_tiles.py $(PLAN_ARGS)

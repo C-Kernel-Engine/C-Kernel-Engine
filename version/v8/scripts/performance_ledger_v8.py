@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[3]
 SHARED = ROOT / "docs/notes/artifacts/performance-ledger"
 SCHEMA = "cke.projection-experiment.v1"
 RECIPES = {
+    "q6-slab": ("plan_q6_slab", ("q6k_q8k",)),
     "vision-tiles": ("plan_vision_tiles", ("f16", "q8_0", "q8_0_q8_0_contract")),
     "q4-segments": ("plan_q4_segments", ()),
 }
@@ -69,7 +70,10 @@ def context(kind, engine):
 
 
 def key(kind, route, uses, pairs):
-    if kind == "vision-tiles":
+    if kind == "q6-slab":
+        m, n, k, workers = route
+        dtype, rows = "q6_slab", [m]
+    elif kind == "vision-tiles":
         dtype, m, n, k, workers = route
         rows = [m]
     else:
@@ -154,11 +158,13 @@ def describe(identifier, entry, run):
     rows = " ".join(map(str, spec["rows"]))
     shape = (f"--shape {spec['dtype']} {rows}" if spec["planner"] == "vision-tiles"
              else f"--rows {rows} --uses {spec['uses']} --shape")
+    if spec["planner"] == "q6-slab":
+        shape = f"--shape {rows}"
     replay = (f"{cmd} make performance-plan-{spec['planner']} PLAN_ARGS=\"{shape} "
               f"{spec['n']} {spec['k']} --workers {spec['workers']} --iters {spec['pairs']}\"")
-    baseline = {"q4_k": "eager x8", "q8": "2x4", "f16": "single row"}[spec["dtype"]]
+    baseline = {"q6_slab": "slab_m1", "q4_k": "eager x8", "q8": "2x4", "f16": "single row"}[spec["dtype"]]
     return dict(id=identifier, baseline=baseline, revision=entry["revision"], measured_utc=entry["measured_utc"],
-                cpu=cpu, candidate="4x4" if spec["planner"] == "vision-tiles" else "x16_4m",
+                cpu=cpu, candidate={"q6_slab": "slab_m4", "q4_k": "x16_4m"}.get(spec["dtype"], "4x4"),
                 **spec, **d, reasons=reasons(d), replay=replay)
 
 
@@ -202,7 +208,7 @@ def mismatch(kind, identity, route, uses, pairs, rep):
 def archive(kind, identity, runs):
     evidence = []
     for r in runs:
-        if kind == "vision-tiles":
+        if kind in ("vision-tiles", "q6-slab"):
             a, b = r["baseline"], r["tile"]
         else:
             a, b = r["samples"]["default"], r["samples"]["x16"]
