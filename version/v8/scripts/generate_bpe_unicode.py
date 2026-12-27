@@ -7,6 +7,8 @@ import unicodedata
 def split_mask(cp):
     char = chr(cp)
     category = unicodedata.category(char)
+    if category[0] in "PS":
+        return 32  # punctuation/symbol, masked out by legacy profiles
     if category[0] == "M":
         return 7
     if category[0] == "N":

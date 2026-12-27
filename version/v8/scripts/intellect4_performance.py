@@ -27,16 +27,19 @@ def plan(memory_gib, reserve_gib, bandwidth_gbs, context=8192):
         # 6 of 256 experts, all 43 layers. The current checked projection
         # validates the result before publishing, so reads every block twice.
         selected = p["expert_bytes"] // 256 * 6
+        active = selected + p["shared_expert_bytes"]
         free = memory_gib - reserve_gib - p["file_bytes"]/GIB
         p.update(weight_gib=round(p["file_bytes"]/GIB, 3), margin_gib=round(free, 3),
                  fits_weight_budget=free >= 0, selected_expert_bytes=selected,
                  margin_after_cache_gib=round(free-2*cache/GIB, 3),
+                 all_expert_read_bytes=active, all_expert_checked_bytes=2*active,
+                 all_expert_checked_ms=round(2*active/(bandwidth_gbs*1e6), 3),
                  checked_read_bytes=2*selected,
                  single_pass_ms=round(selected/(bandwidth_gbs*1e6), 3),
                  checked_two_pass_ms=round(2*selected/(bandwidth_gbs*1e6), 3))
     return {"memory_gib": memory_gib, "reserve_gib": reserve_gib,
             "context": context, "fp32_cache_bytes": cache, "fp32_cache_with_candidate_bytes": 2*cache,
             "assumed_bandwidth_GB_s": bandwidth_gbs,
-            "scope": "Cold routed-weight reads only. Excludes cache reuse, shared and dense weights, "
+            "scope": "Cold expert reads. all_expert fields include shared weights. Excludes dense layers, reuse, "
                      "attention, compute and scheduling. Cache is separate from the OS and scratch reserve.",
             "profiles": profiles}

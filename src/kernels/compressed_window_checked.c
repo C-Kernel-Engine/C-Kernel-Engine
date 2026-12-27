@@ -1,5 +1,6 @@
 #include "checked_float_buffer.h"
 #include <string.h>
+#include "mx_cache_rounding.h"
 
 /* One decode step. The caller commits the candidate only after the complete
  * graph succeeds. Cache order: cursor, local ring, completed vectors, pending
@@ -76,7 +77,7 @@ static void select_blocks(const float *keys, size_t count, size_t stride,
     }
 }
 
-int compressed_window_step_checked_f32(
+static int window_step(int mx,
     const int32_t *position, size_t position_elements,
     const float *queries, size_t queries_elements,
     const float *features, size_t features_elements,
@@ -93,6 +94,8 @@ int compressed_window_step_checked_f32(
         (ratio == 4 ? (!index_heads || index_heads > 64 || index_dim > 128 ||
                        pairs > index_dim/2 || !top_k || top_k > 512)
                     : (index_heads || index_dim || top_k))) return -2;
+    if (mx && (dim <= 2*pairs || (dim-2*pairs)%64 ||
+        (index_dim && (index_dim%32 || (index_dim & (index_dim-1)))))) return -2;
     size_t stride = dim+index_dim, banks = ratio == 4 ? 2 : 1;
     size_t channels = ratio ? banks*stride : 0;
     size_t blocks = ratio ? capacity/ratio : 0;
@@ -124,6 +127,7 @@ int compressed_window_step_checked_f32(
     memcpy(local,features,dim*sizeof(float));
     normalize(local,gamma,dim);
     rotate(local+dim-2*pairs,params,pairs,pos);
+    if (mx && mx_kv(local,dim,2*pairs)) return -3;
     size_t count = ratio ? (pos+1)/ratio : 0;
     if (ratio) {
         size_t t = pos%ratio;
@@ -137,9 +141,11 @@ int compressed_window_step_checked_f32(
             compress(dst,pending,ratio,stride,count-1);
             normalize(dst,gamma+dim,dim);
             rotate(dst+dim-2*pairs,params,pairs,pos+1-ratio);
+            if (mx && mx_kv(dst,dim,2*pairs)) return -3;
             if (index_dim) {
                 normalize(dst+dim,gamma+2*dim,index_dim);
                 rotate(dst+stride-2*pairs,params,pairs,pos+1-ratio);
+                if (mx && mx_index(dst+dim,index_dim)) return -3;
                 memcpy(pending,pending+2*ratio*channels,2*ratio*channels*sizeof(float));
             }
         }
@@ -151,6 +157,8 @@ int compressed_window_step_checked_f32(
         memcpy(iq,queries+heads*dim,index_heads*index_dim*sizeof(float));
         for (size_t h = 0; h < index_heads; ++h)
             rotate(iq+(h+1)*index_dim-2*pairs,params,pairs,pos);
+        if (mx) for (size_t h = 0; h < index_heads; ++h)
+            if (mx_index(iq+h*index_dim,index_dim)) return -3;
         if (!ck_checked_finite(iq,index_heads*index_dim)) return -3;
         select_blocks(history+dim,count,stride,iq,features+dim+2*channels,
                       index_heads,index_dim,top_k,ids);
@@ -182,4 +190,42 @@ int compressed_window_step_checked_f32(
         rotate(o+dim-2*pairs,params,pairs,-(double)pos);
     }
     return ck_checked_finite(output,heads*dim) ? 0 : -3;
+}
+
+int compressed_window_step_checked_f32(
+    const int32_t *position, size_t position_elements,
+    const float *queries, size_t queries_elements,
+    const float *features, size_t features_elements,
+    const float *cache, size_t cache_elements,
+    const float *params, size_t params_elements,
+    float *output, size_t output_elements,
+    float *candidate, size_t candidate_elements,
+    size_t heads, size_t dim, size_t index_heads, size_t index_dim,
+    size_t pairs, size_t window, size_t capacity, size_t ratio, size_t top_k)
+{
+    return window_step(0,
+        position, position_elements, queries, queries_elements, features,
+        features_elements, cache, cache_elements, params, params_elements,
+        output, output_elements, candidate, candidate_elements, heads,
+        dim, index_heads, index_dim, pairs, window,
+        capacity, ratio, top_k);
+}
+
+int compressed_window_step_mx_checked_f32(
+    const int32_t *position, size_t position_elements,
+    const float *queries, size_t queries_elements,
+    const float *features, size_t features_elements,
+    const float *cache, size_t cache_elements,
+    const float *params, size_t params_elements,
+    float *output, size_t output_elements,
+    float *candidate, size_t candidate_elements,
+    size_t heads, size_t dim, size_t index_heads, size_t index_dim,
+    size_t pairs, size_t window, size_t capacity, size_t ratio, size_t top_k)
+{
+    return window_step(1,
+        position, position_elements, queries, queries_elements, features,
+        features_elements, cache, cache_elements, params, params_elements,
+        output, output_elements, candidate, candidate_elements, heads,
+        dim, index_heads, index_dim, pairs, window,
+        capacity, ratio, top_k);
 }

@@ -44,9 +44,11 @@ def _library():
 class ByteBPE:
     """Use the publisher's Unicode boundaries before CKE byte mapping and merges."""
 
-    def __init__(self, data, *, digit_triples=False):
+    def __init__(self, data, *, digit_triples=False, cjk_triples=False):
         self._added = {item["id"]: SimpleNamespace(**item) for item in data["added_tokens"]}
-        self._vocab = data["model"]["vocab"]
+        self._vocab = dict(data["model"]["vocab"])
+        if cjk_triples:
+            self._vocab.update({item.content: i for i, item in self._added.items()})
         self._sizes = {i: len(name.encode()) for name, i in self._vocab.items()}
         self._lib = lib = _library()
         self._handle = h = lib.ck_true_bpe_create()
@@ -54,7 +56,10 @@ class ByteBPE:
             raise MemoryError("creating CKE BPE")
         weakref.finalize(self, lib.ck_true_bpe_free, h)
         policy = lib.ck_true_bpe_case_split_policy()
-        if digit_triples:
+        if cjk_triples:
+            lib.ck_true_bpe_cjk_triples_policy.argtypes = []
+            policy = lib.ck_true_bpe_cjk_triples_policy()
+        elif digit_triples:
             lib.ck_true_bpe_case_split_triples_policy.argtypes = []
             policy = lib.ck_true_bpe_case_split_triples_policy()
         lib.ck_true_bpe_set_config(h, c.byref(_Config(False, False, True, 1, policy)))
@@ -116,3 +121,11 @@ def nemotron_tokenizer(path):
     if hashlib.sha256(blob).hexdigest() != NEMOTRON_TOKENIZER_SHA256:
         raise ValueError("unverified Nemotron tokenizer")
     return _load(blob)
+
+
+def intellect4_tokenizer(path):
+    """Pinned PrimeIntellect/INTELLECT-4 tokenizer.json, revision 77108025."""
+    blob = Path(path).read_bytes()
+    if hashlib.sha256(blob).hexdigest() != "d530214eb867f380ca0f76c1f2064439b4b1bd6e5056cbff1100fb4088b695ac":
+        raise ValueError("unverified INTELLECT-4 tokenizer")
+    return ByteBPE(json.loads(blob), cjk_triples=True)

@@ -1414,6 +1414,8 @@ int ck_true_bpe_encode_byte_spans(CKTrueBPE *bpe, const char *text, int text_len
 
 #include "case_spans.h"
 
+int ck_true_bpe_cjk_triples_policy(void) { return CK_BPE_PRETOKENIZER_CJK_TRIPLES; }
+
 int ck_true_bpe_case_split_policy(void) { return CK_BPE_PRETOKENIZER_CASE_SPLIT; }
 
 int ck_true_bpe_case_split_triples_policy(void) { return CK_BPE_PRETOKENIZER_CASE_SPLIT_TRIPLES; }
@@ -1422,7 +1424,8 @@ static int encode_case_split(CKTrueBPE *bpe, const char *text, int len,
                              int32_t *ids, int capacity) {
     if ((size_t)len > SIZE_MAX / sizeof(int32_t)) return -1;
     int32_t *ends = malloc((size_t)len * sizeof(*ends));
-    int policy = bpe->config.pretokenizer == CK_BPE_PRETOKENIZER_CASE_SPLIT_TRIPLES
+    int policy = bpe->config.pretokenizer == CK_BPE_PRETOKENIZER_CJK_TRIPLES
+        ? CK_NUM_CJK_TRIPLES : bpe->config.pretokenizer == CK_BPE_PRETOKENIZER_CASE_SPLIT_TRIPLES
         ? CK_NUM_LEFT_TRIPLES : bpe->config.pretokenizer == CK_BPE_PRETOKENIZER_CL100K
         ? CK_NUM_CL100K : CK_NUM_SINGLE;
     int count = ck_case_spans(text, len, ends, policy);
@@ -1435,7 +1438,8 @@ static int encode_text_segment(CKTrueBPE *bpe, const char *text, int text_len,
                                 int32_t *ids, int max_ids) {
     if (text_len <= 0) return 0;
 
-    if (bpe->config.pretokenizer == CK_BPE_PRETOKENIZER_CASE_SPLIT ||
+    if (bpe->config.pretokenizer == CK_BPE_PRETOKENIZER_CJK_TRIPLES ||
+        bpe->config.pretokenizer == CK_BPE_PRETOKENIZER_CASE_SPLIT ||
         bpe->config.pretokenizer == CK_BPE_PRETOKENIZER_CL100K ||
         bpe->config.pretokenizer == CK_BPE_PRETOKENIZER_CASE_SPLIT_TRIPLES)
         return encode_case_split(bpe, text, text_len, ids, max_ids);
@@ -1663,6 +1667,22 @@ int ck_true_bpe_decode(const CKTrueBPE *bpe, const int32_t *ids, int num_ids, ch
         const char *token = ck_true_bpe_id_to_token(bpe, id);
         if (!token) continue;
 
+        /* Added tokens contain literal UTF-8, including U+2581 in controls.
+         * They did not go through the byte alphabet during encoding. */
+        if (bpe->config.pretokenizer == CK_BPE_PRETOKENIZER_CJK_TRIPLES &&
+            bpe->special_first[(unsigned char)token[0]]) {
+            unsigned first = (unsigned char)token[0];
+            int end = bpe->special_offsets[first+1];
+            int j = bpe->special_offsets[first];
+            while (j < end && bpe->special_tokens[j].id != id) ++j;
+            if (j < end) {
+                int count = bpe->special_tokens[j].len;
+                if (count > max_len-1-len) return -1;
+                memcpy(text+len, bpe->special_tokens[j].token, count);
+                len += count;
+                continue;
+            }
+        }
         if (style == CK_SPACE_PREFIX_ASCII) {
             int token_len_ascii = (int)strlen(token);
             for (int j = 0; j < token_len_ascii && len < max_len - 1; ) {
