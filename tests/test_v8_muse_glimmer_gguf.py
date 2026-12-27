@@ -215,3 +215,33 @@ def test_full_muse15_iq_greedy(kind):
     ):
         decoder = muse.Decoder(reader, engine, 512)
         assert muse.generate(decoder, prompt, len(expected), {200001, 200008}) == expected
+
+
+def test_lowbit_gate_contract():
+    pytest.importorskip("gguf")
+    from benchmarks.plan_lowbit_prefill import KINDS, WIDTHS, compare, lowbit_panel
+
+    def fixture():
+        runs = {}
+        for family, width in WIDTHS.items():
+            for kind in KINDS:
+                plan = lowbit_panel(kind, 32, 64, width)
+                runs[f"{family}/{kind}"] = dict(plan=plan, samples_ms=[1]*5,
+                                                 median_ms=1, output_sha256="a"*64)
+        return {"host": "fixture", "runs": runs}
+
+    assert lowbit_panel("IQ3_S", 32, 64, 4096)["vnni_candidate_tile"] == [32, 4]
+    assert lowbit_panel("IQ2_S", 1, 64, 4096)["vnni_candidate_tile"] is None
+    with pytest.raises(ValueError):
+        lowbit_panel("IQ3_S", 32, 64, 4095)
+    before, after = fixture(), fixture()
+    assert not compare(before, after, .15)
+    row = after["runs"]["muse/IQ2_S"]
+    row.update(samples_ms=[2]*5, median_ms=2)
+    assert len(compare(before, after, .15)) == 1
+    row.update(samples_ms=[float("nan")]*5)
+    with pytest.raises(ValueError):
+        compare(before, after, .15)
+    after["runs"].pop("gemma3/IQ2_S")
+    with pytest.raises(ValueError):
+        compare(before, after, .15)

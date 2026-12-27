@@ -106,6 +106,20 @@ static inline __m512i unpack_iq3_s(const ck_block_iq3_s *w, int g)
     return scaled_grid(_mm256_loadu_si256((const __m256i *)grid), signs, scale, scale);
 }
 
+static inline __m128 iq_reduce4(const __m512i dot[4])
+{
+    const __m512i ab = _mm512_add_epi32(_mm512_unpacklo_epi32(dot[0], dot[1]),
+                                        _mm512_unpackhi_epi32(dot[0], dot[1]));
+    const __m512i cd = _mm512_add_epi32(_mm512_unpacklo_epi32(dot[2], dot[3]),
+                                        _mm512_unpackhi_epi32(dot[2], dot[3]));
+    const __m512i groups = _mm512_add_epi32(_mm512_unpacklo_epi64(ab, cd),
+                                            _mm512_unpackhi_epi64(ab, cd));
+    const __m256i pairs = _mm256_add_epi32(_mm512_castsi512_si256(groups),
+                                           _mm512_extracti64x4_epi64(groups, 1));
+    return _mm_cvtepi32_ps(_mm_add_epi32(_mm256_castsi256_si128(pairs),
+                                          _mm256_extracti128_si256(pairs, 1)));
+}
+
 /* Reuse each codebook expansion across up to 32 tokens. Widen before the
  * signed dot so even Q8_K's -128 is exact. Keep the original block order. */
 #define DEFINE_BATCH(type, factor, fused) \
@@ -119,7 +133,7 @@ static void batch_##type(size_t begin, size_t end, void *opaque) \
         const size_t count = p->m-row < 32 ? p->m-row : 32; \
         const size_t channels = p->n-col < 4 ? p->n-col : 4; \
         const ck_block_##type *w = (const ck_block_##type *)p->w + col*blocks; \
-        float sums[32][4] = {{0}}; \
+        __m128 sums[32] = {0}; \
         for (size_t b = 0; b < blocks; ++b) { \
             __m512i weights[8][4]; \
             float d[4]; \
@@ -137,19 +151,21 @@ static void batch_##type(size_t begin, size_t end, void *opaque) \
                     for (size_t c = 0; c < 4; ++c) \
                         dot[c] = _mm512_dpwssd_epi32(dot[c], weights[g][c], a); \
                 } \
-                for (size_t c = 0; c < 4; ++c) { \
-                    const int total = _mm512_reduce_add_epi32(dot[c]); \
-                    if (fused) sums[r][c] += d[c]*x->d*(factor*total); \
-                    else { \
-                        const volatile float contribution = d[c]*x->d*total; \
-                        sums[r][c] += contribution; \
-                    } \
+                const __m128 total = iq_reduce4(dot); \
+                const __m128 scale = _mm_mul_ps(_mm_loadu_ps(d), _mm_set1_ps(x->d)); \
+                if (fused) { \
+                    const __m128 scaled = _mm_mul_ps(_mm_set1_ps(factor), total); \
+                    sums[r] = _mm_add_ps(sums[r], _mm_mul_ps(scale, scaled)); \
+                } else { \
+                    const volatile __m128 value = _mm_mul_ps(scale, total); \
+                    sums[r] = _mm_add_ps(sums[r], value); \
                 } \
             } \
         } \
-        for (size_t r = 0; r < count; ++r) \
-            for (size_t c = 0; c < channels; ++c) \
-                p->y[(row+r)*p->n+col+c] = fused ? sums[r][c] : sums[r][c]*factor; \
+        for (size_t r = 0; r < count; ++r) { \
+            __m128 result = fused ? sums[r] : _mm_mul_ps(sums[r], _mm_set1_ps(factor)); \
+            _mm_mask_storeu_ps(p->y+(row+r)*p->n+col, (1u<<channels)-1, result); \
+        } \
     } \
 }
 DEFINE_BATCH(iq2_xxs, 0.125f, 1)

@@ -4,6 +4,23 @@ from math import isfinite
 from statistics import median
 
 
+def lowbit_panel(kind, m, n, k):
+    """Ideal packed payload for an ordered FP32 or Q8_K activation projection."""
+    sizes = {"IQ1_S": 50, "IQ1_M": 56, "Q2_K": 84, "IQ4_XS": 136,
+             "IQ2_XXS": 66, "IQ2_XS": 74, "IQ2_S": 82, "IQ3_XXS": 98,
+             "IQ3_S": 110, "Q3_K": 110}
+    if (kind not in sizes or any(type(x) is not int or x <= 0 for x in (m, n, k))
+            or k % 256):
+        raise ValueError("invalid low-bit panel")
+    activation = "f32" if kind in {"IQ1_S", "IQ1_M", "Q2_K", "IQ4_XS"} else "q8_k"
+    payload = {"weights": n * (k // 256) * sizes[kind], "output": m * n * 4,
+               activation: m * (k // 256) * (1024 if activation == "f32" else 292)}
+    tiled = m > 1 and kind in {"IQ2_XXS", "IQ2_S", "IQ3_XXS", "IQ3_S"}
+    return dict(shape=[m, n, k], activation=activation, equivalent_ops=2*m*n*k,
+                payload_bytes=payload, ideal_bytes=sum(payload.values()), estimate_ms=None,
+                vnni_candidate_tile=[32, 4] if tiled else None)
+
+
 def q6_prefill(m, n, k, *, bandwidth_gbs=None, compute_gops=None):
     """Ideal one-pass payload for packed inputs, no bias and a fresh FP32 output."""
     if any(type(x) is not int or x <= 0 for x in (m, n, k)) or k % 256:

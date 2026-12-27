@@ -192,13 +192,21 @@ base file. There is no 7-bit provider in this change.</p>
 expansion for up to 32 tokens. Four output channels share activation loads.
 Single-token decode retains the individual packed dots. Set CK_MUSE15_IQ2_XXS
 and CK_MUSE15_IQ3_XXS to the two checkpoint paths to run both greedy fixtures.</p>
-<p>UD-IQ2_XXS prefill rose from 4.61 to 43.23 tokens/s versus 68.33 in llama.cpp. Decode reached 3.44 versus 4.26. UD-IQ3_XXS prefill rose from 7.78 to 43.74 tokens/s versus 64.67 in llama.cpp. Decode reached 3.05 versus 3.35. These are the repeat pairs on a shared Ryzen 9950X3D with 16 workers.
+<p>UD-IQ2_XXS prefill rose from 4.61 to 50.64 tokens/s versus 63.41 in llama.cpp. Decode reached 3.45 versus 3.97. UD-IQ3_XXS prefill rose from 7.78 to 48.14 tokens/s versus 64.40 in llama.cpp. Decode reached 3.05 versus 3.35. These are the final vector runs on a shared Ryzen 9950X3D with 16 workers.
 Each uses five warm runs with 32 input tokens and eight decode steps.
 All nine decisions matched, including the first run. Both IQ files repeated
 the same three tokens on this synthetic input. This checks implementation parity,
 and says little about model quality. A second prompt checked eight completion tokens.
-See <code>docs/notes/artifacts/muse15_iq_ryzen_2026-12-27.json</code> for both
+See <code>docs/notes/artifacts/muse15_iq_ryzen_2026-12-27.json</code> for all
 post-change runs, the baseline, file hashes and individual timings.</p>
+<p>The performance planner accounts for weight blocks, Q8_K or FP32 activation storage,
+and FP32 output. This benchmark includes activation packing in each timed call.
+It checks 40 low-bit panels across Muse, Gemma3, Qwen3 and Llama3 against independent
+one-row calls. The 32 by 4 tile is a candidate on AVX-512 VNNI machines.
+Capture the first report before rebuilding. The comparison fails if the outputs
+change or a panel's median latency increases by more than 15%.</p>
+<pre class="muse-command"><code>CK_NUM_THREADS=1 taskset -c 20 make performance-plan-lowbit PLAN_ARGS="--iters 15 --out build/before.json"
+CK_NUM_THREADS=1 taskset -c 20 make performance-plan-lowbit PLAN_ARGS="--iters 15 --baseline build/before.json"</code></pre>
   </section>
 
   <section class="muse-section" id="evidence">

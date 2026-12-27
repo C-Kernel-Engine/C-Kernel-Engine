@@ -21,6 +21,10 @@ ENTRIES = [
      'make performance-plan-projections PLAN_ARGS="--iters 15"',
      "Check exact dyadic FP32, FP16, BF16, Q8_0, Q5_0, Q4_K, Q5_K and Q6_K products on CPU builds.",
      "build/projection_contracts.json"),
+    ("lowbit-panels", "planner", "benchmarks/plan_lowbit_prefill.py",
+     'make performance-plan-lowbit PLAN_ARGS="--iters 15"',
+     "Verify IQ1 through IQ4 and Q2_K and Q3_K prefill across Muse, Gemma, Qwen and Llama.",
+     "build/lowbit.json"),
     ("placement", "planner", "benchmarks/plan_cpu_placement.py",
      'make performance-plan-placement PLAN_ARGS="--singles --iters 15"',
      "Measure CPU masks by core class and L3 domain on heterogeneous ARM or x86 Linux. "

@@ -295,6 +295,7 @@ jobs:
           make build/libckernel_tokenizer.so
           make libck_parity.so
           CK_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1 python -m pytest -q tests/test_v8_muse_glimmer_gguf.py
+          CK_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1 python benchmarks/plan_lowbit_prefill.py --iters 1
           echo ""
           echo "=== Built libraries ==="
           ls -la build/*.so 2>/dev/null || echo "No .so files"

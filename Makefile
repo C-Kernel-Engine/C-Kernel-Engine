@@ -4418,6 +4418,10 @@ performance-plan-probe: $(BUILD_DIR)/libckernel_engine.so
 		-L$(BUILD_DIR) -lckernel_engine -lpthread -lm -Wl,-rpath,'$$ORIGIN' \
 		-o $(BUILD_DIR)/q6_plan_dispatch.so
 
+.PHONY: performance-plan-lowbit
+performance-plan-lowbit: $(BUILD_DIR)/libckernel_engine.so
+	@OPENBLAS_NUM_THREADS=1 $(PYTHON) benchmarks/plan_lowbit_prefill.py $(PLAN_ARGS)
+
 performance-plan-placement: performance-plan-probe
 	$(PYTHON) benchmarks/plan_cpu_placement.py --out $(BUILD_DIR)/cpu_placement.json $(PLAN_ARGS)
 
