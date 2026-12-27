@@ -1609,8 +1609,32 @@ static int ck_env_enabled(const char *name)
     return v && v[0] && strcmp(v, "0") != 0;
 }
 
+#ifdef CK_MIXED_PREFILL_PROBE
+/* Only the isolated planner DSO exposes these controls. They apply to the
+ * submitting thread and never change a worker's arithmetic or reduction. */
+static _Thread_local int probe_columns, probe_parallel, probe_active;
+static _Thread_local const char *probe_path;
+void ck_mixed_probe_reset(int columns, int parallel)
+{
+    probe_columns = columns;
+    probe_parallel = parallel;
+    probe_active = 0;
+    probe_path = NULL;
+}
+const char *ck_mixed_probe_path(void) { return probe_path; }
+int ck_mixed_probe_active(void) { return probe_active; }
+int ck_mixed_probe_columns(void) { return probe_columns; }
+int ck_mixed_probe_parallel(void) { return probe_parallel; }
+#endif
+
 static void ck_q4k_prefill_debug_dispatch(const char *path, int M, int N, int K, int active)
 {
+#ifdef CK_MIXED_PREFILL_PROBE
+    if (!probe_path) {
+        probe_path = path;
+        probe_active = active;
+    }
+#endif
     if (!ck_env_enabled("CK_DEBUG_Q4K_PREFILL_DISPATCH")) return;
     fprintf(stderr, "[CK q4k prefill] path=%s M=%d N=%d K=%d active=%d\n",
             path, M, N, K, active);
@@ -3877,11 +3901,15 @@ void gemm_nt_q4_k_q8_k_pairwise_split_min_parallel_dispatch(
     /* Profiles are optional and match an exact measured geometry. Avoid
      * changing the provider for any residual rows or existing map route. */
     int planned_four = 0;
-#ifdef CK_Q4_GEOMETRY_V1
+#if defined(CK_Q4_GEOMETRY_V1) || defined(CK_MIXED_PREFILL_PROBE)
     if (!serial && !x16_route && M == packed_rows && M >= 16 &&
             !ck_env_enabled("CK_DISABLE_Q4K_AVX512_X16_PREFILL") &&
             ck_q4k_packed_vnni_x16_available()) {
+#ifdef CK_Q4_GEOMETRY_V1
         planned_four = ck_q4_geometry_v1(M, N, K, ck_select_gemm_active_threads(pool, M, N, K));
+#else
+        planned_four = probe_columns == 16;
+#endif
     }
 #endif
     if (x16_route || planned_four) {
@@ -4497,19 +4525,44 @@ static void gemm_nt_q5_k_parallel_dispatch_impl(
             (size_t)M * (size_t)blocks_per_row * sizeof(block_q8_K);
         if (scratch && scratch_bytes >= q8_bytes) {
             block_q8_K *A_q8 = (block_q8_K *)scratch;
-            for (int m = 0; m < M; ++m) {
-                quantize_row_q8_k(
-                    A + (size_t)m * K,
-                    A_q8 + (size_t)m * blocks_per_row, K);
+            int columns = 64, parallel = 0;
+#ifdef CK_Q5_GEOMETRY_V1
+            /* Local builds only. Keep the canonical reduction, scratch,
+             * prepared-weight and serial fallback boundaries above. */
+            if (!bias && !ck_strict_parity_enabled() &&
+                !getenv("CK_GEMM_THREAD_CAP") && !getenv("CK_GEMV_THREAD_CAP") &&
+                !getenv("CK_PREFILL_TILE_N") && !getenv("CK_PREFILL_TILE_M")) {
+                ck_q5_geometry_v1(M, N, K, ck_threadpool_n_threads(pool),
+                                  &columns, &parallel);
+            }
+#elif defined(CK_MIXED_PREFILL_PROBE)
+            if (probe_columns == 16 || probe_columns == 32 || probe_columns == 128)
+                columns = probe_columns;
+            parallel = probe_parallel;
+#endif
+            if (parallel) {
+                quantize_batch_q8_k_parallel_dispatch(A, A_q8, M, K);
+            } else {
+                for (int m = 0; m < M; ++m) {
+                    quantize_row_q8_k(
+                        A + (size_t)m * K,
+                        A_q8 + (size_t)m * blocks_per_row, K);
+                }
             }
             gemm_args_t nsplit_args = {
                 .A = A_q8, .B = prepared, .bias = bias, .C = C,
                 .M = M, .N = N, .K = K,
-                .tile_n = 64,
+                .tile_n = columns,
             };
             const int jobs = ck_ceil_div_int(N, nsplit_args.tile_n);
             const int active = ck_min_int(
                 ck_select_gemm_active_threads(pool, M, N, K), jobs);
+#ifdef CK_MIXED_PREFILL_PROBE
+            probe_path = "prepared_q5_m4";
+            probe_columns = columns;
+            probe_parallel = parallel;
+            probe_active = active;
+#endif
             ck_threadpool_parallel_for_n(
                 pool, active, 0, jobs, 1,
                 work_gemm_nt_q5_k_prepared_nrange, &nsplit_args);

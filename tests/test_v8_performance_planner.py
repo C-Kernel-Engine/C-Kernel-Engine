@@ -365,3 +365,153 @@ def test_arm_gemv_filters_arithmetic_before_measured_gain():
     del trials[neon]
     with pytest.raises(ValueError, match="missing"):
         verified_arm_gemv(geo, trials)
+
+
+def test_mixed_compiler_shapes_use_live_rows_and_validate_scratch():
+    from version.v8.scripts.performance_planner_v8 import MIXED_PREFILL, mixed_shapes
+    fn, contract, _ = MIXED_PREFILL["q5_k"]
+    args = dict(M="512", N="6144", K="1024", bias="NULL", scratch="buffer",
+                scratch_bytes=str(128*4*292))
+    op = dict(idx=3, function=fn, resolved_execution=dict(
+        kernel_id="gemm_nt_q5_k", numerical_contract=contract),
+        args=[dict(name=k, expr=v) for k, v in args.items()])
+    ir = dict(mode="prefill", operations=[op, dict(op, idx=8)])
+    assert mixed_shapes(ir, 128) == {("q5_k", 128, 6144, 1024): [3, 8]}
+    for rows in (129, 513, 0, True):
+        with pytest.raises(ValueError):
+            mixed_shapes(ir, rows)
+    for change in (dict(prefill_row_reduction="other"), dict(resolved_execution={}),
+                   dict(function="other")):
+        with pytest.raises(ValueError):
+            mixed_shapes(dict(ir, operations=[dict(op, **change)]), 128)
+    with pytest.raises(ValueError, match="index"):
+        mixed_shapes(dict(ir, operations=[op, op]), 128)
+    op["args"][-1]["expr"] = str(128*4*292-1)
+    with pytest.raises(ValueError, match="scratch"):
+        mixed_shapes(ir, 128)
+
+
+def test_mixed_panel_geometry_matches_map_and_does_not_round_up_tail():
+    import json
+    from pathlib import Path
+    from version.v8.scripts.performance_planner_v8 import mixed_geometry
+    path = Path(__file__).resolve().parents[1] / "version/v8/kernel_maps/gemm_nt_q5_k.json"
+    variant = next(v for v in json.loads(path.read_text())["impl"]["variants"]
+                   if v["name"] == "avx2_prepared_nsplit_m4")
+    q5 = mixed_geometry("q5_k", 128, 1025, 2048, 16, 128*1024)
+    assert q5["scratch_bytes"] == 128*8*292
+    assert q5["prepared_bytes"] == 1025*8*276
+    assert sorted(c["columns"] for c in q5["ranked"]) == variant["local_geometry"]["tile_n_candidates"]
+    assert q5["ranked"][0]["fits_l2"] and not q5["ranked"][-1]["fits_l2"]
+    assert all(c["waves"] == (c["jobs"]+15)//16 and 0 < c["utilization"] <= 1 for c in q5["ranked"])
+    q4 = mixed_geometry("q4_k", 127, 513, 1024, 8, 1 << 20)
+    assert (q4["packed_rows"], q4["residual_rows"]) == (124, 3)
+    assert q4["vnni_panels"][0]["prepared_bytes"] == 65*4*1192
+    assert q4["vnni_panels"][1]["final_lanes"] == 1
+    assert q4["scratch_bytes"] == 0
+    for m in (63, 257):
+        with pytest.raises(ValueError):
+            mixed_geometry("q5_k", m, 1024, 1024, 8, 1 << 20)
+
+
+def test_mixed_schedule_needs_paired_wins_and_fresh_exact_inputs():
+    from version.v8.scripts.performance_planner_v8 import verified_mixed_schedule
+    def run(seed, values):
+        return dict(seed=seed, exact=True, route="prepared_q5_m4",
+                    ms=dict(default=[10]*10, candidate=values))
+    a = run(1, [8]*10)
+    b = run(2, [8]*8 + [12]*2)
+    assert verified_mixed_schedule([a, b])["selected"] == "candidate"
+    for values in ([9.9]*10, [8]*7+[12]*3):
+        assert verified_mixed_schedule([a, run(2, values)])["selected"] == "default"
+    for bad in (a, dict(b, exact=False), dict(b, route="fallback"), run(2, [1]*9),
+                run(2, [math.nan]*10), run(2, [True]*10)):
+        with pytest.raises(ValueError):
+            verified_mixed_schedule([a, bad])
+
+
+def test_local_q5_header_is_exact_shape_and_pool_only(tmp_path):
+    import subprocess
+    from version.v8.scripts.performance_planner_v8 import q4_geometry_header, q5_geometry_header
+    route = (128, 1024, 2048, 16, 16, 1)
+    for bad in ([], [route, route], [route[:-1]+(True,)], [route[:4]+(17, 0)],
+                [(128, "1);", 2048, 16, 16, 1)]):
+        with pytest.raises(ValueError):
+            q5_geometry_header(bad)
+    source = q4_geometry_header([route[:4]]) + q5_geometry_header([route]) + """
+    int main(void) {
+        int cols = 64, parallel = 0;
+        if (!ck_q4_geometry_v1(128,1024,2048,16) || ck_q4_geometry_v1(129,1024,2048,16))
+            return 2;
+        ck_q5_geometry_v1(128,1024,2048,12,&cols,&parallel);
+        ck_q5_geometry_v1(127,1024,2048,16,&cols,&parallel);
+        ck_q5_geometry_v1(128,2048,1024,16,&cols,&parallel);
+        if (cols != 64 || parallel) return 1;
+        ck_q5_geometry_v1(128,1024,2048,16,&cols,&parallel);
+        return cols != 16 || !parallel;
+    }"""
+    binary = tmp_path / "schedule"
+    subprocess.run(["cc", "-x", "c", "-", "-o", binary], input=source, text=True, check=True)
+    subprocess.run([binary], check=True)
+
+
+def test_native_q5_compiled_tail_strict_cap_and_short_scratch(tmp_path):
+    import os
+    from pathlib import Path
+    import subprocess
+    import sys
+    from version.v8.scripts.performance_planner_v8 import q5_geometry_header
+
+    if not sys.platform.startswith("linux") or len(os.sched_getaffinity(0)) < 2:
+        pytest.skip("needs two Linux workers")
+    flags = Path("/proc/cpuinfo").read_text().split("\n\n")[0].split()
+    if not {"avx2", "fma"}.issubset(flags):
+        pytest.skip("prepared Q5_K needs AVX2/FMA")
+    source, binary = tmp_path / "probe.c", tmp_path / "probe"
+    source.write_text(q5_geometry_header([(65, 67, 256, 2, 16, 1)]) + r"""
+#include "ck_parallel_prefill_v8.c"
+#include <assert.h>
+int main(void) {
+    ck_set_num_threads(2);
+    enum { M=65, N=67, K=256 };
+    static block_q5_K weights[N];
+    static block_q8_K scratch[M];
+    static float input[M*K], out[M*N], reference[M*N];
+    for (int i=0; i<M*K; i++) input[i] = (i%37 - 17)*0.125f;
+    for (int i=0; i<N; i++) {
+        memset(&weights[i], i+1, sizeof(weights[i]));
+        weights[i].d = 0x3000;
+        weights[i].dmin = 0x2800;
+    }
+    assert(ck_q5_k_prepare_expanded_weight(weights,N,K));
+    for (int pass=0; pass<4; pass++) {
+        ck_set_strict_parity(pass==0);
+        ck_mixed_probe_reset(0,0);
+        if (pass==3) setenv("CK_GEMM_THREAD_CAP","2",1);
+        memset(out, 0, sizeof(out));
+        gemm_nt_q5_k_parallel_dispatch_with_scratch(input,weights,NULL,out,M,N,K,
+            scratch,sizeof(scratch)-(pass==2));
+        if (pass==0) {
+            assert(out[0]!=0);
+            memcpy(reference,out,sizeof(out));
+        }
+        assert(!memcmp(reference,out,sizeof(out)));
+        if (pass==2) assert(!ck_mixed_probe_path());
+        else {
+            assert(ck_mixed_probe_columns()==(pass==1 ? 16 : 64));
+            assert(ck_mixed_probe_parallel()==(pass==1));
+        }
+    }
+    ck_parallel_prefill_shutdown();
+    ck_threadpool_global_destroy();
+}
+""")
+    subprocess.run(["cc", "-O2", "-mavx2", "-mfma", "-DCK_MIXED_PREFILL_PROBE",
+                    "-ffunction-sections", "-fdata-sections", "-Iinclude", "-Iversion/v8/src",
+                    source, "src/ck_threadpool.c", "src/ckernel_strict.c",
+                    "src/kernels/gemm_kernels_q5_k.c", "src/kernels/gemm_kernels_q4k_q8k.c",
+                    "src/kernels/gemm_kernels_q8_0.c", "src/kernels/quantize_row_q8_k_avx2.c",
+                    "-Wl,--gc-sections", "-lm", "-pthread", "-o", binary],
+                   cwd=Path(__file__).resolve().parents[1], check=True)
+    subprocess.run([binary], check=True, timeout=30,
+                   env={k: v for k, v in os.environ.items() if not k.startswith("CK_")})
