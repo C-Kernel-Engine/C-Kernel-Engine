@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-import numpy as np
+import math
+from statistics import quantiles
 
 
 def live_pause_block(power, *, at_limit: bool) -> int | None:
@@ -14,27 +15,35 @@ def live_pause_block(power, *, at_limit: bool) -> int | None:
     trimming, skipping or repeating any audio. A cut is not a transcript
     commit: callers must still validate the decoder result.
     """
-    values = np.asarray(power, dtype=np.float64)
-    if values.ndim != 1 or not np.isfinite(values).all() or np.any(values < 0):
+    if getattr(power, "ndim", 1) != 1:
+        raise ValueError("expected a vector of finite nonnegative block powers")
+    try:
+        values = [float(value) for value in power]
+    except (TypeError, OverflowError) as exc:
+        raise ValueError("invalid block power") from exc
+    if any(not math.isfinite(value) or value < 0 for value in values):
         raise ValueError("expected a vector of finite nonnegative block powers")
     first = 12 * 50
     if len(values) < first:
         return None
-    floor, loud = np.percentile(values, [10, 90])
+    # Inclusive deciles use the same linear interpolation as percentile.
+    deciles = quantiles(values, n=10, method="inclusive")
+    floor, loud = deciles[0], deciles[-1]
     if loud <= 0:
         return None
-    # Require at least 16 dB contrast with loud speech and stay within
-    # 4 dB of the observed floor. Allow digital silence in clean captures.
     ceiling = min(loud / 40, max(floor * 2.5, loud / 10000))
-    quiet = values <= ceiling
     # Prefer a long pause. Only relax to 120 ms when the buffer is full.
     for width in ((18, 12, 6) if at_limit else (18,)):
-        means = np.convolve(values, np.ones(width) / width, mode="valid")
-        runs = np.convolve(quiet.astype(int), np.ones(width, dtype=int), mode="valid")
-        starts = np.flatnonzero(runs == width)
-        starts = starts[starts + width // 2 >= first]
-        if starts.size:
-            best = int(starts[np.argmin(means[starts])])
-            if np.any(values[:best] >= loud):
-                return best + width // 2
+        run = 0
+        best = None
+        lowest = math.inf
+        for end, value in enumerate(values, 1):
+            run = run + 1 if value <= ceiling else 0
+            if run < width or end - width // 2 < first:
+                continue
+            total = math.fsum(values[end-width:end])
+            if total < lowest:
+                best, lowest = end - width, total
+        if best is not None and any(value >= loud for value in values[:best]):
+            return best + width // 2
     return None

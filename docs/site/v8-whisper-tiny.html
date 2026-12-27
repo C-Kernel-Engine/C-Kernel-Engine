@@ -1222,15 +1222,17 @@ If a live client cannot find a pause, it can call <code>live_pause_block</code>
 from <code>version/v8/scripts/whisper_live_v8.py</code> before retrying the whole recording.
 The helper compares 20 ms blocks against the power distribution of the current window.
 Batch decoding and timestamp scheduling are unchanged.</p>
-<p>For 16 kHz mono PCM16 with a 28 second buffer, convert samples to floating
-point before squaring. Keep any incomplete block in the remainder.</p>
-<pre><code>import numpy as np
+<p>For 16 kHz mono PCM16 with a 28 second buffer, each block contains
+320 samples. Python integers can safely hold the squared samples. Keep any
+incomplete block in the remainder.</p>
+<pre><code>import struct
 from whisper_live_v8 import live_pause_block
 
-samples = np.frombuffer(pcm, dtype="&lt;i2").astype(np.float64)
-blocks = samples[:len(samples) // 320 * 320].reshape(-1, 320)
-power = np.mean(blocks ** 2, axis=1)
-cut = live_pause_block(power, at_limit=len(samples) &gt;= 28 * 16000)
+block = struct.Struct("&lt;320h")
+complete = len(pcm) // block.size * block.size
+power = [sum(x * x for x in samples) / 320
+         for samples in block.iter_unpack(memoryview(pcm)[:complete])]
+cut = live_pause_block(power, at_limit=len(pcm) &gt;= 28 * 16000 * 2)
 if cut is not None:
     split = cut * 320 * 2
     candidate, remainder = pcm[:split], pcm[split:]</code></pre>

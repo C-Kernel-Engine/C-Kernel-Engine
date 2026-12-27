@@ -42,3 +42,15 @@ def test_no_cut_without_a_clear_pause_after_speech(power):
 def test_invalid_power(invalid):
     with pytest.raises(ValueError):
         live.live_pause_block(invalid, at_limit=True)
+
+
+def test_plain_python_blocks_prefer_quietest_then_earliest_pause():
+    power = [1.0] * 1400
+    power[700:718] = [0.002] * 18
+    power[800:818] = power[900:918] = [0.001] * 18
+    assert live.live_pause_block(power, at_limit=False) == 809
+
+
+def test_reject_column_vector():
+    with pytest.raises(ValueError):
+        live.live_pause_block(np.ones((1400, 1)), at_limit=True)
