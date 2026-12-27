@@ -1,0 +1,167 @@
+{
+  "id": "stream_projection4_checked_f32",
+  "op": "stream_projection4_checked",
+  "operation_interface": "stream.projection4.checked.fp32.v1",
+  "variant": "single_token",
+  "selection": {
+    "status": "candidate",
+    "priority": 100,
+    "equivalence_group": "stream.projection4.checked.fp32.v1",
+    "phases": [
+      "prefill",
+      "decode"
+    ]
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "streams",
+      "dtype": "fp32",
+      "shape": [
+        1,
+        4,
+        "W"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "weight",
+      "dtype": "fp32",
+      "shape": [
+        24,
+        4,
+        "W"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        1,
+        24
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "W"
+  ],
+  "impl": {
+    "function": "stream_projection4_checked_f32",
+    "c_declaration": "int stream_projection4_checked_f32( const float *streams, size_t streams_elements, const float *weight, size_t weight_elements, float *output, size_t output_elements, size_t width);",
+    "sources": [
+      "src/kernels/stream_decode_checked.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "streams",
+        "source": "activation:streams",
+        "cast": "const float*",
+        "ports": [
+          "input:streams"
+        ]
+      },
+      {
+        "name": "streams_elements",
+        "source": "runtime:streams_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "weight",
+        "source": "weight:weight",
+        "cast": "const float*",
+        "ports": [
+          "weight:weight"
+        ]
+      },
+      {
+        "name": "weight_elements",
+        "source": "runtime:weight_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "output_elements",
+        "source": "runtime:output_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "width",
+        "source": "runtime:width",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_intellect4_decode.py"
+    ],
+    "oracle": "NumPy dense causal prefill with separate compressor reduction"
+  },
+  "notes": "Project flattened streams with a single RMS denominator.",
+  "call_constant_contract": {
+    "shape_symbols": {
+      "W": "width"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "streams",
+        "elements": "streams_elements",
+        "rows": 1,
+        "width": "streams_elements",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "weight",
+        "elements": "weight_elements",
+        "rows": 1,
+        "width": "weight_elements",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "output",
+        "elements": "output_elements",
+        "rows": 1,
+        "width": "output_elements",
+        "element_bytes": 4
+      }
+    ]
+  }
+}

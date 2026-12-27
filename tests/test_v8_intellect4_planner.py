@@ -25,3 +25,16 @@ def test_planner_discovery():
     entry, = inventory(query="intellect4")["entries"]
     assert entry["source_available"]
     assert "performance-plan-intellect4" in entry["command"]
+
+
+def test_reference_cache_budget():
+    from version.v8.scripts.intellect4_performance import cache_bytes
+
+    # At the 128th token, both kinds of compressor publish a new row.
+    assert cache_bytes(128) - cache_bytes(127) == 4*(21*(512+128)+20*512)
+    result = plan(160, 24, 60, 1048576)
+    assert result["fp32_cache_with_candidate_bytes"] == 2*cache_bytes(1048576)
+    assert result["profiles"]["IQ2_XS"]["margin_after_cache_gib"] > 0
+    for invalid in (0, 1.5, 1048577):
+        with pytest.raises(ValueError):
+            cache_bytes(invalid)
