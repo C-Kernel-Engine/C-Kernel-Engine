@@ -14,6 +14,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "version/v8/scripts"))
+import performance_ledger_v8 as ledger
 from performance_planner_v8 import cpu_occupancy, verified_tile_route, vision_geometry_header
 
 P, I = ct.c_void_p, ct.c_int
@@ -51,7 +52,7 @@ extern int tile_enabled, tile_calls;
     return lib
 
 
-def compare(lib, pool, route, pairs):
+def compare(lib, pool, route, pairs, identity):
     kind, m, n, k, workers = route
     fn = (lib.gemm_nt_f16_fp32_input if kind == "f16"
           else lib.gemm_nt_q8_0_q8_0_contract_parallel_dispatch)
@@ -82,6 +83,7 @@ def compare(lib, pool, route, pairs):
                 raise ValueError(f"unexpected dispatch for {route}")
             samples[index].append(cpu_occupancy(wall, cpu, workers, counters[1], counters[3]))
         if not np.isfinite(outputs).all() or outputs[0].tobytes() != outputs[1].tobytes():
+            ledger.mismatch("vision-tiles", identity, route, 1, pairs, rep)
             raise ValueError(f"output mismatch for {route} pair {rep}")
     decision = verified_tile_route(*([s["wall_ms"] for s in trial] for trial in samples), exact=True)
     return dict(route=route, baseline=samples[0], tile=samples[1], decision=decision)
@@ -94,6 +96,8 @@ def main():
     parser.add_argument("--iters", type=int, default=12)
     parser.add_argument("--out", type=Path, default=ROOT / "build/vision-tiles.json")
     parser.add_argument("--header", type=Path)
+    parser.add_argument("--history-only", action="store_true",
+                        help="show previous trials and changed conditions without running kernels")
     args = parser.parse_args()
     affinity = sorted(os.sched_getaffinity(0))
     if args.workers > len(affinity) or args.iters < 10 or args.iters % 2:
@@ -104,14 +108,18 @@ def main():
     routes = [(kind, int(m), int(n), int(k), args.workers) for kind, m, n, k in args.shape]
     os.environ["CK_NUM_THREADS"] = str(args.workers)
     engine = ROOT / "build/libckernel_engine.so"
+    identity = ledger.preflight("vision-tiles", routes, args, engine)
+    if identity is None:
+        return
     with tempfile.TemporaryDirectory() as d:
         lib = probe(Path(d), engine, routes)
         pool = P(lib.ck_threadpool_global())
         if not pool or lib.ck_threadpool_n_threads(pool) != args.workers:
             parser.error("unexpected worker count")
-        runs = [compare(lib, pool, route, args.iters) for route in routes]
+        runs = [compare(lib, pool, route, args.iters, identity) for route in routes]
     report = dict(affinity=affinity, engine_sha256=hashlib.sha256(engine.read_bytes()).hexdigest(), runs=runs)
     args.out.write_text(json.dumps(report, indent=2) + "\n")
+    ledger.archive("vision-tiles", identity, runs)
     selected = [r["route"] for r in runs if r["decision"]["selected"] == "4x4"]
     if args.header:
         args.header.write_text(vision_geometry_header(selected))
