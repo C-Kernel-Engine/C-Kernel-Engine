@@ -354,5 +354,11 @@ var searchData=
   ['muon_5fkernels_2ec_351',['muon_kernels.c',['../muon__kernels_8c.html',1,'']]],
   ['murmurhash3_2ec_352',['murmurhash3.c',['../murmurhash3_8c.html',1,'']]],
   ['murmurhash3_2eh_353',['murmurhash3.h',['../murmurhash3_8h.html',1,'']]],
-  ['mx_5fdot_354',['mx_dot',['../wide__decoder__kernels_8c.html#ab814b9d3dbd59398b3385201763827a5',1,'wide_decoder_kernels.c']]]
+  ['mx_5fbf16_354',['mx_bf16',['../mx__cache__rounding_8h.html#a8c52f66400c2b35f8370613098249c13',1,'mx_cache_rounding.h']]],
+  ['mx_5fcache_5frounding_2eh_355',['mx_cache_rounding.h',['../mx__cache__rounding_8h.html',1,'']]],
+  ['mx_5fdot_356',['mx_dot',['../wide__decoder__kernels_8c.html#ab814b9d3dbd59398b3385201763827a5',1,'wide_decoder_kernels.c']]],
+  ['mx_5findex_357',['mx_index',['../mx__cache__rounding_8h.html#a9239cf3c7ad34881f9e7f3e3becc0b0f',1,'mx_cache_rounding.h']]],
+  ['mx_5fkv_358',['mx_kv',['../mx__cache__rounding_8h.html#a4b13381c87b22b45fad41088f247b2fd',1,'mx_cache_rounding.h']]],
+  ['mx_5fnearest_359',['mx_nearest',['../mx__cache__rounding_8h.html#a2500903217e3a99f43a9b87fa58422d7',1,'mx_cache_rounding.h']]],
+  ['mx_5fround_5fblocks_360',['mx_round_blocks',['../mx__cache__rounding_8h.html#ab21e544538bb4e14b04714b9f248a23d',1,'mx_cache_rounding.h']]]
 ];

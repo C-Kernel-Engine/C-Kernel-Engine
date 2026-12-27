@@ -18,5 +18,6 @@ var searchData=
   ['mlp_5fkernels_5fbf16_2ec_15',['mlp_kernels_bf16.c',['../mlp__kernels__bf16_8c.html',1,'']]],
   ['muon_5fkernels_2ec_16',['muon_kernels.c',['../muon__kernels_8c.html',1,'']]],
   ['murmurhash3_2ec_17',['murmurhash3.c',['../murmurhash3_8c.html',1,'']]],
-  ['murmurhash3_2eh_18',['murmurhash3.h',['../murmurhash3_8h.html',1,'']]]
+  ['murmurhash3_2eh_18',['murmurhash3.h',['../murmurhash3_8h.html',1,'']]],
+  ['mx_5fcache_5frounding_2eh_19',['mx_cache_rounding.h',['../mx__cache__rounding_8h.html',1,'']]]
 ];

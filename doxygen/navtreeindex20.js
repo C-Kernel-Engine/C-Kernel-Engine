@@ -1,5 +1,15 @@
 var NAVTREEINDEX20 =
 {
+"image__patchify__rgb8__bf16__checked_8c_source.html":[2,0,1,1,127],
+"image__plane__ops__checked_8c.html":[2,0,1,1,128],
+"image__plane__ops__checked_8c.html#a444f55694903eb303863ab455d53b8d2":[2,0,1,1,128,3],
+"image__plane__ops__checked_8c.html#a64ac1bf06d84277019010a942c80e985":[2,0,1,1,128,1],
+"image__plane__ops__checked_8c.html#a7723d50ee27982d4ff472a1c4f06ee9d":[2,0,1,1,128,0],
+"image__plane__ops__checked_8c.html#afc1aed21f7d9c1207912fdb762fabe8d":[2,0,1,1,128,2],
+"image__plane__ops__checked_8c_source.html":[2,0,1,1,128],
+"include_2data__structures_2tries_2trie_8h.html":[2,0,0,0,0,0],
+"include_2data__structures_2tries_2trie_8h.html#a142d7df0376883bfddd8c48f008ecdcf":[2,0,0,0,0,0,3],
+"include_2data__structures_2tries_2trie_8h.html#a245a64683ba5bb40cdffa0c4a6de6980":[2,0,0,0,0,0,2],
 "include_2data__structures_2tries_2trie_8h.html#a77957858c36d4cf9efea8049948f7df3":[2,0,0,0,0,0,4],
 "include_2data__structures_2tries_2trie_8h.html#a7b254dc2cd5611e6eee69114e479266d":[2,0,0,0,0,0,7],
 "include_2data__structures_2tries_2trie_8h.html#aac71332e656ae70059359842c870230e":[2,0,0,0,0,0,6],
@@ -239,15 +249,5 @@ var NAVTREEINDEX20 =
 "linear__rows__sgemm__checked_8c.html#ad2c7a51be06d10615c8b5ab3d2f8d161":[2,0,1,1,158,14],
 "linear__rows__sgemm__checked_8c.html#af1ab3a9f6b0801ef3c7b2853ca2b33ad":[2,0,1,1,158,13],
 "linear__rows__sgemm__checked_8c_source.html":[2,0,1,1,158],
-"log__position__scale__rows__checked_8c.html":[2,0,1,1,159],
-"log__position__scale__rows__checked_8c.html#aa136f213c639384ca6b13e8dc2043119":[2,0,1,1,159,0],
-"log__position__scale__rows__checked_8c.html#aa224a44d76114ff9749d56d47d4d45e2":[2,0,1,1,159,1],
-"log__position__scale__rows__checked_8c_source.html":[2,0,1,1,159],
-"logit__kernels_8c.html":[2,0,1,1,160],
-"logit__kernels_8c.html#acbe69946e5f13459d6159c62276fceaa":[2,0,1,1,160,1],
-"logit__kernels_8c.html#ae2328e39e1114b7443a437178f568921":[2,0,1,1,160,2],
-"logit__kernels_8c.html#af663e5281c62cbfa52c770bad37dc7f4":[2,0,1,1,160,0],
-"logit__kernels_8c_source.html":[2,0,1,1,160],
-"loss__kernels_8c.html":[2,0,1,1,161],
-"loss__kernels_8c.html#a06de4a9f510b34ead5fdf863738b4448":[2,0,1,1,161,6]
+"log__position__scale__rows__checked_8c.html":[2,0,1,1,159]
 };

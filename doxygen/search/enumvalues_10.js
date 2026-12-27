@@ -5,5 +5,6 @@ var searchData=
   ['slash_2',['SLASH',['../case__spans_8h.html#a84007ff7d456b61774eedfdbdf2a7035aaabdfe7000ca535236502bb0c87ad944',1,'case_spans.h']]],
   ['space_3',['SPACE',['../case__spans_8h.html#a84007ff7d456b61774eedfdbdf2a7035ac08dae7edcb5c5bb959fee5971fbad95',1,'case_spans.h']]],
   ['start_4',['START',['../checked__harmony_8h.html#a1f3f1353e744c7104c99b506d0b0dbb7a13d000b4d7dc70d90239b7430d1eb6b2',1,'checked_harmony.h']]],
-  ['state_5',['STATE',['../deltanet__chunked__bf16_8c.html#aa33e26242f7470c2921c872217dea591ab21bb6164a68674f388520d4d59e4da1',1,'deltanet_chunked_bf16.c']]]
+  ['state_5',['STATE',['../deltanet__chunked__bf16_8c.html#aa33e26242f7470c2921c872217dea591ab21bb6164a68674f388520d4d59e4da1',1,'deltanet_chunked_bf16.c']]],
+  ['symbol_6',['SYMBOL',['../case__spans_8h.html#a2048d87add51a5a3f5b3c7b28ec4b2c4ae3d30ffaffa3c06ed917e565dda1fbc5',1,'case_spans.h']]]
 ];
