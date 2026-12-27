@@ -1279,6 +1279,26 @@ make performance-plan-placement PLAN_ARGS="--singles --iters 15"</code></pre>
     an assumed shared cache. Repeat under representative co-tenant load
     before deploying on systems with unified CPU and GPU memory.</p>
 
+  <h2 id="arm-q5-plan">Measure Q5_K decode geometry on Arm</h2>
+  <p>On a Linux AArch64 host with dot-product instructions, run the planner from the repository root.
+    The target builds three separate CPU libraries. The normal engine stays unchanged.</p>
+  <pre><code>make performance-plan-arm-q5 PLAN_ARGS="--m 1024 --k 1024 3584 4096 --iters 31 --require-parity"</code></pre>
+  <p>Inspect <code>build/arm_q5_plan.json</code>. Each run pins one available CPU per core class
+    and cache domain. Each case measures warm serial <code>gemv_q5_k</code> with FP32 inputs,
+    including Q8_K quantization. The report records CPU topology, build flags, library digests,
+    raw samples in nanoseconds and the decision for each shape. Use taskset to restrict CPUs.
+    K must be a positive multiple of 256 through 32768. Larger K falls back to FP32.
+    The fixture limits M times K to 33,554,432 elements.</p>
+  <p>The required reduction here is the generic eight-lane order. A candidate must match
+    output bytes on both input seeds and achieve at least 1.05&times; speedup on each median.
+    Otherwise the planner recommends the reference. SDOT remains available for different
+    numerical contracts. Even coincidentally equal bytes cannot authorize a different order.
+    With <code>--require-parity</code> a mismatch within the required order also fails the run.
+    CI never requires a timing win.</p>
+  <p>Recheck on the deployment CPU after changing build flags, shape or placement.
+    This advisory result applies to a single projection. It neither changes compiler
+    dispatch nor certifies complete model latency or numerical parity.</p>
+
   <h2 id="arm-q5-strided">Choose a Q5_K reduction on AArch64</h2>
   <p>Compare the row dot used by the Q5_K GEMV and GEMM adapters with the generic
     implementation in the same build. By default, a build with Arm dot-product
@@ -1318,6 +1338,15 @@ CK_REQUIRE_Q5K_STRIDED=1 python3 -m pytest -q unittest/test_q5_k_q8_k_neon_parit
     reductions. Compare the corresponding generated call and its measured time
     share before proposing a route. These warm matrix-vector measurements
     exclude expert routing, repacking, multithreading and serving.</p>
+
+  <h2 id="q4-pack">Measure Q4_K x16 packing</h2>
+  <p>Keep a copy of the baseline engine before rebuilding with the same flags.
+    The benchmark checks every packed byte on pre-touched buffers, including a 257-channel tail.
+    The AVX-512 VNNI path transposes 16 rows at a time. Partial panels retain the scalar path.</p>
+  <pre><code>taskset -c 20 python benchmarks/bench_q4_x16_pack.py --before /path/to/previous.so --pairs 10</code></pre>
+  <p>On Ryzen 9950X3D, serial packing was 1.40–1.83× faster across five shapes, with byte equality on ten alternating pairs per shape. With the Muse 1.5 benchmark and Q4 planner together, first prefill reached 19.72 versus 55.10 tokens/s in llama.cpp. Warm medians reached 62.74 versus 55.79 for prefill and 2.855 versus 2.854 for decode. All nine decisions matched in six runs. The model run used UD-Q4_K_XL with 16 workers, 32 input tokens and eight decode steps.
+    It includes parallel packing and the locally generated profile. First prefill includes
+    allocation and conversion. See <code>docs/notes/artifacts/q4_x16_packing_ryzen_2026-12-27.json</code>.</p>
 
   <h2>Reproduction</h2>
   <pre><code>make build/libckernel_engine.so

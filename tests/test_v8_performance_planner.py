@@ -336,3 +336,32 @@ def test_placement_requires_same_output_and_shape_across_masks():
         b["cases"][0][field] = bad
         with pytest.raises(ValueError):
             summarize_masks([a, b])
+
+
+def test_arm_gemv_filters_arithmetic_before_measured_gain():
+    import json
+    from pathlib import Path
+    from version.v8.scripts.performance_planner_v8 import verified_arm_gemv
+
+    source = Path(__file__).resolve().parents[1] / "version/v8/kernel_maps/gemv_q5_k.json"
+    geo = json.loads(source.read_text())["execution_geometry"]
+    ref, neon, sdot = "q5_k_q8_k_ref", "q5_k_q8_k_neon_strided", "q5_k_q8_k_neon_sdot"
+    trials = {name: [dict(seed=i, samples_ns=[t] * 5, exact=True) for i in (26, 27)]
+              for name, t in ((ref, 100), (neon, 50), (sdot, 30))}
+    result = verified_arm_gemv(geo, trials)
+    assert result["provider"] == neon
+    assert result["holdout_speedup"] == 2
+    assert result["rejected"][sdot] == "different reduction"
+    trials[neon][1]["exact"] = False
+    assert verified_arm_gemv(geo, trials)["provider"] == ref
+    trials[neon][1].update(exact=True, samples_ns=[99] * 5)
+    assert verified_arm_gemv(geo, trials)["provider"] == ref
+    trials[neon][1]["samples_ns"][0] = math.nan
+    with pytest.raises(ValueError, match="timing"):
+        verified_arm_gemv(geo, trials)
+    trials[neon][1]["seed"] = 26
+    with pytest.raises(ValueError, match="unmatched"):
+        verified_arm_gemv(geo, trials)
+    del trials[neon]
+    with pytest.raises(ValueError, match="missing"):
+        verified_arm_gemv(geo, trials)
