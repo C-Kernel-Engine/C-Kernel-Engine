@@ -342,6 +342,48 @@ def _generate_tiny_decoder_runtime(
     return c_path, bump_path, manifest_map
 
 
+class Qwen3VLInstructPromptTest(unittest.TestCase):
+    def test_bicubic_dependency_uses_pillow_import_name(self):
+        self.assertIn("Pillow", ck_run_v8._parse_requirement_packages())
+        with mock.patch.object(ck_run_v8, "_parse_requirement_packages", return_value=["Pillow"]), \
+                mock.patch.object(importlib.util, "find_spec", return_value=object()) as find:
+            self.assertEqual(ck_run_v8._missing_python_packages(), [])
+            find.assert_called_once_with("PIL")
+
+
+    def test_instruct_uses_publisher_framing_and_can_end_after_one_token(self):
+        bridge = bridge_runner_v8
+        metadata = {
+            "general.architecture": "qwen3vl",
+            "general.name": "Qwen3-Vl-8B-Instruct",
+            "tokenizer.ggml.add_bos_token": False,
+            "tokenizer.chat_template": (
+                "<|im_start|>user\\n<|vision_start|><|image_pad|><|vision_end|>"
+                "{{ text }}<|im_end|>\\n<|im_start|>assistant\\n"
+            ),
+        }
+        tokenizer = types.SimpleNamespace(
+            eos_id=151645, token_to_id={"<|im_end|>": 151645, "<|endoftext|>": 151643},
+        )
+        for mode in ("auto", "qwen3vl"):
+            with self.subTest(mode=mode), mock.patch.object(
+                bridge, "_read_gguf_metadata", return_value=metadata
+            ):
+                contract = bridge._resolve_decoder_chat_contract(
+                    Path("instruct.gguf"), chat_template_mode=mode,
+                )
+                parts = bridge._format_multimodal_prompt_segments(
+                    "Price?", contract, include_image=True, thinking_mode="suppressed",
+                )
+                self.assertEqual(parts["before_text"], "<|im_start|>user\n<|vision_start|>")
+                self.assertEqual(parts["after_text"],
+                                 "<|vision_end|>Price?<|im_end|>\n<|im_start|>assistant\n")
+                self.assertFalse(contract["add_bos_token"])
+                self.assertEqual(contract["min_response_tokens"], 0)
+                policy = bridge._resolve_stop_token_policy(tokenizer, contract)
+                self.assertEqual(policy["stop_ids"], [151643, 151645])
+
+
 class V8NativeBridgeHostTests(unittest.TestCase):
     def test_generated_model_compiler_comes_from_engine_build_stamp(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:

@@ -83,7 +83,11 @@ for raw in reqs.read_text(encoding="utf-8").splitlines():
     if pkg:
         packages.append(pkg)
 
-missing = [pkg for pkg in packages if importlib.util.find_spec(pkg.replace("-", "_")) is None]
+def module_name(pkg):
+    return "PIL" if pkg.lower() == "pillow" else pkg.replace("-", "_")
+
+
+missing = [pkg for pkg in packages if importlib.util.find_spec(module_name(pkg)) is None]
 if missing:
     print("\n".join(missing))
     raise SystemExit(1)
