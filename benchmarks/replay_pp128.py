@@ -4,6 +4,7 @@ Pass absolute paths to two fresh, trusted CKE bundles generated from the same
 GGUF, in chronological order. Run under taskset with twelve physical cores.
 """
 import argparse
+from datetime import datetime, timezone
 import hashlib
 import itertools
 import json
@@ -37,7 +38,23 @@ def child_seconds():
     return usage.ru_utime + usage.ru_stime
 
 
-def run(exe, paths, output, wait_idle=False):
+def positive_count(value):
+    number = int(value)
+    if number < 1:
+        raise argparse.ArgumentTypeError("expected a positive integer")
+    return number
+
+
+def memory_snapshot(installed_gb=None, populated_dimms=None, channels=None, configured_mt_s=None):
+    """Caller supplies firmware details. Do not infer clock rates from SPD labels."""
+    total = next(line for line in Path("/proc/meminfo").read_text().splitlines()
+                 if line.startswith("MemTotal:"))
+    return dict(os_memtotal_kib=int(total.split()[1]), installed_gb=installed_gb,
+                populated_dimms=populated_dimms, channels=channels,
+                configured_mt_s=configured_mt_s)
+
+
+def run(exe, paths, output, wait_idle=False, *, memory=None):
     cores = sorted(os.sched_getaffinity(0))
     if len(cores) != 12:
         raise ValueError("pin twelve logical CPUs, one per physical core")
@@ -45,7 +62,9 @@ def run(exe, paths, output, wait_idle=False):
         raise FileExistsError(output)
     cpus = {f"cpu{i}" for i in cores}
     engines = list(paths)
-    result = dict(affinity=cores, gguf=paths["llama"].name,
+    result = dict(started_utc=datetime.now(timezone.utc).isoformat(),
+                  memory=memory if memory is not None else memory_snapshot(),
+                  affinity=cores, gguf=paths["llama"].name,
                   gguf_sha256=digest(paths["llama"]), bundles={}, trials=[])
     for name in ("earlier", "later"):
         result["bundles"][name] = {f: digest(paths[name] / f) for f in
@@ -107,6 +126,11 @@ if __name__ == "__main__":
     for arg in ("exe", "earlier", "later", "llama", "output"):
         parser.add_argument(arg, type=Path)
     parser.add_argument("--wait-idle", action="store_true", help="require <0.5 busy cores for 2 s before each process")
+    parser.add_argument("--installed-gb", type=positive_count, help="installed capacity in GB")
+    parser.add_argument("--populated-dimms", type=positive_count, help="number of installed DIMMs")
+    parser.add_argument("--channels", type=positive_count, help="active 64-bit memory channels")
+    parser.add_argument("--configured-mt-s", type=positive_count, help="verified running transfer rate")
     args = parser.parse_args()
+    memory = memory_snapshot(args.installed_gb, args.populated_dimms, args.channels, args.configured_mt_s)
     run(args.exe.resolve(), {name: getattr(args, name).resolve()
-                             for name in ("earlier", "later", "llama")}, args.output, args.wait_idle)
+                             for name in ("earlier", "later", "llama")}, args.output, args.wait_idle, memory=memory)
