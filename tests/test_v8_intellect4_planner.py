@@ -10,6 +10,8 @@ def test_mixed_bank_and_cpu_budget():
     assert iq["selected_expert_bytes"] * 256 == iq["expert_bytes"] * 6
     assert iq["checked_read_bytes"] == 2 * iq["selected_expert_bytes"]
     assert iq["checked_two_pass_ms"] == plan(160, 24, 30)["profiles"]["IQ2_XS"]["single_pass_ms"]
+    assert iq["shared_expert_bytes"] == (108*272 + 21*210) * (4096*2048//256)
+    assert iq["all_expert_checked_bytes"] == 2*(iq["shared_expert_bytes"] + iq["selected_expert_bytes"])
     assert iq["fits_weight_budget"] and not profiles["Q4_K_M"]["fits_weight_budget"]
     assert not plan(100, 24, 60)["profiles"]["IQ2_XS"]["fits_weight_budget"]
 

@@ -3,5 +3,5 @@
   "capability": "Packed GGUF token-to-logit inference",
   "status": "partial",
   "stages": ["embedding", "hyper-connections", "attention", "routing", "selected-expert", "shared-expert", "logits"],
-  "remaining": "Generated C runs the 43-layer schedule at reduced FP32 geometry. Production-width mixed packed banks, checkpoint binding, FP8 KV, FP4 index selection, tokenizer and checkpoint logit parity remain open."
+  "remaining": "Generated C runs the 43-layer schedule at reduced FP32 geometry. Production-width packed experts, FP8 KV and FP4 indexing have separate synthetic probes. Combined full-width execution, GGUF tensor and tokenizer binding, peak memory and checkpoint logits remain open."
 }

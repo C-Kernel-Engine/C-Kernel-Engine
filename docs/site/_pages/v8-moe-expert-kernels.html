@@ -583,15 +583,30 @@ make performance-plan-intellect4 PLAN_ARGS="--context 8192 --memory-gib 160 --re
     <p>The planner charges both FP32 cache copies separately from the OS and scratch reserve. At 8192
       tokens they need 0.254 GiB. Copying the full cache per step is useful for checking recovery but
       expensive for long contexts. Before serving, benchmark staging only the changed rows.</p>
+    <h3>Check production dimensions without a checkpoint</h3>
+    <pre><code>CK_INTELLECT4_FULL=1 CK_INTELLECT4_TOKENIZER=/path/to/tokenizer.json \
+  python -m pytest -q tests/test_v8_intellect4_precision.py</code></pre>
+    <p>The default suite checks all 430 routed and shared layouts. It runs IQ2_XS at 4096 × 2048
+      with both routing modes and the other nine recipes at reduced width. The full option uses
+      production dimensions for all ten, with six resident synthetic experts and one shared expert.
+      The planner reports their combined traffic in <code>all_expert_checked_bytes</code>.
+      For IQ2_XS the shared weights add 1,107,099,648 bytes per pass across 43 layers.</p>
+    <p>Separate attention tests round the first 448 KV channels in groups of 64 to E4M3 and
+      retain BF16 rotary channels. A normalized Hadamard transform and E2M1 rounding in groups
+      of 32 apply to both index keys and queries. A 513-block case checks a changed cutoff.
+      The cache still occupies FP32 storage.</p>
+    <p>The optional tokenizer check uses the local
+      <a href="https://huggingface.co/PrimeIntellect/INTELLECT-4/tree/77108025f8f549cb7a31a0d344ad4ce10ad46812">pinned tokenizer.json</a>
+      and the Python tokenizers package. It checks all 1283 added tokens, an explicit control pair
+      and 1000 multilingual prompts. The offline fixture checks split boundaries and literal controls.</p>
     <h3>Remaining checks before a checkpoint download</h3>
     <ol>
-      <li>Bind the real GGUF tensor inventory, including mixed-format expert banks, to a full-width graph.</li>
-      <li>Compare the reference FP32 cache with FP8 KV rounding and rotated FP4 index selection.
-        Check peak memory, tokenizer behavior and idle capacity on the target host.</li>
-      <li>Once those pass, compare IQ2_XS checkpoint logits with llama.cpp before evaluating other recipes.</li>
+      <li>Bind the GGUF tensor inventory and tokenizer to the full-width 43-layer graph.</li>
+      <li>Run the combined mixed-format graph and measure peak memory on an idle host.</li>
+      <li>After download, compare IQ2_XS checkpoint logits with llama.cpp.</li>
     </ol>
-    <p class="mx-note">Six registered suites cover low-bit projections, experts, routing, residual transport,
-      resource planning and synthetic decode. Checkpoint parity remains open.</p>
+    <p class="mx-note">Seven registered suites cover low-bit projections, experts, routing, residual transport,
+      resource planning, synthetic decode and precision. Checkpoint parity remains open.</p>
   </div>
 
   <div id="mx-svg-overlay" role="dialog" aria-modal="true" aria-label="Expanded diagram">

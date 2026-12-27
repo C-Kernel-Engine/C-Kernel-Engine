@@ -207,6 +207,7 @@ def _generate_tokenizer_c_code(tokenizer_type: str, vocab_size: int, num_merges:
             pretokenizer_profiles = {
                 "unicode_split_isolated": "CK_BPE_PRETOKENIZER_UNICODE_SPLIT_ISOLATED",
                 "bytelevel_simple": "CK_BPE_PRETOKENIZER_BYTELEVEL_SIMPLE",
+                "cjk_triples": "CK_BPE_PRETOKENIZER_CJK_TRIPLES",
                 "digit_triples": "CK_BPE_PRETOKENIZER_DIGIT_TRIPLES",
             }
             if pretokenizer and pretokenizer not in pretokenizer_profiles:

@@ -6,7 +6,7 @@
  * Upper and lower overlap for modifier/other letters and combining marks. */
 enum { UP = 1, LOW = 2, MARK = 4, NUMBER = 8, SPACE = 16, NL = 32, SLASH = 64, BLANK = 128 };
 
-static unsigned char split_class(int cp) {
+static unsigned char split_class_raw(int cp) {
     static const struct {
         int last;
         unsigned char type;
@@ -28,6 +28,11 @@ static unsigned char split_class(int cp) {
             hi = mid;
     }
     return ranges[lo].type;
+}
+
+static unsigned char split_class(int cp) {
+    unsigned char type = split_class_raw(cp);
+    return type == 32 ? 0 : type;
 }
 
 static int split_word(const unsigned char *c, int i, int n, int require_lower) {
@@ -118,7 +123,7 @@ static int decode_utf8_scalar(const unsigned char *s, int len, int *out_cp, int 
     return -1;
 }
 
-enum { CK_NUM_SINGLE, CK_NUM_RIGHT_TRIPLES, CK_NUM_LEFT_TRIPLES, CK_NUM_O200K, CK_NUM_CL100K };
+enum { CK_NUM_SINGLE, CK_NUM_RIGHT_TRIPLES, CK_NUM_LEFT_TRIPLES, CK_NUM_O200K, CK_NUM_CL100K, CK_NUM_CJK_TRIPLES };
 
 static int ck_contraction(const char *text, int at, int len) {
     if (len - at >= 2 && text[at] == 39) {
@@ -130,6 +135,65 @@ static int ck_contraction(const char *text, int at, int len) {
             return 3;
     }
     return 0;
+}
+
+/* Three successive isolated splits: numbers, CJK ranges, then words and
+ * punctuation. The third split must never attach across the first two. */
+/* Reuse the byte flags within this policy only. NL alone denotes a raw
+ * punctuation or symbol class. Newlines always carry SPACE as well. */
+enum { CJK_RUN = 1, LETTER = 2, COMBINING = 4, SYMBOL = 64, CJK_ASCII = 128 };
+static unsigned char cjk_class(int cp) {
+    if ((cp >= 0x4e00 && cp <= 0x9fa5) || (cp >= 0x3040 && cp <= 0x30ff)) return CJK_RUN;
+    unsigned char type = split_class_raw(cp);
+    if (type == 32 || type == SLASH) return SYMBOL | (cp < 128 ? CJK_ASCII : 0);
+    if (type & MARK) return COMBINING;
+    if (type & (UP | LOW)) return LETTER | (cp < 128 ? CJK_ASCII : 0);
+    return type;
+}
+
+static int cjk_next(const unsigned char *c, int i, int n) {
+    int j = i;
+    if (c[i] == CJK_RUN) {
+        while (j < n && c[j] == CJK_RUN) ++j;
+        return j;
+    }
+    if (c[i] == NUMBER) {
+        while (j < n && j-i < 3 && c[j] == NUMBER) ++j;
+        return j;
+    }
+    if (c[i] == (CJK_ASCII | SYMBOL)) {
+        ++j;
+        while (j < n && c[j] == (CJK_ASCII | LETTER)) ++j;
+        if (j > i+1) return j;
+    }
+    j = i;
+    if (!(c[i] & (NL | LETTER | SYMBOL)) && i+1 < n &&
+        (c[i+1] & (LETTER | COMBINING))) ++j;
+    if (c[j] & (LETTER | COMBINING)) {
+        while (j < n && (c[j] & (LETTER | COMBINING))) ++j;
+        return j;
+    }
+    j = i + (c[i] == (SPACE | BLANK));
+    if (j < n && (c[j] & SYMBOL)) {
+        while (j < n && (c[j] & SYMBOL)) ++j;
+        while (j < n && (c[j] & NL)) ++j;
+        return j;
+    }
+    if (c[i] & SPACE) {
+        int last_nl = i;
+        j = i;
+        while (j < n && (c[j] & SPACE)) {
+            if (c[j] & NL) last_nl = j+1;
+            ++j;
+        }
+        if (last_nl > i) return last_nl;
+        if (j < n && j > i+1 && c[j] != CJK_RUN && c[j] != NUMBER) return j-1;
+        return j;
+    }
+    /* Unmatched controls stay in a gap between regex matches. */
+    j = i+1;
+    while (j < n && !c[j] && (j+1 == n || !(c[j+1] & (LETTER | COMBINING)))) ++j;
+    return j;
 }
 
 static inline int ck_case_spans(const char *text, int len, int32_t *ends, int group_numbers) {
@@ -145,7 +209,7 @@ static inline int ck_case_spans(const char *text, int len, int32_t *ends, int gr
             cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff) || (width == 2 && cp < 128) ||
             (width == 3 && cp < 2048) || (width == 4 && cp < 65536))
             goto done;
-        classes[n] = split_class(cp);
+        classes[n] = group_numbers == CK_NUM_CJK_TRIPLES ? cjk_class(cp) : split_class(cp);
         /* cl100k uses letter runs without case boundaries. Combining marks
          * are nonletters, and a slash cannot extend a newline suffix. */
         if (group_numbers == CK_NUM_CL100K) {
@@ -158,6 +222,11 @@ static inline int ck_case_spans(const char *text, int len, int32_t *ends, int gr
         ends[n++] = pos;
     }
     for (int i = 0; i < n;) {
+        if (group_numbers == CK_NUM_CJK_TRIPLES) {
+            i = cjk_next(classes, i, n);
+            ends[count++] = ends[i-1];
+            continue;
+        }
         /* A greedy Unicode number{1,3} starts at the left edge. Tekken
          * instead aligns its groups to the right edge of the entire run. */
         if ((group_numbers == CK_NUM_CL100K || group_numbers == CK_NUM_LEFT_TRIPLES || group_numbers == CK_NUM_O200K) && (classes[i] & NUMBER)) {

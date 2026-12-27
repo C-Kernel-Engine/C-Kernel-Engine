@@ -32,6 +32,24 @@ def inventory():
     return result
 
 
+def packed_layouts():
+    records = json.loads(PROFILES.read_text())["profiles"]
+    routed = inventory()
+    for profile, layers in routed.items():
+        shared = [None] * 43
+        for key, indices in records[profile]["shared_gate_up_down"].items():
+            triple = tuple(key.split("/"))
+            if len(triple) != 3 or not set(triple) <= {"q5_k", "q6_k", "q8_0"}:
+                raise ValueError(f"invalid shared formats in {profile}")
+            for i in indices:
+                if type(i) is not int or not 0 <= i < 43 or shared[i] is not None:
+                    raise ValueError(f"invalid shared layer {i}")
+                shared[i] = triple
+        if None in shared:
+            raise ValueError(f"missing shared layer in {profile}")
+        yield profile, [a + b for a, b in zip(layers, shared)]
+
+
 def expert_circuit(formats, rows=1, width=4096, inner=2048):
     """One preselected expert. No routing, replication or dense expansion."""
     gate, up, down = formats
@@ -78,7 +96,10 @@ def expert_circuit(formats, rows=1, width=4096, inner=2048):
 def report():
     profiles = json.loads(PROFILES.read_text())["profiles"]
     result = {}
-    for name, layers in inventory().items():
+    for name, combined in packed_layouts():
+        layers = [layout[:3] for layout in combined]
+        shared = sum(2048 * gguf.ggml_row_bytes(getattr(gguf, "GGML_TYPE_" + fmt.upper()), 4096)
+                     for layout in combined for fmt in layout[3:])
         size = 0
         for triple in layers:
             graph, _, _ = expert_circuit(triple)
@@ -88,15 +109,15 @@ def report():
                 if provider["id"] != node["kernel"] or provider["op"] != node["op"]:
                     raise ValueError(f"provider mismatch: {path}")
                 size += 256 * node["params"]["call_constants"].get("weight_bytes", 0)
-        if not 0 < size < profiles[name]["bytes"]:
+        if not 0 < size < size + shared < profiles[name]["bytes"]:
             raise ValueError(f"{name}: impossible expert bank size")
         result[name] = dict(layers=len(layers), combinations=len(set(layers)),
-                            expert_bytes=size, file_bytes=profiles[name]["bytes"])
-    return {"profiles": result, "scope": "routed expert projection maps and geometry",
-            "download_ready": False, "pending": ["mixed packed bank dispatch and checkpoint binding",
-                                                 "FP8 KV and FP4 indexer parity",
+                            expert_bytes=size, shared_expert_bytes=shared, file_bytes=profiles[name]["bytes"])
+    return {"profiles": result, "scope": "routed projection maps and shared expert inventory",
+            "download_ready": False, "pending": ["full graph GGUF tensor and tokenizer binding",
+                                                 "combined packed and MX decoder parity",
                                                  "production-width decoder and memory checks",
-                                                 "tokenizer and checkpoint logit comparison"]}
+                                                 "checkpoint logit comparison"]}
 
 
 if __name__ == "__main__":
