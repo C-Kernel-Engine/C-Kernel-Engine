@@ -365,3 +365,25 @@ def test_arm_gemv_filters_arithmetic_before_measured_gain():
     del trials[neon]
     with pytest.raises(ValueError, match="missing"):
         verified_arm_gemv(geo, trials)
+
+
+def test_provider_cpu_occupancy_is_time_weighted_and_optional():
+    from version.v8.scripts.performance_planner_v8 import rank_providers
+
+    ops = [dict(idx=i, call_abi=dict(kernel_id="projection"),
+                resolved_execution=dict(numerical_contract=contract))
+           for i, contract in enumerate(("tree", "tree", "linear"))]
+    rows = [dict(kernel="dot", start_us=a, end_us=b, time_us=b-a, cpu_time_us=cpu)
+            for a, b, cpu in [(0, 100, 100), (100, 400, 1500), (400, 500, 200)]]
+    report = rank_providers(ops, rows, 1, 2)
+    assert [g["average_cpu_cores"] for g in report["providers"]] == [4, 2]
+    assert report["physical_totals"][0]["average_cpu_cores"] == pytest.approx(3.6)
+    for bad in (None, -1, math.nan, math.inf, True):
+        rows[0]["cpu_time_us"] = bad
+        with pytest.raises(ValueError, match="CPU timer"):
+            rank_providers(ops, rows, 1, 2)
+    del rows[0]["cpu_time_us"]
+    with pytest.raises(ValueError, match="coverage"):
+        rank_providers(ops, rows, 1, 2)
+    zero = dict(kernel="dot", start_us=0, end_us=0, time_us=0, cpu_time_us=0)
+    assert rank_providers(ops[:1], [zero], 1, 2)["providers"][0]["average_cpu_cores"] is None

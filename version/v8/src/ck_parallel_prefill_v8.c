@@ -2107,10 +2107,33 @@ static void *ck_get_q4k_packed_meta_cached(const void *B, int N, int K)
     return packed;
 }
 
+/* Split only at packed group boundaries. Each worker runs the canonical packer
+ * over disjoint storage, including zero padding for the final partial group. */
+typedef struct {
+    const block_q4_K *src;
+    unsigned char *dst;
+    int n, k;
+    size_t groups, group_bytes, lanes;
+    void (*pack)(const void *, void *, int, int);
+} ck_q4_pack_job;
+
+static void work_q4_pack(int ith, int nth, void *opaque)
+{
+    const ck_q4_pack_job *job = opaque;
+    const size_t first = job->groups * ith / nth;
+    const size_t end = job->groups * (ith + 1) / nth;
+    const size_t row = first * job->lanes;
+    const size_t stop = end == job->groups ? (size_t)job->n : end * job->lanes;
+    job->pack(job->src + row * (job->k / QK_K),
+              job->dst + first * job->group_bytes,
+              (int)(stop - row), job->k);
+}
+
 static void *ck_get_q4k_packed_meta_x8_cached(const void *B, int N, int K)
 {
     if (!B || N <= 0 || K <= 0 || (K % QK_K) != 0) return NULL;
 
+    ck_threadpool_t *pool = ck_threadpool_global();
     pthread_mutex_lock(&ck_q4k_packed_meta_x8_cache_mu);
     for (ck_q4k_packed_meta_x8_cache_entry_t *e = ck_q4k_packed_meta_x8_cache_head; e; e = e->next) {
         if (e->src == B && e->N == N && e->K == K) {
@@ -2120,9 +2143,13 @@ static void *ck_get_q4k_packed_meta_x8_cached(const void *B, int N, int K)
         }
     }
 
-    const size_t groups = (size_t)((N + 7) / 8);
-    const size_t blocks = groups * (size_t)(K / QK_K);
-    const size_t bytes = blocks * q4_k_packed_meta_x8_block_size();
+    const size_t groups = ((size_t)N + 7) / 8;
+    const size_t group_bytes = (size_t)(K / QK_K) * q4_k_packed_meta_x8_block_size();
+    if (!group_bytes || groups > SIZE_MAX / group_bytes) {
+        pthread_mutex_unlock(&ck_q4k_packed_meta_x8_cache_mu);
+        return NULL;
+    }
+    const size_t bytes = groups * group_bytes;
     void *packed = malloc(bytes);
     ck_q4k_packed_meta_x8_cache_entry_t *entry =
         (ck_q4k_packed_meta_x8_cache_entry_t *)malloc(sizeof(*entry));
@@ -2133,7 +2160,29 @@ static void *ck_get_q4k_packed_meta_x8_cached(const void *B, int N, int K)
         return NULL;
     }
 
-    pack_q4_k_to_packed_meta_x8(B, packed, N, K);
+    int active = pool ? ck_threadpool_n_threads(pool) : 1;
+    /* Match the VNNI pack grain. Dispatch outside the cache lock and
+     * recheck before publishing in case a concurrent caller won the race. */
+    if (active > 1 && bytes >= (512u << 10) && !ck_threadpool_in_dispatch(pool)) {
+        if (groups < (size_t)active) active = (int)groups;
+        if ((bytes >> 18) < (size_t)active) active = (int)(bytes >> 18);
+        ck_q4_pack_job job = {B, packed, N, K, groups, group_bytes, 8,
+                              pack_q4_k_to_packed_meta_x8};
+        pthread_mutex_unlock(&ck_q4k_packed_meta_x8_cache_mu);
+        ck_threadpool_dispatch_n(pool, active, work_q4_pack, &job);
+        pthread_mutex_lock(&ck_q4k_packed_meta_x8_cache_mu);
+        for (ck_q4k_packed_meta_x8_cache_entry_t *e = ck_q4k_packed_meta_x8_cache_head; e; e = e->next) {
+            if (e->src == B && e->N == N && e->K == K) {
+                free(entry);
+                free(packed);
+                packed = e->packed;
+                pthread_mutex_unlock(&ck_q4k_packed_meta_x8_cache_mu);
+                return packed;
+            }
+        }
+    } else {
+        pack_q4_k_to_packed_meta_x8(B, packed, N, K);
+    }
     entry->src = B;
     entry->N = N;
     entry->K = K;
@@ -2142,39 +2191,6 @@ static void *ck_get_q4k_packed_meta_x8_cached(const void *B, int N, int K)
     ck_q4k_packed_meta_x8_cache_head = entry;
     pthread_mutex_unlock(&ck_q4k_packed_meta_x8_cache_mu);
     return packed;
-}
-
-/* Split only complete x8 groups. Each worker runs the canonical packer
- * over disjoint storage, including zero padding for the final partial group. */
-typedef struct {
-    const block_q4_K *src;
-    unsigned char *dst;
-    int n, k;
-    size_t groups, group_bytes;
-} ck_q4_pack_job;
-
-static void work_q4_pack_x8(int ith, int nth, void *opaque)
-{
-    const ck_q4_pack_job *job = opaque;
-    const size_t first = job->groups * ith / nth;
-    const size_t end = job->groups * (ith + 1) / nth;
-    const size_t row = first * 8;
-    const size_t stop = end == job->groups ? (size_t)job->n : end * 8;
-    pack_q4_k_to_packed_vnni_x8(job->src + row * (job->k / QK_K),
-                               job->dst + first * job->group_bytes,
-                               (int)(stop - row), job->k);
-}
-
-static void work_q4_pack_x16(int ith, int nth, void *opaque)
-{
-    const ck_q4_pack_job *job = opaque;
-    const size_t first = job->groups * ith / nth;
-    const size_t end = job->groups * (ith + 1) / nth;
-    const size_t row = first * 16;
-    const size_t stop = end == job->groups ? (size_t)job->n : end * 16;
-    pack_q4_k_to_packed_vnni_x16(job->src + row * (job->k / QK_K),
-                               job->dst + first * job->group_bytes,
-                               (int)(stop - row), job->k);
 }
 
 static void *ck_get_q4k_packed_vnni_x8_cached(const void *B, int N, int K,
@@ -2215,9 +2231,10 @@ static void *ck_get_q4k_packed_vnni_x8_cached(const void *B, int N, int K,
     if (pool && active > 1 && bytes >= (512u << 10) && !ck_threadpool_in_dispatch(pool)) {
         if (groups < (size_t)active) active = (int)groups;
         if ((bytes >> 18) < (size_t)active) active = (int)(bytes >> 18);
-        ck_q4_pack_job job = {B, packed, N, K, groups, group_bytes};
+        ck_q4_pack_job job = {B, packed, N, K, groups, group_bytes, 8,
+                              pack_q4_k_to_packed_vnni_x8};
         pthread_mutex_unlock(&ck_q4k_packed_vnni_x8_cache_mu);
-        ck_threadpool_dispatch_n(pool, active, work_q4_pack_x8, &job);
+        ck_threadpool_dispatch_n(pool, active, work_q4_pack, &job);
         pthread_mutex_lock(&ck_q4k_packed_vnni_x8_cache_mu);
         for (ck_q4k_packed_vnni_x8_cache_entry_t *e =
                  ck_q4k_packed_vnni_x8_cache_head; e; e = e->next) {
@@ -2365,9 +2382,10 @@ static void *ck_get_q4k_packed_vnni_x16_cached(const void *B, int N, int K)
     if (pool && active > 1 && bytes >= (512u << 10) && !ck_threadpool_in_dispatch(pool)) {
         if (groups < (size_t)active) active = (int)groups;
         if ((bytes >> 18) < (size_t)active) active = (int)(bytes >> 18);
-        ck_q4_pack_job job = {B, packed, N, K, groups, group_bytes};
+        ck_q4_pack_job job = {B, packed, N, K, groups, group_bytes, 16,
+                              pack_q4_k_to_packed_vnni_x16};
         pthread_mutex_unlock(&ck_q4k_packed_vnni_x16_cache_mu);
-        ck_threadpool_dispatch_n(pool, active, work_q4_pack_x16, &job);
+        ck_threadpool_dispatch_n(pool, active, work_q4_pack, &job);
         pthread_mutex_lock(&ck_q4k_packed_vnni_x16_cache_mu);
         for (ck_q4k_packed_vnni_x16_cache_entry_t *e =
                  ck_q4k_packed_vnni_x16_cache_head; e; e = e->next) {
