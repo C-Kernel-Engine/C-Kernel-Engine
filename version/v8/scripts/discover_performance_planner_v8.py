@@ -17,6 +17,11 @@ POLICY = [
 ]
 # Separate planner capabilities from adjacent tools. Presence is source evidence only.
 ENTRIES = [
+    ("arm-q5", "planner", "benchmarks/plan_arm_q5.py",
+     'make performance-plan-arm-q5 PLAN_ARGS="--iters 15"',
+     "Compare Q5_K GEMV builds on Linux AArch64 dot-product CPUs. Pin each core class and cache domain. "
+     "Require generic lane order, exact output bytes and a gain on fresh data.",
+     "build/arm_q5_plan.json"),
     ("projections", "related", "benchmarks/sweep_projection_contracts.py",
      'make performance-plan-projections PLAN_ARGS="--iters 15"',
      "Check exact dyadic FP32, FP16, BF16, Q8_0, Q5_0, Q4_K, Q5_K and Q6_K products on CPU builds.",

@@ -1279,6 +1279,26 @@ make performance-plan-placement PLAN_ARGS="--singles --iters 15"</code></pre>
     an assumed shared cache. Repeat under representative co-tenant load
     before deploying on systems with unified CPU and GPU memory.</p>
 
+  <h2 id="arm-q5-plan">Measure Q5_K decode geometry on Arm</h2>
+  <p>On a Linux AArch64 host with dot-product instructions, run the planner from the repository root.
+    The target builds three separate CPU libraries. The normal engine stays unchanged.</p>
+  <pre><code>make performance-plan-arm-q5 PLAN_ARGS="--m 1024 --k 1024 3584 4096 --iters 31 --require-parity"</code></pre>
+  <p>Inspect <code>build/arm_q5_plan.json</code>. Each run pins one available CPU per core class
+    and cache domain. Each case measures warm serial <code>gemv_q5_k</code> with FP32 inputs,
+    including Q8_K quantization. The report records CPU topology, build flags, library digests,
+    raw samples in nanoseconds and the decision for each shape. Use taskset to restrict CPUs.
+    K must be a positive multiple of 256 through 32768. Larger K falls back to FP32.
+    The fixture limits M times K to 33,554,432 elements.</p>
+  <p>The required reduction here is the generic eight-lane order. A candidate must match
+    output bytes on both input seeds and achieve at least 1.05&times; speedup on each median.
+    Otherwise the planner recommends the reference. SDOT remains available for different
+    numerical contracts. Even coincidentally equal bytes cannot authorize a different order.
+    With <code>--require-parity</code> a mismatch within the required order also fails the run.
+    CI never requires a timing win.</p>
+  <p>Recheck on the deployment CPU after changing build flags, shape or placement.
+    This advisory result applies to a single projection. It neither changes compiler
+    dispatch nor certifies complete model latency or numerical parity.</p>
+
   <h2 id="arm-q5-strided">Choose a Q5_K reduction on AArch64</h2>
   <p>Compare the row dot used by the Q5_K GEMV and GEMM adapters with the generic
     implementation in the same build. By default, a build with Arm dot-product

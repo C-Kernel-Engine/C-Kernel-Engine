@@ -54,6 +54,7 @@ MAP_PYTEST = [
     "unittest/test_moe_swiglu_shared_bf16_gated.py",
     "unittest/test_q5_0_q8_0_prefill_tiles.py",
     "unittest/test_q5_1_q8_1_neon_parity.py",
+    "unittest/test_q5_k_q8_k_neon_parity.py",
     "unittest/test_q8_0_q8_0_x4.py",
     "unittest/test_qwen4_exp_packed_moe_bf16.py",
     "unittest/test_qwen4_exp_ple_bf16.py",

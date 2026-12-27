@@ -84407,6 +84407,46 @@
           }
         }
       ],
+      "execution_geometry": {
+        "schema_version": 1,
+        "kind": "aarch64_q5_k_q8_k_gemv",
+        "selection": "advisory",
+        "reduction_axes": [
+          "K"
+        ],
+        "split_reduction": false,
+        "max_k": 32768,
+        "reference": "q5_k_q8_k_ref",
+        "compiled_paths": [
+          {
+            "build": "generic",
+            "provider": "q5_k_q8_k_ref",
+            "required_isa": [
+              "asimd"
+            ],
+            "lanes": 8,
+            "reduction": "stride8_ordered"
+          },
+          {
+            "build": "strided",
+            "provider": "q5_k_q8_k_neon_strided",
+            "required_isa": [
+              "asimd"
+            ],
+            "lanes": 8,
+            "reduction": "stride8_ordered"
+          },
+          {
+            "build": "sdot",
+            "provider": "q5_k_q8_k_neon_sdot",
+            "required_isa": [
+              "asimddp"
+            ],
+            "lanes": 8,
+            "reduction": "consecutive4_ordered"
+          }
+        ]
+      },
       "call_abi": {
         "version": 1,
         "params": [
