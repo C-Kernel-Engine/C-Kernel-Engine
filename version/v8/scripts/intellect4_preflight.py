@@ -93,8 +93,10 @@ def report():
         result[name] = dict(layers=len(layers), combinations=len(set(layers)),
                             expert_bytes=size, file_bytes=profiles[name]["bytes"])
     return {"profiles": result, "scope": "routed expert projection maps and geometry",
-            "download_ready": False, "pending": ["expert dispatch", "hyper-connection projections", "attention",
-                                                 "full decoder lowering", "memory and parity checks"]}
+            "download_ready": False, "pending": ["mixed packed bank dispatch and checkpoint binding",
+                                                 "FP8 KV and FP4 indexer parity",
+                                                 "production-width decoder and memory checks",
+                                                 "tokenizer and checkpoint logit comparison"]}
 
 
 if __name__ == "__main__":

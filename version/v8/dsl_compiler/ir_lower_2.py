@@ -1143,8 +1143,10 @@ def generate_ir_lower_2(
                         }
                         continue
 
-                # Special case: embedding operation reads from token_ids, not layer_input
-                if "embedding" in ir_op.get("kernel", "").lower() and "token" in input_name.lower():
+                # Legacy embeddings default to token_ids. Respect explicit graph wiring.
+                graph_input = (ir_op.get("graph_slots") or {}).get("inputs", {}).get(input_name)
+                if (graph_input in (None, "external:token_ids")
+                        and "embedding" in ir_op.get("kernel", "").lower() and "token" in input_name.lower()):
                     buf = activation_buffers.get("token_ids")
                     if buf:
                         lowered_op["activations"][input_name] = {

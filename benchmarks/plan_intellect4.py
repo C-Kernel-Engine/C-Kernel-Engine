@@ -54,12 +54,13 @@ def main():
     parser.add_argument("--memory-gib", type=float, default=160)
     parser.add_argument("--reserve-gib", type=float, default=24)
     parser.add_argument("--bandwidth-gbs", type=float, default=60)
+    parser.add_argument("--context", type=int, default=8192)
     parser.add_argument("--benchmark", choices=sorted(inventory()))
     parser.add_argument("--repetitions", type=int, default=5)
     args = parser.parse_args()
     if args.repetitions < 1:
         parser.error("positive repetitions required")
-    result = plan(args.memory_gib, args.reserve_gib, args.bandwidth_gbs)
+    result = plan(args.memory_gib, args.reserve_gib, args.bandwidth_gbs, args.context)
     if args.benchmark:
         layers = inventory()[args.benchmark]
         result["synthetic_single_expert"] = {

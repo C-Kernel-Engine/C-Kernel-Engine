@@ -10004,7 +10004,7 @@ test-kokoro-whisper-assets:
 .PHONY: v8-intellect4-preflight
 v8-intellect4-preflight:
 	@$(PYTHON) -m version.v8.scripts.intellect4_preflight
-	@$(PYTHON) -m pytest -q tests/test_v8_low_bit_projection.py tests/test_v8_intellect4_expert.py tests/test_v8_intellect4_router.py tests/test_v8_intellect4_streams.py tests/test_v8_intellect4_planner.py
+	@$(PYTHON) -m pytest -q tests/test_v8_low_bit_projection.py tests/test_v8_intellect4_expert.py tests/test_v8_intellect4_router.py tests/test_v8_intellect4_streams.py tests/test_v8_intellect4_planner.py tests/test_v8_intellect4_decode.py
 
 .PHONY: performance-plan-intellect4
 performance-plan-intellect4:
