@@ -184,9 +184,21 @@ first matrix were also fetched from the publisher and tested as a projection.
 With NumPy default_rng(41) standard normal FP32 input, the largest relative
 L2 difference across 58 samples against gguf.dequantize and FP32 matmul
 was 0.93%. This measures activation rounding and kernel error on those rows.
-Only UD-Q4_K_XL has full-model generation evidence. IQ1_S, IQ1_M, IQ2_XS
+Full-model evidence covers UD-Q4_K_XL, UD-IQ2_XXS and UD-IQ3_XXS. IQ1_S, IQ1_M, IQ2_XS
 and Q2_K have synthetic tests only. Unsloth did not list a 1-bit or 7-bit
 base file. There is no 7-bit provider in this change.</p>
+<h3>IQ2 and IQ3 generation on Ryzen</h3>
+<p>AVX-512 VNNI prefill reuses each IQ2_S, IQ2_XXS, IQ3_S or IQ3_XXS codebook
+expansion for up to 32 tokens. Four output channels share activation loads.
+Single-token decode retains the individual packed dots. Set CK_MUSE15_IQ2_XXS
+and CK_MUSE15_IQ3_XXS to the two checkpoint paths to run both greedy fixtures.</p>
+<p>UD-IQ2_XXS prefill rose from 4.61 to 43.23 tokens/s versus 68.33 in llama.cpp. Decode reached 3.44 versus 4.26. UD-IQ3_XXS prefill rose from 7.78 to 43.74 tokens/s versus 64.67 in llama.cpp. Decode reached 3.05 versus 3.35. These are the repeat pairs on a shared Ryzen 9950X3D with 16 workers.
+Each uses five warm runs with 32 input tokens and eight decode steps.
+All nine decisions matched, including the first run. Both IQ files repeated
+the same three tokens on this synthetic input. This checks implementation parity,
+and says little about model quality. A second prompt checked eight completion tokens.
+See <code>docs/notes/artifacts/muse15_iq_ryzen_2026-12-27.json</code> for both
+post-change runs, the baseline, file hashes and individual timings.</p>
   </section>
 
   <section class="muse-section" id="evidence">

@@ -182,3 +182,36 @@ def test_projection_against_dequantized_gguf(decoder, kind, rows):
         expected *= 0.5
     # Activation rounding (Q8_K or Q8_0) differs from the FP32 reference.
     assert np.linalg.norm(actual - expected) / np.linalg.norm(expected) < 0.018
+
+
+@pytest.mark.parametrize("kind", ["IQ2_S", "IQ2_XXS", "IQ3_S", "IQ3_XXS"])
+def test_iq_batch_matches_individual_rows(decoder, kind):
+    gguf = pytest.importorskip("gguf")
+    rng = np.random.default_rng(319)
+    block, size = gguf.GGML_QUANT_SIZES[gguf.GGMLQuantizationType[kind]]
+    w = rng.integers(0, 256, (17, 5, size), dtype=np.uint8)
+    w[:, :, :2] = rng.uniform(0.001, 0.07, (17, 5, 1)).astype("<f2").view(np.uint8)
+    decoder.w = {"w": w.reshape(17, -1)}
+    decoder.kinds = {"w": kind}
+    decoder.scales = {"w": 1.0}
+    x = rng.standard_normal((35, 5 * block), dtype=np.float32)
+    (batch,) = decoder.project(x, "w")
+    single = np.vstack([decoder.project(row[None], "w")[0] for row in x])
+    np.testing.assert_array_equal(batch.view("u4"), single.view("u4"))
+
+
+@pytest.mark.parametrize("kind", ["IQ2_XXS", "IQ3_XXS"])
+def test_full_muse15_iq_greedy(kind):
+    path = os.getenv("CK_MUSE15_" + kind)
+    if not path:
+        pytest.skip("requires " + kind + " checkpoint")
+    import gguf
+
+    engine = muse.bind_engine(muse.ROOT / "build/libckernel_engine.so")
+    reader = gguf.GGUFReader(path)
+    for prompt, expected in (
+        ([200000, *range(951, 982)], [26, 220, 29, 26, 220, 29, 26, 220, 29]),
+        ([200000, 954, 7963, 323, 11698, 373], [13796, 26, 589, 7963, 323, 11698, 373, 13796]),
+    ):
+        decoder = muse.Decoder(reader, engine, 512)
+        assert muse.generate(decoder, prompt, len(expected), {200001, 200008}) == expected

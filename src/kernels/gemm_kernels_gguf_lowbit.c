@@ -44,11 +44,125 @@ static float ck_dot_iq2_xxs_q8_k(size_t blocks, const ck_block_iq2_xxs *w,
 struct dense_gguf {
     const void *x, *w;
     float *y;
-    int n, k;
+    int n, k, m;
 };
 
+#if defined(__AVX512VNNI__) && defined(__AVX512BW__) && defined(__AVX512VL__)
+#include <immintrin.h>
+
+static inline uint32_t expand_signs(uint32_t meta)
+{
+    uint32_t signs = 0;
+    for (unsigned i = 0; i < 4; ++i)
+        signs |= (uint32_t)ck_iq2_xs_signs((meta >> (7*i)) & 127) << (8*i);
+    return signs;
+}
+
+static inline __m512i scaled_grid(__m256i grid, uint32_t signs, int lo, int hi)
+{
+    const __m256i values = _mm256_mask_sub_epi8(grid, signs, _mm256_setzero_si256(), grid);
+    const __m512i scales = _mm512_mask_set1_epi16(_mm512_set1_epi16(lo), 0xffff0000u, hi);
+    return _mm512_mullo_epi16(_mm512_cvtepi8_epi16(values), scales);
+}
+
+static inline __m512i unpack_iq2_xxs(const ck_block_iq2_xxs *w, int g)
+{
+    const uint8_t *p = w->groups[g];
+    uint32_t meta;
+    memcpy(&meta, p+4, 4);
+    const int scale = 1 + 2*(meta >> 28);
+    return scaled_grid(_mm256_set_epi64x(ck_iq2_xxs_codebook[p[3]], ck_iq2_xxs_codebook[p[2]],
+                                         ck_iq2_xxs_codebook[p[1]], ck_iq2_xxs_codebook[p[0]]),
+                       expand_signs(meta), scale, scale);
+}
+
+static inline __m512i unpack_iq2_s(const ck_block_iq2_s *w, int g)
+{
+    uint64_t grid[4];
+    uint32_t signs;
+    memcpy(&signs, w->signs+4*g, 4);
+    for (int j = 0; j < 4; ++j)
+        grid[j] = ck_iq2_s_codebook[w->low[4*g+j] | (((w->high[g] >> (2*j)) & 3) << 8)];
+    return scaled_grid(_mm256_loadu_si256((const __m256i *)grid), signs,
+                       1+2*(w->scales[g]&15), 1+2*(w->scales[g]>>4));
+}
+
+static inline __m512i unpack_iq3_xxs(const ck_block_iq3_xxs *w, int g)
+{
+    uint32_t grid[8], meta;
+    memcpy(&meta, w->group_metadata+4*g, 4);
+    for (int j = 0; j < 8; ++j) grid[j] = ck_iq3_xxs_codebook[w->grid[8*g+j]];
+    const int scale = 1+2*(meta>>28);
+    return scaled_grid(_mm256_loadu_si256((const __m256i *)grid), expand_signs(meta), scale, scale);
+}
+
+static inline __m512i unpack_iq3_s(const ck_block_iq3_s *w, int g)
+{
+    uint32_t grid[8], signs;
+    memcpy(&signs, w->signs+4*g, 4);
+    for (int j = 0; j < 8; ++j)
+        grid[j] = ck_iq3_s_codebook[w->low[8*g+j] | (((w->high[g]>>j)&1)<<8)];
+    const int scale = 1+2*((w->scales[g/2] >> (4*(g%2)))&15);
+    return scaled_grid(_mm256_loadu_si256((const __m256i *)grid), signs, scale, scale);
+}
+
+/* Reuse each codebook expansion across up to 32 tokens. Widen before the
+ * signed dot so even Q8_K's -128 is exact. Keep the original block order. */
+#define DEFINE_BATCH(type, factor, fused) \
+static void batch_##type(size_t begin, size_t end, void *opaque) \
+{ \
+    const struct dense_gguf *p = opaque; \
+    const size_t blocks = p->k / QK_K; \
+    const size_t panels = ((size_t)p->n+3)/4; \
+    for (size_t i = begin; i < end; ++i) { \
+        const size_t row = i / panels * 32, col = (i % panels)*4; \
+        const size_t count = p->m-row < 32 ? p->m-row : 32; \
+        const size_t channels = p->n-col < 4 ? p->n-col : 4; \
+        const ck_block_##type *w = (const ck_block_##type *)p->w + col*blocks; \
+        float sums[32][4] = {{0}}; \
+        for (size_t b = 0; b < blocks; ++b) { \
+            __m512i weights[8][4]; \
+            float d[4]; \
+            for (size_t c = 0; c < 4; ++c) { \
+                const ck_block_##type *block = w+(c < channels ? c*blocks : 0)+b; \
+                d[c] = CK_FP16_TO_FP32(block->d); \
+                for (int g = 0; g < 8; ++g) weights[g][c] = unpack_##type(block, g); \
+            } \
+            for (size_t r = 0; r < count; ++r) { \
+                const block_q8_K *x = (const block_q8_K *)p->x + (row+r)*blocks+b; \
+                __m512i dot[4] = {0}; \
+                for (int g = 0; g < 8; ++g) { \
+                    __m256i q = _mm256_loadu_si256((const __m256i *)(x->qs+32*g)); \
+                    __m512i a = _mm512_cvtepi8_epi16(q); \
+                    for (size_t c = 0; c < 4; ++c) \
+                        dot[c] = _mm512_dpwssd_epi32(dot[c], weights[g][c], a); \
+                } \
+                for (size_t c = 0; c < 4; ++c) { \
+                    const int total = _mm512_reduce_add_epi32(dot[c]); \
+                    if (fused) sums[r][c] += d[c]*x->d*(factor*total); \
+                    else { \
+                        const volatile float contribution = d[c]*x->d*total; \
+                        sums[r][c] += contribution; \
+                    } \
+                } \
+            } \
+        } \
+        for (size_t r = 0; r < count; ++r) \
+            for (size_t c = 0; c < channels; ++c) \
+                p->y[(row+r)*p->n+col+c] = fused ? sums[r][c] : sums[r][c]*factor; \
+    } \
+}
+DEFINE_BATCH(iq2_xxs, 0.125f, 1)
+DEFINE_BATCH(iq2_s, 0.125f, 0)
+DEFINE_BATCH(iq3_xxs, 0.25f, 0)
+DEFINE_BATCH(iq3_s, 1.0f, 0)
+#define BATCH(type) batch_##type
+#else
+#define BATCH(type) NULL
+#endif
+
 /* The packed ABI matches gemm_nt_q4_k_q8_k_parallel_dispatch. */
-#define DEFINE_IQ_GEMM(type) \
+#define DEFINE_IQ_GEMM(type, batch_fn) \
 static void rows_##type(size_t begin, size_t end, void *opaque) \
 { \
     const struct dense_gguf *p = opaque; \
@@ -63,17 +177,19 @@ void gemm_nt_##type##_q8_k_parallel_dispatch(const void *x, const void *w, const
                                              float *y, int m, int n, int k) \
 { \
     if (!x || !w || !y || m <= 0 || n <= 0 || k <= 0 || k % QK_K) return; \
-    struct dense_gguf task = { x, w, y, n, k }; \
-    ck_checked_parallel_for((size_t)m*n, 32, rows_##type, &task); \
+    struct dense_gguf task = { x, w, y, n, k, m }; \
+    void (*batch)(size_t,size_t,void *) = batch_fn; \
+    if (batch && m >= 2) ck_checked_parallel_for(((size_t)m+31)/32*(((size_t)n+3)/4), 1, batch, &task); \
+    else ck_checked_parallel_for((size_t)m*n, 32, rows_##type, &task); \
     if (bias) for (size_t i = 0; i < (size_t)m*n; ++i) y[i] += bias[i % n]; \
 }
 
-DEFINE_IQ_GEMM(q3_k)
-DEFINE_IQ_GEMM(iq2_xs)
-DEFINE_IQ_GEMM(iq2_xxs)
-DEFINE_IQ_GEMM(iq2_s)
-DEFINE_IQ_GEMM(iq3_xxs)
-DEFINE_IQ_GEMM(iq3_s)
+DEFINE_IQ_GEMM(q3_k, NULL)
+DEFINE_IQ_GEMM(iq2_xs, NULL)
+DEFINE_IQ_GEMM(iq2_xxs, BATCH(iq2_xxs))
+DEFINE_IQ_GEMM(iq2_s, BATCH(iq2_s))
+DEFINE_IQ_GEMM(iq3_xxs, BATCH(iq3_xxs))
+DEFINE_IQ_GEMM(iq3_s, BATCH(iq3_s))
 
 static void rows_nvfp4(size_t begin, size_t end, void *opaque)
 {
@@ -93,7 +209,7 @@ void gemm_nt_nvfp4_q8_0_parallel_dispatch(const void *x, const void *w, const fl
                                           float *y, int m, int n, int k)
 {
     if (!x || !w || !y || m <= 0 || n <= 0 || k <= 0 || k % QK_NVFP4) return;
-    struct dense_gguf task = { x, w, y, n, k };
+    struct dense_gguf task = { x, w, y, n, k, m };
     ck_checked_parallel_for((size_t)m*n, 128, rows_nvfp4, &task);
     if (bias) for (size_t i = 0; i < (size_t)m*n; ++i) y[i] += bias[i % n];
 }
@@ -115,7 +231,7 @@ void gemm_nt_##type##_ordered_parallel_dispatch(const void *x, const void *w, co
                                                float *y, int m, int n, int k) \
 { \
     if (!x || !w || !y || m <= 0 || n <= 0 || k <= 0 || k % QK_K) return; \
-    struct dense_gguf task = { x, w, y, n, k }; \
+    struct dense_gguf task = { x, w, y, n, k, m }; \
     ck_checked_parallel_for((size_t)m*n, 32, rows_##type, &task); \
     if (bias) for (size_t i = 0; i < (size_t)m*n; ++i) y[i] += bias[i % n]; \
 }
