@@ -9,10 +9,10 @@ import os
 import subprocess
 import tempfile
 from pathlib import Path
-from math import prod
+from math import prod, isfinite
 import sys
 from version.v8.scripts.intellect4_history import record
-import numpy as np
+from array import array
 from version.v8.scripts.intellect4_native import decoder, gguf as gg, V, RATIOS
 from version.v8.scripts.intellect4_precision import packed_layouts, ROLES
 from version.v8.scripts.intellect4_decode import rotary_frequencies
@@ -21,6 +21,8 @@ from version.v8.scripts.compile_checked_bundle_v8 import compile_native_graph
 
 
 def inventory(stack, folder, tokenizer):
+    if sys.byteorder != "little":
+        raise ValueError("requires a little-endian host")
     tensors = {}
     files = []
     end = 0
@@ -99,10 +101,17 @@ def bind(schema, tensors, start, params):
 
     def read(key, shape, kind=0):
         fd, _, offset = locate(key, shape, kind)
-        dtype = np.dtype("<u2" if kind == 30 else "<f4")
-        return np.frombuffer(
-            os.pread(fd, dtype.itemsize * prod(shape), offset), dtype, count=prod(shape)
-        )
+        size = (2 if kind == 30 else 4) * prod(shape)
+        raw = os.pread(fd, size, offset)
+        if len(raw) != size:
+            raise ValueError("short parameter read: " + key)
+        if kind == 30:
+            # BF16 occupies the high half of each little-endian FP32 word.
+            expanded = bytearray(size * 2)
+            expanded[2::4] = raw[::2]
+            expanded[3::4] = raw[1::2]
+            return expanded
+        return raw
 
     def attention(i):
         r = RATIOS[i]
@@ -110,16 +119,23 @@ def bind(schema, tensors, start, params):
         def get(name, *shape):
             return read(f"blk.{i}.{name}.weight", list(shape))
 
-        parts = [rotary_frequencies(r), get("attn_sinks", 64), get("attn_kv_a_norm", 512)]
+        parts = [
+            array("f", rotary_frequencies(r)).tobytes(),
+            get("attn_sinks", 64),
+            get("attn_kv_a_norm", 512),
+        ]
         if r:
             parts.append(get("attn_compressor_norm", 512))
             ape = get("attn_compressor_ape", r, 1024 if r == 4 else 512)
             if r == 4:
                 parts.append(get("indexer_compressor_norm", 128))
                 idx = get("indexer_compressor_ape", 4, 256)
-                ape = np.concatenate((ape.reshape(-1, 512), idx.reshape(-1, 128)), axis=1).ravel()
+                # Four positions, two overlapping banks per position.
+                ape = b"".join(
+                    ape[j * 2048 : (j + 1) * 2048] + idx[j * 512 : (j + 1) * 512] for j in range(8)
+                )
             parts.append(ape)
-        return np.concatenate(parts).astype("<f4")
+        return b"".join(parts)
 
     banks = {}
     for i, formats in enumerate(dict(packed_layouts())["IQ2_XS"]):
@@ -134,13 +150,13 @@ def bind(schema, tensors, start, params):
         if key.endswith("_params"):
             data = attention(int(key[1:-7]))
         elif key.endswith("ffn_gate_inp.weight"):
-            data = (read(key, shape, 30).astype("<u4") << 16).view("<f4")
+            data = read(key, shape, 30)
         if data is not None:
-            if data.nbytes != prod(shape) * 4 or not np.isfinite(data).all():
+            if len(data) != prod(shape) * 4 or not all(map(isfinite, memoryview(data).cast("f"))):
                 raise ValueError(key)
             params.seek((params.tell() + 63) // 64 * 64)
             address = start + params.tell()
-            size = params.write(data.tobytes())
+            size = params.write(data)
         else:
             dims, fmt = banks.get(key, (shape, dtype))
             kind = {"F32": 0, "I32": 26}.get(fmt)
@@ -255,7 +271,7 @@ def execute(folder, files, tokens, steps, args):
         shards=[(size, os.fstat(fd).st_mtime_ns) for fd, _, size in files[:-1]],
         threads=os.environ.get("CK_NUM_THREADS", "auto"),
         affinity=sorted(os.sched_getaffinity(0)),
-        prompt_sha256=hashlib.sha256(np.array(tokens, "<i4")).hexdigest(),
+        prompt_sha256=hashlib.sha256(array("i", tokens)).hexdigest(),
         binary=json.loads((folder / "build-identity.json").read_text())["library_sha256"],
         host=hashlib.sha256((folder / "run").read_bytes()).hexdigest(),
         prompt_length=len(tokens),
@@ -273,30 +289,33 @@ def execute(folder, files, tokens, steps, args):
     status = "failed"
     try:
         result.check_returncode()
-        logits = np.memmap(args.output, dtype="<f4", mode="r").reshape(steps, V)
-        for line in result.stderr.splitlines():
-            if not line.startswith("step "):
-                continue
-            _, i, token, best, wall, cpu, blocks, rss = line.split()
-            row = logits[int(i)]
-            expected_token = tokens[int(i)] if int(i) < len(tokens) else samples[-1]["prediction"]
-            if (
-                int(i) != len(samples)
-                or int(token) != expected_token
-                or not np.isfinite(row).all()
-                or int(best) != row.argmax()
-            ):
-                raise ValueError("invalid native result")
-            samples.append(
-                dict(
-                    seconds=float(wall),
-                    cpu=float(cpu),
-                    read_blocks=int(blocks),
-                    rss_kib=int(rss),
-                    prediction=int(best),
-                    sha256=hashlib.sha256(row).hexdigest(),
+        if args.output.stat().st_size != steps * V * 4:
+            raise ValueError("incorrect logit payload length")
+        with args.output.open("rb") as logits:
+            for line in result.stderr.splitlines():
+                if not line.startswith("step "):
+                    continue
+                _, i, token, best, wall, cpu, blocks, rss = line.split()
+                row = array("f")
+                row.fromfile(logits, V)
+                expected_token = tokens[int(i)] if int(i) < len(tokens) else samples[-1]["prediction"]
+                if (
+                    int(i) != len(samples)
+                    or int(token) != expected_token
+                    or not all(map(isfinite, row))
+                    or int(best) != row.index(max(row))
+                ):
+                    raise ValueError("invalid native result")
+                samples.append(
+                    dict(
+                        seconds=float(wall),
+                        cpu=float(cpu),
+                        read_blocks=int(blocks),
+                        rss_kib=int(rss),
+                        prediction=int(best),
+                        sha256=hashlib.sha256(row).hexdigest(),
+                    )
                 )
-            )
         if len(samples) != steps:
             raise ValueError("incomplete timing")
         status = "unchecked"
