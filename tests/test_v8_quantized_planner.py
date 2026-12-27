@@ -104,7 +104,7 @@ def test_cold_q4_segments_execute_both_routes(tmp_path):
         pytest.skip("requires x8 and x16 VNNI")
     report = tmp_path / "results.json"
     subprocess.run([sys.executable, str(root / "benchmarks/plan_q4_segments.py"),
-                    "--rows", "4", "32", "18", "--shape", "1024", "4096",
+                    "--uses", "2", "--rows", "4", "32", "18", "--shape", "1024", "4096",
                     "--workers", "2", "--iters", "10", "--out", str(report)],
                    check=True, timeout=90)
     row, = json.loads(report.read_text())["runs"]
@@ -112,3 +112,42 @@ def test_cold_q4_segments_execute_both_routes(tmp_path):
     for samples in row["samples"].values():
         assert len(samples) == 10
         assert all(s["dispatch_ms"] > 0 and s["average_cpu_cores"] > 0 for s in samples)
+
+
+def test_vision_exact_geometry():
+    from version.v8.scripts.performance_planner_v8 import vision_geometry_header, verified_tile_route
+    shape = ("q8", 512, 3456, 1152, 6)
+    other = ("f16", 515, 1153, 4304, 6)
+    assert vision_geometry_header([shape, other]) == vision_geometry_header([other, shape])
+    assert "(t)==6" in vision_geometry_header([shape])
+    assert "F16" not in vision_geometry_header([shape])
+    for routes in ([shape, shape], [("q8", 512, 7, 32, 6)], [("f16", 8, 64, 64, 6)],
+                   [("q8", 64, 64, 8224, 6)], [("bad", 512, 32, 32, 6)]):
+        with pytest.raises(ValueError):
+            vision_geometry_header(routes)
+    for exact, times, selected in ((False, [5]*12, "default"), (True, [5,12]*6, "default"),
+                                   (True, [5]*12, "4x4")):
+        assert verified_tile_route([10]*12, times, exact=exact)["selected"] == selected
+
+
+def test_native_vision_tiles(tmp_path):
+    import json
+    import os
+    import subprocess
+    import sys
+
+    root = Path(__file__).resolve().parents[1]
+    if (not sys.platform.startswith("linux") or not (root / "build/libckernel_engine.so").exists()
+            or len(os.sched_getaffinity(0)) < 2 or not
+            {"avx512f", "avx512vl", "avx512bw", "avx512dq", "avx512_vnni", "f16c", "fma"}
+            .issubset(Path("/proc/cpuinfo").read_text().split())):
+        pytest.skip("requires native AVX512 VNNI engine on Linux")
+    output = tmp_path / "tiles.json"
+    subprocess.run([sys.executable, str(root / "benchmarks/plan_vision_tiles.py"),
+                    "--shape", "f16", "131", "257", "272",
+                    "--shape", "q8", "131", "512", "512",
+                    "--workers", "2", "--iters", "10", "--out", str(output)],
+                   check=True, timeout=90)
+    runs = json.loads(output.read_text())["runs"]
+    assert len(runs) == 2
+    assert all(run["decision"]["exact"] for run in runs)

@@ -336,13 +336,35 @@ CK_REQUIRE_Q5K_STRIDED=1 python3 -m pytest -q unittest/test_q5_k_q8_k_neon_parit
     keep the serial packer. Check packed bytes and partial groups with
     <code>python -m pytest tests/test_v8_q4k_decode_m2.py</code>.</p>
 
+  <h2 id="vision-tiles">Measure projection geometry and scheduling together</h2>
+  <p>On Linux x86 with AVX512 VNNI, compare four-row tiles against the existing
+    mixed FP16-weight / FP32-input and Q8_0 contract projections. Specify the actual
+    token rows, output columns and reduction width from the generated calls.
+    Use an unmodified engine and pin physical cores on one cache domain.</p>
+  <pre><code>taskset -c 2-7 make performance-plan-vision-tiles PLAN_ARGS="--workers 6 --shape q8 512 1152 1152 --shape q8 512 3456 1152 --shape q8 512 4304 1152 --shape f16 512 1152 4304 --header build/vision.h"</code></pre>
+  <p>The probe compiles a private library and measures complete calls including
+    quantization, pool scheduling, output tails and bias. The FP16 tile reuses one
+    conversion across four inputs. Its pool grain must also be four. The Q8 tile
+    shares weight blocks across rows. Both retain the per-output dot order.
+    Counters inside the tiles catch dispatches that never run the intended loop.</p>
+  <p>Check <code>build/vision-tiles.json</code>. Each fresh pair must be finite and
+    byte-identical. Require at least 5% median gain on calibration and held-out pairs
+    and overall, with at least 80% held-out wins. An empty header is a valid result.
+    Use the compiler wrapper below with vision.h in place of segments.h, or concatenate
+    both headers for one build. Rebuild the engine and generated artifacts together.
+    Unmatched shapes and worker counts retain the existing provider. Recalibrate
+    after changing hardware, affinity, compiler flags or schedule.</p>
+  <p>External CPU profiles can suggest alternative register tiles, packing or scheduling.
+    Only CKE trials can enable a route. Compare fresh process latency separately from
+    resident throughput, keep identical inputs, and check model outputs again after compiling.
+    Record initialization, prefill and decode separately. A busy worker may be spinning.</p>
   <h2 id="q4-segments">Plan across prompt segments</h2>
   <p>For a mixed prompt with four initial text rows, 128 image rows and 18 final text rows,
     time the complete projection sequence. Packing only the long segment differently can leave
     the runtime building multiple representations of the same weights. Use an unprofiled engine build
     on Linux with both VNNI implementations. Pin one logical CPU per physical core.</p>
   <pre><code>taskset -c 0-5 make performance-plan-q4-segments PLAN_ARGS="--rows 4 128 18 --shape 1024 4096 --shape 4096 4096 --shape 24576 4096 --shape 4096 12288 --workers 6 --iters 12 --header build/segments.h"</code></pre>
-  <p>Each trial starts with cold packed caches and includes one preparation attempt, all segments,
+  <p>Pass <code>--uses 4</code> to measure four complete sequences with different inputs sharing the same weights. The default is one. Each trial starts with cold packed caches and includes one preparation attempt, all segments,
     and cache release. The default side assumes this projection fits the preparation budget.
     New random inputs and weights exercise exact outputs including residual GEMV rows. Both
     calibration and holdout must meet the existing Q4 gain and consistency thresholds.
