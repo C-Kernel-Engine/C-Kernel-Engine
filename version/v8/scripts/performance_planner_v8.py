@@ -99,6 +99,7 @@ def rank_providers(calls, rows, wall_ms, speedup, *, target_ms=None):
         raise ValueError("hypothetical provider speedup must exceed one")
     groups = {}
     previous_end = 0.0
+    has_cpu = None
     for op, row in zip(calls, rows, strict=True):
         elapsed = row["time_us"]
         if type(elapsed) not in (float, int) or not isfinite(elapsed) or elapsed < 0:
@@ -128,6 +129,17 @@ def rank_providers(calls, rows, wall_ms, speedup, *, target_ms=None):
         group = groups.setdefault(key, dict(selected_map=provider, kernel=row["kernel"],
                                             contract=key[2], row_reduction=key[3],
                                             call_indices=[], time_us=0.0))
+        # CK_PROFILE measures process CPU across all workers. Never treat
+        # absent CPU timers as zero or average per-call ratios.
+        if has_cpu is None:
+            has_cpu = "cpu_time_us" in row
+        if has_cpu != ("cpu_time_us" in row):
+            raise ValueError("incomplete CPU timing coverage")
+        if has_cpu:
+            cpu = row["cpu_time_us"]
+            if type(cpu) not in (float, int) or not isfinite(cpu) or cpu < 0:
+                raise ValueError("invalid CPU timer")
+            group["cpu_time_us"] = group.get("cpu_time_us", 0.0) + cpu
         group["time_us"] += elapsed
         group["call_indices"].append(op["idx"])
     total = sum(g["time_us"] for g in groups.values()) / 1000
@@ -142,6 +154,12 @@ def rank_providers(calls, rows, wall_ms, speedup, *, target_ms=None):
         share = ms / wall_ms
         bucket = physical.setdefault(group["kernel"], dict(kernel=group["kernel"], calls=0,
                                                           wall_share=0.0, groups=0))
+        if has_cpu:
+            group["average_cpu_cores"] = group["cpu_time_us"] / group["time_us"] if ms else None
+            for field in ("time_us", "cpu_time_us"):
+                bucket[field] = bucket.get(field, 0.0) + group[field]
+            bucket["average_cpu_cores"] = (bucket["cpu_time_us"] / bucket["time_us"]
+                                           if bucket["time_us"] else None)
         bucket["wall_share"] += share
         bucket["calls"] += len(group["call_indices"])
         bucket["groups"] += 1
