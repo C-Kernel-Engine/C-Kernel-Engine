@@ -1489,6 +1489,17 @@ test-v8-serve-localhost-e2e:
 	$(PYTHON) $(PYTHONFLAGS) -m pytest -q tests/test_v8_serve_localhost_e2e.py
 	$(PYTHON) $(PYTHONFLAGS) version/v8/scripts/test_serve_localhost_e2e.py
 
+ARM_Q5_PLAN_DIR := $(BUILD_DIR)/arm-q5
+.PHONY: performance-plan-arm-q5
+performance-plan-arm-q5:
+	@grep -qw asimddp /proc/cpuinfo || { echo "Requires Linux AArch64 with dot product"; exit 1; }
+	@set -e; for variant in generic strided sdot; do \
+	  arch=armv8-a; stride=0; dir="$(ARM_Q5_PLAN_DIR)/$$variant"; \
+	  case $$variant in strided) stride=1;; sdot) arch=armv8.2-a+dotprod;; esac; \
+	  $(MAKE) BUILD_DIR="$$dir" CK_ARM_NATIVE=0 CK_ARM_ARCH="$$arch" CK_ARM_Q5K_STRIDED=$$stride NATIVE_TUNE_FLAGS_SUPPORTED=-mtune=generic "$$dir/libckernel_engine.so"; \
+	done
+	OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 CK_NUM_THREADS=1 $(PYTHON) benchmarks/plan_arm_q5.py --builds $(ARM_Q5_PLAN_DIR) --out $(BUILD_DIR)/arm_q5_plan.json $(PLAN_ARGS)
+
 .PHONY: performance-plan-projections
 performance-plan-projections: $(BUILD_DIR)/libckernel_engine.so
 	$(PYTHON) benchmarks/sweep_projection_contracts.py --lib $< --out $(BUILD_DIR)/projection_contracts.json $(PLAN_ARGS)

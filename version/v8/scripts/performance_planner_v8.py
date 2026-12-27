@@ -284,3 +284,49 @@ def q6_geometry_header(routes):
         lines.append(f"    if (m == {m} && n == {n} && k == {k} && workers == {workers}) "
                      f"{{ *tm = {tm}; *tn = {tn}; return 1; }}")
     return "\n".join(lines + ["    return 0;", "}", ""])
+
+
+def verified_arm_gemv(geometry, trials, *, min_gain=1.05):
+    """Recommend within one exact reduction, CPU, shape and pair of fresh inputs."""
+    if not isfinite(min_gain) or min_gain < 1:
+        raise ValueError("invalid minimum gain")
+    paths = geometry["compiled_paths"]
+    names = [path["provider"] for path in paths]
+    if not names or len(set(names)) != len(names) or set(trials) != set(names):
+        raise ValueError("missing or duplicate provider")
+    baseline = geometry["reference"]
+    if baseline not in trials:
+        raise ValueError("missing reference")
+    ref_runs = trials[baseline]
+    if len(ref_runs) != 2 or ref_runs[0]["seed"] == ref_runs[1]["seed"]:
+        raise ValueError("expected distinct calibration and holdout seeds")
+    reduction = next(p["reduction"] for p in paths if p["provider"] == baseline)
+    rejected, times = {}, {}
+    for path in paths:
+        name = path["provider"]
+        runs = trials[name]
+        if len(runs) != 2:
+            raise ValueError("expected calibration and holdout")
+        pair = []
+        for run, ref in zip(runs, ref_runs):
+            samples = run["samples_ns"]
+            if run["seed"] != ref["seed"] or len(samples) != len(ref["samples_ns"]):
+                raise ValueError("unmatched inputs or sample counts")
+            if len(samples) < 3 or any(type(x) is not int or x <= 0 for x in samples):
+                raise ValueError("invalid timing samples")
+            pair.append(median(samples))
+        times[name] = pair
+        if path["reduction"] != reduction:
+            rejected[name] = "different reduction"
+        elif any(run["exact"] is not True for run in runs):
+            rejected[name] = "byte mismatch"
+    if baseline in rejected:
+        raise ValueError("invalid reference")
+    for name in names:
+        if name != baseline and name not in rejected and any(
+                b <= c or b / c < min_gain for b, c in zip(times[baseline], times[name])):
+            rejected[name] = "insufficient gain on calibration or holdout"
+    chosen = min((n for n in names if n not in rejected), key=lambda n: (times[n][0], n))
+    return dict(provider=chosen, required_reduction=reduction, rejected=rejected,
+                median_ns=times, minimum_gain=min_gain,
+                holdout_speedup=times[baseline][1] / times[chosen][1])
