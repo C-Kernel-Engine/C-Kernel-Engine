@@ -1281,6 +1281,29 @@ make performance-plan-placement PLAN_ARGS="--singles --iters 15"</code></pre>
     an assumed shared cache. Repeat under representative co-tenant load
     before deploying on systems with unified CPU and GPU memory.</p>
 
+  <h2 id="arm-q5-strided">Choose a Q5_K reduction on AArch64</h2>
+  <p>Compare the row dot used by the Q5_K GEMV and GEMM adapters with the generic
+    implementation in the same build. By default, a build with Arm dot-product
+    instructions uses SDOT, which groups four consecutive products in each lane.
+    A baseline Arm build uses the generic row dot. The optional strided NEON
+    implementation groups positions l, l+8, l+16 and l+24 within each 32-value
+    group, as the generic implementation does. It widens the integer partial sums
+    before scaling and uses the same floating-point expressions for accumulation.</p>
+  <pre><code>make CK_ARM_Q5K_STRIDED=1 build/libckernel_engine.so
+CK_REQUIRE_Q5K_STRIDED=1 python3 -m pytest -q unittest/test_q5_k_q8_k_neon_parity.py</code></pre>
+  <p>On a compatible target add <code>CK_ARM_ARCH=armv8.2-a+dotprod</code> to keep
+    dot-product instructions available to other kernels. Set the same options when
+    the compiler rebuilds the runtime. Check <code>ck_q5_k_provider_name()</code>
+    for <code>q5_k_q8_k_neon_strided</code>. Run a fresh process with
+    <code>CK_DEBUG_Q5K_GENERIC_DOT=1</code> for the generic control. Keep compiler
+    contraction flags, input bytes, thread count and affinity fixed. Rebuild without
+    the strided option to restore the default. Verify the library inside the deployed
+    bundle as well as the one in the build directory.</p>
+  <p>Byte comparisons in this test apply to the generic and strided row dot for
+    the tested inputs and compiler. They do not certify other reduction trees,
+    all model outputs or equivalence to x86 FMA. Run a fixed-token replay before
+    comparing model latency. A change in generated length can dominate wall time.</p>
+
   <h2 id="matched-gemv">Compare quantized CPU projections with llama.cpp</h2>
   <p>Build the pinned CPU oracle as described in the <a href="testing.html">testing guide</a>.
     Select one available Linux CPU and run the offline comparison.</p>
