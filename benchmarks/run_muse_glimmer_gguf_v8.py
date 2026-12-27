@@ -41,7 +41,7 @@ def bind_engine(path):
         "swiglu_forward": [ptr, ptr, integer, integer],
         "rope_precompute_cache_llama_cpu": [ptr, ptr, integer, integer, real, integer, ptr, real],
         "rope_forward_qk_pairwise_llama_cpu": [ptr] * 4 + [integer] * 7,
-        "attention_forward_decode_head_major_gqa_flash": [ptr] * 4 + [integer] * 6,
+        "attention_gqa_ring_append_f32": [ptr] * 6 + [integer] * 6,
     }.items():
         fn = getattr(lib, name)
         fn.argtypes = signature
@@ -241,9 +241,9 @@ class Decoder:
         q = self.norm(q, self.w[p + "q_norm"], self.eps)
         k = self.norm(k, self.w[p + "k_norm"], self.eps)
         out = np.empty_like(q)
-        for j in range(len(q)):
-            pos = self.pos + j
-            if self.sliding[i]:
+        if self.sliding[i]:
+            for j in range(len(q)):
+                pos = self.pos + j
                 self.lib.rope_forward_qk_pairwise_llama_cpu(
                     q[j].ctypes.data,
                     k[j].ctypes.data,
@@ -257,25 +257,12 @@ class Decoder:
                     pos,
                     128,
                 )
-            keys, values = self.cache[i]
-            # RoPE uses absolute positions. Attention over a full ring is invariant
-            # to a common permutation of its keys and values.
-            capacity = keys.shape[1]
-            slot = pos % capacity
-            keys[:, slot] = k[j].reshape(2, 128)
-            values[:, slot] = v[j].reshape(2, 128)
-            self.lib.attention_forward_decode_head_major_gqa_flash(
-                q[j].ctypes.data,
-                keys.ctypes.data,
-                values.ctypes.data,
-                out[j].ctypes.data,
-                32,
-                2,
-                min(pos + 1, capacity),
-                capacity,
-                128,
-                128,
-            )
+        keys, values = self.cache[i]
+        self.lib.attention_gqa_ring_append_f32(
+            q.ctypes.data, k.ctypes.data, v.ctypes.data,
+            keys.ctypes.data, values.ctypes.data, out.ctypes.data,
+            len(q), 32, 2, 128, self.pos, keys.shape[1],
+        )
         with np.errstate(over="ignore"):
             out /= 1 + np.exp(-gate)
         return self.project(out, p + "output")[0]

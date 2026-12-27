@@ -1,4 +1,4 @@
-"""Run the same 32-token prefill and 8 decode steps as bench_muse_glimmer_llama.cpp."""
+"""Run the same prefill and 8 decode steps as bench_muse_glimmer_llama.cpp."""
 
 import argparse
 import json
@@ -13,26 +13,37 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "benchmarks"))
 from run_muse_glimmer_gguf_v8 import Decoder, bind_engine
+sys.path.insert(0, str(ROOT / "version/v8/scripts"))
+from performance_planner_v8 import gqa_ring_plan
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("model")
     parser.add_argument("--reference", type=Path, help="stdout of bench_muse_glimmer_llama")
+    parser.add_argument("--rollover-ids", type=Path, help="2304 whitespace-separated token IDs")
     args = parser.parse_args()
     lib = bind_engine(ROOT / "build/libckernel_engine.so")
     reader = gguf.GGUFReader(args.model)
     results = []
     prompt = [200000, *range(951, 982)]
-    for _ in range(6):
-        decoder = Decoder(reader, lib, 512)
+    if args.rollover_ids:
+        prompt = list(map(int, args.rollover_ids.read_text().split()))
+        if len(prompt) != 2304 or any(not 0 <= token < 202048 for token in prompt):
+            parser.error("expected exactly 2304 valid token IDs")
+    for _ in range(2 if args.rollover_ids else 6):
+        decoder = Decoder(reader, lib, 2560 if args.rollover_ids else 512)
         start = time.perf_counter()
-        ids = [int(np.argmax(decoder.step(prompt)))]
+        offset = 0
+        while offset + 256 < len(prompt):
+            decoder.step(prompt[offset:offset+256], logits=False)
+            offset += 256
+        ids = [int(np.argmax(decoder.step(prompt[offset:])))]
         mid = time.perf_counter()
         for _ in range(8):
             ids.append(int(np.argmax(decoder.step(ids[-1:]))))
         end = time.perf_counter()
-        results.append({"ids": ids, "pp": 32 / (mid - start), "tg": 8 / (end - mid)})
+        results.append({"ids": ids, "pp": len(prompt) / (mid - start), "tg": 8 / (end - mid)})
     report = {"cke": results}
     if args.reference:
         ref = []
@@ -44,11 +55,17 @@ def main():
                 {"ids": list(map(int, fields[:9])), "pp": float(fields[10]), "tg": float(fields[12])}
             )
         if len(ref) != len(results):
-            raise ValueError("expected six reference runs")
+            raise ValueError(f"expected {len(results)} reference runs")
         report["llama"] = ref
     for name, runs in list(report.items()):
         report[name + "_warm_median"] = {
             key: statistics.median(r[key] for r in runs[1:]) for key in ("pp", "tg")
+        }
+    if args.rollover_ids:
+        report["attention_plan"] = {
+            name: [gqa_ring_plan(256, 32, 2, 128, pos, capacity)
+                   for pos in range(0, len(prompt), 256)]
+            for name, capacity in (("sliding", 2048), ("global", 2560))
         }
     print(json.dumps(report, indent=2))
     if args.reference and any(a["ids"] != b["ids"] for a, b in zip(results, ref)):
