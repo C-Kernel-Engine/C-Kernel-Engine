@@ -1041,7 +1041,9 @@ permalink: /q6-prefill-roofline/
     <p>Build the normal engine first. Pin one hardware thread per physical core and use the same worker count and CPU set when replaying the profile. This example uses the two CCDs of a Ryzen 9950X3D.</p>
     <pre><code>taskset -c 16-31 make performance-plan-q4 PLAN_ARGS="--workers 16 --iters 30 --header build/q4-local.h"
 make -B CC="gcc -include $PWD/build/q4-local.h" build/libckernel_engine.so</code></pre>
-    <p>The planner rotates through 16 projections from Muse, Qwen3, Gemma3 and Llama3. It compares the production pairwise dispatcher with a prepacked 16-lane, four-row AVX-512 VNNI kernel. Each pair must be byte-identical, including bias. Median speedup must reach 1.05× on alternating training and holdout pairs and overall, with at least 80% holdout wins. The opt-in header matches M, N, K and workers. It preserves existing map routes and requires the ISA at runtime. Rebuild without the header when changing CPU, compiler or affinity. Set CK_DISABLE_Q4K_AVX512_X16_PREFILL=1 to disable planned dispatch.</p>
+    <p>The planner rotates through 17 distinct projections from Muse, Qwen3, Qwen3-VL, Gemma3 and Llama3. To measure the 128-row Qwen3-VL-8B image segment on six workers, use <code>--family qwen3vl --tokens 128 --workers 6</code>. This includes the fused 24576 × 4096 gate and up projection. Repeating <code>--family</code> measures each shared shape once. Each report row lists all matching requested families in <code>families</code> and retains the first in <code>family</code>.</p>
+    <p>Before deploying a header, replay the full request with and without planned dispatch. A 4 + 128 + 18 row multimodal prompt can use x16 for the image and x8 for the trailing text. The model may have to pack the same weights twice. The warm projection timings exclude that cost. Use <code>CK_DEBUG_Q4K_PREFILL_DISPATCH=1</code> on a separate run to confirm the selected paths.</p>
+    <p>The planner compares the production pairwise dispatcher with a prepacked 16-lane, four-row AVX-512 VNNI kernel. Each pair must be byte-identical, including bias. Median speedup must reach 1.05× on alternating training and holdout pairs and overall, with at least 80% holdout wins. The opt-in header matches M, N, K and workers. It preserves existing map routes and requires the ISA at runtime. Rebuild without the header when changing CPU, compiler or affinity. Set CK_DISABLE_Q4K_AVX512_X16_PREFILL=1 to disable planned dispatch.</p>
     <p>On UD-Q4_K_XL with the separate Muse 1.5 benchmark, a 32-token prompt and eight decode steps, CKE reached 60.78 prefill and 2.84 decode tokens/s versus llama.cpp at 58.90 and 2.99. These are five warm medians. One CKE prefill fell to 46.10. First prefill with packing reached only 16.40 versus 53.20. Keep the original GGUF and a second packed copy of selected matrices in the memory budget. See <code>docs/notes/artifacts/packed_q4_ryzen_2026-12-27.json</code> for timings and greedy decisions. The other families have projection evidence only.</p>
     <h3>Shared projection gate</h3>
     <pre><code>taskset -c 16 make gate-quantized-projections PLAN_ARGS="--out build/reference.json --iters 51"
@@ -1353,6 +1355,18 @@ CK_REQUIRE_Q5K_STRIDED=1 python3 -m pytest -q unittest/test_q5_k_q8_k_neon_parit
     reductions. Compare the corresponding generated call and its measured time
     share before proposing a route. These warm matrix-vector measurements
     exclude expert routing, repacking, multithreading and serving.</p>
+
+  <h2 id="pool-occupancy">Check worker utilization before changing reductions</h2>
+  <p>With a complete CK_PROFILE JSON capture and call IR, X-Ray's <code>--plan-speedup</code> report includes
+    <code>average_cpu_cores</code> for each provider and physical symbol when CPU timers are present.
+    This is summed process CPU time divided by summed elapsed time. Compare it with the assigned physical
+    cores on an isolated run. Spinning and other process threads also consume CPU. Check pool dispatch
+    time and completion waits separately before attributing a gap to synchronization.</p>
+  <p>Measure both first use and warm calls. Short prompt segments can require an additional Q4_K metadata
+    layout. On a cache miss the x8 metadata packer now splits large weights at eight-row boundaries using
+    the existing pool, with a 512 KiB threshold and at least 256 KiB per worker. Tiny and nested calls
+    keep the serial packer. Check packed bytes and partial groups with
+    <code>python -m pytest tests/test_v8_q4k_decode_m2.py</code>.</p>
 
   <h2 id="q4-pack">Measure Q4_K x16 packing</h2>
   <p>Keep a copy of the baseline engine before rebuilding with the same flags.
