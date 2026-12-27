@@ -341,6 +341,44 @@ void pack_q4_k_to_packed_vnni_x8(const void *src, void *dst, int N, int K)
     }
 }
 
+#if defined(CK_HAS_AVX512_VNNI_512)
+/* Transpose sixteen rows of sixteen 32-bit segments into lane-major
+ * dot-product inputs. Within each quartet, unpack words then doublewords.
+ * The final shuffles join the four 128-bit quartets of each segment. */
+static inline void pack_q4_segments_x16(const block_q4_K *src, int stride,
+                                         uint8_t *dst, int offset)
+{
+    __m512i columns[4][4];
+    for (int group = 0; group < 4; ++group) {
+        const block_q4_K *base = src + (size_t)group * 4 * stride;
+        const __m512i a = _mm512_loadu_si512(base[0].qs + offset);
+        const __m512i b = _mm512_loadu_si512(base[stride].qs + offset);
+        const __m512i c = _mm512_loadu_si512(base[2*stride].qs + offset);
+        const __m512i d = _mm512_loadu_si512(base[3*stride].qs + offset);
+        const __m512i ab0 = _mm512_unpacklo_epi32(a, b);
+        const __m512i ab1 = _mm512_unpackhi_epi32(a, b);
+        const __m512i cd0 = _mm512_unpacklo_epi32(c, d);
+        const __m512i cd1 = _mm512_unpackhi_epi32(c, d);
+        columns[0][group] = _mm512_unpacklo_epi64(ab0, cd0);
+        columns[1][group] = _mm512_unpackhi_epi64(ab0, cd0);
+        columns[2][group] = _mm512_unpacklo_epi64(ab1, cd1);
+        columns[3][group] = _mm512_unpackhi_epi64(ab1, cd1);
+    }
+    for (int j = 0; j < 4; ++j) {
+        const __m512i *v = columns[j];
+        const __m512i lo0 = _mm512_shuffle_i32x4(v[0], v[1], 0x44);
+        const __m512i lo1 = _mm512_shuffle_i32x4(v[2], v[3], 0x44);
+        const __m512i hi0 = _mm512_shuffle_i32x4(v[0], v[1], 0xee);
+        const __m512i hi1 = _mm512_shuffle_i32x4(v[2], v[3], 0xee);
+        uint8_t *out = dst + offset*16 + j*64;
+        _mm512_storeu_si512(out,       _mm512_shuffle_i32x4(lo0, lo1, 0x88));
+        _mm512_storeu_si512(out + 256, _mm512_shuffle_i32x4(lo0, lo1, 0xdd));
+        _mm512_storeu_si512(out + 512, _mm512_shuffle_i32x4(hi0, hi1, 0x88));
+        _mm512_storeu_si512(out + 768, _mm512_shuffle_i32x4(hi0, hi1, 0xdd));
+    }
+}
+#endif
+
 void pack_q4_k_to_packed_vnni_x16(const void *src, void *dst, int N, int K)
 {
     if (!src || !dst || N <= 0 || K <= 0 || (K % QK_K) != 0) {
@@ -350,9 +388,6 @@ void pack_q4_k_to_packed_vnni_x16(const void *src, void *dst, int N, int K)
     block_q4_K_packed_vnni_x16 *out = (block_q4_K_packed_vnni_x16 *)dst;
     const int blocks_per_row = K / QK_K;
     const int groups = (N + 15) / 16;
-    memset(out, 0,
-           (size_t)groups * (size_t)blocks_per_row * sizeof(*out));
-
     for (int group = 0; group < groups; ++group) {
         const int n0 = group * 16;
         const int active = (n0 + 16 <= N) ? 16 : (N - n0);
@@ -360,6 +395,8 @@ void pack_q4_k_to_packed_vnni_x16(const void *src, void *dst, int N, int K)
             block_q4_K_packed_vnni_x16 *packed =
                     out + (size_t)group * (size_t)blocks_per_row +
                     (size_t)block;
+            if (active != 16) memset(packed, 0, sizeof(*packed));
+            else memset(packed->reserved, 0, sizeof(packed->reserved));
             packed->active = (uint8_t)active;
             for (int lane = 0; lane < active; ++lane) {
                 const block_q4_K *source =
@@ -374,6 +411,9 @@ void pack_q4_k_to_packed_vnni_x16(const void *src, void *dst, int N, int K)
                     packed->sc[subblock][lane] = scales[subblock];
                     packed->m[subblock][lane] = mins[subblock];
                 }
+#if defined(CK_HAS_AVX512_VNNI_512)
+                if (active == 16) continue;
+#endif
                 for (int pair = 0; pair < QK_K / 64; ++pair) {
                     for (int segment = 0; segment < 8; ++segment) {
                         memcpy(packed->qs + (size_t)pair * 512u +
@@ -385,6 +425,13 @@ void pack_q4_k_to_packed_vnni_x16(const void *src, void *dst, int N, int K)
                     }
                 }
             }
+#if defined(CK_HAS_AVX512_VNNI_512)
+            if (active == 16) {
+                const block_q4_K *first = in + (size_t)n0 * blocks_per_row + block;
+                pack_q4_segments_x16(first, blocks_per_row, packed->qs, 0);
+                pack_q4_segments_x16(first, blocks_per_row, packed->qs, 64);
+            }
+#endif
         }
     }
 }

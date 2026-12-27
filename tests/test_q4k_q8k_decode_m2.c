@@ -15,13 +15,11 @@ void gemm_nt_q4_k_packed_meta_x8_q8_k_gemv_order_m2(
     const void *, const void *, const float *, float *, int, int, int);
 void gemm_nt_q4_k_packed_meta_x8_q8_k_gemv_order_m2_strided(
     const void *, const void *, const float *, float *, int, int, int, int);
-#if defined(__AVX512VNNI__)
 size_t q4_k_packed_vnni_x16_block_size(void);
 int ck_q4k_packed_vnni_x16_available(void);
 void pack_q4_k_to_packed_vnni_x16(const void *, void *, int, int);
 void gemm_nt_q4_k_packed_vnni_x16_q8_k_gemv_order(
     const void *, const void *, const float *, float *, int, int, int);
-#endif
 
 static uint32_t next_u32(uint32_t *state) {
     *state ^= *state << 13;
@@ -82,6 +80,30 @@ static void raw_reference(const block_q4_K *weights, const block_q8_K *x,
                 (value - minimum) + (bias ? bias[col] : 0.0f);
         }
     }
+}
+
+/* Every active dword must be transposed without changing nibble order.
+ * Inactive lanes and reserved bytes must be zero even on reused storage. */
+static int check_segments(const block_q4_K *weights, const uint8_t *panels, int n, int blocks) {
+    const size_t bytes = q4_k_packed_vnni_x16_block_size();
+    if (bytes != 2384) return 0;
+    for (int base = 0; base < n; base += 16) {
+        const int active = n - base < 16 ? n - base : 16;
+        for (int b = 0; b < blocks; ++b) {
+            const uint8_t *panel = panels + ((size_t)(base / 16) * blocks + b) * bytes;
+            if (panel[bytes-16] != active) return 0;
+            for (int j = 1; j <= 15; ++j)
+                if (panel[bytes-j] != 0) return 0;
+            for (int lane = 0; lane < 16; ++lane) {
+                for (int i = 0; i < 128; ++i) {
+                    const uint8_t expected = lane < active
+                        ? weights[(size_t)(base+lane)*blocks+b].qs[i] : 0;
+                    if (panel[320 + (i/4)*64 + lane*4 + i%4] != expected) return 0;
+                }
+            }
+        }
+    }
+    return 1;
 }
 
 static int run_case(int n, int k, int with_bias) {
@@ -167,15 +189,22 @@ static int run_case(int n, int k, int with_bias) {
         fprintf(stderr, "raw Q4_K reference differs: N=%d K=%d bias=%d\n", n, k, with_bias);
         pass = 0;
     }
-#if defined(__AVX512VNNI__)
-    if (ck_q4k_packed_vnni_x16_available()) {
+    {
         const size_t x16_bytes = (size_t)((n + 15) / 16) * (size_t)blocks *
                                  q4_k_packed_vnni_x16_block_size();
         void *packed_x16 = calloc(1, x16_bytes);
         float *x16_output = calloc((size_t)2 * (size_t)n, sizeof(float));
         if (!packed_x16 || !x16_output) pass = 0;
         else {
+            memset(packed_x16, 0xa5, x16_bytes);
             pack_q4_k_to_packed_vnni_x16(weights, packed_x16, n, k);
+            if (!check_segments(weights, packed_x16, n, blocks)) {
+                fprintf(stderr, "x16 segment mismatch: N=%d K=%d\n", n, k);
+                pass = 0;
+            }
+        }
+#if defined(__AVX512VNNI__)
+        if (packed_x16 && x16_output && ck_q4k_packed_vnni_x16_available()) {
             gemm_nt_q4_k_packed_vnni_x16_q8_k_gemv_order(
                 x, packed_x16, bias, x16_output, 2, n, k);
             if (memcmp(x16_output, actual, output_bytes) != 0) {
@@ -184,9 +213,9 @@ static int run_case(int n, int k, int with_bias) {
                 pass = 0;
             }
         }
+#endif
         free(packed_x16); free(x16_output);
     }
-#endif
     for (int i = 0; i < 2 * stride; ++i) strided[i] = 77.0f;
     gemm_nt_q4_k_packed_meta_x8_q8_k_gemv_order_m2_strided(
         x, packed, bias, strided, 2, n, k, stride);
@@ -233,7 +262,7 @@ static int run_case(int n, int k, int with_bias) {
 }
 
 int main(void) {
-    const int ns[] = {1, 7, 8, 9, 17, 32};
+    const int ns[] = {1, 7, 8, 9, 15, 16, 17, 31, 32, 33};
     const int ks[] = {256, 512, 1024, 5120};
     for (size_t i = 0; i < sizeof(ns) / sizeof(ns[0]); ++i) {
         for (size_t j = 0; j < sizeof(ks) / sizeof(ks[0]); ++j) {
