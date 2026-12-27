@@ -6,6 +6,38 @@ permalink: /q6-prefill-roofline/
 
 <div class="container">
   <h1>Q6_K Prefill Roofline Notes</h1>
+  <section id="vision-comparison">
+    <h2>Compare CPU vision runtimes and resident replay</h2>
+    <p>Run the same receipt question through four local CLIs on Linux. Provision the
+      Qwen3-VL-8B-Instruct Q4_K_M GGUF, its Q8_0 projector and a pixel-identical PNG
+      of <code>version/v8/test_assets/v8_ocr_receipt.ppm</code>. The benchmark checks
+      the pixels with Pillow. Use CPU builds of llama-mtmd-cli from llama.cpp
+      c0c90515ab6c9f3c891e6a8e138d6f5a55d83c61 and ik_llama.cpp
+      2bdaeff87b60f04b25577d7fc27b01fe4124243b, plus llamafile 0.10.7 thin.
+      Treat all executables as trusted local inputs. Only the benchmark invokes external engines.</p>
+    <pre><code>taskset -c 2-7 python benchmarks/compare_vision_cli.py --workers 6 \
+  --model "$MODEL" --mmproj "$PROJECTOR" --png receipt.png \
+  --llama "$LLAMA" --ik "$IK" --llamafile "$LLAMAFILE" --out comparison.json</code></pre>
+    <p>Use an isolated CKE cache. Round zero warms artifacts and the file cache.
+      The measured rounds rotate process order, require the answer 17 and check
+      CKE token IDs, reported top logits and stop reason. Commands, file hashes,
+      CPU affinity and CPU seconds per wall second accompany the samples.
+      Log the compiler flags, source revisions, machine and competing workloads separately.
+      CLI startup and model preparation are included. Verify numerical equivalence
+      separately with X-Ray. Cross-engine tokenization and logits may differ.</p>
+    <p>Point WORKDIR at the CKE multimodal_bridge directory of that run. Keep the
+      same environment, weights, geometry header, compiler and worker count.</p>
+    <pre><code>CK_NUM_THREADS=6 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 taskset -c 2-7 python benchmarks/replay_vision_resident.py \
+  --workdir "$WORKDIR" --model "$MODEL" --mmproj "$PROJECTOR" --out replay.json --steps 32</code></pre>
+    <p>Use zero steps for the greedy receipt answer. Positive steps force alternating
+      answer IDs. The bridge samples one extra ID so the requested number of decode
+      calls actually executes. Compare the two in-process modes after excluding round
+      zero in each. Both execute the whole visual and text prompt. The resident mode
+      retains model initialization. Embeddings and returned logits must match byte for
+      byte. Timers omit process launch and artifact preparation. This synchronous
+      experiment excludes HTTP serving, cross-request prefix reuse and concurrency.</p>
+  </section>
+
   <section id="packed-q4">
     <h2>Profile packed Q4_K prefill</h2>
     <p>Build the normal engine first. Pin one hardware thread per physical core and use the same worker count and CPU set when replaying the profile. This example uses the two CCDs of a Ryzen 9950X3D.</p>

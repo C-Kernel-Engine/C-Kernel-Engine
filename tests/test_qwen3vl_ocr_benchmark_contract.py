@@ -64,6 +64,7 @@ class Qwen3VLOcrBenchmarkContractTests(unittest.TestCase):
                     bridge_runtime="decode-staged",
                     bridge_generation_mode="incremental-decode",
                     vision_activation_prefs=[],
+                    gemm_schedule="auto",
                     profile_decoder=False,
                     timeout=60,
                 )
@@ -72,6 +73,40 @@ class Qwen3VLOcrBenchmarkContractTests(unittest.TestCase):
         index = command.index("--chat-template")
         self.assertEqual(command[index + 1], "qwen3vl")
         self.assertEqual(os.path.basename(command[1]), "ck_run_v8.py")
+
+
+    def test_four_runtime_receipt(self):
+        from benchmarks.compare_vision_cli import check, commands, QUESTION
+        args = mock.Mock(workers=6, model="m", mmproj="v", png="p",
+                         llama="ll", ik="ik", llamafile=Path("file"))
+        cmds = commands(args)
+        self.assertEqual(cmds["ik"][cmds["ik"].index("-p")+1], "<__media__>" + QUESTION)
+        self.assertEqual(cmds["llama"][cmds["llama"].index("-p")+1], QUESTION)
+        for name in ("llama", "ik", "llamafile"):
+            self.assertIn("--no-mmproj-offload", cmds[name])
+        self.assertEqual(check("llama", "17\n", ""), {})
+        self.assertEqual(check("ik", "", "warmup: flash attention is disabled\n17\nllama_print_timings:"), {})
+        for name in cmds:
+            with self.assertRaises(ValueError):
+                check(name, "unrelated 17", "17")
+
+    def test_resident_decode_steps(self):
+        from array import array
+        from benchmarks import replay_vision_resident as replay
+        fixture = {"prefix_tokens": 4, "generated_token_ids": [16, 22],
+                   "prompt_tokens_before_image": [1], "prompt_tokens_after_image": [2],
+                   "prefix_text_pos": 3, "prefix_decode_policy": "causal_mixed_prefix",
+                   "stop_token_ids": [3]}
+        vision = dict(embeddings=array("f", [1]*4), prefix_tokens=4, embed_dim=1,
+                      prefix_grid_x=2, prefix_grid_y=2, timings={})
+        result = dict(generated_token_ids=[16, 22, 16], timings={}, logits=array("f", [1]))
+        with mock.patch.object(replay.bridge, "_run_encoder", return_value=vision), \
+             mock.patch.object(replay.bridge, "_run_decoder", return_value=result) as decode:
+            replay.run({}, {}, fixture, Path("receipt"), None, 2)
+            self.assertEqual(decode.call_args.kwargs["forced_generation_token_ids"], [16, 22, 16])
+            result["logits"][0] = float("nan")
+            with self.assertRaises(ValueError):
+                replay.run({}, {}, fixture, Path("receipt"), None, 2)
 
 
 if __name__ == "__main__":
