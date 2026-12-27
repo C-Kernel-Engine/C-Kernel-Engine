@@ -109,6 +109,11 @@ jobs:
             unittest/test_q5_k_q8_k_neon_parity.py \
             unittest/test_q5_1_q8_1_neon_parity.py
 
+      - name: Check the optional strided Q5_K reduction against generic bytes
+        run: |
+          make CK_ARM_Q5K_STRIDED=1 NATIVE_TUNE_FLAGS_SUPPORTED="-mtune=generic" build/libckernel_engine.so
+          CK_REQUIRE_Q5K_STRIDED=1 python -m pytest -q unittest/test_q5_k_q8_k_neon_parity.py
+
       - name: Rebuild engine with ARM dot-product ISA and rerun NEON parity
         # Baseline armv8-a builds keep the scalar Q4_K dot (no SDOT); this
         # build enables __ARM_FEATURE_DOTPROD so the NEON parity assertions

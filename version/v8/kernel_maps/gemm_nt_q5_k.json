@@ -189,10 +189,10 @@
     ]
   },
   "tests": {
-    "unit": ["tests/test_v8_circuit_providers.py"],
+    "unit": ["unittest/test_q5_k_q8_k_neon_parity.py", "tests/test_v8_circuit_providers.py"],
     "parity": [
       {"kind": "llamacpp", "command": "make test-q5k-q8k-llama-production", "tolerance": "0"}
     ]
   },
-  "notes": "GEMM adapter for Q5_K weights and FP32 input. Each FP32 activation row is quantized internally to canonical Q8_K before the llama-compatible Q5_K x Q8_K dot product."
+  "notes": "GEMM adapter for Q5_K weights and FP32 input. Each FP32 activation row is quantized internally to canonical Q8_K before the llama-compatible Q5_K x Q8_K dot product. On AArch64, CK_ARM_Q5K_STRIDED=1 builds the row dot with eight strided NEON lanes. The SDOT default groups consecutive terms. Compare the strided dot against CK_DEBUG_Q5K_GENERIC_DOT=1 under the same compiler contraction policy."
 }

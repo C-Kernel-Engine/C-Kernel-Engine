@@ -1,7 +1,8 @@
 """NEON parity tests for the Q5_K x Q8_K dot on AArch64.
 
-Covers dot_q5_k_q8_k_row_neon_sdot in src/kernels/gemm_kernels_q5_k.c
-(gated on __ARM_FEATURE_DOTPROD):
+Covers dot_q5_k_q8_k_row_neon in src/kernels/gemm_kernels_q5_k.c.
+CK_ARM_Q5K_STRIDED=1 opts into widening NEON with generic lane grouping.
+CK_REQUIRE_Q5K_STRIDED=1 checks the provider and requires byte parity.
 
 1. Provider truthfulness: ck_q5_k_provider_name reports
    "q5_k_q8_k_neon_sdot" on dot-product builds and "q5_k_q8_k_ref" on
@@ -194,6 +195,9 @@ class TestQ5KQ8KNeonParity(unittest.TestCase):
         cls.lib.ck_q5_k_provider_name.restype = ctypes.c_char_p
         cls.rng = np.random.default_rng(20261024)
         cls.provider = cls.lib.ck_q5_k_provider_name().decode()
+        cls.strided = cls.provider == "q5_k_q8_k_neon_strided"
+        if os.environ.get("CK_REQUIRE_Q5K_STRIDED") == "1" and not cls.strided:
+            raise AssertionError(f"expected strided NEON, got {cls.provider}")
         cls.has_sdot = cls.provider == "q5_k_q8_k_neon_sdot"
         # Optimized-lane enforcement: when CK_REQUIRE_Q5K_NEON=1 (set by the
         # nightly dotprod build step), failing to select the SDOT provider is
@@ -201,8 +205,8 @@ class TestQ5KQ8KNeonParity(unittest.TestCase):
         cls.require_neon = os.environ.get("CK_REQUIRE_Q5K_NEON", "") not in (
             "", "0")
 
-    def _require_or_skip_sdot(self) -> None:
-        if self.has_sdot:
+    def _require_or_skip_neon(self) -> None:
+        if self.has_sdot or self.strided:
             return
         if self.require_neon:
             self.fail("CK_REQUIRE_Q5K_NEON=1 but the engine dispatches "
@@ -215,9 +219,8 @@ class TestQ5KQ8KNeonParity(unittest.TestCase):
     # ---- provider selection -------------------------------------------
 
     def test_provider_names_are_truthful(self) -> None:
-        # Dispatch selects SDOT on dot-product builds and the generic scalar
-        # dot otherwise; it must honestly report which one.
-        self.assertIn(self.provider, ("q5_k_q8_k_neon_sdot", "q5_k_q8_k_ref"))
+        self.assertIn(self.provider, ("q5_k_q8_k_neon_sdot", "q5_k_q8_k_ref",
+                                      "q5_k_q8_k_neon_strided"))
 
     def test_forced_ref_escape_hatches(self) -> None:
         self.assertEqual(
@@ -252,6 +255,9 @@ class TestQ5KQ8KNeonParity(unittest.TestCase):
         # A/B against the generic scalar dot (subprocess, same inputs):
         # integer math is exact; only FP32 lane grouping can differ.
         y_generic = _gemv_generic_dot_via_subprocess(w, x, M, K)
+        if self.strided:
+            np.testing.assert_array_equal(y.view(np.uint32), y_generic.view(np.uint32),
+                                          err_msg=f"strided reduction drift ({label})")
         np.testing.assert_allclose(y, y_generic, rtol=RTOL, atol=ATOL,
                                    err_msg=f"dispatch vs generic dot ({label})")
 
@@ -266,8 +272,15 @@ class TestQ5KQ8KNeonParity(unittest.TestCase):
             with self.subTest(qh=pattern):
                 self._check_gemv(3, 2 * QK_K, pattern)
 
+    def test_multiblock_strided_reduction(self) -> None:
+        if not self.strided:
+            self.skipTest("requires CK_ARM_Q5K_STRIDED=1")
+        for k in (1280, 4096, 8192):
+            with self.subTest(k=k):
+                self._check_gemv(32, k)
+
     def test_gemm_nt_matches_oracle(self) -> None:
-        self._require_or_skip_sdot()
+        self._require_or_skip_neon()
         M, N, K = 3, 5, 2 * QK_K  # 3 activation rows, 5 weight rows
         rng = self.rng
         nb = K // QK_K

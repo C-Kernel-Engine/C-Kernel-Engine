@@ -246,6 +246,12 @@ INCLUDES := -Iinclude
 #   make CK_ARM_ARCH="armv9-a+sve2+dotprod+i8mm+bf16"   # NVIDIA GB10
 #   make CK_ARM_ARCH="armv8.2-a+dotprod"                # Neoverse N1/N2 CI
 ARM_ARCH_FLAGS :=
+ifeq ($(CK_ARM_Q5K_STRIDED),1)
+ifeq ($(IS_ARM_ARCH),)
+$(error CK_ARM_Q5K_STRIDED requires an AArch64 build)
+endif
+ARCH_DEFINES += -DCK_ARM_Q5K_STRIDED=1
+endif
 ifneq ($(IS_ARM_ARCH),)
 ifeq ($(CK_ARM_NATIVE),1)
 ARM_ARCH_FLAGS := $(call cc-option,-march=native)
