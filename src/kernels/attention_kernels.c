@@ -7843,7 +7843,11 @@ static void ck_attention_f16_prefill_qtile64_work(int ith, int nth, void *opaque
                 }
             }
 
-            for (int ik = 0; ik < kv_tokens; ik += CK_GGML_FA_TILE_KV) {
+            /* Skip wholly masked future tiles in both passes. Keep the boundary
+               tile intact so the row mask and reduction order stay unchanged. */
+            const int key_limit = args->block_bidirectional
+                ? kv_tokens : args->past_tokens + iq + tile_rows;
+            for (int ik = 0; ik < key_limit; ik += CK_GGML_FA_TILE_KV) {
                 const int kv_tile =
                     (kv_tokens - ik) < CK_GGML_FA_TILE_KV
                         ? (kv_tokens - ik)
@@ -7920,7 +7924,7 @@ static void ck_attention_f16_prefill_qtile64_work(int ith, int nth, void *opaque
             if (args->round_q_and_prob_f16) {
                 /* Global normalization is known only after every score tile; replay QK
                    into the existing tile scratch before FP16 probability conversion. */
-                for (int ik = 0; ik < kv_tokens; ik += CK_GGML_FA_TILE_KV) {
+                for (int ik = 0; ik < key_limit; ik += CK_GGML_FA_TILE_KV) {
                     const int kv_tile = kv_tokens - ik < CK_GGML_FA_TILE_KV
                         ? kv_tokens - ik : CK_GGML_FA_TILE_KV;
                     memset(k_tile, 0, (size_t) args->head_dim *
@@ -8126,6 +8130,8 @@ static void ck_attention_f16_prefill_gqa_reuse_work(int ith, int nth, void *opaq
             for (int local = 0; local < local_jobs; ++local) {
                 const int iq = local_iq[local];
                 const int tile_rows = local_rows[local];
+                /* Team members must still reach both shared-tile barriers. */
+                if (ik >= base->past_tokens + iq + tile_rows) continue;
                 float *q_tile = q_tiles +
                     (size_t) local * (size_t) args->query_tile_size *
                     (size_t) base->head_dim;
