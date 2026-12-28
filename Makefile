@@ -1925,6 +1925,7 @@ test-v8-qwen38-dense-contracts:
 test-v8-dense-vision-contracts:
 	@$(PYTHON) -m pytest -q \
 		tests/test_v8_vision_declarations.py \
+		tests/test_v8_xray_precision_sensitivity.py \
 		tests/test_v8_vision_checkpoint.py \
 		tests/test_v8_full_vision_xray.py \
 		tests/test_v8_visual_prefix.py \
