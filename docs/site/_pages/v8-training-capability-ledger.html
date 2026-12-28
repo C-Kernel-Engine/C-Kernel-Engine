@@ -1,11 +1,11 @@
 <!-- TITLE: v8 Training Kernel Capability Ledger -->
 <h1>v8 training kernel capability ledger</h1>
-<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>787d9fc4f79f2d8eb884667d017d420b8ebc593748aa1e3eb0b564cb95495343</code>; provider maps: 913.</p>
+<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>fea155b0eef2079d97cb1754c0586225fea7c228c60a7b28d31edfba1408822b</code>; provider maps: 915.</p>
 <p>This is a <strong>map inventory, not a training PASS</strong>. A backward declaration means a backward provider is registered; it does not prove matching geometry, selection by a generated circuit, or executed PyTorch parity. BF16-tagged includes storage or arithmetic tags. Quantized forward maps do not imply quantized-base gradients or QLoRA support. Direct executed evidence: <code>NOT_MEASURED_BY_MAP_INVENTORY</code>.</p>
 <p><strong>What gets a gradient?</strong> The six raw GGML GEMM backward providers compute the input gradient <code>dX = dY @ W</code> with frozen weights. The separate <code>packed_projection_backward</code> provider uses the formats listed below for generated LoRA. The base stays frozen while the FP32 adapters learn. See <code>tests/test_v8_provider_gradients.py</code> for direct kernel checks and <code>tests/test_v8_packed_lora_training.py</code> for generated training checks.</p>
 <p><strong>Authoring, lowering, and execution are separate.</strong> The public <code>cke.nn</code> module list below comes from its Python source. A class existing there does not establish that v8 can lower it, select a backward provider, or certify a generated training run. Exact kernel-map operation names are not automatically equivalent to Python modules.</p>
 <table class="table"><thead><tr><th>Dtype family</th><th>Provider maps</th><th>Forward or unspecified</th><th>Declared training forward</th><th>Declared backward</th><th>Backward-named without mode</th><th>Maps with registered tests</th></tr></thead><tbody>
-<tr><td>fp32-tagged</td><td>507</td><td>446</td><td>36</td><td>61</td><td>0</td><td>507</td></tr>
+<tr><td>fp32-tagged</td><td>509</td><td>448</td><td>36</td><td>61</td><td>0</td><td>509</td></tr>
 <tr><td>bf16-tagged</td><td>236</td><td>211</td><td>5</td><td>25</td><td>0</td><td>236</td></tr>
 <tr><td>quantized</td><td>144</td><td>135</td><td>1</td><td>9</td><td>0</td><td>144</td></tr>
 <tr><td>unspecified</td><td>26</td><td>26</td><td>1</td><td>0</td><td>0</td><td>26</td></tr>
@@ -13,7 +13,7 @@
 <h2>Inference maps with explicit training bindings</h2>
 <p>This narrower count starts from maps declaring inference. Each map counts once if it has a direct gradient binding, a managed training rule or a checked pointwise rewrite. Specialized layouts can share a derivative. Cache updates and integer routing may need a different training graph. An unpaired map needs review before a parity claim.</p>
 <table class="table"><thead><tr><th>Family</th><th>Inference maps</th><th>Explicit binding</th><th>Unpaired</th></tr></thead><tbody>
-<tr><td>fp32-tagged</td><td>329</td><td>23</td><td>306</td></tr>
+<tr><td>fp32-tagged</td><td>331</td><td>23</td><td>308</td></tr>
 <tr><td>bf16-tagged</td><td>167</td><td>9</td><td>158</td></tr>
 </tbody></table>
 <details><summary>Unpaired fp32-tagged inference maps</summary><ul>
@@ -305,6 +305,8 @@
 <li><code>sqrtsoftplus_topk_router_checked_f32</code></li>
 <li><code>standardize_vector_f32_checked</code></li>
 <li><code>stream_projection4_checked_f32</code></li>
+<li><code>stream_readout4_checked_f32</code></li>
+<li><code>stream_rescale4_checked_f32</code></li>
 <li><code>swiglu_forward_ggml</code></li>
 <li><code>tanh_strided_poly9_f32_checked</code></li>
 <li><code>tensor_axis_f32_checked</code></li>
@@ -1043,6 +1045,8 @@
 <tr><td>fp32-tagged</td><td>ssm_conv1d_backward</td><td>1</td><td>ssm_conv1d_backward</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>standardize_vector_f32_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>stream_projection4_checked</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>stream_readout4_checked</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>stream_rescale4_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>swiglu</td><td>4</td><td>swiglu_backward_exact</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>swiglu_backward</td><td>1</td><td>swiglu_backward</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>tanh_strided_checked</td><td>2</td><td>—</td><td>—</td></tr>
@@ -1148,7 +1152,7 @@
 <tr><td>unspecified</td><td>speculative_commit_or_reject</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>unspecified</td><td>tokenizer</td><td>1</td><td>—</td><td>—</td></tr>
 </tbody></table>
-<details><summary>All 913 provider maps</summary>
+<details><summary>All 915 provider maps</summary>
 <table class="table"><thead><tr><th>Map</th><th>Provider ID</th><th>Operation</th><th>Dtype family</th><th>Backward mode</th><th>Registered test</th></tr></thead><tbody>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/activation_train_bf16_backward.json">version/v8/kernel_maps/activation_train_bf16_backward.json</a></td><td>activation_train_bf16_backward</td><td>activation_train_bf16_backward</td><td>bf16-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/activation_train_bf16_forward.json">version/v8/kernel_maps/activation_train_bf16_forward.json</a></td><td>activation_train_bf16_forward</td><td>activation_train_bf16_forward</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -2016,6 +2020,8 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ssm_conv1d_forward_pytorch_bf16_storage.json">version/v8/kernel_maps/ssm_conv1d_forward_pytorch_bf16_storage.json</a></td><td>ssm_conv1d_forward_pytorch_bf16_storage</td><td>ssm_conv1d</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/standardize_vector_f32_checked.json">version/v8/kernel_maps/standardize_vector_f32_checked.json</a></td><td>standardize_vector_f32_checked</td><td>standardize_vector_f32_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/stream_projection4_checked_f32.json">version/v8/kernel_maps/stream_projection4_checked_f32.json</a></td><td>stream_projection4_checked_f32</td><td>stream_projection4_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/stream_readout4_checked_f32.json">version/v8/kernel_maps/stream_readout4_checked_f32.json</a></td><td>stream_readout4_checked_f32</td><td>stream_readout4_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/stream_rescale4_checked_f32.json">version/v8/kernel_maps/stream_rescale4_checked_f32.json</a></td><td>stream_rescale4_checked_f32</td><td>stream_rescale4_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/swiglu_backward.json">version/v8/kernel_maps/swiglu_backward.json</a></td><td>swiglu_backward</td><td>swiglu_backward</td><td>fp32-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/swiglu_backward_bf16.json">version/v8/kernel_maps/swiglu_backward_bf16.json</a></td><td>swiglu_backward_bf16</td><td>swiglu_backward_bf16</td><td>bf16-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/swiglu_backward_exact.json">version/v8/kernel_maps/swiglu_backward_exact.json</a></td><td>swiglu_backward_exact</td><td>swiglu</td><td>fp32-tagged</td><td>declared</td><td>registered</td></tr>

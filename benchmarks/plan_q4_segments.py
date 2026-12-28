@@ -89,11 +89,27 @@ def compare(lib, pool, route, pairs, identity, uses=1):
     return dict(route=route, uses=uses, samples=samples, decision=decision)
 
 
+def selected_routes(runs, routes, independent):
+    # Deferring eager packing affects every request sharing this weight.
+    # A win on a long prompt cannot compensate for a loss on a short one.
+    wins = {(tuple(rows), n, k, t) for run in runs
+            if run["decision"]["selected"] == "x16_4m"
+            for rows, n, k, t in [run["route"]]}
+    selected = []
+    for rows, n, k, t in routes:
+        cases = [[m] for m in set(rows)] if independent else [rows]
+        if all((tuple(case), n, k, t) in wins for case in cases):
+            selected.append((rows, n, k, t))
+    return selected
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rows", type=int, nargs="+", required=True)
     parser.add_argument("--shape", type=int, nargs=2, action="append", required=True, metavar=("N", "K"))
     parser.add_argument("--workers", type=int, required=True)
+    parser.add_argument("--independent-rows", action="store_true",
+                        help="measure separate cold prompts and require every requested size to win")
     parser.add_argument("--uses", type=int, default=1,
                         help="complete segment sequences per preparation and release")
     parser.add_argument("--iters", type=int, default=12)
@@ -110,7 +126,10 @@ def main():
     routes = [(args.rows, n, k, args.workers) for n, k in args.shape]
     os.environ["CK_NUM_THREADS"] = str(args.workers)
     engine = ROOT / "build/libckernel_engine.so"
-    identity = ledger.preflight("q4-segments", routes, args, engine)
+    trials = routes
+    if args.independent_rows:
+        trials = [([m], n, k, t) for rows, n, k, t in routes for m in sorted(set(rows))]
+    identity = ledger.preflight("q4-segments", trials, args, engine)
     if identity is None:
         return
     with tempfile.TemporaryDirectory() as d:
@@ -118,11 +137,12 @@ def main():
         pool = P(lib.ck_threadpool_global())
         if not pool or lib.ck_threadpool_n_threads(pool) != args.workers:
             parser.error("unexpected worker count")
-        runs = [compare(lib, pool, route, args.iters, identity, args.uses) for route in routes]
-    report = dict(affinity=affinity, engine_sha256=hashlib.sha256(engine.read_bytes()).hexdigest(), runs=runs)
+        runs = [compare(lib, pool, route, args.iters, identity, args.uses) for route in trials]
+    selected = selected_routes(runs, routes, args.independent_rows)
+    report = dict(affinity=affinity, independent_rows=args.independent_rows, selected=selected,
+                   engine_sha256=hashlib.sha256(engine.read_bytes()).hexdigest(), runs=runs)
     args.out.write_text(json.dumps(report, indent=2) + "\n")
     ledger.archive("q4-segments", identity, runs)
-    selected = [r["route"] for r in runs if r["decision"]["selected"] == "x16_4m"]
     if args.header:
         args.header.write_text(q4_segment_header(selected))
     for run in runs:
