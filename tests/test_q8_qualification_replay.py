@@ -115,3 +115,42 @@ def test_smoke_import_is_idempotent_and_never_qualifies(tmp_path):
     assert collect(path, 'test', db) == collect(path, 'test', db)
     rows = audit(db)
     assert len(rows) == 2 and all(v['status'] == 'unverified' for v in rows.values())
+
+
+def test_column_replay_requires_predictions_and_uncorrected_samples(tmp_path, monkeypatch):
+    import json
+    from argparse import Namespace
+    from benchmarks import plan_q8_columns as columns
+    from benchmarks.rebuild_q8_columns import rebuild
+    path = tmp_path / 'trial.db'
+    graph = tmp_path / 'graph'
+    op = dict(section='body', function='gemm_nt_q8_0_q8_0_contract',
+              args=[dict(name=k, expr=v) for k, v in zip('MNK', ['512', '1024', '5120'])])
+    graph.write_text(json.dumps(dict(format='lowered-ir-v3', mode='prefill', operations=[op])))
+    for name in ['four', 'eight']:
+        (tmp_path/name).write_text(name)
+    monkeypatch.setenv('CK_PERFORMANCE_LEDGER', str(path))
+    monkeypatch.setenv('CK_NUM_THREADS', '8')
+    monkeypatch.setattr(columns, 'supports_vnni', lambda: True)
+    monkeypatch.setattr(columns.ledger, 'host', lambda: dict(cpu='fixture', affinity=list(range(8))))
+    monkeypatch.setattr(columns, 'shared_l3', lambda cpus: ('0-7', 32*1024**2))
+    monkeypatch.setattr(columns, 'load', lambda *args: None)
+
+    def measure(funcs, shape):
+        if shape[1] == 1024:
+            with sqlite3.connect(path) as db:
+                assert db.execute("SELECT id FROM runtime_trials_v1 WHERE phase='q8_columns_prediction'").fetchone()
+        return dict(four=[2.]*12, eight=[1.]*12), True
+
+    monkeypatch.setattr(columns, 'measure', measure)
+    header = tmp_path/'routes.h'
+    columns.execute(Namespace(four=tmp_path/'four', eight=tmp_path/'eight', family='fixture',
+                              rows=[128], lowered=graph, header=header))
+    with sqlite3.connect(path) as db:
+        key, = db.execute("SELECT id FROM runtime_trials_v1 WHERE phase='q8_columns_plan'").fetchone()
+        assert 'return 1;' in header.read_text()
+        assert rebuild(path, key) == header.read_text()
+        db.execute("CREATE TABLE runtime_trial_corrections_v1 AS SELECT id AS invalid_id "
+                   "FROM runtime_trials_v1 WHERE phase='q8_columns_calibration'")
+    with pytest.raises(ValueError, match='superseded'):
+        rebuild(path, key)

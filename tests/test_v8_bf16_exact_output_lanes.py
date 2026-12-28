@@ -17,9 +17,9 @@ class BF16ExactOutputLanesTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cpuinfo = Path('/proc/cpuinfo')
-        if not shutil.which('gcc') or not cpuinfo.exists() or 'avx512f' not in cpuinfo.read_text():
-            print('TEST SKIPPED: requires GCC and AVX-512')
-            raise unittest.SkipTest('requires GCC and AVX-512')
+        if not shutil.which('gcc') or not cpuinfo.exists() or 'avx2' not in cpuinfo.read_text():
+            print('TEST SKIPPED: requires GCC and AVX2')
+            raise unittest.SkipTest('requires GCC and AVX2')
         cls.tmp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(cls.tmp.cleanup)
         output = Path(cls.tmp.name) / 'replay.so'
@@ -129,7 +129,7 @@ int tail_exceptions(void) {
 
     def test_packing_strides_across_multiple_tiles(self):
         for n in (33, 63, 64, 67):
-            for k in (63, 64, 65, 127, 128):
+            for k in (63, 64, 65, 127, 128, 136, 512):
                 with self.subTest(n=n, k=k):
                     self.check_case(19, n, k, begin=1, end=18)
                     self.check_case(19, n, k, False, begin=1, end=18)
@@ -183,6 +183,8 @@ int tail_exceptions(void) {
         self.assertEqual(self.lib.tail_exceptions(), 0)
 
     def test_uninitialized_poisoned_tail_negative_control(self):
+        if "avx512f" not in Path("/proc/cpuinfo").read_text():
+            self.skipTest("mutates only the AVX-512 masked tail")
         path = ROOT / 'src/kernels/gemm_kernels_bf16.c'
         text = path.read_text()
         old = 'if (width < 16) memset(packed, 0, sizeof(packed));'

@@ -1493,6 +1493,62 @@ void gemv_q8_0_q8_0_x4(float *y,
 #endif
 }
 
+#if defined(__AVX512VNNI__) && defined(__AVX512BW__) && defined(__AVX512VL__) && defined(__FMA__) && !defined(__AVXVNNIINT8__)
+/* Four already quantized rows. The planner only selects complete octets.
+ * Unsigned VNNI inputs encode a + 128. Subtract 128 * sum(w) independently
+ * in every group of four bytes, sharing the correction across all rows. */
+int ck_q8_try_m4n8(const block_q8_0 *a, const block_q8_0 *w, const float *bias,
+                   float *C, int N, int K)
+{
+    if (N % 8 || K % QK8_0 || ck_q8_0_q8_0_debug_ref()) return 0;
+    const int nb = K / QK8_0;
+    for (int n = 0; n < N; n += 8) {
+        __m512 acc[4][4] = {0};
+        for (int ib = 0; ib < nb; ++ib) {
+            __m512i qa[4];
+            float da[4];
+            for (int r = 0; r < 4; ++r) {
+                const block_q8_0 *x = a + (size_t)r * nb + ib;
+                qa[r] = _mm512_xor_si512(_mm512_set1_epi8(-128),
+                        _mm512_broadcast_i64x4(_mm256_loadu_si256((const __m256i *)x->qs)));
+                da[r] = CK_FP16_TO_FP32(x->d);
+            }
+            for (int c = 0; c < 4; ++c) {
+                const block_q8_0 *v = w + (size_t)(n + 2*c) * nb + ib;
+                const __m512i qw = _mm512_inserti64x4(_mm512_castsi256_si512(
+                        _mm256_loadu_si256((const __m256i *)v->qs)),
+                        _mm256_loadu_si256((const __m256i *)v[nb].qs), 1);
+                const __m512 dw = _mm512_mask_blend_ps(0xff00,
+                        _mm512_set1_ps(CK_FP16_TO_FP32(v->d)),
+                        _mm512_set1_ps(CK_FP16_TO_FP32(v[nb].d)));
+                const __m512i zero = _mm512_setzero_si512();
+                const __m512i offset = _mm512_sub_epi32(zero,
+                        _mm512_dpbusd_epi32(zero, _mm512_set1_epi8(-128), qw));
+                for (int r = 0; r < 4; ++r) {
+                    const __m512i dot = _mm512_dpbusd_epi32(offset, qa[r], qw);
+                    acc[r][c] = _mm512_fmadd_ps(_mm512_mul_ps(dw, _mm512_set1_ps(da[r])),
+                                               _mm512_cvtepi32_ps(dot), acc[r][c]);
+                }
+            }
+        }
+        for (int r = 0; r < 4; ++r) {
+            for (int c = 0; c < 4; ++c) {
+                float *out = C + (size_t)r * N + n + 2*c;
+                out[0] = hsum_float_8_q8_0(_mm512_castps512_ps256(acc[r][c]));
+                out[1] = hsum_float_8_q8_0(_mm256_castpd_ps(
+                        _mm512_extractf64x4_pd(_mm512_castps_pd(acc[r][c]), 1)));
+            }
+        }
+    }
+    if (bias) {
+        for (int r = 0; r < 4; ++r)
+            for (int n = 0; n < N; ++n)
+                C[(size_t)r * N + n] += bias[n];
+    }
+    return 1;
+}
+#endif
+
 /*
  * Two-token by four-output Q8_0 provider.
  *
