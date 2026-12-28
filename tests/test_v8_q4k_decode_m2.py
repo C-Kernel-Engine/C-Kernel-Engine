@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import platform
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -42,14 +43,21 @@ class Q4KDecodeM2Tests(unittest.TestCase):
                 "-pthread", "-lm", "-o", str(binary),
             ]
             subprocess.run(command, check=True, capture_output=True, text=True)
-            for workers in (1, 4, 16):
-                with self.subTest(workers=workers):
-                    result = subprocess.run([str(binary), str(workers)], check=True,
+            cases = [(workers, []) for workers in (1, 4, 16)]
+            # Exercise a constrained pool even on large development machines.
+            affinity = sorted(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else []
+            if affinity and shutil.which("taskset"):
+                cases.append((16, ["taskset", "-c", str(affinity[0])]))
+            for workers, prefix in cases:
+                with self.subTest(workers=workers, prefix=prefix):
+                    result = subprocess.run([*prefix, str(binary), str(workers)],
                                             capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                     self.assertIn("real M=2 wrapper: PASS", result.stdout)
                     resolved = int(result.stdout.split("resolved_workers=")[1].splitlines()[0])
-                    if (workers > 1 and hasattr(os, "sched_getaffinity")
-                            and len(os.sched_getaffinity(0)) > 1):
+                    if prefix:
+                        self.assertEqual(resolved, 1)
+                    elif workers > 1 and len(affinity) > 1:
                         self.assertGreater(resolved, 1)
 
     def test_packed_two_row_decode_matches_one_row_contract(self) -> None:
