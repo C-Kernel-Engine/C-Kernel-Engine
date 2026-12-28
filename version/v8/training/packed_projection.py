@@ -15,10 +15,11 @@ FORMATS = {
     "q4_0": (2, 32, 18), "q4_1": (3, 32, 20),
     "q5_0": (6, 32, 22), "q5_1": (7, 32, 24), "q8_0": (8, 32, 34),
     "q4_k": (12, 256, 144), "q5_k": (13, 256, 176), "q6_k": (14, 256, 210),
+    "mxfp4": (39, 32, 17), "nvfp4": (40, 64, 36),
 }
 
 
-def attach_packed_lora(ir, *, target, rank, alpha, name, quant, packed):
+def attach_packed_lora(ir, *, target, rank, alpha, name, quant, packed, tensor_scale=None):
     """Replace one unique biasless base projection and return IR and adapter spec."""
     if sys.byteorder != "little" or quant not in FORMATS or type(packed) is not bytes:
         raise ValueError("expected supported little-endian GGML bytes")
@@ -27,6 +28,20 @@ def attach_packed_lora(ir, *, target, rank, alpha, name, quant, packed):
     rows, width, channels = spec["rows"], spec["inputs"], spec["outputs"]
     if width % lanes or len(packed) != channels * (width // lanes) * size or len(packed) > 2**20:
         raise ValueError("invalid block geometry or packed projection exceeds 1 MiB")
+    if quant == "nvfp4":
+        # Require the decoded multiplier, even when it is one. Bind its FP32
+        # bytes to the same identity as the immutable GGML block stream.
+        if type(tensor_scale) not in (float, int) or not 0 < tensor_scale < 2**128:
+            raise ValueError("NVFP4 requires an explicit positive FP32 tensor scale")
+        try:
+            scale = struct.pack("<f", tensor_scale)
+        except OverflowError as exc:
+            raise ValueError("invalid NVFP4 tensor scale") from exc
+        if not struct.unpack("<f", scale)[0] or len(packed) + 4 > 2**20:
+            raise ValueError("invalid NVFP4 scale or payload size")
+        packed = scale + packed
+    elif tensor_scale is not None:
+        raise ValueError("only NVFP4 accepts a tensor scale")
     base = next(op for op in result["ops"] if op["op"] == f"lora.{name}.base")
     tid = "aux.lora." + name + ".packed"
     # Preserve the exact bit pattern in the compiler's immutable word pool.
@@ -61,6 +76,8 @@ def validate_packed_base(ir, spec):
     tid = "aux.lora." + name + ".packed"
     words = ir["config"]["training_integer_constants"][tid]
     length = spec["outputs"] * (spec["inputs"] // lanes) * size
+    if tag == 40:
+        length += 4
     ops = [op for op in ir["ops"] if op["op"] == f"lora.{name}.base"]
     if (spec["inputs"] % lanes or length > 2**20 or len(words) != 1 + (length+3)//4
             or words[0] != tag or len(ops) != 1

@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[3]
 MAPS = ROOT / "version/v8/kernel_maps"
 AUTHORING = ROOT / "version/v8/ckernel_engine/python_authoring/nn.py"
 DEFAULT_OUT = ROOT / "docs/site/_pages/v8-training-capability-ledger.html"
-QUANTIZED = re.compile(r"(?:^|[_-])(?:iq[1-4][_-]|q[2-8]k(?:[_-]|$)|q[2-8](?:[_-]|$)|int[248](?:[_-]|$)|nf4(?:[_-]|$)|nvfp4(?:[_-]|$)|fp8(?:[_-]|$))")
+QUANTIZED = re.compile(r"(?:^|[_-])(?:iq[1-4][_-]|q[2-8]k(?:[_-]|$)|q[2-8](?:[_-]|$)|int[248](?:[_-]|$)|nf4(?:[_-]|$)|mxfp4(?:[_-]|$)|nvfp4(?:[_-]|$)|fp8(?:[_-]|$))")
 
 
 def _family(document: dict[str, Any], path: Path) -> str:
@@ -140,6 +140,21 @@ def inventory() -> dict[str, Any]:
     doc = json.loads((MAPS.parent / "scripts/grad_rules_v8.json").read_text())
     validate_training_references(providers, doc["rules"])
     validate_forward_contracts(providers, doc)
+    formats = defaultdict(list)
+    for row in providers:
+        if row["declared_backward"] and row["family"] == "quantized":
+            for quant in row["quant"]["weight"].split("|"):
+                formats[quant].append(row["id"])
+        if row["declared_backward"]:
+            continue
+        kid = row["id"]
+        binding = row["direct_gradient_rule"] or doc["training_provider_rules"].get(kid)
+        if binding:
+            row["gradient_rules"] = binding if isinstance(binding, list) else [binding]
+        elif kid in doc["non_differentiable_providers"]:
+            row["gradient_exclusion"] = doc["non_differentiable_providers"][kid]
+        elif kid in doc["unsupported_training_providers"]:
+            row["gradient_exclusion"] = "unsupported training provider"
     authoring_hash, authoring_modules = _authoring_modules()
     operations: list[dict[str, Any]] = []
     by_operation: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
@@ -157,7 +172,7 @@ def inventory() -> dict[str, Any]:
             "source_sha256": source_hash.hexdigest(), "provider_count": len(providers),
             "execution_evidence": "NOT_MEASURED_BY_MAP_INVENTORY", "providers": providers,
             "authoring_source_sha256": authoring_hash, "authoring_modules": authoring_modules,
-            "operations": operations}
+            "operations": operations, "quantized_backward_formats": dict(sorted(formats.items()))}
 
 
 def render_html(ledger: dict[str, Any]) -> str:
@@ -176,7 +191,7 @@ def render_html(ledger: dict[str, Any]) -> str:
              '<code>NOT_MEASURED_BY_MAP_INVENTORY</code>.</p>',
              '<p><strong>What gets a gradient?</strong> The six raw GGML GEMM backward providers '
              'compute the input gradient <code>dX = dY @ W</code> with frozen weights. The separate '
-             '<code>packed_projection_backward</code> provider handles eight formats for generated LoRA. '
+             '<code>packed_projection_backward</code> provider uses the formats listed below for generated LoRA. '
              'The base stays frozen while the FP32 adapters learn. See '
              '<code>tests/test_v8_provider_gradients.py</code> for direct kernel checks and '
              '<code>tests/test_v8_packed_lora_training.py</code> for generated training checks.</p>',
@@ -193,6 +208,24 @@ def render_html(ledger: dict[str, Any]) -> str:
                   sum(r['declared_training_forward'] for r in rows), sum(r['declared_backward'] for r in rows),
                   sum(r['backward_named_without_mode'] for r in rows), sum(r['registered_tests'] for r in rows))
         lines.append('<tr>' + ''.join(f'<td>{html.escape(str(value))}</td>' for value in values) + '</tr>')
+    lines += ['</tbody></table>', '<h2>Frozen projection backward by weight format</h2>',
+              '<p>Each provider returns FP32 input gradients. Packed codes and scales stay fixed. '
+              'The generated path accepts up to 1 MiB of block data including any tensor multiplier. '
+              'MXFP4 uses an E8M0 scale per 32 values. GGML NVFP4 uses four unsigned E4M3 scales '
+              'per 64 values and requires an explicit FP32 tensor multiplier. These contracts exclude '
+              'ModelOpt rows, routed experts and derivatives through rounding.</p>',
+              '<table class="table"><thead><tr><th>GGML format</th><th>Input gradient providers</th></tr></thead><tbody>']
+    for quant, names in ledger["quantized_backward_formats"].items():
+        lines.append(f'<tr><td>{html.escape(quant.upper())}</td><td>{html.escape(", ".join(names))}</td></tr>')
+    lines += ['</tbody></table>', '<h2>Forward maps with declared gradient contracts</h2>',
+              '<p>Only explicit training bindings are counted. An inference-only variant needs a '
+              'separate compatibility check before reusing a rule. A shared name cannot establish parity.</p>',
+              '<table class="table"><thead><tr><th>Family</th><th>Forward map</th><th>Rule or exclusion</th></tr></thead><tbody>']
+    for row in ledger["providers"]:
+        status = ", ".join(row.get("gradient_rules", [])) or row.get("gradient_exclusion")
+        if status:
+            values = row["family"], row["id"], status
+            lines.append('<tr>' + ''.join(f'<td>{html.escape(v)}</td>' for v in values) + '</tr>')
     lines += ['</tbody></table>', '<h2>Python authoring modules</h2>',
               '<p>Source digest: <code>' + html.escape(ledger["authoring_source_sha256"]) + '</code>. '
               'Compiler and backward linkage: <code>NOT_ASSESSED_BY_MAP_INVENTORY</code>.</p>',

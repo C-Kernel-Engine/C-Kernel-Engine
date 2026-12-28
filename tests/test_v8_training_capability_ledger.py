@@ -38,6 +38,19 @@ class TrainingCapabilityLedgerTests(unittest.TestCase):
             self.assertEqual(family({"id": name}, Path(name + ".json")), "quantized")
         self.assertNotEqual(family({"id": "mask_u8"}, Path("mask_u8.json")), "quantized")
 
+    def test_packed_formats_match_training_and_direct_providers(self):
+        from version.v8.training.packed_projection import FORMATS
+        ledger = self.ledger.inventory()
+        formats = ledger["quantized_backward_formats"]
+        self.assertEqual(set(formats), set(FORMATS))
+        for name, providers in formats.items():
+            self.assertIn("packed_projection_backward", providers)
+        self.assertIn("gemm_q5_1_backward", formats["q5_1"])
+        rows = {row["id"]: row for row in ledger["providers"]}
+        self.assertEqual(rows["latent_mxfp4_checked"]["family"], "quantized")
+        self.assertEqual(rows["packed_projection_forward"]["gradient_rules"], ["packed_projection_backward"])
+        self.assertNotIn("gradient_rules", rows["latent_mxfp4_checked"])
+
     def test_missing_provider_mode_and_test_path_are_rejected(self):
         validate = self.ledger.validate_training_references
         row = dict(id="dx", declared_backward=False, test_paths=[])
