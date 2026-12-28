@@ -674,3 +674,37 @@ def vision_geometry_header(routes):
         if keys:
             lines.append(f"#define CK_{kind.upper()}_TILE_4X4(m,n,k,t) (" + " || ".join(keys) + ")")
     return "\n".join(lines) + "\n"
+
+
+def runtime_gate(samples, verified, references):
+    """Evaluate one paired workload without pooling builds, inputs or CPUs."""
+    if not references or len(set(references)) != len(references) or 'cke' in references:
+        raise ValueError('distinct references required')
+    if verified is not True:
+        return dict(status='unverified')
+    required = ('cke', *references)
+    if any(name not in samples for name in required):
+        return dict(status='missing_reference')
+    if any(type(v) not in (int, float) or not isfinite(v) or v <= 0
+           for name in required for v in samples[name]):
+        raise ValueError('invalid time')
+    count = len(samples['cke'])
+    if count < 10 or count % 2 or any(len(samples[k]) != count for k in required):
+        return dict(status='insufficient_pairs')
+    ratios = {}
+    for name in references:
+        pairs = [a / b for a, b in zip(samples['cke'], samples[name])]
+        if not all(isfinite(v) and v > 0 for v in pairs):
+            raise ValueError('invalid ratio')
+        holdout = pairs[1::2]
+        ratios[name] = dict(calibration=median(pairs[::2]), holdout=median(holdout),
+                            overall=median(samples['cke']) / median(samples[name]),
+                            holdout_passes=sum(v <= 1.05 for v in holdout))
+    if any(r['overall'] > 1.05 for r in ratios.values()):
+        status = 'gap'
+    elif any(max(r['calibration'], r['holdout']) > 1.05 or
+             r['holdout_passes'] * 5 < (count // 2) * 4 for r in ratios.values()):
+        status = 'unstable'
+    else:
+        status = 'within_5pct'
+    return dict(status=status, pairs=count, ratios=ratios)

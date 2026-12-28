@@ -1140,16 +1140,21 @@ the projection output for dequantization, avoiding two layout changes. Use
 <pre><code>export CK_NUM_THREADS=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 taskset -c 2 python benchmarks/bench_precision_dot.py --target avx2 --out dot.json
 taskset -c 2 python benchmarks/bench_deit_precision.py --target avx2 \
-  --dataset pilot.npz --weights model.safetensors --report pilot-report/report.json --out native.json
+  --dataset pilot.npz --weights model.safetensors --report pilot-report/report.json --qualify --out native.json
 make performance-plan-precision PLAN_ARGS="--report pilot-report/report.json --native native.json --record --max-loss-pp 0 --max-arena-bytes 62000000 --out xray_precision_plan.json"</code></pre>
 <p>Open the IR Visualizer with <code>--xray-dir</code> pointing at the directory
 containing <code>xray_precision_plan.json</code>. The X-Ray tab shows the probe
 ranking and marks measured variants on the latency and arena size frontier.
-A variant must fit both limits and have no other qualifying variant that improves
+A variant must fit both limits, pass three 12-pair latency and scheduler windows and
+have no other qualifying variant that improves
 one cost without increasing the other. The memory limit covers the generated arena
 including weights. Account separately for process memory and transient allocations.
 Loss is measured in percentage points relative to the same run's FP32 result.
-This is an exploratory filter on observed scores. Re-evaluate any selection on new data.</p>
+Pass <code>--require both</code> to make the planner exit unsuccessfully if the four-projection
+variant misses any gate. Single-pass reports remain unqualified. SQLite tables
+<code>precision_execution_v1</code> and <code>precision_decoder_v1</code> join to
+<code>precision_trials_v1.id</code> via <code>trial_id</code>.
+Use <code>--sequence-steps 32</code> on the text probe to measure an intervention at every step. Re-evaluate any selection on new data.</p>
 <p>For a generated Qwen, Gemma or Nemotron decoder, probe the first, middle
 and last residual inputs at the final prompt token. Use a separate process for each
 model. This path retains the loaded model's weight precision. It replays each

@@ -114,6 +114,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("model", type=Path)
     parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--sequence-steps", type=int, help="Evaluate repeated layer-zero interventions and greedy steps")
     args = parser.parse_args()
     if any(k.startswith(("CK_DEBUG_IMPORT_", "CK_DEBUG_EXPORT_HIDDEN")) for k in os.environ):
         raise ValueError("unset existing checkpoint controls")
@@ -126,7 +127,11 @@ def main():
         raise RuntimeError("initialization failed")
     try:
         with tempfile.TemporaryDirectory() as tmp:
-            report = measure(lib, config, tmp)
+            if args.sequence_steps is None:
+                report = measure(lib, config, tmp)
+            else:
+                from benchmarks.precision_decoder_eval import evaluate
+                report = evaluate(lib, config, tmp, calibrate, qdq, args.sequence_steps)
     finally:
         lib.ck_model_free()
     with weights.open("rb") as f:

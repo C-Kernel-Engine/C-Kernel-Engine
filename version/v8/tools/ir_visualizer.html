@@ -19306,9 +19306,9 @@ ${globalRefreshCmd}</pre>
             const body = document.getElementById('xrayPrecisionData');
             section.hidden = true;
             body.replaceChildren();
-            if (plan?.schema !== 'cke.precision.plan.v1' || !Array.isArray(plan.ranking)) return;
+            if (plan?.schema !== 'cke.precision.plan.v1') return;
             const text = plan.evidence === 'isolated_text_u8';
-            if (!text && plan.evidence !== 'simulated_u8') return;
+
             const note = value => {
                 const p = document.createElement('p');
                 p.textContent = value;
@@ -19329,6 +19329,15 @@ ${globalRefreshCmd}</pre>
                 body.appendChild(table);
             };
             const num = n => Number.isFinite(n) ? n.toPrecision(4) : '—';
+            if (plan.evidence === 'decoder_sequence') {
+                note(plan.model + ' · repeated block-zero perturbation · ' + plan.tokens + ' scored tokens');
+                grid(['Perplexity ratio', 'Additional correct answers', 'Cumulative ΔNLL', 'First differing token (zero-based)'],
+                     [[num(plan.perplexity_ratio), plan.task_delta, num(plan.delta_nll),
+                       plan.first_divergence?.map(x => x ?? 'none').join(', ')]]);
+                section.hidden = false;
+                return;
+            }
+            if ((!text && plan.evidence !== 'simulated_u8') || !Array.isArray(plan.ranking)) return;
             note(text ? 'One residual perturbation per trial. Higher probe error means greater sensitivity.'
                       : 'One simulated boundary restored per trial. Negative reductions mean error increased.');
             grid(['Probe rank', 'Site', 'Local MSE', text ? 'Logit MSE' : 'Logit MSE reduction',
@@ -19339,11 +19348,20 @@ ${globalRefreshCmd}</pre>
                          (r.probe_mse_reduction > 0 ? 'Queue' : 'No gain')]));
             const trial = plan.native;
             if (Array.isArray(trial?.variants)) {
-                note('Native trials on ' + trial.target + '. Frontier rows meet the budget and trade latency against arena size.');
-                grid(['Graph', 'Correct', 'Median ms', 'Arena MiB', 'Faster than FP32', 'Budget'],
+                note('Native trials on ' + trial.target + '. Qualification requires the accuracy and arena budgets, repeated latency and clear scheduler observations.');
+                grid(['Graph', 'Correct', 'First pass ms', 'Repeated ms', 'Arena MiB', 'Budget', 'Performance', 'Decision'],
                      trial.variants.filter(Boolean).map(r => [r.name, r.correct + ' / ' + r.n,
-                         num(r.median_ms), num(r.arena_bytes / 1048576), r.faster_than_fp32 + " / " + r.n,
-                         r.frontier ? 'Frontier' : r.eligible ? 'Dominated' : 'Outside']));
+                         num(r.median_ms), num(r.performance?.repeated_ms), num(r.arena_bytes / 1048576),
+                         r.eligible ? 'Within' : 'Outside', r.performance?.status ?? 'unmeasured',
+                         r.qualified ? (r.frontier ? 'Frontier' : 'Dominated') : 'Unqualified']));
+                if (trial.transitions?.variants) {
+                    note('Joint change versus FP32 in ms ' + num(trial.transitions.joint_delta_ms)
+                       + '. Difference from adding isolated effects in ms ' + num(trial.transitions.interaction_ms));
+                    grid(['Graph', 'Shared inputs', 'Outputs to FP32', 'Transposes', 'Conversion bytes'],
+                         Object.entries(trial.transitions.variants).map(([name, v]) => [name, v.edges.length,
+                             v.edges.reduce((s,e) => s + e.output_dequantizations, 0),
+                             v.edges.reduce((s,e) => s + e.transposes, 0), v.conversion_bytes]));
+                }
             }
             note('Advisory only. Report SHA-256 ' + plan.report_sha256);
             section.hidden = false;

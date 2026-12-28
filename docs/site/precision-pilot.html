@@ -1190,10 +1190,45 @@ main code {overflow-wrap:anywhere}
 </tr>
 </tbody>
 </table>
-<p>The last block had the largest probe logit error among the three sites for each model. Only Gemma changed any top choices. Agreement measures stability relative to an existing model. Answer accuracy, perplexity and longer continuations need separate evaluation.</p>
-<h2>How the planner uses the evidence</h2>
-<p>X-Ray ranks candidate interventions on the probe split. The performance planner can then filter measured native variants by an observed accuracy-loss limit and a graph arena budget. It marks the latency and memory trade-offs in the IR Visualizer and saves trials to SQLite on request. Each comparison stays within one run. The planner leaves production dispatch unchanged.</p>
-<p>The next experiment should repeat the timings with independent process launches and test the chosen policy on fresh labeled examples. Using evaluation scores to choose a policy makes those scores exploratory.</p>
+<p>The last block had the largest probe logit error among the three sites for each model. Only Gemma changed any top choices. Agreement measures stability relative to an existing model. We tested longer sequences separately.</p>
+<h2>What happens after many decoding steps?</h2>
+<p>We applied a frozen U8 round trip to the first block input at every step, including prompt processing.
+This lets the effects persist in the attention cache and recurrent state. The original weights stayed in place.
+We chose block zero because its input is the token embedding. The harness checks that a repeated token yields the same original embedding.
+It never substitutes a later layer's activation from an unperturbed history.</p>
+<p>Four sentences set the range. Eight separate passages supplied next-token labels for perplexity.
+We also compared the first answer token of “true” and “false” on 12 balanced statements and ran two
+fixed-length greedy continuations of 32 steps each. Token positions below start at one.</p>
+<table><thead><tr><th>Model</th><th>Scored tokens</th><th>Perplexity, original → U8</th>
+<th>Correct out of 12</th><th>First different token on each seed</th></tr></thead><tbody>
+<tr><td>Qwen3</td><td>113</td><td>79.79 → 79.28</td><td>4 → 6</td><td>None, 16</td></tr>
+<tr><td>Gemma 3</td><td>120</td><td>89.11 → 88.18</td><td>6 → 6</td><td>5, 5</td></tr>
+<tr><td>Nemotron Nano</td><td>116</td><td>32.53 → 32.56</td><td>12 → 12</td><td>None, none</td></tr>
+</tbody></table>
+<p>Gemma's continuations both diverged even though its task score stayed unchanged.
+The reports include token losses and the accumulated change in negative log likelihood.
+These are small diagnostic fixtures. Tokenizers differ, so compare perplexity only within a row.</p>
+<h2>Which measurements qualify?</h2>
+<p>The first pass filters by accuracy and memory. It also supplies a per-variant median as a simple forecast.
+We then repeated timings on 36 of the same images in three consecutive windows of 12 paired calls,
+rotating graph order in one process. Every repeated output had to match its first-pass bytes.
+For each window, the candidate's overall ratio of medians and the median paired ratios on both alternating
+halves must be at most 1.05 against FP32. At least five of the six holdout pairs must also meet that limit.
+Missing scheduler counters or three calls with over 5% runnable delay on either side block qualification.
+Within 5% means comparable latency. It does not establish a speedup.</p>
+<p>On Spark the mixed graph took 563.76 ms against 584.86 ms for FP32 and passed every window.
+On Ryzen the mixed graph took 157.31 ms against 156.40 ms for FP32, using the median of the three window medians.
+Intel AVX2 with FMA measured 234.13 ms against 228.69 ms. Both mixed graphs passed.
+The Intel transpose control met the accuracy requirement but failed the repeated latency gate.
+The original single-pass results above remain exploratory. Independent process restarts and a fresh
+labeled corpus would strengthen the evidence.</p>
+<p>We also measure complete groups. Q, K and V share one input conversion. Together with the MLP
+projection these groups convert two inputs and four outputs, moving an estimated 1,702,080 logical bytes.
+The transpose path adds 2,118,144 logical bytes. These counts describe reads and writes at conversion
+boundaries, excluding cache behavior. We compare the observed joint latency change against the sum
+of the isolated changes on each image. The difference includes measurement noise and layout effects.</p>
+<p>SQLite links each trial to the checkpoint, graph, providers, build, binary, CPU context and forecast.
+The X-Ray panel marks only qualified memory and latency trade-offs. Production dispatch stays unchanged.</p>
 <hr>
 <section id="replay">
 <h2>Replaying the precision pilot</h2>
@@ -1208,7 +1243,7 @@ The calibration and ranking splits end at 10 and 20. The last 100 images are for
 export CK_PERFORMANCE_LEDGER=&quot;$PWD/build/precision-pilot.sqlite&quot;
 mkdir -p build/pilot
 python benchmarks/plan_precision_sensitivity.py --report &quot;$d/report.json&quot; \
-  --native &quot;$d/pf-neon_i8mm.json&quot; --record --max-loss-pp 0 --max-arena-bytes 62000000 \
+  --native &quot;$d/qual-avx512_vnni.json&quot; --record --require both --max-loss-pp 0 --max-arena-bytes 62000000 \
   --out build/pilot/xray_precision_plan.json
 python benchmarks/plan_precision_sensitivity.py --report &quot;$d/report.json&quot; --history
 python benchmarks/plan_precision_sensitivity.py --report &quot;$d/pft-nemotron9.json&quot; --record
@@ -1260,14 +1295,14 @@ as in the X-Ray guide. The native runner verifies the input and weight digests.<
 <pre><code class="language-sh">export CK_NUM_THREADS=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 isa=avx2
 taskset -c 2 python benchmarks/bench_precision_dot.py --target &quot;$isa&quot; --out dot.json
-taskset -c 10 python benchmarks/bench_deit_precision.py --target avx2_fma \
+taskset -c 4 python benchmarks/bench_deit_precision.py --target avx2_fma --qualify \
   --report &quot;$d/report.json&quot; --dataset pilot.npz --weights model.safetensors --out native.json
 </code></pre>
 <p>Each native variant stores one duration per image in evaluation order. Subtract
 <code>both.ns[i]</code> from <code>transpose.ns[i]</code> for the paired saving in nanoseconds.
 The transpose and direct output hashes must match. Compare accuracy against
 <code>fp32</code>. The paired bootstrap fields in each native row compare against <code>both</code>.
-All times are single-run observations on shared machines.</p>
+The qualification runs used cores 4 on Intel, 2 on Ryzen and 5 on Spark. The table above lists the earlier pilot cores.</p>
 <h3>Run text interventions</h3>
 <p>Use the Qwen3-0.6B-Q8_0, gemma-3-270m-it-Q5_K_M and
 nvidia_NVIDIA-Nemotron-Nano-9B-v2-Q4_K_M GGUFs. For each, set GGUF to a local
@@ -1275,10 +1310,12 @@ file and MODEL_DIR to a fresh directory. Use a separate Python process per model
 <pre><code class="language-sh">export CK_NUM_THREADS=4 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 python version/v8/scripts/ck_run_v8.py run &quot;$GGUF&quot; --run &quot;$MODEL_DIR&quot; --context-len 128 --generate-only
 LD_LIBRARY_PATH=&quot;$MODEL_DIR&quot; taskset -c 6-9 python benchmarks/xray_text_precision.py &quot;$MODEL_DIR&quot; --out probe.json
+LD_LIBRARY_PATH=&quot;$MODEL_DIR&quot; taskset -c 6-9 python benchmarks/xray_text_precision.py &quot;$MODEL_DIR&quot; --sequence-steps 32 --out sequence.json
+python benchmarks/plan_precision_sensitivity.py --report sequence.json --record
 </code></pre>
-<p>The text reports preserve the ten tokenized prompts in order. Calibration uses
+<p>The single-site text reports preserve the ten tokenized prompts in order. Calibration uses
 the first two prompts, ranking the next three and evaluation the final five.
-The only tested sites are the first, middle and final block inputs.</p>
+The single-site probes cover the first, middle and final block inputs.</p>
 </section>
     </main>
 
