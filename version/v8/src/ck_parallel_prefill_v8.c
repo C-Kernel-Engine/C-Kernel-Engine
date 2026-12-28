@@ -2170,7 +2170,7 @@ static void work_q4_pack(int ith, int nth, void *opaque)
               (int)(stop - row), job->k);
 }
 
-static void *ck_get_q4k_packed_meta_x8_cached(const void *B, int N, int K)
+static void *ck_get_q4k_packed_meta_x8(const void *B, int N, int K, void **owned)
 {
     if (!B || N <= 0 || K <= 0 || (K % QK_K) != 0) return NULL;
 
@@ -2224,6 +2224,14 @@ static void *ck_get_q4k_packed_meta_x8_cached(const void *B, int N, int K)
     } else {
         pack_q4_k_to_packed_meta_x8(B, packed, N, K);
     }
+    /* A cache hit is borrowed. Only transfer a new, unpublished pack to
+     * this call after the duplicate-publisher check above. */
+    if (owned) {
+        *owned = packed;
+        free(entry);
+        pthread_mutex_unlock(&ck_q4k_packed_meta_x8_cache_mu);
+        return packed;
+    }
     entry->src = B;
     entry->N = N;
     entry->K = K;
@@ -2232,6 +2240,11 @@ static void *ck_get_q4k_packed_meta_x8_cached(const void *B, int N, int K)
     ck_q4k_packed_meta_x8_cache_head = entry;
     pthread_mutex_unlock(&ck_q4k_packed_meta_x8_cache_mu);
     return packed;
+}
+
+static void *ck_get_q4k_packed_meta_x8_cached(const void *B, int N, int K)
+{
+    return ck_get_q4k_packed_meta_x8(B, N, K, NULL);
 }
 
 static void *ck_get_q4k_packed_vnni_x8_cached(const void *B, int N, int K,
@@ -4102,9 +4115,14 @@ void gemm_nt_q4_k_q8_k_pairwise_split_min_parallel_dispatch(
                 ck_env_enabled("CK_EXPERIMENTAL_TRANSIENT_Q4_X8") ? &temporary_x8 : NULL);
     }
     void *packed_x8 = NULL;
+    void *owned_tail = NULL;
     if ((!packed_vnni_x16 && !packed_vnni_x8) ||
         (packed_rows < M && !packed_vnni_x16)) {
-        packed_x8 = ck_get_q4k_packed_meta_x8_cached(B, N, K);
+        /* Only a VNNI body with a residual needs two different layouts.
+         * Keep the reusable body and bound the tail to this projection. */
+        const int transient = packed_vnni_x8 &&
+                ck_env_enabled("CK_EXPERIMENTAL_TRANSIENT_Q4_TAIL");
+        packed_x8 = ck_get_q4k_packed_meta_x8(B, N, K, transient ? &owned_tail : NULL);
         if (!packed_x8) {
             free(temporary_x8);
             return;
@@ -4212,6 +4230,8 @@ void gemm_nt_q4_k_q8_k_pairwise_split_min_parallel_dispatch(
             }
         }
     }
+    /* All residual GEMV dispatches have joined. Never free a borrowed hit. */
+    free(owned_tail);
 }
 
 typedef void (*ck_quantized_gemm_dispatch_t)(

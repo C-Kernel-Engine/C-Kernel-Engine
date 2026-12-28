@@ -923,3 +923,48 @@ def decode_residency(*, private_bytes, mapped_weights, reserve_bytes, budget_byt
                 reserve_bytes=reserve_bytes, budget_bytes=budget_bytes,
                 required_bytes=needed, deficit_bytes=max(0, needed-budget_bytes),
                 release_transient=needed > budget_bytes)
+
+
+def q4_tail_schedule(tokens, projections, *, chunk=256, panel_budget):
+    """X8 VNNI prefill with a distinct metadata panel for GEMV residuals.
+
+    projections contains (N,K) once per distinct Q4 weight pointer. Budget
+    covers Q4 panels only. Assumes threaded dispatch with a 16-row threshold.
+    """
+    if (type(tokens) is not int or tokens <= 0 or type(chunk) is not int
+            or chunk < 32 or chunk % 4 or type(panel_budget) is not int or panel_budget < 0):
+        raise ValueError('invalid prefill geometry or panel budget')
+    sizes = []
+    for n, k in projections:
+        if n < 512 or k < 1024:
+            raise ValueError('outside threaded x8 geometry')
+        sizes.append(packed_q4_plan(1, n, k, 8)['payload_bytes']['q4_k_interleaved'])
+    if not sizes:
+        raise ValueError('no Q4 projections')
+    full, tail = divmod(tokens, chunk)
+    batches = [chunk]*full
+    if tail:
+        # Move a whole set of four-row groups. Keep the last batch on the
+        # same matrix route and preserve the global residual positions.
+        if full and tail < 16:
+            batches[-1] -= 16
+            tail += 16
+        batches.append(tail)
+    dual = batches[-1] >= 16 and tokens % 4 != 0
+    body = sum(sizes)
+    cached = body * (2 if dual else 1)
+    bounded = body + (max(sizes) if dual else 0)
+    transient = dual and cached > panel_budget
+    return dict(batches=batches, residual_rows=tokens % 4, panel_budget=panel_budget,
+                cached_peak=cached, transient_peak=bounded, transient_tail=transient,
+                deficit=max(0, (bounded if transient else cached)-panel_budget))
+
+
+def arena_admission(arena_bytes, budget_bytes, reserve_bytes):
+    """Lower bound from generated BUMP_TOTAL_SIZE plus caller-specified overhead."""
+    if (any(type(x) is not int or x < 0 for x in (arena_bytes, budget_bytes, reserve_bytes))
+            or not arena_bytes or not budget_bytes):
+        raise ValueError('invalid arena budget')
+    needed = arena_bytes + reserve_bytes
+    return dict(arena_bytes=arena_bytes, reserve_bytes=reserve_bytes, budget_bytes=budget_bytes,
+                deficit_bytes=max(0, needed-budget_bytes), fits=needed <= budget_bytes)

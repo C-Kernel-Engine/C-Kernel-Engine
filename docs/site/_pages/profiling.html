@@ -733,6 +733,41 @@ the whole process. A residual deficit can still cause paging. This estimate
 does not enforce a memory limit or include every source of memory pressure.
 A longer session with repeated prefill may need to repack panels. Include
 repacking, the first decode and steady decode separately in comparisons.</p>
+<h3 id="q4-tail-lifetime">Plan the lifetime of Q4 prefill panels</h3>
+<p>On threaded AVX-VNNI x8, groups of four rows use a matrix layout.
+One to three residual rows can require a second packed layout for GEMV.
+The experimental runner prices each eligible Q4_K matrix at
+<code>ceil(N / 8) × 8 × (K / 256) × 149</code> bytes per layout.
+Count one copy for each distinct weight address. For a mixed batch the
+retained estimate is twice their sum. Keeping the residual pack local to
+one synchronous projection bounds live panel payload by their sum plus
+the largest panel. Allocator overhead, scratch, the GGUF and KV are separate.</p>
+<p>Use a dedicated process. The optional <code>--x8-panel-mib</code> budget
+selects transient tails when retaining both layouts exceeds the budget.
+A positive deficit means even the estimated bounded payload cannot fit.
+If the final chunk has fewer than 16 rows, the experimental schedule moves
+16 rows from the preceding full chunk into the last chunk. This preserves
+the positions of the residual rows. The new chunk boundaries still require
+a full numerical comparison. Cache hits remain borrowed. Only an unpublished
+allocation owned by the call may be freed after the final worker joins.</p>
+<pre><code>CK_NUM_THREADS=4 python benchmarks/q4_tail_probe.py build/libckernel_engine.so
+python benchmarks/lifetime_review.py &gt; audit.txt
+CK_NUM_THREADS=16 python benchmarks/muse_svg_session.py --model "$MUSE_GGUF" \
+  --engine "$ENGINE" --tokenizer "$MUSE_TOKENIZER" --source-review audit.txt \
+  --limit 2048 --save-probe --x8-panel-mib 16384 --decode-budget-mib 33792 \
+  --reserve-mib 2048 --out muse-bounded
+python benchmarks/native_lifetime_review.py --cli build/ck-cli-v8 \
+  --bundle "$QWEN_BUNDLE" --family qwen3.8-27b --prompt audit.txt \
+  --budget-mib 49152 --reserve-mib 20480 --out qwen-review</code></pre>
+<p>Generate the audit from a checkout containing commit <code>30d31c51f3</code>.
+Both runners check the prompt digest. The native runner checks the generated
+arena plus a caller-provided reserve before loading weights. This is a lower
+bound. Enforce the real process limit separately. Repeat the Muse command
+without the panel option and with a fresh output directory for the retained
+control. Compare the saved logit vectors only up to the first divergence
+in token history. Record the first decode, steady decode, re-packing time
+and source-review correctness separately. Directly compare throughput only
+within a matched model, host and execution protocol.</p>
 <h3 id="muse-repository-review">Can the model improve CKE?</h3>
 <p>Use <code>--review blind</code> with the single-session runner in place of
 <code>--task rope_simd</code>, then repeat with <code>--review trace</code>

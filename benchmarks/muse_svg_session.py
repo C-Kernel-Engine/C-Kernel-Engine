@@ -59,6 +59,9 @@ def main():
     for arg in ('model', 'engine', 'tokenizer', 'out'):
         p.add_argument('--'+arg, required=True, type=Path)
     task = p.add_mutually_exclusive_group()
+    task.add_argument('--source-review', type=Path, help='pinned lifetime_review.py dossier')
+    p.add_argument('--save-probe', action='store_true', help='store first nine raw logit vectors')
+    p.add_argument('--x8-panel-mib', type=int, help='experimental AVX-VNNI x8 panel budget')
     task.add_argument('--review', choices=['blind', 'trace'])
     task.add_argument('--task', choices=CATALOG, default='rope_simd')
     p.add_argument('--corpus', type=Path, default=Path('.'))
@@ -73,7 +76,12 @@ def main():
         p.error('decode budget must exceed the nonnegative reserve')
     if a.limit < 2:
         p.error('expected at least two output tokens')
-    text = review_prompt(a.review) if a.review else prompt(a.task, a.corpus)
+    if a.source_review:
+        from benchmarks.lifetime_review import checked_prompt
+        text = checked_prompt(a.source_review)
+        a.review = 'q4_source_lifetime'
+    else:
+        text = review_prompt(a.review) if a.review else prompt(a.task, a.corpus)
     a.out.mkdir(parents=True, exist_ok=False)
     ctx = ledger.host()
     ctx.update(engine=ledger.fingerprint(a.engine), tokenizer=ledger.fingerprint(a.tokenizer),
@@ -90,8 +98,23 @@ def main():
         raise ValueError('expected Muse Glimmer 1.5 tokenizer')
     decoder = muse.Decoder(r, muse.bind_engine(a.engine.resolve()), len(ids)+a.limit-1)
     generated, steps, chunks = [], [], []
-    for pos in range(0, len(ids), 256):
-        chunk = ids[pos:pos+256]
+    batches = [min(256, len(ids)-i) for i in range(0, len(ids), 256)]
+    if a.x8_panel_mib is not None:
+        from benchmarks.lifetime_review import panel_plan
+        if (a.x8_panel_mib <= 0 or int(ctx['workers'] or 0) < 2
+                or not decoder.lib.ck_q4k_packed_vnni_x8_available()
+                or decoder.lib.ck_q4k_packed_vnni_x16_available()
+                or os.getenv('CK_DISABLE_Q4K_VNNI_X8_PREFILL')):
+            p.error('expected threaded VNNI x8, no x16 and a positive panel budget')
+        plan = panel_plan(decoder, len(ids), a.x8_panel_mib << 20)
+        ctx['q4_plan'] = plan
+        batches = plan['batches']
+        os.environ['CK_EXPERIMENTAL_TRANSIENT_Q4_TAIL'] = str(int(plan['transient_tail']))
+    ctx['tail_override'] = os.getenv('CK_EXPERIMENTAL_TRANSIENT_Q4_TAIL')
+    ctx['runner'] = ledger.fingerprint(__file__)
+    for size in batches:
+        pos = decoder.pos
+        chunk = ids[pos:pos+size]
         start = time.perf_counter()
         logits = decoder.step(chunk, logits=pos+len(chunk) == len(ids))
         chunks.append(time.perf_counter()-start)
@@ -103,6 +126,7 @@ def main():
                                       a.decode_budget_mib << 20, a.reserve_mib << 20)
         samples['handoff'] = [time.perf_counter()-start]
         print('decode residency', ctx['handoff'], flush=True)
+    probe = []
     for i in range(a.limit):
         if i:
             start = time.perf_counter()
@@ -110,6 +134,8 @@ def main():
             steps.append(time.perf_counter()-start)
         if not np.isfinite(logits).all():
             raise ValueError('nonfinite logits')
+        if a.save_probe and i < 9:
+            probe.append(logits.copy())
         token = int(np.argmax(logits))
         generated.append(token)
         done = token in (eos, eot) or i+1 == a.limit
@@ -122,6 +148,10 @@ def main():
     evidence = dict(prompt_ids=ids, generated_ids=generated, stopped=token in (eos, eot),
                     peak_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
                     output=ledger.fingerprint(a.out/'response.txt'))
+    if probe:
+        path = a.out/'probe.f32'
+        np.stack(probe).astype('<f4').tofile(path)
+        evidence['probe'] = dict(count=len(probe), sha256=ledger.fingerprint(path))
     if steps:
         samples['decode_steps'] = steps
     if not a.review:
