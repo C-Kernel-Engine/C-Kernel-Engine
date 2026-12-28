@@ -846,3 +846,62 @@ def q8_column_header(routes):
             raise ValueError('incomplete Q8 panel')
     return q8_header(routes).replace('CK_Q8_PLAN_V1', 'CK_Q8_COLUMNS_V1').replace(
         'ck_q8_wide_v1', 'ck_q8_octets_v1')
+
+
+def mixed_ring_work(rows, pos, capacity, window, sliding, heads, kv_heads, dim):
+    """Combine full and sliding FP32 layers without counting expired KV pairs."""
+    if (not sliding or any(type(x) is not bool for x in sliding)
+            or type(capacity) is not int or type(window) is not int
+            or type(pos) is not int or type(rows) is not int or pos+rows > capacity):
+        raise ValueError('invalid layer pattern or context')
+    full = gqa_ring_plan(rows, heads, kv_heads, dim, pos, capacity)
+    local = gqa_ring_plan(rows, heads, kv_heads, dim, pos, min(capacity, window))
+    n = sum(sliding)
+    def total(key):
+        return n*local[key] + (len(sliding)-n)*full[key]
+    # A full layer never wraps inside the session. Preserve just the
+    # live part of each sliding ring when branching at the end of this call.
+    saved = n * min(window, pos+rows) * 2 * kv_heads * dim * 4
+    return dict(cache_bytes=total('cache_bytes'), snapshot_bytes=saved,
+                restore_traffic_bytes=2*saved, query_key_pairs=total('query_key_pairs'),
+                dot_and_value_ops=total('dot_and_value_ops'),
+                overwrite_barriers=total('overwrite_barriers'))
+
+
+def ring_chunk_forecast(history, upcoming):
+    """Robust local trend after window rollover, fixed-size contiguous chunks only.
+
+    Each observation is (position, work dictionary, seconds). The local anchor
+    includes projection, sliding-window and synchronization cost. Project only
+    the next block of the same schedule; never select dispatch from this fit.
+    """
+    if len(history) < 8 or not upcoming or len(upcoming) > len(history):
+        raise ValueError('need at least eight past chunks and a bounded horizon')
+    rows = history[1][0]-history[0][0]
+    if type(rows) is not int or rows <= 0:
+        raise ValueError('invalid chunk length')
+    first = history[0][1]
+    work = []
+    for i, (pos, item) in enumerate([(p,w) for p,w,_ in history]+list(upcoming)):
+        if (type(pos) is not int or pos != history[0][0]+i*rows or pos < 0
+                or any(item[k] != first[k] for k in ('cache_bytes', 'overwrite_barriers'))
+                or not item['overwrite_barriers']):
+            raise ValueError('changed geometry or incomplete window rollover')
+        work.append(item['query_key_pairs'])
+    stride = work[1]-work[0]
+    if stride <= 0 or any(v != work[0]+i*stride for i,v in enumerate(work)):
+        raise ValueError('need steady mixed attention growth')
+    seconds = [t for _,_,t in history]
+    if any(type(t) not in (int,float) or not isfinite(t) or t <= 0 for t in seconds):
+        raise ValueError('invalid latency')
+    slope = max(0., median((t-seconds[j])/(work[i]-work[j])
+                           for i,t in enumerate(seconds) for j in range(i)))
+    # Anchor within the observed range. Clipping an extrapolated intercept
+    # at zero inflates every estimate when recent bandwidth pressure rises.
+    anchor = work[len(seconds)//2]
+    base = median(t-slope*(w-anchor) for t,w in zip(seconds,work))
+    if base <= 0:
+        raise ValueError('invalid local fit')
+    forecast = [base+slope*(w-anchor) for w in work[len(seconds):]]
+    return dict(anchor_pairs=anchor, anchor_seconds=base, seconds_per_pair=slope, forecast_seconds=forecast,
+                advisory=True)

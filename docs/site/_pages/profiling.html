@@ -688,6 +688,41 @@ pairs in each AVX2 iteration, the in-place loads and the scalar tail.
 The strict label check can miss accurate paraphrases. Keep the original score
 and document the review separately.</p>
 <pre><code>python benchmarks/score_svg_workload.py muse-svg/response.txt review.png --task rope_simd</code></pre>
+<h3 id="muse-prefix-forecast">Forecast a shared Muse prefix</h3>
+<p>Run the six long tasks in one process. The SIMD example above has a different
+prefix. Pin the input bytes, tokenizer, GGUF, engine, worker count and affinity.
+Use an empty working directory per trial and the same SQLite path for both commands.
+Start the second command periodically during prefill, for example every three seconds
+after <code>series/plan.json</code> appears.</p>
+<pre><code>export CK_PERFORMANCE_LEDGER="$PWD/planner.sqlite3"
+CK_NUM_THREADS=16 OMP_NUM_THREADS=16 OPENBLAS_NUM_THREADS=1 \
+  taskset -c 0-15 python benchmarks/muse_svg_series.py --model "$MUSE_GGUF" \
+  --engine "$ENGINE" --tokenizer "$MUSE_TOKENIZER" --corpus "$CORPUS" \
+  --out series &gt;series.log
+python benchmarks/forecast_muse_series.py .</code></pre>
+<p>The planner counts full and windowed query-key pairs independently. At a
+117,760-token branch, 39 sliding layers need a 156 MiB FP32 snapshot.
+Restoring it reads and writes 312 MiB in total. The 13 full layers append
+past the prefix. Each branch repeats a fixed probe and must reproduce its
+logit hash. Count the shared prefill once per series. Keep suffix prefill,
+probe and generation separate. The saved compute timers exclude snapshot
+copies, setup and I/O. Use an external wall clock for complete session cost.</p>
+<p>After rollover, fit the median pairwise slope from eight contiguous
+256-token chunks and predict the next eight. The predictor freezes the
+forecast in SQLite before the next block completes. It verifies the saved
+history and forecast before scoring. Skipped boundaries remain unscored.
+Review the per-chunk absolute percentage errors and fraction within 5%.
+This advisory model cannot qualify a kernel or predict cold model load.</p>
+<h3 id="muse-repository-review">Can the model improve CKE?</h3>
+<p>Use <code>--review blind</code> with the single-session runner in place of
+<code>--task rope_simd</code>, then repeat with <code>--review trace</code>
+in a fresh directory. The fixture freezes excerpts of revision
+<code>9a3437ab80</code>. The second pass adds observations from the native CLI.
+Score diagnosis, reproducible input, correct exit behavior and minimal change
+separately. Verify suggestions independently before applying them. Keep this
+case out of training. This is one local code-review case, with no official
+benchmark score.</p>
+
 
 <h2 id="dense-27b">Profile Qwen3.8 27B Dense on a shared CPU</h2>
 <p>Use the resident adapters described below, rebuilt with the optional worker argument.

@@ -1,5 +1,6 @@
 """Run the frozen SVG task through CKE's experimental Muse Glimmer 1.5 GGUF decoder."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -14,13 +15,33 @@ from benchmarks import run_muse_glimmer_gguf_v8 as muse, runtime_ledger as ledge
 from benchmarks.svg_workload import CATALOG, prompt
 
 
+def review_prompt(stage):
+    """Keep the first pass blind. The second receives only observed CLI behavior."""
+    source = Path(__file__).with_name('svg_tasks') / 'cli_review.txt'
+    digest = '9653a931b83638926a2c30d76c0341786821ae83f2f7319179031a8299e92aea'
+    if ledger.fingerprint(source) != digest:
+        raise ValueError('changed review fixture')
+    text = source.read_text()
+    if stage == 'trace':
+        text += ('\nNative CLI observations on the same tiny decoder and prompt file Hello. '
+                 'Context 96, max tokens 2 yielded prompt_tokens 53. '
+                 'Context 54, max tokens 2 exited 1 during admission. '
+                 'Context 54, max tokens 1 exited 0 with one generated token. '
+                 'Explain whether this affects both certification modes.\n')
+    elif stage != 'blind':
+        raise ValueError('unknown review stage')
+    return text
+
+
 def main():
     import gguf
     from tokenizers import Tokenizer
     p = argparse.ArgumentParser(description=__doc__)
     for arg in ('model', 'engine', 'tokenizer', 'out'):
         p.add_argument('--'+arg, required=True, type=Path)
-    p.add_argument('--task', choices=CATALOG, default='rope_simd')
+    task = p.add_mutually_exclusive_group()
+    task.add_argument('--review', choices=['blind', 'trace'])
+    task.add_argument('--task', choices=CATALOG, default='rope_simd')
     p.add_argument('--corpus', type=Path, default=Path('.'))
     p.add_argument('--limit', type=int, default=32768)
     p.add_argument('--effort', choices=['low', 'medium', 'high', 'xhigh'], default='low')
@@ -28,11 +49,11 @@ def main():
     a = p.parse_args()
     if a.limit < 2:
         p.error('expected at least two output tokens')
-    text = prompt(a.task, a.corpus)
+    text = review_prompt(a.review) if a.review else prompt(a.task, a.corpus)
     a.out.mkdir(parents=True, exist_ok=False)
     ctx = ledger.host()
     ctx.update(engine=ledger.fingerprint(a.engine), tokenizer=ledger.fingerprint(a.tokenizer),
-               model=ledger.fingerprint(a.model), task=a.task, prompt=CATALOG[a.task]['sha256'], limit=a.limit,
+               model=ledger.fingerprint(a.model), task=a.review or a.task, prompt=hashlib.sha256(text.encode()).hexdigest(), limit=a.limit,
                effort=a.effort, date=a.date, workers=os.environ.get('CK_NUM_THREADS'))
     r = gguf.GGUFReader(str(a.model))
     tok = Tokenizer.from_file(str(a.tokenizer))
@@ -73,9 +94,11 @@ def main():
     samples = {'prefill_chunks': chunks}
     if steps:
         samples['decode_steps'] = steps
-    from benchmarks.score_svg_workload import score
-    evidence['assessment'] = score(text, a.task, a.out/'preview.png')
-    key = ledger.save('muse-glimmer-1.5', 'svg_generation', ctx, samples, evidence)
+    if not a.review:
+        from benchmarks.score_svg_workload import score
+        evidence['assessment'] = score(text, a.task, a.out/'preview.png')
+    phase = 'repository_review' if a.review else 'svg_generation'
+    key = ledger.save('muse-glimmer-1.5', phase, ctx, samples, evidence)
     (a.out/'trial.id').write_text(key+'\n')
     (a.out/'trial.json').write_text(json.dumps(dict(id=key, context=ctx, evidence=evidence,
                                                    samples_seconds=samples)))
