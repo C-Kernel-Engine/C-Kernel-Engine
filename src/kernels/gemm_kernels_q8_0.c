@@ -1522,6 +1522,55 @@ void gemm_q8_0_q8_0_m2n4_strided(float *C,
     const block_q8_0 *a = (const block_q8_0 *)A_q8;
     const int nb = K / QK8_0;
     int m = 0;
+#if defined(__AVX512VNNI__) && defined(__AVX512BW__) && defined(__AVX512VL__) && defined(__FMA__) && !defined(__AVXVNNIINT8__)
+    /* Compute two columns per register, retaining the original eight FP32
+     * lanes and the per-block FMA order for each output. */
+    for (; m + 3 < M; m += 4) {
+        int n = 0;
+        for (; n + 3 < N; n += 4) {
+            __m512 acc[4][2] = {0};
+            for (int ib = 0; ib < nb; ++ib) {
+                __m512i qa[4];
+                float da[4];
+                for (int r = 0; r < 4; ++r) {
+                    const block_q8_0 *x = a + (size_t)(m + r) * nb + ib;
+                    qa[r] = _mm512_broadcast_i64x4(_mm256_loadu_si256((const __m256i *)x->qs));
+                    da[r] = CK_FP16_TO_FP32(x->d);
+                }
+                for (int c = 0; c < 2; ++c) {
+                    const block_q8_0 *v = w + (size_t)(n + 2*c) * nb + ib;
+                    const __m512i qw = _mm512_inserti64x4(_mm512_castsi256_si512(
+                            _mm256_loadu_si256((const __m256i *)v->qs)),
+                            _mm256_loadu_si256((const __m256i *)v[nb].qs), 1);
+                    const __m512 dw = _mm512_mask_blend_ps(0xff00,
+                            _mm512_set1_ps(CK_FP16_TO_FP32(v->d)),
+                            _mm512_set1_ps(CK_FP16_TO_FP32(v[nb].d)));
+                    const __m512i zero = _mm512_setzero_si512();
+                    const __mmask64 negative = _mm512_movepi8_mask(qw);
+                    for (int r = 0; r < 4; ++r) {
+                        const __m512i signed_a = _mm512_mask_sub_epi8(qa[r], negative, zero, qa[r]);
+                        const __m512i dot = _mm512_dpbusd_epi32(zero, _mm512_abs_epi8(qw), signed_a);
+                        acc[r][c] = _mm512_fmadd_ps(_mm512_mul_ps(dw, _mm512_set1_ps(da[r])),
+                                                   _mm512_cvtepi32_ps(dot), acc[r][c]);
+                    }
+                }
+            }
+            for (int r = 0; r < 4; ++r) {
+                for (int c = 0; c < 2; ++c) {
+                    float *out = C + (size_t)(m + r) * ldc + n + 2*c;
+                    out[0] = hsum_float_8_q8_0(_mm512_castps512_ps256(acc[r][c]));
+                    out[1] = hsum_float_8_q8_0(_mm256_castpd_ps(
+                            _mm512_extractf64x4_pd(_mm512_castps_pd(acc[r][c]), 1)));
+                }
+            }
+        }
+        if (n < N) {
+            for (int r = 0; r < 4; ++r)
+                gemv_q8_0_q8_0(C + (size_t)(m + r) * ldc + n,
+                               w + (size_t)n * nb, a + (size_t)(m + r) * nb, N - n, K);
+        }
+    }
+#endif
     for (; m + 1 < M; m += 2) {
         const block_q8_0 *a0 = a + (size_t)(m + 0) * (size_t)nb;
         const block_q8_0 *a1 = a + (size_t)(m + 1) * (size_t)nb;

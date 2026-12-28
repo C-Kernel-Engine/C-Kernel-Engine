@@ -138,7 +138,7 @@ def test_q80_parallel_pairs_preserve_single_row_results():
     mv.argtypes, mv.restype = [ptr, ptr, ptr, dim, dim], None
     mm.argtypes, mm.restype = [ptr] * 4 + [dim] * 3, None
     rng = np.random.default_rng(138)
-    for m, n, k in ((35, 513, 1024), (11, 129, 8192), (11, 129, 8224)):
+    for m, n, k in ((67, 517, 5120), (35, 513, 1024), (11, 129, 8192), (11, 129, 8224)):
         a = rng.standard_normal((m, k), dtype=np.float32)
         w = rng.integers(0, 256, (n, k // 32, 34), dtype=np.uint8)
         w[:, :, :2] = rng.uniform(.001, .03, (n, k // 32, 1)).astype("<f2").view(np.uint8)
@@ -152,3 +152,16 @@ def test_q80_parallel_pairs_preserve_single_row_results():
             expected = ref if bias is None else ref + bias
             assert np.isfinite(y).all()
             assert y.tobytes() == expected.tobytes()
+
+
+def test_direct_q4_is_opt_in_and_follows_prepared_weights():
+    policies = json.loads(Q4_MAP.read_text())['implementation']['runtime_dispatch']['policies']
+    policy = policies['avx512_vnni_direct_decode']
+    assert policy['status'] == 'candidate'
+    assert {(r['m'], r['n'], r['k']) for r in policy['routes']} == {
+        (1, 17408, 5120), (1, 5120, 17408)}
+    source = (ROOT / 'version/v8/src/ck_parallel_prefill_v8.c').read_text()
+    body = source.split('void gemv_q4_k_q8_k_repacked_parallel_dispatch(', 1)[1].split('\n}', 1)[0]
+    assert body.index('ck_find_prepared_q4k_packed_vnni_x16') < body.index(
+        'CK_EXPERIMENTAL_DIRECT_Q4_DECODE') < body.index('ck_get_q4k_packed_meta_x8_cached')
+    assert '!ck_strict_parity_enabled()' in body

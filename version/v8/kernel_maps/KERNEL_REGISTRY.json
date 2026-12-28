@@ -79257,6 +79257,28 @@
               ],
               "notes": "Candidate shape regions measured for the x16 AVX-512/VNNI provider. Promotion remains opt-in until the complete hybrid graph retains its certified trajectory."
             },
+            "avx512_vnni_direct_decode": {
+              "status": "candidate",
+              "requires": [
+                "avx512_vnni",
+                "avx512_bw",
+                "avx512_vl",
+                "fma"
+              ],
+              "routes": [
+                {
+                  "m": 1,
+                  "n": 17408,
+                  "k": 5120
+                },
+                {
+                  "m": 1,
+                  "n": 5120,
+                  "k": 17408
+                }
+              ],
+              "notes": "Opt-in raw Q4_K weights with separate x8-order value and minimum accumulators. Prepared x16 takes precedence."
+            },
             "avx512_vnni_x16_decode_prepared": {
               "status": "production_when_prepared",
               "requires": [
