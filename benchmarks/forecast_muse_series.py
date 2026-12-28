@@ -4,6 +4,7 @@ import hashlib
 import sqlite3
 from contextlib import closing
 import json
+from math import isfinite
 from pathlib import Path
 import sys
 from statistics import median
@@ -14,7 +15,8 @@ from version.v8.scripts.performance_planner_v8 import mixed_ring_work, ring_chun
 
 
 def update(root):
-    ctx = json.loads((root/'series/plan.json').read_text())['context']
+    plan = json.loads((root/'series/plan.json').read_text())
+    ctx = plan['context']
     block = ctx['chunk']
     data = []
     for line in (root/'series.log').read_text().splitlines():
@@ -25,15 +27,30 @@ def update(root):
             raise ValueError('missing or repeated prefill chunk')
         data.append(item['seconds'])
     samples = [b-a for a,b in zip([0.]+data, data)]
+    if any(not isfinite(t) or t <= 0 for t in samples):
+        raise ValueError('invalid elapsed time')
     # The 1.5 decoder checks this exact 52-layer pattern at load.
     pattern = [True, True, True, False]*13
-    capacity = max(json.loads((root/'series/plan.json').read_text())['lengths'].values()) + ctx['limit']-1
+    capacity = max(plan['lengths'].values()) + ctx['limit']-1
 
     def geometry(i):
         return i*block, mixed_ring_work(block, i*block, capacity, 2048, pattern, 32, 2, 128)
 
     step = 8
-    for path in sorted(root.glob('forecast-*.json')):
+    completed = {}
+    paths = sorted(root.glob('forecast-*.json'))
+    if paths:
+        with closing(sqlite3.connect(ledger.database())) as db:
+            for key, payload in db.execute(
+                    "SELECT id,payload FROM runtime_trials_v1 WHERE phase='svg_prefix_holdout'"):
+                if hashlib.sha256(payload.encode()).hexdigest() != key:
+                    raise ValueError('corrupt holdout')
+                trial = json.loads(payload)
+                source = trial['evidence']['prediction']['id']
+                if source in completed:
+                    raise ValueError('duplicate holdout')
+                completed[source] = trial['samples_seconds']['chunks']
+    for path in paths:
         prediction = json.loads(path.read_text())
         i = prediction['start']
         if prediction['context'] != ctx:
@@ -45,11 +62,16 @@ def update(root):
             raise ValueError('missing or corrupt prediction')
         record = json.loads(row[0])
         frozen = dict(record['evidence'])
-        frozen.pop('geometry')
+        if frozen.pop('geometry') != geometry(i)[1]:
+            raise ValueError('changed forecast geometry')
         if (record['context'] != dict(ctx, start_chunk=i)
                 or record['samples_seconds']['history'] != samples[i-step:i]
                 or prediction != dict(context=ctx, id=prediction['id'], start=i, **frozen)):
             raise ValueError('forecast or history changed')
+        if prediction['id'] in completed:
+            if completed[prediction['id']] != samples[i:i+step]:
+                raise ValueError('changed holdout observations')
+            continue
         if i+step <= len(data):
             actual = samples[i:i+step]
             errors = [abs(a-b)/a for a,b in zip(actual,prediction['forecast_seconds'],strict=True)]
@@ -62,6 +84,9 @@ def update(root):
         if not path.exists():
             history = [(*geometry(j), samples[j]) for j in range(i-step, i)]
             forecast = ring_chunk_forecast(history, [geometry(j) for j in range(i,i+step)])
+            forecast.update(last_chunk_seconds=samples[-1], history_median_seconds=median(samples[-step:]),
+                            predictor_sha256=ledger.fingerprint(__file__),
+                            planner_sha256=ledger.fingerprint(sys.modules[ring_chunk_forecast.__module__].__file__))
             key = ledger.save('muse-glimmer-1.5','svg_prefix_prediction',dict(ctx,start_chunk=i),
                               {'history':samples[-step:]},dict(geometry=geometry(i)[1], **forecast))
             with path.open('x') as f:

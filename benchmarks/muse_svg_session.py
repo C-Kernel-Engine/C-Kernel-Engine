@@ -33,6 +33,25 @@ def review_prompt(stage):
     return text
 
 
+def plan_handoff(lib, weights, budget, reserve):
+    """Call only between synchronous phases of this single-decoder process."""
+    from version.v8.scripts.performance_planner_v8 import decode_residency
+
+    def estimate():
+        fields = Path('/proc/self/status').read_text().splitlines()
+        private = next(int(x.split()[1])*1024 for x in fields if x.startswith('RssAnon:'))
+        return decode_residency(private_bytes=private, mapped_weights=weights,
+                                budget_bytes=budget, reserve_bytes=reserve)
+
+    before = estimate()
+    if before['release_transient']:
+        release = lib.ck_parallel_prefill_release_transient_caches
+        release.argtypes = []
+        release.restype = None
+        release()
+    return dict(before=before, after=estimate())
+
+
 def main():
     import gguf
     from tokenizers import Tokenizer
@@ -43,10 +62,15 @@ def main():
     task.add_argument('--review', choices=['blind', 'trace'])
     task.add_argument('--task', choices=CATALOG, default='rope_simd')
     p.add_argument('--corpus', type=Path, default=Path('.'))
+    p.add_argument('--decode-budget-mib', type=int, help='Linux isolated decoder memory budget')
+    p.add_argument('--reserve-mib', type=int, default=0, help='additional decode workspace')
     p.add_argument('--limit', type=int, default=32768)
     p.add_argument('--effort', choices=['low', 'medium', 'high', 'xhigh'], default='low')
     p.add_argument('--date', default='2026-12-28')
     a = p.parse_args()
+    if a.reserve_mib < 0 or (a.reserve_mib and not a.decode_budget_mib) or (
+            a.decode_budget_mib is not None and a.decode_budget_mib <= a.reserve_mib):
+        p.error('decode budget must exceed the nonnegative reserve')
     if a.limit < 2:
         p.error('expected at least two output tokens')
     text = review_prompt(a.review) if a.review else prompt(a.task, a.corpus)
@@ -72,6 +96,13 @@ def main():
         logits = decoder.step(chunk, logits=pos+len(chunk) == len(ids))
         chunks.append(time.perf_counter()-start)
         print('prefill', decoder.pos, sum(chunks), flush=True)
+    samples = {'prefill_chunks': chunks}
+    if a.decode_budget_mib:
+        start = time.perf_counter()
+        ctx['handoff'] = plan_handoff(decoder.lib, a.model.stat().st_size,
+                                      a.decode_budget_mib << 20, a.reserve_mib << 20)
+        samples['handoff'] = [time.perf_counter()-start]
+        print('decode residency', ctx['handoff'], flush=True)
     for i in range(a.limit):
         if i:
             start = time.perf_counter()
@@ -91,7 +122,6 @@ def main():
     evidence = dict(prompt_ids=ids, generated_ids=generated, stopped=token in (eos, eot),
                     peak_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
                     output=ledger.fingerprint(a.out/'response.txt'))
-    samples = {'prefill_chunks': chunks}
     if steps:
         samples['decode_steps'] = steps
     if not a.review:

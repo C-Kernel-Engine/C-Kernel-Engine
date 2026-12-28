@@ -67,6 +67,9 @@ def test_holdout(tmp_path, monkeypatch):
         assert conn.execute('select count(*) from runtime_trials_v1').fetchone()[0] == 3
         row = conn.execute("select payload from runtime_trials_v1 where phase='svg_prefix_holdout'").fetchone()
         assert json.loads(row[0])['evidence']['within_5pct'] == 8
+    with pytest.raises(ValueError, match='changed holdout'):
+        step(23)
+    step(24)
     path = tmp_path/'forecast-0016.json'
     tampered = json.loads(path.read_text())
     tampered['forecast_seconds'][0] = 0.01
@@ -83,3 +86,44 @@ def test_review_stages():
     assert trace.startswith(blind) and 'Context 54' in trace
     with pytest.raises(ValueError):
         review_prompt('unvalidated')
+
+
+def test_scheduler_window(tmp_path, monkeypatch):
+    from benchmarks.observe_muse_series import record
+    db = tmp_path/'ledger.db'
+    monkeypatch.setenv('CK_PERFORMANCE_LEDGER', str(db))
+    ctx = dict(cpu='sample', affinity=[0])
+    a = (24, dict(at_ns=0, pressure_us=0, busy={}), {'1': (0, 0, 0, 0)})
+    b = (32, dict(at_ns=1000000, pressure_us=100, busy={}), {'1': (700000, 300000, 2, 3)})
+    assert record(ctx, a, (40, *b[1:])) is None
+    key = record(ctx, a, b)
+    with sqlite3.connect(db) as conn:
+        row = conn.execute('select payload from runtime_trials_v1 where id=?', (key,)).fetchone()
+    r = json.loads(row[0])
+    assert r['evidence']['workers']['involuntary'] == 3
+    assert r['evidence']['host']['host_cpu_pressure'] == .1
+    assert r['summary']['verdict'] == 'unscored'
+
+
+def test_decode_residency():
+    from version.v8.scripts.performance_planner_v8 import decode_residency
+    args = dict(private_bytes=30, mapped_weights=16, reserve_bytes=2)
+    assert not decode_residency(**args, budget_bytes=48)['release_transient']
+    plan = decode_residency(**args, budget_bytes=33)
+    assert plan['release_transient'] and plan['deficit_bytes'] == 15
+    with pytest.raises(ValueError):
+        decode_residency(**args, budget_bytes=True)
+
+
+def test_handoff_only_on_pressure(monkeypatch):
+    from benchmarks.muse_svg_session import plan_handoff
+    from unittest.mock import Mock
+    readings = iter([30, 30, 30, 2])
+    monkeypatch.setattr(Path, 'read_text', lambda path: f'RssAnon: {next(readings)} kB')
+    lib = Mock()
+    result = plan_handoff(lib, 16000, 50000, 2000)
+    assert not result['before']['release_transient']
+    lib.ck_parallel_prefill_release_transient_caches.assert_not_called()
+    result = plan_handoff(lib, 16000, 33000, 2000)
+    assert result['before']['release_transient'] and not result['after']['deficit_bytes']
+    lib.ck_parallel_prefill_release_transient_caches.assert_called_once_with()

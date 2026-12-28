@@ -905,3 +905,21 @@ def ring_chunk_forecast(history, upcoming):
     forecast = [base+slope*(w-anchor) for w in work[len(seconds):]]
     return dict(anchor_pairs=anchor, anchor_seconds=base, seconds_per_pair=slope, forecast_seconds=forecast,
                 advisory=True)
+
+
+def decode_residency(*, private_bytes, mapped_weights, reserve_bytes, budget_bytes):
+    """Check room for raw decode weights after prefill in an isolated process.
+
+    The measured private footprint already includes packed panels. Count the
+    mapped file once, even when some of its pages are currently resident.
+    Reserve covers future allocations, including decode-only representations.
+    """
+    if (any(type(v) is not int or v < 0 for v in
+            (private_bytes, mapped_weights, reserve_bytes, budget_bytes))
+            or not mapped_weights or not budget_bytes):
+        raise ValueError('invalid decode memory budget')
+    needed = private_bytes + mapped_weights + reserve_bytes
+    return dict(private_bytes=private_bytes, mapped_weights=mapped_weights,
+                reserve_bytes=reserve_bytes, budget_bytes=budget_bytes,
+                required_bytes=needed, deficit_bytes=max(0, needed-budget_bytes),
+                release_transient=needed > budget_bytes)
