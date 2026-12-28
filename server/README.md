@@ -338,6 +338,36 @@ a trailing newline versus cold prefill. That combination is rejected.
 A successful replay comparison says nothing about task quality or
 equivalence across all possible prompts.
 
+### Check tool prompt parity before debugging generation
+
+For a Qwen3 bundle with suppressed thinking and one of the pinned chat
+template digests, regenerate the model library. The native worker uses a
+compiled chat contract and the C tool renderer. Python renders the exact
+publisher Jinja on the builder as an independent reference.
+
+Start an isolated test worker with no other clients. Raw Responses mode
+is for this comparison only. Omit the tool preflight and batch flags.
+
+```sh
+CK_NATIVE_RAW_RESPONSES=1 CK_NATIVE_RESIDENT_SLOTS=1 build/ck-host-v8 --server "$BUNDLE" --port 8080
+# On the builder, in another shell
+python -m server.native.tool_parity "$BUNDLE" --port 8080
+```
+
+The probe sends a native Chat request with a one-token output budget.
+It then sends the reference prompt plus X through raw Responses with
+the same owner. Both paths use the worker tokenizer. Require the previous
+request ID, every original prompt ID reused, and one new token. Repeat
+after a synthetic call and result. A tokenizer that merges the probe
+character across the boundary needs a different probe. A mismatch can
+also indicate a stale bundle or incorrect worker settings.
+
+The HTTP fixture compares UTF-8 bytes including JSON spacing, ordered keys,
+escaped strings and grouped results. The tool parser accepts a literal
+closing tag inside a JSON string and rejects a verdict after the call.
+These checks cover selected histories. Reasoning history, other template
+variants and actual tool choices require separate acceptance tests.
+
 ### Live native tool acceptance
 
 Use a disposable loopback worker with the generated Qwen3 tool contract.

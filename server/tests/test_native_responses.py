@@ -31,6 +31,13 @@ class NativeHTTP(unittest.TestCase):
             finally:
                 del sys.path[:2]
             contract = json.loads((ROOT / "version/v8/circuits/qwen2.json").read_text())["contract"]
+            if generated == "publisher":
+                from scripts.chat_contract import resolve_declared_chat_contract
+                circuit = json.loads((ROOT / "version/v8/circuits/qwen3.json").read_text())
+                template = (ROOT / "server/tests/fixtures/Qwen-Qwen3-0.6B.jinja").read_text()
+                chat = resolve_declared_chat_contract(circuit["contract"], template)
+                chat["thinking_mode_default"] = "suppressed"
+                contract = {"chat_contract": chat}
             if generated == "tools":
                 contract["chat_contract"]["tool_protocol"] = "chatml_json_v1"
             if generated == "preamble":
@@ -40,6 +47,8 @@ class NativeHTTP(unittest.TestCase):
             source.write_text("#include <string.h>\n#define CK_EXPORT\n" +
                               _generate_chat_contract_c_api(contract["chat_contract"]))
             formatter = ["-DGENERATED_CHAT", source]
+            if generated == "publisher":
+                formatter.extend(["-DSCRIPTED_CALL", "-DCAPTURE_RENDER"])
             if generated == "tools":
                 formatter.append("-DSCRIPTED_CALL")
         if measured:
@@ -286,6 +295,30 @@ class NativeHTTP(unittest.TestCase):
         self.assertEqual(tail["id"], json.loads(parts[0])["id"])
         self.assertEqual(json.loads(parts[-1])["choices"][0]["finish_reason"], "length")
 
+    def test_publisher_tool_prompt_bytes(self):
+        from server.chat_render import render_selected_template
+        folder = self.start(False, generated="publisher")
+        template = (ROOT / "server/tests/fixtures/Qwen-Qwen3-0.6B.jinja").read_text()
+        tools = [{"type": "function", "function": {
+            "name": "lookup", "description": 'Path /tmp/a, label: "café" and {x}',
+            "parameters": {"type": "object", "properties": {"n": {"type": "integer"}},
+                           "required": ["n"], "additionalProperties": False}}}]
+        messages = [{"role": "system", "content": "Use these tools."},
+                    {"role": "user", "content": "lookup"}]
+        def compare():
+            expected = render_selected_template(template, messages, tools=tools)
+            self.post("/v1/chat/completions", messages=messages, tools=tools, max_tokens=2)
+            self.assertEqual((folder / "rendered").read_bytes(), expected.encode())
+        compare()
+        tools[0] = dict(reversed(list(tools[0].items())))
+        calls = [{"id": key, "type": "function",
+                  "function": {"name": "lookup", "arguments": args}}
+                 for key, args in (("first", '{"n": 3}'), ("second", '{"n":4}'))]
+        messages.append({"role": "assistant", "content": "", "tool_calls": calls})
+        messages.extend({"role": "tool", "tool_call_id": key, "content": output}
+                        for key, output in (("first", "answer"), ("second", "done")))
+        compare()
+
     @unittest.skipUnless(sys.platform == "linux", "requires /proc/self/maps")
     def test_native_loaded_identity(self):
         from server.native.identity import expected_identity
@@ -503,6 +536,19 @@ class NativeHTTP(unittest.TestCase):
             self.post(chat, **opts)
         messages[-1] = dict(reply, tool_call_id=first["id"], content="answer")
         self.assertEqual(self.post(chat, **opts)["choices"][0]["message"]["content"], "done")
+
+    def test_json_delimiter_inside_code_argument(self):
+        self.start(False, generated="tools")
+        def ask(text):
+            fn = dict(name="lookup", parameters=dict(type="object"))
+            return self.post("/v1/chat/completions", messages=[dict(role="user", content=text)],
+                             tools=[dict(type="function", function=fn)], max_tokens=128)["choices"][0]["message"]
+        call, = ask("source excerpt")["tool_calls"]
+        self.assertEqual(json.loads(call["function"]["arguments"]), {"text": "literal </tool_call> in code"})
+        self.assertNotIn("tool_calls", ask("bad suffix"))
+        mixed = ask("premature verdict")
+        self.assertNotIn("tool_calls", mixed)
+        self.assertTrue(mixed["content"].endswith("PASS"))
 
     def test_tool_contract_and_schema_rejection(self):
         self.start(False, generated=True)

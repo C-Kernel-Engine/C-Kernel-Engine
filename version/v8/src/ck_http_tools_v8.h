@@ -53,20 +53,42 @@ bad:
     return NULL;
 }
 
-static char *tool_system(json_object *defs, const char *system) {
+/* Match the publisher renderer's tojson separators without changing
+ * punctuation, quotes or escapes inside strings. json-c owns escaping. */
+static void tool_schema_json(FILE *f, json_object *fn) {
+    const char *s = json_object_to_json_string_ext(fn,
+        JSON_C_TO_STRING_PLAIN | JSON_C_TO_STRING_NOSLASHESCAPE);
+    int quoted = 0;
+    for (; *s; ++s) {
+        fputc(*s, f);
+        if (quoted && *s == '\\' && s[1]) fputc(*++s, f);
+        else if (*s == '"') quoted = !quoted;
+        else if (!quoted && (*s == ',' || *s == ':')) fputc(' ', f);
+    }
+}
+
+static char *tool_system(json_object *defs, json_object *chat_tools, const char *system) {
     char *buf = NULL;
     size_t size = 0;
     FILE *f = open_memstream(&buf, &size);
     if (!f) return NULL;
-    if (system && *system) fprintf(f, "%s\n", system);
-    fputs("Call only one tool per response. Wait for the result before deciding the next action.\n\n", f);
+    if (system) fprintf(f, "%s\n\n", system);
     fputs("# Tools\n\nYou may call one or more functions to assist with the user query.\n\n"
           "You are provided with function signatures within <tools></tools> XML tags:\n<tools>",
           f);
-    json_object_object_foreach(defs, name, fn) {
-        (void)name;
-        fprintf(f, "\n{\"type\": \"function\", \"function\": %s}",
-                json_object_to_json_string_ext(fn, JSON_C_TO_STRING_PLAIN));
+    if (chat_tools) {
+        /* Keep the original key order of validated Chat definitions. */
+        for (size_t i = 0; i < json_object_array_length(chat_tools); i++) {
+            fputc('\n', f);
+            tool_schema_json(f, json_object_array_get_idx(chat_tools, i));
+        }
+    } else {
+        json_object_object_foreach(defs, name, fn) {
+            (void)name;
+            fputs("\n{\"type\": \"function\", \"function\": ", f);
+            tool_schema_json(f, fn);
+            fputc('}', f);
+        }
     }
     fputs("\n</tools>\n\nFor each function call, return a json object with function name and arguments "
           "within <tool_call></tool_call> XML tags:\n<tool_call>\n"
@@ -79,15 +101,18 @@ static char *tool_system(json_object *defs, const char *system) {
     return buf;
 }
 
-static json_object *tool_json(const char *s, size_t n) {
+/* Parse one complete JSON value before recognizing the closing delimiter.
+ * Source code in a string argument may itself contain </tool_call>. */
+static json_object *tool_json(const char *s, size_t n, const char **after) {
     struct json_tokener *t = json_tokener_new();
     if (!t) return NULL;
-    json_tokener_set_flags(t, JSON_TOKENER_STRICT);
+    json_tokener_set_flags(t, JSON_TOKENER_STRICT | (after ? JSON_TOKENER_ALLOW_TRAILING_CHARS : 0));
     json_object *value = json_tokener_parse_ex(t, s, (int)n);
-    if (!json_object_is_type(value, json_type_object) || json_tokener_get_parse_end(t) != n) {
+    if (!json_object_is_type(value, json_type_object) || (!after && json_tokener_get_parse_end(t) != n)) {
         json_object_put(value);
         value = NULL;
     }
+    if (after && value) *after = s + json_tokener_get_parse_end(t);
     json_tokener_free(t);
     return value;
 }
@@ -135,9 +160,14 @@ static json_object *tool_parse(json_object *defs, const char *text, const char *
         size_t i = json_object_array_length(calls);
         if (i >= CK_CHAT_MAX_CALLS || (i && !multiple) || strncmp(p, "<tool_call>", 11)) goto bad;
         p += 11;
-        const char *end = strstr(p, "</tool_call>");
-        if (!end) goto bad;
-        json_object *call = tool_json(p, (size_t)(end - p));
+        const char *end = NULL;
+        json_object *call = tool_json(p, strlen(p), &end);
+        if (!call) goto bad;
+        end = tool_space(end);
+        if (strncmp(end, "</tool_call>", 12)) {
+            json_object_put(call);
+            goto bad;
+        }
         const char *name = string_field(call, "name");
         if (!name || !json_object_object_get(defs, name) || json_object_object_length(call) != 2 ||
             !tool_fields(defs, name, json_object_object_get(call, "arguments"))) {
@@ -171,14 +201,14 @@ static int tool_history(json_object *turns, json_object *defs, json_object *fn, 
     if (!name || !json_object_object_get(defs, name) || !args || !id || !*id || !match ||
         strcmp(id, match) || !kind || strcmp(kind, chat ? "tool" : "function_call_output") || !out)
         return 0;
-    json_object *params = tool_json(args, strlen(args));
+    json_object *params = tool_json(args, strlen(args), NULL);
     if (!tool_fields(defs, name, params)) {
         json_object_put(params);
         return 0;
     }
     char *a = NULL, *b = NULL;
     int ok = asprintf(&a, "<tool_call>\n{\"name\": \"%s\", \"arguments\": %s}\n</tool_call>", name,
-                      json_object_to_json_string_ext(params, JSON_C_TO_STRING_PLAIN)) >= 0 &&
+                      args) >= 0 &&
              asprintf(&b, "<tool_response>\n%s\n</tool_response>", out) >= 0;
     if (ok) {
         json_object_array_add(turns, json_object_new_string(a));

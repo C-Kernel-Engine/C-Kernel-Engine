@@ -1084,7 +1084,7 @@ static enum MHD_Result dialogue(TextHost *host, struct MHD_Connection *c,
                !read_turns(input, turns, &system, defs))
         goto bad;
     if (defs) {
-        with_tools = tool_system(defs, system);
+        with_tools = tool_system(defs, chat_mode ? json_object_object_get(obj, "tools") : NULL, system);
         if (!with_tools) {
             rc = MHD_NO;
             goto cleanup;
