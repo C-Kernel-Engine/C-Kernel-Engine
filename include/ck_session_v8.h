@@ -328,6 +328,10 @@ int ck_session_v8_checkpoint_requirements(CKSessionV8 *session,
                                           size_t *bytes, size_t *alignment);
 int ck_session_v8_checkpoint_save(CKSessionV8 *session,
                                   void *snapshot, size_t snapshot_bytes);
+/* Restore the default sequence from a complete generated checkpoint and
+ * issue a fresh resident ticket only if its evaluated cursor matches. */
+int ck_session_v8_checkpoint_resume(CKSessionV8 *session, const void *snapshot,
+                                    size_t bytes, int position, CKSessionResidentV8 *out);
 int ck_session_v8_checkpoint_restore(CKSessionV8 *session,
                                      const void *snapshot,
                                      size_t snapshot_bytes);

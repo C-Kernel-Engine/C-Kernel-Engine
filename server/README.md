@@ -4,7 +4,7 @@ The v8 server loads one generated CKE runtime and exposes the supported subset
 of the OpenAI Responses API. A Chat Completions compatibility route serves
 clients such as Qwen Code through the same Responses implementation.
 
-The HTTP layer remains a development server. Current boundaries are:
+For verified local text bundles, start with the [native C worker](#native-c-worker). The Python compatibility server has the following limits.
 
 - stores are process-local and non-durable;
 - ordinary serving admits one generation at a time; an experimental opt-in
@@ -12,8 +12,7 @@ The HTTP layer remains a development server. Current boundaries are:
 - there is no authentication or durable request queue;
 - the Chat Completions route intentionally rejects options it cannot preserve.
 
-FastAPI owns the current HTTP/session lifecycle. Native model execution remains
-behind the C session ABI shared with the native C worker.
+FastAPI owns the Python HTTP/session lifecycle. Both workers use the native C session ABI.
 
 ## Native C worker
 
@@ -22,8 +21,34 @@ libmicrohttpd, json-c and libcrypto development headers installed. Run
 `build/ck-host-v8 --server BUNDLE --port 8080` for a trusted local client.
 CLI and REPL use the same binary with `--bundle BUNDLE` and an optional
 `--prompt TEXT`. See [streaming and resident replay](../docs/site/serving.html#native-streams)
-for API limits, cancellation, storage and deployment boundaries. Keep the
-Python worker for structured tool dialogs or experimental batching.
+for API limits, cancellation, storage and deployment boundaries. Use a [verified native tool protocol](#check-tool-prompt-parity-before-debugging-generation) for tool dialogs. Keep Python available for unsupported templates, modalities and schedules.
+
+### Restore a resident branch point
+
+Use a single serial resident slot with a generated sequence checkpoint
+contract. The optional byte limit covers the full numerical checkpoint.
+Allow additional memory for token IDs, weights and the active arena.
+
+```sh
+CK_NATIVE_RESIDENT_SLOTS=1 CK_NATIVE_ROLLBACK_BYTES=1073741824 \
+  build/ck-host-v8 --server "$BUNDLE" --port 8080
+```
+
+The first successful request for an owner establishes one in-memory
+checkpoint at the evaluated token boundary. The active sequence can
+advance while that checkpoint stays fixed. A divergent branch must share
+every saved ID and leave at least one suffix ID to regenerate logits.
+A longer usable resident prefix wins. Any owner change replaces the saved
+branch point on successful completion. Give distinct conversations distinct
+identities. A user label alone provides no authentication.
+
+Inspect `performance.prefix_cache.checkpoint_restored`, `checkpoint_bytes`,
+`previous_request_id`, `reused_tokens` and `suffix_tokens` on Responses.
+A failed restore or cursor mismatch invalidates the saved history and
+replays the full input. This switch requires a generated checkpoint ABI,
+rejects batching and multiple slots, and leaves no disk checkpoint.
+A full state copy and integrity check can cost more than replaying a
+short prompt. Measure the workload before enabling this option.
 
 ## Native runtime boundary
 
