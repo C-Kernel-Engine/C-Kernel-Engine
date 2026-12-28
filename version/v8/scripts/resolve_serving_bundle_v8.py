@@ -130,7 +130,12 @@ def resolve_runtime_dependencies(run_dir: Path, v8_root: Path = V8_ROOT) -> list
 
 def selected_call_dependencies(run_dir: Path, registry_path: Path = V8_ROOT / "kernel_maps/KERNEL_REGISTRY.json") -> list[str]:
     """Collect symbol requirements for matching lowered calls without attesting a bundle."""
-    registry = _json(registry_path)
+    plans = [_json(run_dir / f"lowered_{phase}_call.json") for phase in ("prefill", "decode")]
+    return plan_dependencies(plans, _json(registry_path))
+
+
+def plan_dependencies(plans, registry, *, strict=False):
+    """Resolve actual calls across any stage. Native admission requires complete ownership."""
     kernels = registry.get("kernels")
     if not isinstance(kernels, list) or any(not isinstance(item, dict) for item in kernels):
         raise ValueError("invalid compiled kernel registry")
@@ -138,14 +143,21 @@ def selected_call_dependencies(run_dir: Path, registry_path: Path = V8_ROOT / "k
     if len(maps) != len(kernels):
         raise ValueError("ambiguous compiled kernel registry")
     dependencies: set[str] = set()
-    for phase in ("prefill", "decode"):
-        lowered = _json(run_dir / f"lowered_{phase}_call.json")
+    if strict and not plans:
+        raise ValueError("missing native plans")
+    for lowered in plans:
+        if strict and lowered.get("errors"):
+            raise ValueError("native plan has unresolved errors")
         operations = lowered.get("operations")
-        if not isinstance(operations, list):
-            raise ValueError(f"invalid {phase} lowered kernel calls")
+        if not isinstance(operations, list) or (strict and not operations):
+            raise ValueError("invalid or empty lowered kernel calls")
         for operation in operations:
+            if strict and isinstance(operation, dict) and operation.get("errors"):
+                raise ValueError("native operation has unresolved errors")
             call = operation.get("call_abi") if isinstance(operation, dict) else None
             if not isinstance(call, dict) or call.get("owner") != "kernel_map":
+                if strict:
+                    raise ValueError("unowned native call")
                 continue
             source = call.get("source_file")
             if not isinstance(source, str) or Path(source).name != source or not source.endswith(".json"):
@@ -162,6 +174,9 @@ def selected_call_dependencies(run_dir: Path, registry_path: Path = V8_ROOT / "k
             if not isinstance(declared, list) or any(not isinstance(item, str) for item in declared):
                 raise ValueError(f"invalid runtime dependencies: {source}")
             dependencies.update(declared)
+            if strict:
+                from scripts.audit_model_runtime_dependencies import provider_dependencies
+                dependencies.update(provider_dependencies(mapping))
             reductions = mapping.get("supported_reductions", {})
             if any("runtime_dependencies" in spec for spec in reductions.values()):
                 resolved = operation.get("resolved_contract") or {}
