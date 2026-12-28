@@ -13,7 +13,17 @@ The HTTP layer remains a development server. Current boundaries are:
 - the Chat Completions route intentionally rejects options it cannot preserve.
 
 FastAPI owns the current HTTP/session lifecycle. Native model execution remains
-behind the C session ABI so a future C or Rust host can reuse the same boundary.
+behind the C session ABI shared with the native C worker.
+
+## Native C worker
+
+Build with `make ck-host-v8` and run `make test-native-responses-v8` with
+libmicrohttpd and json-c development headers installed. Run
+`build/ck-host-v8 --server BUNDLE --port 8080` for a trusted local client.
+CLI and REPL use the same binary with `--bundle BUNDLE` and an optional
+`--prompt TEXT`. See [streaming and resident replay](../docs/site/serving.html#native-streams)
+for API limits, cancellation, storage and deployment boundaries. Keep the
+Python worker for structured tool dialogs or experimental batching.
 
 ## Native runtime boundary
 
@@ -219,3 +229,21 @@ python -m server.gemma_antigravity_acceptance --endpoint http://127.0.0.1:8000/v
 A tool task outcome measures the combined agent, model and server. Check
 the identity, actual calls and result handling before attributing a failure.
 Neither check establishes numerical parity.
+
+### Native versus Python text replay
+
+Run the C worker with a freshly generated bundle in default templated mode.
+In another process on the builder with the Python server dependencies and
+httpx installed, use the same bundle, CPU placement, and worker count.
+
+```sh
+make ck-session-v8
+python -m server.native.parity "$BUNDLE" --port 8080 --threads 8
+```
+
+This loads another copy of the model for the Python reference. The twelve
+checks compare greedy output hashes, completion status and token counts for
+single-turn, bounded generation and a follow-up across Responses and Chat Completions. Responses streams pass through
+the existing localhost SSE schema validator. Chat streams require a consistent ID,
+a final usage chunk and the completion marker. The command exits nonzero on
+a difference. These are functional checks. Measure latency separately.

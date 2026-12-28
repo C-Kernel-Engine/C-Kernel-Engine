@@ -394,7 +394,7 @@ ifdef USE_MKL
     CFLAGS += -DUSE_MKL -I$(MKL_INC)
     LDFLAGS += -L$(MKL_LIB) -lmkl_rt -Wl,-rpath,$(MKL_LIB)
     LDFLAGS += -L$(INTEL_COMPILER_LIB) -Wl,-rpath,$(INTEL_COMPILER_LIB)
-    $(if $(filter %-discover %-discovery show-ai-families ai-compatibility,$(MAKECMDGOALS)),,$(info Building with Intel MKL backend for GEMM))
+    $(if $(filter %-discover %-discovery performance-ledger show-ai-families ai-compatibility,$(MAKECMDGOALS)),,$(info Building with Intel MKL backend for GEMM))
 endif
 
 # Add oneDNN support
@@ -415,16 +415,16 @@ ifdef USE_ONEDNN
     endif
     CFLAGS += -DUSE_ONEDNN -I$(DNNL_INC)
     LDFLAGS += -L$(DNNL_LIB) -ldnnl -Wl,-rpath,$(DNNL_LIB)
-    $(if $(filter %-discover %-discovery show-ai-families ai-compatibility,$(MAKECMDGOALS)),,$(info Building with Intel oneDNN backend for GEMM))
+    $(if $(filter %-discover %-discovery performance-ledger show-ai-families ai-compatibility,$(MAKECMDGOALS)),,$(info Building with Intel oneDNN backend for GEMM))
 endif
 
 # Default message
 ifndef USE_MKL
 ifndef USE_ONEDNN
 ifneq ($(IS_ARM_ARCH),)
-    $(if $(filter %-discover %-discovery show-ai-families ai-compatibility,$(MAKECMDGOALS)),,$(info Building with native ARM/generic kernels for GEMM))
+    $(if $(filter %-discover %-discovery performance-ledger show-ai-families ai-compatibility,$(MAKECMDGOALS)),,$(info Building with native ARM/generic kernels for GEMM))
 else
-    $(if $(filter %-discover %-discovery show-ai-families ai-compatibility,$(MAKECMDGOALS)),,$(info Building with native AVX kernels for GEMM))
+    $(if $(filter %-discover %-discovery performance-ledger show-ai-families ai-compatibility,$(MAKECMDGOALS)),,$(info Building with native AVX kernels for GEMM))
 endif
 endif
 endif
@@ -2506,6 +2506,7 @@ showtests:
 	@echo "  make nightly-quick    Quick subset (~5 min)"
 	@echo "  make nightly-json     Run all + JSON report"
 	@echo "  make nightly-kernels  Only kernel tests"
+	@echo "  make performance-ledger           Search prior projection trials with PLAN_QUERY"
 	@echo "  make performance-planner-discovery  Find planner commands, evidence and limitations"
 	@echo "  make performance-plan-q6  Advisory Q6 prefill roofline and schedule comparison"
 	@echo "  make test-kernel-maps v8 kernel-map gate (interfaces, allocations, selection, ABI, registry)"
@@ -4413,6 +4414,10 @@ $(Q80_FP32_GEMM_BIN): $(LIB) benchmarks/bench_q8_0_fp32_gemm.c
 		-Wl,-rpath,$(BUILD_DIR) \
 		-o $(Q80_FP32_GEMM_BIN)
 
+.PHONY: performance-ledger
+performance-ledger:
+	@$(PYTHON) version/v8/scripts/performance_ledger_v8.py
+
 .PHONY: performance-planner-discovery performance-planner-discover
 performance-planner-discovery performance-planner-discover:
 	@$(PYTHON) version/v8/scripts/discover_performance_planner_v8.py
@@ -4430,6 +4435,14 @@ performance-plan-gemv: $(BUILD_DIR)/libckernel_engine.so
 
 # Advisory benchmark only. Build a private trace-enabled copy of the dispatcher.
 .PHONY: performance-plan-q4 gate-quantized-projections performance-plan-q4-segments
+.PHONY: performance-plan-q6-slab
+performance-plan-q6-slab: $(BUILD_DIR)/libckernel_engine.so
+	@$(PYTHON) benchmarks/plan_q6_slab.py $(PLAN_ARGS)
+
+.PHONY: performance-plan-vision-tiles
+performance-plan-vision-tiles: $(BUILD_DIR)/libckernel_engine.so
+	@$(PYTHON) benchmarks/plan_vision_tiles.py $(PLAN_ARGS)
+
 performance-plan-q4-segments: $(BUILD_DIR)/libckernel_engine.so
 	@$(PYTHON) benchmarks/plan_q4_segments.py $(PLAN_ARGS)
 
@@ -4445,6 +4458,15 @@ performance-plan-probe: $(BUILD_DIR)/libckernel_engine.so
 		-Iinclude -Iversion/v8/src version/v8/src/ck_parallel_prefill_v8.c benchmarks/q6_bandwidth_probe.c \
 		-L$(BUILD_DIR) -lckernel_engine -lpthread -lm -Wl,-rpath,'$$ORIGIN' \
 		-o $(BUILD_DIR)/q6_plan_dispatch.so
+
+.PHONY: performance-plan-mixed
+$(BUILD_DIR)/mixed_plan_dispatch.so: version/v8/src/ck_parallel_prefill_v8.c $(BUILD_DIR)/libckernel_engine.so
+	$(CC) -O3 -march=native -fPIC -shared -DCK_MIXED_PREFILL_PROBE \
+		-Iinclude -Iversion/v8/src $< -L$(BUILD_DIR) -lckernel_engine -lpthread -lm \
+		-Wl,-rpath,'$$ORIGIN' -o $@
+
+performance-plan-mixed: $(BUILD_DIR)/mixed_plan_dispatch.so
+	OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 $(PYTHON) benchmarks/plan_mixed_prefill.py --lib $< --out $(BUILD_DIR)/mixed_prefill.json $(PLAN_ARGS)
 
 .PHONY: performance-plan-lowbit
 performance-plan-lowbit: $(BUILD_DIR)/libckernel_engine.so
@@ -5876,6 +5898,10 @@ ck-host-bundle-v8: ck-host-v8
 	cd "$(CK_HOST_DIR)" && sha256sum ck-host-v8 libmodel.so libckernel_engine.so libckernel_tokenizer.so weights.bump weights_manifest.map ir_report.html > SHA256SUMS
 
 ck-host-v8: $(BUILD_DIR)/ck-host-v8
+.PHONY: test-native-responses-v8
+test-native-responses-v8: ck-host-v8
+	@test -x build/ck-host-v8
+	$(PYTHON) -m unittest server.tests.test_native_responses
 
 # Keep libcrypto optional for ordinary text/speech builds. Decision readers
 # need a positive capability check before downloading weights or packing an arena.
@@ -7431,6 +7457,7 @@ test-kernel-maps:
 		tests/test_v8_kernel_dispatch_policy.py \
 		tests/test_v8_performance_planner.py \
 		tests/test_v8_performance_discovery.py \
+		tests/test_v8_repo_workflow.py \
 		tests/test_v8_kernel_allocation_audit.py \
 		tests/test_v8_quantized_write_bounds.py \
 		tests/test_v8_provider_selection.py \
@@ -10037,7 +10064,7 @@ test-kokoro-whisper-assets:
 .PHONY: v8-intellect4-preflight
 v8-intellect4-preflight:
 	@$(PYTHON) -m version.v8.scripts.intellect4_preflight
-	@$(PYTHON) -m pytest -q tests/test_v8_low_bit_projection.py tests/test_v8_intellect4_expert.py tests/test_v8_intellect4_router.py tests/test_v8_intellect4_streams.py tests/test_v8_intellect4_planner.py tests/test_v8_intellect4_decode.py tests/test_v8_intellect4_precision.py
+	@$(PYTHON) -m pytest -q tests/test_v8_low_bit_projection.py tests/test_v8_intellect4_expert.py tests/test_v8_intellect4_router.py tests/test_v8_intellect4_streams.py tests/test_v8_intellect4_planner.py tests/test_v8_intellect4_decode.py tests/test_v8_intellect4_precision.py tests/test_v8_intellect4_native.py
 
 .PHONY: performance-plan-intellect4
 performance-plan-intellect4:
