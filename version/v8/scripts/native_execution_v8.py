@@ -60,7 +60,7 @@ def worker(folder, digest):
 
 def loader_dependencies():
     """TLS providers may depend directly on the worker's existing ELF interpreter."""
-    probe = subprocess.run(["readelf", "-lW", sys.executable], capture_output=True, text=True)
+    probe = subprocess.run(["readelf", "--program-headers", "--wide", sys.executable], capture_output=True, text=True)
     match = re.search(r"Requesting program interpreter: ([^\]]+)\]", probe.stdout)
     if probe.returncode or not match:
         return set()
