@@ -47,6 +47,9 @@ float *ck_model_get_logits(void) { return logits; }
 #ifdef SCRIPTED_CALL
 static const char *script;
 static size_t step;
+#ifdef SCRIPTED_BATCH
+static int prompt_rows;
+#endif
 static void scripted_logits(void) {
     memset(logits,0,sizeof logits);
     logits[(unsigned char)script[step]]=1;
@@ -61,6 +64,9 @@ int ck_model_forward(float *output) {
 int ck_model_embed_tokens(const int32_t *tokens, int count) { if (count == 4) usleep(300000); active += count; return 0; }
 int ck_model_decode(int32_t token, float *output) { active++;
 #ifdef SCRIPTED_CALL
+#ifdef SCRIPTED_BATCH
+    if (active > prompt_rows)
+#endif
     if (script[step]) ++step;
     scripted_logits();
 #endif
@@ -112,6 +118,9 @@ int ck_model_encode_prompt_ids(const char *text, int length, int32_t *out, int c
         script="<tool_call>{\"name\":\"lookup\",\"arguments\":{}} extra</tool_call>";
 #endif
     step=0;
+#ifdef SCRIPTED_BATCH
+    prompt_rows = (int)strlen(text);
+#endif
     scripted_logits();
 #endif
     int n = (int)strlen(text);

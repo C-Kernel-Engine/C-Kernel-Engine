@@ -382,7 +382,8 @@ import Jinja or run a tool. The builder uses Jinja as a reference.
 | qwen38 | qwen_xml | Suppressed thinking, XML function and parameter tags |
 | qwen38 | qwen_code_xml_raw_v2 or qwen_code_xml | Pinned operator tool template with one invocation |
 | nemotron_h | nemotron_toolcall_v1 | TOOLCALL JSON array, explicit /think and /no_think |
-| muse_glimmer_text | muse_atem_v1 | Recipient and invocation must agree, flat function definitions |
+| muse_glimmer_text | muse_atem_v1 | Recipient and invocation must agree, nondeferred namespaces on Responses |
+| gemma4 | gemma4_dsl_v1 | Pinned text template, suppressed thinking, tokenizer-owned BOS, scalar fields and a single invocation |
 
 The circuit pins the template digest. For the three new adapters the
 builder checks the protocol against the serving profile and extracts
@@ -403,8 +404,11 @@ The Nemotron tool adapter suppresses prompt-opened reasoning through
 `</think>`. A length stop inside reasoning yields no visible answer and
 no call. Use the publisher's `/no_think` directive for short tool budgets.
 Deferred tools, strict JSON Schema and arbitrary preambles are outside this gate. Muse prompts with an explicit
-reasoning-effort override are unsupported. The Gemma tool DSL still
-requires Python serving.
+reasoning-effort override are unsupported. Gemma tool requests use the serving profile's
+`<|tool_response>` marker. They stop before generating the tool result.
+Only a complete call becomes executable. The final sampled marker token
+does not advance the resident cursor. Keep nested declarations, multiple
+calls per turn and visible reasoning on the Python path.
 
 To opt into the Qwen Code compatibility template before generating C,
 keep the pinned publisher chat template and stage the exact bytes from

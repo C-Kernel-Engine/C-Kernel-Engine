@@ -18,7 +18,7 @@ from server.chat_render import render_selected_template
 def check(client, template, *, protocol="chatml_json_v1"):
     from server.schemas.tool_definitions import FunctionTool
 
-    if protocol not in {"qwen_xml", "qwen_code_xml", "qwen_code_xml_raw_v2", "chatml_json_v1", "nemotron_toolcall_v1", "muse_atem_v1"}:
+    if protocol not in {"gemma4_dsl_v1", "qwen_xml", "qwen_code_xml", "qwen_code_xml_raw_v2", "chatml_json_v1", "nemotron_toolcall_v1", "muse_atem_v1"}:
         raise ValueError("unsupported tool probe protocol")
     tools = [dict(type="function", function=dict(name="lookup", description='Path /tmp/a, label: "café"',
              parameters=dict(type="object", properties=dict(n=dict(type="integer")), required=["n"])))]
@@ -32,9 +32,12 @@ def check(client, template, *, protocol="chatml_json_v1"):
         schemas = tools
         if protocol in {"nemotron_toolcall_v1", "muse_atem_v1"}:
             schemas = [FunctionTool(**tool["function"]).model_dump() for tool in tools]
+        if protocol == "gemma4_dsl_v1":
+            from server.live import _gemma_template_tool
+            schemas = [_gemma_template_tool(FunctionTool(**t["function"])) for t in tools]
         prompt = render_selected_template(template, history, tools=schemas, effective_thinking="suppressed",
                                           renderer_tokens={"bos_token": "<|begin_of_text|>"}
-                                          if protocol == "muse_atem_v1" else None)
+                                          if protocol == "muse_atem_v1" else {"bos_token": ""} if protocol == "gemma4_dsl_v1" else None)
         options = dict(temperature=0, user=secrets.token_hex(12))
         chat = client.post("/v1/chat/completions", json=dict(
             messages=messages, tools=tools, max_tokens=1, **options)).raise_for_status().json()

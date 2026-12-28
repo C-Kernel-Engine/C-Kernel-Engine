@@ -386,7 +386,8 @@ typedef struct {
     Stream *stream;
     Output output;
     int32_t *tokens;
-    int count, capacity;
+    int count, capacity, protocol_stop;
+    const char *stop_after;
 } Completion;
 
 static int capture_token(void *data, int32_t id, const char *text, size_t n, int32_t index) {
@@ -395,6 +396,14 @@ static int capture_token(void *data, int32_t id, const char *text, size_t n, int
         collect(&completion->output, id, text, n, index)) return 1;
     if (completion->tokens) completion->tokens[completion->count] = id;
     completion->count++;
+    if (completion->stop_after) {
+        size_t len = strlen(completion->stop_after);
+        Output *o = &completion->output;
+        if (o->size >= len && !memcmp(o->text + o->size - len, completion->stop_after, len)) {
+            completion->protocol_stop = 1;
+            return CK_HTTP_PROTOCOL_STOP;
+        }
+    }
     if (!completion->stream) return 0;
     TextHost *host = completion->stream->host;
     pthread_mutex_lock(&host->lock);
@@ -485,6 +494,7 @@ static enum MHD_Result execute(Job *job, struct MHD_Connection *c) {
     const char *previous = job->previous, *id = job->id;
     Completion *out = &job->completion;
     Stream *stream = out->stream;
+    if (job->defs && tool_wire(host->session) == GEMMA_DSL) out->stop_after = gemma_stop;
     if (stream && !stream->defer && begin_events(stream)) return MHD_NO;
     forget(history);
     unsigned shared = 0;
@@ -497,6 +507,8 @@ static enum MHD_Result execute(Job *job, struct MHD_Connection *c) {
                  : raw ? ck_session_v8_generate_resident_ids(session, &request, ids + reused,
                     total - reused, capture_token, out, &result, &ticket)
                  : ck_session_v8_generate(session, &request, capture_token, out, &result);
+    if (result.stop_reason == CK_SESSION_STOP_CALLBACK && out->protocol_stop)
+        result.stop_reason = CK_SESSION_STOP_EOS;
     if (!raw) total = result.prompt_tokens;
     if (host->batch && host->batch->schedule == CK_HTTP_REPLAY) {
         reused = replay.reused;

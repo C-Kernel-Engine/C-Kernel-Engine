@@ -54,6 +54,12 @@ class NativeHTTP(unittest.TestCase):
                 from scripts.chat_contract import resolve_tool_variant
                 stage_code_variant(folder, template, variant)
                 chat["tool_protocol"], _ = resolve_tool_variant(folder, chat)
+            if generated == "gemma-tools":
+                circuit = json.loads((ROOT / "version/v8/circuits/gemma4.json").read_text())
+                bindings = circuit["contract"]
+                digest = "241c50d86bdfe5e43307da87f559cd2416aacd67a8de46c15acc0105ef2200b7"
+                contract = {"chat_contract": dict(bindings["chat_contract"],
+                    **bindings["chat_contract_by_template_sha256"][digest], thinking_mode_default="suppressed")}
             if generated == "publisher":
                 from scripts.chat_contract import resolve_declared_chat_contract
                 circuit = json.loads((ROOT / "version/v8/circuits/qwen3.json").read_text())
@@ -70,8 +76,10 @@ class NativeHTTP(unittest.TestCase):
             source.write_text("#include <string.h>\n#define CK_EXPORT\n" +
                               _generate_chat_contract_c_api(contract["chat_contract"]))
             formatter = ["-DGENERATED_CHAT", source]
-            if isinstance(generated, tuple):
+            if isinstance(generated, tuple) or generated == "gemma-tools":
                 formatter.extend(["-DSCRIPTED_CALL", "-DCAPTURE_RENDER", "-DFILE_CALL"])
+                if options.get("CK_NATIVE_BATCH2") == "replay":
+                    formatter.append("-DSCRIPTED_BATCH")
             if generated == "publisher":
                 formatter.extend(["-DSCRIPTED_CALL", "-DCAPTURE_RENDER"])
             if generated == "tools":
@@ -347,6 +355,55 @@ class NativeHTTP(unittest.TestCase):
             if selected.get("tool_thinking_modes"):
                 selected["thinking_mode_default"] = "visible"
                 self.assertNotIn(protocol, _generate_chat_contract_c_api(selected))
+
+    def test_batch_protocol_stop_leaves_last_marker_token_unevaluated(self):
+        folder = self.start(False, generated="gemma-tools", CK_NATIVE_REQUIRE_TOOLS="1",
+                            CK_NATIVE_BATCH2="replay", CK_NATIVE_RESIDENT_SLOTS="2",
+                            CK_NATIVE_STATE_BYTES="4096")
+        raw = "<|tool_call>call:test{}<tool_call|><|tool_response>"
+        (folder / "output").write_text(raw + "not generated")
+        tools = [dict(type="function", name="test", description="Run", parameters=dict(type="object"))]
+        result = self.post(input="hello", user="one", tools=tools, max_output_tokens=100)
+        self.assertEqual(result["output"][0]["type"], "function_call")
+        self.assertEqual(result["usage"]["output_tokens"], len(raw))
+        self.assertEqual(result["performance"]["prefix_cache"]["committed_tokens"],
+                         result["usage"]["input_tokens"] + len(raw) - 1)
+
+    def test_gemma_tool_continuation(self):
+        from server.gemma_tool_protocol import parse_gemma_tool_calls
+        folder = self.start(False, generated="gemma-tools", CK_NATIVE_REQUIRE_TOOLS="1")
+        script = folder / "output"
+        props = dict(z=dict(type="integer"), text=dict(type="string", description="Edit"))
+        tools = [dict(type="function", name="edit", description="Save",
+                      parameters=dict(type="object", properties=props, required=["text"])),
+                 dict(type="function", name="test", description="Run", parameters=dict(type="object"))]
+        # Publisher render with suppressed thinking and tokenizer-owned BOS.
+        expected = ('<|turn>system\nUse tools<|tool>declaration:edit{description:<|"|>Save<|"|>,'
+                    'parameters:{properties:{text:{description:<|"|>Edit<|"|>,type:<|"|>STRING<|"|>},'
+                    'z:{type:<|"|>INTEGER<|"|>}},required:[<|"|>text<|"|>],type:<|"|>OBJECT<|"|>}}'
+                    '<tool|><|tool>declaration:test{description:<|"|>Run<|"|>,parameters:{type:<|"|>OBJECT<|"|>}}'
+                    '<tool|><turn|>\n<|turn>user\nhello<turn|>\n<|turn>model\n')
+        raw = '<|tool_call>call:edit{text:<|"|>a & b<|"|>,z:3}<tool_call|><|tool_response>'
+        script.write_text(raw + "call:test{}<tool_call|><|tool_response>")
+        with self.stream(input="hello", instructions="Use tools", tools=tools, store=True,
+                         max_output_tokens=256) as stream:
+            events = [json.loads(line[6:]) for line in stream if line.startswith(b"data: ")]
+        response = events[-1]["response"]
+        item, = response["output"]
+        self.assertEqual(json.loads(item["arguments"]), parse_gemma_tool_calls(raw)[0]["arguments"])
+        self.assertEqual((folder / "rendered").read_text(), expected)
+        result = dict(type="function_call_output", call_id=item["call_id"], output="OK")
+        script.write_text("Done")
+        reply = self.post(input=[result], previous_response_id=response["id"], instructions="Use tools",
+                          tools=tools, max_output_tokens=256)
+        self.assertEqual(reply["output_text"], "Done")
+        self.assertEqual((folder / "rendered").read_text(),
+                         expected + raw + 'response:edit{value:<|"|>OK<|"|>}<tool_response|>')
+        for bad in ("Example: " + raw, raw.replace("<|tool_response>", " trailing"), raw.replace(",z:3", ",z:3,z:4"),
+                    raw.replace("z:3", "z:1e999"), raw.replace("edit", "unknown"), raw[:-20]):
+            script.write_text(bad)
+            self.assertEqual(self.post(input="hello", tools=tools, max_output_tokens=256)["output"][0]["type"],
+                             "message")
 
     def test_legacy_code_wire(self):
         from server.native.protocol_codegen import CASES

@@ -69,6 +69,8 @@ static inline void ck_http_batch_lock(CKHTTPBatch *b) {
 
 int ck_http_batch_open(CKHTTPBatch *b, CKSessionV8 *session, size_t budget, size_t *required);
 void ck_http_batch_close(CKHTTPBatch *b);
+/* Internal HTTP callback result distinct from cancellation or failure. */
+#define CK_HTTP_PROTOCOL_STOP 2
 int ck_http_batch_run(CKHTTPBatch *b, CKBatchReplay *replay, int32_t **buffer, int count,
     const char *id, const CKSessionGenerateRequestV8 *request, ck_session_token_callback_v8 emit, void *ctx, int (*cancelled)(void *),
     void *owner, CKSessionGenerateResultV8 *out, unsigned *shared);

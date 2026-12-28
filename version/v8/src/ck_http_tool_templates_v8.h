@@ -12,3 +12,4 @@ static const char qwen_code_xml_raw_v2_id[] = "qwen_code_xml_raw_v2";
 static const char qwen_code_xml_id[] = "qwen_code_xml";
 static const char code_xml_before[] = "<|im_start|>system\nYou have these functions:\n";
 static const char code_xml_after[] = "\nIf you need a function, reply with one tool invocation in exactly one XML envelope using this format:\n<function_calls><invoke name=\"FUNCTION_NAME\"><parameter name=\"PARAMETER_NAME\">VALUE</parameter></invoke></function_calls>\nCall only one function per response; wait for its result before calling another. Use the listed function and parameter names. Do not add text outside the envelope. If you already have the result, reply with the answer only.\n<|im_end|>\n";
+static const char gemma_stop[] = "<|tool_response>";
