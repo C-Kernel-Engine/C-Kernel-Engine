@@ -556,6 +556,13 @@ void gemm_nt_q8_0_q8_0(
     float *C,
     int M, int N, int K)
 {
+#if defined(CK_EXPERIMENT_Q8_SERIAL_PANEL) && CK_EXPERIMENT_Q8_SERIAL_PANEL && \
+    defined(__AVX512VNNI__) && defined(__AVX512BW__) && defined(__AVX512VL__) && \
+    defined(__FMA__) && !defined(__AVXVNNIINT8__)
+    extern int ck_q8_try_serial_panel(const block_q8_0 *, const block_q8_0 *,
+                                      float *, int, int, int);
+    if (!bias && ck_q8_try_serial_panel(A, B, C, M, N, K)) return;
+#endif
     /* First compute GEMM */
 #if defined(__AVX2__)
     /*
