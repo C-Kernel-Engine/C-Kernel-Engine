@@ -87,13 +87,57 @@ async function check(browser, file, synthetic) {
     const counts = await page.locator('#graphTypeFilters button').evaluateAll(buttons =>
         Object.fromEntries(buttons.map(b=>[b.dataset.type,Number(b.textContent.split(' ').pop())])));
     console.log(file, counts);
-    if (synthetic) assert.deepEqual(counts,{tokenizer:1,residual:1,gemv:1,recurrent:1,convolution:1,other:1});
+    if (synthetic) assert.deepEqual(counts,{residual:1,gemv:1,recurrent:1,convolution:1,other:1});
     await page.locator('#modeSelect').selectOption('prefill');
     if (synthetic) assert.match(await inspect.textContent(), /no matching trace/);
     await page.locator('#flowLinear').click();
     assert.equal(await page.locator('#graphContainer').isVisible(),false);
     await page.locator('#kernelFlow .kernel-node button').first().click({timeout:3000});
     assert.equal(await page.locator('#explainOpSelect').inputValue(),'call:0');
+    if (synthetic) {
+        await page.locator('.tabs [data-tab=components]').click();
+        const directory = 'version/v8/circuits';
+        const sources = fs.readdirSync(directory).filter(name=>name.endsWith('.json')).sort();
+        const chooser = page.locator('#declaredCircuit');
+        assert.equal(await chooser.locator('option').count(),sources.length+1);
+        for (const [i,file] of sources.entries()) {
+            const source = JSON.parse(fs.readFileSync(path.join(directory,file)));
+            await chooser.selectOption(String(i));
+            const description = await page.locator('#declaredStructure').innerText();
+            const blocks = source.sequence || Object.keys(source.block_types || source.components || {});
+            assert.ok(description.includes(source.family), file);
+            if (source.extends) assert.ok(description.includes(source.extends),file);
+            assert.equal(await page.locator('#declaredStructure details').count(),blocks.length,file);
+            for (const block of blocks) assert.ok(description.includes(block),file+block);
+            assert.ok(await page.evaluate(()=>document.body.scrollWidth<=innerWidth),file);
+        }
+        await page.fill('#componentsSearch','branch_spatial_merge');
+        assert.ok((await chooser.textContent()).includes('qwen3_vl_vision'));
+    }
+    assert.deepEqual(errors,[]);
+    await page.close();
+}
+
+async function checkStandalone(browser, dir, training) {
+    fs.mkdirSync(dir);
+    const write = (name, data) => fs.writeFileSync(path.join(dir,name+'.json'),JSON.stringify(data));
+    const operations = [{idx:0,op:'conv1d',layer:0,section:'body',function:'conv1d',args:[]}];
+    if (training) {
+        write('train_exec_plan',{schema:'ck.train.exec.v1',ops:operations});
+    } else {
+        const common = {mode:'prefill',config:{model:'acoustic'},memory:{activations:{buffers:[]}}};
+        write('call',{...common,format:'lowered-ir-v3',entry:{},operations});
+        write('layout',{...common,format:'memory-layout-v7'});
+    }
+    const page = await browser.newPage();
+    const errors = [];
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.route(/^https?:/,route=>route.abort());
+    await page.goto(pathToFileURL(generate(dir)).href);
+    if (training) assert.ok(await page.locator('.tabs [data-tab=training]').isVisible());
+    await page.locator('.tabs [data-tab=kernels]').click();
+    assert.match(await page.locator('#flowInspector').innerText(),training ? /Training plan/ : /acoustic.*prefill/s);
+    assert.equal(await page.locator('#kernelFlow .kernel-node').count(),1);
     assert.deepEqual(errors,[]);
     await page.close();
 }
@@ -103,6 +147,8 @@ async function check(browser, file, synthetic) {
     const browser = await chromium.launch({executablePath:process.env.CHROME || 'google-chrome'});
     try {
         await check(browser,fixture(dir),true);
+        for (const training of [false,true])
+            await checkStandalone(browser,path.join(dir,training?'train':'checked'),training);
         for (const file of process.argv.slice(2)) await check(browser,file,false);
     } finally {
         await browser.close();

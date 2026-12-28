@@ -4245,6 +4245,23 @@ def load_model_data(
             else:
                 missing_optional.append(key)
 
+    # Standalone checked graphs use phase-neutral filenames. Never combine
+    # their layout with a partially present model or training plan.
+    if not any(key.startswith(("ir1_", "layout_", "lowered_", "train_exec_plan")) for key in data["files"]):
+        from version.v8.tools.visualizer_components import checked_graph_pair
+        try:
+            pair = checked_graph_pair(run_dir if run_dir is not None else model_root)
+        except (OSError, ValueError) as exc:
+            print(f"  ! Ignoring standalone checked graph: {exc}")
+        else:
+            for key, (payload, path, digest) in pair.items():
+                data["files"][key] = payload
+                loaded_paths[key] = str(path)
+                loaded_hashes[key] = digest
+                loaded.append(key)
+                if key in missing_optional:
+                    missing_optional.remove(key)
+
     manifest_payload = data["files"].get("training_experiment_manifest")
     manifest_loaded_path = loaded_paths.get("training_experiment_manifest")
     if isinstance(manifest_payload, dict) and manifest_loaded_path:
@@ -4461,6 +4478,7 @@ def load_model_data(
         loaded.append("lowered_prefill(train_alias)")
         aliased_optional.append("lowered_prefill")
     if aliased_optional:
+        data['meta']['training_aliases'] = aliased_optional
         missing_optional = [k for k in missing_optional if k not in aliased_optional]
 
     tokenizer_preview = _build_tokenizer_preview(data["files"], ck_build_path, model_root, run_dir=run_dir)

@@ -4743,6 +4743,13 @@ numerical evidence.</p>
 Expand the model, circuit section and layer. Use Explain on a call to follow it through the recorded
 provider selection. Graph View groups calls by declared operation and kernel map, falling back to operation
 and function names. Other means the viewer cannot classify a node. It does not establish a missing kernel.</p>
+<p>Under Components &amp; Coverage, filter by family, block or operation. Select a circuit to inspect
+its local template, including encoder and decoder stages, alternative bodies, branches and referenced components.
+Inherited templates are named separately. Individual blocks expand independently for long speech and decision pipelines.
+These built-in definitions appear even when no corresponding model was loaded. Check the generated component artifact
+and Kernel Flow for the actual execution path. Standalone checked bundles can supply <code>call.json</code>
+and <code>layout.json</code> with matching phase, model and memory. Training-only aliases are labeled
+as training plans. Regenerate older reports to include the catalog.</p>
 <p>Sequence state lists the planned regions and their call arguments. On hybrid circuits inspect the
 convolution history and recurrent matrix alongside KV. A shared KV source identifies a dependency on another
 layer. These declarations do not certify checkpoint or server behavior. Execution contracts show available
