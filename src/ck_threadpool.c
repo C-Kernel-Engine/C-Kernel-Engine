@@ -8,7 +8,7 @@
  *
  * Architecture:
  *   - N-1 worker pthreads created at startup, calling thread executes slot 0
- *   - Workers spin on atomic dispatch counter waiting for work
+ *   - Workers spin on an atomic epoch and width waiting for work
  *   - Barriers use atomic counter + spin-wait with _mm_pause()
  *   - Hybrid polling: spin CK_THREADPOOL_SPIN_COUNT rounds, then condvar
  *   - All atomics on separate cache lines to avoid false sharing
@@ -80,9 +80,8 @@ typedef struct {
 /** Thread pool (opaque) */
 struct ck_threadpool {
     /* Dispatch state — cache-line aligned */
-    _Alignas(CK_CACHE_LINE) atomic_int      n_dispatch;    /* bumped to wake workers */
+    _Alignas(CK_CACHE_LINE) _Atomic uint64_t dispatch; /* epoch and active width */
     _Alignas(CK_CACHE_LINE) atomic_int      n_complete;    /* workers signal completion */
-    _Alignas(CK_CACHE_LINE) atomic_int      active_threads; /* active threads for current dispatch */
     _Alignas(CK_CACHE_LINE) ck_work_fn_t    work_fn;       /* current work function */
     void                                    *work_args;     /* current work arguments */
 
@@ -186,7 +185,7 @@ static void *worker_main(void *arg)
     ck_worker_t *w = (ck_worker_t *)arg;
     ck_threadpool_t *pool = w->pool;
     const int ith = w->id;
-    int last_dispatch = 0;
+    uint64_t last_dispatch = 0;
 
     for (;;) {
         /* Spin-wait for new dispatch */
@@ -201,55 +200,35 @@ static void *worker_main(void *arg)
             }
 
             /* Check for new work */
-            int current = atomic_load_explicit(&pool->n_dispatch, memory_order_acquire);
-            active = atomic_load_explicit(&pool->active_threads, memory_order_acquire);
+            /* Publish width and epoch as a single snapshot. Active workers
+             * must complete before the descriptor can change. An inactive
+             * worker can skip epochs, but never reads their descriptors. */
+            const uint64_t current = atomic_load_explicit(&pool->dispatch, memory_order_acquire);
+            active = (int)(current & UINT16_MAX);
             if (current != last_dispatch) {
-                /* Snapshot the epoch and descriptor together. An inactive
-                 * worker may still be catching up with an older dispatch. */
-                pthread_mutex_lock(&pool->mutex);
-                current = atomic_load_explicit(&pool->n_dispatch, memory_order_acquire);
-                active = atomic_load_explicit(&pool->active_threads, memory_order_acquire);
-                if (current != last_dispatch) {
-                    last_dispatch = current;
-                    if (ith < active) {
-                        fn = pool->work_fn;
-                        args = pool->work_args;
-                        pthread_mutex_unlock(&pool->mutex);
-                        break;
-                    }
+                last_dispatch = current;
+                if (ith < active) {
+                    fn = pool->work_fn;
+                    args = pool->work_args;
+                    break;
                 }
-                pthread_mutex_unlock(&pool->mutex);
-                spins = 0;
             }
 
             /* Threads outside the active subset sleep instead of spinning. */
             if (ith >= active || spins >= CK_THREADPOOL_SPIN_COUNT) {
                 pthread_mutex_lock(&pool->mutex);
-                for (;;) {
-                    if (atomic_load_explicit(&pool->stop, memory_order_acquire)) {
-                        pthread_mutex_unlock(&pool->mutex);
-                        return NULL;
-                    }
-                    current = atomic_load_explicit(&pool->n_dispatch, memory_order_acquire);
-                    active = atomic_load_explicit(&pool->active_threads, memory_order_acquire);
-                    if (current != last_dispatch) {
-                        last_dispatch = current;
-                        if (ith < active) {
-                            fn = pool->work_fn;
-                            args = pool->work_args;
-                            pthread_mutex_unlock(&pool->mutex);
-                            goto worker_have_work;
-                        }
-                    }
+                while (!atomic_load_explicit(&pool->stop, memory_order_acquire) &&
+                       atomic_load_explicit(&pool->dispatch, memory_order_acquire) == last_dispatch)
                     pthread_cond_wait(&pool->cond_dispatch, &pool->mutex);
-                }
+                pthread_mutex_unlock(&pool->mutex);
+                spins = 0;
+                continue;
             }
 
             CK_SPIN_PAUSE();
             spins++;
         }
 
-worker_have_work:
         /* Execute work */
         if (fn) {
             run_work(pool, fn, ith, active, args);
@@ -316,9 +295,9 @@ ck_threadpool_t *ck_threadpool_create_capacity(int default_threads,
 
     pool->n_threads = capacity_threads;
     pool->default_threads = default_threads;
-    atomic_store(&pool->n_dispatch, 0);
+    _Static_assert(CK_THREADPOOL_MAX_THREADS <= UINT16_MAX, "dispatch width");
+    atomic_store(&pool->dispatch, 0);
     atomic_store(&pool->n_complete, 0);
-    atomic_store(&pool->active_threads, default_threads);
     atomic_store(&pool->stop, 0);
     atomic_store(&pool->paused, 0);
     atomic_store(&pool->profile_enabled, 0);
@@ -492,11 +471,12 @@ void ck_threadpool_dispatch_n(ck_threadpool_t *pool, int active_threads, ck_work
     pthread_mutex_lock(&pool->mutex);
     pool->work_fn = fn;
     pool->work_args = args;
-    atomic_store_explicit(&pool->active_threads, active_threads, memory_order_release);
     atomic_store_explicit(&pool->n_complete, 0, memory_order_release);
 
     /* Wake workers by bumping dispatch counter */
-    atomic_fetch_add_explicit(&pool->n_dispatch, 1, memory_order_release);
+    const uint64_t epoch = (atomic_load_explicit(&pool->dispatch, memory_order_relaxed) >> 16) + 1;
+    atomic_store_explicit(&pool->dispatch, (epoch << 16) | (uint64_t)active_threads,
+                          memory_order_release);
 
     /* Also signal condvar for sleeping workers */
     pthread_cond_broadcast(&pool->cond_dispatch);

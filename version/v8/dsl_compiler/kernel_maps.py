@@ -87,6 +87,8 @@ TEMPLATE_TO_KERNEL_OP = {
     "compressed_window_step_mx_checked": "compressed_window_step_mx_checked",
     "routed_packed_clamped_checked": "routed_packed_clamped_checked",
     "stream_projection4_checked": "stream_projection4_checked",
+    "stream_rescale4_checked": "stream_rescale4_checked",
+    "stream_readout4_checked": "stream_readout4_checked",
     "embedding_streams4_checked": "embedding_streams4_checked",
     "routed_clamped_bank_checked": "routed_clamped_bank_checked",
     "manifold_coefficients4_checked": "manifold_coefficients4_checked",

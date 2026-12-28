@@ -5,6 +5,7 @@
 #include "packed_k_dot_ordered.h"
 
 #include <stdatomic.h>
+#include <string.h>
 
 #define LINEAR_ARGS \
     const float *input, size_t input_elements, const void *weight, size_t weight_bytes, \
@@ -62,6 +63,17 @@ static int linear_rows_packed_checked(
         .channels = channels, .row_bytes = row_bytes, .dot = dot,
     };
     atomic_init(&work.failed, 0);
+    /* A single expert row fits in bounded private storage. Keep the same
+     * ordered dot, but validate before copying instead of recomputing it. */
+    if (rows == 1 && out <= 4096) {
+        float staged[4096];
+        work.output = staged;
+        work.publish = 1;
+        ck_checked_parallel_for(out, 32, packed_linear_outputs, &work);
+        if (atomic_load_explicit(&work.failed, memory_order_relaxed)) return -3;
+        memcpy(output, staged, out * sizeof(float));
+        return 0;
+    }
     for (work.publish = 0; work.publish < 2; ++work.publish) {
         ck_checked_parallel_for(out, 32, packed_linear_outputs, &work);
         if (atomic_load_explicit(&work.failed, memory_order_relaxed)) return -3;
