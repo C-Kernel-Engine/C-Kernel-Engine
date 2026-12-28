@@ -875,3 +875,53 @@ The raw prefix intentionally bypasses chat formatting and is a numerical
 test only. On P3 the five prefixes matched 192 ordered tensor checkpoints
 each and five upstream top tokens, with nonzero upstream logit errors.
 Do not extrapolate this bounded result to long contexts or tool calling.
+
+### Native execution gate
+
+Apply the same gate to each execution stage regardless of modality or model
+name. Keep hybrid experiments under `partial`. A passing comparison alone
+cannot establish ownership of the candidate computation.
+
+1. From the repository root, check each Python candidate before committing.
+   The check includes untracked helpers, ordinary imports, package initializers
+   and literal dynamic imports. It does not execute the candidate.
+
+   ```sh
+   python scripts/audit_model_runtime_dependencies.py --candidate path/to/runner.py
+   ```
+
+2. For a **trusted local** checked bundle, bind a valid request, weights and
+   initial state in `arena.bin` alongside `circuit.json`, `call.json`,
+   `layout.json`, `generated.c`, `generated.so` and `build-identity.json`.
+   Run the stage independently of the model catalog.
+
+   ```sh
+   python version/v8/scripts/bringup_checklist_v8.py native \
+       --checked-bundle "$BUNDLE" --output build/native-stage.json
+   ```
+
+   Verification checks generated calls and memory against the circuit, matches
+   the build hashes and selected registry maps, resolves reduction dependencies,
+   and inspects ELF dependencies. A fresh worker runs with Python isolation
+   and site initialization disabled. It checks rejection of a truncated arena,
+   executes the real entry on a private copy and inspects loaded images.
+   The worker supports Linux checked entries taking an arena pointer and size.
+   Unsupported ABIs, missing artifacts and unresolved calls cannot pass.
+   A replay exercises one bound input. Continue to validate output parity,
+   request coverage, failure recovery and actual provider counts independently.
+
+3. For `generated-e2e`, list every candidate harness under
+   `evidence.candidate_sources` using repository-relative paths. Keep reference
+   code in a separate process. Include the resulting `native` object in each
+   stage of `evidence.execution`. The entry name, generated code digest and
+   provider set must agree with the rest of that stage's evidence.
+
+PR checks inspect tracked sources and submitted evidence without executing
+contributor-supplied commands. Nightly rechecks records against the current
+registry and exercises compiled fixtures. The source scan cannot resolve
+arbitrary computed imports, subprocesses or all dynamic library activity.
+Evidence review and trusted replay of real inputs remain necessary.
+
+```sh
+python scripts/check_execution_boundary.py --audit-records HEAD
+```
