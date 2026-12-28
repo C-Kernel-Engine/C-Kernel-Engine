@@ -7447,6 +7447,7 @@ test-kernel-maps:
 		tests/test_v8_kernel_dispatch_policy.py \
 		tests/test_v8_performance_planner.py \
 		tests/test_v8_performance_discovery.py \
+		tests/test_v8_repo_workflow.py \
 		tests/test_v8_kernel_allocation_audit.py \
 		tests/test_v8_quantized_write_bounds.py \
 		tests/test_v8_provider_selection.py \

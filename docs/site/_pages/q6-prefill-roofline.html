@@ -270,6 +270,24 @@ python3 version/v8/scripts/xray_performance_attribution_v8.py \
     <code>--require-parity</code> before changing any route. A timing report
     alone cannot certify a reduction or select a deployment profile.</p>
 
+  <h2 id="repo-workflow">Replay a repository review through the server</h2>
+  <p>Build <code>make ck-session-v8</code> and supply a trusted generated text bundle.
+    Use the same checkout, CPU set, worker count and context capacity across builds.
+    Leave room for the previous answer, the header excerpt and the next answer.</p>
+  <pre><code>taskset -c 0-7 python -m benchmarks.replay_repo_workflow BUNDLE --prompt 16384 --output-tokens 128 --out review.jsonl</code></pre>
+  <p>Each run uses the CKE tokenizer on real kernel sources, then submits an answer
+    and a simulated tool result from ck_threadpool.h. A compacted prompt replaces
+    the history. The control replays all three raw inputs with independent owners
+    on the same loaded model. This in-process Responses API experiment excludes
+    networking, chat templates and tool execution. It does not grade the answer.</p>
+  <p>Use 10000, 16384, 32768 and 100000 input tokens on capable bundles, plus
+    a short 256-token input with a 1024-token output budget. Record actual lengths
+    because EOS may stop generation early. A full run has six JSON lines.
+    Inspect <code>decode_prompt_rows</code> to distinguish a serial suffix from
+    batched prefill. Compare total wall times only when outputs match. Matching
+    text still requires separate numerical certification. Repeat on an idle host
+    before drawing performance conclusions. Use a fresh output path per run.</p>
+
   <h2 id="discovery">Find performance planner commands</h2>
   <pre><code>make performance-planner-discovery
 make performance-planner-discovery PLAN_QUERY=cache PLAN_FORMAT=json</code></pre>
