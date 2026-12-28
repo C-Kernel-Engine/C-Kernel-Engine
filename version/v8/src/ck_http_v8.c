@@ -5,6 +5,7 @@
 #endif
 #include <poll.h>
 #include "ck_http_v8.h"
+#include "tokenizer/utf8.h"
 #include "ck_http_batch_v8.h"
 #include <arpa/inet.h>
 #include <fcntl.h>
@@ -1060,6 +1061,48 @@ static enum MHD_Result text_request(Host *root, struct MHD_Connection *c,
     return result;
 }
 
+/* Some json-c builds reject literal multibyte text in strict mode. Encode
+ * validated Unicode scalars as equivalent JSON escapes, retaining strict
+ * syntax and UTF-8 checks. The HTTP body limit bounds expansion to 3x. */
+static int json_wire(Upload *u, char **escaped, size_t *length) {
+    *escaped = NULL;
+    *length = u->size;
+    const char *s = u->body, *end = s + u->size;
+    while (s < end && (unsigned char)*s < 128) ++s;
+    if (s == end) return 1;
+    char *out = *escaped = malloc(3 * u->size + 1);
+    if (!out) return -1;
+    int slash = 0;
+    s = u->body;
+    while (s < end) {
+        if ((unsigned char)*s < 128) {
+            slash = *s == '\\' && !slash;
+            *out++ = *s++;
+            continue;
+        }
+        /* An unpaired backslash before a literal scalar is invalid JSON. */
+        int n = ck_utf8_char_length((unsigned char)*s);
+        if (slash || n < 2 || end - s < n) return 0;
+        const char *start = s;
+        int width;
+        int32_t cp = ck_utf8_next_char(&s, &width);
+        char canonical[5];
+        if (cp < 0 || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff) ||
+            width != n || ck_utf8_from_cp(cp, canonical) != n ||
+            memcmp(start, canonical, n)) return 0;
+        if (cp > 0xffff) {
+            cp -= 0x10000;
+            snprintf(out, 7, "\\u%04x", 0xd800u + ((unsigned)cp >> 10));
+            out += 6;
+            cp = 0xdc00 + (cp & 1023);
+        }
+        snprintf(out, 7, "\\u%04x", (unsigned)cp);
+        out += 6;
+    }
+    *length = (size_t)(out - *escaped);
+    return 1;
+}
+
 static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *path,
                              const char *method, const char *version, const char *data,
                              size_t *n, void **state) {
@@ -1177,12 +1220,20 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
         return result;
     }
     if (host->transcribe) return transcribe(host, c, u);
+    char *escaped;
+    size_t length;
+    int wire = json_wire(u, &escaped, &length);
+    if (wire <= 0) {
+        free(escaped);
+        return wire < 0 ? MHD_NO : reply(c, 400, "{\"error\":\"invalid UTF-8\"}");
+    }
     struct json_tokener *tok = json_tokener_new();
-    if (!tok) return MHD_NO;
+    if (!tok) { free(escaped); return MHD_NO; }
     json_tokener_set_flags(tok, JSON_TOKENER_STRICT | JSON_TOKENER_VALIDATE_UTF8);
-    json_object *obj = json_tokener_parse_ex(tok, u->body, (int)u->size);
+    json_object *obj = json_tokener_parse_ex(tok, escaped ? escaped : u->body, (int)length);
+    free(escaped);
     int valid = json_tokener_get_error(tok) == json_tokener_success &&
-                json_tokener_get_parse_end(tok) == u->size;
+                json_tokener_get_parse_end(tok) == length;
     json_tokener_free(tok);
     if (host->session) {
         enum MHD_Result result = conv
