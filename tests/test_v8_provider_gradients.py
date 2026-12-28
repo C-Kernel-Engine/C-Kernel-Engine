@@ -1,6 +1,8 @@
 """Small independent adjoint checks for v8 training and gradient providers."""
 
 import ctypes as ct
+import json
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -183,3 +185,95 @@ def test_shared_gradient(engine):
     invoke(engine, "moe_swiglu_shared_backward_f32", dy, x, gate, up, down, *grads, 3, 8, 11)
     for result, t in zip(grads, inputs):
         check(result, t.grad)
+
+
+def invoke_backward(engine, provider, **buffers):
+    path = Path(__file__).resolve().parents[1] / "version/v8/kernel_maps"
+    spec = json.loads((path / f"{provider}.json").read_text())
+    assert spec["modes"]["backward"] and not spec["modes"]["inference"]
+    params = spec["call_abi"]["params"]
+    assert set(buffers) == {p["name"] for p in params}
+    args = [buffers[p["source"].split(":")[1]] for p in params]
+    invoke(engine, spec["impl"]["function"], *args)
+    return spec
+
+
+@pytest.mark.parametrize("provider", [
+    "relu_backward", "relu_backward_bf16", "sigmoid_backward", "sigmoid_backward_bf16",
+    "gelu_backward_exact", "gelu_backward_exact_bf16", "swiglu_backward", "swiglu_backward_bf16",
+])
+def test_activation_vjp(engine, provider):
+    op = provider.split("_")[0]
+    bf16 = provider.endswith("_bf16")
+    rows, width = 3, 37
+    x = values(rows, width * (2 if op == "swiglu" else 1))
+    x[0, :5] = torch.tensor([-6., -1., 0., 1., 6.])
+    x.requires_grad_()
+    dy = values(rows, width, seed=7)
+    args = {}
+    if op == "swiglu":
+        gate, up = x.chunk(2, dim=1)
+        y = F.silu(gate) * up
+        args.update(tokens=rows, dim=width)
+    else:
+        args.update(n=size(x.numel()))
+        if bf16 and op in ("gelu", "sigmoid"):
+            for name in ("input", "d_input", "d_output"):
+                args["scratch_" + name] = torch.full_like(x, torch.nan)
+        y = F.gelu(x, approximate="tanh") if op == "gelu" else getattr(torch, op)(x)
+    y.backward(dy)
+    inp, grad = (x.detach().clone(), dy.clone())
+    dx = torch.full((rows, x.shape[1]), torch.nan)
+    if bf16:
+        inp, grad, dx = map(bf16_bits, (inp, grad, dx))
+    invoke_backward(engine, provider, input=inp, d_output=grad, d_input=dx, **args)
+    if bf16:
+        np.testing.assert_array_equal(inp, bf16_bits(x.detach()))
+        np.testing.assert_array_equal(grad, bf16_bits(dy))
+        actual = torch.from_numpy(dx).view(torch.bfloat16).float()
+        torch.testing.assert_close(actual, x.grad, atol=2e-6, rtol=0.004)
+    else:
+        assert torch.equal(inp, x) and torch.equal(grad, dy)
+        if op in ("sigmoid", "swiglu"):
+            # Both fast SIMD paths approximate sigmoid. Keep tighter bounds for GELU and ReLU.
+            torch.testing.assert_close(dx, x.grad, atol=2e-5, rtol=1e-4)
+        else:
+            check(dx, x.grad)
+
+
+def test_add_vjp(engine):
+    a, b = [values(3, 37, seed=i).requires_grad_() for i in (3, 4)]
+    dy = values(3, 37)
+    (a + b).backward(dy)
+    da, db = [bf16_bits(torch.full_like(dy, torch.nan)) for _ in range(2)]
+    invoke_backward(engine, "add_backward_bf16", d_y=bf16_bits(dy), d_a=da, d_b=db,
+                    n=size(dy.numel()))
+    np.testing.assert_array_equal(da, bf16_bits(a.grad))
+    np.testing.assert_array_equal(db, bf16_bits(b.grad))
+
+
+@pytest.mark.parametrize("provider", [
+    f"gemm_{q}_backward" for q in ("q4_0", "q4_1", "q5_0", "q5_1", "q8_0", "q4_k")
+])
+def test_frozen_gemm_vjp(engine, provider):
+    from tests.test_v8_packed_lora_training import block, FORMATS
+
+    quant = provider.removeprefix("gemm_").removesuffix("_backward")
+    rng = np.random.default_rng(942)
+    rows, channels, blocks = 3, 5, 3
+    width = blocks * FORMATS[quant][1]
+    raw, logical = zip(*(block(quant, rng) for _ in range(channels * blocks)))
+    packed = np.frombuffer(b"".join(raw), dtype=np.uint8).copy()
+    weights = torch.tensor(np.stack(logical), dtype=torch.float32).reshape(channels, width)
+    x = values(rows, width).requires_grad_()
+    dy = values(rows, channels, seed=13)
+    (x @ weights.T).backward(dy)
+    guarded = torch.full((rows * width + 2,), torch.nan)
+    dx = guarded[1:-1].view_as(x)
+    spec = invoke_backward(engine, provider, dX=dx, W=packed, dY=dy,
+                           M=channels, N=rows, K=width)
+    assert spec["shape_constraints"]["K_multiple"] == FORMATS[quant][1]
+    assert spec["quant"]["weight"] == quant
+    assert packed.tobytes() == b"".join(raw)
+    assert torch.isnan(guarded[[0, -1]]).all()
+    check(dx, x.grad)
