@@ -1490,6 +1490,11 @@ TEST_SUITES = {
         "Checked Integer Span State Copy", "kernels",
         ROOT / "tests" / "test_v8_copy_i32_span_checked.py",
     ),
+    "python_server_freeze": TestSuite(
+        "Python Serving Freeze and Native Migration Policy", "inference",
+        ROOT / "server" / "tests" / "test_python_server_freeze.py",
+        unittest_targets=("server.tests.test_python_server_freeze",),
+    ),
     "nemotron_local_acceptance_contract": TestSuite(
         "Nemotron Acceptance Report and Preflight (No Model Assets)", "inference",
         ROOT / "server" / "tests" / "test_local_nemotron_nightly.py", pytest=True,

@@ -1,3 +1,4 @@
+# DECOMMISSIONING: Frozen compatibility server. All serving changes belong in native C.
 """Live generic OpenAI Responses + tools factory for ``server/``.
 
 Ports the Responses lifecycle from ``version/v8/scripts/ck_serve_v8.py`` into

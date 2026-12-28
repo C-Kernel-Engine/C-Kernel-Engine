@@ -1,3 +1,4 @@
+# DECOMMISSIONING: Frozen compatibility server. All serving changes belong in native C.
 """Loopback-only experimental generated-head evaluation worker.
 
 No authentication/remote transport, text backbone, training, or business actions.

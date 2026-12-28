@@ -1477,6 +1477,10 @@ v8-regression-fast: test-workflow-graders
 v8-workflow-observe: test-workflow-graders
 	@$(PYTHON) -m server.workflow_acceptance $(WORKFLOW_ARGS)
 
+.PHONY: test-python-server-freeze
+test-python-server-freeze:
+	@$(PYTHON) -m unittest server.tests.test_python_server_freeze
+
 .PHONY: test-server-schema
 test-server-schema: ck-session-v8 ck-cli-v8
 	$(PYTHON) $(PYTHONFLAGS) -m pytest -q server/tests

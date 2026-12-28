@@ -1,3 +1,4 @@
+# DECOMMISSIONING: Frozen compatibility server. All serving changes belong in native C.
 """Experimental schema server with mocked responses and no model execution.
 
 FastAPI is used only to validate the initial HTTP and Pydantic contract. For
