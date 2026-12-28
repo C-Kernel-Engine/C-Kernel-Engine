@@ -719,6 +719,13 @@ make bench-provider-matrix PROVIDER_BASELINE=build/before.json</code></pre>
     longer a default pre-push or nightly blocking gate.
   </p>
 
+  <p id="kernel-map-timeout">
+    Nightly allows 25 minutes each for <code>v8-kernel-map-contracts</code> and
+    <code>test-architecture-contracts</code>. The dashboard reuses the kernel map result
+    only after a pass in the same run. A timeout still fails the gate. Check the final
+    test and the slowest passing groups in the report before rerunning locally.
+  </p>
+
   <pre class="code-block">
 # Local pre-push/pre-flight shape
 git push
