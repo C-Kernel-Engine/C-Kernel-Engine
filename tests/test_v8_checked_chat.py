@@ -257,3 +257,11 @@ def test_tool_roundtrip_preserves_history_after_client_serialization():
     assert 34 in chat.prepare(follow)[0]
     function["arguments"] = '{"x":true}'
     assert 34 not in chat.prepare(follow)[0]
+
+
+def test_supplemental_tool_prompts_keep_original_controls():
+    from server.opencode_acceptance import STEPWISE, TASK, task_prompt
+    assert task_prompt() == TASK
+    assert task_prompt(stepwise=True) == STEPWISE
+    assert task_prompt(stepwise=True, no_think=True) == "/no_think " + STEPWISE
+    assert task_prompt(stepwise=True, exact_status=True) == STEPWISE + " Reply only PASS or FAIL."

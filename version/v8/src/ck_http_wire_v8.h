@@ -236,7 +236,11 @@ static int wire_system(FILE *f, ToolWire wire, json_object *defs, json_object *c
             ns[n] = 0;
             if (!json_object_object_get_ex(names, ns, NULL)) {
                 json_object_object_add(names, ns, NULL);
-                fprintf(f, "{\"name\": \"%s\", \"description\": \"\"}\n", ns);
+                fprintf(f, "{\"name\": \"%s\", \"description\": ", ns);
+                json_object *desc = json_object_object_get(value, "_description");
+                if (desc) tool_schema_json(f, desc);
+                else fputs("\"\"", f);
+                fputs("}\n", f);
             }
         }
         fputs("// Function schemas", f);
@@ -302,7 +306,7 @@ static int wire_exchange(FILE *f, ToolWire wire, json_object *calls, json_object
 }
 
 static char *wire_prompt(ToolWire wire, json_object *defs, json_object *chat,
-                         const char *system, json_object *turns) {
+                         const char *system, json_object *turns, int *open_think) {
     size_t size = 0;
     char *buf = NULL;
     FILE *f = open_memstream(&buf, &size);
@@ -336,6 +340,7 @@ static char *wire_prompt(ToolWire wire, json_object *defs, json_object *chat,
     if (wire == QWEN_XML) fputs("<|im_start|>assistant\n<think>\n\n</think>\n\n", f);
     else if (wire == NEMOTRON_ARRAY) fprintf(f, "<SPECIAL_11>Assistant\n<think>%s", thinking ? "\n" : "</think>");
     else fputs("<|start|>assistant", f);
+    *open_think = wire == NEMOTRON_ARRAY && thinking;
     if (ferror(f)) ok = 0;
     if (fclose(f) || !ok || size > 4*1024*1024) { free(buf); return NULL; }
     return buf;

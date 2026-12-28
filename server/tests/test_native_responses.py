@@ -333,6 +333,39 @@ class NativeHTTP(unittest.TestCase):
                 selected["thinking_mode_default"] = "visible"
                 self.assertNotIn(protocol, _generate_chat_contract_c_api(selected))
 
+    def test_namespace_wire_roundtrip(self):
+        from server.tests.muse_protocol_fixture import NAMESPACE_TOOL, NAMESPACE_CALL, FINAL, TEMPLATE, TOKENS
+        from server.native.protocol_codegen import CASES
+        from server.chat_render import render_selected_template
+        case = next(case for case in CASES if case[0] == "muse_glimmer_text")
+        folder = self.start(False, generated=case, CK_NATIVE_REQUIRE_TOOLS="1")
+        script = folder / "output"
+        script.write_text(NAMESPACE_CALL)
+        ns = dict(NAMESPACE_TOOL, description='Local "files"')
+        tool = ns["tools"][0]
+        request = dict(input="read", tools=[ns], store=True, max_output_tokens=256)
+        expected = render_selected_template(TEMPLATE, [dict(role="user", content="read")],
+            tools=[dict(tool, name="muse.read_file")], namespace_descriptions={"muse": ns["description"]},
+            renderer_tokens=TOKENS)
+        with self.stream(**request) as stream:
+            events = [json.loads(line[6:]) for line in stream if line.startswith(b"data: ")]
+        self.assertEqual((folder / "rendered").read_bytes(), expected.encode())
+        response = events[-1]["response"]
+        call, = response["output"]
+        self.assertEqual((call["namespace"], call["name"]), ("muse", "read_file"))
+        self.assertEqual(json.loads(call["arguments"]), {"path": "/tmp/a"})
+        self.assertEqual(self.post(**request)["output"][0]["namespace"], "muse")
+        result = dict(type="function_call_output", call_id=call["call_id"], output="cobalt")
+        script.write_text(FINAL)
+        for tools in [[dict(tool, name="muse.read_file")], [ns, ns], [dict(ns, tools=[])],
+                      [dict(ns, tools=[tool, tool])], [dict(ns, tools=[dict(tool, defer_loading=True)])]]:
+            with self.assertRaises(HTTPError) as err:
+                self.post(input=[result], previous_response_id=response["id"], tools=tools)
+            self.assertEqual(err.exception.code, 400)
+        answer = self.post(input=[result], previous_response_id=response["id"], tools=[ns], max_output_tokens=256)
+        self.assertIn("cobalt", answer["output_text"])
+        self.assertIn('name="muse.read_file"', (folder / "rendered").read_text())
+
     def test_pinned_native_tool_wires(self):
         from server.chat_render import render_selected_template
         from server.native.protocol_codegen import CASES, contract
@@ -360,6 +393,19 @@ class NativeHTTP(unittest.TestCase):
                         renderer_tokens={"bos_token": "<|begin_of_text|>"})
                     self.assertEqual((folder / "rendered").read_bytes(), expected.encode())
                 raw = samples[protocol]
+                if protocol == "nemotron_toolcall_v1":
+                    msgs[0]["content"] += " /no_think"
+                    question = [dict(role="user", content="lookup")]
+                    for output in [raw, "private " + raw, "private</think>done"]:
+                        (folder / "output").write_text(output)
+                        reply = self.post(route, messages=question, tools=tools, max_tokens=256)["choices"][0]
+                        self.assertNotIn("tool_calls", reply["message"])
+                        self.assertEqual(reply["message"]["content"], "done" if "think>" in output else "")
+                    (folder / "output").write_text("private</think>\n" + raw)
+                    with self.stream(route, messages=question, tools=tools, max_tokens=256) as stream:
+                        payload = b"".join(stream)
+                    self.assertNotIn(b"private", payload)
+                    self.assertIn(b"tool_calls", payload)
                 if protocol == "muse_atem_v1":
                     raw = " to=self<|message|>Read first.<|eom|><|start|>assistant" + raw
                 script = folder / "output"
@@ -381,7 +427,7 @@ class NativeHTTP(unittest.TestCase):
                 self.assertEqual(chunks[-1]["finish_reason"], "tool_calls")
                 streamed, = [c for chunk in chunks for c in chunk["delta"].get("tool_calls", [])]
                 self.assertEqual(streamed["function"], call["function"])
-                with self.stream(input="lookup", tools=[dict(type="function", **fn)],
+                with self.stream(input="lookup /no_think" if protocol == "nemotron_toolcall_v1" else "lookup", tools=[dict(type="function", **fn)],
                                  store=True, max_output_tokens=256) as f:
                     events = [json.loads(line[6:]) for line in f if line.startswith(b"data: ")]
                 response = events[-1]["response"]

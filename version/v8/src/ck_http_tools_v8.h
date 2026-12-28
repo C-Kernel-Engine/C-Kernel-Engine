@@ -7,7 +7,7 @@ static int tool_name(const char *s) {
            strspn(s, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-") == strlen(s);
 }
 
-static json_object *tool_definitions(json_object *input, int chat, int dotted) {
+static json_object *flat_definitions(json_object *input, int chat, int dotted) {
     if (!json_object_is_type(input, json_type_array) || !json_object_array_length(input) ||
         json_object_array_length(input) > 128)
         return NULL;
@@ -58,6 +58,60 @@ bad:
 
 /* Match the publisher renderer's tojson separators without changing
  * punctuation, quotes or escapes inside strings. json-c owns escaping. */
+/* Keep the public namespace separate from literal dotted function names.
+ * Only the model sees a single qualified recipient. */
+static json_object *tool_definitions(json_object *input, int chat, int dotted) {
+    if (chat || !dotted || !json_object_is_type(input, json_type_array))
+        return flat_definitions(input, chat, dotted);
+    json_object *flat = json_object_new_array(), *spaces = json_object_new_object();
+    json_object *defs = NULL;
+    for (size_t i = 0; i < json_object_array_length(input); ++i) {
+        json_object *entry = json_object_array_get_idx(input, i);
+        const char *type = string_field(entry, "type");
+        if (!type) goto done;
+        if (strcmp(type, "namespace")) {
+            json_object_array_add(flat, json_object_get(entry));
+            if (json_object_array_length(flat) > 128) goto done;
+            continue;
+        }
+        const char *ns = string_field(entry, "name");
+        const char *description = string_field(entry, "description");
+        json_object *members = json_object_object_get(entry, "tools");
+        if (!tool_name(ns) || json_object_object_get(spaces, ns) ||
+            json_object_object_length(entry) != (description ? 4 : 3) ||
+            !json_object_is_type(members, json_type_array) || !json_object_array_length(members) ||
+            json_object_array_length(members) > 128 - json_object_array_length(flat)) goto done;
+        json_object_object_add(spaces, ns, json_object_get(entry));
+        for (size_t j = 0; j < json_object_array_length(members); ++j) {
+            json_object *member = json_object_array_get_idx(members, j), *copy = NULL;
+            const char *name = string_field(member, "name");
+            char qualified[65];
+            if (!tool_name(name) || snprintf(qualified, sizeof qualified, "%s.%s", ns, name) > 64 ||
+                json_object_deep_copy(member, &copy, NULL)) goto done;
+            json_object_object_add(copy, "name", json_object_new_string(qualified));
+            json_object_array_add(flat, copy);
+        }
+    }
+    defs = flat_definitions(flat, 0, 1);
+    if (!defs) goto done;
+    json_object_object_foreach(spaces, ns, entry) {
+        json_object *members = json_object_object_get(entry, "tools");
+        const char *description = string_field(entry, "description");
+        for (size_t j = 0; j < json_object_array_length(members); ++j) {
+            char qualified[65];
+            snprintf(qualified, sizeof qualified, "%s.%s", ns,
+                     string_field(json_object_array_get_idx(members, j), "name"));
+            json_object *fn = json_object_object_get(defs, qualified);
+            json_object_object_add(fn, "_namespace", json_object_new_string(ns));
+            json_object_object_add(fn, "_description", json_object_new_string(description ? description : ""));
+        }
+    }
+done:
+    json_object_put(spaces);
+    json_object_put(flat);
+    return defs;
+}
+
 static void tool_schema_json(FILE *f, json_object *fn) {
     const char *s = json_object_to_json_string_ext(fn,
         JSON_C_TO_STRING_PLAIN | JSON_C_TO_STRING_NOSLASHESCAPE);
@@ -256,6 +310,14 @@ bad:
 static int tool_history(ToolWire wire, json_object *turns, json_object *defs, json_object *fn, const char *id,
                         json_object *result, int chat) {
     const char *name = string_field(fn, "name"), *args = string_field(fn, "arguments");
+    char qualified[65];
+    const char *ns = string_field(fn, "namespace");
+    if (json_object_object_get_ex(fn, "namespace", NULL)) {
+        if (chat || !tool_name(ns) || !tool_name(name) ||
+            snprintf(qualified, sizeof qualified, "%s.%s", ns, name) > 64) return 0;
+        name = qualified;
+    }
+    if (name && !!ns != !!string_field(json_object_object_get(defs, name), "_namespace")) return 0;
     const char *match = string_field(result, chat ? "tool_call_id" : "call_id");
     const char *kind = string_field(result, chat ? "role" : "type");
     const char *out = string_field(result, chat ? "content" : "output");

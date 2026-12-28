@@ -408,7 +408,7 @@ typedef struct {
     CKSessionGenerateRequestV8 request;
     CKSessionResidentV8 ticket;
     Completion completion;
-    int raw, total, reused, store, chat, include_usage, multiple;
+    int raw, total, reused, store, chat, include_usage, multiple, open_think;
     json_object *turns, *defs;
     int32_t *ids;
     PrefixOwner owner;
@@ -530,6 +530,17 @@ static enum MHD_Result execute(Job *job, struct MHD_Connection *c) {
                      "{\"error\":\"generation failed\"}");
     }
     ToolWire wire = job->defs ? tool_wire(host->session) : WIRE_NONE;
+    /* Some templates open a private channel in the prompt itself. A
+     * truncated thought, even a well-formed example call, stays private. */
+    if (job->open_think) {
+        Output *output = &out->output;
+        const char *end = strstr(output->text, "</think>");
+        const char *visible = end ? tool_space(end + 8) : NULL;
+        size_t n = visible && strlen(output->text) == output->size ? strlen(visible) : 0;
+        if (n) memmove(output->text, visible, n);
+        output->text[n] = 0;
+        output->size = n;
+    }
     json_object *calls = job->defs && result.stop_reason == CK_SESSION_STOP_EOS &&
                                  strlen(out->output.text) == out->output.size
                              ? tool_parse(wire, job->defs, out->output.text, id, job->multiple)
@@ -599,7 +610,13 @@ static enum MHD_Result execute(Job *job, struct MHD_Connection *c) {
         json_object_object_del(message, "content");
         json_object_object_del(message, "role");
         json_object_object_add(message, "type", json_object_new_string("function_call"));
-        json_object_object_add(message, "name", json_object_get(json_object_object_get(call, "name")));
+        const char *name = string_field(call, "name");
+        const char *ns = string_field(json_object_object_get(job->defs, name), "_namespace");
+        if (ns) {
+            json_object_object_add(message, "namespace", json_object_new_string(ns));
+            name += strlen(ns) + 1;
+        }
+        json_object_object_add(message, "name", json_object_new_string(name));
         json_object_object_add(message, "arguments", json_object_get(args));
         json_object_object_add(message, "call_id", json_object_new_string(id));
         json_object_object_add(body, "output_text", json_object_new_string(""));
@@ -692,7 +709,7 @@ static enum MHD_Result start_stream(Job *job, struct MHD_Connection *c, int chat
 
 static enum MHD_Result responses(TextHost *host, struct MHD_Connection *c, json_object *obj, int chat_mode,
                                  int *async, int rendered, json_object *turns, json_object *defs,
-                                 int multiple) {
+                                 int multiple, int open_think) {
     CKSessionV8 *session = host->session;
     History *history = host->history;
     int raw = host->raw && !chat_mode, streaming = 0, store = 0, include_usage = 0;
@@ -816,6 +833,7 @@ static enum MHD_Result responses(TextHost *host, struct MHD_Connection *c, json_
     job->store = store;
     job->chat = chat_mode;
     job->multiple = multiple;
+    job->open_think = open_think;
     job->include_usage = include_usage;
     if (rendered) request.flags |= CK_SESSION_REQUEST_RAW_PROMPT;
     /* Give the producer independent ownership before starting its thread. */
@@ -1094,9 +1112,10 @@ static enum MHD_Result dialogue(TextHost *host, struct MHD_Connection *c,
     size_t count = json_object_array_length(turns);
     if (count > 255 || !(count & 1)) goto bad;
     int format = count > 1 || ((host->resident || host->batch) && !raw);
+    int open_think = 0;
     if (defs && wire != CHATML_JSON) {
         rendered = wire_prompt(wire, defs, chat_mode ? json_object_object_get(obj, "tools") : NULL,
-                               system, turns);
+                               system, turns, &open_think);
         if (!rendered) goto bad;
         format = 1;
         json_object_object_add(args, "input", json_object_new_string(rendered));
@@ -1133,7 +1152,7 @@ static enum MHD_Result dialogue(TextHost *host, struct MHD_Connection *c,
     }
     json_object *parallel = json_object_object_get(obj, "parallel_tool_calls");
     rc = responses(host, c, args, chat_mode, async, format, raw ? NULL : turns, defs,
-                   chat_mode && (!parallel || json_object_get_boolean(parallel)));
+                   chat_mode && (!parallel || json_object_get_boolean(parallel)), open_think);
     goto cleanup;
 bad:
     rc = reply(c, 400, "{\"error\":\"invalid or unsupported text request\"}");

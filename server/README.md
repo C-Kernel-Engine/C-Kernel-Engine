@@ -395,11 +395,29 @@ Use automatic choice and client-executed functions. Chat supports up to
 eight calls. Responses accepts one pending call. The worker buffers through
 EOS before releasing a structured call. It rejects unknown functions,
 duplicate argument keys and trailing text as executable calls. Keep
-argument validation and permission checks in the client. Namespace tools,
-strict JSON Schema, free-form reasoning before a call and alternate Qwen
+argument validation and permission checks in the client. For Muse Responses,
+nondeferred namespaces render as qualified recipients. Return the separate
+namespace and function name with the same call ID when replaying history.
+The Nemotron tool adapter suppresses prompt-opened reasoning through
+`</think>`. A length stop inside reasoning yields no visible answer and
+no call. Use the publisher's `/no_think` directive for short tool budgets.
+Deferred tools, strict JSON Schema, arbitrary preambles and alternate Qwen
 Code templates are outside this gate. Muse prompts with an explicit
 reasoning-effort override are unsupported. The Gemma tool DSL still
 requires Python serving.
+
+Run the coding fixture against a disposable local worker. Keep each
+prompt variant as a separate result. All use the same strict edit, test
+tool, independent retest and final answer checks.
+
+```sh
+CK_NATIVE_RESIDENT_SLOTS=1 CK_NATIVE_REQUIRE_TOOLS=1 build/ck-host-v8 --server "$BUNDLE" --port 8080
+# In another terminal with OpenCode installed
+python -m server.opencode_acceptance --model local --context 8192 --output 384 --stepwise
+python -m server.opencode_acceptance --model local --context 8192 --output 384 --stepwise --exact-status
+python -m server.opencode_acceptance --model local --context 8192 --output 384 --stepwise --no-think
+```
+
 
 Start an isolated test worker with no other clients. Raw Responses mode
 is for this comparison only. Omit the tool preflight and batch flags.
