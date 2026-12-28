@@ -291,3 +291,15 @@ def test_glm_publisher_transient_drift_and_bad_inputs(tmp_path):
     path.write_bytes(b"bad")
     with pytest.raises(ValueError, match="checksum"):
         diagnose(items, mapping, values, 1)
+
+
+@pytest.mark.parametrize("options", [
+    ["verify", "--model", "all", "--native-tool-port", "8080", "--native-tool-bundle", "."],
+    ["verify", "--model", "qwen38", "--native-tool-port", "8080"],
+    ["preflight", "--model", "qwen38", "--native-tool-port", "8080", "--native-tool-bundle", "."],
+])
+def test_native_tool_probe_requires_one_explicit_worker(monkeypatch, options):
+    monkeypatch.setattr(checklist.sys, "argv", ["check", *options])
+    with pytest.raises(SystemExit) as exc:
+        checklist.main()
+    assert exc.value.code == 2

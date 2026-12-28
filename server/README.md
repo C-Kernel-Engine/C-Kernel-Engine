@@ -372,10 +372,34 @@ python version/v8/scripts/certify_batch_session_v8.py --bundle "$BUNDLE" \
 
 ### Check tool prompt parity before debugging generation
 
-For a Qwen3 bundle with suppressed thinking and one of the pinned chat
-template digests, regenerate the model library. The native worker uses a
-compiled chat contract and the C tool renderer. Python renders the exact
-publisher Jinja on the builder as an independent reference.
+Regenerate the library with the exact publisher template in the bundle.
+The generated protocol selects a bounded C adapter. The worker does not
+import Jinja or run a tool. The builder uses Jinja as a reference.
+
+| Circuit | Wire protocol | Scope |
+|---|---|---|
+| qwen3 | chatml_json_v1 | Pinned ChatML templates |
+| qwen38 | qwen_xml | Suppressed thinking, XML function and parameter tags |
+| nemotron_h | nemotron_toolcall_v1 | TOOLCALL JSON array, explicit /think and /no_think |
+| muse_glimmer_text | muse_atem_v1 | Recipient and invocation must agree, flat function definitions |
+
+The circuit pins the template digest. For the three new adapters the
+builder checks the protocol against the serving profile and extracts
+fixed prompt spans. Run `python -m server.native.protocol_codegen` after
+reviewing any change to those templates. Regenerate serving coverage,
+run `make test-native-responses-v8` and run the two-turn probe below.
+Use `CK_NATIVE_REQUIRE_TOOLS=1` on a normal templated worker to reject
+an unsupported bundle at startup.
+
+Use automatic choice and client-executed functions. Chat supports up to
+eight calls. Responses accepts one pending call. The worker buffers through
+EOS before releasing a structured call. It rejects unknown functions,
+duplicate argument keys and trailing text as executable calls. Keep
+argument validation and permission checks in the client. Namespace tools,
+strict JSON Schema, free-form reasoning before a call and alternate Qwen
+Code templates are outside this gate. Muse prompts with an explicit
+reasoning-effort override are unsupported. The Gemma tool DSL still
+requires Python serving.
 
 Start an isolated test worker with no other clients. Raw Responses mode
 is for this comparison only. Omit the tool preflight and batch flags.
@@ -384,6 +408,8 @@ is for this comparison only. Omit the tool preflight and batch flags.
 CK_NATIVE_RAW_RESPONSES=1 CK_NATIVE_RESIDENT_SLOTS=1 build/ck-host-v8 --server "$BUNDLE" --port 8080
 # On the builder, in another shell
 python -m server.native.tool_parity "$BUNDLE" --port 8080
+make bringup-checklist MODEL=qwen38 ACTION=verify \
+  BRINGUP_ARGS="--native-tool-bundle $BUNDLE --native-tool-port 8080"
 ```
 
 The probe sends a native Chat request with a one-token output budget.

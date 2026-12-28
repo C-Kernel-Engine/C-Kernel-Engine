@@ -883,6 +883,10 @@ def _generate_chat_contract_c_api(
         user_suffix = str(turn_suffix_by_role.get("user", user_suffix))
 
     thinking_default = str(chat_contract.get("thinking_mode_default") or "").strip()
+    tool_protocol = str(chat_contract.get("tool_protocol") or "")
+    allowed_modes = chat_contract.get("tool_thinking_modes")
+    if allowed_modes is not None and (not isinstance(allowed_modes, list) or thinking_default not in allowed_modes):
+        tool_protocol = ""
     conversation_by_mode = chat_contract.get("conversation_prefix_by_thinking_mode")
     if thinking_default and isinstance(conversation_by_mode, dict):
         override = conversation_by_mode.get(thinking_default)
@@ -976,7 +980,7 @@ static int ck_model_chat_append(char *output, int capacity, int position, const 
 }}
 
 CK_EXPORT const char *ck_model_tool_protocol(void) {{
-    return {lit(str(chat_contract.get("tool_protocol") or ""))};
+    return {lit(tool_protocol)};
 }}
 
 CK_EXPORT int ck_model_has_chat_template(void) {{

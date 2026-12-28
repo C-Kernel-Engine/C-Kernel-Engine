@@ -86,6 +86,15 @@ int ck_model_encode_prompt_ids(const char *text, int length, int32_t *out, int c
     size_t written = fwrite(text, 1, strlen(text), capture);
     if (fclose(capture) || written != strlen(text)) return -1;
 #endif
+#ifdef FILE_CALL
+    static char replay[1024];
+    FILE *source = fopen("output", "rb");
+    if (!source) return -1;
+    size_t count = fread(replay, 1, sizeof replay - 1, source);
+    fclose(source);
+    replay[count] = 0;
+    script = replay;
+#else
     if (!strstr(text,"<tools>") || !strstr(text,"lookup")) return -1;
     script = strstr(text,"<tool_response>\nanswer\n</tool_response>") ? "done" :
         "<tool_call>\n{\"name\":\"lookup\",\"arguments\":{\"n\":3}}\n</tool_call>";
@@ -101,6 +110,7 @@ int ck_model_encode_prompt_ids(const char *text, int length, int32_t *out, int c
         script="<tool_call>{\"name\":\"lookup\",\"arguments\":{}}</tool_call>\nPASS";
     if (strstr(text,"bad suffix"))
         script="<tool_call>{\"name\":\"lookup\",\"arguments\":{}} extra</tool_call>";
+#endif
     step=0;
     scripted_logits();
 #endif
