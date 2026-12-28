@@ -241,12 +241,6 @@ void gemv_q4_k_avx(float *y,
                 const uint8_t *qs = &block->qs[iter * 32];
                 const float *xp = &x[b * QK_K + iter * 64];
 
-                /* Broadcast scale and min values */
-                __m256 vd1 = _mm256_set1_ps(d1);
-                __m256 vm1 = _mm256_set1_ps(m1);
-                __m256 vd2 = _mm256_set1_ps(d2);
-                __m256 vm2 = _mm256_set1_ps(m2);
-
                 /* Process first 32 weights (low nibbles) in 4 groups of 8 */
                 for (int g = 0; g < 4; g++) {
                     /* Dequantize 8 weights from low nibbles */

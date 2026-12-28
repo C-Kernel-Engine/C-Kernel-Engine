@@ -1717,6 +1717,51 @@ void gemm_q8_0_q8_0_m2n4_strided(float *C,
 #endif
 }
 
+#ifdef CK_Q8_TILE_4X4
+void ck_q80_four_rows_strided(float *C, const void *W, const void *A_q8, int N, int K)
+{
+#if defined(CK_Q8_TILE_4X4) && defined(__AVX512VNNI__) && defined(__AVX512VL__) && defined(__FMA__)
+    /* Share each weight block across four rows, preserving m2n4 dot order. */
+    if (!ck_q8_0_q8_0_debug_ref() && N % 4 == 0) {
+        const int M = 4, ldc = N, nb = K / QK8_0;
+        const block_q8_0 *w = W, *a = A_q8;
+        int m = 0;
+        for (; m + 3 < M; m += 4) {
+#ifdef CK_VISION_TILE_PROBE
+            CK_VISION_TILE_PROBE();
+#endif
+            for (int n = 0; n < N; n += 4) {
+                __m256 sums[4][4] = {0};
+                for (int ib = 0; ib < nb; ++ib) {
+                    __m256i x[4];
+                    float d[4];
+                    for (int r = 0; r < 4; ++r) {
+                        const block_q8_0 *b = a + (size_t)(m+r)*nb + ib;
+                        x[r] = _mm256_loadu_si256((const __m256i *)b->qs);
+                        d[r] = CK_FP16_TO_FP32(b->d);
+                    }
+                    for (int j = 0; j < 4; ++j) {
+                        const block_q8_0 *b = w + (size_t)(n+j)*nb + ib;
+                        const __m256i q = _mm256_loadu_si256((const __m256i *)b->qs);
+                        const float dw = CK_FP16_TO_FP32(b->d);
+                        for (int r = 0; r < 4; ++r)
+                            sums[r][j] = _mm256_fmadd_ps(_mm256_set1_ps(dw*d[r]),
+                                mul_sum_i8_pairs_float_q8_0_avx2(q, x[r]), sums[r][j]);
+                    }
+                }
+                for (int r = 0; r < 4; ++r)
+                    for (int j = 0; j < 4; ++j)
+                        C[(size_t)(m+r)*ldc+n+j] = hsum_float_8_q8_0(sums[r][j]);
+            }
+        }
+        return;
+    }
+#endif
+    gemm_q8_0_q8_0_m2n4_strided(C, N, W, A_q8, 4, N, K);
+}
+#endif
+
+
 void gemm_q8_0_q8_0_m2n4(float *C,
                           const void *W,
                           const void *A_q8,
