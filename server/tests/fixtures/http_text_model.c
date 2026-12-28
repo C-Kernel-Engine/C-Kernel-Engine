@@ -4,7 +4,11 @@
 #include <unistd.h>
 
 #ifdef GENERATED_CHAT
+#ifdef SCRIPTED_CALL
+#define CONTEXT 4096
+#else
 #define CONTEXT 1024
+#endif
 #else
 #define CONTEXT 64
 #endif
@@ -32,6 +36,14 @@ int ck_model_get_vocab_size(void) { return 128; }
 int ck_model_get_active_tokens(void) { return active; }
 int ck_model_get_logits_stride(void) { return 0; }
 float *ck_model_get_logits(void) { return logits; }
+#ifdef SCRIPTED_CALL
+static const char *script;
+static size_t step;
+static void scripted_logits(void) {
+    memset(logits,0,sizeof logits);
+    logits[(unsigned char)script[step]]=1;
+}
+#endif
 int ck_model_kv_cache_enable(int count) { return count == CONTEXT ? 0 : -1; }
 void ck_model_kv_cache_reset(void) { active = 0; }
 int ck_model_forward(float *output) {
@@ -40,6 +52,10 @@ int ck_model_forward(float *output) {
 }
 int ck_model_embed_tokens(const int32_t *tokens, int count) { if (count == 4) usleep(300000); active += count; return 0; }
 int ck_model_decode(int32_t token, float *output) { active++;
+#ifdef SCRIPTED_CALL
+    if (script[step]) ++step;
+    scripted_logits();
+#endif
     if (cursor != &initial) usleep(10000);
     return ck_model_forward(output); }
 int ck_model_can_encode_text(void) { return 1; }
@@ -55,6 +71,13 @@ int ck_model_format_chat(const char *system, const char *text, char *out, int ca
 }
 #endif
 int ck_model_encode_prompt_ids(const char *text, int length, int32_t *out, int cap) {
+#ifdef SCRIPTED_CALL
+    if (!strstr(text,"<tools>") || !strstr(text,"lookup")) return -1;
+    script = strstr(text,"<tool_response>\nanswer\n</tool_response>") ? "done" :
+        "<tool_call>\n{\"name\":\"lookup\",\"arguments\":{\"n\":3}}\n</tool_call>";
+    step=0;
+    scripted_logits();
+#endif
     int n = (int)strlen(text);
     if (n > cap) return -1;
     for (int i = 0; i < n; i++) out[i] = text[i];
@@ -64,7 +87,11 @@ int ck_model_encode_text(const char *s, int n) { return ck_model_encode_prompt_i
 const int32_t *ck_model_get_token_buffer(void) { return ids; }
 int ck_model_decode_tokens(const int32_t *tokens, int count, char *text, int capacity) {
     if (capacity <= count) return -1;
+#ifdef SCRIPTED_CALL
+    for (int i=0;i<count;i++) text[i]=(char)tokens[i];
+#else
     memset(text, 'x', count);
+#endif
     text[count] = 0;
     return count;
 }

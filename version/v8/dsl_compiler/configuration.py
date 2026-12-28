@@ -975,6 +975,10 @@ static int ck_model_chat_append(char *output, int capacity, int position, const 
     return position + length;
 }}
 
+CK_EXPORT const char *ck_model_tool_protocol(void) {{
+    return {lit(str(chat_contract.get("tool_protocol") or ""))};
+}}
+
 CK_EXPORT int ck_model_has_chat_template(void) {{
     return 1;
 }}

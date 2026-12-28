@@ -299,3 +299,29 @@ Gemma 3, switching from cached decode to prefill-phase history changed
 a trailing newline versus cold prefill. That combination is rejected.
 A successful replay comparison says nothing about task quality or
 equivalence across all possible prompts.
+
+### Live native tool acceptance
+
+Use a disposable loopback worker with the generated Qwen3 tool contract.
+Set `CK_NATIVE_REQUIRE_TOOLS=1` when launching it. The versioned publisher
+template must match the circuit. Check the actual context capacity before
+starting Qwen Code. The client sends several thousand tokens of schemas.
+
+```sh
+make test-native-responses-v8
+make test-native-agent-clients-v8 NATIVE_AGENT_PORT=8080 NATIVE_AGENT_CONTEXT=8192 \
+    NATIVE_AGENT_RUN="$(mktemp -d)/run" NATIVE_QWEN_VERSION=0.25.1
+```
+
+The second target runs both installed coding clients and fails on either
+failure. Use a disposable test account and workspace. Clients execute tools.
+The native worker only returns structured calls. The OpenCode verifier
+requires an actual edit, passing test tool and final status. Qwen Code
+also requires artifact identity for certification.
+Supply independent digests through `NATIVE_AGENT_IDENTITY` and `NATIVE_SESSION_SHA256`.
+The native worker currently lacks loaded-identity support, so this remains a failing release
+check even when the task succeeds. Keep the Python service available.
+
+The HTTP fixture covers one call per turn, streamed and nonstreamed, stored
+and explicit histories, bad result IDs, invalid definitions and token limits.
+It uses scripted logits and does not certify model reasoning or task success.
