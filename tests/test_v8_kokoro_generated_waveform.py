@@ -18,6 +18,7 @@ import wave
 
 import numpy as np
 
+from tests.kokoro_waveform_diagnostics import waveform_report
 from tests.v8_checked_graph_test_support import compile_native_graph
 from tests.v8_kokoro_oracle_circuit_support import compile_oracle_graph
 from tests.v8_kokoro_duration_fixture_support import (
@@ -508,24 +509,17 @@ class KokoroGeneratedWaveformTest(unittest.TestCase):
         self.assertTrue(np.isfinite(output[:61800]).all())
         self.assertTrue(np.all(output[61800:] == -91.))
         reference = self.spectral['waveform'][0, 0]
-        error = np.abs(output[:61800] - reference)
-        point = int(np.argmax(error))
-        limit = 2e-4
+        measured = waveform_report(output[:61800], reference)
         print('CKE_NUMERICAL_CASE ' + json.dumps({
             'case_id': 'kokoro.waveform.connected-diagnostic-v1',
             'name': 'Kokoro complete generated waveform diagnostic',
             'provider': 'generated_kokoro_waveform', 'dtype': 'fp32',
             'direction': 'inference',
             'oracle': 'pinned-PyTorch-2.8-full-model-waveform',
-            'status': 'fail' if float(error[point]) > limit else 'pass',
+            **measured,
             'gate': 'diagnostic', 'blocking': False,
-            'reason': 'known connected F0 and source/STFT mismatch',
-            'max_diff': float(error[point]), 'tolerance': limit,
-            'rmse': float(np.sqrt(np.mean((output[:61800].astype(np.float64)
-                                           - reference) ** 2))),
+            'reason': 'connected waveform versus pinned full model',
             'waveform_sha256': hashlib.sha256(output[:61800].tobytes()).hexdigest(),
-            'worst_index': point, 'actual': float(output[point]),
-            'reference': float(reference[point]),
             'configuration': '36 phonemes, af_heart, captured Gaussian, 61800 samples',
             'reproduction_command': 'python3 -m unittest '
                 'tests.test_v8_kokoro_generated_waveform'}))
@@ -681,6 +675,16 @@ class KokoroGeneratedWaveformTest(unittest.TestCase):
             self.assertEqual(stream.getnframes(), 61800)
             pcm = stream.readframes(61800)
         self.assertTrue(any(pcm))
+        # Replay the same input and verify that its PCM is the standalone file.
+        # The parity check itself must use the unclipped FP32 samples.
+        lengths = [ctypes.c_int32(-1) for _ in range(7)]
+        self.assertEqual(self.fn(arena, len(arena), *(
+            ctypes.byref(value) for value in lengths)), 0)
+        self.assertEqual(lengths[3].value, 61800)
+        samples = self.view(self.layout, arena, 'generator_waveform')[:61800]
+        measured = waveform_report(samples, self.spectral['waveform'][0, 0])
+        expected_pcm = np.rint(np.clip(samples, -1, 1) * 32767).astype('<i2')
+        self.assertEqual(pcm, expected_pcm.tobytes())
         gaussian_item = next(item for item in
             self.layout['memory']['activations']['buffers']
             if item['name'] == 'source_gaussian')
@@ -722,7 +726,8 @@ class KokoroGeneratedWaveformTest(unittest.TestCase):
             'segments': segments,
             'command': './native-kokoro-wav prepared-arena.cktts '
                 'kokoro-generated-diagnostic.wav',
-            'numerical_status': 'FAIL, connected diagnostic',
+            'numerical_status': measured['status'].upper() + ', connected diagnostic',
+            'connected_waveform': measured,
             'captured_gaussian': True,
             'native_noise': {
                 'package_sha256': hashlib.sha256(

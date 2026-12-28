@@ -65,6 +65,13 @@ class SourceIntegrityTests(unittest.TestCase):
         self.assertEqual(report["conflict_markers"][0]["path"], "src/broken.c")
         self.assertEqual(report["conflict_markers"][0]["line"], 2)
 
+    def test_marker_fast_path_preserves_exact_prefix_rules(self) -> None:
+        for prefix in integrity.MARKER_PREFIXES:
+            for suffix in ("", "\n", "\r\n", " branch\n"):
+                self.assertTrue(integrity._is_conflict_marker(prefix + suffix))
+            for line in (" " + prefix, prefix + "x", prefix[:-1], prefix + "\t"):
+                self.assertFalse(integrity._is_conflict_marker(line))
+
     def test_real_unresolved_git_index_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

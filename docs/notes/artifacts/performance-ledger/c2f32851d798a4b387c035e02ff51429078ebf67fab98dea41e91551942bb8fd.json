@@ -1,0 +1,82 @@
+{
+  "schema": "cke.projection-experiment.v1",
+  "measured_utc": "2026-12-27",
+  "revision": "cdcada8307",
+  "context": {
+    "affinity": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "engine": "364a6f5182e28a6019d70f8d58915fab34d4d6b82c848b60336064627f21d4d4",
+    "cpu": {
+      "model name": "AMD Ryzen 9 9950X3D 16-Core Processor"
+    },
+    "caches": [
+      {
+        "level": "3",
+        "size": "98304K",
+        "shared_cpu_list": "0-7,16-23"
+      }
+    ]
+  },
+  "runs": [
+    {
+      "key": {
+        "planner": "q4-segments",
+        "dtype": "q4_k",
+        "rows": [
+          4,
+          128,
+          18
+        ],
+        "n": 4096,
+        "k": 4096,
+        "workers": 6,
+        "uses": 1,
+        "pairs": 12
+      },
+      "decision": {
+        "selected": "x16_4m",
+        "exact": true,
+        "training_gain": 1.8169063905700988,
+        "holdout_gain": 1.7454520978084214,
+        "median_gain": 1.7096576530675505,
+        "holdout_wins": 6,
+        "holdout_count": 6
+      },
+      "baseline_ms": [
+        4.598591,
+        4.462495,
+        3.525859,
+        3.841522,
+        3.638501,
+        4.366867,
+        3.266874,
+        3.904971,
+        3.655202,
+        4.299309,
+        3.236877,
+        3.742015
+      ],
+      "candidate_ms": [
+        2.452677,
+        2.471222,
+        2.337732,
+        2.680726,
+        1.91527,
+        2.215082,
+        1.870216,
+        2.341078,
+        1.710767,
+        2.024836,
+        1.8403,
+        2.220623
+      ]
+    }
+  ],
+  "source_report_sha256": "8dc7f9cbf622ac290bea4994647abb4840cf5102478830554f5ceb292fc8651a"
+}

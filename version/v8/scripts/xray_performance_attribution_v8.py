@@ -236,6 +236,7 @@ def main() -> int:
     parser.add_argument("--ck-wall-ms", type=float)
     parser.add_argument("--plan-speedup", type=float, help="Rank individual provider gains on one serial trace")
     parser.add_argument("--llama-wall-ms", type=float)
+    parser.add_argument("--ck-workers", type=int, help="Report process CPU occupancy over covered plan intervals")
     parser.add_argument("--call-ir", type=Path, help="Require one matching timer for each declared call")
     parser.add_argument("--numerical-report", type=Path, help="Locate the first failing checkpoint in this capture")
     parser.add_argument("--require-parity", action="store_true", help="Fail on missing or failing numerical evidence")
@@ -243,6 +244,8 @@ def main() -> int:
     parser.add_argument("--json-out", type=Path)
     args = parser.parse_args()
 
+    if args.ck_workers is not None and (args.ck_workers < 1 or args.plan_speedup is None):
+        parser.error("--ck-workers needs a positive count and --plan-speedup")
     if args.require_parity and not (args.numerical_report and args.call_ir):
         parser.error("--require-parity needs --numerical-report and --call-ir")
     if args.plan_speedup is not None and (not args.ck_profile or not args.call_ir or args.ck_wall_ms is None):
@@ -292,7 +295,8 @@ def main() -> int:
         else:
             from performance_planner_v8 import rank_providers
         report["performance_plan"] = rank_providers(
-            ir["operations"], rows, args.ck_wall_ms, args.plan_speedup, target_ms=args.llama_wall_ms)
+            ir["operations"], rows, args.ck_wall_ms, args.plan_speedup, target_ms=args.llama_wall_ms,
+            workers=args.ck_workers)
     if args.numerical_report:
         numerical = json.loads(args.numerical_report.read_text())
         report["first_failing_call_time"] = failing_call_time(report, numerical, ir)

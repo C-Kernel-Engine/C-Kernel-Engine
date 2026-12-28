@@ -61,6 +61,7 @@ def test_shared_prefill_runtime_has_no_qwen36_shape_dispatch() -> None:
 
 def test_parallel_x8_pack_is_byte_exact_and_cached(tmp_path):
     """Exercise the real packer and pool without downloading model weights."""
+    import platform
     import subprocess
 
     src = tmp_path / "packing.c"
@@ -77,6 +78,10 @@ static void check(ck_threadpool_t *pool, int n, int k, int active, int parallel)
     for (size_t i=0; i<input_bytes; ++i) input[i] = (unsigned char)(i * 17u + i / 257u);
     pack_q4_k_to_packed_vnni_x8(input, reference, n, k);
     ck_threadpool_profile_reset(pool);
+    if (active == 0) {
+        assert(ck_q4k_prepare_vnni_x8_weight(input, n, k));
+        assert(ck_q4k_prepare_vnni_x8_weight(input, n, k));
+    }
     void *out = ck_get_q4k_packed_vnni_x8_cached(input, n, k, pool, active);
     assert(out && !memcmp(out, reference, bytes));
     assert(ck_get_q4k_packed_vnni_x8_cached(input, n, k, pool, active) == out);
@@ -100,12 +105,50 @@ int main(void) {
     check(pool, 1031, 5120, 3, 1);
     ck_threadpool_dispatch_n(pool, 4, nested, pool);
     ck_threadpool_destroy(pool);
+    if (ck_q4k_packed_vnni_x8_available()) {
+        pool = ck_threadpool_global();
+        check(pool, 1031, 5120, 0, ck_threadpool_n_threads(pool) > 1);
+        ck_threadpool_global_destroy();
+    }
     return 0;
 }
 ''')
     binary = tmp_path / "packing"
-    subprocess.run(["cc", "-O2", "-std=gnu11", "-ffunction-sections", "-fdata-sections",
+    native = ["-march=native"] if platform.machine() in ("x86_64", "AMD64") else []
+    subprocess.run(["cc", "-O2", "-std=gnu11", *native, "-ffunction-sections", "-fdata-sections",
                     "-Iinclude", "-Iversion/v8/src", str(src), "src/ck_threadpool.c", "src/ckernel_strict.c",
                     "src/kernels/gemm_kernels_q4k_q8k_vnni.c", "-Wl,--gc-sections",
                     "-lm", "-pthread", "-o", str(binary)], cwd=ROOT, check=True)
     subprocess.run([str(binary)], check=True, timeout=30)
+
+
+def test_q80_parallel_pairs_preserve_single_row_results():
+    """Exercise paired tiles, odd worker ranges, bias, and the wide-row fallback."""
+    import ctypes as ct
+    import numpy as np
+    import pytest
+
+    path = ROOT / "build/libckernel_engine.so"
+    if not path.exists():
+        pytest.skip("build the native engine for Q8_0 parity")
+    lib = ct.CDLL(str(path))
+    ptr, dim = ct.c_void_p, ct.c_int
+    mm = lib.gemm_nt_q8_0_q8_0_contract_parallel_dispatch
+    mv = lib.gemv_q8_0_q8_0_contract
+    mv.argtypes, mv.restype = [ptr, ptr, ptr, dim, dim], None
+    mm.argtypes, mm.restype = [ptr] * 4 + [dim] * 3, None
+    rng = np.random.default_rng(138)
+    for m, n, k in ((35, 513, 1024), (11, 129, 8192), (11, 129, 8224)):
+        a = rng.standard_normal((m, k), dtype=np.float32)
+        w = rng.integers(0, 256, (n, k // 32, 34), dtype=np.uint8)
+        w[:, :, :2] = rng.uniform(.001, .03, (n, k // 32, 1)).astype("<f2").view(np.uint8)
+        ref = np.empty((m, n), np.float32)
+        for row in range(m):
+            mv(ref[row].ctypes.data, w.ctypes.data, a[row].ctypes.data, n, k)
+        for bias in (None, rng.standard_normal(n, dtype=np.float32)):
+            y = np.full_like(ref, np.nan)
+            mm(a.ctypes.data, w.ctypes.data, None if bias is None else bias.ctypes.data,
+               y.ctypes.data, m, n, k)
+            expected = ref if bias is None else ref + bias
+            assert np.isfinite(y).all()
+            assert y.tobytes() == expected.tobytes()

@@ -18,6 +18,7 @@ from sweep_q6k_prefill_dispatch import _shapes_from_lowered
 
 ROOT = bench.ROOT
 sys.path.insert(0, str(ROOT))
+from version.v8.scripts.performance_ledger_v8 import target
 from version.v8.scripts.performance_planner_v8 import (
     PROFILE_SCHEMA, amdahl_speedup, cache_domains, hierarchical_roofline,
     profile_rates, q6_prefill, summarize, q6_geometry, verified_q6_route, q6_geometry_header,
@@ -26,26 +27,6 @@ from version.v8.scripts.performance_planner_v8 import (
 
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def target():
-    affinity = sorted(os.sched_getaffinity(0))
-    info = Path("/proc/cpuinfo").read_text().split("\n\n")
-    cpu_info = next((row for row in info if row and row.splitlines()[0].split(":")[-1].strip()
-                     == str(affinity[0])), info[0])
-    fields = dict(line.strip().split(":", 1) for line in cpu_info.splitlines() if ":" in line)
-    caches = {}
-    for cpu in affinity:
-        for folder in sorted(Path(f"/sys/devices/system/cpu/cpu{cpu}/cache").glob("index*")):
-            cache = {k: (folder / k).read_text().strip()
-                     for k in ("type", "level", "size", "shared_cpu_list")}
-            caches[tuple(cache.values())] = cache
-    return dict(cpu={k.strip(): v.strip() for k, v in fields.items() if k.strip() in
-                     ("model name", "stepping", "microcode", "flags", "Features")},
-                affinity=affinity, caches=list(caches.values()),
-                overrides={k: v for k, v in os.environ.items() if k.startswith(
-                    ("CK_PREFILL_TILE_", "CK_Q6K_Q8K_", "CK_GEMM_", "CK_THREAD_",
-                     "CK_ENABLE_Q6K_", "CK_DISABLE_Q6K_", "CK_FORCE_Q6K_", "CK_GEMV_"))})
 
 
 def observe(args, plan, model, fn, shortlist=(), compiled=None):
