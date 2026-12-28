@@ -165,6 +165,8 @@ static int check_large_pack(int resolved_workers)
     pack_calls = 0;
     gemv_q4_k_q8_k_repacked_parallel_dispatch(out, weights, input, n, k);
     const int calls = pack_calls;
+    /* This fixture has enough complete groups and 256 KiB grains to
+     * occupy every available worker, even on affinity-limited runners. */
     int ok = calls == resolved_workers && probe_dst &&
              memcmp(reference, probe_dst, bytes) == 0;
     gemv_q4_k_q8_k_repacked_parallel_dispatch(out, weights, input, n, k);
@@ -182,15 +184,16 @@ int main(int argc, char **argv)
     if (argc != 2) return 2;
     requested_workers = atoi(argv[1]);
     if (requested_workers < 1 || requested_workers > 32) return 2;
-    const int resolved_workers = ck_threadpool_n_threads(ck_threadpool_global());
-    printf("resolved_workers=%d\n", resolved_workers);
+    const int resolved = ck_threadpool_n_threads(ck_threadpool_global());
+    printf("resolved_workers=%d\n", resolved);
+    if (resolved < 1 || resolved > requested_workers) return 1;
     const int ns[] = {1, 7, 8, 9, 17, 32};
     const int ks[] = {256, 512};
     for (size_t i = 0; i < sizeof(ns) / sizeof(ns[0]); ++i)
         for (size_t j = 0; j < sizeof(ks) / sizeof(ks[0]); ++j)
             for (int bias = 0; bias < 2; ++bias)
                 if (!run_case(ns[i], ks[j], bias)) return 1;
-    if (!check_large_pack(resolved_workers)) return 1;
+    if (!check_large_pack(resolved)) return 1;
     ck_threadpool_global_destroy();
     puts("Q4_K/Q8_K real M=2 wrapper: PASS");
     return 0;

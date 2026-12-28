@@ -47,8 +47,11 @@ class Q4KDecodeM2Tests(unittest.TestCase):
             available = len(allowed) if allowed else os.cpu_count() or 1
             cases = [(workers, available, []) for workers in (1, 4, 16)]
             # Exercise CI-sized affinity even on a large developer host.
-            if allowed and available > 4 and shutil.which("taskset"):
-                cases.append((16, 4, ["taskset", "-c", ",".join(map(str, allowed[:4]))]))
+            if allowed and shutil.which("taskset"):
+                for width in (1, 2, 4):
+                    if width < available:
+                        cpus = ",".join(map(str, allowed[:width]))
+                        cases.append((16, width, ["taskset", "-c", cpus]))
             for workers, limit, prefix in cases:
                 with self.subTest(workers=workers, limit=limit):
                     result = subprocess.run([*prefix, str(binary), str(workers)],
