@@ -357,8 +357,33 @@ The native worker only returns structured calls. The OpenCode verifier
 requires an actual edit, passing test tool and final status. Qwen Code
 also requires artifact identity for certification.
 Supply independent digests through `NATIVE_AGENT_IDENTITY` and `NATIVE_SESSION_SHA256`.
-The native worker currently lacks loaded-identity support, so this remains a failing release
-check even when the task succeeds. Keep the Python service available.
+For Linux builds with libcrypto, prepare independent pins on the trusted
+builder. Use the exact staged binary, including any stripping.
+
+```sh
+python -m server.native.identity "$BUNDLE" build/ck-host-v8 > pins.json
+export NATIVE_AGENT_IDENTITY="$(jq -r .serving_identity pins.json)"
+export NATIVE_SESSION_SHA256="$(jq -r .session_library_sha256 pins.json)"
+LD_LIBRARY_PATH="$BUNDLE:${LD_LIBRARY_PATH:-/usr/lib}" CK_NATIVE_MEASURE_IDENTITY=1 \
+  CK_NATIVE_REQUIRE_TOOLS=1 build/ck-host-v8 --server "$BUNDLE" --port 8080
+```
+
+Pass both pins to the client test in a separate shell. Never take expected
+values from the running endpoint. The local harness reads
+`GET /v1/cke/loaded-identity` before and after the task. Without opt-in or
+with bearer keys enabled this internal endpoint returns 404.
+
+The native method `native_ordered_assets_v1` hashes compact JSON of the
+SHA-256 values in builder order for the model, engine and tokenizer libraries,
+weights, weights manifest map and tokenizer JSON. This digest differs from a
+Python serving.json identity. The session code is linked into ck-host-v8,
+so the session digest covers that executable. On startup the worker checks
+the executable mappings of the three libraries against device and inode,
+checks file metadata across initialization and hashing, and records a new
+instance ID. Allow for one full read of the weights. Keep trusted assets
+immutable. This startup snapshot provides no continuous integrity monitoring,
+signatures or isolation from untrusted native code. Keep Python serving
+available until the coding and modality checks pass.
 
 The HTTP fixture covers one call per turn, streamed and nonstreamed, stored
 and explicit histories, bad result IDs, invalid definitions and token limits.
