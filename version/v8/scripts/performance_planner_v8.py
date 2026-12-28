@@ -446,6 +446,143 @@ def verified_arm_gemv(geometry, trials, *, min_gain=1.05):
                 holdout_speedup=times[baseline][1] / times[chosen][1])
 
 
+# Restrict probes to the exact call ABIs whose arithmetic the probe executes.
+MIXED_PREFILL = {
+    "q5_k": ("gemm_nt_q5_k_parallel_dispatch_with_scratch",
+             "q5_k_weight_q8_k_input_avx2_fma_fp32_output", None),
+    "q4_k": ("gemm_nt_q4_k_q8_k_pairwise_split_min_parallel_dispatch",
+             "q4_k_x_q8_k_repacked_matmul_fp32", "q4k_q8k_packed_meta_superblock.v1"),
+}
+
+
+def mixed_shapes(ir, prompt_rows):
+    """Group equivalent compiler calls. The call's M is capacity, not live M."""
+    if ir.get("mode") != "prefill" or type(prompt_rows) is not int or prompt_rows < 4:
+        raise ValueError("need batched prefill with at least four rows")
+    groups, seen = {}, set()
+    functions = {spec[0]: kind for kind, spec in MIXED_PREFILL.items()}
+    for op in ir["operations"]:
+        kind = functions.get(op.get("function"))
+        if not kind:
+            continue
+        idx = op["idx"]
+        if type(idx) is not int or idx < 0 or idx in seen:
+            raise ValueError("invalid call index")
+        seen.add(idx)
+        ex = op["resolved_execution"]
+        _, contract, reduction = MIXED_PREFILL[kind]
+        kernel = "gemm_nt_q5_k" if kind == "q5_k" else "gemm_nt_q4_k_q8_k"
+        if (ex.get("kernel_id") != kernel or ex.get("numerical_contract") != contract
+                or op.get("prefill_row_reduction") != reduction):
+            raise ValueError(f"unsupported reduction at call {idx}")
+        args = {a["name"]: a["expr"] for a in op["args"]}
+        if len(args) != len(op["args"]) or args.get("bias") != "NULL":
+            raise ValueError(f"expected unbiased projection at call {idx}")
+        if any(not isinstance(args.get(d), str) or not args[d].isascii() or not args[d].isdigit()
+               for d in ("M", "N", "K")):
+            raise ValueError(f"non-literal projection shape at call {idx}")
+        capacity, n, k = (int(args[key]) for key in ("M", "N", "K"))
+        if not prompt_rows <= capacity or n <= 0 or k <= 0 or k % 256:
+            raise ValueError(f"incompatible dimensions at call {idx}")
+        if kind == "q5_k":
+            scratch = prompt_rows * (k // 256) * 292
+            if (not args.get("scratch") or args["scratch"] == "NULL"
+                    or int(args["scratch_bytes"]) < scratch):
+                raise ValueError(f"insufficient Q8_K scratch at call {idx}")
+        groups.setdefault((kind, prompt_rows, n, k), []).append(idx)
+    if not groups:
+        raise ValueError("no supported Q4_K or Q5_K prefill calls")
+    return groups
+
+
+def mixed_geometry(kind, m, n, k, workers, l2):
+    """Rank Q5 output jobs and describe candidate Q4 packed panels, per worker."""
+    if (kind not in MIXED_PREFILL or any(type(x) is not int or x <= 0
+            for x in (m, n, k, workers, l2)) or k % 256 or workers < 2 or m < 4):
+        raise ValueError("invalid mixed geometry")
+    q5 = kind == "q5_k"
+    if q5 and not 64 <= m <= 256:
+        raise ValueError("prepared Q5_K output jobs require 64 through 256 rows")
+    blocks = k // 256
+    q8 = blocks * 292
+    packed_rows = m if q5 else m - m % 4
+    plan = dict(kind=kind, shape=[m, n, k], workers=workers, private_l2_bytes=l2,
+                packed_rows=packed_rows, residual_rows=m-packed_rows,
+                weight_bytes=n*blocks*(176 if q5 else 144), output_bytes=m*n*4,
+                activation_bytes=m*(k*4 if q5 else q8), scratch_bytes=m*q8 if q5 else 0,
+                contract=MIXED_PREFILL[kind][1], equivalent_ops=2*m*n*k)
+    if not q5:
+        # The dispatcher owns selection. x8 and x16 include scales and lane metadata.
+        plan["vnni_panels"] = [
+            dict(lanes=w, panels=(n+w-1)//w, final_lanes=(n-1)%w+1,
+                 prepared_bytes=packed_q4_plan(m, n, k, w)["payload_bytes"]["q4_k_interleaved"]) for w in (8, 16)]
+        return plan
+    plan["prepared_bytes"] = n*blocks*276
+    candidates = []
+    for width in (16, 32, 64, 128):
+        jobs = (n+width-1)//width
+        waves = (jobs+workers-1)//workers
+        # One output job reuses its weight slice over groups of four Q8 rows.
+        panel = min(n, width)*(blocks*276 + 4*4) + 4*q8
+        candidates.append(dict(columns=width, jobs=jobs, waves=waves,
+                               utilization=n/(waves*workers*width), panel_bytes=panel,
+                               fits_l2=5*panel <= 4*l2))
+    plan["ranked"] = sorted(candidates, key=lambda c: (
+        not c["fits_l2"], -c["utilization"], c["jobs"], c["columns"]))
+    return plan
+
+
+def verified_mixed_schedule(rounds):
+    """Choose on one input, veto on another. A win is local evidence only."""
+    if len(rounds) != 2 or rounds[0]["seed"] == rounds[1]["seed"]:
+        raise ValueError("need separate calibration and holdout inputs")
+    first, second = rounds
+    if (first["route"] != second["route"] or set(first["ms"]) != set(second["ms"])
+            or first.get("active") != second.get("active")
+            or len(first["ms"]["default"]) != len(second["ms"]["default"])):
+        raise ValueError("inconsistent exposure")
+    for run in rounds:
+        baseline = run["ms"]["default"]
+        if run["exact"] is not True or len(baseline) < 10:
+            raise ValueError("require byte parity and ten paired rounds per seed")
+        for values in run["ms"].values():
+            if len(values) != len(baseline) or any(
+                    type(x) not in (int, float) or not isfinite(x) or x <= 0 for x in values):
+                raise ValueError("invalid paired samples")
+
+    def gain(run, name):
+        return [a/b for a, b in zip(run["ms"]["default"], run["ms"][name])]
+
+    name = max(sorted(first["ms"]), key=lambda key: median(gain(first, key)))
+    train, test = gain(first, name), gain(second, name)
+    wins = sum(x > 1 for x in test)
+    stable = (min(median(train), median(test), *(median(r["ms"]["default"]) /
+              median(r["ms"][name]) for r in rounds)) >= 1.05 and 5*wins >= 4*len(test))
+    return dict(candidate=name, selected=name if stable else "default",
+                calibration_gain=median(train), holdout_gain=median(test), holdout_wins=wins)
+
+
+def q5_geometry_header(routes):
+    """Emit only validated integer literals and exact pool/shape matches."""
+    if not routes:
+        raise ValueError("no Q5_K routes")
+    lines = ["#define CK_Q5_GEOMETRY_V1 1",
+             "static inline void ck_q5_geometry_v1(int m, int n, int k, int workers, "
+             "int *columns, int *parallel) {"]
+    seen = set()
+    for m, n, k, workers, width, parallel in routes:
+        key = m, n, k, workers
+        if (any(type(i) is not int or not 0 < i <= 2147483647 for i in key)
+                or not 64 <= m <= 256 or workers < 2 or k % 256 or key in seen
+                or type(width) is not int or width not in (16, 32, 64, 128)
+                or type(parallel) is not int or parallel not in (0, 1)):
+            raise ValueError("invalid or duplicate Q5_K schedule")
+        seen.add(key)
+        lines.append(f"    if (m == {m} && n == {n} && k == {k} && workers == {workers}) "
+                     f"{{ *columns = {width}; *parallel = {parallel}; return; }}")
+    return "\n".join(lines + ["}", ""])
+
+
 def q4_segment_header(routes):
     """One opt-in x16 layout per measured segment sequence. M=0 defers x8 packing."""
     lines = ["#define CK_Q4_SEGMENTS_V1 1",

@@ -4449,6 +4449,15 @@ performance-plan-probe: $(BUILD_DIR)/libckernel_engine.so
 		-L$(BUILD_DIR) -lckernel_engine -lpthread -lm -Wl,-rpath,'$$ORIGIN' \
 		-o $(BUILD_DIR)/q6_plan_dispatch.so
 
+.PHONY: performance-plan-mixed
+$(BUILD_DIR)/mixed_plan_dispatch.so: version/v8/src/ck_parallel_prefill_v8.c $(BUILD_DIR)/libckernel_engine.so
+	$(CC) -O3 -march=native -fPIC -shared -DCK_MIXED_PREFILL_PROBE \
+		-Iinclude -Iversion/v8/src $< -L$(BUILD_DIR) -lckernel_engine -lpthread -lm \
+		-Wl,-rpath,'$$ORIGIN' -o $@
+
+performance-plan-mixed: $(BUILD_DIR)/mixed_plan_dispatch.so
+	OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 $(PYTHON) benchmarks/plan_mixed_prefill.py --lib $< --out $(BUILD_DIR)/mixed_prefill.json $(PLAN_ARGS)
+
 .PHONY: performance-plan-lowbit
 performance-plan-lowbit: $(BUILD_DIR)/libckernel_engine.so
 	@OPENBLAS_NUM_THREADS=1 $(PYTHON) benchmarks/plan_lowbit_prefill.py $(PLAN_ARGS)

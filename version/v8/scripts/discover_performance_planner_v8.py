@@ -49,6 +49,11 @@ ENTRIES = [
      'make performance-plan-lowbit PLAN_ARGS="--iters 15"',
      "Verify IQ1 through IQ4 and Q2_K and Q3_K prefill across Muse, Gemma, Qwen and Llama.",
      "build/lowbit.json"),
+    ("mixed-prefill", "planner", "benchmarks/plan_mixed_prefill.py",
+     'make performance-plan-mixed PLAN_ARGS="--call-ir path/to/lowered_prefill_call.json --rows 128 --placement"',
+     "Measure prepared Q5_K prefill geometry, parallel activation rows and Q4_K packed panels by CPU mask. "
+     "Use --q4-x16 for AVX512 VNNI and --header on one placement for compiled replay.",
+     "build/mixed_prefill.json"),
     ("placement", "planner", "benchmarks/plan_cpu_placement.py",
      'make performance-plan-placement PLAN_ARGS="--singles --iters 15"',
      "Measure CPU masks by core class and L3 domain on heterogeneous ARM or x86 Linux. "
