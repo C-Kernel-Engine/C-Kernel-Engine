@@ -190,6 +190,11 @@ def verify_memory(graph, memory, expected):
                 region = regions[key]
                 dtype = port["dtype"]
                 size = {"fp32": 4, "i32": 4, "bf16": 2, "i8": 1}.get(dtype)
+                block = {"iq1_s": 50, "iq2_xxs": 66, "iq3_xxs": 98}.get(dtype)
+                if block:
+                    require(role == "weight" and len(shape) == 2 and shape[-1] % 256 == 0,
+                            f"memory: invalid packed shape {label}")
+                    size = 1
                 require(
                     size and region["dtype"].lower().replace("f32", "fp32") == dtype,
                     f"memory: dtype mismatch {label}",
@@ -201,6 +206,10 @@ def verify_memory(graph, memory, expected):
                 )
                 start = region["abs_offset"]
                 length = math.prod(shape) * size
+                if block:
+                    length = math.prod(shape) // 256 * block
+                    require(params["call_constants"].get(name + "_bytes") == length,
+                            f"memory: inconsistent packed extent {label}")
                 require(
                     type(start) is int
                     and start >= 0

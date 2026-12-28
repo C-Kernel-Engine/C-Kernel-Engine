@@ -179,3 +179,73 @@ def test_generated_head_literal_prediction_shape(tmp_path):
     report = validate_entry(circuit, folder)
     assert len(report["calls"]) == 3
     assert report["calls"][-1]["id"] == "prediction"
+
+
+def test_fp8_dispatch_preserves_scalar_order(tmp_path, lib):
+    scalar_path = tmp_path / "scalar.so"
+    subprocess.run(
+        [
+            "cc",
+            "-shared",
+            "-std=c11",
+            "-O3",
+            "-fPIC",
+            "-ffp-contract=off",
+            "-DCK_E4M3_SCALAR",
+            str(ROOT / "src/kernels/streamed_decoder_checked.c"),
+            "-lm",
+            "-o",
+            scalar_path,
+        ],
+        check=True,
+    )
+    scalar = ct.CDLL(str(scalar_path))
+    gen = torch.Generator().manual_seed(51)
+    n, k = 137, 1280
+    raw = torch.randint(0, 256, (n, k), generator=gen, dtype=torch.uint8)
+    raw[(raw & 127) == 127] = 0
+    x = torch.randn(k, generator=gen)
+    scales = torch.rand(2, k // 128, generator=gen) + 0.01
+    dims = dict(R=1, K=k, N=n, U=2, V=k // 128)
+    a, b = torch.empty(n), torch.empty(n)
+    for provider, out in [(scalar, a), (lib, b)]:
+        invoke(provider, "block_e4m3_matvec", [x, raw, scales, out], dims)
+    assert torch.equal(a.view(torch.int32), b.view(torch.int32))
+    for bad in [127, 255]:
+        raw[-1, -1] = bad
+        invoke(lib, "block_e4m3_matvec", [x, raw, scales, b], dims, True)
+
+
+@pytest.mark.parametrize("fmt", ["iq1_s", "iq2_xxs", "iq3_xxs"])
+def test_packed_stage_rejects_inconsistent_span(tmp_path, fmt):
+    from version.v8.scripts.lingsante_native_v8 import stages
+    from version.v8.scripts.validate_generated_entry_v8 import (
+        validate_entry,
+        expectations,
+    )
+
+    stage = next(g for g in stages(2, fmt) if g.name == "expert")
+    stage.compile(tmp_path)
+    folder = tmp_path / "expert"
+    graph = json.loads((folder / "circuit.json").read_text())
+    assert len(validate_entry(graph, folder)["calls"]) == 5
+    node, _, _ = next(expectations(graph))
+    node["params"]["call_constants"]["weight_bytes"] -= 1
+    with pytest.raises(ValueError, match="inconsistent packed extent"):
+        validate_entry(graph, folder)
+
+
+def test_tls_loader_exception_is_interpreter_only(monkeypatch):
+    from version.v8.scripts import native_execution_v8 as native
+
+    def probe(path):
+        return subprocess.CompletedProcess(
+            [], 0, f"[Requesting program interpreter: {path}]", ""
+        )
+
+    monkeypatch.setattr(
+        native.subprocess, "run", lambda *a, **kw: probe("/lib64/ld-linux-x86-64.so.2")
+    )
+    assert native.loader_dependencies() == {"ld-linux-x86-64.so.2"}
+    monkeypatch.setattr(native.subprocess, "run", lambda *a, **kw: probe("relative.so"))
+    assert not native.loader_dependencies()

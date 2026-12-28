@@ -41,6 +41,49 @@ static int finite_array(const float *x, size_t n) {
     return 1;
 }
 
+#if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__)) && !defined(CK_E4M3_SCALAR)
+#include <cpuid.h>
+#include <immintrin.h>
+#define CK_E4M3_VECTOR 1
+static int has_vector_fp8(void) {
+    unsigned a, b, c, d;
+    return __builtin_cpu_supports("avx2") && __get_cpuid(1, &a, &b, &c, &d) && (c & bit_F16C);
+}
+
+/* Shift sign and magnitude separately into binary16. The exponent bias
+ * difference is eight, including for subnormals. Reject both E4M3FN NaNs.
+ * Preserve the scalar chain's scale, product, sum and lane order. */
+__attribute__((target("avx2,f16c"))) static int fp8_vector(const float *x, const uint8_t *w,
+                                                           const float *scales, float *out,
+                                                           size_t n, size_t blocks) {
+    for (size_t row = 0; row < n; row++) {
+        __m256 acc = _mm256_setzero_ps();
+        __m128i invalid = _mm_setzero_si128();
+        for (size_t b = 0; b < blocks; b++) {
+            __m256 gain = _mm256_set1_ps(scales[(row / 128) * blocks + b]);
+            for (size_t i = b * 128; i < (b + 1) * 128; i += 8, w += 8) {
+                __m128i u = _mm_cvtepu8_epi16(_mm_loadl_epi64((const __m128i *)w));
+                __m128i magnitude = _mm_and_si128(u, _mm_set1_epi16(127));
+                invalid = _mm_or_si128(invalid, _mm_cmpeq_epi16(magnitude, _mm_set1_epi16(127)));
+                __m128i half =
+                    _mm_or_si128(_mm_slli_epi16(magnitude, 7),
+                                 _mm_slli_epi16(_mm_and_si128(u, _mm_set1_epi16(128)), 8));
+                __m256 v = _mm256_mul_ps(_mm256_cvtph_ps(half), _mm256_set1_ps(256.f));
+                acc = _mm256_add_ps(acc,
+                                    _mm256_mul_ps(_mm256_loadu_ps(x + i), _mm256_mul_ps(v, gain)));
+            }
+        }
+        float s[8];
+        _mm256_storeu_ps(s, acc);
+        float y = ((s[0] + s[1]) + (s[2] + s[3])) + ((s[4] + s[5]) + (s[6] + s[7]));
+        if (_mm_movemask_epi8(invalid) || !isfinite(y))
+            return -3;
+        out[row] = y;
+    }
+    return 0;
+}
+#endif
+
 int ck_block_e4m3_matvec_checked(const float *input, size_t input_elements, const int8_t *matrix,
                                  size_t matrix_elements, const float *scale, size_t scale_elements,
                                  float *output, size_t output_elements, size_t r_dim, size_t k_dim,
@@ -61,6 +104,10 @@ int ck_block_e4m3_matvec_checked(const float *input, size_t input_elements, cons
     for (size_t j = 0; j < scale_elements; j++)
         if (!(scale[j] > 0.f) || !isfinite(scale[j]))
             return -3;
+#ifdef CK_E4M3_VECTOR
+    if (has_vector_fp8())
+        return fp8_vector(input, (const uint8_t *)matrix, scale, output, n_dim, v_dim);
+#endif
     float lut[256];
     for (unsigned b = 0; b < 256; b++) {
         int e = (b >> 3) & 15, m = b & 7;

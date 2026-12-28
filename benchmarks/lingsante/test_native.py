@@ -58,3 +58,101 @@ def test_replay_rejects_drift(tmp_path):
     scores.tofile(tmp_path / "1.f32")
     with pytest.raises(ValueError):
         run()
+
+
+def test_streaming_candidate():
+    root = Path(__file__).resolve().parents[2]
+    runner = "benchmarks/lingsante/stream.py"
+    subprocess.run([sys.executable, "-I", "-S", runner, "--help"], cwd=root, check=True)
+    subprocess.run(
+        [
+            sys.executable,
+            "scripts/audit_model_runtime_dependencies.py",
+            "--candidate",
+            runner,
+        ],
+        cwd=root,
+        check=True,
+    )
+
+
+def test_bank_validation_and_private_mapping(tmp_path):
+    folder = Path(__file__).resolve().parent
+    test = tmp_path / "probe.c"
+    test.write_text(r"""
+#include "session.c"
+#include <assert.h>
+int main(void) {
+    int dir=open(".",O_RDONLY|O_DIRECTORY);
+    Stage stage={.size=128,.tag={3}};
+    Stats r={0};
+    Bank b={0};
+    assert(!bind_bank(&b,&stage,dir,"absent",&r));
+    assert(!bind_bank(&b,&stage,dir,"short",&r));
+    assert(!bind_bank(&b,&stage,dir,"wrong",&r));
+    assert(!bind_bank(&b,&stage,dir,"swapped",&r));
+    assert(!bind_bank(&b,&stage,dir,"alias",&r));
+    byte *p=bind_bank(&b,&stage,dir,"good",&r);
+    assert(p&&r.hits==0&&r.bytes==128);
+    p[50]=7;
+    assert(bind_bank(&b,&stage,dir,"good",&r)==p&&r.hits==1);
+    release(b);
+    close(dir);
+}
+""")
+    (tmp_path / "short.bin").write_bytes(bytes(127))
+    (tmp_path / "wrong.bin").write_bytes(bytes(128))
+    raw = (bytes([3]) + bytes(15) + b"good").ljust(128, b"\0")
+    for name in ["good", "swapped"]:
+        (tmp_path / (name + ".bin")).write_bytes(raw)
+    (tmp_path / "alias.bin").symlink_to("good.bin")
+    subprocess.run(
+        [
+            "cc",
+            "-std=c11",
+            "-O2",
+            "-Wall",
+            "-Werror",
+            "-I",
+            folder,
+            test,
+            "-o",
+            tmp_path / "probe",
+        ],
+        check=True,
+    )
+    subprocess.run([tmp_path / "probe"], cwd=tmp_path, check=True)
+    assert (tmp_path / "good.bin").read_bytes() == raw
+
+
+def test_native_multistep_replay(tmp_path):
+    from check_session import compare as check
+
+    refs = tmp_path / "ref"
+    refs.mkdir()
+    native = []
+    layers = []
+    for t in range(2):
+        ids = list(range(8))
+        for i in range(72):
+            row = dict(step=t, layer=i, ids=ids if i >= 4 else [])
+            layers.append(row)
+            native.append(row)
+        s = np.zeros(157184, dtype="<f4")
+        s[t + 2] = 1
+        s.tofile(refs / f"{t}.f32")
+        s.tofile(tmp_path / f"{t}.f32")
+        native.append(dict(step=t, token=t + 1, next_id=t + 2))
+    native.append(dict(prompt=[1], tokens=[1, 2, 3], format="fp8", mlp_policy="config"))
+    reference = tmp_path / "reference.log"
+    reference.write_text("\n".join(map(json.dumps, layers)))
+    path = tmp_path / "native.log"
+
+    def replay():
+        path.write_text("\n".join(map(json.dumps, native)))
+        return check(path, tmp_path, reference, refs, [1], "fp8", "config")
+
+    assert replay()["routes_matched"] == 1088
+    native[73 + 7]["ids"] = ids[::-1]
+    with pytest.raises(ValueError, match="step 1, layer 7"):
+        replay()

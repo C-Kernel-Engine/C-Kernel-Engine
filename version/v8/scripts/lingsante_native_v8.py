@@ -11,8 +11,20 @@ MAPS = Path(__file__).resolve().parents[1] / "kernel_maps"
 D, V, H, W = 4096, 157184, 64, 8192
 
 
+PACKED = {"iq1_s": 50, "iq2_xxs": 66, "iq3_xxs": 98}
+
+
+def stored_bytes(shape, dtype):
+    if dtype.lower() in PACKED:
+        if shape[-1] % 256:
+            raise ValueError("unaligned packed projection")
+        return prod(shape) // 256 * PACKED[dtype.lower()]
+    return prod(shape) * dict(BF16=2, I8=1, F32=4)[dtype]
+
+
 class Stage:
-    def __init__(self, name):
+    def __init__(self, name, packed=None):
+        self.packed = packed
         self.name = name
         self.g = Graph("ling_" + name, 1, D, H, 1280)
         self.g.buffers.clear()
@@ -70,7 +82,9 @@ class Stage:
                     node.setdefault("weight_refs", {})[key] = ref
                     self.g.weights[ref] = (
                         shape,
-                        dict(fp32="F32", bf16="BF16", i8="I8")[dtype],
+                        dtype.upper()
+                        if dtype in PACKED
+                        else dict(fp32="F32", bf16="BF16", i8="I8")[dtype],
                     )
                     continue
                 name = ref.removeprefix("external:")
@@ -102,7 +116,16 @@ class Stage:
         self.g.ops.append(node)
 
     def projection(self, label, x, key, k, n, bf=False):
-        if bf:
+        if self.packed:
+            self.emit(
+                f"linear_rows_{self.packed}_checked_f32",
+                x,
+                key + ".weight",
+                label,
+                dict(M=1, K=k, N=n),
+                dict(weight_bytes=stored_bytes([n, k], self.packed)),
+            )
+        elif bf:
             self.emit(
                 "bf16_logits_checked", x, key + ".weight", label, dict(R=1, K=k, N=n)
             )
@@ -215,7 +238,7 @@ class Stage:
         entries = []
         offset = 4096
         for name, (shape, dtype) in self.g.weights.items():
-            size = prod(shape) * dict(BF16=2, I8=1, F32=4)[dtype]
+            size = stored_bytes(shape, dtype)
             offset = (offset + 63) & ~63
             entries.append(
                 dict(name=name, shape=shape, dtype=dtype, size=size, file_offset=offset)
@@ -246,7 +269,7 @@ class Stage:
         )
 
 
-def stages(capacity):
+def stages(capacity, packed=None):
     g = Stage("embedding")
     g.emit(
         "bf16_token_lookup_checked",
@@ -279,7 +302,7 @@ def stages(capacity):
         ("expert", 1280, float.fromhex("0x1.fffffep+127"), True),
         ("expert_clamped", 1280, 10.0, True),
     ]:
-        g = Stage(name)
+        g = Stage(name, packed if expert else None)
         g.ffn(width, limit, expert)
         yield g
     g = Stage("skip_sum")
@@ -304,10 +327,13 @@ if __name__ == "__main__":
     parser.add_argument("root", type=Path)
     parser.add_argument("--capacity", type=int, default=8)
     parser.add_argument("--stage", action="append")
+    parser.add_argument(
+        "--packed", choices=PACKED, help="routed expert projections only"
+    )
     args = parser.parse_args()
     if args.capacity < 1:
         parser.error("capacity must be positive")
-    graphs = list(stages(args.capacity))
+    graphs = list(stages(args.capacity, args.packed))
     if args.stage and set(args.stage) - {g.name for g in graphs}:
         parser.error("unknown stage")
     for stage in graphs:

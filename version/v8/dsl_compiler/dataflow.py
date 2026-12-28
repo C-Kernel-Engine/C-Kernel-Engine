@@ -1198,6 +1198,18 @@ OP_DATAFLOW = {
         "outputs": {"expert_output": {"slot": "expert_output", "dtype": "fp32"},
                     "output": {"slot": "mixture", "dtype": "fp32"}},
     },
+    "linear_rows_iq1_s_checked": {
+        "inputs": {"input": "external:input"},
+        "outputs": {"output": {"slot": "projected", "dtype": "fp32"}},
+    },
+    "linear_rows_iq2_xxs_checked": {
+        "inputs": {"input": "external:input"},
+        "outputs": {"output": {"slot": "projected", "dtype": "fp32"}},
+    },
+    "linear_rows_iq3_xxs_checked": {
+        "inputs": {"input": "external:input"},
+        "outputs": {"output": {"slot": "projected", "dtype": "fp32"}},
+    },
     "linear_rows_q8_0_checked": {
         "inputs": {"input": "external:input"},
         "outputs": {"output": {"slot": "projected", "dtype": "fp32"}},
