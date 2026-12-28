@@ -71,6 +71,9 @@ ENTRIES = [
      "Choose an available CPU. Compare Q4_K, Q5_K, Q6_K, Q5_0 and Q8_0 against a built llama.cpp CPU oracle. "
      "Check activation bytes and output differences before comparing warm medians. Differences return nonzero.",
      "build/gemv.jsonl, build/gemv.sha256"),
+    ("workflow-gate", "related", "version/v8/scripts/bringup_checklist_v8.py",
+     'make bringup-checklist ACTION=workflow MODEL=qwen2 BRINGUP_ARGS="--workflow-bundle BUNDLE --workflow-ledger perf.sqlite3"',
+     "Check long-context service performance and retain matched trials in SQLite.", "build/bringup-report.json"),
     ("repo-workflow", "related", "benchmarks/replay_repo_workflow.py",
      "python -m benchmarks.replay_repo_workflow BUNDLE --prompt 16384 --output-tokens 128 --out review.jsonl",
      "Measure repository scan, resident tool suffix, compaction and matched cold requests.", "review.jsonl"),
