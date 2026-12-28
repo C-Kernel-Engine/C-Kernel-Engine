@@ -4738,6 +4738,20 @@ numerical evidence.</p>
     <p style="margin-bottom: 0;">A healthy prompt shell uses the GGUF chat template in <code>auto</code> mode and preserves the vision markers around <code>&lt;image_embeds&gt;</code>.</p>
 </div>
 
+<h2 id="ir-gallery">Keep a portable gallery without checkpoints</h2>
+<pre>make ir-gallery
+make ir-gallery IR_ROOT=/path/to/trusted/runs OPEN=1</pre>
+<p>By default the command searches <code>~/.cache/ck-engine-v8/models</code> for standalone
+<code>ir_report.html</code> files and maintains <code>~/.cache/ck-engine-v8/ir-gallery/index.html</code>.
+Use <code>IR_OUT</code> for another destination. Copy the whole gallery directory to browse offline.
+Identical reports share one copy. Earlier snapshots survive deletion of source runs. The command never
+deletes source files or copies adjacent weights. Only import trusted HTML and review embedded paths,
+prompts and diagnostics before sharing. To remove a snapshot delete its matching HTML and JSON pair
+in the gallery reports folder and rebuild without its source.</p>
+<p>Filter by modality or model. Template links work even on a clean checkout. Templates describe
+possible paths. Snapshots show recorded artifacts. To label a bounded fixture, place an optional
+<code>ir_gallery.json</code> beside the source report, for example
+<code>{"kind":"Decision","model":"CLEF Flash","scope":"Synthetic head"}</code>.</p>
 <h2 id="ir-operator">Inspect a compiled circuit offline</h2>
 <p>Open the generated <code>ir_report.html</code> and select Kernel Flow. Choose decode or prefill.
 Expand the model, circuit section and layer. Use Explain on a call to follow it through the recorded

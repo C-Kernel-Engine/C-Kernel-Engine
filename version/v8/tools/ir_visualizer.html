@@ -7923,6 +7923,17 @@ python3 trace_divergence.py --model "$MODEL_DIR" --token 25 --threads 1 --contex
             root.innerHTML = buildComponentOperationHTML(artifact && artifact.operation_graph);
         }
 
+        window.addEventListener('load', () => {
+            const target = /^#circuit=(\d+)$/.exec(location.hash);
+            if (!target) return;
+            showTab('components');
+            renderComponents();
+            const select = document.getElementById('declaredCircuit');
+            select.value = target[1];
+            renderDeclaredCircuit();
+            select.scrollIntoView({block:'center'});
+        });
+
         function renderDeclaredCircuit() {
             const select = document.getElementById('declaredCircuit');
             const root = document.getElementById('declaredStructure');
