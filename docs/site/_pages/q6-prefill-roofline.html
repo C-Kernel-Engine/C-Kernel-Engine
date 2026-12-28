@@ -488,6 +488,23 @@ taskset -c 2-7 make performance-plan-vision-tiles PLAN_ARGS="--shape q8 512 1152
       The last command compares the requested route with related observations using the
       local build. It does not time kernels or emit a header. An empty differences list means
       the recorded fields match. Check conditions such as contention and power limits separately.</p>
+    <h3 id="workload-history">Check the whole model after choosing a layout</h3>
+    <pre><code>make performance-ledger PLAN_QUERY="Muse" PLAN_FORMAT=json
+python version/v8/scripts/performance_ledger_v8.py --export "$ID" --attach-workload workload.json</code></pre>
+    <p>The second command validates a comparison, saves a new record and exports it to build/.
+      Use the workload object from a Muse snapshot as the input format. Group requests by fresh
+      process. Each group starts with one first prompt followed by repeated prompts. Supply pp
+      and tg in tokens per second and the greedy IDs for every request. All IDs must match the
+      reference. The ratios compare medians across requests, with first prompts separated.
+      They describe the complete model and never select an individual kernel.</p>
+    <p>On a shared Ryzen 9950X3D, Muse Glimmer 1.5 UD-Q4_K_XL used a 32-token prompt and eight
+      decode steps. The base build used the earlier packing code (0fe53bf1cf). The stack build
+      used cdcada8307 with the same warm Q4 profile. The segment build changed only the profile
+      to the one-use segment plan. Warm prefill in that order measured 48.27, 52.73 and 41.08
+      tokens/s with eight workers, then 39.97, 43.56 and 42.41 with sixteen. Keep the warm
+      profile for repeated prompts. Each build had four fresh processes on CPUs 8–15 or three
+      on CPUs 16–31 with two warm requests per process. Machine load varied. The comparison
+      cannot isolate the benefit of packing. Model file load was excluded.</p>
     <p>Vision tile, Q6 slab and Q4 segment probes append an experiment after timing. Each records
       the engine and source hashes, CPU, cache domains, affinity, compiler, scheduling
       overrides digest, shapes, worker count, uses and paired times. Rejections identify
