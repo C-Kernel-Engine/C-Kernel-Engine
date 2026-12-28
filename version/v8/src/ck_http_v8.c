@@ -23,11 +23,13 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include "ck_http_auth_v8.h"
 
 #define BODY_LIMIT 65536
 #define OUTPUT_LIMIT (256 * 1024)
 typedef struct {
     size_t size;
+    Principal principal;
     int oversized;
     char body[];
 } Upload;
@@ -52,6 +54,7 @@ static enum MHD_Result reply(struct MHD_Connection *c, unsigned status, const ch
         strlen(body), (void *)body, MHD_RESPMEM_MUST_COPY);
     if (!response) return MHD_NO;
     MHD_add_response_header(response, "Content-Type", "application/json");
+    if (status == 401) MHD_add_response_header(response, "WWW-Authenticate", "Bearer");
     enum MHD_Result result = MHD_queue_response(c, status, response);
     MHD_destroy_response(response);
     return result;
@@ -113,6 +116,7 @@ typedef struct TextHost {
     int raw, busy, cancelled;
     pthread_mutex_t lock;
     unsigned long long sequence;
+    Principal principal, stored_by[16], created_by[16];
     char active[64];
     char *stored[16];
     json_object *turns[16];
@@ -380,6 +384,7 @@ static void store_result(Job *job, json_object *body) {
             storage->turns[index] = job->turns;
             job->turns = NULL;
         }
+        storage->stored_by[index] = host->principal;
         strcpy(storage->keys[index], id);
         pthread_mutex_unlock(&storage->lock);
     }
@@ -476,7 +481,7 @@ static enum MHD_Result execute(Job *job, struct MHD_Connection *c) {
     json_object_object_add(perf, "decode_ms", json_object_new_double(result.decode_time_ms));
     json_object_object_add(perf, "stop_reason", json_object_new_string(
         result.stop_reason == CK_SESSION_STOP_EOS ? "eos" : "token_limit"));
-    if (host->batch) {
+    if (host->batch && !host->principal.id[0]) {
         json_object_object_add(perf, "batch_slot", json_object_new_int(replay.slot));
         json_object_object_add(perf, "shared_decode_steps", json_object_new_int(shared));
     }
@@ -574,6 +579,7 @@ static enum MHD_Result responses(TextHost *host, struct MHD_Connection *c,
     History *history = host->history;
     int raw = host->raw && !chat_mode, streaming = 0, store = 0, include_usage = 0;
     PrefixOwner owner = {0};
+    strcpy(owner.principal, host->principal.id);
     const char *input = NULL, *instructions = NULL;
     int budget = 64;
     float temperature = 0, top_p = 1;
@@ -866,7 +872,7 @@ static enum MHD_Result dialogue(TextHost *host, struct MHD_Connection *c,
         size_t index = 0;
         while (index < 16 && strcmp(previous, storage->keys[index])) ++index;
         json_object *saved = NULL;
-        if (index < 16 && storage->turns[index])
+        if (index < 16 && storage->turns[index] && same_principal(storage->stored_by[index], host->principal))
             json_object_deep_copy(storage->turns[index], &saved, NULL);
         pthread_mutex_unlock(&storage->lock);
         if (!saved) {
@@ -931,7 +937,7 @@ static void done(void *cls, struct MHD_Connection *c, void **state,
 }
 
 static enum MHD_Result lookup(TextHost *host, struct MHD_Connection *c, const char *method,
-                              const char *key) {
+                              const char *key, Principal principal) {
     const char *slash = strchr(key, '/');
     int cancel = slash && !strcmp(slash, "/cancel") && !strcmp(method, "POST");
     if ((!cancel && (slash || strcmp(method, "GET"))) || !*key)
@@ -940,15 +946,15 @@ static enum MHD_Result lookup(TextHost *host, struct MHD_Connection *c, const ch
     pthread_mutex_lock(&host->lock);
     unsigned status = 404;
     const char *body = "{\"error\":\"unknown response\"}";
-    if (len && strlen(host->active) == len && !memcmp(key, host->active, len)) {
+    if (same_principal(principal, host->principal) && len && strlen(host->active) == len && !memcmp(key, host->active, len)) {
         if (cancel) abort_active(host);
         status = 200;
         body = cancel ? "{\"status\":\"cancelling\"}" : "{\"status\":\"in_progress\"}";
     } else if (host != host->store_host) {
         pthread_mutex_unlock(&host->lock);
-        return lookup(host->store_host, c, method, key);
+        return lookup(host->store_host, c, method, key, principal);
     } else for (int i = 0; i < 16; ++i) {
-        if (host->stored[i] && strlen(host->keys[i]) == len && !memcmp(key, host->keys[i], len)) {
+        if (same_principal(principal, host->stored_by[i]) && host->stored[i] && strlen(host->keys[i]) == len && !memcmp(key, host->keys[i], len)) {
             status = cancel ? 409 : 200;
             body = cancel ? "{\"error\":\"response already finished\"}" : host->stored[i];
             break;
@@ -963,7 +969,7 @@ static enum MHD_Result lookup(TextHost *host, struct MHD_Connection *c, const ch
  * not splice items into model inputs. Bound both retained objects and
  * serialized bytes. Copy on append keeps failed writes atomic. */
 static enum MHD_Result conversation(TextHost *host, struct MHD_Connection *c,
-                                    const char *path, json_object *body, int post) {
+                                    const char *path, json_object *body, int post, Principal principal) {
     int create = !*path;
     const char *key = create ? "" : path + 1;
     size_t len = strcspn(key, "/");
@@ -992,7 +998,7 @@ static enum MHD_Result conversation(TextHost *host, struct MHD_Connection *c,
         json_object_object_add(candidate, "created_at", json_object_new_int64(time(NULL)));
     } else {
         for (; index < 16; ++index) {
-            if (!host->conversations[index]) continue;
+            if (!host->conversations[index] || !same_principal(principal, host->created_by[index])) continue;
             const char *id = string_field(host->conversations[index], "id");
             if (strlen(id) == len && !memcmp(id, key, len)) break;
         }
@@ -1018,7 +1024,10 @@ static enum MHD_Result conversation(TextHost *host, struct MHD_Connection *c,
             json_object_put(host->conversations[index]);
             host->conversations[index] = candidate;
             candidate = NULL;
-            if (create) ++host->created;
+            if (create) {
+                host->created_by[index] = principal;
+                ++host->created;
+            }
         }
     }
     json_object_put(candidate);
@@ -1029,7 +1038,7 @@ static enum MHD_Result conversation(TextHost *host, struct MHD_Connection *c,
 }
 
 static enum MHD_Result text_request(Host *root, struct MHD_Connection *c,
-                                    json_object *obj, int is_response) {
+                                    json_object *obj, int is_response, Principal principal) {
     TextHost *host = &root->text;
     pthread_mutex_lock(&host->lock);
     if (host->busy && host->batch) {
@@ -1041,6 +1050,7 @@ static enum MHD_Result text_request(Host *root, struct MHD_Connection *c,
         pthread_mutex_unlock(&host->lock);
         return reply(c, 429, "{\"error\":\"generation busy\"}");
     }
+    host->principal = principal;
     host->busy = 1;
     host->cancelled = 0;
     pthread_mutex_unlock(&host->lock);
@@ -1054,6 +1064,13 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
                              const char *method, const char *version, const char *data,
                              size_t *n, void **state) {
     (void)version;
+    Principal principal = {0};
+    const char *keys = getenv("CK_NATIVE_KEYS_FILE");
+    if (*state) principal = ((Upload *)*state)->principal;
+    else if (keys && !authorize(c, keys, &principal))
+        return reply(c, 401, "{\"error\":\"authentication required\"}");
+    if (keys && !strncmp(path, "/v1/cke/", 8))
+        return reply(c, 404, "{\"error\":\"unsupported endpoint\"}");
     if (!strcmp(method, "GET") && !strcmp(path, "/v1/models"))
         return reply(c, 200, "{\"object\":\"list\",\"data\":[{\"id\":\"local\",\"object\":\"model\"}]}");
     Host *host = cls;
@@ -1062,7 +1079,7 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
     if (!strcmp(method, "GET") && !strcmp(path, "/v1/models/local"))
         return reply(c, 200, "{\"id\":\"local\",\"object\":\"model\"}");
     if (host->session && !strncmp(path, "/v1/responses/", 14))
-        return lookup(host->text.batch ? &host->second : &host->text, c, method, path + 14);
+        return lookup(host->text.batch ? &host->second : &host->text, c, method, path + 14, principal);
     static const char observe[] = "/v1/cke/batch-observation";
     if (host->text.batch && !strcmp(method, "GET") &&
         !strncmp(path, observe, sizeof observe - 1)) {
@@ -1118,7 +1135,7 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
     static const char prefix[] = "/v1/conversations";
     int conv = host->session && !strncmp(path, prefix, sizeof prefix - 1);
     if (conv && !strcmp(method, "GET"))
-        return conversation(&host->text, c, path + sizeof prefix - 1, NULL, 0);
+        return conversation(&host->text, c, path + sizeof prefix - 1, NULL, 0, principal);
     int is_response = host->session && !strcmp(path, "/v1/responses");
     size_t limit = is_response ? 4u * 1024 * 1024 : host->read_image ? 8u * 1024 * 1024 : host->transcribe ? 1024 * 1024 : BODY_LIMIT;
     int audio_path = !strcmp(path, "/audio/transcriptions") || !strcmp(path, "/v1/audio/transcriptions");
@@ -1135,6 +1152,7 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
                 return reply(c, 400, "{\"error\":\"unsupported request options\"}");
         }
         *state = calloc(1, sizeof(Upload) + limit + 1);
+        if (*state) ((Upload *)*state)->principal = principal;
         return *state ? MHD_YES : MHD_NO;
     }
     Upload *u = *state;
@@ -1168,8 +1186,8 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
     json_tokener_free(tok);
     if (host->session) {
         enum MHD_Result result = conv
-            ? conversation(&host->text, c, path + sizeof prefix - 1, valid ? obj : NULL, 1)
-            : text_request(host, c, valid ? obj : NULL, is_response);
+            ? conversation(&host->text, c, path + sizeof prefix - 1, valid ? obj : NULL, 1, principal)
+            : text_request(host, c, valid ? obj : NULL, is_response, principal);
         json_object_put(obj);
         return result;
     }
@@ -1192,6 +1210,12 @@ static volatile sig_atomic_t stopping;
 static void stop_server(int sig) { (void)sig; stopping = 1; }
 
 static int run_server(Host *host, int port) {
+#ifndef CK_NATIVE_AUTH
+    if (getenv("CK_NATIVE_KEYS_FILE")) {
+        fprintf(stderr, "Authenticated serving requires a libcrypto build\n");
+        return 1;
+    }
+#endif
     struct sockaddr_in local = {
         .sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK), .sin_port = htons(port)
     };
