@@ -332,6 +332,33 @@ class NativeHTTP(unittest.TestCase):
             with self.assertRaises(HTTPError):
                 self.post(chat, messages=messages, tools=bad)
 
+    def test_chat_group(self):
+        self.start(False, generated="tools")
+        chat = "/v1/chat/completions"
+        tools = [dict(type="function", function=dict(name="lookup", parameters=dict(type="object")))]
+        messages = [dict(role="user", content="group request")]
+        opts = dict(messages=messages, tools=tools, max_tokens=180)
+        bad = self.post(chat, messages=[dict(role="user", content="bad group")],
+                        tools=tools, max_tokens=180)["choices"][0]
+        self.assertNotIn("tool_calls", bad["message"])
+        serial = self.post(chat, parallel_tool_calls=False, **opts)["choices"][0]
+        self.assertNotIn("tool_calls", serial["message"])
+        with self.stream(chat, **opts) as f:
+            chunks = [json.loads(line[6:])["choices"][0] for line in f if line.startswith(b"data: {")]
+        self.assertEqual([i["index"] for i in chunks[1]["delta"]["tool_calls"]], [0, 1])
+        assistant = self.post(chat, **opts)["choices"][0]["message"]
+        first, second = assistant["tool_calls"]
+        self.assertNotEqual(first["id"], second["id"])
+        reply = dict(role="tool", tool_call_id=second["id"], content="second")
+        messages.extend([assistant, reply])
+        with self.assertRaises(HTTPError):
+            self.post(chat, **opts)
+        messages.append(dict(reply))
+        with self.assertRaises(HTTPError):
+            self.post(chat, **opts)
+        messages[-1] = dict(reply, tool_call_id=first["id"], content="answer")
+        self.assertEqual(self.post(chat, **opts)["choices"][0]["message"]["content"], "done")
+
     def test_tool_contract_and_schema_rejection(self):
         self.start(False, generated=True)
         tool = dict(type="function", name="lookup", parameters=dict(type="object"))

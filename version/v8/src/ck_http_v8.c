@@ -288,7 +288,9 @@ static void tool_events(Stream *s, json_object *body, json_object *item, json_ob
         json_object_object_add(data, "id", json_object_new_string(s->id));
         json_object_object_add(data, "created", json_object_new_int64(time(NULL)));
         json_object *choice = json_object_array_get_idx(json_object_object_get(data, "choices"), 0);
-        json_object_object_add(json_object_array_get_idx(calls, 0), "index", json_object_new_int(0));
+        for (size_t i = 0; i < json_object_array_length(calls); i++)
+            json_object_object_add(json_object_array_get_idx(calls, i), "index",
+                                   json_object_new_int((int)i));
         json_object_object_add(json_object_object_get(choice, "delta"), "tool_calls",
                                json_object_get(calls));
         event(s, NULL, data);
@@ -390,7 +392,7 @@ typedef struct {
     CKSessionGenerateRequestV8 request;
     CKSessionResidentV8 ticket;
     Completion completion;
-    int raw, total, reused, store, chat, include_usage;
+    int raw, total, reused, store, chat, include_usage, multiple;
     json_object *turns, *defs;
     int32_t *ids;
     PrefixOwner owner;
@@ -554,24 +556,23 @@ static enum MHD_Result execute(Job *job, struct MHD_Connection *c) {
     owner_fields(body, &job->owner);
     json_object_object_add(body, "temperature", json_object_new_double(request.temperature));
     json_object_object_add(body, "top_p", json_object_new_double(request.top_p));
-    json_object *call = job->defs && result.stop_reason == CK_SESSION_STOP_EOS &&
-                                strlen(out->output.text) == out->output.size
-                            ? tool_parse(job->defs, out->output.text)
-                            : NULL;
-    json_object *calls = NULL;
+    json_object *calls = job->defs && result.stop_reason == CK_SESSION_STOP_EOS &&
+                                 strlen(out->output.text) == out->output.size
+                             ? tool_parse(job->defs, out->output.text, id, job->multiple)
+                             : NULL;
+
     if (stream && stream->defer) {
-        stream->defer = call != NULL;
+        stream->defer = calls != NULL;
         if (begin_events(stream) ||
-            (!call && (send_delta(stream, &out->output) || stream->sent != out->output.size))) {
-            json_object_put(call);
+            (!calls && (send_delta(stream, &out->output) || stream->sent != out->output.size))) {
+            json_object_put(calls);
             json_object_put(body);
             return MHD_NO;
         }
     }
-    if (call) {
-        json_object *args = json_object_new_string(json_object_to_json_string_ext(
-            json_object_object_get(call, "arguments"), JSON_C_TO_STRING_PLAIN));
-        json_object_object_add(call, "arguments", args);
+    if (calls && !job->chat) {
+        json_object *call = json_object_object_get(json_object_array_get_idx(calls, 0), "function");
+        json_object *args = json_object_object_get(call, "arguments");
         json_object_object_del(message, "content");
         json_object_object_del(message, "role");
         json_object_object_add(message, "type", json_object_new_string("function_call"));
@@ -579,10 +580,6 @@ static enum MHD_Result execute(Job *job, struct MHD_Connection *c) {
         json_object_object_add(message, "arguments", json_object_get(args));
         json_object_object_add(message, "call_id", json_object_new_string(id));
         json_object_object_add(body, "output_text", json_object_new_string(""));
-        calls = json_tokener_parse("[{\"type\":\"function\"}]");
-        json_object *entry = json_object_array_get_idx(calls, 0);
-        json_object_object_add(entry, "id", json_object_new_string(id));
-        json_object_object_add(entry, "function", call);
     }
     const char *json = json_object_to_json_string(body);
     store_result(job, body);
@@ -671,7 +668,8 @@ static enum MHD_Result start_stream(Job *job, struct MHD_Connection *c, int chat
 }
 
 static enum MHD_Result responses(TextHost *host, struct MHD_Connection *c, json_object *obj, int chat_mode,
-                                 int *async, int rendered, json_object *turns, json_object *defs) {
+                                 int *async, int rendered, json_object *turns, json_object *defs,
+                                 int multiple) {
     CKSessionV8 *session = host->session;
     History *history = host->history;
     int raw = host->raw && !chat_mode, streaming = 0, store = 0, include_usage = 0;
@@ -793,6 +791,7 @@ static enum MHD_Result responses(TextHost *host, struct MHD_Connection *c, json_
     job->raw = raw && !host->batch;
     job->store = store;
     job->chat = chat_mode;
+    job->multiple = multiple;
     job->include_usage = include_usage;
     if (rendered) request.flags |= CK_SESSION_REQUEST_RAW_PROMPT;
     /* Give the producer independent ownership before starting its thread. */
@@ -926,16 +925,12 @@ static int read_turns(json_object *input, json_object *turns, const char **syste
                 if (prose && (!string_field(message, "content") || *string_field(message, "content")))
                     return 0;
                 if (!role || strcmp(role, "assistant") || !json_object_is_type(calls, json_type_array) ||
-                    json_object_array_length(calls) != 1)
+                    !chat_group(turns, defs, calls, input, i))
                     return 0;
-                json_object *item = json_object_array_get_idx(calls, 0);
-                id = string_field(item, "id");
-                fn = json_object_object_get(item, "function");
-                const char *kind = string_field(item, "type");
-                if (!kind || strcmp(kind, "function")) return 0;
+                i += json_object_array_length(calls) - 1;
+                continue;
             }
-            if (!tool_history(turns, defs, fn, id, json_object_array_get_idx(input, i), calls != NULL))
-                return 0;
+            if (!tool_history(turns, defs, fn, id, json_object_array_get_idx(input, i), 0)) return 0;
             continue;
         }
         if (!role || (type && strcmp(type, "message")) ||
@@ -1100,7 +1095,9 @@ static enum MHD_Result dialogue(TextHost *host, struct MHD_Connection *c,
         json_object_object_add(args, "input", json_object_get(json_object_array_get_idx(turns, 0)));
         if (system) json_object_object_add(args, "instructions", json_object_new_string(system));
     }
-    rc = responses(host, c, args, chat_mode, async, format, raw ? NULL : turns, defs);
+    json_object *parallel = json_object_object_get(obj, "parallel_tool_calls");
+    rc = responses(host, c, args, chat_mode, async, format, raw ? NULL : turns, defs,
+                   chat_mode && (!parallel || json_object_get_boolean(parallel)));
     goto cleanup;
 bad:
     rc = reply(c, 400, "{\"error\":\"invalid or unsupported text request\"}");
