@@ -278,6 +278,72 @@ class NativeHTTP(unittest.TestCase):
         self.assertEqual(tail["id"], json.loads(parts[0])["id"])
         self.assertEqual(json.loads(parts[-1])["choices"][0]["finish_reason"], "length")
 
+    def wait_depth(self, depth):
+        for _ in range(100):
+            with urlopen(self.url + "/v1/cke/native-progress", timeout=2) as f:
+                progress = json.load(f)
+            if progress["queued_requests"] == depth:
+                return progress["request_serial"]
+            time.sleep(.005)
+        self.fail(f"expected {depth} waiting requests, got {progress}")
+
+    def test_queue_fifo_capacity_and_resident_ownership(self):
+        from concurrent.futures import ThreadPoolExecutor
+        self.start(True, CK_NATIVE_QUEUE_DEPTH="2", CK_NATIVE_RESIDENT_SLOTS="1")
+        with ThreadPoolExecutor(2) as pool, self.stream(input="slow", max_output_tokens=3) as f:
+            event = json.loads(next(line[6:] for line in f if line.startswith(b"data: ")))
+            first = pool.submit(self.post, input="slowxxABC", max_output_tokens=3)
+            self.wait_depth(1)
+            second = pool.submit(self.post, input="slowxxABCxxD", max_output_tokens=1)
+            self.wait_depth(2)
+            with self.assertRaises(HTTPError) as error:
+                self.post(input="overflow", max_output_tokens=1)
+            self.assertEqual(error.exception.code, 429)
+            error.exception.close()
+            self.assertIn(b"response.incomplete", f.read())
+            a, b = first.result(), second.result()
+            self.assertEqual(a["performance"]["prefix_cache"]["previous_request_id"],
+                             event["response"]["id"])
+            self.assertEqual(b["performance"]["prefix_cache"]["previous_request_id"], a["id"])
+            self.assertEqual(b["usage"]["input_tokens_details"]["cached_tokens"], 11)
+            self.wait_depth(0)
+
+    @unittest.skipUnless(hasattr(__import__("select"), "POLLRDHUP"), "requires TCP hangup polling")
+    def test_disconnected_waiter_does_not_run(self):
+        from urllib.parse import urlsplit
+        self.start(True, CK_NATIVE_QUEUE_DEPTH="1")
+        with self.stream(input="slow", max_output_tokens=3) as f:
+            next(line for line in f if line.startswith(b"data: "))
+            with socket.create_connection(("127.0.0.1", urlsplit(self.url).port), timeout=2) as s:
+                body = b'{"input":"unused","max_output_tokens":1}'
+                s.sendall(b"POST /v1/responses HTTP/1.1\r\nHost: localhost\r\n"
+                          b"Content-Type: application/json\r\nContent-Length: %d\r\n\r\n" % len(body) + body)
+                serial = self.wait_depth(1)
+            self.assertEqual(self.wait_depth(0), serial)
+            self.assertIn(b"response.incomplete", f.read())
+        self.post(input="next!", max_output_tokens=1)
+        self.assertEqual(self.wait_depth(0), serial + 1)
+
+    def test_queue_batch_cancel_only_releases_own_lane(self):
+        from concurrent.futures import ThreadPoolExecutor
+        self.start(True, CK_NATIVE_BATCH2="replay", CK_NATIVE_RESIDENT_SLOTS="2",
+                   CK_NATIVE_STATE_BYTES="4096", CK_NATIVE_QUEUE_DEPTH="1")
+        def created(f):
+            return json.loads(next(line[6:] for line in f if line.startswith(b"data: ")))["response"]["id"]
+        with ThreadPoolExecutor(1) as pool, self.stream(input="A", user="a", max_output_tokens=54) as a:
+            rid = created(a)
+            with self.stream(input="B", user="b", max_output_tokens=54) as b:
+                self.assertNotEqual(created(b), rid)
+                pending = pool.submit(self.post, input="A", user="c", max_output_tokens=2)
+                self.wait_depth(1)
+                self.post("/v1/responses/" + rid + "/cancel")
+                self.assertIn(b"response.cancelled", a.read())
+                result = pending.result()
+                self.assertEqual(result["performance"]["prefix_cache"]["reused_tokens"], 0)
+                self.assertEqual(result["output_text"], "xx")
+                self.assertIn(b"response.incomplete", b.read())
+                self.wait_depth(0)
+
     def test_cancel_busy_and_recovery(self):
         self.start(True)
         with self.stream(input="slow", max_output_tokens=54, store=True) as f:

@@ -107,10 +107,19 @@ static void forget(History *history) {
     *history = (History){0};
 }
 
-/* The HTTP connection owns a stream until MHD releases the response.
- * The producer never touches the connection. A bounded socket pair carries
- * events and backpressure, and closing the reader interrupts a blocked send. */
+/* Limit generation waiters to four of eight HTTP connections.
+ * Control requests bypass admission. A waiter owns only its connection and parsed body, never a lane. */
+#define WAIT_LIMIT 4
+static volatile sig_atomic_t stopping;
+typedef struct {
+    pthread_mutex_t lock;
+    pthread_cond_t changed;
+    struct MHD_Connection *waiting[WAIT_LIMIT];
+    unsigned count, capacity;
+} Admission;
+
 typedef struct TextHost {
+    Admission *admission;
     CKSessionV8 *session;
     struct TextHost *store_host;
     CKHTTPBatch *batch;
@@ -129,6 +138,9 @@ typedef struct TextHost {
     unsigned next;
 } TextHost;
 
+/* The HTTP connection owns a stream until MHD releases the response.
+ * The producer never touches the connection. A bounded socket pair carries
+ * events and backpressure, and closing the reader interrupts a blocked send. */
 typedef struct {
     TextHost *host;
     int client_fd;
@@ -361,9 +373,13 @@ static void free_stream(void *cls) {
 
 static void release_text(TextHost *host) {
     pthread_mutex_lock(&host->lock);
-    host->busy = 0;
     host->active[0] = 0;
     pthread_mutex_unlock(&host->lock);
+    Admission *a = host->admission;
+    pthread_mutex_lock(&a->lock);
+    host->busy = 0;
+    pthread_cond_broadcast(&a->changed);
+    pthread_mutex_unlock(&a->lock);
 }
 
 typedef struct {
@@ -844,6 +860,7 @@ invalid:
 
 typedef struct {
     CKSessionV8 *session;
+    Admission admission;
     TextHost text, second;
     ck_read_image_v8 read_image;
     void *provider;
@@ -1227,21 +1244,65 @@ static enum MHD_Result conversation(TextHost *host, struct MHD_Connection *c,
     return rc;
 }
 
+/* Only admission owns busy. Never hold its lock during generation, I/O
+ * or acquisition of the per-lane mutex. Only the FIFO head can claim. */
+static TextHost *idle_lane(Host *root) {
+    if (!root->text.busy) return &root->text;
+    if (root->text.batch && !root->second.busy) return &root->second;
+    return NULL;
+}
+
+static TextHost *admit_text(Host *root, struct MHD_Connection *c) {
+    Admission *a = &root->admission;
+    pthread_mutex_lock(&a->lock);
+    TextHost *lane = (a->count || stopping) ? NULL : idle_lane(root);
+    if (!lane && !stopping && a->count < a->capacity) {
+        const union MHD_ConnectionInfo *info =
+            MHD_get_connection_info(c, MHD_CONNECTION_INFO_CONNECTION_FD);
+        struct pollfd fd = {.fd = info ? info->connect_fd : -1, .events = 0};
+#ifdef POLLRDHUP
+        fd.events = POLLRDHUP;
+#endif
+        a->waiting[a->count++] = c;
+        struct timespec now;
+        clock_gettime(CLOCK_MONOTONIC, &now);
+        struct timespec deadline = now;
+        deadline.tv_sec += 30;
+        while (!stopping && (now.tv_sec < deadline.tv_sec ||
+               (now.tv_sec == deadline.tv_sec && now.tv_nsec < deadline.tv_nsec))) {
+            int ready = poll(&fd, 1, 0);
+            if (ready > 0 || (ready < 0 && errno != EINTR)) break;
+            if (a->waiting[0] == c && (lane = idle_lane(root))) break;
+            /* Periodically notice disconnects even during a long prefill. */
+            struct timespec wake;
+            clock_gettime(CLOCK_REALTIME, &wake);
+            wake.tv_nsec += 25000000;
+            if (wake.tv_nsec >= 1000000000) {
+                ++wake.tv_sec;
+                wake.tv_nsec -= 1000000000;
+            }
+            int rc = pthread_cond_timedwait(&a->changed, &a->lock, &wake);
+            if (rc && rc != ETIMEDOUT) break;
+            clock_gettime(CLOCK_MONOTONIC, &now);
+        }
+        unsigned i = 0;
+        while (a->waiting[i] != c) ++i;
+        --a->count;
+        memmove(a->waiting + i, a->waiting + i + 1, (a->count - i) * sizeof(c));
+        a->waiting[a->count] = NULL;
+        pthread_cond_broadcast(&a->changed);
+    }
+    if (lane) lane->busy = 1;
+    pthread_mutex_unlock(&a->lock);
+    return lane;
+}
+
 static enum MHD_Result text_request(Host *root, struct MHD_Connection *c,
                                     json_object *obj, int is_response, Principal principal) {
-    TextHost *host = &root->text;
+    TextHost *host = admit_text(root, c);
+    if (!host) return reply(c, 429, "{\"error\":\"generation busy\"}");
     pthread_mutex_lock(&host->lock);
-    if (host->busy && host->batch) {
-        pthread_mutex_unlock(&host->lock);
-        host = &root->second;
-        pthread_mutex_lock(&host->lock);
-    }
-    if (host->busy) {
-        pthread_mutex_unlock(&host->lock);
-        return reply(c, 429, "{\"error\":\"generation busy\"}");
-    }
     host->principal = principal;
-    host->busy = 1;
     host->cancelled = 0;
     pthread_mutex_unlock(&host->lock);
     int async = 0;
@@ -1354,11 +1415,14 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
         if (ck_session_v8_get_progress(host->session, &progress))
             return reply(c, 500, "{\"error\":\"progress unavailable\"}");
         const char *phases[] = {"idle", "prefill", "decode", "complete"};
+        pthread_mutex_lock(&host->admission.lock);
+        unsigned queued = host->admission.count;
+        pthread_mutex_unlock(&host->admission.lock);
         char data[512];
-        snprintf(data, sizeof(data), "{\"schema\":\"cke.native_progress.v1\",\"model\":\"local\","
+        snprintf(data, sizeof(data), "{\"queued_requests\":%u,\"schema\":\"cke.native_progress.v1\",\"model\":\"local\","
                  "\"server_instance_id\":\"native_%ld\",\"request_serial\":%llu,\"phase\":\"%s\","
                  "\"completed_layers\":%d,\"total_layers\":%d,\"chunk_tokens\":%d,\"chunk_start_position\":%d}",
-                 (long)getpid(), (unsigned long long)progress.request_serial,
+                 queued, (long)getpid(), (unsigned long long)progress.request_serial,
                  (unsigned)progress.phase < 4 ? phases[progress.phase] : "unknown",
                  progress.completed_layers, progress.total_layers, progress.chunk_tokens,
                  progress.chunk_start_position);
@@ -1446,7 +1510,6 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
     return result;
 }
 
-static volatile sig_atomic_t stopping;
 static void stop_server(int sig) { (void)sig; stopping = 1; }
 
 static int run_server(Host *host, int port) {
@@ -1482,9 +1545,17 @@ int ck_http_v8(const CKSessionConfigV8 *config, int port) {
     }
     const char *raw = getenv("CK_NATIVE_RAW_RESPONSES");
     CKHTTPBatch batch = {.entry = PTHREAD_MUTEX_INITIALIZER, .mu = PTHREAD_MUTEX_INITIALIZER, .changed = PTHREAD_COND_INITIALIZER};
-    Host host = { .session = session, .second = {
+    Host host = { .session = session,
+        .admission = {.lock = PTHREAD_MUTEX_INITIALIZER, .changed = PTHREAD_COND_INITIALIZER},
+        .second = {
         .session = session, .slots = 1, .lock = PTHREAD_MUTEX_INITIALIZER }, .text = {
         .session = session, .raw = raw && !strcmp(raw, "1"), .lock = PTHREAD_MUTEX_INITIALIZER } };
+    host.text.admission = host.second.admission = &host.admission;
+    const char *queue = getenv("CK_NATIVE_QUEUE_DEPTH");
+    if (queue) {
+        if (strlen(queue) != 1 || *queue < '0' || *queue > '0' + WAIT_LIMIT) goto bad_config;
+        host.admission.capacity = *queue - '0';
+    }
     /* Single trusted client. Explicitly opt in because suffix execution
      * can select a different arithmetic schedule than cold prefill. */
     const char *slots = getenv("CK_NATIVE_RESIDENT_SLOTS");
@@ -1547,6 +1618,8 @@ int ck_http_v8(const CKSessionConfigV8 *config, int port) {
         json_object_put(host.text.turns[i]);
     }
     ck_http_batch_close(&batch);
+    pthread_cond_destroy(&host.admission.changed);
+    pthread_mutex_destroy(&host.admission.lock);
     pthread_mutex_destroy(&host.second.lock);
     pthread_mutex_destroy(&host.text.lock);
     ck_session_v8_close(session);
@@ -1554,6 +1627,8 @@ int ck_http_v8(const CKSessionConfigV8 *config, int port) {
 bad_config:
     fprintf(stderr, "Invalid or unsupported native state configuration\n");
     ck_http_batch_close(&batch);
+    pthread_cond_destroy(&host.admission.changed);
+    pthread_mutex_destroy(&host.admission.lock);
     pthread_mutex_destroy(&host.second.lock);
     pthread_mutex_destroy(&host.text.lock);
     ck_session_v8_close(session);
