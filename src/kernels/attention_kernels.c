@@ -1718,6 +1718,54 @@ void attention_forward_causal_head_major_gqa_bf16(const uint16_t *q,
 // AVX-512 SIMD Flash Attention (16 floats per vector)
 // ============================================================================
 #if defined(__AVX512F__)
+/* Stage independent scores, then apply exactly the same online updates in
+ * key order. Keep value accumulators live between exponential batches. */
+static void flash_query_64_staged(const float *q, const float *k, const float *v,
+                                  int count, float scale, float *out)
+{
+    float m = -INFINITY, sum = 0.0f;
+    __m512 acc[4] = {0};
+    for (int start = 0; start < count; ) {
+        float scores[32], weights[32];
+        unsigned maxima = 0;
+        int n = count - start < 32 ? count - start : 32;
+        for (int i = 0; i < n; ++i) {
+            const float *key = k + (size_t)(start + i) * 64;
+            __m512 dot = _mm512_setzero_ps();
+            for (int d = 0; d < 64; d += 16)
+                dot = _mm512_fmadd_ps(_mm512_loadu_ps(q + d), _mm512_loadu_ps(key + d), dot);
+            scores[i] = _mm512_reduce_add_ps(dot) * scale;
+        }
+        for (int i = 0; i < n; ++i) {
+            float score = scores[i];
+            if (score > m) {
+                maxima |= 1u << i;
+                weights[i] = m == -INFINITY ? 0.0f : expf(m - score);
+                /* The generic loop rounds the product before adding one.
+                 * Contraction here changes the normalized value and logits. */
+                volatile float scaled = sum * weights[i];
+                sum = scaled + 1.0f;
+                m = score;
+            } else {
+                weights[i] = expf(score - m);
+                sum += weights[i];
+            }
+        }
+        for (int i = 0; i < n; ++i) {
+            const float *value = v + (size_t)(start + i) * 64;
+            const __m512 w = _mm512_set1_ps(weights[i]);
+            for (int d = 0; d < 4; ++d) {
+                __m512 x = _mm512_loadu_ps(value + 16 * d);
+                acc[d] = (maxima & (1u << i)) ? _mm512_fmadd_ps(acc[d], w, x)
+                                               : _mm512_fmadd_ps(w, x, acc[d]);
+            }
+        }
+        start += n;
+    }
+    for (int d = 0; d < 4; ++d)
+        _mm512_storeu_ps(out + 16 * d, _mm512_mul_ps(acc[d], _mm512_set1_ps(1.0f / sum)));
+}
+
 static void attention_flash_query_causal_avx512(const float *q_vec,
                                                  const float *k_head,
                                                  const float *v_head,
@@ -1727,6 +1775,10 @@ static void attention_flash_query_causal_avx512(const float *q_vec,
                                                  float scale,
                                                  float *out_vec)
 {
+    if (head_dim == 64 && aligned_head_dim == 64 && kv_tokens >= 32) {
+        flash_query_64_staged(q_vec, k_head, v_head, kv_tokens, scale, out_vec);
+        return;
+    }
     // Online softmax: m = running max, s = running sum(exp(score - m))
     float m = -INFINITY;
     float s = 0.0f;
@@ -2353,6 +2405,35 @@ static void attention_flash_query_causal_exact_prerounded_f16kv(
 
     float sum = 0.0f;
     float max_score = -INFINITY;
+    /* Stage independent key dots. Keep the online max, exponential,
+     * denominator and value updates in absolute key order. */
+    if (precision && rounded_kv && head_dim == 128) {
+        const int scaled = precision == CK_CAUSAL_FP32_QUERY_SCALE;
+        for (int j = 0; j < kv_tokens; ) {
+            float scores[8];
+            const int count = kv_tokens - j < 8 ? kv_tokens - j : 8;
+            for (int i = 0; i < count; ++i) {
+                const float *key = k_head + (size_t)(j+i) * aligned_head_dim;
+                const float dot = ck_attention_dot_fp32_query(q_vec, key, 128, 1,
+                                                               scaled ? scale : 1.0f);
+                scores[i] = scaled ? dot : dot * scale;
+            }
+            for (int i = 0; i < count; ++i) {
+                const float *value = v_head + (size_t)(j+i) * aligned_head_dim;
+                float a = 1.0f, b = 1.0f;
+                if (scores[i] > max_score) {
+                    a = isfinite(max_score) ? expf(max_score - scores[i]) : 0.0f;
+                    max_score = scores[i];
+                    for (int d = 0; d < 128; ++d) out_vec[d] *= a;
+                } else {
+                    b = expf(scores[i] - max_score);
+                }
+                for (int d = 0; d < 128; ++d) out_vec[d] = fmaf(b, value[d], out_vec[d]);
+                sum = fmaf(sum, a, b);
+            }
+            j += count;
+        }
+    } else
     for (int j = 0; j < kv_tokens; ++j) {
         const float *k_vec = k_head + (size_t)j * (size_t)aligned_head_dim;
         const float *v_vec = v_head + (size_t)j * (size_t)aligned_head_dim;
