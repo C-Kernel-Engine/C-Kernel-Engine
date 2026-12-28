@@ -1,0 +1,1020 @@
+{
+  "date": "2026-12-27",
+  "base": "5586a84de4326b48909156927204e31877b633e2",
+  "cpu": "AMD Ryzen 9 9950X3D 16-Core Processor",
+  "cpus": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+  ],
+  "workers": 16,
+  "compiler": "GCC 15.2",
+  "model": "unsloth/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q4_K_M.gguf",
+  "gguf_sha256": "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517",
+  "engine_sha256": "db92107f7c57e1dc0b5d6807138c6a5aecb3b3c2682095d7382e4762e106069e",
+  "probe_sha256": "d3d51a1b1dad42ecb57c294f2b697a2c186b3626de15d915c3a1384b3cc31bbd",
+  "local_header": "#define CK_Q5_GEOMETRY_V1 1\nstatic inline void ck_q5_geometry_v1(int m, int n, int k, int workers, int *columns, int *parallel) {\n    if (m == 128 && n == 1024 && k == 2048 && workers == 16) { *columns = 16; *parallel = 1; return; }\n}\n",
+  "model_sha256": {
+    "default": "e5452d0cb386b5f76ac6d6e7cf6aa5f141e8cb45ae06b6ebf9069b33584b2145",
+    "planned": "4aee3e2a579f9b68693c8bf1dcbb826bfc93899e7a5ad30827b84774db84ea9d"
+  },
+  "planner": {
+    "rows": 128,
+    "iters": 20,
+    "synthetic_seeds": [
+      27,
+      28,
+      29,
+      30
+    ],
+    "q5": [
+      {
+        "shape": [
+          128,
+          6144,
+          1024
+        ],
+        "calls": 18,
+        "decision": {
+          "candidate": "n32_parallel1",
+          "selected": "default",
+          "calibration_gain": 1.0535732222824645,
+          "holdout_gain": 1.0060125597342102,
+          "holdout_wins": 10
+        },
+        "compiled": []
+      },
+      {
+        "shape": [
+          128,
+          1024,
+          2048
+        ],
+        "calls": 18,
+        "decision": {
+          "candidate": "n16_parallel1",
+          "selected": "n16_parallel1",
+          "calibration_gain": 1.6747191749548183,
+          "holdout_gain": 1.6328287771373133,
+          "holdout_wins": 17
+        },
+        "compiled": [
+          {
+            "candidate": "compiled",
+            "selected": "compiled",
+            "calibration_gain": 1.8169439399889389,
+            "holdout_gain": 1.5699073148252531,
+            "holdout_wins": 20
+          }
+        ]
+      }
+    ]
+  },
+  "method": "benchmarks/replay_pp128.cpp with workers=16, context 512, ID 100 repeated 128 times, forced IDs 101 through 108. Fresh processes, order reversed in alternate rounds. Times cover prefill to first logits only. State checked separately with certify_sequence_checkpoint_v8.signature at each position.",
+  "limits": "One CPU and synthetic prompt. Other work overlapped the first two series. Final series required <=5 runnable tasks after each sample. Outliers retained. No tail or fleet claim.",
+  "overlapping": {
+    "first_in_pair": [
+      "planned",
+      "plain",
+      "planned",
+      "plain",
+      "plain",
+      "planned",
+      "plain",
+      "planned",
+      "planned",
+      "plain",
+      "planned",
+      "plain",
+      "planned",
+      "plain",
+      "planned",
+      "plain"
+    ],
+    "default_ms": [
+      220.455,
+      205.05,
+      218.282,
+      208.354,
+      203.388,
+      385.574,
+      137.138,
+      143.833,
+      144.557,
+      143.755,
+      142.735,
+      228.744,
+      231.449,
+      234.691,
+      229.236,
+      200.634
+    ],
+    "planned_ms": [
+      192.592,
+      196.82,
+      193.803,
+      190.157,
+      170.079,
+      192.222,
+      132.826,
+      140.407,
+      136.502,
+      137.321,
+      137.84,
+      229.956,
+      229.654,
+      222.786,
+      200.364,
+      193.124
+    ],
+    "default_median_ms": 206.702,
+    "planned_median_ms": 192.407,
+    "median_paired_speedup": 1.0501453264038032,
+    "planned_wins": 15,
+    "logits_sha256": "e74e36d81f396d9d2383df3c8d35ec9c5eb23328c1d3ca2acf735a9722ce2b09"
+  },
+  "retry": {
+    "first_in_pair": [
+      "planned",
+      "plain",
+      "planned",
+      "plain",
+      "plain",
+      "planned",
+      "plain",
+      "planned",
+      "planned",
+      "plain",
+      "planned",
+      "plain",
+      "planned",
+      "plain",
+      "planned",
+      "plain"
+    ],
+    "default_ms": [
+      147.127,
+      141.308,
+      170.212,
+      187.0,
+      140.473,
+      141.407,
+      146.055,
+      139.94,
+      139.769,
+      135.667,
+      136.587,
+      138.933,
+      810.443,
+      135.033,
+      139.13,
+      148.352
+    ],
+    "planned_ms": [
+      136.945,
+      129.964,
+      181.385,
+      144.91,
+      133.614,
+      131.724,
+      132.572,
+      131.855,
+      136.59,
+      134.833,
+      133.667,
+      131.308,
+      131.303,
+      131.752,
+      745.495,
+      130.995
+    ],
+    "default_median_ms": 140.8905,
+    "planned_median_ms": 133.09300000000002,
+    "median_paired_speedup": 1.0596934665297084,
+    "planned_wins": 14,
+    "logits_sha256": "e74e36d81f396d9d2383df3c8d35ec9c5eb23328c1d3ca2acf735a9722ce2b09"
+  },
+  "lower_load": {
+    "first_in_pair": [
+      "planned",
+      "plain",
+      "planned",
+      "plain",
+      "plain",
+      "planned",
+      "plain",
+      "planned",
+      "planned",
+      "plain",
+      "planned",
+      "plain",
+      "planned",
+      "plain",
+      "planned",
+      "plain"
+    ],
+    "default_ms": [
+      140.874,
+      136.947,
+      141.167,
+      136.847,
+      142.703,
+      136.789,
+      137.458,
+      145.059,
+      135.964,
+      139.03,
+      140.545,
+      141.704,
+      134.768,
+      139.339,
+      138.013,
+      295.929
+    ],
+    "planned_ms": [
+      138.58,
+      132.022,
+      132.1,
+      132.683,
+      132.037,
+      131.555,
+      131.651,
+      132.908,
+      135.166,
+      132.215,
+      818.565,
+      131.018,
+      135.061,
+      135.386,
+      129.727,
+      130.423
+    ],
+    "default_median_ms": 139.1845,
+    "planned_median_ms": 132.1575,
+    "median_paired_speedup": 1.041947343436566,
+    "planned_wins": 14,
+    "logits_sha256": "e74e36d81f396d9d2383df3c8d35ec9c5eb23328c1d3ca2acf735a9722ce2b09"
+  },
+  "matching_state_and_logits": [
+    {
+      "position": 128,
+      "logits_sha256": "d1e48350c1ec5e8e9f4667b79bf9ed0b31238e82fd1af385f4918375eb15c5b4",
+      "state": {
+        "kv_cache": {
+          "bytes": 6291456,
+          "sha256": "2622023b46d383ec2128f19e8dbc90fe4940857162d29b166e1c3e6638009794"
+        },
+        "recurrent_conv_state": {
+          "bytes": 1769472,
+          "sha256": "ef58734e3a91bbc60425c46fad86d6b43b8ebaff6d9ea3369fb2de0e580fd345"
+        },
+        "recurrent_ssm_state": {
+          "bytes": 25165824,
+          "sha256": "00ac4eef1b50fa965dc40fb843e215d867a619e0e9afc26972e6755bc2f71076"
+        }
+      }
+    },
+    {
+      "position": 129,
+      "logits_sha256": "346b3d90b897eb1e1c359f824b8db1876018e4a95eca571aef9f1369557031e7",
+      "state": {
+        "kv_cache": {
+          "bytes": 6291456,
+          "sha256": "fa7d9067d2d778d28f3705e73363049c761a9a0c2a0ca5f80ff78686d09408bc"
+        },
+        "recurrent_conv_state": {
+          "bytes": 1769472,
+          "sha256": "78a584efb95ea8feda10f3ca100487e6d6bad220cad6c73b155466bbce27381c"
+        },
+        "recurrent_ssm_state": {
+          "bytes": 25165824,
+          "sha256": "15805b12484188b3f9d6025df6656dbdac39470e647feaffb5e0da6e9a0ebd28"
+        }
+      }
+    },
+    {
+      "position": 130,
+      "logits_sha256": "0c54a16164daa022ab6718f16b17437a64b2883f37d21e755969533866eeacf8",
+      "state": {
+        "kv_cache": {
+          "bytes": 6291456,
+          "sha256": "4ddcd4134a89e456011899cd20945adeb3b3400c87e8cbb791545dac496185ff"
+        },
+        "recurrent_conv_state": {
+          "bytes": 1769472,
+          "sha256": "8effdf202e8a9094f45c04c42e1f0caf5483830fb603c8a21e97d0d903711968"
+        },
+        "recurrent_ssm_state": {
+          "bytes": 25165824,
+          "sha256": "44a7bd78f851b6baf3b5b3f52fd4b49d51528aa10b554dd4978ac202b7743f16"
+        }
+      }
+    },
+    {
+      "position": 131,
+      "logits_sha256": "56063395dd1e4462ba7ed89fc91d6f28129203bf75f62cf1787c795b9b73aa36",
+      "state": {
+        "kv_cache": {
+          "bytes": 6291456,
+          "sha256": "946bbd4bc1d9e00821f05fce3b17f481fbd3eb739f6defb0e938797237c92c76"
+        },
+        "recurrent_conv_state": {
+          "bytes": 1769472,
+          "sha256": "48fe486aee54786c20647e5233962c3a5a07050e057c3c9413de1b4c1e2cfb13"
+        },
+        "recurrent_ssm_state": {
+          "bytes": 25165824,
+          "sha256": "dc37979ee5b91550cd4ff948ad87dd10b639b555cea415055d1034cef3993cc9"
+        }
+      }
+    },
+    {
+      "position": 132,
+      "logits_sha256": "8189b077e3f2b998f080bd231d74e77a5a1247e283c28d83759d321471c41590",
+      "state": {
+        "kv_cache": {
+          "bytes": 6291456,
+          "sha256": "6a91f7b736cd7e6ef6a72798b4ed3d46deb930f2f4f326e6c1d836883312b987"
+        },
+        "recurrent_conv_state": {
+          "bytes": 1769472,
+          "sha256": "9cf704383bee7670e8b2437a3d49b57edf968e40f231f6a9651a12dbcb337ef1"
+        },
+        "recurrent_ssm_state": {
+          "bytes": 25165824,
+          "sha256": "bd2e65913e8298adbf05277db66e3f19be1a6239e3aea8e4c898d1b38674c75c"
+        }
+      }
+    },
+    {
+      "position": 133,
+      "logits_sha256": "69568610e1d3b6fbfd0fe68131b334aa0107274a7a6d038b24f9769e81eba293",
+      "state": {
+        "kv_cache": {
+          "bytes": 6291456,
+          "sha256": "7889d9aaa02f77ef77468ea7860798152226222d615838ca1b3a5211ffd404ae"
+        },
+        "recurrent_conv_state": {
+          "bytes": 1769472,
+          "sha256": "e0503f2eb4de3a020996ad836de1a0cdd73e5046a667bf6e86e86f2d5e93f172"
+        },
+        "recurrent_ssm_state": {
+          "bytes": 25165824,
+          "sha256": "ded4b7beba084114951f28708a442803d4974bda79294a85fefcef2771a5fbf4"
+        }
+      }
+    },
+    {
+      "position": 134,
+      "logits_sha256": "260fc1c6b870f350169aeac2743dcaf04f638b0d843ab76f6d8189152a1c5777",
+      "state": {
+        "kv_cache": {
+          "bytes": 6291456,
+          "sha256": "1dfc04c3532613d3a0f5928103a69592fa168b490a82717483e7e098ac66bd79"
+        },
+        "recurrent_conv_state": {
+          "bytes": 1769472,
+          "sha256": "4ec608b3334814945c96eab1556f05c9db7aa9fc19cafa0460ac6a2044d2977b"
+        },
+        "recurrent_ssm_state": {
+          "bytes": 25165824,
+          "sha256": "8a592287419f0cab360a50b8a35bf1fa369be2cc42cdcf82059156481d8076be"
+        }
+      }
+    },
+    {
+      "position": 135,
+      "logits_sha256": "49b279bd876bb7bfd35fc459cddb21234281b0ec82b9afca52fdcc4ee59cf43c",
+      "state": {
+        "kv_cache": {
+          "bytes": 6291456,
+          "sha256": "30664f01bf790ee60578a822c47a0ee671cfb4d90033312b389b50da8f6a1e51"
+        },
+        "recurrent_conv_state": {
+          "bytes": 1769472,
+          "sha256": "37287ab02e41efec2b03cee64d79c94eed677ad249715348315acb4d12e7f5c2"
+        },
+        "recurrent_ssm_state": {
+          "bytes": 25165824,
+          "sha256": "b3d5aa2be1ff26b891bc8aa313d7c4ed5fb2794d8ef2d6db05e723dd2c06435e"
+        }
+      }
+    },
+    {
+      "position": 136,
+      "logits_sha256": "3fa2f6468e8a57eaa18c16a06a28bd0025f69e62a5477aeac89f89d4722d0d5b",
+      "state": {
+        "kv_cache": {
+          "bytes": 6291456,
+          "sha256": "7cdbcfd85a92361f0f8ae0f67c398de37d1c275a5900e4929e55640f21f506b5"
+        },
+        "recurrent_conv_state": {
+          "bytes": 1769472,
+          "sha256": "623c8090a820030ed335fba3c16abc64dacea1194e9ef14b18a5c9247cca36d8"
+        },
+        "recurrent_ssm_state": {
+          "bytes": 25165824,
+          "sha256": "b0b7c8f9fb2c033aab80b472d87d411117a84b91afc0b3c89e2f2a42fc9bd8c8"
+        }
+      }
+    }
+  ],
+  "combined_replay": {
+    "base": "b5f7b23a94",
+    "engine_sha256": "3f9c544a762fae532011fd0f867bf18480d86904374e63cdb37629e4d4321c79",
+    "probe_sha256": "396850564f52af9a64c2a3455ed87cbb44e0235c19dd97a194256ad6722a163f",
+    "model_sha256": {
+      "default": "29f615cf5429e6b55a8bc3f584f4f4ba28401e7a24cb22669517b8c58342aaa8",
+      "planned": "ae61d372f6c133dee3178e909882a80627998606b009f5afff7095422ac64244"
+    },
+    "header": "#define CK_Q4_GEOMETRY_V1 1\nstatic inline int ck_q4_geometry_v1(int m, int n, int k, int workers) {\n    if (m == 128 && n == 2048 && k == 1024 && workers == 16) return 1;\n    if (m == 128 && n == 7168 && k == 1024 && workers == 16) return 1;\n    if (m == 128 && n == 4096 && k == 1024 && workers == 16) return 1;\n    if (m == 128 && n == 512 && k == 1024 && workers == 16) return 1;\n    if (m == 128 && n == 1024 && k == 2048 && workers == 16) return 1;\n    (void)m; (void)n; (void)k; (void)workers;\n    return 0;\n}\n#define CK_Q5_GEOMETRY_V1 1\nstatic inline void ck_q5_geometry_v1(int m, int n, int k, int workers, int *columns, int *parallel) {\n    if (m == 128 && n == 1024 && k == 2048 && workers == 16) { *columns = 16; *parallel = 1; return; }\n}\n",
+    "additional_x16_bytes_upper_bound": 148914176,
+    "options": "--rows 128 --iters 20 --q4-x16 --header build/mixed.h",
+    "shapes": [
+      {
+        "kind": "q5_k",
+        "shape": [
+          128,
+          6144,
+          1024
+        ],
+        "calls": 18,
+        "decision": {
+          "candidate": "n64_parallel1",
+          "selected": "default",
+          "calibration_gain": 1.0532496109129283,
+          "holdout_gain": 1.0324134923321675,
+          "holdout_wins": 14
+        },
+        "compiled": []
+      },
+      {
+        "kind": "q4_k",
+        "shape": [
+          128,
+          2048,
+          1024
+        ],
+        "calls": 18,
+        "decision": {
+          "candidate": "x16_4m",
+          "selected": "x16_4m",
+          "calibration_gain": 1.326005963965804,
+          "holdout_gain": 1.5100244708033348,
+          "holdout_wins": 20
+        },
+        "compiled": [
+          {
+            "candidate": "compiled",
+            "selected": "compiled",
+            "calibration_gain": 1.466260539620944,
+            "holdout_gain": 1.5096827475837764,
+            "holdout_wins": 20
+          }
+        ]
+      },
+      {
+        "kind": "q5_k",
+        "shape": [
+          128,
+          1024,
+          2048
+        ],
+        "calls": 18,
+        "decision": {
+          "candidate": "n16_parallel1",
+          "selected": "n16_parallel1",
+          "calibration_gain": 1.6929157806392923,
+          "holdout_gain": 1.7201023092280183,
+          "holdout_wins": 20
+        },
+        "compiled": [
+          {
+            "candidate": "compiled",
+            "selected": "compiled",
+            "calibration_gain": 1.7359303259512118,
+            "holdout_gain": 1.7196497543953995,
+            "holdout_wins": 20
+          }
+        ]
+      },
+      {
+        "kind": "q4_k",
+        "shape": [
+          128,
+          7168,
+          1024
+        ],
+        "calls": 24,
+        "decision": {
+          "candidate": "x16_4m",
+          "selected": "x16_4m",
+          "calibration_gain": 1.9570271155733685,
+          "holdout_gain": 1.7245149599634302,
+          "holdout_wins": 20
+        },
+        "compiled": [
+          {
+            "candidate": "compiled",
+            "selected": "compiled",
+            "calibration_gain": 1.7594894502488096,
+            "holdout_gain": 1.7687671585952889,
+            "holdout_wins": 20
+          }
+        ]
+      },
+      {
+        "kind": "q4_k",
+        "shape": [
+          128,
+          4096,
+          1024
+        ],
+        "calls": 6,
+        "decision": {
+          "candidate": "x16_4m",
+          "selected": "x16_4m",
+          "calibration_gain": 1.470190772387788,
+          "holdout_gain": 1.4498279505701857,
+          "holdout_wins": 19
+        },
+        "compiled": [
+          {
+            "candidate": "compiled",
+            "selected": "compiled",
+            "calibration_gain": 1.7303275117467631,
+            "holdout_gain": 1.7502759903007297,
+            "holdout_wins": 20
+          }
+        ]
+      },
+      {
+        "kind": "q4_k",
+        "shape": [
+          128,
+          512,
+          1024
+        ],
+        "calls": 8,
+        "decision": {
+          "candidate": "x16_4m",
+          "selected": "x16_4m",
+          "calibration_gain": 1.34095671802293,
+          "holdout_gain": 1.2868936784041125,
+          "holdout_wins": 19
+        },
+        "compiled": [
+          {
+            "candidate": "compiled",
+            "selected": "compiled",
+            "calibration_gain": 1.4288921563328199,
+            "holdout_gain": 1.313058090384855,
+            "holdout_wins": 19
+          }
+        ]
+      },
+      {
+        "kind": "q4_k",
+        "shape": [
+          128,
+          1024,
+          2048
+        ],
+        "calls": 6,
+        "decision": {
+          "candidate": "x16_4m",
+          "selected": "x16_4m",
+          "calibration_gain": 1.1255656005881614,
+          "holdout_gain": 1.1367418404308105,
+          "holdout_wins": 16
+        },
+        "compiled": [
+          {
+            "candidate": "compiled",
+            "selected": "compiled",
+            "calibration_gain": 1.2828570456148412,
+            "holdout_gain": 1.295664051619569,
+            "holdout_wins": 19
+          }
+        ]
+      },
+      {
+        "kind": "q4_k",
+        "shape": [
+          128,
+          1024,
+          3584
+        ],
+        "calls": 12,
+        "decision": {
+          "candidate": "x16_4m",
+          "selected": "default",
+          "calibration_gain": 1.0594875886926807,
+          "holdout_gain": 1.0174840401676368,
+          "holdout_wins": 13
+        },
+        "compiled": []
+      }
+    ],
+    "state": "Same matching_state_and_logits hashes as Q5_K replay above for both builds, positions 128 through 136.",
+    "overlapping": {
+      "first_in_pair": [
+        "planned",
+        "plain",
+        "planned",
+        "plain",
+        "plain",
+        "planned",
+        "plain",
+        "planned",
+        "planned",
+        "plain",
+        "planned",
+        "plain",
+        "planned",
+        "plain",
+        "planned",
+        "plain"
+      ],
+      "default_ms": [
+        156.842,
+        181.058,
+        177.684,
+        192.259,
+        170.166,
+        156.733,
+        200.444,
+        190.964,
+        171.274,
+        175.71,
+        207.037,
+        200.425,
+        180.039,
+        173.628,
+        179.101,
+        166.833
+      ],
+      "planned_ms": [
+        177.956,
+        193.931,
+        179.685,
+        215.371,
+        179.442,
+        143.98,
+        222.392,
+        201.332,
+        175.408,
+        218.29,
+        215.034,
+        207.41,
+        179.391,
+        171.847,
+        169.595,
+        164.382
+      ],
+      "default_median_ms": 178.39249999999998,
+      "planned_median_ms": 179.5635,
+      "median_paired_speedup": 0.9645666373411045,
+      "planned_wins": 5,
+      "logits_sha256": "e74e36d81f396d9d2383df3c8d35ec9c5eb23328c1d3ca2acf735a9722ce2b09"
+    },
+    "lower_load": {
+      "first_in_pair": [
+        "planned",
+        "plain",
+        "planned",
+        "plain",
+        "plain",
+        "planned",
+        "plain",
+        "planned",
+        "planned",
+        "plain",
+        "planned",
+        "plain",
+        "planned",
+        "plain",
+        "planned",
+        "plain"
+      ],
+      "default_ms": [
+        134.655,
+        141.54,
+        134.935,
+        137.633,
+        166.424,
+        136.363,
+        138.316,
+        141.649,
+        130.503,
+        130.514,
+        130.664,
+        130.802,
+        128.9,
+        133.361,
+        133.731,
+        140.747
+      ],
+      "planned_ms": [
+        145.522,
+        134.212,
+        132.669,
+        144.709,
+        157.621,
+        160.698,
+        130.001,
+        126.637,
+        137.688,
+        125.967,
+        137.622,
+        126.949,
+        130.102,
+        133.734,
+        131.45,
+        137.472
+      ],
+      "default_median_ms": 134.79500000000002,
+      "planned_median_ms": 133.973,
+      "median_paired_speedup": 1.0172163535798477,
+      "planned_wins": 9,
+      "logits_sha256": "e74e36d81f396d9d2383df3c8d35ec9c5eb23328c1d3ca2acf735a9722ce2b09"
+    },
+    "warm_method": "Eight process pairs with alternating order. After first prefill, reset KV and recurrent state before each of five repeated PP128 calls. Compare logits and state hashes after every call. Time embedding through forward, excluding reset and hashing. Compare per-process medians. Shared machine, all stalls retained.",
+    "default_warm_median_ms": 151.77676300000002,
+    "planned_warm_median_ms": 130.15039050000001,
+    "warm_median_paired_speedup": 1.148463151735014,
+    "warm_wins": 6,
+    "repeated_processes": [
+      {
+        "bundle": "plain",
+        "first_ms": 138.123635,
+        "warm_ms": [
+          153.58775,
+          147.258795,
+          146.820234,
+          159.471,
+          152.623003
+        ],
+        "runnable": "1/557"
+      },
+      {
+        "bundle": "planned",
+        "first_ms": 127.91793,
+        "warm_ms": [
+          125.067389,
+          126.413541,
+          131.195748,
+          134.073759,
+          124.508823
+        ],
+        "runnable": "1/557"
+      },
+      {
+        "bundle": "planned",
+        "first_ms": 129.860678,
+        "warm_ms": [
+          128.000153,
+          127.904043,
+          127.101209,
+          189.188453,
+          200.797377
+        ],
+        "runnable": "1/557"
+      },
+      {
+        "bundle": "plain",
+        "first_ms": 141.60742,
+        "warm_ms": [
+          157.108685,
+          148.764657,
+          148.642848,
+          145.889732,
+          148.336514
+        ],
+        "runnable": "1/557"
+      },
+      {
+        "bundle": "plain",
+        "first_ms": 134.837009,
+        "warm_ms": [
+          151.993595,
+          150.246622,
+          150.586048,
+          153.134101,
+          150.930523
+        ],
+        "runnable": "1/557"
+      },
+      {
+        "bundle": "planned",
+        "first_ms": 405.877135,
+        "warm_ms": [
+          157.726612,
+          157.466345,
+          197.430491,
+          192.432499,
+          188.888511
+        ],
+        "runnable": "7/569"
+      },
+      {
+        "bundle": "planned",
+        "first_ms": 203.103827,
+        "warm_ms": [
+          193.313259,
+          181.498429,
+          208.680673,
+          623.192222,
+          304.00404
+        ],
+        "runnable": "2/564"
+      },
+      {
+        "bundle": "plain",
+        "first_ms": 177.053964,
+        "warm_ms": [
+          197.859454,
+          198.495515,
+          168.353598,
+          168.279669,
+          175.766232
+        ],
+        "runnable": "3/563"
+      },
+      {
+        "bundle": "plain",
+        "first_ms": 183.025579,
+        "warm_ms": [
+          198.436155,
+          202.318086,
+          226.890791,
+          233.591793,
+          202.953135
+        ],
+        "runnable": "2/563"
+      },
+      {
+        "bundle": "planned",
+        "first_ms": 134.938218,
+        "warm_ms": [
+          126.664161,
+          127.774109,
+          129.809953,
+          130.735707,
+          130.457385
+        ],
+        "runnable": "1/553"
+      },
+      {
+        "bundle": "planned",
+        "first_ms": 133.522577,
+        "warm_ms": [
+          127.02681,
+          127.954627,
+          134.707957,
+          154.802235,
+          140.430846
+        ],
+        "runnable": "1/555"
+      },
+      {
+        "bundle": "plain",
+        "first_ms": 829.975881,
+        "warm_ms": [
+          211.503931,
+          146.660335,
+          147.271309,
+          145.895573,
+          142.742186
+        ],
+        "runnable": "1/554"
+      },
+      {
+        "bundle": "plain",
+        "first_ms": 131.400382,
+        "warm_ms": [
+          146.261688,
+          824.335887,
+          234.430915,
+          161.422184,
+          145.907805
+        ],
+        "runnable": "1/553"
+      },
+      {
+        "bundle": "planned",
+        "first_ms": 138.342635,
+        "warm_ms": [
+          127.430426,
+          123.836834,
+          131.937327,
+          130.490828,
+          132.498609
+        ],
+        "runnable": "2/553"
+      },
+      {
+        "bundle": "planned",
+        "first_ms": 131.382709,
+        "warm_ms": [
+          127.161733,
+          125.946165,
+          765.057405,
+          171.496575,
+          129.766361
+        ],
+        "runnable": "1/554"
+      },
+      {
+        "bundle": "plain",
+        "first_ms": 134.345799,
+        "warm_ms": [
+          145.325455,
+          147.785272,
+          147.176953,
+          147.369874,
+          834.533678
+        ],
+        "runnable": "1/554"
+      }
+    ],
+    "q5_only_separate_control": {
+      "model_sha256": "de4cf9f0e035975bebf5af3e96395373f7af925fe5524c250125fb266ea682d2",
+      "method": "Same revision, fresh processes, Q5_K entries alone from combined header. Logits and state matched all nine positions. Separate paired series with its own stock control.",
+      "series": {
+        "first_in_pair": [
+          "q5only",
+          "plain",
+          "q5only",
+          "plain",
+          "plain",
+          "q5only",
+          "plain",
+          "q5only",
+          "q5only",
+          "plain",
+          "q5only",
+          "plain",
+          "q5only",
+          "plain",
+          "q5only",
+          "plain"
+        ],
+        "default_ms": [
+          139.637,
+          146.471,
+          139.119,
+          136.735,
+          137.396,
+          135.728,
+          136.236,
+          141.058,
+          134.717,
+          143.75,
+          139.474,
+          130.9,
+          131.852,
+          136.606,
+          135.409,
+          133.342
+        ],
+        "planned_ms": [
+          140.735,
+          132.672,
+          138.085,
+          133.185,
+          137.757,
+          132.852,
+          133.071,
+          129.032,
+          135.986,
+          132.239,
+          133.155,
+          135.078,
+          136.225,
+          708.541,
+          126.165,
+          131.133
+        ],
+        "default_median_ms": 136.6705,
+        "planned_median_ms": 133.17000000000002,
+        "median_paired_speedup": 1.0192468212824308,
+        "planned_wins": 10,
+        "logits_sha256": "e74e36d81f396d9d2383df3c8d35ec9c5eb23328c1d3ca2acf735a9722ce2b09"
+      }
+    }
+  }
+}

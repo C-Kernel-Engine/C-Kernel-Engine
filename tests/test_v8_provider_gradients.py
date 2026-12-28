@@ -3,6 +3,7 @@
 import ctypes as ct
 import json
 from pathlib import Path
+from tempfile import mkdtemp
 
 import numpy as np
 import pytest
@@ -187,6 +188,59 @@ def test_shared_gradient(engine):
         check(result, t.grad)
 
 
+def replay_backward(root, spec, args):
+    """Run the same numerical oracle through a standalone emitted consumer."""
+    from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_provider_replay
+
+    provider = spec["id"]
+    path = Path(mkdtemp(prefix=provider + "-", dir=root))
+    abi = spec["call_abi"]["params"]
+    declarations = spec["impl"]["c_declaration"].split("(", 1)[1].split(")")[0].split(",")
+    params = []
+    for param, declaration in zip(abi, declarations, strict=True):
+        name = param["name"]
+        assert declaration.endswith(name)
+        params.append({"name": name, "c_type": declaration.removesuffix(name).strip()})
+    entry = {"function": f"ck_replay_{provider}", "params": params}
+    call = {
+        "template_op_id": "backward",
+        "function": spec["impl"]["function"],
+        "call_abi": {"kernel_id": provider, "source_file": f"{provider}.json"},
+        "args": [{"name": p["name"], "source": p["source"], "expr": p["name"]} for p in abi],
+        "returns_status": False,
+    }
+    _, _, _, library, _ = compile_checked_provider_replay(
+        path, entry, [call], mode="backward", provider_warnings="report")
+    assert invoke(library, entry["function"], *args, status=True) == 0
+
+
+def test_generated_backward(tmp_path):
+    test_add_vjp(tmp_path)
+    for provider in ACTIVATIONS:
+        test_activation_vjp(tmp_path, provider)
+    for provider in FROZEN_GEMMS:
+        test_frozen_gemm_vjp(tmp_path, provider)
+
+
+def test_generated_native_backward(tmp_path):
+    for provider in NATIVE_NORM_PROVIDERS:
+        test_native_norm(tmp_path, provider)
+    for provider in NATIVE_MIXED_PROVIDERS:
+        test_native_mixed(tmp_path, provider)
+    for provider in NATIVE_EMBEDDING_PROVIDERS:
+        test_native_embedding(tmp_path, provider)
+    for provider in NATIVE_ROPE_PROVIDERS:
+        test_native_rope(tmp_path, provider)
+    for provider in NATIVE_SOFTMAX_PROVIDERS:
+        test_native_softmax(tmp_path, provider)
+    for provider in NATIVE_ATTENTION_PROVIDERS:
+        test_native_attention(tmp_path, provider)
+    for provider in NATIVE_INTEGER_NORM_PROVIDERS:
+        test_native_integer_norm(tmp_path, provider)
+    for provider in NATIVE_MLP_PROVIDERS:
+        test_native_mlp(tmp_path, provider)
+
+
 def invoke_backward(engine, provider, **buffers):
     path = Path(__file__).resolve().parents[1] / "version/v8/kernel_maps"
     spec = json.loads((path / f"{provider}.json").read_text())
@@ -194,15 +248,21 @@ def invoke_backward(engine, provider, **buffers):
     params = spec["call_abi"]["params"]
     assert set(buffers) == {p["name"] for p in params if p["source"] != "null"}
     args = [None if p["source"] == "null" else buffers[p["source"].split(":")[1]] for p in params]
-    invoke(engine, spec["impl"]["function"], *args)
+    if isinstance(engine, Path):
+        replay_backward(engine, spec, args)
+    else:
+        invoke(engine, spec["impl"]["function"], *args)
     return spec
 
 
-@pytest.mark.parametrize("provider", [
+ACTIVATIONS = [
     "relu_backward", "relu_backward_bf16", "sigmoid_backward", "sigmoid_backward_bf16",
     "gelu_backward_fast", "gelu_backward_fast_bf16",
     "gelu_backward_exact", "gelu_backward_exact_bf16", "swiglu_backward", "swiglu_backward_bf16",
-])
+]
+
+
+@pytest.mark.parametrize("provider", ACTIVATIONS)
 def test_activation_vjp(engine, provider):
     op = provider.split("_")[0]
     bf16 = provider.endswith("_bf16")
@@ -256,9 +316,12 @@ def test_add_vjp(engine):
     np.testing.assert_array_equal(db, bf16_bits(b.grad))
 
 
-@pytest.mark.parametrize("provider", [
+FROZEN_GEMMS = [
     f"gemm_{q}_backward" for q in ("q4_0", "q4_1", "q5_0", "q5_1", "q8_0", "q4_k")
-])
+]
+
+
+@pytest.mark.parametrize("provider", FROZEN_GEMMS)
 def test_frozen_gemm_vjp(engine, provider):
     from tests.test_v8_packed_lora_training import block, FORMATS
 
@@ -327,9 +390,12 @@ def check_storage(result, target):
         check(result, target)
 
 
-@pytest.mark.parametrize("provider", [
+NATIVE_NORM_PROVIDERS = [
     "rmsnorm_backward_bf16", "layernorm_backward_kernel_bf16",
-])
+]
+
+
+@pytest.mark.parametrize("provider", NATIVE_NORM_PROVIDERS)
 def test_native_norm(engine, provider):
     rows, width = 3, 37
     x = values(rows, width).requires_grad_()
@@ -358,7 +424,10 @@ def test_native_norm(engine, provider):
         check(db, beta.grad)
 
 
-@pytest.mark.parametrize("provider", ["gemm_backward_bf16_mixed", "geglu_backward_bf16_mixed"])
+NATIVE_MIXED_PROVIDERS = ["gemm_backward_bf16_mixed", "geglu_backward_bf16_mixed"]
+
+
+@pytest.mark.parametrize("provider", NATIVE_MIXED_PROVIDERS)
 def test_native_mixed(engine, provider):
     rows, width = 5, 37
     if provider.startswith("gemm"):
@@ -384,7 +453,10 @@ def test_native_mixed(engine, provider):
     check(dx, x.grad)
 
 
-@pytest.mark.parametrize("provider", ["embedding_backward_bf16", "embedding_backward_bf16_mixed"])
+NATIVE_EMBEDDING_PROVIDERS = ["embedding_backward_bf16", "embedding_backward_bf16_mixed"]
+
+
+@pytest.mark.parametrize("provider", NATIVE_EMBEDDING_PROVIDERS)
 def test_native_embedding(engine, provider):
     ids = np.array([5, 1, 1, 4], dtype="i4")
     table = values(7, 19).requires_grad_()
@@ -400,7 +472,10 @@ def test_native_embedding(engine, provider):
     check_storage(dp, pos.grad)
 
 
-@pytest.mark.parametrize("provider", ["rope_backward", "rope_backward_bf16", "rope_backward_qk_bf16"])
+NATIVE_ROPE_PROVIDERS = ["rope_backward", "rope_backward_bf16", "rope_backward_qk_bf16"]
+
+
+@pytest.mark.parametrize("provider", NATIVE_ROPE_PROVIDERS)
 def test_native_rope(engine, provider):
     theta = values(8, 19)
     c, s = theta.cos(), theta.sin()
@@ -427,8 +502,11 @@ def test_native_rope(engine, provider):
         check_storage(result, grad)
 
 
-@pytest.mark.parametrize("provider", ["backward_causal_softmax_head_major",
-                                      "backward_causal_softmax_head_major_bf16"])
+NATIVE_SOFTMAX_PROVIDERS = ["backward_causal_softmax_head_major",
+                                      "backward_causal_softmax_head_major_bf16"]
+
+
+@pytest.mark.parametrize("provider", NATIVE_SOFTMAX_PROVIDERS)
 def test_native_softmax(engine, provider):
     bf = "bf16" in provider
     x = values(2, 19, 19).requires_grad_()
@@ -448,7 +526,10 @@ def test_native_softmax(engine, provider):
     check_storage(dx, target)
 
 
-@pytest.mark.parametrize("provider", ["attention_backward_causal_head_major_gqa_bf16"])
+NATIVE_ATTENTION_PROVIDERS = ["attention_backward_causal_head_major_gqa_bf16"]
+
+
+@pytest.mark.parametrize("provider", NATIVE_ATTENTION_PROVIDERS)
 def test_native_attention(engine, provider):
     q = values(4, 5, 16).requires_grad_()
     k = values(2, 5, 16, seed=2).requires_grad_()
@@ -470,7 +551,10 @@ def test_native_attention(engine, provider):
         check(args["d_" + key], t.grad)
 
 
-@pytest.mark.parametrize("provider", ["rmsnorm_backward_int4", "rmsnorm_backward_int8"])
+NATIVE_INTEGER_NORM_PROVIDERS = ["rmsnorm_backward_int4", "rmsnorm_backward_int8"]
+
+
+@pytest.mark.parametrize("provider", NATIVE_INTEGER_NORM_PROVIDERS)
 def test_native_integer_norm(engine, provider):
     bits = int(provider.rsplit("int", 1)[1])
     limit = 1 << (bits - 1)
@@ -501,7 +585,10 @@ def test_native_integer_norm(engine, provider):
         x.grad = None
 
 
-@pytest.mark.parametrize("provider", ["mlp_token_parallel_bf16_backward_mixed"])
+NATIVE_MLP_PROVIDERS = ["mlp_token_parallel_bf16_backward_mixed"]
+
+
+@pytest.mark.parametrize("provider", NATIVE_MLP_PROVIDERS)
 def test_native_mlp(engine, provider):
     rows, d = 3, 7
     h = 4 * d

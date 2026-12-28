@@ -149,6 +149,7 @@
     "function": "rmsnorm_backward_int4",
     "c_declaration": "void rmsnorm_backward_int4(const uint8_t *d_output, const uint8_t *input, const float *gamma, const float *rstd_cache, uint8_t *d_input, float *d_gamma, int tokens, int d_model, int aligned_embed_dim, float *scratch_d_output, float *scratch_input, float *scratch_d_input);",
     "sources": [
+      "src/ckernel_strict.c",
       "src/kernels/rmsnorm_kernels_int4.c",
       "src/kernels/rmsnorm_kernels.c"
     ],

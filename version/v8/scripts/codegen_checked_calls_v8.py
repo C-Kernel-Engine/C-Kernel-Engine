@@ -143,7 +143,7 @@ def emit_checked_calls(call_ir: dict, root: Path, *, provider_replay: bool = Fal
         name = _ident(param.get("name"), "entry parameter")
         c_type = param.get("c_type")
         if not isinstance(c_type, str) or not re.fullmatch(
-            r"(?:const )?(?:void|float|int32_t|size_t|uint8_t|uint16_t|int)\s*\**", c_type
+            r"(?:const )?(?:void|float|int32_t|size_t|int8_t|uint8_t|uint16_t|int)\s*\**", c_type
         ):
             raise CheckedCallCodegenError(f"invalid C type for {name}")
         declarations.append(f"{c_type} {name}")

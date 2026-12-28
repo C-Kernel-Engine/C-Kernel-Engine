@@ -444,6 +444,23 @@ void gemm_nt_q8_0_q8_0_contract_m2(const float *A, const void *B,
     }
 }
 
+#ifdef CK_Q8_TILE_4X4
+/* Called only by the non-strict dispatcher with K <= 8192. */
+void ck_q80_contract_four_rows(const float *A, const void *B,
+                               const float *bias, float *C, int N, int K)
+{
+    block_q8_0 x[4 * (8192 / QK8_0)];
+    for (int r = 0; r < 4; ++r)
+        quantize_row_q8_0(A + (size_t)r*K, x + r*(K/QK8_0), K);
+    extern void ck_q80_four_rows_strided(float *, const void *, const void *, int, int);
+    ck_q80_four_rows_strided(C, B, x, N, K);
+    if (bias)
+        for (int r = 0; r < 4; ++r)
+            for (int n = 0; n < N; ++n)
+                C[(size_t)r*N+n] += bias[n];
+}
+#endif
+
 void gemm_nt_q8_0_q8_0_contract(const float *A,
                                 const void *B,
                                 const float *bias,

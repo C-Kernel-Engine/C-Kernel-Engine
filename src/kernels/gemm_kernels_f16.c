@@ -718,11 +718,7 @@ void gemm_f16_avx512(float *Y,
     const int K16 = K / 16 * 16;
 
     for (int row = 0; row < M; row++) {
-        const uint16_t *w_row = &W[row * K];
-
-        /* Pre-convert weight row to FP32 in cache-sized chunks */
-        /* For now, convert on-the-fly per batch element */
-
+        const uint16_t *w_row = W + (size_t)row*K;
         for (int n = 0; n < N; n++) {
             __m512 acc = _mm512_setzero_ps();
             const float *x_col = &X[n * K];
@@ -992,6 +988,52 @@ static int gemm_f16_input_fp16_threadpool(float *Y,
     return 1;
 }
 
+#if defined(CK_F16_TILE_4X4) && defined(__AVX512F__)
+static void ck_f16_tile_rows(int begin, int end, void *opaque)
+{
+    const ck_gemm_f16_input_fp16_args_t *args = opaque;
+    const int M = args->M, N = end - begin, K = args->K;
+    const int K16 = K / 16 * 16;
+    const uint16_t *W = args->W;
+    const float *X = args->X + (size_t)begin*K;
+    float *Y = args->Y + (size_t)begin*M;
+    int first = 0;
+    /* Reuse each conversion across four inputs. A lane sees exactly the
+     * original sequence of FMAs and the same final horizontal reduction. */
+    if (K16 == K && M >= 4) {
+        for (; first + 3 < N; first += 4) {
+#ifdef CK_VISION_TILE_PROBE
+            CK_VISION_TILE_PROBE();
+#endif
+            int row = 0;
+            for (; row + 3 < M; row += 4) {
+                __m512 acc[4][4] = {0};
+                for (int k = 0; k < K; k += 16) {
+                    __m512 x[4];
+                    for (int t = 0; t < 4; ++t)
+                        x[t] = _mm512_loadu_ps(X + (size_t)(first+t)*K + k);
+                    for (int r = 0; r < 4; ++r) {
+                        const uint16_t *w = W + (size_t)(row+r)*K + k;
+                        __m512 v = _mm512_cvtph_ps(_mm256_loadu_si256((const __m256i *)w));
+                        for (int t = 0; t < 4; ++t)
+                            acc[r][t] = _mm512_fmadd_ps(v, x[t], acc[r][t]);
+                    }
+                }
+                for (int r = 0; r < 4; ++r)
+                    for (int t = 0; t < 4; ++t)
+                        Y[(size_t)(first+t)*M + row+r] = _mm512_reduce_add_ps(acc[r][t]);
+            }
+            for (; row < M; ++row)
+                for (int t = 0; t < 4; ++t)
+                    gemv_f16_avx512(Y + (size_t)(first+t)*M + row,
+                                    W + (size_t)row*K, X + (size_t)(first+t)*K, 1, K);
+        }
+    }
+    if (first < N)
+        gemm_f16_avx512(Y + (size_t)first*M, W, X + (size_t)first*K, M, N-first, K);
+}
+#endif
+
 /* The mixed-input provider is selected by the circuit. It must not
  * change the rounding policy of other FP16 projections in this engine. */
 static void ck_f16_wide_rows(int begin, int end, void *opaque)
@@ -1013,7 +1055,15 @@ void gemm_nt_f16_fp32_input(const float *A, const void *B, const float *bias,
     int active = pool ? ck_threadpool_n_threads(pool) : 1;
     if (active > M) active = M;
     if (active > 1 && !ck_threadpool_in_dispatch(pool) && (size_t)M * N > 4096) {
-        ck_threadpool_parallel_for_n(pool, active, 0, M, 1, ck_f16_wide_rows, &args);
+        void (*work)(int, int, void *) = ck_f16_wide_rows;
+        int grain = 1;
+#if defined(CK_F16_TILE_4X4) && defined(__AVX512F__)
+        if (CK_F16_TILE_4X4(M, N, K, active)) {
+            work = ck_f16_tile_rows;
+            grain = 4;
+        }
+#endif
+        ck_threadpool_parallel_for_n(pool, active, 0, M, grain, work, &args);
     } else {
         ck_f16_wide_rows(0, M, &args);
     }

@@ -152,6 +152,7 @@
     "function": "rmsnorm_backward_int8",
     "c_declaration": "void rmsnorm_backward_int8(const int8_t *d_output, const int8_t *input, const float *gamma, const float *rstd_cache, int8_t *d_input, float *d_gamma, int tokens, int d_model, int aligned_embed_dim, float *scratch_d_output, float *scratch_input, float *scratch_d_input);",
     "sources": [
+      "src/ckernel_strict.c",
       "src/kernels/rmsnorm_kernels_int8.c",
       "src/kernels/rmsnorm_kernels.c"
     ],
