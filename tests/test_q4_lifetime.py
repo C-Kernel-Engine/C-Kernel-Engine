@@ -72,3 +72,13 @@ def test_native_borrowed_cache(tmp_path):
                            '--count','2','--n','1024','--k','1024'],
                           env=env, capture_output=True, text=True, timeout=60, check=True)
     assert proc.stdout.count('"exact": true') == 4
+
+
+def test_live_cache_prediction():
+    from benchmarks.lifetime_review import memory_forecast
+    d = SimpleNamespace(sliding=[True, True, True, False]*13)
+    plan = q4_tail_schedule(8194, [(8192,4096)]*52, panel_budget=1 << 30)
+    estimate = memory_forecast(d, plan, 4096, 8194)
+    assert estimate['panels'] == 1035075584
+    assert estimate['live_cache'] == (39*2048+13*8194)*2048
+    assert estimate['estimated_anon'] == 4096+estimate['live_cache']+estimate['panels']

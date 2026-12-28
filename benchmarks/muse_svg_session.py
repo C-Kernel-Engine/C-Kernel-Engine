@@ -1,5 +1,6 @@
 """Run the frozen SVG task through CKE's experimental Muse Glimmer 1.5 GGUF decoder."""
 import argparse
+import ctypes as ct
 import hashlib
 import json
 import os
@@ -99,7 +100,14 @@ def main():
     decoder = muse.Decoder(r, muse.bind_engine(a.engine.resolve()), len(ids)+a.limit-1)
     generated, steps, chunks = [], [], []
     batches = [min(256, len(ids)-i) for i in range(0, len(ids), 256)]
+    counter = getattr(decoder.lib, 'ck_q4k_transient_tail_releases', None)
+    if counter is not None:
+        counter.argtypes = []
+        counter.restype = ct.c_size_t
+        initial = counter()
     if a.x8_panel_mib is not None:
+        if counter is None:
+            p.error('rebuild the engine with transient Q4 tail support')
         from benchmarks.lifetime_review import panel_plan
         if (a.x8_panel_mib <= 0 or int(ctx['workers'] or 0) < 2
                 or not decoder.lib.ck_q4k_packed_vnni_x8_available()
@@ -112,6 +120,23 @@ def main():
         os.environ['CK_EXPERIMENTAL_TRANSIENT_Q4_TAIL'] = str(int(plan['transient_tail']))
     ctx['tail_override'] = os.getenv('CK_EXPERIMENTAL_TRANSIENT_Q4_TAIL')
     ctx['runner'] = ledger.fingerprint(__file__)
+    if a.source_review:
+        from benchmarks import scheduler_probe
+        from benchmarks.lifetime_review import memory_forecast, panel_plan, resident_anon
+        if (a.x8_panel_mib is not None or (
+                counter is not None and int(ctx['workers'] or 0) > 1
+                and decoder.lib.ck_q4k_packed_vnni_x8_available()
+                and not decoder.lib.ck_q4k_packed_vnni_x16_available()
+                and not os.getenv('CK_DISABLE_Q4K_VNNI_X8_PREFILL')
+                and not ctx['tail_override'])):
+            geometry = ctx.get('q4_plan') or panel_plan(decoder, len(ids), 1 << 60)
+            if geometry['batches'] == batches:
+                estimate = memory_forecast(decoder, geometry, resident_anon(), len(ids))
+                ctx['memory_prediction'] = ledger.save(
+                    'muse-glimmer-1.5', 'prefill_memory_prediction', ctx, {}, estimate)
+                print('memory prediction', estimate, flush=True)
+        host = scheduler_probe.host(ctx['affinity'])
+        workers = scheduler_probe.workers()
     for size in batches:
         pos = decoder.pos
         chunk = ids[pos:pos+size]
@@ -119,6 +144,15 @@ def main():
         logits = decoder.step(chunk, logits=pos+len(chunk) == len(ids))
         chunks.append(time.perf_counter()-start)
         print('prefill', decoder.pos, sum(chunks), flush=True)
+    if a.source_review:
+        observed = resident_anon()
+        ctx['prefill_pressure'] = scheduler_probe.host_delta(host, scheduler_probe.host(ctx['affinity']))
+        ctx['prefill_workers'] = scheduler_probe.delta(workers, scheduler_probe.workers())
+        if 'memory_prediction' in ctx:
+            ctx['prefill_anon'] = observed
+            ctx['memory_error_bytes'] = observed-estimate['estimated_anon']
+    if counter is not None:
+        ctx['q4_tail_releases'] = counter()-initial
     samples = {'prefill_chunks': chunks}
     if a.decode_budget_mib:
         start = time.perf_counter()

@@ -748,7 +748,12 @@ A positive deficit means even the estimated bounded payload cannot fit.
 If the final chunk has fewer than 16 rows, the experimental schedule moves
 16 rows from the preceding full chunk into the last chunk. This preserves
 the positions of the residual rows. The new chunk boundaries still require
-a full numerical comparison. Cache hits remain borrowed. Only an unpublished
+a full numerical comparison. The source-review runner stores an estimate
+of anonymous memory in SQLite before prefill. It adds the live FP32 KV payload
+and panel estimate to the initial anonymous footprint. The observed difference
+also includes temporary workspaces and allocator behavior. Check the submitting
+thread's <code>q4_tail_releases</code> counter to confirm execution.
+Cache hits remain borrowed. Only an unpublished
 allocation owned by the call may be freed after the final worker joins.</p>
 <pre><code>CK_NUM_THREADS=4 python benchmarks/q4_tail_probe.py build/libckernel_engine.so
 python benchmarks/lifetime_review.py &gt; audit.txt

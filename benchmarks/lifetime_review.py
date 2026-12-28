@@ -53,3 +53,17 @@ def panel_plan(decoder, tokens, budget):
         if n >= 512:
             weights[w.ctypes.data] = (n, packed_width//144*256)
     return q4_tail_schedule(tokens, weights.values(), panel_budget=budget)
+
+
+def memory_forecast(decoder, plan, private, tokens):
+    """End-of-prefill footprint proxy including live KV and final panel high water."""
+    from version.v8.scripts.performance_planner_v8 import mixed_ring_work
+    kv = mixed_ring_work(tokens, 0, tokens, 2048, decoder.sliding, 32, 2, 128)
+    panels = plan['transient_peak'] if plan['transient_tail'] else plan['cached_peak']
+    return dict(initial_anon=private, live_cache=kv['cache_bytes'], panels=panels,
+                estimated_anon=private+kv['cache_bytes']+panels)
+
+
+def resident_anon():
+    return next(int(s.split()[1])*1024 for s in Path('/proc/self/status').read_text().splitlines()
+                if s.startswith('RssAnon:'))

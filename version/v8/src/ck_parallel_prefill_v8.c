@@ -2170,6 +2170,14 @@ static void work_q4_pack(int ith, int nth, void *opaque)
               (int)(stop - row), job->k);
 }
 
+/* Count completed ownership transfers on the submitting thread only. */
+static _Thread_local size_t ck_tail_releases;
+
+size_t ck_q4k_transient_tail_releases(void)
+{
+    return ck_tail_releases;
+}
+
 static void *ck_get_q4k_packed_meta_x8(const void *B, int N, int K, void **owned)
 {
     if (!B || N <= 0 || K <= 0 || (K % QK_K) != 0) return NULL;
@@ -4231,7 +4239,10 @@ void gemm_nt_q4_k_q8_k_pairwise_split_min_parallel_dispatch(
         }
     }
     /* All residual GEMV dispatches have joined. Never free a borrowed hit. */
-    free(owned_tail);
+    if (owned_tail) {
+        free(owned_tail);
+        ++ck_tail_releases;
+    }
 }
 
 typedef void (*ck_quantized_gemm_dispatch_t)(

@@ -20,6 +20,9 @@ def run(lib, matrices, m, k, transient):
     fn = lib.gemm_nt_q4_k_q8_k_pairwise_split_min_parallel_dispatch
     fn.argtypes = [ct.c_void_p]*4+[ct.c_int]*3
     fn.restype = None
+    count = lib.ck_q4k_transient_tail_releases
+    count.argtypes = []
+    count.restype = ct.c_size_t
     clear = lib.ck_parallel_prefill_release_transient_caches
     clear.restype = None
     clear()
@@ -46,12 +49,16 @@ def run(lib, matrices, m, k, transient):
     try:
         for w in matrices:
             call(w, m-m%4)
+        initial = count()
         before = anon()
         times, digests = [], []
         for w in matrices:
             times.append(call(w, m))
             digests.append(hashlib.sha256(y).hexdigest())
         after = anon()
+        released = count()-initial
+        if released != (len(matrices) if transient and m%4 else 0):
+            raise RuntimeError('unexpected number of released tail panels')
         # Materialize one cached tail, then borrow it twice and clear it once.
         os.environ['CK_EXPERIMENTAL_TRANSIENT_Q4_TAIL'] = '0'
         call(matrices[0], m)
@@ -60,7 +67,9 @@ def run(lib, matrices, m, k, transient):
             call(matrices[0], m)
             if hashlib.sha256(y).hexdigest() != digests[0]:
                 raise ValueError('borrowed tail changed output')
-        return times, dict(hashes=digests, before=before, after=after)
+        if count()-initial != released:
+            raise RuntimeError('a borrowed cache hit was freed')
+        return times, dict(hashes=digests, before=before, after=after, releases=released)
     finally:
         clear()
 
