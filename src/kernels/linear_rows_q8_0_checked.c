@@ -167,6 +167,20 @@ static int linear_rows_q8_0_checked(const float *input, size_t input_elements,
         memcpy(output, staged, out * sizeof(float));
         return 0;
     }
+    /* Parallelize wide single-token projections, including shared experts.
+     * Publish the private row only after all channels have passed. */
+    if (!activation && rows == 1 && width >= 256 && out >= 1024 && out <= 4096) {
+        float staged[4096];
+        struct q8_projection task = {
+            .weights = packed, .input = input, .staged = (unsigned char *)staged,
+            .width = width, .channels = channels, .row_bytes = row_bytes,
+        };
+        atomic_init(&task.failed, 0);
+        ck_checked_parallel_for(out, 64, q8_projection_dot, &task);
+        if (atomic_load_explicit(&task.failed, memory_order_relaxed)) return -3;
+        memcpy(output, staged, out * sizeof(float));
+        return 0;
+    }
     /* Partition outputs, never the reduction. Without scratch the complete
      * validation pass must succeed before any worker publishes a result. */
     if (!activation && out >= 8192) {

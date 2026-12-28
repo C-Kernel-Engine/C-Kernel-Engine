@@ -9,6 +9,86 @@ from version.v8.scripts.performance_planner_v8 import (
 )
 
 
+def test_engine_pair_sibling_activity(tmp_path):
+    from benchmarks.replay_engine_pair import busy_fraction, sibling_cpus
+
+    assert sibling_cpus({0}, tmp_path) is None
+    for cpu in (0, 1):
+        d = tmp_path / f"cpu{cpu}" / "topology"
+        d.mkdir(parents=True)
+        (d / "thread_siblings_list").write_text("0-1,8,9")
+    assert sibling_cpus({0, 1}, tmp_path) == {8, 9}
+    assert busy_fraction(None, None) is None
+    assert busy_fraction((4, 10), (4, 10)) is None
+    assert busy_fraction((4, 10), (10, 20)) == .6
+
+
+def test_provisioned_engine_pair(tmp_path):
+    """Optional dedicated-runner gate. Never time a shared CI host by default."""
+    import json
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    names = ("CK_REPLAY_BUNDLE", "CK_REPLAY_BASELINE", "CK_REPLAY_CANDIDATE")
+    if not any(os.getenv(name) for name in names):
+        pytest.skip("paired CPU bundles not provisioned")
+    if not all(os.getenv(name) for name in names):
+        pytest.fail("set all three CK_REPLAY paths")
+    driver = Path(__file__).resolve().parents[1] / "benchmarks" / "replay_engine_pair.py"
+    for prompt, decode in ((100, 32), (1000, 0)):
+        output = tmp_path / f"pair-{prompt}.json"
+        subprocess.run([sys.executable, str(driver), *(os.environ[name] for name in names),
+                        "--prompt", str(prompt), "--decode", str(decode),
+                        "--output", str(output)], check=True, timeout=1800)
+        report = json.loads(output.read_text())
+        assert report["decode_steps"] == decode
+        assert ("decode" in report) == bool(decode)
+
+
+def test_engine_pair_rejects_transient_divergence_and_phase_regression():
+    from benchmarks.replay_engine_pair import compare
+
+    base = dict(logits=["abc", "def", "ghi"], samples_ns=[[10, 20]] * 3, sibling_cpus=[])
+    fast = dict(base, samples_ns=[[5, 19]] * 3)
+    assert compare(base, fast, 100, 2, 0)["passed"]
+    quiet = dict(base, sibling_cpus=[8], sibling_busy_fraction=[.01] * 3)
+    busy = dict(fast, sibling_cpus=[8], sibling_busy_fraction=[.01, .87, .01])
+    assert compare(quiet, quiet, 100, 2, .05)["passed"]
+    assert not compare(quiet, busy, 100, 2, .05)["passed"]
+    assert not compare(quiet, dict(busy, sibling_busy_fraction=[]), 100, 2, .05)["passed"]
+    different = dict(fast, logits=["abc", "xyz", "ghi"])
+    row = compare(base, different, 100, 2, 0)
+    assert not row["passed"] and row["first_different_committed_length"] == 101
+    slow = dict(base, samples_ns=[[4, 22]] * 3)
+    assert not compare(base, slow, 100, 2, .05)["passed"]
+    with pytest.raises(ValueError):
+        compare(base, dict(fast, logits=[]), 100, 2, .05)
+    with pytest.raises(ValueError):
+        compare(base, fast, 100, 2, math.nan)
+
+
+def test_lookahead_needs_a_confirmed_direct_reader_and_spare_capacity():
+    from version.v8.scripts.performance_planner_v8 import weight_lookahead
+
+    entries = [dict(name=x, offset=1024*i, size=1024) for i, x in enumerate("abc")]
+    ops = [dict(idx=0, function="first", args=[dict(name="W", weight_ref="a")]),
+           dict(idx=1, function="direct", args=[dict(name="W", weight_ref=x) for x in "abc"]),
+           dict(idx=2, function="repack", args=[dict(name="W", weight_ref="c")])]
+    ir = dict(memory=dict(weights=dict(entries=entries, size=3072)), operations=ops)
+    config = dict(direct={("direct", "W")}, free_bytes=2048, spare_gbs=8, lead_ns=160, line_bytes=64)
+    assert weight_lookahead(ir, **config) == [
+        dict(after_idx=0, consumer_idx=1, weight_ref="b", probe_bytes=1024),
+        dict(after_idx=0, consumer_idx=1, weight_ref="c", probe_bytes=128)]
+    for key in ("free_bytes", "lead_ns", "spare_gbs"):
+        assert not weight_lookahead(ir, **dict(config, **{key: 0}))
+    assert not weight_lookahead(ir, **dict(config, direct=set()))
+    entries[2]["size"] += 1
+    with pytest.raises(ValueError):
+        weight_lookahead(ir, **config)
+
+
 def test_packed_bytes_include_metadata_and_output():
     four = q6_prefill(4, 10240, 5120)
     assert four["payload_bytes"] == dict(q6_k=43_008_000, q8_k=23_360, fp32=163_840)
