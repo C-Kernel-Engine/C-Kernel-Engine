@@ -1099,6 +1099,79 @@ taskset -c 0-7 make performance-plan-q6 PLAN_ARGS="--threads 8 --profile build/c
     It helps wide Q6_K shapes such as Nanbeige MLP-down, but can regress narrower Qwen2/Gemma/Qwen3.5 shapes.
   </div>
 
+  <h2 id="mixed-prefill">Plan Q5_K jobs and compare Q4_K placement</h2>
+  <p>Start with the lowered prefill call list and the number of rows that
+    actually ran. A 512-token allocation can serve a 128-row prompt.
+    Supply the row count of one batched call. Split prompts, padding and
+    cached prefixes can make that count different from the prompt length.</p>
+  <pre><code>make performance-plan-mixed PLAN_ARGS="--call-ir build/model/lowered_prefill_call.json --rows 128 --placement --iters 15"
+taskset -c 0-15 make performance-plan-mixed PLAN_ARGS="--call-ir build/model/lowered_prefill_call.json --rows 128 --header build/q5-local.h --iters 20"</code></pre>
+  <p>Use a Linux AVX2/FMA host and adjust the second mask to your physical
+    cores. Save <code>build/mixed_prefill.json</code> between runs. Add
+    <code>--ck-profile trace.json --ck-wall-ms 158.577</code> inside
+    <code>PLAN_ARGS</code> with the wall time from that exact trace to
+    rank observed costs by shape. Check the call list and trace came from
+    the same build. Synthetic measurements remain separate.</p>
+  <ul>
+    <li>Placement uses one allowed thread per core and separate processes
+      for cache domains, core classes and the full mask. Compare both seeds.
+      The weighted sum of default projection medians excludes attention,
+      recurrent work, first-use packing and other prefill costs.</li>
+    <li>Q4_K preserves the pairwise split-min provider. Inspect its observed
+      path, complete four-row groups, residual GEMV rows and possible x8
+      and x16 weight footprints. To test the packed 16-lane, four-row
+      kernel as well, add <code>--q4-x16</code> on an AVX-512 VNNI CPU.
+      The probe skips tails, existing map routes and worker counts above
+      24. It records first use separately and selects on warm calls.
+      Include the extra packed weights and first-use cost in deployment tests.</li>
+    <li>Prepared Q5_K needs 64–256 rows and sufficient canonical Q8_K scratch.
+      The planner ranks 16, 32, 64 and 128 columns per job using private L2
+      fit, final-wave utilization and job count. It times each width with
+      serial and parallel row conversion against the stock 64-column route.</li>
+  </ul>
+  <p>Only the single-mask command can write a new local header. Candidate
+    outputs must match the same dispatcher's bytes. The selection requires
+    at least 1.05× paired and aggregate median speedup on both inputs and
+    wins on at least 80% of holdout rounds. A recompiled proposal must pass
+    again on two fresh inputs. No winner leaves the header absent.</p>
+  <p>To test a winner, set <code>CK_V8_EXTRA_CFLAGS="-include $PWD/build/q5-local.h"</code>
+    for a separate <code>ck_run_v8.py run</code> build with the same CPU
+    mask and worker count. The lookup checks shape and pool size. Recalibrate
+    when the machine, affinity or build changes. Compare whole prompt latency,
+    logits and state with the original build before deployment. The default
+    build reads no local schedule. Cross-engine comparisons still follow
+    each model's numerical contract.</p>
+
+  <h3>Ryzen replay, 27 December 2026</h3>
+  <p>On a 9950X3D with 16 workers, Qwen3.5 0.8B Q4_K_M used two prepared
+    Q5_K shapes. For 128 rows the 1,024 × 2,048 projection passed compiled
+    replay with 16-column jobs and parallel conversion. The 6,144 × 1,024
+    projection kept the default after its initial gain faded on the second
+    input. The selected kernel's 1.57× holdout speedup translated to a
+    1.04× median paired speedup for the whole prefill.</p>
+  <p>Median time to first logits moved from 139.2 to 132.2 ms in the
+    lower-load series. The planned build won 14 of 16 pairs. Logits, KV,
+    convolution and recurrent state matched at all nine positions.
+    Both builds saw stalls on this shared host. The
+    <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/docs/notes/artifacts/mixed_prefill_ryzen_2026-12-27.json">raw replay results</a>
+    include the two busier series and all outliers. This result covers one
+    synthetic prompt and one CPU placement.</p>
+
+  <p>After the packed Q4_K planner landed, we repeated the comparison
+    on <code>b5f7b23a94</code> with <code>--q4-x16</code>. Five Q4_K
+    shapes and one Q5_K shape passed compiled replay. Additional Q4_K
+    packs could consume up to 142 MiB. On a fresh process, median prefill
+    was 134.8 ms with stock dispatch and 134.0 ms with the combined plan
+    (9 of 16 wins). That small difference is inconclusive. In a separate
+    repeated-prompt run, the median of process medians fell from 151.8 to
+    130.2 ms (6 of 8 wins). Each process reused its weights and reset KV
+    and recurrent state before each repeat. Keep these results separate
+    from the earlier Q5_K-only build and from first-use latency.</p>
+  <p>On the same updated revision a separate Q5_K-only control moved
+    from 136.7 to 133.2 ms (10 of 16 pairs). Both fresh-process effects
+    were small. Recheck the full request on the deployment host before
+    using either schedule.</p>
+
   <h2 id="provider-impact">Choose what to optimize first</h2>
   <p>Use one serial, non-overlapping CK_PROFILE capture from a generated model.
     Record elapsed wall time around the same invocation. Replace the example

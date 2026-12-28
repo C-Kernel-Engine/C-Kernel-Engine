@@ -948,8 +948,16 @@ class DirectLayoutAttentionTests(unittest.TestCase):
         def half_pointer(values):
             return (ctypes.c_uint16 * len(values)).from_buffer(values)
 
-        old_threads = os.environ.get("CK_NUM_THREADS")
-        os.environ["CK_NUM_THREADS"] = "4"
+        # Pool creation caches the thread setting independently of the
+        # environment. Earlier attention cases may have used a larger pool.
+        destroy = self._lib.ck_threadpool_global_destroy
+        destroy.argtypes = []
+        destroy.restype = None
+        configure = self._lib.ck_set_num_threads
+        configure.argtypes = [ctypes.c_int]
+        configure.restype = None
+        destroy()
+        configure(4)
         try:
             status = self._lib.attention_forward_causal_head_major_gqa_prefill_append_f16cache_qtile64_schedule(
                 float_pointer(q), half_pointer(k), half_pointer(v),
@@ -996,10 +1004,8 @@ class DirectLayoutAttentionTests(unittest.TestCase):
             self.assertEqual(status, 0)
             self.assertEqual(fallback.tobytes(), baseline.tobytes())
         finally:
-            if old_threads is None:
-                os.environ.pop("CK_NUM_THREADS", None)
-            else:
-                os.environ["CK_NUM_THREADS"] = old_threads
+            destroy()
+            configure(0)
 
     def test_segmented_prefill_matches_independent_segment_calls_bit_exactly(self):
         heads, kv_heads, tokens, dim = 4, 2, 75, 16
