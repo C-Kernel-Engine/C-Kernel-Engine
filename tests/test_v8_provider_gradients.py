@@ -187,6 +187,41 @@ def test_shared_gradient(engine):
         check(result, t.grad)
 
 
+def replay_backward(root, spec, args):
+    """Run the same numerical oracle through a standalone emitted consumer."""
+    from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_provider_replay
+
+    provider = spec["id"]
+    path = root / provider
+    path.mkdir()
+    abi = spec["call_abi"]["params"]
+    declarations = spec["impl"]["c_declaration"].split("(", 1)[1].split(")")[0].split(",")
+    params = []
+    for param, declaration in zip(abi, declarations, strict=True):
+        name = param["name"]
+        assert declaration.endswith(name)
+        params.append({"name": name, "c_type": declaration.removesuffix(name).strip()})
+    entry = {"function": f"ck_replay_{provider}", "params": params}
+    call = {
+        "template_op_id": "backward",
+        "function": spec["impl"]["function"],
+        "call_abi": {"kernel_id": provider, "source_file": f"{provider}.json"},
+        "args": [{"name": p["name"], "source": p["source"], "expr": p["name"]} for p in abi],
+        "returns_status": False,
+    }
+    _, _, _, library, _ = compile_checked_provider_replay(
+        path, entry, [call], mode="backward", provider_warnings="report")
+    assert invoke(library, entry["function"], *args, status=True) == 0
+
+
+def test_generated_backward(tmp_path):
+    test_add_vjp(tmp_path)
+    for provider in ACTIVATIONS:
+        test_activation_vjp(tmp_path, provider)
+    for provider in FROZEN_GEMMS:
+        test_frozen_gemm_vjp(tmp_path, provider)
+
+
 def invoke_backward(engine, provider, **buffers):
     path = Path(__file__).resolve().parents[1] / "version/v8/kernel_maps"
     spec = json.loads((path / f"{provider}.json").read_text())
@@ -194,14 +229,20 @@ def invoke_backward(engine, provider, **buffers):
     params = spec["call_abi"]["params"]
     assert set(buffers) == {p["name"] for p in params}
     args = [buffers[p["source"].split(":")[1]] for p in params]
-    invoke(engine, spec["impl"]["function"], *args)
+    if isinstance(engine, Path):
+        replay_backward(engine, spec, args)
+    else:
+        invoke(engine, spec["impl"]["function"], *args)
     return spec
 
 
-@pytest.mark.parametrize("provider", [
+ACTIVATIONS = [
     "relu_backward", "relu_backward_bf16", "sigmoid_backward", "sigmoid_backward_bf16",
     "gelu_backward_exact", "gelu_backward_exact_bf16", "swiglu_backward", "swiglu_backward_bf16",
-])
+]
+
+
+@pytest.mark.parametrize("provider", ACTIVATIONS)
 def test_activation_vjp(engine, provider):
     op = provider.split("_")[0]
     bf16 = provider.endswith("_bf16")
@@ -252,9 +293,12 @@ def test_add_vjp(engine):
     np.testing.assert_array_equal(db, bf16_bits(b.grad))
 
 
-@pytest.mark.parametrize("provider", [
+FROZEN_GEMMS = [
     f"gemm_{q}_backward" for q in ("q4_0", "q4_1", "q5_0", "q5_1", "q8_0", "q4_k")
-])
+]
+
+
+@pytest.mark.parametrize("provider", FROZEN_GEMMS)
 def test_frozen_gemm_vjp(engine, provider):
     from tests.test_v8_packed_lora_training import block, FORMATS
 

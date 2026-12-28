@@ -81003,7 +81003,31 @@
             "requires_prepared_format": "q5_k_expanded_integer_metadata_v1",
             "activation_preparation": "q8_k_once_per_call",
             "work_partition": "independent_output_columns",
-            "tile_n": 64
+            "tile_n": 64,
+            "local_geometry": {
+              "build_guard": "CK_Q5_GEOMETRY_V1",
+              "tile_n_candidates": [
+                16,
+                32,
+                64,
+                128
+              ],
+              "activation_partition": [
+                "serial_rows",
+                "parallel_rows"
+              ],
+              "match": [
+                "M",
+                "N",
+                "K",
+                "pool_threads"
+              ],
+              "requires": [
+                "prepared_weight",
+                "canonical_q8_k_scratch",
+                "no_bias"
+              ]
+            }
           },
           {
             "name": "avx2_prepared_m4",
@@ -189428,6 +189452,8 @@
         "function": "swiglu_backward",
         "c_declaration": "void swiglu_backward(const float *input, const float *d_output, float *d_input, int tokens, int dim);",
         "sources": [
+          "src/ckernel_strict.c",
+          "src/kernels/sigmoid_kernels.c",
           "src/kernels/swiglu_kernels.c"
         ],
         "variants": [
@@ -189551,6 +189577,7 @@
         "function": "swiglu_backward_bf16",
         "c_declaration": "void swiglu_backward_bf16(const uint16_t *input, const uint16_t *d_output, uint16_t *d_input, int tokens, int dim);",
         "sources": [
+          "src/kernels/sigmoid_kernels.c",
           "src/kernels/swiglu_kernels_bf16.c"
         ],
         "variants": [
