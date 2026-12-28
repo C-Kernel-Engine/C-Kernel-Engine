@@ -645,6 +645,50 @@ python benchmarks/rebuild_generated_session.py &quot;$REPORT_ID&quot; --require-
 <p>Calibration rotates four prompt lengths for twelve rounds. The 128-token example uses lengths 64, 192, 96 and 160. With the provisional 64-row alignment, only 64 and 192 have the same residue as 128. Those two estimate prefill and total. The other pair still tests for a tail penalty. Decode uses all four. At 256 tokens with step 64 all four neighbors match. The temporal check compares the first six and last six anchor measurements as well as alternating samples. Drift, disagreement, jitter or phase error over 5% blocks acceptance. The benchmark treats this alignment as a hypothesis. The benchmark does not modify production dispatch.</p>
 <p>Use the SQLite snapshot and explicit IDs for replay. The tools verify content hashes, correction exclusions, linked scopes, recalculated forecasts and target results. Session replay also rebuilds the three timing series from the five individual step durations. The ledger retains misses and failed numerical comparisons. A raw generated session excludes CLI, REPL, training and multimodal preprocessing costs.</p>
 
+<h2 id="svg-workloads">Compare engineering SVG generation across models</h2>
+<p>Start with the
+<a href="qwen38-generated-artifacts.html">published Qwen3.8 27B diagrams</a>.
+The frozen RoPE task includes the original C implementation. Every model sees
+identical source text. Each uses its own tokenizer and chat template. This avoids
+comparing explanations of different model-generated programs. The six dossier
+tasks require the archived input files matching <code>benchmarks/svg_tasks/catalog.json</code>.
+The final instructions alone omit the reference material. The reference tokenizer
+consumed 131072 tokens per dossier. Other tokenizers can require more space.</p>
+<p>Install defusedxml, CairoSVG and Pillow for preview checks. Use a trusted
+generated bundle and an empty output path. Choose a CPU set and a context
+appropriate to the bundle. The native file input rejects a prompt that would
+need shortening to leave room for the requested answer.</p>
+<pre><code>make ck-cli-v8
+export CK_PERFORMANCE_LEDGER="$PWD/svg.sqlite3" OPENBLAS_NUM_THREADS=1
+taskset -c 0-15 python benchmarks/svg_workload.py --ck-cli build/ck-cli-v8 \
+  --model qwen38-27b --bundle "$BUNDLE" --task rope_simd --context 65536 \
+  --limit 32768 --out qwen-svg</code></pre>
+<p>For Muse Glimmer 1.5, use the experimental CKE GGUF decoder with its matching
+tokenizer and trusted CKE engine. It requires gguf, tokenizers and Jinja2.
+The default reasoning effort is low. Record the effort and output cap with each
+comparison. For either command use <code>--task rope-long-context --corpus "$CORPUS"</code>
+to read the archived RoPE dossier instead of the included SIMD prompt.</p>
+<pre><code>CK_NUM_THREADS=16 OMP_NUM_THREADS=16 taskset -c 0-15 \
+  python benchmarks/muse_svg_session.py --model "$MUSE_GGUF" \
+  --tokenizer "$MUSE_TOKENIZER" --engine "$ENGINE" --task rope_simd \
+  --limit 32768 --effort low --out muse-svg</code></pre>
+<p>Compare time to a complete usable artifact alongside prompt throughput, decode
+throughput, stop reason and token counts. Muse records each 256-token prefill chunk
+and each subsequent single-token forward pass. Its first sampled token uses the
+last prefill logits. Native CLI traces use their own timing boundaries. Token rates
+from different vocabularies and execution paths cannot qualify compiler dispatch.
+Retain the SQLite database, raw answers and trace files. These may contain private
+intermediate text. Share only reviewed artifacts.</p>
+<p>Replay an answer offline using the command below. The renderer accepts a static
+subset of SVG and writes a PNG preview. A nonuniform image only establishes that
+something was drawn. Inspect overlapping text, clipped labels, arrow directions
+and arithmetic against the source. In particular, both C functions reject odd
+rotary dimensions. Check the separate multiply and add operations, the eight
+pairs in each AVX2 iteration, the in-place loads and the scalar tail.
+The strict label check can miss accurate paraphrases. Keep the original score
+and document the review separately.</p>
+<pre><code>python benchmarks/score_svg_workload.py muse-svg/response.txt review.png --task rope_simd</code></pre>
+
 <h2 id="dense-27b">Profile Qwen3.8 27B Dense on a shared CPU</h2>
 <p>Use the resident adapters described below, rebuilt with the optional worker argument.
 Pin an independently verified GGUF and BUMP conversion pair using
