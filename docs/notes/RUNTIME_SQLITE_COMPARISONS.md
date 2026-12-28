@@ -115,3 +115,72 @@ In ten paired runs of the 1024-row Qwen3.8 fixture, the combined changes
 gave 3.22x speedup over 408219e862 on Intel. On Ryzen the packing and
 masking changes gave 1.46x over the tile skip alone. Each comparison retained
 bitwise CKE results. These baselines differ and cannot rank the processors.
+
+## Qwen3.8 27B forced-token diagnostic
+
+This separate run used the ggml-org Q4_K_M variant and the recompiled
+October 13 CKE 16K artifact with b82e81cbfe. The external model run used the
+installed llama.cpp Zen 5 build (checkout f3e1828164) and ik_llama.cpp
+2bdaeff87b. The upstream model binary differs from the attention probe pin.
+Each runtime ran on Ryzen cores 8-15 with eight workers and a 16K context.
+The two GGUF adapters requested CPU flash attention. IDs were 100 + (i mod 97),
+then 202 through 205. Copying and hashing logits happened outside the timers.
+
+| Prompt | Runtime | Prefill (s) | First decode (s) | Next three mean (s/token) |
+| ---: | --- | ---: | ---: | ---: |
+| 128 | CKE | 6.125 | 1.473 | 0.427 |
+| 128 | llama.cpp | 3.298 | 0.442 | 0.442 |
+| 128 | ik_llama.cpp | 1.548 | 0.416 | 0.415 |
+| 512 | CKE | 20.474 | 1.501 | 0.433 |
+| 512 | llama.cpp | 13.342 | 0.442 | 0.442 |
+| 512 | ik_llama.cpp | 5.848 | 0.417 | 0.415 |
+
+CKE matched llama.cpp FP32 logits bitwise at all ten positions. All three
+agreed on top one. The maximum absolute difference from ik_llama.cpp was
+0.6763. One request per length on a shared host cannot establish a gate pass.
+CKE reset its cache between prompts. Each GGUF request used a fresh process.
+The ledger keeps the observations unscored. Include the first decode in
+request totals even when reporting the later steps separately.
+
+Linux perf at 499 Hz on a separate 128-row replay attributed 46.86% of
+22,450 prefill samples to Q8 m2n4, 30.85% to Q4 x8 compute and 13.79% to
+VNNI x8 packing. Of 5,605 samples on the first decode, 65.17% were in
+`pack_q4_k_to_packed_meta_x8`. For decode steps two through four, Q4 packed
+GEMV took 55.01% and Q8 AVX512 dot took 35.84% of 5,217 samples. The
+profiled output matched the uninstrumented CKE hash. Sample shares are
+phase-specific CPU observations, not guaranteed wall-time savings.
+
+### Direct Q4 decode probe
+
+The existing direct path cut first decode to 0.428 s but changed logits by
+up to 0.403. Reject that substitution. The experimental probe retains the x8
+integer sum per 256 values and separate FP32 FMA chains for values and minima.
+It streams Q4 blocks directly. It does not allocate or populate a packed view.
+
+Build and check on a machine supporting AVX512F, VNNI, VL and FMA. Use the
+matching native library on the Ryzen x8 route. Run the checker with the
+two libraries loaded separately, without preloading the probe.
+
+```sh
+gcc -O3 -march=native -DCK_TARGET_X86=1 -Iinclude -shared -fPIC \
+  benchmarks/direct_q4_gemv_probe.c -Lbuild -lckernel_engine -o build/probe.so
+for n in 1 8; do
+  LD_LIBRARY_PATH="$PWD/build" CK_NUM_THREADS=$n OPENBLAS_NUM_THREADS=1 \
+    taskset -c 8-15 python benchmarks/check_direct_q4.py \
+    build/libckernel_engine.so build/probe.so
+done
+```
+
+Only in an isolated, trusted replay process, prepend the absolute probe path
+to LD_PRELOAD. Confirm dynamic resolution of the repacked dispatch and verify
+every logit against the original. Do not install this in the serving process.
+The interposer bypasses prepared x16 dispatch and does not implement ISA
+selection. A production change requires a provider route, packed versus
+streamed policy, independent parity and long-session tests.
+
+On the same 27B workload the probe took 0.4205 and 0.4206 seconds on first
+decode. All four decode steps together took 1.676 and 1.677 seconds, versus
+1.661 and 1.661 for ik_llama.cpp. The CKE output matched the original bytes
+at all ten positions. Prefill took 6.053 and 19.518 seconds and remains far
+outside target. This is a single diagnostic per length. Do not award a pass
+or infer a prefill improvement from a decode-only change.
