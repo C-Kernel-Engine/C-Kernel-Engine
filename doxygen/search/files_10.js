@@ -16,9 +16,10 @@ var searchData=
   ['ssm_5fkernels_2ec_13',['ssm_kernels.c',['../ssm__kernels_8c.html',1,'']]],
   ['standardize_5fvector_5ff32_5fchecked_2ec_14',['standardize_vector_f32_checked.c',['../standardize__vector__f32__checked_8c.html',1,'']]],
   ['stream_5fdecode_5fchecked_2ec_15',['stream_decode_checked.c',['../stream__decode__checked_8c.html',1,'']]],
-  ['strided_5funary_5fchecked_2ec_16',['strided_unary_checked.c',['../strided__unary__checked_8c.html',1,'']]],
-  ['swiglu_5fkernels_2ec_17',['swiglu_kernels.c',['../swiglu__kernels_8c.html',1,'']]],
-  ['swiglu_5fkernels_5fbf16_2ec_18',['swiglu_kernels_bf16.c',['../swiglu__kernels__bf16_8c.html',1,'']]],
-  ['system_5ftopology_2ec_19',['system_topology.c',['../system__topology_8c.html',1,'']]],
-  ['system_5ftopology_2eh_20',['system_topology.h',['../system__topology_8h.html',1,'']]]
+  ['stream_5freadout_5fchecked_2ec_16',['stream_readout_checked.c',['../stream__readout__checked_8c.html',1,'']]],
+  ['strided_5funary_5fchecked_2ec_17',['strided_unary_checked.c',['../strided__unary__checked_8c.html',1,'']]],
+  ['swiglu_5fkernels_2ec_18',['swiglu_kernels.c',['../swiglu__kernels_8c.html',1,'']]],
+  ['swiglu_5fkernels_5fbf16_2ec_19',['swiglu_kernels_bf16.c',['../swiglu__kernels__bf16_8c.html',1,'']]],
+  ['system_5ftopology_2ec_20',['system_topology.c',['../system__topology_8c.html',1,'']]],
+  ['system_5ftopology_2eh_21',['system_topology.h',['../system__topology_8h.html',1,'']]]
 ];

@@ -6,6 +6,27 @@ permalink: /q6-prefill-roofline/
 
 <div class="container">
   <h1>Q6_K Prefill Roofline Notes</h1>
+  <section id="resident-q4">
+    <h2>Retain model-owned Q4_K prefill weights across requests</h2>
+    <p>Set <code>CK_PREFILL_RETAIN_Q4_X8=1</code> before loading a regenerated v8
+      runtime to retain the dense VNNI x8 weights admitted at model initialization.
+      Leave it unset or set it to zero for the usual release after prefill.
+      The existing kernel map limits load-time preparation to 2 GiB.
+      Retained packs share the model lifetime and can coexist with decode packs.
+      Budget the extra memory per process. Use immutable weights and unload the
+      model before replacing them. Explicit cache clear and shutdown free all packs.</p>
+    <p>Lazy packs, routed expert packs and other layouts still expire after prefill.
+      This setting preserves weight transforms across independent requests.
+      KV and recurrent state still follow their own reset rules.</p>
+    <p>Test repeated requests in a single process. Reset sequence state and replay
+      identical token IDs. Compare final logits, warm prefill latency, decode latency
+      and peak RSS. Record user cycles only during the measured phase and inspect
+      <code>pack_q4_k_to_packed_vnni_x8</code>. On an eight-core Ryzen 9950X3D
+      placement, Nanbeige4.1 3B Q4_K_M prefill at 100 synthetic tokens fell from 488
+      to 343 ms. At 1,000 tokens the medians were 3.88 and 3.90 seconds.
+      The final logits were byte-identical between CKE configurations at both lengths.
+      Recheck the memory tradeoff on the actual request mix.</p>
+  </section>
   <section id="vision-comparison">
     <h2>Compare CPU vision runtimes and resident replay</h2>
     <p>Run the same receipt question through four local CLIs on Linux. Provision the
@@ -38,6 +59,25 @@ permalink: /q6-prefill-roofline/
       experiment excludes HTTP serving, cross-request prefix reuse and concurrency.</p>
   </section>
 
+  <section id="slab-x8">
+    <h2>Test eight output columns without changing slab order</h2>
+    <p>For AVX512 VNNI with VL and FMA, the integer slab provider shares one
+      unpacked 256-element slab across at least eight input rows. Eight lanes
+      own independent columns. Each lane applies one FP32 FMA per slab and
+      adds bias at the end. The remaining columns use the existing reduction.
+      The temporary codes and scales cost 2,560 bytes per worker. Compile with
+      <code>-DCK_DISABLE_Q6_SLAB_X8</code> for a matched control.</p>
+    <p>For rounded KV and FP32 queries of width 128, stage eight independent
+      scores before the ordered online softmax. Keep the original query or
+      score scaling, scalar exponential and value update order. Workers acquire
+      the team width and dispatch epoch together, so inactive workers can skip
+      jobs without reading a stale descriptor.</p>
+    <p>Run <code>make test-threadpool</code> and
+      <code>python -m pytest tests/test_v8_kernel_dispatch_policy.py tests/test_v8_causal_fp32_attention.py</code>.
+      Compare the same model and forced tokens with fresh KV for each trial.
+      Report prefill and decode separately. More active CPU time can include
+      spin waits, so use elapsed time and verify logits before accepting a change.</p>
+  </section>
   <section id="packed-q4">
     <h2>Profile packed Q4_K prefill</h2>
     <p>Build the normal engine first. Pin one hardware thread per physical core and use the same worker count and CPU set when replaying the profile. This example uses the two CCDs of a Ryzen 9950X3D.</p>
@@ -51,6 +91,35 @@ make -B CC="gcc -include $PWD/build/q4-local.h" build/libckernel_engine.so</code
     <pre><code>taskset -c 16 make gate-quantized-projections PLAN_ARGS="--out build/reference.json --iters 51"
 taskset -c 16 make gate-quantized-projections PLAN_ARGS="--baseline build/reference.json --iters 51 --limit 0.15"</code></pre>
     <p>Capture a reference before rebuilding on the same machine. A median latency increase above the chosen fraction fails any of 40 panels. These single-thread panels use the full hidden widths and 64 or 65 output channels, with 1 or 32 tokens, for Q4_K, Q5_K, Q5_0, Q6_K and Q8_0. Each timed result must exactly match the dyadic reference and preserve both guards. Hosted nightly workers run correctness only because their CPU and placement vary.</p>
+  </section>
+  <section id="engine-pair">
+    <h2>Check two CPU engines against one generated model</h2>
+    <p>Use a trusted Linux v8 bundle with the manifest, KV reset and decode ABI.
+      Pin an idle CPU set. Supply two ABI-compatible builds. This compares changes
+      in the engine library. Changes compiled into libmodel.so need separate bundle tests.</p>
+    <pre><code>CK_NUM_THREADS=8 taskset -c 0-7 python benchmarks/replay_engine_pair.py \
+  BUNDLE OLD/libckernel_engine.so NEW/libckernel_engine.so --output pair.json</code></pre>
+    <p>The warmup checks every logit row after prefill and each forced decode step.
+      Timed repeats check the last row. Inspect <code>sibling_busy_fraction</code>
+      for competing activity on SMT siblings outside the selected CPU set.
+      The comparison fails closed if sibling activity cannot be established
+      or exceeds 5% in any timed repeat. This conservative screening threshold
+      does not guarantee isolation from other workloads. Each phase independently fails above 5% median
+      regression by default. Use <code>--candidate-profile strict</code> or
+      <code>native</code> to probe the runtime parity switch. A mismatch fails
+      exact replay and requires X-Ray investigation. This comparison cannot
+      certify a different reduction against an external oracle.</p>
+    <p>For automatic checks, provision <code>CK_REPLAY_BUNDLE</code>,
+      <code>CK_REPLAY_BASELINE</code> and <code>CK_REPLAY_CANDIDATE</code> on
+      a dedicated runner and run <code>python -m pytest -s tests/test_v8_performance_planner.py</code>.
+      The two libraries must have the basename libckernel_engine.so. The bundle
+      must support 1000 tokens. The test covers 100 plus 32 tokens and 1000 plus zero.</p>
+    <p>Before experimenting with cross-kernel prefetch, call
+      <code>weight_lookahead</code> on the lowered call JSON with confirmed
+      direct reader pairs, spare GB/s, overlap in ns, free cache bytes and line size.
+      The planner bounds probes by both budgets and reserves one line for
+      alignment. Exclude repacked and indirect readers. Suggestions issue no loads.
+      Measure candidate and control before adopting any hint.</p>
   </section>
 
   <p class="lead">
@@ -200,6 +269,44 @@ python3 version/v8/scripts/xray_performance_attribution_v8.py \
     numerical evidence with <code>--numerical-report</code> and
     <code>--require-parity</code> before changing any route. A timing report
     alone cannot certify a reduction or select a deployment profile.</p>
+
+  <h2 id="workflow-gate">Require practical workloads for decoder bring-up</h2>
+  <pre><code>make ck-session-v8
+make bringup-checklist ACTION=workflow MODEL=qwen2 BRINGUP_ARGS="--workflow-bundle BUNDLE --workflow-ledger perf.sqlite3"</code></pre>
+  <p>Full <code>ACTION=verify</code> includes this gate alongside X-Ray. Use
+    <code>--workflow-root DIR</code> for trusted bundles named by circuit under DIR.
+    Component circuits are excluded. New unclassified families require evidence.
+    Missing bundles and capacities below the 10,000-token trial block certification.
+    The short trial budgets 1,024 generated tokens. The 10,000, 16,384, 32,768 and
+    100,000 trials budget 128 each. Leave extra room for tool input. A trial outside
+    compiled capacity has no certification. A tool turn that overflows fails.</p>
+  <p>Require exact cold and resident text agreement, committed prefix reuse, valid
+    timings and complete receipts. Flag long workflows more than 5% slower than
+    their cold controls for investigation. Repeat noisy runs on isolated CPUs.
+    This screening threshold does not establish a statistically significant gain.
+    Review actual output lengths for early stops. Keep numerical X-Ray checks independent.</p>
+  <p>Set <code>CK_PERFORMANCE_LEDGER</code> or pass a local database path to append
+    reports and request metrics to <code>repo_workflows_v1</code>. Match weights,
+    prompts, CPU placement, threads, capacity and outputs before comparing revisions.
+    Protect this file as it contains request identifiers and digests. The benchmark
+    uses an in-process server and excludes CLI startup and network costs.</p>
+  <h2 id="repo-workflow">Replay a repository review through the server</h2>
+  <p>Build <code>make ck-session-v8</code> and supply a trusted generated text bundle.
+    Use the same checkout, CPU set, worker count and context capacity across builds.
+    Leave room for the previous answer, the header excerpt and the next answer.</p>
+  <pre><code>taskset -c 0-7 python -m benchmarks.replay_repo_workflow BUNDLE --prompt 16384 --output-tokens 128 --out review.jsonl</code></pre>
+  <p>Each run uses the CKE tokenizer on real kernel sources, then submits an answer
+    and a simulated tool result from ck_threadpool.h. A compacted prompt replaces
+    the history. The control replays all three raw inputs with independent owners
+    on the same loaded model. This in-process Responses API experiment excludes
+    networking, chat templates and tool execution. It does not grade the answer.</p>
+  <p>Use 10000, 16384, 32768 and 100000 input tokens on capable bundles, plus
+    a short 256-token input with a 1024-token output budget. Record actual lengths
+    because EOS may stop generation early. A full run has six JSON lines.
+    Inspect <code>decode_prompt_rows</code> to distinguish a serial suffix from
+    batched prefill. Compare total wall times only when outputs match. Matching
+    text still requires separate numerical certification. Repeat on an idle host
+    before drawing performance conclusions. Use a fresh output path per run.</p>
 
   <h2 id="discovery">Find performance planner commands</h2>
   <pre><code>make performance-planner-discovery
@@ -467,6 +574,23 @@ taskset -c 2-7 make performance-plan-vision-tiles PLAN_ARGS="--shape q8 512 1152
       The last command compares the requested route with related observations using the
       local build. It does not time kernels or emit a header. An empty differences list means
       the recorded fields match. Check conditions such as contention and power limits separately.</p>
+    <h3 id="workload-history">Check the whole model after choosing a layout</h3>
+    <pre><code>make performance-ledger PLAN_QUERY="Muse" PLAN_FORMAT=json
+python version/v8/scripts/performance_ledger_v8.py --export "$ID" --attach-workload workload.json</code></pre>
+    <p>The second command validates a comparison, saves a new record and exports it to build/.
+      Use the workload object from a Muse snapshot as the input format. Group requests by fresh
+      process. Each group starts with one first prompt followed by repeated prompts. Supply pp
+      and tg in tokens per second and the greedy IDs for every request. All IDs must match the
+      reference. The ratios compare medians across requests, with first prompts separated.
+      They describe the complete model and never select an individual kernel.</p>
+    <p>On a shared Ryzen 9950X3D, Muse Glimmer 1.5 UD-Q4_K_XL used a 32-token prompt and eight
+      decode steps. The base build used the earlier packing code (0fe53bf1cf). The stack build
+      used cdcada8307 with the same warm Q4 profile. The segment build changed only the profile
+      to the one-use segment plan. Warm prefill in that order measured 48.27, 52.73 and 41.08
+      tokens/s with eight workers, then 39.97, 43.56 and 42.41 with sixteen. Keep the warm
+      profile for repeated prompts. Each build had four fresh processes on CPUs 8–15 or three
+      on CPUs 16–31 with two warm requests per process. Machine load varied. The comparison
+      cannot isolate the benefit of packing. Model file load was excluded.</p>
     <p>Vision tile, Q6 slab and Q4 segment probes append an experiment after timing. Each records
       the engine and source hashes, CPU, cache domains, affinity, compiler, scheduling
       overrides digest, shapes, worker count, uses and paired times. Rejections identify

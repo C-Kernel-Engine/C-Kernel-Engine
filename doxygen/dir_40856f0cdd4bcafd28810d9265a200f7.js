@@ -229,6 +229,7 @@ var dir_40856f0cdd4bcafd28810d9265a200f7 =
     [ "ssm_kernels.c", "ssm__kernels_8c.html", "ssm__kernels_8c" ],
     [ "standardize_vector_f32_checked.c", "standardize__vector__f32__checked_8c.html", "standardize__vector__f32__checked_8c" ],
     [ "stream_decode_checked.c", "stream__decode__checked_8c.html", "stream__decode__checked_8c" ],
+    [ "stream_readout_checked.c", "stream__readout__checked_8c.html", "stream__readout__checked_8c" ],
     [ "strided_unary_checked.c", "strided__unary__checked_8c.html", "strided__unary__checked_8c" ],
     [ "swiglu_kernels.c", "swiglu__kernels_8c.html", "swiglu__kernels_8c" ],
     [ "swiglu_kernels_bf16.c", "swiglu__kernels__bf16_8c.html", "swiglu__kernels__bf16_8c" ],
