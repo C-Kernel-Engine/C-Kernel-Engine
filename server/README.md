@@ -279,6 +279,24 @@ user, conversation ID, safety identifier and prompt cache key at a time.
 Reusing an exact prefix under a changed identity is a regression. This rule
 does not secure the process-local history against other clients.
 
+### Bound concurrent native text requests
+
+Set `CK_NATIVE_QUEUE_DEPTH=2` to let two additional Chat or Responses
+requests wait for a free generation lane. Values 0 (default) through 4
+are supported. The oldest waiting request gets the next free lane.
+The server returns HTTP 429 on overflow or a 30 second wait timeout.
+Allow for this delay in client first-byte timeouts. Waiting clients
+receive no SSE keep-alives. Each holds an HTTP connection and request
+body within the existing limits. Control endpoints bypass the queue
+but share the eight-connection limit. Local unauthenticated workers
+expose `queued_requests` on `GET /v1/cke/native-progress`.
+
+Waiting requests own no model scratch, resident tickets or batch slots.
+The producer releases its lane after generation and history commit or
+cleanup. Cancellation never reassigns an active lane mid-prefill.
+This applies to serial and two-lane text serving. It adds no compute
+parallelism. Image and speech endpoints retain their existing behavior.
+
 ### Reuse a changed tool history
 
 Enable serial reuse with `CK_NATIVE_RESIDENT_SLOTS=1`. Rebuild a combined
