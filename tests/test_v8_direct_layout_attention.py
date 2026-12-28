@@ -1090,6 +1090,35 @@ class DirectLayoutAttentionTests(unittest.TestCase):
             np.testing.assert_allclose(output, np.broadcast_to(means[:, None], q.shape),
                                        rtol=2e-7)
 
+    def test_fp16_key_transpose_with_head_padding_and_key_tail(self):
+        # Keys contain nonuniform rows and columns. Poison the padded stride so
+        # that crossing a row boundary cannot silently pass the numerical check.
+        rng = np.random.default_rng(901)
+        rows, past = 67, 65
+        total = rows + past
+        for width in (8, 16, 24, 64, 128, 256):
+            stride = width + 5
+            q = np.full((rows, stride), np.nan, dtype=np.float32)
+            k = np.full((total, stride), np.nan, dtype=np.float16)
+            v = np.full_like(k, np.nan)
+            for tensor in (q, k, v):
+                tensor[:, :width] = rng.normal(size=(len(tensor), width))
+            output = np.full_like(q, np.nan)
+            status = self._lib.attention_forward_causal_head_major_gqa_prefill_append_f16cache_qtile64_schedule(
+                q.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
+                k.ctypes.data_as(ctypes.POINTER(ctypes.c_uint16)),
+                v.ctypes.data_as(ctypes.POINTER(ctypes.c_uint16)),
+                output.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
+                1, 1, rows, past, total, width, stride, 2,
+            )
+            self.assertEqual(status, 0)
+            scores = q[:, :width].astype(np.float64) @ k[:, :width].T / math.sqrt(width)
+            scores[np.triu_indices(rows, past + 1, total)] = -np.inf
+            probability = np.exp(scores - scores.max(axis=1, keepdims=True))
+            expected = (probability / probability.sum(axis=1, keepdims=True)) @ v[:, :width]
+            np.testing.assert_allclose(output[:, :width], expected, atol=2e-6, rtol=1e-5)
+            self.assertTrue((output[:, width:] == 0).all())
+
     def test_qtile64_parallel_schedules_are_bit_exact(self):
         heads, kv_heads, query_tokens, past_tokens, dim = 24, 4, 130, 17, 16
         capacity = query_tokens + past_tokens

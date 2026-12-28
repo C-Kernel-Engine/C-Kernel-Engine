@@ -71,3 +71,47 @@ and the 4096-row Qwen4 experimental fixture. For Muse Glimmer 1.5 geometry
 use `--heads 32 --kv-heads 2 --dim 128`. The latter uses synthetic FP16
 cache attention. Its actual ring-cache execution needs a separate workload.
 No checkpoint, logits, training step or tool session is measured by this probe.
+
+## Run the nine-case CPU gate
+
+```sh
+taskset -c 0-14:2 benchmarks/check_runtime_gqa.sh \
+    --llama build/llama-gqa --ik build/ik-gqa --library build/libckernel_engine.so \
+    > build/gqa-matrix.jsonl
+```
+
+Use eight physical cores on one host without competing jobs. The gate continues
+after individual failures and exits nonzero for any gap, missing measurement or
+numerical failure. Inspect stderr and require nine rows. Keep the unpadded
+4568-slot diagnostic separate until the cross-engine discrepancy is explained.
+Latency ratio is median CKE time divided by the lower of the two reference
+medians. Smaller is better. The pass threshold is 1.05 inclusive.
+
+### December 28 CPU measurements
+
+The first seven cases used nine rotations at seed 73. The two longest
+histories used six at seed 76. Both hosts used eight workers. The candidate
+included the causal tile skip and FP16 packing changes built on f11449cc4f.
+The ledger fingerprints the actual binaries. The Ryzen host used CPUs 8-15.
+
+| Geometry | New rows | History | i7-14700T | Ryzen 9950X3D |
+| --- | ---: | ---: | ---: | ---: |
+| Muse Glimmer | 128 | 0 | 1.409 | 0.754 |
+| Muse Glimmer | 512 | 0 | 0.916 | 0.647 |
+| Qwen3.8 | 512 | 0 | 0.744 | 0.553 |
+| Qwen3.8 | 1024 | 0 | 0.750 | 0.541 |
+| Qwen3.8 | 128 | 4096 | 0.900 | 0.995 |
+| Qwen3.8 padded | 471 | 4097 | 0.700 | 1.029 |
+| Qwen4 experimental | 4096 | 0 | 0.624 | 0.500 |
+| Qwen3.8 | 128 | 16384 | 0.770 | 1.074 |
+| Qwen3.8 | 128 | 32768 | 0.896 | 0.991 |
+
+All 18 matched llama.cpp bitwise and passed the ik_llama.cpp numerical
+screen. The two misses returned 0.883 and 0.935 in separate 21-round runs
+with seed 233. Both inputs and timing conditions changed. Retain the misses
+and repeat on reserved hardware before treating either result as stable.
+
+In ten paired runs of the 1024-row Qwen3.8 fixture, the combined changes
+gave 3.22x speedup over 408219e862 on Intel. On Ryzen the packing and
+masking changes gave 1.46x over the tile skip alone. Each comparison retained
+bitwise CKE results. These baselines differ and cannot rank the processors.
