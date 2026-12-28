@@ -17,6 +17,18 @@ POLICY = [
 ]
 # Separate planner capabilities from adjacent tools. Presence is source evidence only.
 ENTRIES = [
+    ("ledger", "planner", "version/v8/scripts/performance_ledger_v8.py",
+     "make performance-ledger PLAN_QUERY=q8",
+     "Search prior wins and rejected tiles before benchmarking. Use --history-only on vision, Q6 slabs and Q4 segments.",
+     "docs/notes/artifacts/performance-ledger and local cache"),
+    ("q6-slab", "planner", "benchmarks/plan_q6_slab.py",
+     'taskset -c 2-7 make performance-plan-q6-slab PLAN_ARGS="--shape 128 2560 10496 --workers 6 --history-only"',
+     "Check exact integer-slab Q6_K projection history before measuring four-row weight reuse.",
+     "build/q6-slab.json"),
+    ("vision-tiles", "planner", "benchmarks/plan_vision_tiles.py",
+     'taskset -c 2-7 make performance-plan-vision-tiles PLAN_ARGS="--shape q8 512 1152 1152 --workers 6 --history-only"',
+     "Compare exact FP16 and Q8 worker geometry and scheduling. Remove --history-only to rerun.",
+     "build/vision-tiles.json"),
     ("q8-contract", "planner", "benchmarks/plan_q8_contract.py",
      "taskset -c 8-15 python benchmarks/plan_q8_contract.py --pair build/pair.so --wide build/wide.so --header build/q8.h",
      "Fit effective Q8 rates and validate predictions on separate projection shapes.",
@@ -57,6 +69,11 @@ ENTRIES = [
      'make performance-plan-lowbit PLAN_ARGS="--iters 15"',
      "Verify IQ1 through IQ4 and Q2_K and Q3_K prefill across Muse, Gemma, Qwen and Llama.",
      "build/lowbit.json"),
+    ("mixed-prefill", "planner", "benchmarks/plan_mixed_prefill.py",
+     'make performance-plan-mixed PLAN_ARGS="--call-ir path/to/lowered_prefill_call.json --rows 128 --placement"',
+     "Measure prepared Q5_K prefill geometry, parallel activation rows and Q4_K packed panels by CPU mask. "
+     "Use --q4-x16 for AVX512 VNNI and --header on one placement for compiled replay.",
+     "build/mixed_prefill.json"),
     ("placement", "planner", "benchmarks/plan_cpu_placement.py",
      'make performance-plan-placement PLAN_ARGS="--singles --iters 15"',
      "Measure CPU masks by core class and L3 domain on heterogeneous ARM or x86 Linux. "
