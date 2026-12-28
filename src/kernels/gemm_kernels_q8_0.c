@@ -1551,11 +1551,11 @@ int ck_q8_try_m4n8(const block_q8_0 *a, const block_q8_0 *w, const float *bias,
 #if defined(CK_EXPERIMENT_Q8_SERIAL_PANEL) && CK_EXPERIMENT_Q8_SERIAL_PANEL
 /* Experimental serial route. Expand one octet of weights once per call site
  * and reuse its correction and scales across M/4 tiles. Bound scratch to
- * 48 KiB, independent of the number of tokens and output columns. */
+ * 72 KiB, independent of the number of tokens and output columns. */
 int ck_q8_try_serial_panel(const block_q8_0 *a, const block_q8_0 *w,
                            float *C, int M, int N, int K)
 {
-    enum { MAX_BLOCKS = 64 };
+    enum { MAX_BLOCKS = 96 };
     if (M < 16 || M % 4 || N <= 0 || N % 8 || K <= 0 || K % QK8_0 ||
         K > MAX_BLOCKS * QK8_0 || ck_q8_0_q8_0_debug_ref()) return 0;
     const int nb = K / QK8_0;
