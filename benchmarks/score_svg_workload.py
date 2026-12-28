@@ -28,7 +28,7 @@ def static_svg(markup):
     root = ElementTree.fromstring(markup, forbid_dtd=True)
     if root.tag not in ('svg', '{http://www.w3.org/2000/svg}svg'):
         raise ValueError('unexpected root')
-    allowed = set('svg g title desc text tspan path rect polygon polyline line circle ellipse '
+    allowed = set('svg g title desc description text tspan path rect polygon polyline line circle ellipse '
                   'defs marker lineargradient radialgradient stop clippath style'.split())
     for e in root.iter():
         name = e.tag.split('}')[-1].lower()

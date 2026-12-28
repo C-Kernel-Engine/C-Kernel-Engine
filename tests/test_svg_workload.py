@@ -63,3 +63,14 @@ def test_dossier_file_preserves_all_bytes(monkeypatch, tmp_path):
     with pytest.raises(RuntimeError, match='command checked'):
         cert.run_quality(dict(id='sample', label='Sample'), tmp_path, 262144,
                          [dict(id='svg', text=body, max_tokens=1024)], args, {}, tmp_path)
+
+
+def test_nonstandard_description_does_not_satisfy_accessibility(tmp_path):
+    for dependency in ('defusedxml', 'cairosvg', 'PIL'):
+        pytest.importorskip(dependency)
+    svg = (ASSETS / CATALOG['rope_simd']['asset']).read_text()
+    svg = svg.replace('<desc>', '<description>').replace('</desc>', '</description>')
+    result = score(svg, 'rope_simd', tmp_path/'description.png')
+    assert result['rendered']
+    assert not result['structure']['has_description']
+    assert not result['strict_pass']
