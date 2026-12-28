@@ -279,6 +279,26 @@ user, conversation ID, safety identifier and prompt cache key at a time.
 Reusing an exact prefix under a changed identity is a regression. This rule
 does not secure the process-local history against other clients.
 
+### Reuse a changed tool history
+
+Enable serial reuse with `CK_NATIVE_RESIDENT_SLOTS=1`. Rebuild a combined
+bundle to expose `ck_model_rewind_kv_prefix` when the compiler recognizes
+full, position-indexed FP32 KV stores, causal prefill and bounded decode.
+The server compares actual rendered token IDs within the same owner.
+A user label alone provides no authentication.
+
+On divergence the worker validates the slot generation and old position,
+then moves both token and rotary cursors back. Attention cannot read the
+discarded suffix. Decode overwrites it without copying the cache. Repeated
+or shortened prompts replay at least the final token to produce logits.
+Inspect `performance.prefix_cache.rewound_tokens` for rows discarded and
+`usage.prompt_tokens_details.cached_tokens` in Chat for rows retained.
+Equivalent text can tokenize differently across tool turns. Compare cold
+and resumed logits before certifying a new bundle or arithmetic schedule.
+
+Legacy bundles, recurrent or windowed state, and two-slot replay still
+require an exact extension. No inverse recurrent update is attempted.
+
 ### Combine prefix reuse and two-slot execution
 
 Set all three environment variables on the worker. Reuse requires a strict

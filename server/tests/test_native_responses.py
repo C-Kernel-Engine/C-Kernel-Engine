@@ -19,7 +19,7 @@ HOST = ROOT / "build/ck-host-v8"
 
 @unittest.skipUnless(HOST.exists(), "build make ck-host-v8 first")
 class NativeHTTP(unittest.TestCase):
-    def start(self, raw, generated=False, health_key=None, **options):
+    def start(self, raw, generated=False, health_key=None, rewind=False, **options):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         folder = Path(tmp.name)
@@ -42,6 +42,8 @@ class NativeHTTP(unittest.TestCase):
             formatter = ["-DGENERATED_CHAT", source]
             if generated == "tools":
                 formatter.append("-DSCRIPTED_CALL")
+        if rewind:
+            formatter.append("-DAPPEND_ONLY_KV")
         subprocess.run(["cc", "-shared", "-fPIC", *formatter, "-I", ROOT / "include",
                         ROOT / "server/tests/fixtures/http_text_model.c",
                         "-o", folder / "libmodel.so"], check=True)
@@ -181,6 +183,35 @@ class NativeHTTP(unittest.TestCase):
                 submit(b'{"items":["' + seq + b'"]}')
             self.assertEqual(err.exception.code, 400)
             err.exception.close()
+
+    def test_dense_rewind_and_owner_isolation(self):
+        self.start(True, rewind=True, CK_NATIVE_RESIDENT_SLOTS="2", CK_NATIVE_STATE_BYTES="128")
+
+        def ask(text, owner="alice"):
+            return self.post(input=text, user=owner, max_output_tokens=3, temperature=0)
+
+        first = ask("prompt:alpha")
+        other = ask("prompt:alpha", "bob")
+        self.assertEqual(other["usage"]["input_tokens_details"]["cached_tokens"], 0)
+        changed = ask("prompt:beta")
+        state = changed["performance"]["prefix_cache"]
+        self.assertEqual(state["previous_request_id"], first["id"])
+        self.assertEqual((state["reused_tokens"], state["rewound_tokens"]), (7, 7))
+        self.assertEqual((state["suffix_tokens"], state["committed_tokens"]), (4, 13))
+        repeated = ask("prompt:beta")["performance"]["prefix_cache"]
+        self.assertEqual((repeated["reused_tokens"], repeated["suffix_tokens"]), (10, 1))
+        shorter = ask("prompt")["performance"]["prefix_cache"]
+        self.assertEqual((shorter["reused_tokens"], shorter["suffix_tokens"]), (5, 1))
+        bob = ask("prompt:alphaxx next", "bob")["performance"]["prefix_cache"]
+        self.assertEqual(bob["previous_request_id"], other["id"])
+        self.assertEqual((bob["reused_tokens"], bob["rewound_tokens"]), (14, 0))
+        self.assertEqual(ask("Z")["performance"]["prefix_cache"]["reused_tokens"], 0)
+
+    def test_unknown_state_replays_divergence(self):
+        self.start(True, CK_NATIVE_RESIDENT_SLOTS="1")
+        for text in ("prompt:alpha", "prompt:beta", "prompt:beta"):
+            result = self.post(input=text, max_output_tokens=3, temperature=0)
+            self.assertEqual(result["performance"]["prefix_cache"]["reused_tokens"], 0)
 
     def test_resident(self):
         self.start(True)

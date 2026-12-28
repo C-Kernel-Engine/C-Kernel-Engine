@@ -473,8 +473,11 @@ static enum MHD_Result execute(Job *job, struct MHD_Connection *c) {
     forget(history);
     unsigned shared = 0;
     CKBatchReplay replay = {.key = job->owner};
+    int rewound = raw && reused ? ticket.position - reused : 0;
     int rc = host->batch ? ck_http_batch_run(host->batch, &replay, &job->ids, total,
                     id, &request, capture_token, out, is_cancelled, host, &result, &shared)
+                 : rewound ? ck_session_v8_generate_prefix_ids(session, &request, reused,
+                    ids + reused, total - reused, capture_token, out, &result, &ticket)
                  : raw ? ck_session_v8_generate_resident_ids(session, &request, ids + reused,
                     total - reused, capture_token, out, &result, &ticket)
                  : ck_session_v8_generate(session, &request, capture_token, out, &result);
@@ -547,6 +550,7 @@ static enum MHD_Result execute(Job *job, struct MHD_Connection *c) {
         json_object_object_add(state, "request_id", json_object_new_string(id));
         json_object_object_add(state, "previous_request_id", reused ? json_object_new_string(previous) : NULL);
         json_object_object_add(state, "reused_tokens", json_object_new_int(reused));
+        json_object_object_add(state, "rewound_tokens", json_object_new_int(rewound));
         json_object_object_add(state, "suffix_tokens", json_object_new_int(total - reused));
         json_object_object_add(state, "decode_prompt_rows", json_object_new_int(ticket.decode_rows));
         json_object_object_add(state, "committed_tokens", json_object_new_int(ticket.position));
@@ -758,24 +762,29 @@ static enum MHD_Result responses(TextHost *host, struct MHD_Connection *c, json_
             goto invalid;
         }
         request.flags |= CK_SESSION_REQUEST_RAW_PROMPT;
-        /* Only a complete evaluated prefix can be continued. A common text
-         * prefix cannot roll back recurrent state. Evict the least recent
-         * slot on a miss, preferring an empty slot. */
+        /* Compare token IDs only within the authenticated owner. Leave one
+         * row to regenerate logits on a repeated or shortened request. */
+        int rewindable = host->resident && !host->batch && ck_session_v8_can_rewind_prefix(session);
         int best = -1, victim = 0;
         for (int i = 0; i < host->slots; ++i) {
             History *h = &host->history[i];
             if (h->used < host->history[victim].used) victim = i;
-            if ((has_owner(&owner) || host->resident) && h->ids &&
-                !memcmp(&owner, &h->owner, sizeof owner) &&
-                total > h->ticket.position &&
-                (best < 0 || h->ticket.position > host->history[best].ticket.position) &&
-                !memcmp(ids, h->ids, (size_t)h->ticket.position * sizeof(*ids))) best = i;
+            if ((!has_owner(&owner) && !host->resident) || !h->ids ||
+                memcmp(&owner, &h->owner, sizeof owner)) continue;
+            int matched = 0;
+            while (matched < h->ticket.position && matched < total - 1 &&
+                   ids[matched] == h->ids[matched]) ++matched;
+            if (matched != h->ticket.position && !rewindable) continue;
+            if (matched > reused || (matched && matched == reused &&
+                matched == h->ticket.position && host->history[best].ticket.position > reused)) {
+                best = i;
+                reused = matched;
+            }
         }
         ticket.slot = best < 0 ? victim : best;
         history = &host->history[ticket.slot];
         if (best >= 0) {
             ticket = history->ticket;
-            reused = ticket.position;
             memcpy(previous, history->request_id, sizeof(previous));
             request.flags |= CK_SESSION_REQUEST_CONTINUE_STATE;
         }
