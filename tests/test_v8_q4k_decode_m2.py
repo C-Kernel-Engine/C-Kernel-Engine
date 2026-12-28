@@ -43,22 +43,23 @@ class Q4KDecodeM2Tests(unittest.TestCase):
                 "-pthread", "-lm", "-o", str(binary),
             ]
             subprocess.run(command, check=True, capture_output=True, text=True)
-            cases = [(workers, []) for workers in (1, 4, 16)]
-            # Exercise a constrained pool even on large development machines.
-            affinity = sorted(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else []
-            if affinity and shutil.which("taskset"):
-                cases.append((16, ["taskset", "-c", str(affinity[0])]))
-            for workers, prefix in cases:
-                with self.subTest(workers=workers, prefix=prefix):
+            allowed = sorted(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else None
+            available = len(allowed) if allowed else os.cpu_count() or 1
+            cases = [(workers, available, []) for workers in (1, 4, 16)]
+            # Exercise CI-sized affinity even on a large developer host.
+            if allowed and shutil.which("taskset"):
+                for width in (1, 2, 4):
+                    if width < available:
+                        cpus = ",".join(map(str, allowed[:width]))
+                        cases.append((16, width, ["taskset", "-c", cpus]))
+            for workers, limit, prefix in cases:
+                with self.subTest(workers=workers, limit=limit):
                     result = subprocess.run([*prefix, str(binary), str(workers)],
                                             capture_output=True, text=True)
                     self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                     self.assertIn("real M=2 wrapper: PASS", result.stdout)
                     resolved = int(result.stdout.split("resolved_workers=")[1].splitlines()[0])
-                    if prefix:
-                        self.assertEqual(resolved, 1)
-                    elif workers > 1 and len(affinity) > 1:
-                        self.assertGreater(resolved, 1)
+                    self.assertEqual(resolved, min(workers, limit))
 
     def test_packed_two_row_decode_matches_one_row_contract(self) -> None:
         flags = _cpu_flags()
