@@ -1124,6 +1124,26 @@ python3 version/v8/scripts/xray_performance_attribution_v8.py \
     <code>--require-parity</code> before changing any route. A timing report
     alone cannot certify a reduction or select a deployment profile.</p>
 
+  <h2 id="workflow-gate">Require practical workloads for decoder bring-up</h2>
+  <pre><code>make ck-session-v8
+make bringup-checklist ACTION=workflow MODEL=qwen2 BRINGUP_ARGS="--workflow-bundle BUNDLE --workflow-ledger perf.sqlite3"</code></pre>
+  <p>Full <code>ACTION=verify</code> includes this gate alongside X-Ray. Use
+    <code>--workflow-root DIR</code> for trusted bundles named by circuit under DIR.
+    Component circuits are excluded. New unclassified families require evidence.
+    Missing bundles and capacities below the 10,000-token trial block certification.
+    The short trial budgets 1,024 generated tokens. The 10,000, 16,384, 32,768 and
+    100,000 trials budget 128 each. Leave extra room for tool input. A trial outside
+    compiled capacity has no certification. A tool turn that overflows fails.</p>
+  <p>Require exact cold and resident text agreement, committed prefix reuse, valid
+    timings and complete receipts. Flag long workflows more than 5% slower than
+    their cold controls for investigation. Repeat noisy runs on isolated CPUs.
+    This screening threshold does not establish a statistically significant gain.
+    Review actual output lengths for early stops. Keep numerical X-Ray checks independent.</p>
+  <p>Set <code>CK_PERFORMANCE_LEDGER</code> or pass a local database path to append
+    reports and request metrics to <code>repo_workflows_v1</code>. Match weights,
+    prompts, CPU placement, threads, capacity and outputs before comparing revisions.
+    Protect this file as it contains request identifiers and digests. The benchmark
+    uses an in-process server and excludes CLI startup and network costs.</p>
   <h2 id="repo-workflow">Replay a repository review through the server</h2>
   <p>Build <code>make ck-session-v8</code> and supply a trusted generated text bundle.
     Use the same checkout, CPU set, worker count and context capacity across builds.
