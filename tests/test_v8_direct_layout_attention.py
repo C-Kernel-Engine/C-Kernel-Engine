@@ -948,8 +948,16 @@ class DirectLayoutAttentionTests(unittest.TestCase):
         def half_pointer(values):
             return (ctypes.c_uint16 * len(values)).from_buffer(values)
 
-        old_threads = os.environ.get("CK_NUM_THREADS")
-        os.environ["CK_NUM_THREADS"] = "4"
+        # Pool creation caches the thread setting independently of the
+        # environment. Earlier attention cases may have used a larger pool.
+        destroy = self._lib.ck_threadpool_global_destroy
+        destroy.argtypes = []
+        destroy.restype = None
+        configure = self._lib.ck_set_num_threads
+        configure.argtypes = [ctypes.c_int]
+        configure.restype = None
+        destroy()
+        configure(4)
         try:
             status = self._lib.attention_forward_causal_head_major_gqa_prefill_append_f16cache_qtile64_schedule(
                 float_pointer(q), half_pointer(k), half_pointer(v),
@@ -996,10 +1004,8 @@ class DirectLayoutAttentionTests(unittest.TestCase):
             self.assertEqual(status, 0)
             self.assertEqual(fallback.tobytes(), baseline.tobytes())
         finally:
-            if old_threads is None:
-                os.environ.pop("CK_NUM_THREADS", None)
-            else:
-                os.environ["CK_NUM_THREADS"] = old_threads
+            destroy()
+            configure(0)
 
     def test_segmented_prefill_matches_independent_segment_calls_bit_exactly(self):
         heads, kv_heads, tokens, dim = 4, 2, 75, 16
@@ -1066,6 +1072,29 @@ class DirectLayoutAttentionTests(unittest.TestCase):
         )
         self.assertEqual(status, 0)
         self.assertEqual(expected.tobytes(), actual.tobytes())
+
+    def test_causal_tiles_include_history_and_stop_at_each_query(self):
+        # With zero scores and V[t] = t, each row must return the mean
+        # of positions 0 through past + row. This oracle does not use
+        # any of the schedules under test.
+        dim = 16
+        for past, rows in ((0, 193), (63, 130), (64, 129), (65, 191)):
+            capacity = past + rows
+            q = np.zeros((rows, dim), dtype=np.float32)
+            k = np.zeros((capacity, dim), dtype=np.float16)
+            v = np.repeat(np.arange(capacity, dtype=np.float16)[:, None], dim, axis=1)
+            output = np.full_like(q, np.nan)
+            status = self._lib.attention_forward_causal_head_major_gqa_prefill_append_f16cache_qtile64_schedule(
+                q.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
+                k.ctypes.data_as(ctypes.POINTER(ctypes.c_uint16)),
+                v.ctypes.data_as(ctypes.POINTER(ctypes.c_uint16)),
+                output.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
+                1, 1, rows, past, capacity, dim, dim, 2,
+            )
+            self.assertEqual(status, 0)
+            means = np.arange(past, capacity, dtype=np.float32) / 2
+            np.testing.assert_allclose(output, np.broadcast_to(means[:, None], q.shape),
+                                       rtol=2e-7)
 
     def test_qtile64_parallel_schedules_are_bit_exact(self):
         heads, kv_heads, query_tokens, past_tokens, dim = 24, 4, 130, 17, 16
