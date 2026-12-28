@@ -88,12 +88,15 @@ static void advance(CKHTTPBatch *b) {
 }
 
 int ck_http_batch_run(CKHTTPBatch *b, unsigned slot, const int32_t *ids, int count,
-    const char *id, int limit, ck_session_token_callback_v8 emit, void *ctx, int (*cancelled)(void *),
+    const char *id, const CKSessionGenerateRequestV8 *request, ck_session_token_callback_v8 emit, void *ctx, int (*cancelled)(void *),
     void *owner, CKSessionGenerateResultV8 *out, unsigned *shared) {
 
+    int limit = request->max_tokens;
     unsigned bit = 1u << slot;
     int rc = CK_SESSION_V8_ERROR_RUNTIME;
     ck_http_batch_lock(b);
+    /* Draws for a request are independent of the peer's retirement order. */
+    unsigned seed = request->temperature > 0 ? (unsigned)rand() : 0;
     double start = now_ms();
     b->shared[slot] = b->mixed[slot] = 0;
     b->active[slot] = json_tokener_parse(
@@ -129,7 +132,11 @@ int ck_http_batch_run(CKHTTPBatch *b, unsigned slot, const int32_t *ids, int cou
     start = now_ms();
     for (int index = 0; index < limit && !b->failed; ++index) {
         if (cancelled(owner)) goto cancel;
-        int32_t token = ck_sample_top_p_v8(b->logits[slot], b->vocab, 0, 1, 0);
+        float draw = request->temperature > 0 ?
+            (float)((double)rand_r(&seed) / ((double)RAND_MAX + 1.0)) : 0;
+        if (draw >= 1.0f) draw = 0x1.fffffep-1f;
+        int32_t token = ck_sample_top_p_v8(b->logits[slot], b->vocab,
+                                            request->temperature, request->top_p, draw);
         if (token < 0 || token >= b->vocab) break;
         for (int i = 0; i < b->stop_count; ++i) {
             if (token == b->stops[i]) {

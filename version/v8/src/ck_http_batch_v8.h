@@ -32,6 +32,6 @@ static inline void ck_http_batch_lock(CKHTTPBatch *b) {
 int ck_http_batch_open(CKHTTPBatch *b, CKSessionV8 *session, size_t budget);
 void ck_http_batch_close(CKHTTPBatch *b);
 int ck_http_batch_run(CKHTTPBatch *b, unsigned slot, const int32_t *ids, int count,
-    const char *id, int limit, ck_session_token_callback_v8 emit, void *ctx, int (*cancelled)(void *),
+    const char *id, const CKSessionGenerateRequestV8 *request, ck_session_token_callback_v8 emit, void *ctx, int (*cancelled)(void *),
     void *owner, CKSessionGenerateResultV8 *out, unsigned *shared);
 #endif

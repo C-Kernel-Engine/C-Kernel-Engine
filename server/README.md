@@ -268,3 +268,9 @@ The Python server remains supported. Deprecation requires equivalent
 tool and harness workflows, conversation APIs, supported sampling controls,
 modality coverage, admission and cancellation behavior, and verified deployment.
 The C worker has no authenticated isolation. Keep it on trusted loopback.
+
+See [native conversation items](../docs/site/serving.html#native-conversation-api)
+for item storage limits and sampling controls. Cache tests should vary one of
+user, conversation ID, safety identifier and prompt cache key at a time.
+Reusing an exact prefix under a changed identity is a regression. This rule
+does not secure the process-local history against other clients.

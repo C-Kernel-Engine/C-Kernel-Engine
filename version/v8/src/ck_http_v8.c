@@ -10,6 +10,8 @@
 #include <signal.h>
 #include <errno.h>
 #include <time.h>
+#include <float.h>
+#include <math.h>
 #include <pthread.h>
 #include <sys/socket.h>
 #include <sys/time.h>
@@ -58,13 +60,40 @@ static const char *string_field(json_object *obj, const char *key) {
     return strlen(s) == (size_t)json_object_get_string_len(value) ? s : NULL;
 }
 
+/* Keep identity components separate. User-controlled delimiters must not
+ * collapse distinct cache keys. These labels never authorize retrieval. */
+typedef struct {
+    char user[129], conversation[257], cache[257], safety[257];
+} PrefixOwner;
+
+static int has_owner(const PrefixOwner *key) {
+    return key->user[0] || key->conversation[0] || key->cache[0] || key->safety[0];
+}
+
+static int set_label(char *dest, size_t capacity, const char *value) {
+    if (!value || !*value || strlen(value) >= capacity) return 0;
+    strcpy(dest, value);
+    return 1;
+}
+
+static void owner_fields(json_object *body, const PrefixOwner *key) {
+    if (key->conversation[0]) {
+        json_object *ref = json_object_new_object();
+        json_object_object_add(ref, "id", json_object_new_string(key->conversation));
+        json_object_object_add(body, "conversation", ref);
+    }
+    if (key->user[0]) json_object_object_add(body, "user", json_object_new_string(key->user));
+    if (key->cache[0]) json_object_object_add(body, "prompt_cache_key", json_object_new_string(key->cache));
+    if (key->safety[0]) json_object_object_add(body, "safety_identifier", json_object_new_string(key->safety));
+}
+
 /* Single trusted loopback client. The user label partitions replay, it is
  * never authentication. The session owns the numerical arena and its ticket. */
 typedef struct {
     CKSessionResidentV8 ticket;
     int32_t *ids;
     unsigned long long used;
-    char owner[129];
+    PrefixOwner owner;
     char request_id[64];
 } History;
 
@@ -90,6 +119,8 @@ typedef struct TextHost {
     char *stored[16];
     json_object *turns[16];
     char keys[16][64];
+    json_object *conversations[16];
+    unsigned long long created;
     unsigned next;
 } TextHost;
 
@@ -304,7 +335,8 @@ typedef struct {
     int raw, total, reused, store, chat, include_usage;
     json_object *turns;
     int32_t *ids;
-    char previous[64], owner[129], id[64];
+    PrefixOwner owner;
+    char previous[64], id[64];
     char *input, *instructions;
 } Job;
 
@@ -342,7 +374,7 @@ static enum MHD_Result execute(Job *job, struct MHD_Connection *c) {
     forget(history);
     unsigned shared = 0;
     int rc = host->batch ? ck_http_batch_run(host->batch, host->lane, ids, total,
-                    id, request.max_tokens, capture_token, out, is_cancelled, host, &result, &shared)
+                    id, &request, capture_token, out, is_cancelled, host, &result, &shared)
                  : raw ? ck_session_v8_generate_resident_ids(session, &request, ids + reused,
                     total - reused, capture_token, out, &result, &ticket)
                  : ck_session_v8_generate(session, &request, capture_token, out, &result);
@@ -412,6 +444,9 @@ static enum MHD_Result execute(Job *job, struct MHD_Connection *c) {
         json_object_object_add(state, "committed_generated_tokens", json_object_new_int(ticket.position - total));
         json_object_object_add(perf, "prefix_cache", state);
     }
+    owner_fields(body, &job->owner);
+    json_object_object_add(body, "temperature", json_object_new_double(request.temperature));
+    json_object_object_add(body, "top_p", json_object_new_double(request.top_p));
     const char *json = json_object_to_json_string(body);
     if (job->store) {
         TextHost *storage = host->store_host;
@@ -445,12 +480,12 @@ static enum MHD_Result execute(Job *job, struct MHD_Connection *c) {
     }
     enum MHD_Result ok = stream ? MHD_YES : reply(c, 200, json);
     json_object_put(body);
-    if (ok == MHD_YES && raw && (host->resident || job->owner[0])) {
+    if (ok == MHD_YES && raw && (host->resident || has_owner(&job->owner))) {
         history->used = host->sequence;
         history->ids = ids;
         job->ids = NULL;
         history->ticket = ticket;
-        strcpy(history->owner, job->owner);
+        history->owner = job->owner;
         strcpy(history->request_id, id);
     }
     return ok;
@@ -502,8 +537,10 @@ static enum MHD_Result responses(TextHost *host, struct MHD_Connection *c,
     CKSessionV8 *session = host->session;
     History *history = host->history;
     int raw = host->raw && !chat_mode, streaming = 0, store = 0, include_usage = 0;
-    const char *input = NULL, *owner = NULL, *instructions = NULL;
+    PrefixOwner owner = {0};
+    const char *input = NULL, *instructions = NULL;
     int budget = 64;
+    float temperature = 0, top_p = 1;
     if (!json_object_is_type(obj, json_type_object)) goto invalid;
     json_object_object_foreach(obj, key, value) {
         if (!strcmp(key, "model")) {
@@ -514,8 +551,16 @@ static enum MHD_Result responses(TextHost *host, struct MHD_Connection *c,
         } else if (!strcmp(key, "instructions") && !raw) {
             if (!(instructions = string_field(obj, key))) goto invalid;
         } else if (!strcmp(key, "user")) {
-            owner = string_field(obj, key);
-            if (!owner || !*owner || strlen(owner) > 128) goto invalid;
+            if (!set_label(owner.user, sizeof owner.user, string_field(obj, key))) goto invalid;
+        } else if (!strcmp(key, "conversation")) {
+            const char *id = string_field(obj, key);
+            if (!id && json_object_is_type(value, json_type_object) && json_object_object_length(value) == 1)
+                id = string_field(value, "id");
+            if (!set_label(owner.conversation, sizeof owner.conversation, id)) goto invalid;
+        } else if (!strcmp(key, "prompt_cache_key")) {
+            if (!set_label(owner.cache, sizeof owner.cache, string_field(obj, key))) goto invalid;
+        } else if (!strcmp(key, "safety_identifier")) {
+            if (!set_label(owner.safety, sizeof owner.safety, string_field(obj, key))) goto invalid;
         } else if (!strcmp(key, "max_output_tokens")) {
             if (!json_object_is_type(value, json_type_int)) goto invalid;
             budget = json_object_get_int(value);
@@ -531,9 +576,14 @@ static enum MHD_Result responses(TextHost *host, struct MHD_Connection *c,
                     goto invalid;
                 include_usage = json_object_get_boolean(flag);
             }
-        } else if (!strcmp(key, "temperature")) {
-            if ((!json_object_is_type(value, json_type_int) && !json_object_is_type(value, json_type_double))
-                || json_object_get_double(value) != 0) goto invalid;
+        } else if (!strcmp(key, "temperature") || !strcmp(key, "top_p")) {
+            if (!json_object_is_type(value, json_type_int) && !json_object_is_type(value, json_type_double))
+                goto invalid;
+            double v = json_object_get_double(value);
+            if (!isfinite(v) || v < 0 || v > FLT_MAX || (v > 0 && v < FLT_MIN)) goto invalid;
+            if (!strcmp(key, "temperature")) temperature = (float)v;
+            else if (v > 0 && v <= 1) top_p = (float)v;
+            else goto invalid;
         } else goto invalid;
     }
     if (!input || !*input || (include_usage && !streaming)) goto invalid;
@@ -541,7 +591,7 @@ static enum MHD_Result responses(TextHost *host, struct MHD_Connection *c,
     CKSessionGenerateRequestV8 request = {
         .struct_size = sizeof(request), .abi_version = CK_SESSION_ABI_V8_VERSION,
         .user_text = raw ? "" : input, .system_text = instructions,
-        .max_tokens = budget, .top_p = 1.0f,
+        .max_tokens = budget, .temperature = temperature, .top_p = top_p,
         .flags = CK_SESSION_REQUEST_REJECT_PROMPT_TRUNCATION
     };
     CKSessionResidentV8 ticket = {0};
@@ -578,8 +628,8 @@ static enum MHD_Result responses(TextHost *host, struct MHD_Connection *c,
         for (int i = 0; i < host->slots; ++i) {
             History *h = &host->history[i];
             if (h->used < host->history[victim].used) victim = i;
-            if ((owner || host->resident) && h->ids &&
-                !strcmp(owner ? owner : "", h->owner) &&
+            if ((has_owner(&owner) || host->resident) && h->ids &&
+                !memcmp(&owner, &h->owner, sizeof owner) &&
                 total > h->ticket.position &&
                 (best < 0 || h->ticket.position > host->history[best].ticket.position) &&
                 !memcmp(ids, h->ids, (size_t)h->ticket.position * sizeof(*ids))) best = i;
@@ -614,7 +664,7 @@ static enum MHD_Result responses(TextHost *host, struct MHD_Connection *c,
     job->request = request;
     job->completion.tokens = ids ? ids + total : NULL;
     job->completion.capacity = budget;
-    if (owner) strcpy(job->owner, owner);
+    job->owner = owner;
     strcpy(job->previous, previous);
     job->request.user_text = job->input = strdup(request.user_text);
     if (instructions) job->request.system_text = job->instructions = strdup(instructions);
@@ -762,8 +812,10 @@ static enum MHD_Result dialogue(TextHost *host, struct MHD_Connection *c,
         } else if (!strcmp(key, "max_tokens") && chat_mode) {
             if (!json_object_is_type(value, json_type_int) || json_object_get_int(value) > 1024) goto bad;
             json_object_object_add(args, "max_output_tokens", json_object_get(value));
-        } else if (!strcmp(key, "model") || !strcmp(key, "stream") || !strcmp(key, "temperature") ||
-                   (chat_mode && !strcmp(key, "stream_options")) || !strcmp(key, "user") || (!chat_mode && (!strcmp(key, "max_output_tokens") ||
+        } else if (!strcmp(key, "model") || !strcmp(key, "stream") || !strcmp(key, "temperature") || !strcmp(key, "top_p") ||
+                   (chat_mode && !strcmp(key, "stream_options")) || !strcmp(key, "user") || (!chat_mode && (!strcmp(key, "conversation") ||
+                   !strcmp(key, "prompt_cache_key") || !strcmp(key, "safety_identifier") ||
+                   !strcmp(key, "max_output_tokens") ||
                                                          !strcmp(key, "store"))))
             json_object_object_add(args, key, json_object_get(value));
         else goto bad;
@@ -867,6 +919,72 @@ static enum MHD_Result lookup(TextHost *host, struct MHD_Connection *c, const ch
     return rc;
 }
 
+/* Python's conversation routes are an in-process item store. They do
+ * not splice items into model inputs. Bound both retained objects and
+ * serialized bytes. Copy on append keeps failed writes atomic. */
+static enum MHD_Result conversation(TextHost *host, struct MHD_Connection *c,
+                                    const char *path, json_object *body, int post) {
+    int create = !*path;
+    const char *key = create ? "" : path + 1;
+    size_t len = strcspn(key, "/");
+    if ((create && !post) || (!create && (*path != '/' || !len ||
+            strcmp(key+len, post ? "/items" : ""))))
+        return reply(c, 404, "{\"error\":\"unknown conversation route\"}");
+    if (post && !json_object_is_type(body, json_type_object))
+        return reply(c, 422, "{\"error\":\"expected conversation object\"}");
+    json_object *items = body ? json_object_object_get(body, "items") : NULL;
+    if (post && (!json_object_is_type(body, json_type_object) ||
+        ((!create || items) && !json_object_is_type(items, json_type_array))))
+        return reply(c, 422, "{\"error\":\"invalid items\"}");
+    pthread_mutex_lock(&host->lock);
+    unsigned index = 0, status = 200;
+    const char *result = NULL;
+    json_object *candidate = NULL;
+    if (create) {
+        index = host->created % 16;
+        char id[64];
+        snprintf(id, sizeof id, "conv_%08lx%016llx", (unsigned long)getpid(), host->created+1);
+        candidate = json_tokener_parse("{\"object\":\"conversation\",\"items\":[]}");
+        json_object_object_add(candidate, "id", json_object_new_string(id));
+        json_object_object_add(candidate, "created_at", json_object_new_int64(time(NULL)));
+    } else {
+        for (; index < 16; ++index) {
+            if (!host->conversations[index]) continue;
+            const char *id = string_field(host->conversations[index], "id");
+            if (strlen(id) == len && !memcmp(id, key, len)) break;
+        }
+        if (index == 16) {
+            status = 404;
+            result = "{\"error\":\"unknown conversation\"}";
+        } else if (post && json_object_deep_copy(host->conversations[index], &candidate, NULL)) {
+            status = 500;
+            result = "{\"error\":\"conversation copy failed\"}";
+        }
+    }
+    if (status == 200 && post) {
+        json_object *dest = json_object_object_get(candidate, "items");
+        size_t n = items ? json_object_array_length(items) : 0;
+        if (n <= 1024 - json_object_array_length(dest)) {
+            for (size_t i = 0; i < n; ++i)
+                json_object_array_add(dest, json_object_get(json_object_array_get_idx(items, i)));
+        } else status = 413;
+        if (status == 413 || strlen(json_object_to_json_string(candidate)) > BODY_LIMIT) {
+            status = 413;
+            result = "{\"error\":\"conversation capacity exceeded\"}";
+        } else {
+            json_object_put(host->conversations[index]);
+            host->conversations[index] = candidate;
+            candidate = NULL;
+            if (create) ++host->created;
+        }
+    }
+    json_object_put(candidate);
+    if (!result) result = json_object_to_json_string(host->conversations[index]);
+    enum MHD_Result rc = reply(c, status, result);
+    pthread_mutex_unlock(&host->lock);
+    return rc;
+}
+
 static enum MHD_Result text_request(Host *root, struct MHD_Connection *c,
                                     json_object *obj, int is_response) {
     TextHost *host = &root->text;
@@ -959,14 +1077,18 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
                  progress.chunk_start_position);
         return reply(c, 200, data);
     }
+    static const char prefix[] = "/v1/conversations";
+    int conv = host->session && !strncmp(path, prefix, sizeof prefix - 1);
+    if (conv && !strcmp(method, "GET"))
+        return conversation(&host->text, c, path + sizeof prefix - 1, NULL, 0);
     int is_response = host->session && !strcmp(path, "/v1/responses");
     size_t limit = is_response ? 4u * 1024 * 1024 : host->read_image ? 8u * 1024 * 1024 : host->transcribe ? 1024 * 1024 : BODY_LIMIT;
     int audio_path = !strcmp(path, "/audio/transcriptions") || !strcmp(path, "/v1/audio/transcriptions");
     const char *route = host->read_image ? "/v1/images/read" : host->score ? "/v1/decisions" : host->synthesize ? "/v1/audio/speech" : "/v1/chat/completions";
-    if (strcmp(method, "POST") || (!is_response && (host->transcribe ? !audio_path : strcmp(path, route))))
+    if (strcmp(method, "POST") || (!is_response && !conv && (host->transcribe ? !audio_path : strcmp(path, route))))
         return reply(c, 404, "{\"error\":\"unsupported endpoint\"}");
     if (!*state) {
-        if (is_response || host->read_image || host->score || host->synthesize || host->transcribe) {
+        if (conv || is_response || host->read_image || host->score || host->synthesize || host->transcribe) {
             const char *type = MHD_lookup_connection_value(c, MHD_HEADER_KIND, "Content-Type");
             const char *expected = host->read_image ? "image/x-portable-pixmap" : host->transcribe ? "audio/wav" : "application/json";
             if (!type || strcmp(type, expected))
@@ -1007,7 +1129,9 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
                 json_tokener_get_parse_end(tok) == u->size;
     json_tokener_free(tok);
     if (host->session) {
-        enum MHD_Result result = text_request(host, c, valid ? obj : NULL, is_response);
+        enum MHD_Result result = conv
+            ? conversation(&host->text, c, path + sizeof prefix - 1, valid ? obj : NULL, 1)
+            : text_request(host, c, valid ? obj : NULL, is_response);
         json_object_put(obj);
         return result;
     }
@@ -1092,6 +1216,7 @@ int ck_http_v8(const CKSessionConfigV8 *config, int port) {
     int rc = run_server(&host, port);
     for (int i = 0; i < host.text.slots; ++i) forget(&host.text.history[i]);
     for (int i = 0; i < 16; ++i) {
+        json_object_put(host.text.conversations[i]);
         free(host.text.stored[i]);
         json_object_put(host.text.turns[i]);
     }
