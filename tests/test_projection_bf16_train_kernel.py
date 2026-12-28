@@ -31,6 +31,54 @@ class ProjectionKernel(unittest.TestCase):
     @classmethod
     def tearDownClass(cls): cls.tmp.cleanup()
 
+    def test_checked_projection_weight_and_bias_reductions(self):
+        """Use real BF16 operands on odd rectangles and inspect each saved bit."""
+        np, torch = self.np, self.torch
+        path = Path(self.tmp.name) / "checked_weight.so"
+        sources = ["src/kernels/linear_rows_bf16_train.c", "src/kernels/linear_rows_bf16_checked.c",
+                   "src/kernels/projection_bf16_train.c", "src/ckernel_strict.c", "src/ck_threadpool.c"]
+        subprocess.run([os.environ.get("CC", "cc"), "-O2", "-std=gnu11", "-shared", "-fPIC",
+                        "-I" + str(ROOT / "include"), *(str(ROOT / s) for s in sources),
+                        "-ldl", "-lm", "-pthread", "-o", str(path)], check=True)
+        lib = C.CDLL(str(path))
+
+        def invoke(fn, arrays, shape):
+            params = []
+            for a in arrays:
+                params.extend([C.c_void_p(a.ctypes.data), C.c_size_t(a.size)])
+            return fn(*params, *map(C.c_size_t, shape))
+
+        rng = np.random.default_rng(85)
+        for rows, inputs, outputs in [(1, 3, 7), (17, 37, 11), (65, 19, 5)]:
+            for biased in (False, True):
+                shape = (rows, inputs, outputs)
+                with self.subTest(shape=shape, biased=biased):
+                    x, w, b, dy = [rng.standard_normal(d, dtype=np.float32) for d in
+                                   [(rows, inputs), (outputs, inputs), outputs, (rows, outputs)]]
+                    sx, sw = [np.empty(a.shape, "u2") for a in (x, w)]
+                    scratch = np.empty(2*dy.size + (outputs if biased else 0), "u2")
+                    y = np.full_like(dy, -17.)
+                    suffix = "bias_" if biased else ""
+                    fwd = getattr(lib, "ck_linear_rows_bf16_train_" + suffix + "forward")
+                    args = [x, w] + ([b] if biased else []) + [y, sx, sw, scratch]
+                    self.assertLess(invoke(fwd, args[:-1] + [scratch[:-1]], shape), 0)
+                    self.assertLess(invoke(fwd, args[:-2] + [sx, scratch], shape), 0)
+                    np.testing.assert_array_equal(y, -17.)
+                    self.assertEqual(invoke(fwd, args, shape), 0)
+                    tx, tw, tb = [torch.from_numpy(a).bfloat16() for a in (x, w, b)]
+                    for cache, t in ((sx, tx), (sw, tw)):
+                        np.testing.assert_array_equal(cache.view("i2"), t.view(torch.int16).numpy())
+                    operands = [t.double().requires_grad_() for t in (tx, tw, tb)]
+                    ref = torch.nn.functional.linear(*operands[:2], operands[2] if biased else None)
+                    np.testing.assert_array_equal(y, ref.detach().float().bfloat16().float().numpy())
+                    ref.backward(torch.from_numpy(dy).double())
+                    grads = [np.full_like(a, np.nan) for a in ([x, w, b] if biased else [x, w])]
+                    work = np.empty(sum(a.size for a in grads), "f")
+                    bwd = getattr(lib, "ck_projection_bf16_train_" + suffix + "backward")
+                    self.assertEqual(invoke(bwd, [dy, sx, sw, *grads, work], shape), 0)
+                    for actual, t in zip(grads, operands[:len(grads)], strict=True):
+                        np.testing.assert_allclose(actual, t.grad.numpy(), atol=1e-5, rtol=1e-5)
+
     def call(self,lib,phase,arrays,shape,override=None):
         args=[]
         for a in arrays: args.extend([a.ctypes.data,a.size])
