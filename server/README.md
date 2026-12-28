@@ -13,7 +13,17 @@ The HTTP layer remains a development server. Current boundaries are:
 - the Chat Completions route intentionally rejects options it cannot preserve.
 
 FastAPI owns the current HTTP/session lifecycle. Native model execution remains
-behind the C session ABI so a future C or Rust host can reuse the same boundary.
+behind the C session ABI shared with the native C worker.
+
+## Native C worker
+
+Build with `make ck-host-v8` and run `make test-native-responses-v8` with
+libmicrohttpd and json-c development headers installed. Run
+`build/ck-host-v8 --server BUNDLE --port 8080` for a trusted local client.
+CLI and REPL use the same binary with `--bundle BUNDLE` and an optional
+`--prompt TEXT`. See [streaming and resident replay](../docs/site/serving.html#native-streams)
+for API limits, cancellation, storage and deployment boundaries. Keep the
+Python worker for structured tool dialogs or experimental batching.
 
 ## Native runtime boundary
 
