@@ -33,7 +33,7 @@ def pack(matrix, bias, xs, xz, ys):
     return packed
 
 
-def mixed(weights, scales, sites):
+def mixed(weights, scales, sites, *, flat=True):
     graph = xr.model.graph()
     values = weights.copy()
     types = {}
@@ -79,6 +79,10 @@ def mixed(weights, scales, sites):
                   scale_elements=ratio.size, output_bytes=p*n, channels=k, outputs=n,
                   positions=p, blocks=blocks, output_zero=yz),
              dict(weights=w, bias=b, scales=r), K=k, O=n, P=p, B=blocks)
+        if flat:
+            emit(name, "affine_dequantize_pc_u8_f32", name+"_bytes", [p, n],
+                 dict(n=p*n, positions=1, channels=p*n, zero=yz), P=1, C=p*n, scale=ys)
+            continue
         emit(name+"_cp", "affine_dequantize_pc_u8_f32", name+"_bytes", [n, p],
              dict(n=p*n, positions=p, channels=n, zero=yz), P=p, C=n, scale=ys)
         emit(name, "transpose_strided_f32_checked", name+"_cp", [p, n],
@@ -108,6 +112,8 @@ def main():
     start = report["split"][1]
     if (report["checkpoint_sha256"] != xr.model.SHA256 or images.dtype != np.uint8
             or images.shape != (len(labels), 224, 224, 3) or start >= len(labels)
+            or len(labels)-start != report["held_out"]["fp32"]["n"]
+            or len({digest(image.tobytes()) for image in images}) != len(labels)
             or digest(images.tobytes()) != report["images_sha256"]
             or digest(labels.tobytes()) != report["labels_sha256"]):
         raise ValueError("corpus or checkpoint mismatch")
@@ -116,13 +122,13 @@ def main():
     if not proposal["queue"] or proposal["queue"][0] == control:
         raise ValueError("need distinct positive candidate and local control")
     best = proposal["queue"][0]
-    variants = dict(fp32=[], both=[best, control], restore_best=[control], restore_local=[best])
+    variants = dict(fp32=[], transpose=[best, control], both=[best, control], restore_best=[control], restore_local=[best])
     host = target()
     host.pop("overrides")
     runs = {}
     with tempfile.TemporaryDirectory() as tmp:
         for key, sites in variants.items():
-            graph, values, config, names = mixed(weights, report["scales"], sites)
+            graph, values, config, names = mixed(weights, report["scales"], sites, flat=key != "transpose")
             folder = Path(tmp) / key
             folder.mkdir()
             fn, arena, view, lib = compile_checked_weight_graph(
@@ -146,12 +152,15 @@ def main():
                     times[key].append(elapsed)
                     outputs[key].append(view("output")[0].copy())
     logits = {k: np.stack(v) for k, v in outputs.items()}
+    if logits["both"].tobytes() != logits["transpose"].tobytes():
+        raise RuntimeError("flat conversion changed evaluation logits")
     results = {}
     for key, values in logits.items():
         results[key] = dict(xr.paired(logits["fp32"], logits["both"], values, labels[start:]),
+                            arena_bytes=len(runs[key][1]), logits_sha256=digest(values.tobytes()),
                             projections=runs[key][4], library_sha256=runs[key][5],
                             median_ms=float(np.median(times[key]))/1e6, ns=times[key])
-    trial = dict(report_sha256=proposal["report_sha256"], target=args.target, host=host,
+    trial = dict(schema="cke.precision.native.v1", report_sha256=proposal["report_sha256"], target=args.target, host=host,
                  best=best, control=control, results=results)
     args.out.write_text(json.dumps(trial, indent=2, allow_nan=False)+"\n")
     if args.record:

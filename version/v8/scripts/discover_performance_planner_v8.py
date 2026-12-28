@@ -19,7 +19,7 @@ POLICY = [
 ENTRIES = [
     ("precision", "planner", "benchmarks/plan_precision_sensitivity.py",
      'make performance-plan-precision PLAN_ARGS="--report build/deit/report.json --history"',
-     "Rank DeiT X-Ray sensitivity probes and inspect native mixed precision trials.", "local SQLite ledger"),
+     "Rank DeiT, Qwen, Gemma and Nemotron precision probes. Compare native accuracy, arena bytes and latency.", "local SQLite ledger"),
     ("ledger", "planner", "version/v8/scripts/performance_ledger_v8.py",
      "make performance-ledger PLAN_QUERY=q8",
      "Search prior wins and rejected tiles before benchmarking. Use --history-only on vision, Q6 slabs and Q4 segments.",

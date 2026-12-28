@@ -16,6 +16,7 @@ def checked_target_flags(target_isa):
     if target_isa == "portable":
         return ()
     profiles = {
+        "neon_i8mm": (("asimd", "i8mm"), ("-march=armv8.2-a+i8mm",)),
         "avx2": (("avx2",), ("-mavx2",)),
         "avx2_fma": (("avx2", "fma"), ("-mavx2", "-mfma")),
         "avx_vnni": (("avx2", "fma", "avx_vnni"), ("-mavx2", "-mfma", "-mavxvnni")),
@@ -28,8 +29,9 @@ def checked_target_flags(target_isa):
         cpuinfo = Path("/proc/cpuinfo").read_text().splitlines()
     except OSError:
         cpuinfo = []
+    field = "Features" if target_isa == "neon_i8mm" else "flags"
     targets = [value.split() for key, _, value in
-               (line.partition(":") for line in cpuinfo) if key.strip() == "flags"]
+               (line.partition(":") for line in cpuinfo) if key.strip() == field]
     required, flags = profiles[target_isa]
     if not targets or not all(set(required).issubset(cpu) for cpu in targets):
         raise ValueError(f"checked-bundle target {target_isa.upper()} is unavailable on this host")
