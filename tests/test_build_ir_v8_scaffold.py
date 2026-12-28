@@ -175,6 +175,7 @@ class BuildIrV8ScaffoldTests(unittest.TestCase):
                     # intentional changes before comparing all remaining fields.
                     v7_chat = v7_doc["contract"]["chat_contract"]
                     v8_chat = v8_doc["contract"]["chat_contract"]
+                    self.assertEqual(v8_chat.pop("assistant_history_preamble"), "<think>\n")
                     self.assertEqual(v7_chat.pop("token_stop_markers"), ["<|im_end|>"])
                     self.assertEqual(v8_chat.pop("token_stop_markers"), ["<|im_end|>", "<|endoftext|>"])
                     self.assertEqual(v7_chat.pop("min_response_tokens"), 8)
