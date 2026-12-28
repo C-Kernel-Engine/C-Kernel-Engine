@@ -165,14 +165,17 @@ static int check_large_pack(void)
     pack_calls = 0;
     gemv_q4_k_q8_k_repacked_parallel_dispatch(out, weights, input, n, k);
     const int calls = pack_calls;
-    int ok = calls == requested_workers && probe_dst &&
+    /* The global pool clips the request to the process CPU affinity. */
+    const int resolved = ck_threadpool_n_threads(ck_threadpool_global());
+    int ok = calls == resolved && probe_dst &&
              memcmp(reference, probe_dst, bytes) == 0;
     gemv_q4_k_q8_k_repacked_parallel_dispatch(out, weights, input, n, k);
     ok &= pack_calls == calls;
     probe_src = probe_dst = NULL;
     ck_q4k_packed_weight_cache_clear();
     free(reference); free(out); free(input); free(weights);
-    if (!ok) fprintf(stderr, "large pack mismatch: workers=%d calls=%d\n", requested_workers, calls);
+    if (!ok) fprintf(stderr, "large pack mismatch: requested=%d resolved=%d calls=%d\n",
+                     requested_workers, resolved, calls);
     return ok;
 }
 
