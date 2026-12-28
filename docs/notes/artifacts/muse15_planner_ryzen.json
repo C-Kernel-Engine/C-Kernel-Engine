@@ -1,0 +1,1811 @@
+{
+  "config": {
+    "model": "Muse-Glimmer-1.5-30B-UD-Q4_K_XL.gguf",
+    "sha256": "638bff03d01a73b9a6efb869f8044e629f42664e947d1fc41956cdc192d584fa",
+    "cpu": "Ryzen 9 9950X3D",
+    "workers": 16,
+    "affinity": "16-31",
+    "context": 512,
+    "kv": {
+      "cke": "FP32",
+      "llama": "FP32",
+      "ik": "FP16 flash attention"
+    },
+    "prompt": "200000 then 951 through 981 inclusive",
+    "decode_steps": 8,
+    "processes_per_series": 2,
+    "warmup_per_process": 1,
+    "measured_per_process": 6,
+    "units": "pp and tg in tokens/s. Total is median of individual request seconds.",
+    "order": "llama initial initial_plan initial_plan initial llama ik vector vector stack base plan plan base stack ik",
+    "scope": "Shared host. Separate processes in blocks, no cross-engine timing qualification. Scheduler probe on CKE only. Initial control was contended and retained. Two incomplete stack attempts produced no timing records.",
+    "main": "5e80cd6ac0fa2f09b909afa155afcc3ce6db3b4d",
+    "llama": "c0c90515ab6c9f3c891e6a8e138d6f5a55d83c61",
+    "stack": "Frozen plan plus runtime-only changes from #1913 (includes #1908 and #1909), #1910 src and #1925 Q8 block16 experiment enabled. Retained main Q8 worker at conflict. Vector adds CK_ENABLE_Q8K_VECTOR_PACK=1. No individual PR speed attribution.",
+    "heads": {
+      "1902": "6da51ffb7d17b0ee38df156fe6cb20359f22f4f8",
+      "1913": "2b73249ad0b0ff9a1bcb989daa8f695b9a612b49",
+      "1910": "b8b001077ef94d3453e26b68aab2655e9039823d",
+      "1925": "6a1ef95d4c3db32104b90a1623ee3b06b4565cbc"
+    },
+    "frozen_header": [
+      "#define CK_Q4_GEOMETRY_V1 1",
+      "static inline int ck_q4_geometry_v1(int m, int n, int k, int workers) {",
+      "    if (m == 32 && n == 19968 && k == 6656 && workers == 16) return 1;",
+      "    if (m == 32 && n == 6656 && k == 19968 && workers == 16) return 1;",
+      "    if (m == 32 && n == 12288 && k == 4096 && workers == 16) return 1;",
+      "    if (m == 32 && n == 4096 && k == 2560 && workers == 16) return 1;",
+      "    if (m == 32 && n == 1024 && k == 2560 && workers == 16) return 1;",
+      "    if (m == 32 && n == 14336 && k == 4096 && workers == 16) return 1;",
+      "    (void)m; (void)n; (void)k; (void)workers;",
+      "    return 0;",
+      "}"
+    ],
+    "fingerprints": {
+      "ik": "71f28c08ce4d41aca11472984fa8bf590787111d95a546e5e78b1a469bc30c25",
+      "llama": "c457ecc2a425f66babfd228b00caaccd90b7deb259414879ded8d2563bdf6e79",
+      "prodplan.h": "395484f41d27fbc4febe3ec6a3f194b2e889e37a2ea3638b4bfa7b6e73fd88c8",
+      "build/libckernel_engine.so": "b6c759c9cccc1a51f76a04f1e42ba075980727e4fa5a2372a7fcc3f655f47f4b",
+      "plan/libckernel_engine.so": "ebe0c01f7f4a5360c33842822d70b60b1f0f5294fcc823e06481ef2ca35bf57f",
+      "stack/build/libckernel_engine.so": "a809f41655e30b8dc737563eda923e51244da39bdb7accf7ec5045a0b06a83aa",
+      "ik-build/src/libllama.so": "039e75c56087da1b0837a9b714d33597492281650fc5eae43b3bf8316919ce39",
+      "ik-build/ggml/src/libggml.so": "12968b93648e7ae687c53e42dffb602ed5b838522a150bb86f2ed7f80e304f13",
+      "llbuild/bin/libllama.so": "75713c999b450b82774f0d296f7f899889db0f4386a3a32659426263f7d42084",
+      "llbuild/bin/libggml-cpu.so": "5866d9de9330933c302b3f2c64c6943d7825638631891662433e752b86372bd4"
+    },
+    "scheduler_and_timing": "Apply scheduler.assess and runtime_gate from #1902 to CKE blocks. Match by sample index. Gate times independently of scheduler. Initial and initial_plan repeat the base and plan builds.",
+    "ids_all_runs": [
+      368,
+      629,
+      220,
+      29,
+      26,
+      14588,
+      368,
+      954,
+      12048
+    ],
+    "logit_sha256": {
+      "all_cke_requests": "fd8216bf20bab7ad2bc0285391deaf1b3394dc3ec68aaa98ad9121adb58203dd",
+      "llama_warmups": "09088dd779be3b7474565f79c3ea506232138f7230460fc24cc65e126ec5563f",
+      "ik_warmups": "d1dbdc6c3eea764da58b25ca9212e393a5d987a21133d32ef6c9ab2bf462a7d5"
+    }
+  },
+  "quality": {
+    "cke_vs_llama": {
+      "top1": 9,
+      "relative_l2": [
+        0.01963163508021358,
+        0.026714182461624002,
+        0.026508312880841017,
+        0.03561621750484696,
+        0.027383709599089295,
+        0.03134275679195618,
+        0.032048144079721744,
+        0.037155947191328545,
+        0.023546899959902765
+      ]
+    },
+    "cke_vs_ik": {
+      "top1": 9,
+      "relative_l2": [
+        0.019060350013534004,
+        0.023395394252162454,
+        0.02725170445317223,
+        0.03033172319909161,
+        0.025945953437147586,
+        0.03697801709945041,
+        0.03012337369296475,
+        0.03774499993925704,
+        0.025796370226419795
+      ]
+    },
+    "ik_vs_llama": {
+      "top1": 9,
+      "relative_l2": [
+        0.023404730144264262,
+        0.028484085816159563,
+        0.02456442775717814,
+        0.037505184156629505,
+        0.025181768712060158,
+        0.025879076862707136,
+        0.03214503960735006,
+        0.050811546317304064,
+        0.02677189574551143
+      ]
+    },
+    "budget": 0.01,
+    "qualified": false
+  },
+  "runs": {
+    "llama": {
+      "samples": [
+        {
+          "pp": 50.75555939,
+          "tg": 2.88438931,
+          "request_s": 3.4040235105387686
+        },
+        {
+          "pp": 53.31010283,
+          "tg": 2.87101,
+          "request_s": 3.386737296558776
+        },
+        {
+          "pp": 53.1765643,
+          "tg": 2.85767719,
+          "request_s": 3.401245302732128
+        },
+        {
+          "pp": 50.75572716,
+          "tg": 2.84909915,
+          "request_s": 3.438375811195547
+        },
+        {
+          "pp": 53.02846122,
+          "tg": 2.87282517,
+          "request_s": 3.388164758601638
+        },
+        {
+          "pp": 42.23112346,
+          "tg": 2.76344849,
+          "request_s": 3.652668633476647
+        },
+        {
+          "pp": 52.8149495,
+          "tg": 2.87358977,
+          "request_s": 3.3898633341725257
+        },
+        {
+          "pp": 51.65048737,
+          "tg": 2.78874246,
+          "request_s": 3.4882253634960305
+        },
+        {
+          "pp": 49.94483312,
+          "tg": 2.83530962,
+          "request_s": 3.4622682522494075
+        },
+        {
+          "pp": 50.66616932,
+          "tg": 2.78027503,
+          "request_s": 3.5089983215215463
+        },
+        {
+          "pp": 50.32712094,
+          "tg": 2.79059448,
+          "request_s": 3.5026127421720314
+        },
+        {
+          "pp": 48.87601852,
+          "tg": 2.84040881,
+          "request_s": 3.471213795738038
+        }
+      ],
+      "summary": {
+        "pp": 50.755643275,
+        "tg": 2.84475398,
+        "total": 3.450322031722477
+      },
+      "matches": true
+    },
+    "ik": {
+      "samples": [
+        {
+          "pp": 48.28975313,
+          "tg": 2.81698906,
+          "request_s": 3.5025780974083895
+        },
+        {
+          "pp": 51.35910863,
+          "tg": 2.82973571,
+          "request_s": 3.4501829176175915
+        },
+        {
+          "pp": 52.17038145,
+          "tg": 2.72663794,
+          "request_s": 3.5473910932485913
+        },
+        {
+          "pp": 51.08142587,
+          "tg": 2.87388735,
+          "request_s": 3.410136804357485
+        },
+        {
+          "pp": 50.95293639,
+          "tg": 2.77923482,
+          "request_s": 3.5065206675498994
+        },
+        {
+          "pp": 49.31392525,
+          "tg": 2.85996107,
+          "request_s": 3.446144804991812
+        },
+        {
+          "pp": 43.52797597,
+          "tg": 2.54590729,
+          "request_s": 3.8774576253271604
+        },
+        {
+          "pp": 43.51950553,
+          "tg": 2.54597318,
+          "request_s": 3.877519390486567
+        },
+        {
+          "pp": 43.57794696,
+          "tg": 2.54265187,
+          "request_s": 3.8806377774545973
+        },
+        {
+          "pp": 43.49252435,
+          "tg": 2.53674629,
+          "request_s": 3.889404709584659
+        },
+        {
+          "pp": 43.61156329,
+          "tg": 2.54279936,
+          "request_s": 3.8798892612602383
+        },
+        {
+          "pp": 43.52889781,
+          "tg": 2.54446671,
+          "request_s": 3.8792211057855477
+        }
+      ],
+      "summary": {
+        "pp": 45.95065821,
+        "tg": 2.63630556,
+        "total": 3.712424359287876
+      },
+      "matches": true
+    },
+    "initial": {
+      "samples": [
+        {
+          "pp": 48.23768132099509,
+          "tg": 2.799790583717458,
+          "scheduler": {
+            "cpu_ns": 51802357177,
+            "wait_ns": 1315569,
+            "voluntary": 66823,
+            "involuntary": 93,
+            "threads": 16
+          },
+          "request_s": 3.520738366059959
+        },
+        {
+          "pp": 47.7804627101082,
+          "tg": 2.500325735253422,
+          "scheduler": {
+            "cpu_ns": 48664664745,
+            "wait_ns": 2484988792,
+            "voluntary": 79497,
+            "involuntary": 1887,
+            "threads": 16
+          },
+          "request_s": 3.8693129187449813
+        },
+        {
+          "pp": 43.81922125799959,
+          "tg": 2.4865299225355217,
+          "scheduler": {
+            "cpu_ns": 47562322282,
+            "wait_ns": 3275178532,
+            "voluntary": 85407,
+            "involuntary": 1524,
+            "threads": 16
+          },
+          "request_s": 3.947608234360814
+        },
+        {
+          "pp": 45.8839127606904,
+          "tg": 2.4901612853799064,
+          "scheduler": {
+            "cpu_ns": 48645964916,
+            "wait_ns": 3099941502,
+            "voluntary": 81494,
+            "involuntary": 1885,
+            "threads": 16
+          },
+          "request_s": 3.9100555004552002
+        },
+        {
+          "pp": 42.010910287133186,
+          "tg": 2.4580933927846584,
+          "scheduler": {
+            "cpu_ns": 48542637025,
+            "wait_ns": 3324923679,
+            "voluntary": 85549,
+            "involuntary": 1485,
+            "threads": 16
+          },
+          "request_s": 4.016261836513877
+        },
+        {
+          "pp": 43.13598304018831,
+          "tg": 2.471732940959191,
+          "scheduler": {
+            "cpu_ns": 48207766615,
+            "wait_ns": 3218704262,
+            "voluntary": 85245,
+            "involuntary": 1554,
+            "threads": 16
+          },
+          "request_s": 3.9784356700256467
+        },
+        {
+          "pp": 42.4490873746732,
+          "tg": 2.485791864995964,
+          "scheduler": {
+            "cpu_ns": 54955303333,
+            "wait_ns": 73759398,
+            "voluntary": 72508,
+            "involuntary": 121,
+            "threads": 16
+          },
+          "request_s": 3.972134601324797
+        },
+        {
+          "pp": 44.43802937892659,
+          "tg": 2.679954776906962,
+          "scheduler": {
+            "cpu_ns": 52984192326,
+            "wait_ns": 60076583,
+            "voluntary": 73221,
+            "involuntary": 119,
+            "threads": 16
+          },
+          "request_s": 3.705228937789798
+        },
+        {
+          "pp": 46.88410404521545,
+          "tg": 2.6828665223361146,
+          "scheduler": {
+            "cpu_ns": 52394979963,
+            "wait_ns": 65299744,
+            "voluntary": 74521,
+            "involuntary": 90,
+            "threads": 16
+          },
+          "request_s": 3.664419313892722
+        },
+        {
+          "pp": 47.13048256851564,
+          "tg": 2.7099295147139957,
+          "scheduler": {
+            "cpu_ns": 52145819903,
+            "wait_ns": 66425138,
+            "voluntary": 73946,
+            "involuntary": 103,
+            "threads": 16
+          },
+          "request_s": 3.6310724038630724
+        },
+        {
+          "pp": 42.48773136764565,
+          "tg": 2.6622841503488304,
+          "scheduler": {
+            "cpu_ns": 53806762147,
+            "wait_ns": 72669174,
+            "voluntary": 70486,
+            "involuntary": 129,
+            "threads": 16
+          },
+          "request_s": 3.7580970404669642
+        },
+        {
+          "pp": 45.86149145639623,
+          "tg": 2.635028384139109,
+          "scheduler": {
+            "cpu_ns": 52440229949,
+            "wait_ns": 314437832,
+            "voluntary": 72679,
+            "involuntary": 131,
+            "threads": 16
+          },
+          "request_s": 3.7337735742330547
+        }
+      ],
+      "summary": {
+        "pp": 45.14976041766141,
+        "tg": 2.5676770596962655,
+        "total": 3.8137049796059728
+      },
+      "scheduler": {
+        "status": "contended",
+        "observed": 12,
+        "delayed": 4,
+        "median_wait_share": 0.0036545580912079245,
+        "involuntary": 9121
+      },
+      "matches": true
+    },
+    "initial_plan": {
+      "samples": [
+        {
+          "pp": 44.7719004451269,
+          "tg": 2.419516705846062,
+          "scheduler": {
+            "cpu_ns": 46084640022,
+            "wait_ns": 3291433853,
+            "voluntary": 84036,
+            "involuntary": 1384,
+            "threads": 16
+          },
+          "request_s": 4.021179459989071
+        },
+        {
+          "pp": 44.589771077162276,
+          "tg": 2.4885877442378073,
+          "scheduler": {
+            "cpu_ns": 46399028878,
+            "wait_ns": 2726310445,
+            "voluntary": 82599,
+            "involuntary": 1392,
+            "threads": 16
+          },
+          "request_s": 3.932328057475388
+        },
+        {
+          "pp": 47.39614751578926,
+          "tg": 2.6494141188898155,
+          "scheduler": {
+            "cpu_ns": 49969026198,
+            "wait_ns": 382969490,
+            "voluntary": 71070,
+            "involuntary": 438,
+            "threads": 16
+          },
+          "request_s": 3.6946958648040895
+        },
+        {
+          "pp": 42.92627315095348,
+          "tg": 2.5606162409871827,
+          "scheduler": {
+            "cpu_ns": 51587106670,
+            "wait_ns": 181467913,
+            "voluntary": 73176,
+            "involuntary": 621,
+            "threads": 16
+          },
+          "request_s": 3.8697121366858482
+        },
+        {
+          "pp": 47.22617624377724,
+          "tg": 2.6209541916472645,
+          "scheduler": {
+            "cpu_ns": 50564982957,
+            "wait_ns": 62162082,
+            "voluntary": 72079,
+            "involuntary": 204,
+            "threads": 16
+          },
+          "request_s": 3.7299137953668833
+        },
+        {
+          "pp": 43.87740765316287,
+          "tg": 2.6463747048886948,
+          "scheduler": {
+            "cpu_ns": 50401170526,
+            "wait_ns": 220607252,
+            "voluntary": 71884,
+            "involuntary": 339,
+            "threads": 16
+          },
+          "request_s": 3.7523082103580236
+        },
+        {
+          "pp": 46.68859884555147,
+          "tg": 2.6917741359458622,
+          "scheduler": {
+            "cpu_ns": 50428778159,
+            "wait_ns": 57525906,
+            "voluntary": 70753,
+            "involuntary": 111,
+            "threads": 16
+          },
+          "request_s": 3.6574097285047174
+        },
+        {
+          "pp": 49.118162123670956,
+          "tg": 2.6843307625689365,
+          "scheduler": {
+            "cpu_ns": 50206375456,
+            "wait_ns": 67285269,
+            "voluntary": 70876,
+            "involuntary": 129,
+            "threads": 16
+          },
+          "request_s": 3.631748833693564
+        },
+        {
+          "pp": 46.77396145342915,
+          "tg": 2.721218634164014,
+          "scheduler": {
+            "cpu_ns": 50204736770,
+            "wait_ns": 59945346,
+            "voluntary": 69427,
+            "involuntary": 81,
+            "threads": 16
+          },
+          "request_s": 3.62400065921247
+        },
+        {
+          "pp": 49.853142518870996,
+          "tg": 2.589562404610979,
+          "scheduler": {
+            "cpu_ns": 50443645803,
+            "wait_ns": 321760265,
+            "voluntary": 74393,
+            "involuntary": 191,
+            "threads": 16
+          },
+          "request_s": 3.7312103612348437
+        },
+        {
+          "pp": 50.98261635045729,
+          "tg": 2.6066183407841703,
+          "scheduler": {
+            "cpu_ns": 50534786890,
+            "wait_ns": 35310531,
+            "voluntary": 70366,
+            "involuntary": 106,
+            "threads": 16
+          },
+          "request_s": 3.69677553139627
+        },
+        {
+          "pp": 47.03772235021131,
+          "tg": 2.7442224167661067,
+          "scheduler": {
+            "cpu_ns": 50251310376,
+            "wait_ns": 16510322,
+            "voluntary": 70053,
+            "involuntary": 87,
+            "threads": 16
+          },
+          "request_s": 3.5955206491053104
+        }
+      ],
+      "summary": {
+        "pp": 46.90584190182023,
+        "tg": 2.6336644482679796,
+        "total": 3.7133446633815765
+      },
+      "scheduler": {
+        "status": "clear",
+        "observed": 12,
+        "delayed": 2,
+        "median_wait_share": 0.0024218741489024846,
+        "involuntary": 5083
+      },
+      "matches": true,
+      "timing_vs_initial": {
+        "pp": {
+          "status": "unstable",
+          "pairs": 12,
+          "ratios": {
+            "initial": {
+              "calibration": 0.9168636440904251,
+              "holdout": 0.9790481206732105,
+              "overall": 0.9623299751330069,
+              "holdout_passes": 4
+            }
+          }
+        },
+        "tg": {
+          "status": "within_5pct",
+          "pairs": 12,
+          "ratios": {
+            "initial": {
+              "calibration": 0.9622134732472158,
+              "holdout": 0.9854274800849749,
+              "overall": 0.9742965432828794,
+              "holdout_passes": 6
+            }
+          }
+        },
+        "total": {
+          "status": "within_5pct",
+          "pairs": 12,
+          "ratios": {
+            "initial": {
+              "calibration": 0.959807794214153,
+              "holdout": 0.9849253446796338,
+              "overall": 0.9736842999757246,
+              "holdout_passes": 6
+            }
+          }
+        }
+      }
+    },
+    "base": {
+      "samples": [
+        {
+          "pp": 44.938671303228894,
+          "tg": 2.847796389455022,
+          "scheduler": {
+            "cpu_ns": 51355999593,
+            "wait_ns": 56305941,
+            "voluntary": 69395,
+            "involuntary": 140,
+            "threads": 16
+          },
+          "request_s": 3.521271178498864
+        },
+        {
+          "pp": 47.621137823032306,
+          "tg": 2.802379918420879,
+          "scheduler": {
+            "cpu_ns": 50985053649,
+            "wait_ns": 49252804,
+            "voluntary": 69855,
+            "involuntary": 111,
+            "threads": 16
+          },
+          "request_s": 3.526686935685575
+        },
+        {
+          "pp": 47.92241501655455,
+          "tg": 2.8313845328843334,
+          "scheduler": {
+            "cpu_ns": 50949565205,
+            "wait_ns": 127410308,
+            "voluntary": 69099,
+            "involuntary": 154,
+            "threads": 16
+          },
+          "request_s": 3.493218786083162
+        },
+        {
+          "pp": 47.66871755948947,
+          "tg": 2.7680620959670637,
+          "scheduler": {
+            "cpu_ns": 51331815111,
+            "wait_ns": 54554087,
+            "voluntary": 69063,
+            "involuntary": 85,
+            "threads": 16
+          },
+          "request_s": 3.5614083632826805
+        },
+        {
+          "pp": 43.250984348478696,
+          "tg": 2.7137529861663108,
+          "scheduler": {
+            "cpu_ns": 52017435430,
+            "wait_ns": 80409879,
+            "voluntary": 73931,
+            "involuntary": 106,
+            "threads": 16
+          },
+          "request_s": 3.687814563512802
+        },
+        {
+          "pp": 45.97927029957018,
+          "tg": 2.822493703971593,
+          "scheduler": {
+            "cpu_ns": 50857672440,
+            "wait_ns": 23519111,
+            "voluntary": 72894,
+            "involuntary": 101,
+            "threads": 16
+          },
+          "request_s": 3.5303388265892863
+        },
+        {
+          "pp": 28.546754712751163,
+          "tg": 0.3197685594062856,
+          "scheduler": {
+            "cpu_ns": 53521160100,
+            "wait_ns": 11831906116,
+            "voluntary": 98063,
+            "involuntary": 3570,
+            "threads": 16
+          },
+          "request_s": 26.13906243443489
+        },
+        {
+          "pp": 39.540621078654766,
+          "tg": 2.7387503833980826,
+          "scheduler": {
+            "cpu_ns": 51581281125,
+            "wait_ns": 281821257,
+            "voluntary": 69044,
+            "involuntary": 221,
+            "threads": 16
+          },
+          "request_s": 3.730334530584514
+        },
+        {
+          "pp": 42.95229986896961,
+          "tg": 2.853344162261026,
+          "scheduler": {
+            "cpu_ns": 51616174980,
+            "wait_ns": 91720692,
+            "voluntary": 69369,
+            "involuntary": 176,
+            "threads": 16
+          },
+          "request_s": 3.5487401699647307
+        },
+        {
+          "pp": 42.89659035977634,
+          "tg": 2.70677034193215,
+          "scheduler": {
+            "cpu_ns": 52333023314,
+            "wait_ns": 185369954,
+            "voluntary": 70343,
+            "involuntary": 229,
+            "threads": 16
+          },
+          "request_s": 3.7015318516641855
+        },
+        {
+          "pp": 45.677475377885216,
+          "tg": 2.769458272275596,
+          "scheduler": {
+            "cpu_ns": 51474645443,
+            "wait_ns": 143183173,
+            "voluntary": 70180,
+            "involuntary": 174,
+            "threads": 16
+          },
+          "request_s": 3.5892156874760985
+        },
+        {
+          "pp": 45.8500817306615,
+          "tg": 2.7505486844460147,
+          "scheduler": {
+            "cpu_ns": 51576523339,
+            "wait_ns": 171195728,
+            "voluntary": 70158,
+            "involuntary": 172,
+            "threads": 16
+          },
+          "request_s": 3.606437380425632
+        }
+      ],
+      "summary": {
+        "pp": 45.30807334055706,
+        "tg": 2.76876018412133,
+        "total": 3.5753120253793895
+      },
+      "scheduler": {
+        "status": "clear",
+        "observed": 12,
+        "delayed": 1,
+        "median_wait_share": 0.0021341500418253397,
+        "involuntary": 5239
+      },
+      "matches": true
+    },
+    "plan": {
+      "samples": [
+        {
+          "pp": 41.285494466933216,
+          "tg": 2.5609055264895635,
+          "scheduler": {
+            "cpu_ns": 38429509156,
+            "wait_ns": 6873224840,
+            "voluntary": 89114,
+            "involuntary": 4942,
+            "threads": 16
+          },
+          "request_s": 3.8989856438711286
+        },
+        {
+          "pp": 45.84780320746495,
+          "tg": 2.4945269066153872,
+          "scheduler": {
+            "cpu_ns": 41919830686,
+            "wait_ns": 4814949676,
+            "voluntary": 88063,
+            "involuntary": 2960,
+            "threads": 16
+          },
+          "request_s": 3.904982397332788
+        },
+        {
+          "pp": 45.79959641370914,
+          "tg": 2.5270485003246073,
+          "scheduler": {
+            "cpu_ns": 41875945060,
+            "wait_ns": 4766406829,
+            "voluntary": 88906,
+            "involuntary": 3483,
+            "threads": 16
+          },
+          "request_s": 3.864444613456726
+        },
+        {
+          "pp": 40.750189286722836,
+          "tg": 2.5203460354421288,
+          "scheduler": {
+            "cpu_ns": 40450089376,
+            "wait_ns": 6431030216,
+            "voluntary": 88944,
+            "involuntary": 3692,
+            "threads": 16
+          },
+          "request_s": 3.9594397377222776
+        },
+        {
+          "pp": 45.23574781980763,
+          "tg": 2.540371223553198,
+          "scheduler": {
+            "cpu_ns": 40863531639,
+            "wait_ns": 5361235156,
+            "voluntary": 89786,
+            "involuntary": 5407,
+            "threads": 16
+          },
+          "request_s": 3.856551176868379
+        },
+        {
+          "pp": 46.127316010465584,
+          "tg": 2.5040580594378072,
+          "scheduler": {
+            "cpu_ns": 42325798837,
+            "wait_ns": 4583996843,
+            "voluntary": 88535,
+            "involuntary": 3359,
+            "threads": 16
+          },
+          "request_s": 3.8885462060570717
+        },
+        {
+          "pp": 45.8159272782197,
+          "tg": 2.4829007026569996,
+          "scheduler": {
+            "cpu_ns": 41847557151,
+            "wait_ns": 5799693102,
+            "voluntary": 89272,
+            "involuntary": 3004,
+            "threads": 16
+          },
+          "request_s": 3.9204848995432258
+        },
+        {
+          "pp": 46.36912533138168,
+          "tg": 2.5361383682894467,
+          "scheduler": {
+            "cpu_ns": 42335991897,
+            "wait_ns": 4513559807,
+            "voluntary": 87953,
+            "involuntary": 3341,
+            "threads": 16
+          },
+          "request_s": 3.8445163993164897
+        },
+        {
+          "pp": 46.42647858758832,
+          "tg": 2.504387094810545,
+          "scheduler": {
+            "cpu_ns": 41999195026,
+            "wait_ns": 4684657460,
+            "voluntary": 88554,
+            "involuntary": 3030,
+            "threads": 16
+          },
+          "request_s": 3.88365619443357
+        },
+        {
+          "pp": 44.54541610688506,
+          "tg": 2.543500925795639,
+          "scheduler": {
+            "cpu_ns": 40164991667,
+            "wait_ns": 5871506956,
+            "voluntary": 89605,
+            "involuntary": 5075,
+            "threads": 16
+          },
+          "request_s": 3.8636390846222635
+        },
+        {
+          "pp": 46.40067389632483,
+          "tg": 2.514451588897863,
+          "scheduler": {
+            "cpu_ns": 42581465185,
+            "wait_ns": 4532544064,
+            "voluntary": 87765,
+            "involuntary": 2711,
+            "threads": 16
+          },
+          "request_s": 3.8712534382939334
+        },
+        {
+          "pp": 45.93920767018403,
+          "tg": 2.564064109261909,
+          "scheduler": {
+            "cpu_ns": 39791906647,
+            "wait_ns": 6089664546,
+            "voluntary": 88762,
+            "involuntary": 3543,
+            "threads": 16
+          },
+          "request_s": 3.816619537770748
+        }
+      ],
+      "summary": {
+        "pp": 45.831865242842326,
+        "tg": 2.5236972678833682,
+        "total": 3.877454816363752
+      },
+      "scheduler": {
+        "status": "contended",
+        "observed": 12,
+        "delayed": 12,
+        "median_wait_share": 0.1095044962535863,
+        "involuntary": 44547
+      },
+      "matches": true,
+      "timing_vs_base": {
+        "pp": {
+          "status": "within_5pct",
+          "pairs": 12,
+          "ratios": {
+            "base": {
+              "calibration": 0.9702690279098559,
+              "holdout": 0.9974252068295285,
+              "overall": 0.9885058528833068,
+              "holdout_passes": 5
+            }
+          }
+        },
+        "tg": {
+          "status": "gap",
+          "pairs": 12,
+          "ratios": {
+            "base": {
+              "calibration": 1.106721769473026,
+              "holdout": 1.0890882482683342,
+              "overall": 1.0971065846941745,
+              "holdout_passes": 0
+            }
+          }
+        },
+        "total": {
+          "status": "gap",
+          "pairs": 12,
+          "ratios": {
+            "base": {
+              "calibration": 1.0864776246642172,
+              "holdout": 1.079872579117166,
+              "overall": 1.0845080901581732,
+              "holdout_passes": 2
+            }
+          }
+        }
+      }
+    },
+    "stack": {
+      "samples": [
+        {
+          "pp": 47.797167530525904,
+          "tg": 2.6654568457931953,
+          "scheduler": {
+            "cpu_ns": 50759799865,
+            "wait_ns": 68318998,
+            "voluntary": 74169,
+            "involuntary": 105,
+            "threads": 16
+          },
+          "request_s": 3.6708574052900076
+        },
+        {
+          "pp": 50.06364056270387,
+          "tg": 2.650632184431434,
+          "scheduler": {
+            "cpu_ns": 50617340165,
+            "wait_ns": 81332880,
+            "voluntary": 74268,
+            "involuntary": 204,
+            "threads": 16
+          },
+          "request_s": 3.6573343509808183
+        },
+        {
+          "pp": 47.348229754718425,
+          "tg": 2.6761847425244847,
+          "scheduler": {
+            "cpu_ns": 50441608760,
+            "wait_ns": 155123385,
+            "voluntary": 71287,
+            "involuntary": 199,
+            "threads": 16
+          },
+          "request_s": 3.6651738891378045
+        },
+        {
+          "pp": 46.79965787119285,
+          "tg": 2.708003781278468,
+          "scheduler": {
+            "cpu_ns": 50432139941,
+            "wait_ns": 121345533,
+            "voluntary": 71348,
+            "involuntary": 171,
+            "threads": 16
+          },
+          "request_s": 3.637971306219697
+        },
+        {
+          "pp": 44.57808331814897,
+          "tg": 2.6556021250862565,
+          "scheduler": {
+            "cpu_ns": 51216368641,
+            "wait_ns": 109061890,
+            "voluntary": 71787,
+            "involuntary": 177,
+            "threads": 16
+          },
+          "request_s": 3.7303410125896335
+        },
+        {
+          "pp": 46.544027577161614,
+          "tg": 2.659912504301907,
+          "scheduler": {
+            "cpu_ns": 50712899269,
+            "wait_ns": 36242355,
+            "voluntary": 71354,
+            "involuntary": 133,
+            "threads": 16
+          },
+          "request_s": 3.695138804614544
+        },
+        {
+          "pp": 47.86410224771717,
+          "tg": 2.0733515315687416,
+          "scheduler": {
+            "cpu_ns": 45012908735,
+            "wait_ns": 6718856557,
+            "voluntary": 89587,
+            "involuntary": 2739,
+            "threads": 16
+          },
+          "request_s": 4.527046527713537
+        },
+        {
+          "pp": 30.45863633964263,
+          "tg": 1.7470598166309517,
+          "scheduler": {
+            "cpu_ns": 46467632748,
+            "wait_ns": 11249254332,
+            "voluntary": 97127,
+            "involuntary": 3769,
+            "threads": 16
+          },
+          "request_s": 5.629727119579911
+        },
+        {
+          "pp": 30.733634057374903,
+          "tg": 0.04776533542433953,
+          "scheduler": {
+            "cpu_ns": 65790494460,
+            "wait_ns": 10012863451,
+            "voluntary": 146760,
+            "involuntary": 3533,
+            "threads": 16
+          },
+          "request_s": 168.52668182179332
+        },
+        {
+          "pp": 35.857597866868275,
+          "tg": 2.0305106791681142,
+          "scheduler": {
+            "cpu_ns": 47349340271,
+            "wait_ns": 7303791364,
+            "voluntary": 89909,
+            "involuntary": 4951,
+            "threads": 16
+          },
+          "request_s": 4.832314509898424
+        },
+        {
+          "pp": 34.516231267329324,
+          "tg": 1.965910121979482,
+          "scheduler": {
+            "cpu_ns": 45333511289,
+            "wait_ns": 9446787079,
+            "voluntary": 92868,
+            "involuntary": 5959,
+            "threads": 16
+          },
+          "request_s": 4.996462085284293
+        },
+        {
+          "pp": 35.467486500074834,
+          "tg": 1.9250274736287218,
+          "scheduler": {
+            "cpu_ns": 45515790223,
+            "wait_ns": 9107241110,
+            "voluntary": 93400,
+            "involuntary": 4919,
+            "threads": 16
+          },
+          "request_s": 5.058019627816975
+        }
+      ],
+      "summary": {
+        "pp": 45.56105544765529,
+        "tg": 2.3619918580000876,
+        "total": 4.128693770151585
+      },
+      "scheduler": {
+        "status": "contended",
+        "observed": 12,
+        "delayed": 6,
+        "median_wait_share": 0.06647230938109182,
+        "involuntary": 26859
+      },
+      "matches": true,
+      "timing_vs_plan": {
+        "pp": {
+          "status": "unstable",
+          "pairs": 12,
+          "ratios": {
+            "plan": {
+              "calibration": 0.9910228891088468,
+              "holdout": 1.1166668075844701,
+              "overall": 1.0064122241180653,
+              "holdout_passes": 3
+            }
+          }
+        },
+        "tg": {
+          "status": "gap",
+          "pairs": 12,
+          "ratios": {
+            "plan": {
+              "calibration": 1.079152740263953,
+              "holdout": 1.0970235875904175,
+              "overall": 1.0846571392829656,
+              "holdout_passes": 3
+            }
+          }
+        },
+        "total": {
+          "status": "gap",
+          "pairs": 12,
+          "ratios": {
+            "plan": {
+              "calibration": 1.0609948985932967,
+              "holdout": 1.1004890506235285,
+              "overall": 1.0647948114643522,
+              "holdout_passes": 3
+            }
+          }
+        }
+      }
+    },
+    "vector": {
+      "samples": [
+        {
+          "pp": 49.20961138513072,
+          "tg": 2.653301513076632,
+          "scheduler": {
+            "cpu_ns": 50992069653,
+            "wait_ns": 90044698,
+            "voluntary": 71206,
+            "involuntary": 123,
+            "threads": 16
+          },
+          "request_s": 3.6653910055756564
+        },
+        {
+          "pp": 49.399862818584346,
+          "tg": 2.6736557685294358,
+          "scheduler": {
+            "cpu_ns": 50870088254,
+            "wait_ns": 4333337,
+            "voluntary": 71084,
+            "involuntary": 82,
+            "threads": 16
+          },
+          "request_s": 3.6399328922852874
+        },
+        {
+          "pp": 52.762853528245095,
+          "tg": 2.5809712777377865,
+          "scheduler": {
+            "cpu_ns": 51127572415,
+            "wait_ns": 41491186,
+            "voluntary": 72021,
+            "involuntary": 100,
+            "threads": 16
+          },
+          "request_s": 3.706095591187477
+        },
+        {
+          "pp": 48.08240616951003,
+          "tg": 2.6818448192197475,
+          "scheduler": {
+            "cpu_ns": 50959316034,
+            "wait_ns": 11972750,
+            "voluntary": 72104,
+            "involuntary": 92,
+            "threads": 16
+          },
+          "request_s": 3.6485453164204955
+        },
+        {
+          "pp": 52.73901187213928,
+          "tg": 2.6338330509819294,
+          "scheduler": {
+            "cpu_ns": 50810681501,
+            "wait_ns": 88857181,
+            "voluntary": 71857,
+            "involuntary": 86,
+            "threads": 16
+          },
+          "request_s": 3.6441597510129213
+        },
+        {
+          "pp": 53.30912690806101,
+          "tg": 2.629295111421047,
+          "scheduler": {
+            "cpu_ns": 50797299480,
+            "wait_ns": 35819556,
+            "voluntary": 71514,
+            "involuntary": 79,
+            "threads": 16
+          },
+          "request_s": 3.642913024872542
+        },
+        {
+          "pp": 52.91678185459015,
+          "tg": 2.6150554038411036,
+          "scheduler": {
+            "cpu_ns": 50840388798,
+            "wait_ns": 102165923,
+            "voluntary": 73288,
+            "involuntary": 185,
+            "threads": 16
+          },
+          "request_s": 3.663931700401008
+        },
+        {
+          "pp": 50.67851970161629,
+          "tg": 2.686724283562554,
+          "scheduler": {
+            "cpu_ns": 50932729514,
+            "wait_ns": 101656316,
+            "voluntary": 71362,
+            "involuntary": 244,
+            "threads": 16
+          },
+          "request_s": 3.609034867025912
+        },
+        {
+          "pp": 48.92935332791045,
+          "tg": 2.5966573447650996,
+          "scheduler": {
+            "cpu_ns": 51469787509,
+            "wait_ns": 77990764,
+            "voluntary": 72274,
+            "involuntary": 157,
+            "threads": 16
+          },
+          "request_s": 3.73488812148571
+        },
+        {
+          "pp": 51.56561268348082,
+          "tg": 2.646045351070614,
+          "scheduler": {
+            "cpu_ns": 50750159993,
+            "wait_ns": 32012124,
+            "voluntary": 72258,
+            "involuntary": 130,
+            "threads": 16
+          },
+          "request_s": 3.6439483743160963
+        },
+        {
+          "pp": 52.70541884490035,
+          "tg": 2.621057071944564,
+          "scheduler": {
+            "cpu_ns": 50393159097,
+            "wait_ns": 157236185,
+            "voluntary": 73382,
+            "involuntary": 172,
+            "threads": 16
+          },
+          "request_s": 3.659351861104369
+        },
+        {
+          "pp": 53.35630760384076,
+          "tg": 2.6766355687720065,
+          "scheduler": {
+            "cpu_ns": 50225452862,
+            "wait_ns": 75307703,
+            "voluntary": 71404,
+            "involuntary": 139,
+            "threads": 16
+          },
+          "request_s": 3.588568405248225
+        }
+      ],
+      "summary": {
+        "pp": 52.135515764190586,
+        "tg": 2.6399392010262717,
+        "total": 3.6463525337167084
+      },
+      "scheduler": {
+        "status": "clear",
+        "observed": 12,
+        "delayed": 0,
+        "median_wait_share": 0.001505064260380083,
+        "involuntary": 1589
+      },
+      "matches": true,
+      "timing_vs_stack": {
+        "pp": {
+          "status": "within_5pct",
+          "pairs": 12,
+          "ratios": {
+            "stack": {
+              "calibration": 0.8713181649610431,
+              "holdout": 0.7842374458712609,
+              "overall": 0.8735943160206718,
+              "holdout_passes": 6
+            }
+          }
+        },
+        "tg": {
+          "status": "within_5pct",
+          "pairs": 12,
+          "ratios": {
+            "stack": {
+              "calibration": 0.8987165334519431,
+              "holdout": 0.8793821702914597,
+              "overall": 0.8813581220454048,
+              "holdout_passes": 6
+            }
+          }
+        },
+        "total": {
+          "status": "within_5pct",
+          "pairs": 12,
+          "ratios": {
+            "stack": {
+              "calibration": 0.8931199184544159,
+              "holdout": 0.869972830786969,
+              "overall": 0.8831734046438693,
+              "holdout_passes": 6
+            }
+          }
+        }
+      }
+    }
+  },
+  "packing_control": {
+    "method": "One resident stack process. Warm both modes then alternate order in 12 pairs. cke denotes CK_ENABLE_Q8K_VECTOR_PACK=1 and off denotes 0. Samples contain request durations in seconds.",
+    "samples": [
+      {
+        "pair": 0,
+        "vector": 0,
+        "pp": 33.38975740110963,
+        "tg": 1.9479356189059889,
+        "total": 5.0652896463871,
+        "scheduler": {
+          "cpu_ns": 45341121637,
+          "wait_ns": 9654511866,
+          "voluntary": 94145,
+          "involuntary": 4278,
+          "threads": 16
+        },
+        "sha256": "fd8216bf20bab7ad2bc0285391deaf1b3394dc3ec68aaa98ad9121adb58203dd"
+      },
+      {
+        "pair": 0,
+        "vector": 1,
+        "pp": 35.24494935286318,
+        "tg": 1.9793262080016665,
+        "total": 4.949710961431265,
+        "scheduler": {
+          "cpu_ns": 46216448110,
+          "wait_ns": 8862959307,
+          "voluntary": 93261,
+          "involuntary": 4715,
+          "threads": 16
+        },
+        "sha256": "fd8216bf20bab7ad2bc0285391deaf1b3394dc3ec68aaa98ad9121adb58203dd"
+      },
+      {
+        "pair": 1,
+        "vector": 1,
+        "pp": 34.679948213641794,
+        "tg": 1.9975091313290647,
+        "total": 4.927711357362568,
+        "scheduler": {
+          "cpu_ns": 46507417711,
+          "wait_ns": 8409735083,
+          "voluntary": 92031,
+          "involuntary": 3614,
+          "threads": 16
+        },
+        "sha256": "fd8216bf20bab7ad2bc0285391deaf1b3394dc3ec68aaa98ad9121adb58203dd"
+      },
+      {
+        "pair": 1,
+        "vector": 0,
+        "pp": 32.6476278757033,
+        "tg": 1.8165050490257542,
+        "total": 5.384224622510374,
+        "scheduler": {
+          "cpu_ns": 44087220885,
+          "wait_ns": 11893061808,
+          "voluntary": 96235,
+          "involuntary": 4909,
+          "threads": 16
+        },
+        "sha256": "fd8216bf20bab7ad2bc0285391deaf1b3394dc3ec68aaa98ad9121adb58203dd"
+      },
+      {
+        "pair": 2,
+        "vector": 0,
+        "pp": 31.94973425708467,
+        "tg": 1.8393586022663482,
+        "total": 5.350915481336415,
+        "scheduler": {
+          "cpu_ns": 44252376376,
+          "wait_ns": 11865249448,
+          "voluntary": 95610,
+          "involuntary": 6052,
+          "threads": 16
+        },
+        "sha256": "fd8216bf20bab7ad2bc0285391deaf1b3394dc3ec68aaa98ad9121adb58203dd"
+      },
+      {
+        "pair": 2,
+        "vector": 1,
+        "pp": 35.06300859703453,
+        "tg": 1.957980844919789,
+        "total": 4.9984845435246825,
+        "scheduler": {
+          "cpu_ns": 45328964842,
+          "wait_ns": 9707351385,
+          "voluntary": 94097,
+          "involuntary": 3976,
+          "threads": 16
+        },
+        "sha256": "fd8216bf20bab7ad2bc0285391deaf1b3394dc3ec68aaa98ad9121adb58203dd"
+      },
+      {
+        "pair": 3,
+        "vector": 1,
+        "pp": 34.786601308786594,
+        "tg": 1.97379911539537,
+        "total": 4.972991775721312,
+        "scheduler": {
+          "cpu_ns": 46303372288,
+          "wait_ns": 8763428650,
+          "voluntary": 92495,
+          "involuntary": 4238,
+          "threads": 16
+        },
+        "sha256": "fd8216bf20bab7ad2bc0285391deaf1b3394dc3ec68aaa98ad9121adb58203dd"
+      },
+      {
+        "pair": 3,
+        "vector": 0,
+        "pp": 32.92067079757738,
+        "tg": 1.9554508913578612,
+        "total": 5.0631617102772,
+        "scheduler": {
+          "cpu_ns": 45659234663,
+          "wait_ns": 9452981586,
+          "voluntary": 94333,
+          "involuntary": 4005,
+          "threads": 16
+        },
+        "sha256": "fd8216bf20bab7ad2bc0285391deaf1b3394dc3ec68aaa98ad9121adb58203dd"
+      },
+      {
+        "pair": 4,
+        "vector": 0,
+        "pp": 33.53530387531096,
+        "tg": 1.969014442780712,
+        "total": 5.017164608463645,
+        "scheduler": {
+          "cpu_ns": 45659006773,
+          "wait_ns": 9337603805,
+          "voluntary": 93536,
+          "involuntary": 4501,
+          "threads": 16
+        },
+        "sha256": "fd8216bf20bab7ad2bc0285391deaf1b3394dc3ec68aaa98ad9121adb58203dd"
+      },
+      {
+        "pair": 4,
+        "vector": 1,
+        "pp": 36.385003411458904,
+        "tg": 1.9356382827973513,
+        "total": 5.012486825697124,
+        "scheduler": {
+          "cpu_ns": 45246026134,
+          "wait_ns": 9661896562,
+          "voluntary": 94330,
+          "involuntary": 3806,
+          "threads": 16
+        },
+        "sha256": "fd8216bf20bab7ad2bc0285391deaf1b3394dc3ec68aaa98ad9121adb58203dd"
+      },
+      {
+        "pair": 5,
+        "vector": 1,
+        "pp": 34.61625468081744,
+        "tg": 1.9106664599871823,
+        "total": 5.111441899091005,
+        "scheduler": {
+          "cpu_ns": 44630653163,
+          "wait_ns": 10365613554,
+          "voluntary": 95555,
+          "involuntary": 4856,
+          "threads": 16
+        },
+        "sha256": "fd8216bf20bab7ad2bc0285391deaf1b3394dc3ec68aaa98ad9121adb58203dd"
+      },
+      {
+        "pair": 5,
+        "vector": 0,
+        "pp": 33.4995487471128,
+        "tg": 1.950796521917065,
+        "total": 5.056125748902559,
+        "scheduler": {
+          "cpu_ns": 45777744774,
+          "wait_ns": 9414757924,
+          "voluntary": 93878,
+          "involuntary": 4923,
+          "threads": 16
+        },
+        "sha256": "fd8216bf20bab7ad2bc0285391deaf1b3394dc3ec68aaa98ad9121adb58203dd"
+      },
+      {
+        "pair": 6,
+        "vector": 0,
+        "pp": 33.70176380230102,
+        "tg": 1.933279717774554,
+        "total": 5.087550992146134,
+        "scheduler": {
+          "cpu_ns": 45112364965,
+          "wait_ns": 9645360027,
+          "voluntary": 94657,
+          "involuntary": 4136,
+          "threads": 16
+        },
+        "sha256": "fd8216bf20bab7ad2bc0285391deaf1b3394dc3ec68aaa98ad9121adb58203dd"
+      },
+      {
+        "pair": 6,
+        "vector": 1,
+        "pp": 36.0105933533809,
+        "tg": 1.9978556774984209,
+        "total": 4.89292064961046,
+        "scheduler": {
+          "cpu_ns": 46700795114,
+          "wait_ns": 8046037034,
+          "voluntary": 91245,
+          "involuntary": 3888,
+          "threads": 16
+        },
+        "sha256": "fd8216bf20bab7ad2bc0285391deaf1b3394dc3ec68aaa98ad9121adb58203dd"
+      },
+      {
+        "pair": 7,
+        "vector": 1,
+        "pp": 34.795327326648014,
+        "tg": 1.9868011249045543,
+        "total": 4.946236832998693,
+        "scheduler": {
+          "cpu_ns": 46291671907,
+          "wait_ns": 8695403255,
+          "voluntary": 92285,
+          "involuntary": 4269,
+          "threads": 16
+        },
+        "sha256": "fd8216bf20bab7ad2bc0285391deaf1b3394dc3ec68aaa98ad9121adb58203dd"
+      },
+      {
+        "pair": 7,
+        "vector": 0,
+        "pp": 32.973747212889826,
+        "tg": 1.9470177855912059,
+        "total": 5.079316946677864,
+        "scheduler": {
+          "cpu_ns": 45472916691,
+          "wait_ns": 9604088186,
+          "voluntary": 93787,
+          "involuntary": 4209,
+          "threads": 16
+        },
+        "sha256": "fd8216bf20bab7ad2bc0285391deaf1b3394dc3ec68aaa98ad9121adb58203dd"
+      },
+      {
+        "pair": 8,
+        "vector": 0,
+        "pp": 32.8181902267566,
+        "tg": 1.9625726297228072,
+        "total": 5.051351265050471,
+        "scheduler": {
+          "cpu_ns": 45719639737,
+          "wait_ns": 9230571354,
+          "voluntary": 93626,
+          "involuntary": 3519,
+          "threads": 16
+        },
+        "sha256": "fd8216bf20bab7ad2bc0285391deaf1b3394dc3ec68aaa98ad9121adb58203dd"
+      },
+      {
+        "pair": 8,
+        "vector": 1,
+        "pp": 36.05409622132125,
+        "tg": 1.9603979938933453,
+        "total": 4.968359196558595,
+        "scheduler": {
+          "cpu_ns": 46046390709,
+          "wait_ns": 9128061380,
+          "voluntary": 93671,
+          "involuntary": 4396,
+          "threads": 16
+        },
+        "sha256": "fd8216bf20bab7ad2bc0285391deaf1b3394dc3ec68aaa98ad9121adb58203dd"
+      },
+      {
+        "pair": 9,
+        "vector": 1,
+        "pp": 35.94594909591991,
+        "tg": 1.9510339848507372,
+        "total": 4.990615362301469,
+        "scheduler": {
+          "cpu_ns": 45263996966,
+          "wait_ns": 9392200783,
+          "voluntary": 94733,
+          "involuntary": 4706,
+          "threads": 16
+        },
+        "sha256": "fd8216bf20bab7ad2bc0285391deaf1b3394dc3ec68aaa98ad9121adb58203dd"
+      },
+      {
+        "pair": 9,
+        "vector": 0,
+        "pp": 35.24149339591078,
+        "tg": 1.962340968226927,
+        "total": 4.984784026630223,
+        "scheduler": {
+          "cpu_ns": 46454915436,
+          "wait_ns": 8638564797,
+          "voluntary": 92225,
+          "involuntary": 4220,
+          "threads": 16
+        },
+        "sha256": "fd8216bf20bab7ad2bc0285391deaf1b3394dc3ec68aaa98ad9121adb58203dd"
+      },
+      {
+        "pair": 10,
+        "vector": 0,
+        "pp": 33.27608992134927,
+        "tg": 1.9651224160208425,
+        "total": 5.032644649967551,
+        "scheduler": {
+          "cpu_ns": 45724627974,
+          "wait_ns": 9379827083,
+          "voluntary": 93593,
+          "involuntary": 3779,
+          "threads": 16
+        },
+        "sha256": "fd8216bf20bab7ad2bc0285391deaf1b3394dc3ec68aaa98ad9121adb58203dd"
+      },
+      {
+        "pair": 10,
+        "vector": 1,
+        "pp": 36.3091527420622,
+        "tg": 1.9868063847602428,
+        "total": 4.9078829400241375,
+        "scheduler": {
+          "cpu_ns": 46735913923,
+          "wait_ns": 8208895020,
+          "voluntary": 91753,
+          "involuntary": 3818,
+          "threads": 16
+        },
+        "sha256": "fd8216bf20bab7ad2bc0285391deaf1b3394dc3ec68aaa98ad9121adb58203dd"
+      },
+      {
+        "pair": 11,
+        "vector": 1,
+        "pp": 35.89006032064136,
+        "tg": 1.9820839882356562,
+        "total": 4.92776767257601,
+        "scheduler": {
+          "cpu_ns": 45793622959,
+          "wait_ns": 9065259443,
+          "voluntary": 93637,
+          "involuntary": 4315,
+          "threads": 16
+        },
+        "sha256": "fd8216bf20bab7ad2bc0285391deaf1b3394dc3ec68aaa98ad9121adb58203dd"
+      },
+      {
+        "pair": 11,
+        "vector": 0,
+        "pp": 34.24166393398967,
+        "tg": 1.9683403061796412,
+        "total": 4.998871870338917,
+        "scheduler": {
+          "cpu_ns": 46219579371,
+          "wait_ns": 8729846988,
+          "voluntary": 92536,
+          "involuntary": 3589,
+          "threads": 16
+        },
+        "sha256": "fd8216bf20bab7ad2bc0285391deaf1b3394dc3ec68aaa98ad9121adb58203dd"
+      }
+    ],
+    "scheduler": {
+      "off": {
+        "status": "contended",
+        "observed": 12,
+        "delayed": 12,
+        "median_wait_share": 0.17105140657081333,
+        "involuntary": 52120
+      },
+      "cke": {
+        "status": "contended",
+        "observed": 12,
+        "delayed": 12,
+        "median_wait_share": 0.16307963959952482,
+        "involuntary": 50597
+      }
+    },
+    "summary": {
+      "off": {
+        "pp": 33.332923661229444,
+        "tg": 1.9531237066374632,
+        "total": 5.0596437295898795
+      },
+      "cke": {
+        "pp": 35.56750483675227,
+        "tg": 1.9765626616985181,
+        "total": 4.95903507899493
+      }
+    },
+    "timing": {
+      "pp": {
+        "status": "within_5pct",
+        "pairs": 12,
+        "ratios": {
+          "off": {
+            "calibration": 0.9190724482083465,
+            "holdout": 0.9508598321042836,
+            "overall": 0.937247876893646,
+            "holdout_passes": 6
+          }
+        }
+      },
+      "tg": {
+        "status": "within_5pct",
+        "pairs": 12,
+        "ratios": {
+          "off": {
+            "calibration": 0.9866133942177435,
+            "holdout": 0.991885076119311,
+            "overall": 0.98814208608468,
+            "holdout_passes": 6
+          }
+        }
+      },
+      "total": {
+        "status": "within_5pct",
+        "pairs": 12,
+        "ratios": {
+          "off": {
+            "calibration": 0.9761958646907039,
+            "holdout": 0.9839834669101611,
+            "overall": 0.9801154674178799,
+            "holdout_passes": 6
+          }
+        }
+      }
+    }
+  }
+}

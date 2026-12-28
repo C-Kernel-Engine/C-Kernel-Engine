@@ -303,3 +303,66 @@ def test_real_muse15_retrieval_across_window():
     # Match the live benchmark up to and including the first special token.
     expected = [8233, 2995, 1273, 220, 32415, 30, 26, 200007]
     assert muse.generate(decoder, list(map(int, ids)), len(expected), set()) == expected
+
+
+def test_muse_quality_requires_each_step_and_greedy_agreement():
+    from benchmarks.bench_muse_glimmer_gguf import quality
+
+    ref = np.tile([1., .999], (9, 1))
+    assert quality(ref, ref)["passed"]
+    changed = ref.copy()
+    changed[-1] *= 1.02
+    result = quality(changed, ref)
+    assert result["top1"] == 9 and not result["passed"]
+    changed[-1] = ref[-1, ::-1]
+    result = quality(changed, ref)
+    assert result["top1"] == 8 and not result["passed"]
+    for invalid in (ref[:-1], np.zeros_like(ref), np.full_like(ref, np.nan)):
+        with pytest.raises(ValueError):
+            quality(ref, invalid)
+
+
+def test_muse_benchmark_rejects_drift_after_warmup(tmp_path, monkeypatch, capsys):
+    import json
+    import sys
+    from benchmarks import bench_muse_glimmer_gguf as bench
+
+    monkeypatch.setitem(sys.modules, "gguf", SimpleNamespace(GGUFReader=lambda path: None))
+    monkeypatch.setattr(bench, "bind_engine", lambda path: None)
+    scores = np.tile(np.array([1., 2.], np.float32), (9, 1))
+    ref = tmp_path / "ref"
+    ref.write_text(("1 " * 9 + "pp 32 tg 8\n") * 2)
+    path = tmp_path / "logits"
+    scores.tofile(path)
+    monkeypatch.setattr(sys, "argv", ["benchmark", "unused", "--trials", "1",
+                                      "--reference", str(ref), "--reference-logits", str(path),
+                                      "--reference-engine", "ik", "--require-quality"])
+    steps = iter([*scores, *(scores * 2)])
+    monkeypatch.setattr(bench, "Decoder", lambda *args: SimpleNamespace(step=lambda ids: next(steps)))
+    with pytest.raises(SystemExit, match="repeatability"):
+        bench.main()
+    report = json.loads(capsys.readouterr().out)
+    assert report["ik_warm_median"]["request_seconds"] == 2
+    assert report["warmup_quality"]["passed"] and not report["repeatable"]
+
+
+def test_muse_planner_archive_keeps_failed_gates_and_all_requests():
+    import json
+    import statistics
+
+    evidence = json.loads((muse.ROOT / "docs/notes/artifacts/muse15_planner_ryzen.json").read_text())
+    for run in evidence["runs"].values():
+        rows = run["samples"]
+        assert len(rows) == 12
+        seconds = [32 / row["pp"] + 8 / row["tg"] for row in rows]
+        assert run["summary"]["total"] == pytest.approx(statistics.median(seconds))
+        if "scheduler" in run:
+            counters = [r["scheduler"] for r in rows]
+            delays = sum(r["wait_ns"] > .05 * (r["cpu_ns"] + r["wait_ns"]) for r in counters)
+            assert run["scheduler"]["delayed"] == delays
+    quality = evidence["quality"]
+    assert quality["budget"] == .01
+    checks = [quality[key] for key in ("cke_vs_llama", "cke_vs_ik")]
+    assert all(len(c["relative_l2"]) == 9 and c["top1"] == 9 for c in checks)
+    assert any(max(c["relative_l2"]) > quality["budget"] for c in checks)
+    assert quality["qualified"] is False

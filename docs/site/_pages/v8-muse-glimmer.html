@@ -142,6 +142,53 @@ taskset -c 16-31 &quot;$out/compare&quot; &quot;$MODEL_DIR/muse.gguf&quot; 16 &g
 CK_NUM_THREADS=16 taskset -c 16-31 .venv/bin/python benchmarks/bench_muse_glimmer_gguf.py \
   &quot;$MODEL_DIR/muse.gguf&quot; --reference &quot;$out/reference.txt&quot;
 </code></pre>
+<h3 id="planner-quality">Qualifying a Muse performance plan</h3>
+<p>On the Ryzen 9 9950X3D, the default and planned builds at <code>5e80cd6ac0</code>
+chose the same nine tokens as both references for the 32-token prompt. However,
+the largest per-step relative L2 error across the vocabulary reached 3.72% against
+llama.cpp and 3.77% against ik_llama.cpp. Even the two references differed by up to
+5.08% with llama.cpp as the denominator. CKE and llama.cpp used FP32 KV.
+The tested IK build required FP16 KV for this comparison. The 1% budget
+therefore blocks qualification. These measurements alone cannot identify which
+implementation is closer to full precision.</p>
+<p>For the <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/docs/notes/artifacts/muse15_planner_ryzen.json">Ryzen planner trials</a>,
+each process warmed up once before six timed requests. Compute the median
+of individual request durations, including eight decode steps. Keep scheduler
+delays in the results. A shared host and a single synthetic prompt limit the
+conclusions. This is Python orchestration of native CKE kernels.</p>
+<p>Warm medians for the second planner comparison and the two references follow.
+The vector experiment enables Q8_K activation packing on top of the open kernel changes.
+The first planner comparison improved median request time from 3.814 to 3.713 seconds.
+The repeat went in the opposite direction. Each comparison had a contended side.
+The open kernel build without vector packing also experienced a severe stall.
+The evidence retains both comparisons and the stalled request.</p>
+<table><thead><tr><th>Build</th><th>Prefill tokens/s</th><th>Decode tokens/s</th><th>Seconds/request</th></tr></thead>
+<tbody>
+<tr><td>CKE main</td><td>45.31</td><td>2.769</td><td>3.575</td></tr>
+<tr><td>CKE frozen Q4 plan (contended)</td><td>45.83</td><td>2.524</td><td>3.878</td></tr>
+<tr><td>CKE plan and open kernels (contended)</td><td>45.56</td><td>2.362</td><td>4.129</td></tr>
+<tr><td>CKE plan, open kernels and vector packing</td><td>52.14</td><td>2.640</td><td>3.646</td></tr>
+<tr><td>llama.cpp</td><td>50.76</td><td>2.845</td><td>3.450</td></tr>
+<tr><td>ik_llama.cpp (FP16 KV)</td><td>45.95</td><td>2.636</td><td>3.712</td></tr>
+</tbody></table>
+<p>In a separate resident process, alternating vector packing off and on across
+12 pairs raised median prefill from 33.33 to 35.57 tokens/s. Median request
+time fell from 5.060 to 4.959 seconds. The full CKE logits stayed byte-identical.
+All 24 requests spent over 5% of combined running and runnable time waiting
+for CPU service. Retest the packer under low contention before changing dispatch.</p>
+<p>Build the reference above or compile the same source against IK with
+<code>-DCK_BENCH_IK</code> and the IK headers and libraries. Pass <code>--reference-engine ik</code> for that run. Use a different
+output directory per reference. To compare a frozen plan, pass its compiled
+library to <code>--library</code>. The optional quality gate checks warmup
+logits, hashes every CKE request after timing and compares every greedy sequence.
+It exits unsuccessfully on this sample because the logit budget is exceeded.</p>
+<pre class="muse-command"><code class="language-bash">CK_MUSE_TRIALS=6 CK_MUSE_LOGITS=&quot;$out/ref.f32&quot; taskset -c 16-31 \
+  &quot;$out/compare&quot; &quot;$MODEL_DIR/muse.gguf&quot; 16 &gt; &quot;$out/ref.txt&quot;
+CK_NUM_THREADS=16 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 taskset -c 16-31 \
+  .venv/bin/python benchmarks/bench_muse_glimmer_gguf.py &quot;$MODEL_DIR/muse.gguf&quot; \
+  --library build/libckernel_engine.so --trials 6 --reference &quot;$out/ref.txt&quot; \
+  --reference-logits &quot;$out/ref.f32&quot; --require-quality
+</code></pre>
 <h3 id="rollover">Attention past the 2,048-token window</h3>
 <p>The text shapes in Meta's <a href="https://huggingface.co/meta-models/Muse-Glimmer-30B/raw/main/config.json">original config</a>
 and <a href="https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/raw/main/config.json">1.5 config</a>
