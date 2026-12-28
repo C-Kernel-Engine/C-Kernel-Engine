@@ -11,7 +11,8 @@ import time
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from benchmarks import runtime_ledger as ledger
+from benchmarks import runtime_ledger as ledger, scheduler_probe as probe
+from version.v8.scripts import scheduler_cost_v8 as scheduler
 from version.v8.scripts import projection_cost_v8 as model
 
 PHASES = ('prefill', 'decode4', 'total')
@@ -40,19 +41,32 @@ def request(lib, n):
     return timings, digest.hexdigest()
 
 
-def collect(lib, lengths, ctx, forecast):
+def collect(lib, lengths, ctx, forecast, *, pressure=None):
+    observed = {n: [] for n in lengths}
+    if pressure is not None:
+        start = probe.host(ctx['affinity'])
     ids, samples = {}, {}
     records = {n: [] for n in lengths}
     for i in range(12):
         order = lengths[i % len(lengths):]+lengths[:i % len(lengths)]
         for n in order:
+            if pressure is not None:
+                before = probe.workers()
             records[n].append(request(lib, n))
+            if pressure is not None:
+                observed[n].append(probe.delta(before, probe.workers()))
+    if pressure is not None:
+        host = probe.host_delta(start, probe.host(ctx['affinity']))
     for n, rows in records.items():
         times, hashes = zip(*rows)
         samples[n] = dict(prefill=[v[0] for v in times], decode4=[sum(v[1:]) for v in times],
                           total=[sum(v) for v in times])
+        evidence = dict(times=times, logits=hashes, repeatable=len(set(hashes)) == 1)
+        if pressure is not None:
+            pressure[n] = scheduler.assess(observed[n])
+            evidence.update(scheduler=observed[n], host=host)
         ids[n] = ledger.save(ctx['family'], 'generated_session', dict(ctx, prompt=n, frozen=forecast),
-                             samples[n], dict(times=times, logits=hashes, repeatable=len(set(hashes)) == 1))
+                             samples[n], evidence)
     if any(len({h for _, h in rows}) != 1 for rows in records.values()):
         raise ValueError('logits changed across repeats')
     return ids, samples
@@ -68,7 +82,7 @@ def run(args):
     os.environ.update(CK_NUM_THREADS=workers, OMP_NUM_THREADS=workers)
     files = ('libmodel.so', 'libckernel_engine.so', 'libckernel_tokenizer.so',
              'weights.bump', 'weights_manifest.map', 'lowered_prefill_call.json')
-    ctx.update(family=args.family, artifacts={name: ledger.fingerprint(d/name) for name in files},
+    ctx.update(family=args.family, scheduler=scheduler.POLICY, artifacts={name: ledger.fingerprint(d/name) for name in files},
                runner=ledger.fingerprint(__file__), planner=ledger.fingerprint(model.__file__),
                target=args.prompt, step=args.step, workers=int(workers), alignment=args.alignment)
     # Preserve the generated model's dependency order. Globally preloading the
@@ -89,13 +103,16 @@ def run(args):
         if lib.ck_model_get_context_window() < max(anchors)+4 or lib.ck_model_get_vocab_size() <= 205:
             raise ValueError('insufficient context or vocabulary')
         request(lib, anchors[0])
-        ids, samples = collect(lib, anchors, ctx, None)
+        pressure = {}
+        ids, samples = collect(lib, anchors, ctx, None, pressure=pressure)
+        baseline = scheduler.guard(pressure.values())
         prediction = model.session_forecast(args.prompt, args.step, samples, PHASES, args.alignment)
         frozen = ledger.save(args.family, 'generated_prediction', ctx, {},
-                             dict(anchors=list(ids.values()), prediction=prediction))
-        targets, measured = collect(lib, (args.prompt,), ctx, frozen)
+                             dict(anchors=list(ids.values()), prediction=prediction, scheduler=pressure))
+        targets, measured = collect(lib, (args.prompt,), ctx, frozen, pressure=pressure)
         result = dict(frozen=frozen, target=targets[args.prompt], prediction=prediction,
-                      validation=model.session_errors(prediction, measured[args.prompt]))
+                      validation=scheduler.apply(model.session_errors(prediction, measured[args.prompt]),
+                                                 baseline, pressure[args.prompt]['status'], session=True))
     finally:
         lib.ck_model_free()
     key = ledger.save(args.family, 'generated_validation', ctx, {}, result)

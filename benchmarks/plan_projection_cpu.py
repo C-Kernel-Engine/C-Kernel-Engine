@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from benchmarks import runtime_ledger as ledger
 from benchmarks.compare_projection_cpu import FORMATS, adapter_identity, compare
 from benchmarks.rebuild_q8_plan import read
-from version.v8.scripts import projection_cost_v8 as model
+from version.v8.scripts import projection_cost_v8 as model, scheduler_cost_v8 as scheduler
 
 
 def predict(n, step, rows):
@@ -37,25 +37,26 @@ def run(args, directory):
             if not 1 <= m <= 512:
                 raise ValueError('unsupported row count')
             ctx = dict(ledger.host(), shape=[m, n, args.depth], weight=kind,
-                       step=args.step, builds=builds, planner=ledger.fingerprint(model.__file__),
+                       scheduler=scheduler.POLICY, step=args.step, builds=builds, planner=ledger.fingerprint(model.__file__),
                        runner=ledger.fingerprint(__file__))
             family = args.family
 
             def measure(width, frozen):
                 options = argparse.Namespace(**dict(vars(args), width=width))
                 return compare(options, adapters, builds, kind, m, directory,
-                               record=dict(forecast_id=frozen, scope=ctx['measured_utc']))
+                               record=dict(forecast_id=frozen, scope=ctx['measured_utc'], scheduler=scheduler.POLICY))
 
-            rows, ids = {}, []
+            rows, ids, pressure = {}, [], {}
             for width in anchors:
-                key, samples, exact = measure(width, None)
+                key, samples, exact, pressure[str(width)] = measure(width, None)
                 rows[width] = dict(samples_seconds=samples, verified=exact)
                 ids.append(key)
             prediction = predict(n, args.step, rows)
             frozen = ledger.save(family, 'projection_prediction', ctx, {},
-                                 dict(anchors=ids, prediction=prediction))
-            target, times, exact = measure(n, frozen)
+                                 dict(anchors=ids, prediction=prediction, scheduler=pressure))
+            target, times, exact, observed = measure(n, frozen)
             verdict = model.evaluate(prediction, times, exact, ledger.RIVALS[1:])
+            verdict = scheduler.apply(verdict, scheduler.baseline(pressure), scheduler.guard(observed.values()))
             result = dict(frozen=frozen, target=target, verdict=verdict)
             key = ledger.save(family, 'projection_validation', ctx, {}, result)
             yield dict(id=key, kind=kind, rows=m, prediction=prediction, **result)
@@ -74,7 +75,9 @@ def replay(path, key):
             raise ValueError('incompatible forecast')
         m, n, k = ctx['shape']
         kind = ctx['weight']
-        common = {}
+        common, pressure = {}, {}
+        if ctx.get('scheduler', scheduler.POLICY) != scheduler.POLICY:
+            raise ValueError('unsupported scheduler policy')
 
         def sample(trial, width, expected):
             row = read(db, trial, 'cpu_projection_'+kind, excluded)
@@ -91,14 +94,24 @@ def replay(path, key):
                 checks = row['evidence'][engine]
                 if len(checks) != 13 or (row['verified'] and any(v['exact'] is not True for v in checks)):
                     raise ValueError('inconsistent verification')
+            if c.get('scheduler') != ctx.get('scheduler'):
+                raise ValueError('scheduler scope mismatch')
+            if 'scheduler' in ctx:
+                pressure[str(width)] = scheduler.projection(row['evidence']['scheduler'], ledger.RIVALS)
             return row
 
         proof = frozen['evidence']
         anchors = model.widths(n, ctx['step'])
         rows = {w: sample(t, w, None) for w, t in zip(anchors, proof['anchors'], strict=True)}
         prediction = predict(n, ctx['step'], rows)
+        if 'scheduler' in ctx:
+            if proof['scheduler'] != pressure:
+                raise ValueError('scheduler evidence changed')
+            baseline = scheduler.baseline(pressure)
         target = sample(result['target'], n, result['frozen'])
         verdict = model.evaluate(prediction, target['samples_seconds'], target['verified'], ledger.RIVALS[1:])
+        if 'scheduler' in ctx:
+            verdict = scheduler.apply(verdict, baseline, scheduler.guard(pressure[str(n)].values()))
         if prediction != proof['prediction'] or verdict != result['verdict']:
             raise ValueError('forecast or verdict changed')
         return dict(id=key, kind=kind, rows=m, prediction=prediction, **result)
