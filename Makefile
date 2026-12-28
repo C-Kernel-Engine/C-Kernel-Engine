@@ -1477,7 +1477,12 @@ v8-regression-fast: test-workflow-graders
 v8-workflow-observe: test-workflow-graders
 	@$(PYTHON) -m server.workflow_acceptance $(WORKFLOW_ARGS)
 
-.PHONY: test-python-server-freeze
+.PHONY: server-discover test-python-server-freeze
+server-discover:
+	@echo "Serving changes belong in native C (version/v8/src/ck_http_v8.c)."
+	@echo "Python serving is frozen for decommissioning. See server/README.md."
+	@echo "Run make test-python-server-freeze and make test-native-responses-v8."
+
 test-python-server-freeze:
 	@$(PYTHON) -m unittest server.tests.test_python_server_freeze
 
@@ -5447,6 +5452,7 @@ version-history:
 
 help:
 	@echo "C-Kernel-Engine Make targets:"
+	@echo "  make server-discover  Find native C serving policy and verification commands"
 	@echo "  make xray-discover    Find X-Ray tools by XRAY_QUERY or use XRAY_FORMAT=json"
 	@echo ""
 	@echo "  ┌─────────────────────────────────────────────────────────────────────┐"

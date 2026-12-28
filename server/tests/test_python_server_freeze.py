@@ -1,6 +1,5 @@
 """Freeze legacy Python serving while C replaces the compatibility runtime."""
 
-import ast
 import hashlib
 import json
 import os
@@ -16,21 +15,6 @@ TOOLS = {"examples", "native", "control", "training"}
 CLIENTS = {"harness_repeatability.py", "session_image_audit.py"}
 
 
-def imports_server(path):
-    frameworks = {"fastapi", "uvicorn", "starlette", "flask", "http.server", "wsgiref.simple_server"}
-    for node in ast.walk(ast.parse(path.read_bytes())):
-        if isinstance(node, ast.Import):
-            names = [a.name for a in node.names]
-        elif isinstance(node, ast.ImportFrom):
-            names = [node.module or ""]
-        else:
-            continue
-        names = [name for name in names if name != "fastapi.testclient"]
-        if any(name == f or name.startswith(f + ".") for name in names for f in frameworks):
-            return True
-    return False
-
-
 def inventory(root):
     paths = []
     for path in (root / "server").rglob("*.py"):
@@ -39,7 +23,7 @@ def inventory(root):
             continue
         tool = len(rel.parts) > 1 and rel.parts[0] in TOOLS
         client = len(rel.parts) == 1 and (path.name.endswith("_acceptance.py") or path.name in CLIENTS)
-        if (tool or client) and not imports_server(path):
+        if tool or client:
             continue
         paths.append(path)
     scripts = root / "version/v8/scripts"
@@ -90,5 +74,54 @@ class PythonServingFreeze(unittest.TestCase):
             client = root / "server/example_acceptance.py"
             client.write_text("from fastapi.testclient import TestClient")
             self.assertEqual(inventory(root), {})
-            client.write_text("from fastapi import FastAPI")
-            self.assertEqual(list(inventory(root)), ["server/example_acceptance.py"])
+
+
+    def test_repository_listener_policy(self):
+        from server.tests.python_listener_policy import additions, scan
+
+        ledger = "server/python-listener-sites.json"
+        allowed = json.loads((ROOT / ledger).read_text())
+        actual, locations = scan(ROOT, json.loads((ROOT / LEDGER).read_text()))
+        violations = [
+            f"{path} lines {locations[path, site]}: {site}"
+            for path, site in additions(allowed, actual)
+        ]
+        self.assertFalse(violations, "New Python serving code detected. Use the native "
+                         "C worker. See server/README.md.\n" + "\n".join(violations))
+        self.assertEqual(actual, allowed, "Remove retired Python listener entries")
+        base = os.environ.get("CK_SERVING_BASE_SHA")
+        if base:
+            previous = subprocess.check_output(["git", "show", f"{base}:{ledger}"], cwd=ROOT)
+            self.assertEqual(list(additions(json.loads(previous), allowed)), [],
+                             "New listener allowances are prohibited")
+
+    def test_arbitrary_locations_and_aliases(self):
+        from server.tests.python_listener_policy import additions, scan
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cases = {
+                "scripts/new_server.py": "from fastapi import FastAPI as App\napp = App()",
+                "server/native/socket.py": "import socket\ns = socket.socket()\ns.listen()",
+                "server/tests/new.py": "import websockets as ws\nws.serve(handler, host, port)",
+                "version/v8/scripts/new_server.py": "from asyncio import start_server as run\nrun(cb)",
+                "other.py": "from http.server import HTTPServer as H\nH(addr, handler)",
+                "bin/another": "#!/usr/bin/env python3\nimport socket\nsocket.socket().listen()",
+                "server/example_acceptance.py": "from fastapi import FastAPI",
+                "app.py": "import uvicorn as u\nu.run(app)",
+                "client.py": "from websockets import serve as start\nstart(handler)",
+            }
+            for path, source in cases.items():
+                file = root / path
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_text(source)
+            (root / "control.py").write_text(
+                "from fastapi.testclient import TestClient\nimport socket, websockets\n"
+                "socket.create_connection(addr)\nwebsockets.connect(uri)\n# s.listen()")
+            before, _ = scan(root, {})
+            self.assertEqual(set(before), set(cases))
+            (root / "server/native/socket.py").write_text("s.listen()\ns.listen()")
+            after, _ = scan(root, {})
+            self.assertEqual(list(additions(before, after)), [("server/native/socket.py", "s.listen()")])
+            self.assertEqual(list(additions(after, before)), [])
+            self.assertEqual(list(additions(after, {})), [])
