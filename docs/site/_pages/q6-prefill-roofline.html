@@ -6,6 +6,27 @@ permalink: /q6-prefill-roofline/
 
 <div class="container">
   <h1>Q6_K Prefill Roofline Notes</h1>
+  <section id="resident-q4">
+    <h2>Retain model-owned Q4_K prefill weights across requests</h2>
+    <p>Set <code>CK_PREFILL_RETAIN_Q4_X8=1</code> before loading a regenerated v8
+      runtime to retain the dense VNNI x8 weights admitted at model initialization.
+      Leave it unset or set it to zero for the usual release after prefill.
+      The existing kernel map limits load-time preparation to 2 GiB.
+      Retained packs share the model lifetime and can coexist with decode packs.
+      Budget the extra memory per process. Use immutable weights and unload the
+      model before replacing them. Explicit cache clear and shutdown free all packs.</p>
+    <p>Lazy packs, routed expert packs and other layouts still expire after prefill.
+      This setting preserves weight transforms across independent requests.
+      KV and recurrent state still follow their own reset rules.</p>
+    <p>Test repeated requests in a single process. Reset sequence state and replay
+      identical token IDs. Compare final logits, warm prefill latency, decode latency
+      and peak RSS. Record user cycles only during the measured phase and inspect
+      <code>pack_q4_k_to_packed_vnni_x8</code>. On an eight-core Ryzen 9950X3D
+      placement, Nanbeige4.1 3B Q4_K_M prefill at 100 synthetic tokens fell from 488
+      to 343 ms. At 1,000 tokens the medians were 3.88 and 3.90 seconds.
+      The final logits were byte-identical between CKE configurations at both lengths.
+      Recheck the memory tradeoff on the actual request mix.</p>
+  </section>
   <section id="vision-comparison">
     <h2>Compare CPU vision runtimes and resident replay</h2>
     <p>Run the same receipt question through four local CLIs on Linux. Provision the
@@ -443,6 +464,20 @@ CK_REQUIRE_Q5K_STRIDED=1 python3 -m pytest -q unittest/test_q5_k_q8_k_neon_parit
     keep the serial packer. Check packed bytes and partial groups with
     <code>python -m pytest tests/test_v8_q4k_decode_m2.py</code>.</p>
 
+  <section id="q6-slab">
+    <h2>Reuse Q6 weights across four rows</h2>
+    <p>First confirm the generated C calls <code>gemm_nt_q6_k_q8_k_slab_dispatch</code>.
+      This probe keeps the integer sum over each 256-element block before scaling and FMA.
+      The independent floating-point lane reduction has a different contract.</p>
+    <pre><code>taskset -c 2-7 make performance-plan-q6-slab PLAN_ARGS="--shape 128 2560 10496 --workers 6 --history-only"
+taskset -c 2-7 make performance-plan-q6-slab PLAN_ARGS="--shape 128 2560 10496 --workers 6 --header build/slab.h"</code></pre>
+    <p>On Linux with AVX2, FMA and F16C, inspect <code>build/q6-slab.json</code>.
+      The probe counts actual tiles and requires finite byte-identical results with and without bias.
+      Only accepted rows, output widths, inner widths and active worker counts enter the header.
+      Compile the engine and generated runtime together with the same absolute
+      <code>-include</code> path. Recheck logits, generated tokens and elapsed time on the target.
+      Leave the header out to retain defaults. Serial work, strict mode and short tails use the original path.</p>
+  </section>
   <section id="performance-ledger">
     <h2>Check experiment history before tuning</h2>
     <pre><code>make performance-ledger
@@ -453,7 +488,24 @@ taskset -c 2-7 make performance-plan-vision-tiles PLAN_ARGS="--shape q8 512 1152
       The last command compares the requested route with related observations using the
       local build. It does not time kernels or emit a header. An empty differences list means
       the recorded fields match. Check conditions such as contention and power limits separately.</p>
-    <p>Vision tiles and Q4 segment probes append an experiment after timing. Each records
+    <h3 id="workload-history">Check the whole model after choosing a layout</h3>
+    <pre><code>make performance-ledger PLAN_QUERY="Muse" PLAN_FORMAT=json
+python version/v8/scripts/performance_ledger_v8.py --export "$ID" --attach-workload workload.json</code></pre>
+    <p>The second command validates a comparison, saves a new record and exports it to build/.
+      Use the workload object from a Muse snapshot as the input format. Group requests by fresh
+      process. Each group starts with one first prompt followed by repeated prompts. Supply pp
+      and tg in tokens per second and the greedy IDs for every request. All IDs must match the
+      reference. The ratios compare medians across requests, with first prompts separated.
+      They describe the complete model and never select an individual kernel.</p>
+    <p>On a shared Ryzen 9950X3D, Muse Glimmer 1.5 UD-Q4_K_XL used a 32-token prompt and eight
+      decode steps. The base build used the earlier packing code (0fe53bf1cf). The stack build
+      used cdcada8307 with the same warm Q4 profile. The segment build changed only the profile
+      to the one-use segment plan. Warm prefill in that order measured 48.27, 52.73 and 41.08
+      tokens/s with eight workers, then 39.97, 43.56 and 42.41 with sixteen. Keep the warm
+      profile for repeated prompts. Each build had four fresh processes on CPUs 8–15 or three
+      on CPUs 16–31 with two warm requests per process. Machine load varied. The comparison
+      cannot isolate the benefit of packing. Model file load was excluded.</p>
+    <p>Vision tile, Q6 slab and Q4 segment probes append an experiment after timing. Each records
       the engine and source hashes, CPU, cache domains, affinity, compiler, scheduling
       overrides digest, shapes, worker count, uses and paired times. Rejections identify
       insufficient gain or too few held-out wins. A numerical mismatch records the failed
@@ -515,6 +567,12 @@ export CK_V8_COMPILER="$PWD/build/cc-segments"</code></pre>
   <p>Rerun the same application and compare it with default dispatch. Set
     <code>CK_DISABLE_Q4K_AVX512_X16_PREFILL=1</code> to disable this profile.
     Measure process startup separately. The planner excludes model loading, image encoding and sampling.</p>
+  <p>Use <code>--independent-rows --rows 29 128</code> to test two separate cold prompt
+    lengths. Each must independently justify deferring eager weight packing for that projection.
+    Without this flag, the rows describe consecutive segments sharing preparation.
+    Review <code>selected</code> in the report for the combined decision. Unmeasured lengths
+    can still pay for lazy packing during prefill. Compare time to first token and total CLI
+    time across representative prompts before deployment.</p>
   <p>Inspect <code>build/q4-segments.json</code> for process CPU time, worker capacity fraction,
     time outside pool dispatch and completion waits. In X-Ray, pass <code>--ck-workers 6</code>
     with <code>--plan-speedup</code> to see aggregate occupancy and timer coverage.

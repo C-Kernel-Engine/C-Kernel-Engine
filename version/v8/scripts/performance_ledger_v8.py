@@ -4,6 +4,8 @@ from datetime import datetime, timezone
 import hashlib
 import json
 import os
+import math
+from statistics import median
 from pathlib import Path
 import subprocess
 import sys
@@ -14,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[3]
 SHARED = ROOT / "docs/notes/artifacts/performance-ledger"
 SCHEMA = "cke.projection-experiment.v1"
 RECIPES = {
+    "q6-slab": ("plan_q6_slab", ("q6k_q8k",)),
     "vision-tiles": ("plan_vision_tiles", ("f16", "q8_0", "q8_0_q8_0_contract")),
     "q4-segments": ("plan_q4_segments", ()),
 }
@@ -69,7 +72,10 @@ def context(kind, engine):
 
 
 def key(kind, route, uses, pairs):
-    if kind == "vision-tiles":
+    if kind == "q6-slab":
+        m, n, k, workers = route
+        dtype, rows = "q6_slab", [m]
+    elif kind == "vision-tiles":
         dtype, m, n, k, workers = route
         rows = [m]
     else:
@@ -146,6 +152,33 @@ def reasons(decision):
     return failed or ["retained default"]
 
 
+def workload_summary(workload):
+    """Compare complete requests separately from the paired projection gate."""
+    ids = workload["expected_ids"]
+    if not ids or not all(type(token) is int and token >= 0 for token in ids):
+        raise ValueError("invalid expected tokens")
+    rates = {}
+    for name, processes in workload["samples"].items():
+        if not processes or any(len(process) < 2 for process in processes):
+            raise ValueError("need first and repeated prompts for each process")
+        for process in processes:
+            for sample in process:
+                if sample["ids"] != ids:
+                    raise ValueError("workload token mismatch")
+                if any(not math.isfinite(sample[k]) or sample[k] <= 0 for k in ("pp", "tg")):
+                    raise ValueError("invalid workload throughput")
+        rates[name] = dict(
+            processes=len(processes),
+            first_pp=median(process[0]["pp"] for process in processes),
+            warm_pp=median(sample["pp"] for process in processes for sample in process[1:]),
+            warm_tg=median(sample["tg"] for process in processes for sample in process[1:]))
+    baseline, candidate = workload["comparison"]
+    gain = {k: rates[candidate][k] / rates[baseline][k]
+            for k in ("first_pp", "warm_pp", "warm_tg")}
+    return dict(model=workload["model"], comparison=[baseline, candidate],
+                tokens_per_second=rates, observed_ratio=gain, advisory_only=True)
+
+
 def describe(identifier, entry, run):
     spec = run["key"]
     d = run["decision"]
@@ -154,12 +187,25 @@ def describe(identifier, entry, run):
     rows = " ".join(map(str, spec["rows"]))
     shape = (f"--shape {spec['dtype']} {rows}" if spec["planner"] == "vision-tiles"
              else f"--rows {rows} --uses {spec['uses']} --shape")
+    if spec["planner"] == "q6-slab":
+        shape = f"--shape {rows}"
     replay = (f"{cmd} make performance-plan-{spec['planner']} PLAN_ARGS=\"{shape} "
               f"{spec['n']} {spec['k']} --workers {spec['workers']} --iters {spec['pairs']}\"")
-    baseline = {"q4_k": "eager x8", "q8": "2x4", "f16": "single row"}[spec["dtype"]]
-    return dict(id=identifier, baseline=baseline, revision=entry["revision"], measured_utc=entry["measured_utc"],
-                cpu=cpu, candidate="4x4" if spec["planner"] == "vision-tiles" else "x16_4m",
+    baseline = {"q6_slab": "slab_m1", "q4_k": "eager x8", "q8": "2x4", "f16": "single row"}[spec["dtype"]]
+    item = dict(id=identifier, baseline=baseline, revision=entry["revision"], measured_utc=entry["measured_utc"],
+                cpu=cpu, candidate={"q6_slab": "slab_m4", "q4_k": "x16_4m"}.get(spec["dtype"], "4x4"),
                 **spec, **d, reasons=reasons(d), replay=replay)
+    if "workload" in entry:
+        item["workload"] = workload_summary(entry["workload"])
+    return item
+
+
+def workload_note(summary):
+    baseline, candidate = summary["comparison"]
+    gains = summary["observed_ratio"]
+    return (f"{summary['model']} {candidate} vs {baseline} (whole model, advisory only) "
+            f"first prefill {gains['first_pp']:.3f}x, warm prefill {gains['warm_pp']:.3f}x, "
+            f"warm decode {gains['warm_tg']:.3f}x")
 
 
 def history(kind, routes, args, identity):
@@ -182,6 +228,10 @@ def history(kind, routes, args, identity):
 def preflight(kind, routes, args, engine):
     identity = context(kind, engine)
     prior = history(kind, routes, args, identity)
+    notes = {workload_note(r["workload"]) for r in prior if "workload" in r
+             and r["workers"] == r["requested"]["workers"] and r["rows"] == r["requested"]["rows"]}
+    for note in sorted(notes):
+        print(note, file=sys.stderr)
     if args.history_only:
         print(json.dumps(prior, indent=2))
         return None
@@ -202,7 +252,7 @@ def mismatch(kind, identity, route, uses, pairs, rep):
 def archive(kind, identity, runs):
     evidence = []
     for r in runs:
-        if kind == "vision-tiles":
+        if kind in ("vision-tiles", "q6-slab"):
             a, b = r["baseline"], r["tile"]
         else:
             a, b = r["samples"]["default"], r["samples"]["x16"]
@@ -217,14 +267,23 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--query", default=os.getenv("PLAN_QUERY", ""))
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--attach-workload", type=Path,
+                        help="attach a whole-model comparison to a new copy of the exported trial")
     parser.add_argument("--export", help="write one full run by unique ID prefix")
     parser.add_argument("--directory", type=Path, default=Path("build"))
     args = parser.parse_args()
+    if args.attach_workload and not args.export:
+        parser.error("--attach-workload requires --export ID")
     if args.export:
         matches = [(i, e) for i, e in read() if i.startswith(args.export)]
         if len(matches) != 1:
             parser.error("need one unambiguous experiment ID")
         identifier, entry = matches[0]
+        if args.attach_workload:
+            workload = json.loads(args.attach_workload.read_text())
+            workload_summary(workload)
+            entry = dict(entry, workload=workload)
+            identifier = save(entry, database())
         args.directory.mkdir(parents=True, exist_ok=True)
         path = args.directory / f"{identifier}.json"
         with path.open("x") as out:
@@ -247,6 +306,8 @@ def main():
                   f"{r['rows']} x {r['n']} x {r['k']} uses={r['uses']} "
                   f"{r['candidate']} -> {r['selected']} holdout={gain} ({', '.join(r['reasons'])})")
             print("  " + r["replay"])
+            if "workload" in r:
+                print("  " + workload_note(r["workload"]))
         if not rows:
             print("No recorded trials matched.")
 

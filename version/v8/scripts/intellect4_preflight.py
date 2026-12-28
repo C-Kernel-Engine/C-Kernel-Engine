@@ -114,10 +114,9 @@ def report():
         result[name] = dict(layers=len(layers), combinations=len(set(layers)),
                             expert_bytes=size, shared_expert_bytes=shared, file_bytes=profiles[name]["bytes"])
     return {"profiles": result, "scope": "routed projection maps and shared expert inventory",
-            "download_ready": False, "pending": ["full graph GGUF tensor and tokenizer binding",
-                                                 "combined packed and MX decoder parity",
-                                                 "production-width decoder and memory checks",
-                                                 "checkpoint logit comparison"]}
+            "download_ready": False, "native_checkpoint_profiles": ["IQ2_XS"],
+            "pending": ["independent logit agreement across longer contexts",
+                        "other checkpoint profiles and serving memory checks"]}
 
 
 if __name__ == "__main__":

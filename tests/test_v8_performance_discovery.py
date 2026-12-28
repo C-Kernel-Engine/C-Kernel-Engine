@@ -72,7 +72,7 @@ def test_ledger_shared_evidence_replays(monkeypatch, tmp_path):
     assert entries and not ledger.database().exists()
     for _, entry in entries:
         for run in entry["runs"]:
-            tile = "4x4" if run["key"]["planner"] == "vision-tiles" else "x16_4m"
+            tile = {"vision-tiles": "4x4", "q4-segments": "x16_4m", "q6-slab": "slab_m4"}[run["key"]["planner"]]
             if not run["decision"]["exact"]:
                 assert run["decision"]["selected"] == "rejected"
                 continue
@@ -115,3 +115,36 @@ def test_ledger_concurrency_and_preflight(monkeypatch, tmp_path, capsys):
         conn.execute("UPDATE experiments_v1 SET payload = '{}'")
     with pytest.raises(ValueError, match="invalid ledger record"):
         list(ledger.read())
+
+
+def test_workload_history_is_advisory(tmp_path, monkeypatch, capsys):
+    import pytest
+    from version.v8.scripts import performance_ledger_v8 as ledger
+
+    monkeypatch.setenv("CK_PERFORMANCE_LEDGER", str(tmp_path / "local.sqlite3"))
+    entries = [(i, e) for i, e in ledger.read() if "workload" in e and
+               e["workload"]["model"].startswith("Muse Glimmer 1.5")]
+    assert entries
+    identifier, entry = entries[0]
+    workload = entry["workload"]
+    summary = ledger.workload_summary(workload)
+    assert summary["advisory_only"]
+    workers = entry["runs"][0]["key"]["workers"]
+    assert summary["observed_ratio"]["warm_pp"] == pytest.approx(
+        {8: 0.779, 16: 0.974}[workers], abs=0.001)
+    path = tmp_path / "comparison.json"
+    workload = dict(workload, model="test model")
+    path.write_text(json.dumps(workload))
+    monkeypatch.setattr(sys, "argv", ["ledger", "--export", identifier,
+                        "--attach-workload", str(path), "--directory", str(tmp_path)])
+    ledger.main()
+    saved = json.loads(ledger.Path(capsys.readouterr().out.strip()).read_text())
+    assert saved["workload"] == workload
+    assert saved["runs"] == entry["runs"]
+    sample = workload["samples"]["segment"][0][0]
+    sample["ids"] = [1]
+    with pytest.raises(ValueError, match="token mismatch"):
+        ledger.workload_summary(workload)
+    sample.update(ids=workload["expected_ids"], pp=float("inf"))
+    with pytest.raises(ValueError, match="throughput"):
+        ledger.workload_summary(workload)

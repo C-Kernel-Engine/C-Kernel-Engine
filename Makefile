@@ -4429,6 +4429,10 @@ performance-plan-gemv: $(BUILD_DIR)/libckernel_engine.so
 
 # Advisory benchmark only. Build a private trace-enabled copy of the dispatcher.
 .PHONY: performance-plan-q4 gate-quantized-projections performance-plan-q4-segments
+.PHONY: performance-plan-q6-slab
+performance-plan-q6-slab: $(BUILD_DIR)/libckernel_engine.so
+	@$(PYTHON) benchmarks/plan_q6_slab.py $(PLAN_ARGS)
+
 .PHONY: performance-plan-vision-tiles
 performance-plan-vision-tiles: $(BUILD_DIR)/libckernel_engine.so
 	@$(PYTHON) benchmarks/plan_vision_tiles.py $(PLAN_ARGS)
@@ -10049,7 +10053,7 @@ test-kokoro-whisper-assets:
 .PHONY: v8-intellect4-preflight
 v8-intellect4-preflight:
 	@$(PYTHON) -m version.v8.scripts.intellect4_preflight
-	@$(PYTHON) -m pytest -q tests/test_v8_low_bit_projection.py tests/test_v8_intellect4_expert.py tests/test_v8_intellect4_router.py tests/test_v8_intellect4_streams.py tests/test_v8_intellect4_planner.py tests/test_v8_intellect4_decode.py tests/test_v8_intellect4_precision.py
+	@$(PYTHON) -m pytest -q tests/test_v8_low_bit_projection.py tests/test_v8_intellect4_expert.py tests/test_v8_intellect4_router.py tests/test_v8_intellect4_streams.py tests/test_v8_intellect4_planner.py tests/test_v8_intellect4_decode.py tests/test_v8_intellect4_precision.py tests/test_v8_intellect4_native.py
 
 .PHONY: performance-plan-intellect4
 performance-plan-intellect4:

@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 888,
+      "total": 890,
       "by_op": {
         "adaptive_residual_rows_f32_checked": 1,
         "adaptive_rmsnorm_rows_bf16_checked": 1,
@@ -442,6 +442,8 @@
         "ssm_conv1d_backward": 1,
         "standardize_vector_f32_checked": 1,
         "stream_projection4_checked": 1,
+        "stream_readout4_checked": 1,
+        "stream_rescale4_checked": 1,
         "swiglu": 5,
         "swiglu_backward": 1,
         "swiglu_backward_bf16": 1,
@@ -189383,6 +189385,405 @@
       },
       "name": "stream_projection4_checked_f32",
       "_source_file": "stream_projection4_checked_f32.json"
+    },
+    {
+      "id": "stream_readout4_checked_f32",
+      "op": "stream_readout4_checked",
+      "operation_interface": "stream.readout4.checked.fp32.v1",
+      "variant": "single_token",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "equivalence_group": "stream.readout4.checked.fp32.v1",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "streams",
+          "dtype": "fp32",
+          "shape": [
+            1,
+            4,
+            "W"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "mix",
+          "dtype": "fp32",
+          "shape": [
+            1,
+            4
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "scale",
+          "dtype": "fp32",
+          "shape": [
+            1
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "base",
+          "dtype": "fp32",
+          "shape": [
+            4
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            1,
+            "W"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "W"
+      ],
+      "impl": {
+        "function": "stream_readout4_checked_f32",
+        "c_declaration": "int stream_readout4_checked_f32( const float *streams, size_t streams_elements, const float *mix, size_t mix_elements, const float *scale, size_t scale_elements, const float *base, size_t base_elements, float *output, size_t output_elements, size_t width);",
+        "sources": [
+          "src/kernels/stream_readout_checked.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "streams",
+            "source": "activation:streams",
+            "cast": "const float*",
+            "ports": [
+              "input:streams"
+            ]
+          },
+          {
+            "name": "streams_elements",
+            "source": "runtime:streams_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "mix",
+            "source": "activation:mix",
+            "cast": "const float*",
+            "ports": [
+              "input:mix"
+            ]
+          },
+          {
+            "name": "mix_elements",
+            "source": "runtime:mix_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "scale",
+            "source": "weight:scale",
+            "cast": "const float*",
+            "ports": [
+              "weight:scale"
+            ]
+          },
+          {
+            "name": "scale_elements",
+            "source": "runtime:scale_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "base",
+            "source": "weight:base",
+            "cast": "const float*",
+            "ports": [
+              "weight:base"
+            ]
+          },
+          {
+            "name": "base_elements",
+            "source": "runtime:base_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "width",
+            "source": "runtime:width",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_intellect4_native.py"
+        ],
+        "oracle": "NumPy stream normalization and sigmoid readout"
+      },
+      "notes": "Reduce four streams with sigmoid weights.",
+      "call_constant_contract": {
+        "shape_symbols": {
+          "W": "width"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "streams",
+            "elements": "streams_elements",
+            "rows": 1,
+            "width": "streams_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "mix",
+            "elements": "mix_elements",
+            "rows": 1,
+            "width": "mix_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "scale",
+            "elements": "scale_elements",
+            "rows": 1,
+            "width": "scale_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "base",
+            "elements": "base_elements",
+            "rows": 1,
+            "width": "base_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": 1,
+            "width": "output_elements",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "name": "stream_readout4_checked_f32",
+      "_source_file": "stream_readout4_checked_f32.json"
+    },
+    {
+      "id": "stream_rescale4_checked_f32",
+      "op": "stream_rescale4_checked",
+      "operation_interface": "stream.rescale4.checked.fp32.v1",
+      "variant": "single_token",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "equivalence_group": "stream.rescale4.checked.fp32.v1",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "streams",
+          "dtype": "fp32",
+          "shape": [
+            1,
+            4,
+            "W"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "mix",
+          "dtype": "fp32",
+          "shape": [
+            1,
+            24
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            1,
+            24
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "W"
+      ],
+      "impl": {
+        "function": "stream_rescale4_checked_f32",
+        "c_declaration": "int stream_rescale4_checked_f32( const float *streams, size_t streams_elements, const float *mix, size_t mix_elements, float *output, size_t output_elements, size_t width);",
+        "sources": [
+          "src/kernels/stream_readout_checked.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "streams",
+            "source": "activation:streams",
+            "cast": "const float*",
+            "ports": [
+              "input:streams"
+            ]
+          },
+          {
+            "name": "streams_elements",
+            "source": "runtime:streams_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "mix",
+            "source": "activation:mix",
+            "cast": "const float*",
+            "ports": [
+              "input:mix"
+            ]
+          },
+          {
+            "name": "mix_elements",
+            "source": "runtime:mix_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "width",
+            "source": "runtime:width",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_intellect4_native.py"
+        ],
+        "oracle": "NumPy stream normalization and sigmoid readout"
+      },
+      "notes": "Normalize a rounded stream projection by the input RMS.",
+      "call_constant_contract": {
+        "shape_symbols": {
+          "W": "width"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "streams",
+            "elements": "streams_elements",
+            "rows": 1,
+            "width": "streams_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "mix",
+            "elements": "mix_elements",
+            "rows": 1,
+            "width": "mix_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": 1,
+            "width": "output_elements",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "name": "stream_rescale4_checked_f32",
+      "_source_file": "stream_rescale4_checked_f32.json"
     },
     {
       "id": "swiglu_backward",
