@@ -3802,6 +3802,82 @@ void gemm_nt_q4_k_packed_u8_x16_q8_k_threaded_mtile(const void *A_q8,
 }
 
 
+/* Transpose a single 16-column Q4_K block into a bounded stack panel.
+ * Each VNNI lane belongs to one output, so there is no horizontal reduction.
+ * Preserve the per-32 scale/min order and the separate K-block sum of GEMV. */
+#if defined(CK_HAS_AVX512_VNNI_512) && defined(__AVX512VL__)
+int ck_q4_vnni_panel16(float *out, int stride, const block_q4_K *w,
+                       const block_q8_K *x, int rows, int cols, int nb)
+{
+    const char *fast = getenv("CK_ENABLE_Q4K_Q8K_VNNI_FAST");
+    /* Gather indices are signed byte offsets from the first column. */
+    if ((size_t)nb > INT32_MAX / (15 * sizeof(block_q4_K)) ||
+        (fast && fast[0] == '0') || ck_strict_parity_enabled()) return 0;
+    for (int n = 0; n < cols; n += 16) {
+        for (int b = 0; b < nb; ++b) {
+            const block_q4_K *base = w + (size_t)n * nb + b;
+            const __m512i offsets = _mm512_mullo_epi32(
+                _mm512_setr_epi32(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15),
+                _mm512_set1_epi32(nb * sizeof(block_q4_K)));
+            const __m512i half = _mm512_i32gather_epi32(offsets, base, 1);
+            const __m512 d = _mm512_cvtph_ps(_mm512_cvtepi32_epi16(half));
+            const __m512 dm = _mm512_cvtph_ps(_mm512_cvtepi32_epi16(_mm512_srli_epi32(half, 16)));
+            /* Same 6-bit fields as unpack_q4_k_scales, across 16 columns. */
+            __m512 scales[8], mins[8];
+            __m512i sc = _mm512_i32gather_epi32(offsets, base->scales, 1);
+            __m512i mn = _mm512_i32gather_epi32(offsets, base->scales + 4, 1);
+            __m512i hi = _mm512_i32gather_epi32(offsets, base->scales + 8, 1);
+            for (int g = 0; g < 4; ++g) {
+                scales[g] = _mm512_cvtepi32_ps(sc & _mm512_set1_epi32(63));
+                mins[g] = _mm512_cvtepi32_ps(mn & _mm512_set1_epi32(63));
+                scales[g + 4] = _mm512_cvtepi32_ps((hi & _mm512_set1_epi32(15)) |
+                    (_mm512_srli_epi32(sc, 2) & _mm512_set1_epi32(48)));
+                mins[g + 4] = _mm512_cvtepi32_ps((_mm512_srli_epi32(hi, 4) & _mm512_set1_epi32(15)) |
+                    (_mm512_srli_epi32(mn, 2) & _mm512_set1_epi32(48)));
+                sc = _mm512_srli_epi32(sc, 8);
+                mn = _mm512_srli_epi32(mn, 8);
+                hi = _mm512_srli_epi32(hi, 8);
+            }
+            __m512i codes[8][8];
+            const __m512i mask = _mm512_set1_epi8(15);
+            for (int j = 0; j < 32; ++j) {
+                const __m512i q = _mm512_i32gather_epi32(offsets, base->qs + 4 * j, 1);
+                codes[2 * (j / 8)][j % 8] = _mm512_and_si512(q, mask);
+                codes[2 * (j / 8) + 1][j % 8] = _mm512_and_si512(_mm512_srli_epi16(q, 4), mask);
+            }
+            for (int r = 0; r < rows; r += 4) {
+                __m512 wd[4], wm[4], acc[4];
+                for (int t = 0; t < 4; ++t) {
+                    const __m512 dx = _mm512_set1_ps(x[(size_t)(r + t) * nb + b].d);
+                    wd[t] = _mm512_mul_ps(dx, d);
+                    wm[t] = _mm512_mul_ps(dx, dm);
+                    acc[t] = _mm512_setzero_ps();
+                }
+                for (int g = 0; g < 8; ++g) {
+                    for (int t = 0; t < 4; ++t) {
+                        const block_q8_K *a = x + (size_t)(r + t) * nb + b;
+                        __m512i dot = _mm512_setzero_si512();
+                        for (int j = 0; j < 8; ++j) {
+                            int bytes;
+                            memcpy(&bytes, a->qs + 32 * g + 4 * j, 4);
+                            dot = _mm512_dpbusd_epi32(dot, codes[g][j], _mm512_set1_epi32(bytes));
+                        }
+                        const __m512 bs = _mm512_set1_ps((float)(a->bsums[2 * g] + a->bsums[2 * g + 1]));
+                        acc[t] += wd[t] * scales[g] * _mm512_cvtepi32_ps(dot);
+                        acc[t] -= wm[t] * mins[g] * bs;
+                    }
+                }
+                for (int t = 0; t < 4; ++t) {
+                    float *dst = out + (size_t)(r + t) * stride + n;
+                    _mm512_storeu_ps(dst, (b ? _mm512_loadu_ps(dst) : _mm512_setzero_ps()) + acc[t]);
+                }
+            }
+        }
+    }
+    return 1;
+}
+#endif
+
 void gemv_q4_k_q8_k_vnni(float *y,
                          const void *W,
                          const void *x_q8,
