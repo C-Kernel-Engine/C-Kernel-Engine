@@ -57,7 +57,8 @@ def test_q6_diagnostic_does_not_change_reference():
     assert (x @ logical.T)[0, 0] == 2
 
 
-def test_projection_replay_excludes_superseded_anchor(tmp_path, monkeypatch):
+@pytest.mark.parametrize('settle', [False, True])
+def test_projection_replay_excludes_superseded_anchor(tmp_path, monkeypatch, settle):
     db = tmp_path/'ledger'
     monkeypatch.setenv('CK_PERFORMANCE_LEDGER', str(db))
     monkeypatch.setenv('CK_NUM_THREADS', '1')
@@ -67,9 +68,11 @@ def test_projection_replay_excludes_superseded_anchor(tmp_path, monkeypatch):
     path = tmp_path/'binary'
     path.write_bytes(b'fixture')
     args = argparse.Namespace(cke=path, ik=path, llama=path, library=path, width=1024,
-                              depth=1024, step=64, rows=[128], formats=['q5_0'], family='test')
+                              depth=1024, step=64, rows=[128], formats=['q5_0'], family='test', settle=settle)
+    calls = []
 
     def compare(opts, adapters, builds, kind, m, directory, *, record):
+        calls.append((opts.width, record.get('prime', False)))
         if opts.width == 1024:
             with sqlite3.connect(db) as conn:
                 assert conn.execute("SELECT id FROM runtime_trials_v1 WHERE phase='projection_prediction'").fetchone()[0] == record['forecast_id']
@@ -83,6 +86,12 @@ def test_projection_replay_excludes_superseded_anchor(tmp_path, monkeypatch):
 
     monkeypatch.setattr(projections, 'compare', compare)
     result, = projections.run(args, tmp_path)
+    anchors = model.widths(1024, 64)
+    if settle:
+        assert calls[:4] == [(w, True) for w in anchors]
+        assert calls[4:] == [(w, False) for w in (896, 1088, 960, 1152, 1024)]
+    else:
+        assert calls == [(w, False) for w in (*anchors, 1024)]
     assert projections.replay(db, result['id']) == result
     with sqlite3.connect(db) as conn:
         conn.execute("CREATE TABLE runtime_trial_corrections_v1 AS SELECT id AS invalid_id "

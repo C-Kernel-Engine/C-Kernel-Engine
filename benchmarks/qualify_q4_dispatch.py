@@ -64,7 +64,7 @@ def qualify(path, keys, adapters):
                     or target['verified'] is not True or sample['activation'] != 'fp32'
                     or len(ctx['affinity']) != 1):
                 raise ValueError('unverified or incompatible Q4 dispatch measurement')
-            identity = {k: v for k, v in ctx.items() if k not in ('shape', 'measured_utc', 'builds')}
+            identity = {k: v for k, v in ctx.items() if k not in ('shape', 'measured_utc', 'builds', 'prime_ids')}
             identity['builds'] = dict(ctx['builds'], cke=dict(library=build['library']))
             if scope is not None and identity != scope:
                 raise ValueError('mixed hosts, builds or planner settings')
