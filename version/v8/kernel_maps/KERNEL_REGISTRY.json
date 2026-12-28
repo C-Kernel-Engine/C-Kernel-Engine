@@ -5,12 +5,13 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 873,
+      "total": 890,
       "by_op": {
         "adaptive_residual_rows_f32_checked": 1,
         "adaptive_rmsnorm_rows_bf16_checked": 1,
         "adaptive_scale_rows_f32_checked": 1,
         "add_backward": 1,
+        "add_backward_bf16": 1,
         "add_bf16_checked": 2,
         "add_rows_backward_train_f32": 1,
         "add_rows_checked": 2,
@@ -186,11 +187,19 @@
         "geglu": 7,
         "geglu_tanh_bf16_checked": 1,
         "gelu": 13,
+        "gelu_backward_exact": 1,
+        "gelu_backward_exact_bf16": 1,
         "gelu_erf_backward_checked": 2,
         "gelu_tanh_mul_f32_checked": 1,
         "gemm": 27,
         "gemm_backward": 1,
         "gemm_backward_input_accum64_f32": 1,
+        "gemm_q4_0_backward": 1,
+        "gemm_q4_1_backward": 1,
+        "gemm_q4_k_backward": 1,
+        "gemm_q5_0_backward": 1,
+        "gemm_q5_1_backward": 1,
+        "gemm_q8_0_backward": 1,
         "gemma4_per_layer_embed": 1,
         "gemma4_per_layer_prepare": 4,
         "gemv": 15,
@@ -331,6 +340,8 @@
         "relu2": 2,
         "relu2_bf16_checked": 1,
         "relu2_rows_checked": 1,
+        "relu_backward": 1,
+        "relu_backward_bf16": 1,
         "repetition_penalty_last_row_checked": 1,
         "residual_add": 2,
         "residual_add_bf16_checked": 1,
@@ -396,6 +407,8 @@
         "selected_softmax_checked": 1,
         "shared_relu2_expert_mlp": 1,
         "shared_swiglu_expert_mlp": 6,
+        "sigmoid_backward": 1,
+        "sigmoid_backward_bf16": 1,
         "sigmoid_gate_rows_checked": 1,
         "sigmoid_mul_bf16_checked": 1,
         "sigmoid_topk_router_checked": 2,
@@ -429,7 +442,11 @@
         "ssm_conv1d_backward": 1,
         "standardize_vector_f32_checked": 1,
         "stream_projection4_checked": 1,
+        "stream_readout4_checked": 1,
+        "stream_rescale4_checked": 1,
         "swiglu": 5,
+        "swiglu_backward": 1,
+        "swiglu_backward_bf16": 1,
         "swiglu_bf16_checked": 1,
         "tanh_strided_checked": 2,
         "tensor_axis": 1,
@@ -1293,6 +1310,122 @@
       },
       "name": "adaptive_scale_rows_f32_checked",
       "_source_file": "adaptive_scale_rows_f32_checked.json"
+    },
+    {
+      "id": "add_backward_bf16",
+      "op": "add_backward_bf16",
+      "operation_interface": "add_backward_bf16.v1",
+      "variant": "bf16",
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "d_y",
+          "dtype": "bf16",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "d_a",
+          "dtype": "bf16",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_b",
+          "dtype": "bf16",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "n"
+      ],
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "impl": {
+        "function": "add_backward_bf16",
+        "c_declaration": "void add_backward_bf16(const uint16_t *d_y, uint16_t *d_a, uint16_t *d_b, size_t n);",
+        "sources": [
+          "src/kernels/add_kernels_bf16.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "d_y",
+            "source": "activation:d_y",
+            "cast": "const uint16_t *",
+            "ports": [
+              "input:d_y"
+            ]
+          },
+          {
+            "name": "d_a",
+            "source": "output:d_a",
+            "cast": "uint16_t *",
+            "ports": [
+              "output:d_a"
+            ]
+          },
+          {
+            "name": "d_b",
+            "source": "output:d_b",
+            "cast": "uint16_t *",
+            "ports": [
+              "output:d_b"
+            ]
+          },
+          {
+            "name": "n",
+            "source": "runtime:n",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "name": "add_backward_bf16",
+      "_source_file": "add_backward_bf16.json"
     },
     {
       "id": "add_bf16_checked",
@@ -73274,6 +73407,302 @@
       "_source_file": "geglu_tanh_bf16_checked.json"
     },
     {
+      "id": "gelu_backward_exact",
+      "op": "gelu_backward_exact",
+      "operation_interface": "gelu_backward_exact.v1",
+      "variant": "tanh_fp32",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_output",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "d_input",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "n"
+      ],
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "notes": "Derivative of tanh-approximated GELU.",
+      "impl": {
+        "function": "gelu_backward_exact",
+        "c_declaration": "void gelu_backward_exact(const float *input, const float *d_output, float *d_input, size_t n);",
+        "sources": [
+          "src/kernels/gelu_kernels.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float *",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "d_output",
+            "source": "activation:d_output",
+            "cast": "const float *",
+            "ports": [
+              "input:d_output"
+            ]
+          },
+          {
+            "name": "d_input",
+            "source": "output:d_input",
+            "cast": "float *",
+            "ports": [
+              "output:d_input"
+            ]
+          },
+          {
+            "name": "n",
+            "source": "runtime:n",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "name": "gelu_backward_exact",
+      "_source_file": "gelu_backward_exact.json"
+    },
+    {
+      "id": "gelu_backward_exact_bf16",
+      "op": "gelu_backward_exact_bf16",
+      "operation_interface": "gelu_backward_exact_bf16.v1",
+      "variant": "tanh_bf16",
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "bf16",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_output",
+          "dtype": "bf16",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "d_input",
+          "dtype": "bf16",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "scratch_input",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * n",
+          "lifetime": "kernel_call",
+          "alignment": 4
+        },
+        {
+          "name": "scratch_d_output",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * n",
+          "lifetime": "kernel_call",
+          "alignment": 4
+        },
+        {
+          "name": "scratch_d_input",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * n",
+          "lifetime": "kernel_call",
+          "alignment": 4
+        }
+      ],
+      "dims": [
+        "n"
+      ],
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "notes": "Derivative of tanh-approximated GELU.",
+      "impl": {
+        "function": "gelu_backward_exact_bf16",
+        "c_declaration": "void gelu_backward_exact_bf16(const uint16_t *input, const uint16_t *d_output, uint16_t *d_input, size_t n, float *scratch_input, float *scratch_d_output, float *scratch_d_input);",
+        "sources": [
+          "src/kernels/gelu_kernels_bf16.c",
+          "src/kernels/gelu_kernels.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const uint16_t *",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "d_output",
+            "source": "activation:d_output",
+            "cast": "const uint16_t *",
+            "ports": [
+              "input:d_output"
+            ]
+          },
+          {
+            "name": "d_input",
+            "source": "output:d_input",
+            "cast": "uint16_t *",
+            "ports": [
+              "output:d_input"
+            ]
+          },
+          {
+            "name": "n",
+            "source": "runtime:n",
+            "value_type": "size_t"
+          },
+          {
+            "name": "scratch_input",
+            "source": "scratch:scratch_input",
+            "cast": "float *"
+          },
+          {
+            "name": "scratch_d_output",
+            "source": "scratch:scratch_d_output",
+            "cast": "float *"
+          },
+          {
+            "name": "scratch_d_input",
+            "source": "scratch:scratch_d_input",
+            "cast": "float *"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "name": "gelu_backward_exact_bf16",
+      "_source_file": "gelu_backward_exact_bf16.json"
+    },
+    {
       "id": "gelu_erf_backward_checked_bf16",
       "op": "gelu_erf_backward_checked",
       "operation_interface": "gelu.erf.backward.checked.bf16.v1",
@@ -81979,6 +82408,804 @@
       "notes": "Opt-in contract path: internally quantizes FP32 activations to Q8_0 before compute.",
       "name": "gemm_nt_q8_0_q8_0_contract",
       "_source_file": "gemm_nt_q8_0_q8_0_contract.json"
+    },
+    {
+      "id": "gemm_q4_0_backward",
+      "op": "gemm_q4_0_backward",
+      "operation_interface": "gemm_q4_0_backward.v1",
+      "variant": "fp32",
+      "quant": {
+        "weight": "q4_0",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "dY",
+          "dtype": "fp32",
+          "shape": [
+            "N",
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W",
+          "dtype": "q4_0",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "dX",
+          "dtype": "fp32",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "shape_constraints": {
+        "K_multiple": 32
+      },
+      "notes": "Frozen GGML rows. dX = dY @ W only. Caller supplies complete blocks and int-sized element counts.",
+      "impl": {
+        "function": "gemm_q4_0_backward",
+        "c_declaration": "void gemm_q4_0_backward(float *dX, const void *W, const float *dY, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_q4_0.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "dX",
+            "source": "output:dX",
+            "cast": "float *",
+            "ports": [
+              "output:dX"
+            ]
+          },
+          {
+            "name": "W",
+            "source": "weight:W",
+            "cast": "const void *",
+            "ports": [
+              "weight:W"
+            ]
+          },
+          {
+            "name": "dY",
+            "source": "activation:dY",
+            "cast": "const float *",
+            "ports": [
+              "input:dY"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "runtime:M"
+          },
+          {
+            "name": "N",
+            "source": "runtime:N"
+          },
+          {
+            "name": "K",
+            "source": "runtime:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "name": "gemm_q4_0_backward",
+      "_source_file": "gemm_q4_0_backward.json"
+    },
+    {
+      "id": "gemm_q4_1_backward",
+      "op": "gemm_q4_1_backward",
+      "operation_interface": "gemm_q4_1_backward.v1",
+      "variant": "fp32",
+      "quant": {
+        "weight": "q4_1",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "dY",
+          "dtype": "fp32",
+          "shape": [
+            "N",
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W",
+          "dtype": "q4_1",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "dX",
+          "dtype": "fp32",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "shape_constraints": {
+        "K_multiple": 32
+      },
+      "notes": "Frozen GGML rows. dX = dY @ W only. Caller supplies complete blocks and int-sized element counts.",
+      "impl": {
+        "function": "gemm_q4_1_backward",
+        "c_declaration": "void gemm_q4_1_backward(float *dX, const void *W, const float *dY, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_q4_1.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "dX",
+            "source": "output:dX",
+            "cast": "float *",
+            "ports": [
+              "output:dX"
+            ]
+          },
+          {
+            "name": "W",
+            "source": "weight:W",
+            "cast": "const void *",
+            "ports": [
+              "weight:W"
+            ]
+          },
+          {
+            "name": "dY",
+            "source": "activation:dY",
+            "cast": "const float *",
+            "ports": [
+              "input:dY"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "runtime:M"
+          },
+          {
+            "name": "N",
+            "source": "runtime:N"
+          },
+          {
+            "name": "K",
+            "source": "runtime:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "name": "gemm_q4_1_backward",
+      "_source_file": "gemm_q4_1_backward.json"
+    },
+    {
+      "id": "gemm_q4_k_backward",
+      "op": "gemm_q4_k_backward",
+      "operation_interface": "gemm_q4_k_backward.v1",
+      "variant": "fp32",
+      "quant": {
+        "weight": "q4_k",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "dY",
+          "dtype": "fp32",
+          "shape": [
+            "N",
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W",
+          "dtype": "q4_k",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "dX",
+          "dtype": "fp32",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "shape_constraints": {
+        "K_multiple": 256
+      },
+      "notes": "Frozen GGML rows. dX = dY @ W only. Caller supplies complete blocks and int-sized element counts.",
+      "impl": {
+        "function": "gemm_q4_k_backward",
+        "c_declaration": "void gemm_q4_k_backward(float *dX, const void *W, const float *dY, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_q4k.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "dX",
+            "source": "output:dX",
+            "cast": "float *",
+            "ports": [
+              "output:dX"
+            ]
+          },
+          {
+            "name": "W",
+            "source": "weight:W",
+            "cast": "const void *",
+            "ports": [
+              "weight:W"
+            ]
+          },
+          {
+            "name": "dY",
+            "source": "activation:dY",
+            "cast": "const float *",
+            "ports": [
+              "input:dY"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "runtime:M"
+          },
+          {
+            "name": "N",
+            "source": "runtime:N"
+          },
+          {
+            "name": "K",
+            "source": "runtime:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "name": "gemm_q4_k_backward",
+      "_source_file": "gemm_q4_k_backward.json"
+    },
+    {
+      "id": "gemm_q5_0_backward",
+      "op": "gemm_q5_0_backward",
+      "operation_interface": "gemm_q5_0_backward.v1",
+      "variant": "fp32",
+      "quant": {
+        "weight": "q5_0",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "dY",
+          "dtype": "fp32",
+          "shape": [
+            "N",
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W",
+          "dtype": "q5_0",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "dX",
+          "dtype": "fp32",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "shape_constraints": {
+        "K_multiple": 32
+      },
+      "notes": "Frozen GGML rows. dX = dY @ W only. Caller supplies complete blocks and int-sized element counts.",
+      "impl": {
+        "function": "gemm_q5_0_backward",
+        "c_declaration": "void gemm_q5_0_backward(float *dX, const void *W, const float *dY, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_q5_0.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "dX",
+            "source": "output:dX",
+            "cast": "float *",
+            "ports": [
+              "output:dX"
+            ]
+          },
+          {
+            "name": "W",
+            "source": "weight:W",
+            "cast": "const void *",
+            "ports": [
+              "weight:W"
+            ]
+          },
+          {
+            "name": "dY",
+            "source": "activation:dY",
+            "cast": "const float *",
+            "ports": [
+              "input:dY"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "runtime:M"
+          },
+          {
+            "name": "N",
+            "source": "runtime:N"
+          },
+          {
+            "name": "K",
+            "source": "runtime:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "name": "gemm_q5_0_backward",
+      "_source_file": "gemm_q5_0_backward.json"
+    },
+    {
+      "id": "gemm_q5_1_backward",
+      "op": "gemm_q5_1_backward",
+      "operation_interface": "gemm_q5_1_backward.v1",
+      "variant": "fp32",
+      "quant": {
+        "weight": "q5_1",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "dY",
+          "dtype": "fp32",
+          "shape": [
+            "N",
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W",
+          "dtype": "q5_1",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "dX",
+          "dtype": "fp32",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "shape_constraints": {
+        "K_multiple": 32
+      },
+      "notes": "Frozen GGML rows. dX = dY @ W only. Caller supplies complete blocks and int-sized element counts.",
+      "impl": {
+        "function": "gemm_q5_1_backward",
+        "c_declaration": "void gemm_q5_1_backward(float *dX, const void *W, const float *dY, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_q5_1.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "dX",
+            "source": "output:dX",
+            "cast": "float *",
+            "ports": [
+              "output:dX"
+            ]
+          },
+          {
+            "name": "W",
+            "source": "weight:W",
+            "cast": "const void *",
+            "ports": [
+              "weight:W"
+            ]
+          },
+          {
+            "name": "dY",
+            "source": "activation:dY",
+            "cast": "const float *",
+            "ports": [
+              "input:dY"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "runtime:M"
+          },
+          {
+            "name": "N",
+            "source": "runtime:N"
+          },
+          {
+            "name": "K",
+            "source": "runtime:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "name": "gemm_q5_1_backward",
+      "_source_file": "gemm_q5_1_backward.json"
+    },
+    {
+      "id": "gemm_q8_0_backward",
+      "op": "gemm_q8_0_backward",
+      "operation_interface": "gemm_q8_0_backward.v1",
+      "variant": "fp32",
+      "quant": {
+        "weight": "q8_0",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "dY",
+          "dtype": "fp32",
+          "shape": [
+            "N",
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W",
+          "dtype": "q8_0",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "dX",
+          "dtype": "fp32",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "shape_constraints": {
+        "K_multiple": 32
+      },
+      "notes": "Frozen GGML rows. dX = dY @ W only. Caller supplies complete blocks and int-sized element counts.",
+      "impl": {
+        "function": "gemm_q8_0_backward",
+        "c_declaration": "void gemm_q8_0_backward(float *dX, const void *W, const float *dY, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_q8_0.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "dX",
+            "source": "output:dX",
+            "cast": "float *",
+            "ports": [
+              "output:dX"
+            ]
+          },
+          {
+            "name": "W",
+            "source": "weight:W",
+            "cast": "const void *",
+            "ports": [
+              "weight:W"
+            ]
+          },
+          {
+            "name": "dY",
+            "source": "activation:dY",
+            "cast": "const float *",
+            "ports": [
+              "input:dY"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "runtime:M"
+          },
+          {
+            "name": "N",
+            "source": "runtime:N"
+          },
+          {
+            "name": "K",
+            "source": "runtime:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "name": "gemm_q8_0_backward",
+      "_source_file": "gemm_q8_0_backward.json"
     },
     {
       "tests": {
@@ -145378,6 +146605,238 @@
       "_source_file": "relu2_rows_checked_f32.json"
     },
     {
+      "id": "relu_backward",
+      "op": "relu_backward",
+      "operation_interface": "relu_backward.v1",
+      "variant": "fp32",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_output",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "d_input",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "n"
+      ],
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "impl": {
+        "function": "relu_backward",
+        "c_declaration": "void relu_backward(const float *input, const float *d_output, float *d_input, size_t n);",
+        "sources": [
+          "src/kernels/relu_kernels.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float *",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "d_output",
+            "source": "activation:d_output",
+            "cast": "const float *",
+            "ports": [
+              "input:d_output"
+            ]
+          },
+          {
+            "name": "d_input",
+            "source": "output:d_input",
+            "cast": "float *",
+            "ports": [
+              "output:d_input"
+            ]
+          },
+          {
+            "name": "n",
+            "source": "runtime:n",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "name": "relu_backward",
+      "_source_file": "relu_backward.json"
+    },
+    {
+      "id": "relu_backward_bf16",
+      "op": "relu_backward_bf16",
+      "operation_interface": "relu_backward_bf16.v1",
+      "variant": "bf16",
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "bf16",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_output",
+          "dtype": "bf16",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "d_input",
+          "dtype": "bf16",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "n"
+      ],
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "impl": {
+        "function": "relu_backward_bf16",
+        "c_declaration": "void relu_backward_bf16(const uint16_t *input, const uint16_t *d_output, uint16_t *d_input, size_t n);",
+        "sources": [
+          "src/kernels/relu_kernels_bf16.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const uint16_t *",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "d_output",
+            "source": "activation:d_output",
+            "cast": "const uint16_t *",
+            "ports": [
+              "input:d_output"
+            ]
+          },
+          {
+            "name": "d_input",
+            "source": "output:d_input",
+            "cast": "uint16_t *",
+            "ports": [
+              "output:d_input"
+            ]
+          },
+          {
+            "name": "n",
+            "source": "runtime:n",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "name": "relu_backward_bf16",
+      "_source_file": "relu_backward_bf16.json"
+    },
+    {
       "id": "repetition_penalty_last_row_checked_f32",
       "op": "repetition_penalty_last_row_checked",
       "operation_interface": "tensor.repetition_penalty.last_row.checked.fp32.v1",
@@ -181036,6 +182495,300 @@
       "_source_file": "selected_softmax_checked.json"
     },
     {
+      "id": "sigmoid_backward",
+      "op": "sigmoid_backward",
+      "operation_interface": "sigmoid_backward.v1",
+      "variant": "fp32",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_output",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "d_input",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "n"
+      ],
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "impl": {
+        "function": "sigmoid_backward",
+        "c_declaration": "void sigmoid_backward(const float *input, const float *d_output, float *d_input, size_t n);",
+        "sources": [
+          "src/kernels/sigmoid_kernels.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float *",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "d_output",
+            "source": "activation:d_output",
+            "cast": "const float *",
+            "ports": [
+              "input:d_output"
+            ]
+          },
+          {
+            "name": "d_input",
+            "source": "output:d_input",
+            "cast": "float *",
+            "ports": [
+              "output:d_input"
+            ]
+          },
+          {
+            "name": "n",
+            "source": "runtime:n",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "name": "sigmoid_backward",
+      "_source_file": "sigmoid_backward.json"
+    },
+    {
+      "id": "sigmoid_backward_bf16",
+      "op": "sigmoid_backward_bf16",
+      "operation_interface": "sigmoid_backward_bf16.v1",
+      "variant": "bf16",
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "bf16",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_output",
+          "dtype": "bf16",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "d_input",
+          "dtype": "bf16",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "scratch_input",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * n",
+          "lifetime": "kernel_call",
+          "alignment": 4
+        },
+        {
+          "name": "scratch_d_output",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * n",
+          "lifetime": "kernel_call",
+          "alignment": 4
+        },
+        {
+          "name": "scratch_d_input",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * n",
+          "lifetime": "kernel_call",
+          "alignment": 4
+        }
+      ],
+      "dims": [
+        "n"
+      ],
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "impl": {
+        "function": "sigmoid_backward_bf16",
+        "c_declaration": "void sigmoid_backward_bf16(const uint16_t *input, const uint16_t *d_output, uint16_t *d_input, size_t n, float *scratch_input, float *scratch_d_output, float *scratch_d_input);",
+        "sources": [
+          "src/kernels/sigmoid_kernels_bf16.c",
+          "src/kernels/sigmoid_kernels.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const uint16_t *",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "d_output",
+            "source": "activation:d_output",
+            "cast": "const uint16_t *",
+            "ports": [
+              "input:d_output"
+            ]
+          },
+          {
+            "name": "d_input",
+            "source": "output:d_input",
+            "cast": "uint16_t *",
+            "ports": [
+              "output:d_input"
+            ]
+          },
+          {
+            "name": "n",
+            "source": "runtime:n",
+            "value_type": "size_t"
+          },
+          {
+            "name": "scratch_input",
+            "source": "scratch:scratch_input",
+            "cast": "float *"
+          },
+          {
+            "name": "scratch_d_output",
+            "source": "scratch:scratch_d_output",
+            "cast": "float *"
+          },
+          {
+            "name": "scratch_d_input",
+            "source": "scratch:scratch_d_input",
+            "cast": "float *"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "name": "sigmoid_backward_bf16",
+      "_source_file": "sigmoid_backward_bf16.json"
+    },
+    {
       "id": "sigmoid_gate_rows_checked_f32",
       "op": "sigmoid_gate_rows_checked",
       "operation_interface": "activation.sigmoid_gate.checked.fp32.v1",
@@ -187632,6 +189385,654 @@
       },
       "name": "stream_projection4_checked_f32",
       "_source_file": "stream_projection4_checked_f32.json"
+    },
+    {
+      "id": "stream_readout4_checked_f32",
+      "op": "stream_readout4_checked",
+      "operation_interface": "stream.readout4.checked.fp32.v1",
+      "variant": "single_token",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "equivalence_group": "stream.readout4.checked.fp32.v1",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "streams",
+          "dtype": "fp32",
+          "shape": [
+            1,
+            4,
+            "W"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "mix",
+          "dtype": "fp32",
+          "shape": [
+            1,
+            4
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "scale",
+          "dtype": "fp32",
+          "shape": [
+            1
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "base",
+          "dtype": "fp32",
+          "shape": [
+            4
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            1,
+            "W"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "W"
+      ],
+      "impl": {
+        "function": "stream_readout4_checked_f32",
+        "c_declaration": "int stream_readout4_checked_f32( const float *streams, size_t streams_elements, const float *mix, size_t mix_elements, const float *scale, size_t scale_elements, const float *base, size_t base_elements, float *output, size_t output_elements, size_t width);",
+        "sources": [
+          "src/kernels/stream_readout_checked.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "streams",
+            "source": "activation:streams",
+            "cast": "const float*",
+            "ports": [
+              "input:streams"
+            ]
+          },
+          {
+            "name": "streams_elements",
+            "source": "runtime:streams_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "mix",
+            "source": "activation:mix",
+            "cast": "const float*",
+            "ports": [
+              "input:mix"
+            ]
+          },
+          {
+            "name": "mix_elements",
+            "source": "runtime:mix_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "scale",
+            "source": "weight:scale",
+            "cast": "const float*",
+            "ports": [
+              "weight:scale"
+            ]
+          },
+          {
+            "name": "scale_elements",
+            "source": "runtime:scale_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "base",
+            "source": "weight:base",
+            "cast": "const float*",
+            "ports": [
+              "weight:base"
+            ]
+          },
+          {
+            "name": "base_elements",
+            "source": "runtime:base_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "width",
+            "source": "runtime:width",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_intellect4_native.py"
+        ],
+        "oracle": "NumPy stream normalization and sigmoid readout"
+      },
+      "notes": "Reduce four streams with sigmoid weights.",
+      "call_constant_contract": {
+        "shape_symbols": {
+          "W": "width"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "streams",
+            "elements": "streams_elements",
+            "rows": 1,
+            "width": "streams_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "mix",
+            "elements": "mix_elements",
+            "rows": 1,
+            "width": "mix_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "scale",
+            "elements": "scale_elements",
+            "rows": 1,
+            "width": "scale_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "base",
+            "elements": "base_elements",
+            "rows": 1,
+            "width": "base_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": 1,
+            "width": "output_elements",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "name": "stream_readout4_checked_f32",
+      "_source_file": "stream_readout4_checked_f32.json"
+    },
+    {
+      "id": "stream_rescale4_checked_f32",
+      "op": "stream_rescale4_checked",
+      "operation_interface": "stream.rescale4.checked.fp32.v1",
+      "variant": "single_token",
+      "selection": {
+        "status": "candidate",
+        "priority": 100,
+        "equivalence_group": "stream.rescale4.checked.fp32.v1",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "streams",
+          "dtype": "fp32",
+          "shape": [
+            1,
+            4,
+            "W"
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "mix",
+          "dtype": "fp32",
+          "shape": [
+            1,
+            24
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            1,
+            24
+          ],
+          "layout": "row_major",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "W"
+      ],
+      "impl": {
+        "function": "stream_rescale4_checked_f32",
+        "c_declaration": "int stream_rescale4_checked_f32( const float *streams, size_t streams_elements, const float *mix, size_t mix_elements, float *output, size_t output_elements, size_t width);",
+        "sources": [
+          "src/kernels/stream_readout_checked.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "streams",
+            "source": "activation:streams",
+            "cast": "const float*",
+            "ports": [
+              "input:streams"
+            ]
+          },
+          {
+            "name": "streams_elements",
+            "source": "runtime:streams_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "mix",
+            "source": "activation:mix",
+            "cast": "const float*",
+            "ports": [
+              "input:mix"
+            ]
+          },
+          {
+            "name": "mix_elements",
+            "source": "runtime:mix_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float*",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "width",
+            "source": "runtime:width",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_intellect4_native.py"
+        ],
+        "oracle": "NumPy stream normalization and sigmoid readout"
+      },
+      "notes": "Normalize a rounded stream projection by the input RMS.",
+      "call_constant_contract": {
+        "shape_symbols": {
+          "W": "width"
+        },
+        "buffer_spans": [
+          {
+            "pointer": "streams",
+            "elements": "streams_elements",
+            "rows": 1,
+            "width": "streams_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "mix",
+            "elements": "mix_elements",
+            "rows": 1,
+            "width": "mix_elements",
+            "element_bytes": 4
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": 1,
+            "width": "output_elements",
+            "element_bytes": 4
+          }
+        ]
+      },
+      "name": "stream_rescale4_checked_f32",
+      "_source_file": "stream_rescale4_checked_f32.json"
+    },
+    {
+      "id": "swiglu_backward",
+      "op": "swiglu_backward",
+      "operation_interface": "swiglu_backward.v1",
+      "variant": "fp32",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "2 * dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_output",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "d_input",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "2 * dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "tokens",
+        "dim"
+      ],
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "impl": {
+        "function": "swiglu_backward",
+        "c_declaration": "void swiglu_backward(const float *input, const float *d_output, float *d_input, int tokens, int dim);",
+        "sources": [
+          "src/ckernel_strict.c",
+          "src/kernels/sigmoid_kernels.c",
+          "src/kernels/swiglu_kernels.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float *",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "d_output",
+            "source": "activation:d_output",
+            "cast": "const float *",
+            "ports": [
+              "input:d_output"
+            ]
+          },
+          {
+            "name": "d_input",
+            "source": "output:d_input",
+            "cast": "float *",
+            "ports": [
+              "output:d_input"
+            ]
+          },
+          {
+            "name": "tokens",
+            "source": "runtime:tokens"
+          },
+          {
+            "name": "dim",
+            "source": "runtime:dim"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "name": "swiglu_backward",
+      "_source_file": "swiglu_backward.json"
+    },
+    {
+      "id": "swiglu_backward_bf16",
+      "op": "swiglu_backward_bf16",
+      "operation_interface": "swiglu_backward_bf16.v1",
+      "variant": "bf16",
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "bf16",
+          "shape": [
+            "tokens",
+            "2 * dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_output",
+          "dtype": "bf16",
+          "shape": [
+            "tokens",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "d_input",
+          "dtype": "bf16",
+          "shape": [
+            "tokens",
+            "2 * dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "tokens",
+        "dim"
+      ],
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "impl": {
+        "function": "swiglu_backward_bf16",
+        "c_declaration": "void swiglu_backward_bf16(const uint16_t *input, const uint16_t *d_output, uint16_t *d_input, int tokens, int dim);",
+        "sources": [
+          "src/kernels/sigmoid_kernels.c",
+          "src/kernels/swiglu_kernels_bf16.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const uint16_t *",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "d_output",
+            "source": "activation:d_output",
+            "cast": "const uint16_t *",
+            "ports": [
+              "input:d_output"
+            ]
+          },
+          {
+            "name": "d_input",
+            "source": "output:d_input",
+            "cast": "uint16_t *",
+            "ports": [
+              "output:d_input"
+            ]
+          },
+          {
+            "name": "tokens",
+            "source": "runtime:tokens"
+          },
+          {
+            "name": "dim",
+            "source": "runtime:dim"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "name": "swiglu_backward_bf16",
+      "_source_file": "swiglu_backward_bf16.json"
     },
     {
       "id": "swiglu_backward_exact",

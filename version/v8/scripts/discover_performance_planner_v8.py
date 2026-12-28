@@ -40,6 +40,9 @@ ENTRIES = [
      "make gate-quantized-projections",
      "Check full-width decode and prefill panels with optional pinned latency baseline.",
      "build/quantized-projections.json"),
+    ("engine-pair", "related", "benchmarks/replay_engine_pair.py",
+     "python benchmarks/replay_engine_pair.py BUNDLE OLD/libckernel_engine.so NEW/libckernel_engine.so --output pair.json",
+     "Check generated CPU prefill and forced decode logits before comparing phase medians.", "pair.json"),
     ("arm-q5", "planner", "benchmarks/plan_arm_q5.py",
      'make performance-plan-arm-q5 PLAN_ARGS="--iters 15"',
      "Compare Q5_K GEMV builds on Linux AArch64 dot-product CPUs. Pin each core class and cache domain. "
@@ -68,6 +71,12 @@ ENTRIES = [
      "Choose an available CPU. Compare Q4_K, Q5_K, Q6_K, Q5_0 and Q8_0 against a built llama.cpp CPU oracle. "
      "Check activation bytes and output differences before comparing warm medians. Differences return nonzero.",
      "build/gemv.jsonl, build/gemv.sha256"),
+    ("workflow-gate", "related", "version/v8/scripts/bringup_checklist_v8.py",
+     'make bringup-checklist ACTION=workflow MODEL=qwen2 BRINGUP_ARGS="--workflow-bundle BUNDLE --workflow-ledger perf.sqlite3"',
+     "Check long-context service performance and retain matched trials in SQLite.", "build/bringup-report.json"),
+    ("repo-workflow", "related", "benchmarks/replay_repo_workflow.py",
+     "python -m benchmarks.replay_repo_workflow BUNDLE --prompt 16384 --output-tokens 128 --out review.jsonl",
+     "Measure repository scan, resident tool suffix, compaction and matched cold requests.", "review.jsonl"),
     ("provider-impact", "planner", "version/v8/scripts/xray_performance_attribution_v8.py",
      "python3 version/v8/scripts/xray_performance_attribution_v8.py --ck-profile trace.json --call-ir lowered_prefill_call.json --ck-wall-ms 100 --plan-speedup 2 --json-out impact.json",
      "Replace example wall time with the same serial invocation. Rank conditional gains per provider before geometry tuning.",
