@@ -52,6 +52,63 @@ def test_q6_runtime_policy_owns_shape_scheduling() -> None:
     assert routes[-1] == {"min_m": 1, "tile_m": 16, "tile_n": 256}
 
 
+def test_q6_slab_interleave_matches_single_columns(tmp_path):
+    """Use one-column tiles as the original reduction, including output guards."""
+    import subprocess
+
+    src = tmp_path / "slab.c"
+    src.write_text(r'''
+#include <assert.h>
+#include <string.h>
+#include "ckernel_engine.h"
+#include "ckernel_quant.h"
+void gemm_nt_q6_k_q8_k_tiled_parity_tile(const void *, const void *, const float *,
+                                         float *, int, int, int, int, int, int, int);
+static unsigned seed = 73;
+static unsigned byte(void) {
+    seed = 1664525u * seed + 1013904223u;
+    return seed >> 24;
+}
+int main(void) {
+    enum { M=21, N=24, B=5 };
+    block_q6_K w[N*B];
+    block_q8_K a[M*B];
+    float bias[N], result[M*N], ref[M*N];
+    for (int i=0; i<N; ++i) bias[i] = (int)byte() - 123.125f;
+    for (int i=0; i<N*B; ++i) {
+        for (int j=0; j<sizeof(w[i]); ++j) ((unsigned char *)&w[i])[j] = byte();
+        w[i].d = 0x2400 + byte();
+    }
+    for (int i=0; i<M*B; ++i) {
+        a[i].d = (byte()+1) * 0.00031f;
+        for (int g=0; g<16; ++g) {
+            a[i].bsums[g] = 0;
+            for (int j=0; j<16; ++j) {
+                a[i].qs[16*g+j] = (int)byte()-128;
+                a[i].bsums[g] += a[i].qs[16*g+j];
+            }
+        }
+    }
+    for (int rows=7; rows<=18; ++rows)
+    for (int cols=7; cols<=21; ++cols)
+    for (int blocks=1; blocks<=B; blocks+=2) {
+        const float *b = (rows+cols)%2 ? bias : NULL;
+        memset(result, 0xa5, sizeof(result));
+        memcpy(ref, result, sizeof(ref));
+        for (int n=2; n<2+cols; ++n)
+            gemm_nt_q6_k_q8_k_tiled_parity_tile(a,w,b,ref,M,N,blocks*256,1,1+rows,n,n+1);
+        gemm_nt_q6_k_q8_k_tiled_parity_tile(a,w,b,result,M,N,blocks*256,1,1+rows,2,2+cols);
+        assert(!memcmp(result,ref,sizeof(result)));
+    }
+}
+''')
+    exe = tmp_path / "slab"
+    subprocess.run(["cc", "-O3", "-march=native", "-ffunction-sections", "-fdata-sections",
+                    "-Iinclude", str(src), "src/kernels/gemm_kernels_q6k_q8k.c",
+                    "-Wl,--gc-sections", "-lm", "-o", str(exe)], cwd=ROOT, check=True)
+    subprocess.run([str(exe)], check=True, timeout=30)
+
+
 def test_shared_prefill_runtime_has_no_qwen36_shape_dispatch() -> None:
     source = PREFILL_SOURCE.read_text(encoding="utf-8").lower()
     assert "qwen36_recurrent_qkv" not in source
@@ -92,6 +149,25 @@ static void check(ck_threadpool_t *pool, int n, int k, int active, int parallel)
     free(input);
     free(reference);
 }
+static void lifetime(void) {
+    block_q4_K weights[8] = {0}, lazy[8] = {0};
+    assert(setenv("CK_PREFILL_RETAIN_Q4_X8", "0", 1) == 0);
+    assert(ck_q4k_prepare_vnni_x8_weight(weights, 8, 256));
+    ck_parallel_prefill_release_transient_caches();
+    assert(!ck_find_prepared_q4k_packed_vnni_x8(weights, 8, 256));
+    assert(setenv("CK_PREFILL_RETAIN_Q4_X8", "1", 1) == 0);
+    assert(ck_q4k_prepare_vnni_x8_weight(weights, 8, 256));
+    const void *pack = ck_find_prepared_q4k_packed_vnni_x8(weights, 8, 256);
+    assert(pack);
+    assert(ck_prepare_x8_entry(lazy, 8, 256, 0));
+    for (int i=0; i<3; ++i) {
+        ck_parallel_prefill_release_transient_caches();
+        assert(ck_find_prepared_q4k_packed_vnni_x8(weights, 8, 256) == pack);
+        assert(!ck_find_prepared_q4k_packed_vnni_x8(lazy, 8, 256));
+    }
+    ck_q4k_packed_weight_cache_clear();
+    assert(!ck_find_prepared_q4k_packed_vnni_x8(weights, 8, 256));
+}
 static void nested(int ith, int nth, void *arg) {
     (void)nth;
     if (ith == 0) check(arg, 1024, 5120, 4, 0);
@@ -99,6 +175,7 @@ static void nested(int ith, int nth, void *arg) {
 int main(void) {
     ck_threadpool_t *pool = ck_threadpool_create(4);
     assert(pool);
+    if (ck_q4k_packed_vnni_x8_available()) lifetime();
     check(pool, 9, 256, 4, 0);
     check(pool, 1024, 5120, 1, 0);
     check(pool, 1024, 5120, 4, 1);
