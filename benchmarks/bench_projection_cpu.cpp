@@ -12,6 +12,9 @@
 #include <cstdint>
 #ifdef CK_BENCH_CKE
 #include <dlfcn.h>
+#ifdef CK_BENCH_Q8_BLOCK16
+#include "q8_block16.hpp"
+#endif
 #else
 #ifndef CK_BENCH_IK
 #include "ggml-cpu.h"
@@ -80,6 +83,10 @@ int main(int argc, char **argv) {
     using Gemm = void (*)(const void *, const void *, const float *, float *, int, int, int);
     using Pack = void (*)(const float *, void *, int);
     auto gemm = reinterpret_cast<Gemm>(dlsym(lib, names[format]));
+#ifdef CK_BENCH_Q8_BLOCK16
+    if (format != 3 || m % 8 || n % 16 || k > 2048) return 2;
+    gemm = block16;
+#endif
     auto pack = reinterpret_cast<Pack>(dlsym(lib, format < 5 ? "quantize_row_q8_0" : "quantize_row_q8_k"));
     if (!gemm || !pack) return 3;
     const int stride = (k/256)*(format < 5 ? 272 : 292);
