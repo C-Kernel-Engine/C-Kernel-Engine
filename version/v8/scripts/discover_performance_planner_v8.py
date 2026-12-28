@@ -17,9 +17,25 @@ POLICY = [
 ]
 # Separate planner capabilities from adjacent tools. Presence is source evidence only.
 ENTRIES = [
+    ("ledger", "planner", "version/v8/scripts/performance_ledger_v8.py",
+     "make performance-ledger PLAN_QUERY=q8",
+     "Search prior wins and rejected tiles before benchmarking. Use --history-only on vision, Q6 slabs and Q4 segments.",
+     "docs/notes/artifacts/performance-ledger and local cache"),
+    ("q6-slab", "planner", "benchmarks/plan_q6_slab.py",
+     'taskset -c 2-7 make performance-plan-q6-slab PLAN_ARGS="--shape 128 2560 10496 --workers 6 --history-only"',
+     "Check exact integer-slab Q6_K projection history before measuring four-row weight reuse.",
+     "build/q6-slab.json"),
+    ("vision-tiles", "planner", "benchmarks/plan_vision_tiles.py",
+     'taskset -c 2-7 make performance-plan-vision-tiles PLAN_ARGS="--shape q8 512 1152 1152 --workers 6 --history-only"',
+     "Compare exact FP16 and Q8 worker geometry and scheduling. Remove --history-only to rerun.",
+     "build/vision-tiles.json"),
     ("packed-q4", "planner", "benchmarks/plan_q4_prefill.py",
      'make performance-plan-q4 PLAN_ARGS="--workers 16 --iters 20 --header build/q4.h"',
      "Verify packed Q4_K geometry for Muse, Gemma, Qwen and Llama on VNNI.", "build/q4-plan.json"),
+    ("q4-segments", "planner", "benchmarks/plan_q4_segments.py",
+     'taskset -c 0-5 make performance-plan-q4-segments PLAN_ARGS="--rows 4 128 18 --shape 4096 4096 --workers 6"',
+     "Include first-use packing, all rows and teardown. Compare CPU occupancy, pool time and exact outputs.",
+     "build/q4-segments.json"),
     ("quantized-panels", "related", "benchmarks/gate_quantized_projections.py",
      "make gate-quantized-projections",
      "Check full-width decode and prefill panels with optional pinned latency baseline.",
@@ -37,6 +53,11 @@ ENTRIES = [
      'make performance-plan-lowbit PLAN_ARGS="--iters 15"',
      "Verify IQ1 through IQ4 and Q2_K and Q3_K prefill across Muse, Gemma, Qwen and Llama.",
      "build/lowbit.json"),
+    ("mixed-prefill", "planner", "benchmarks/plan_mixed_prefill.py",
+     'make performance-plan-mixed PLAN_ARGS="--call-ir path/to/lowered_prefill_call.json --rows 128 --placement"',
+     "Measure prepared Q5_K prefill geometry, parallel activation rows and Q4_K packed panels by CPU mask. "
+     "Use --q4-x16 for AVX512 VNNI and --header on one placement for compiled replay.",
+     "build/mixed_prefill.json"),
     ("placement", "planner", "benchmarks/plan_cpu_placement.py",
      'make performance-plan-placement PLAN_ARGS="--singles --iters 15"',
      "Measure CPU masks by core class and L3 domain on heterogeneous ARM or x86 Linux. "

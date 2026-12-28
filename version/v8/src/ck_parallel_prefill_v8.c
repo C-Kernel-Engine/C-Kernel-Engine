@@ -304,6 +304,10 @@ extern void gemm_nt_q4_k_packed_meta_q8_k_tile(const void *A_q8,
                                                int m0, int m1, int n0, int n1);
 extern void gemm_nt_q6_k_q8_k(const void *A, const void *B, const float *bias,
                                 float *C, int M, int N, int K);
+#ifdef CK_Q6_SLAB_M4
+extern void ck_q6_slab_m4_tile(const void *, const void *, const float *, float *,
+                               int, int, int, int, int, int, int);
+#endif
 extern void gemm_nt_q6_k_q8_k_tiled_parity(const void *A, const void *B,
                                             const float *bias, float *C,
                                             int M, int N, int K);
@@ -319,6 +323,8 @@ extern void gemm_nt_q6_k_q8_k_tiled_parity_tile(const void *A, const void *B,
 extern void gemm_nt_q8_0_q8_0_contract(const float *A, const void *B,
                                         const float *bias, float *C,
                                         int M, int N, int K);
+extern void gemm_nt_q8_0_q8_0_contract_m2(const float *, const void *, const float *,
+                                            float *, int, int, int);
 extern void gemv_q8_0_q8_0_contract(float *y, const void *W,
                                      const float *x, int M, int K);
 extern int ck_strict_parity_enabled(void);
@@ -453,6 +459,9 @@ typedef struct {
     int          use_q6_m4;   /* Reuse Q6 unpack across four token rows */
     int          use_q5_slab;
     int          use_q6_tiled_parity; /* Batched GGML integer-slab reduction */
+#ifdef CK_Q6_SLAB_M4
+    int          use_q6_slab_m4;
+#endif
     int          use_q6_prepared; /* B is expanded Q6 integer metadata */
 } gemm_args_t;
 
@@ -1609,8 +1618,32 @@ static int ck_env_enabled(const char *name)
     return v && v[0] && strcmp(v, "0") != 0;
 }
 
+#ifdef CK_MIXED_PREFILL_PROBE
+/* Only the isolated planner DSO exposes these controls. They apply to the
+ * submitting thread and never change a worker's arithmetic or reduction. */
+static _Thread_local int probe_columns, probe_parallel, probe_active;
+static _Thread_local const char *probe_path;
+void ck_mixed_probe_reset(int columns, int parallel)
+{
+    probe_columns = columns;
+    probe_parallel = parallel;
+    probe_active = 0;
+    probe_path = NULL;
+}
+const char *ck_mixed_probe_path(void) { return probe_path; }
+int ck_mixed_probe_active(void) { return probe_active; }
+int ck_mixed_probe_columns(void) { return probe_columns; }
+int ck_mixed_probe_parallel(void) { return probe_parallel; }
+#endif
+
 static void ck_q4k_prefill_debug_dispatch(const char *path, int M, int N, int K, int active)
 {
+#ifdef CK_MIXED_PREFILL_PROBE
+    if (!probe_path) {
+        probe_path = path;
+        probe_active = active;
+    }
+#endif
     if (!ck_env_enabled("CK_DEBUG_Q4K_PREFILL_DISPATCH")) return;
     fprintf(stderr, "[CK q4k prefill] path=%s M=%d N=%d K=%d active=%d\n",
             path, M, N, K, active);
@@ -2115,10 +2148,33 @@ static void *ck_get_q4k_packed_meta_cached(const void *B, int N, int K)
     return packed;
 }
 
+/* Split only at packed group boundaries. Each worker runs the canonical packer
+ * over disjoint storage, including zero padding for the final partial group. */
+typedef struct {
+    const block_q4_K *src;
+    unsigned char *dst;
+    int n, k;
+    size_t groups, group_bytes, lanes;
+    void (*pack)(const void *, void *, int, int);
+} ck_q4_pack_job;
+
+static void work_q4_pack(int ith, int nth, void *opaque)
+{
+    const ck_q4_pack_job *job = opaque;
+    const size_t first = job->groups * ith / nth;
+    const size_t end = job->groups * (ith + 1) / nth;
+    const size_t row = first * job->lanes;
+    const size_t stop = end == job->groups ? (size_t)job->n : end * job->lanes;
+    job->pack(job->src + row * (job->k / QK_K),
+              job->dst + first * job->group_bytes,
+              (int)(stop - row), job->k);
+}
+
 static void *ck_get_q4k_packed_meta_x8_cached(const void *B, int N, int K)
 {
     if (!B || N <= 0 || K <= 0 || (K % QK_K) != 0) return NULL;
 
+    ck_threadpool_t *pool = ck_threadpool_global();
     pthread_mutex_lock(&ck_q4k_packed_meta_x8_cache_mu);
     for (ck_q4k_packed_meta_x8_cache_entry_t *e = ck_q4k_packed_meta_x8_cache_head; e; e = e->next) {
         if (e->src == B && e->N == N && e->K == K) {
@@ -2128,9 +2184,13 @@ static void *ck_get_q4k_packed_meta_x8_cached(const void *B, int N, int K)
         }
     }
 
-    const size_t groups = (size_t)((N + 7) / 8);
-    const size_t blocks = groups * (size_t)(K / QK_K);
-    const size_t bytes = blocks * q4_k_packed_meta_x8_block_size();
+    const size_t groups = ((size_t)N + 7) / 8;
+    const size_t group_bytes = (size_t)(K / QK_K) * q4_k_packed_meta_x8_block_size();
+    if (!group_bytes || groups > SIZE_MAX / group_bytes) {
+        pthread_mutex_unlock(&ck_q4k_packed_meta_x8_cache_mu);
+        return NULL;
+    }
+    const size_t bytes = groups * group_bytes;
     void *packed = malloc(bytes);
     ck_q4k_packed_meta_x8_cache_entry_t *entry =
         (ck_q4k_packed_meta_x8_cache_entry_t *)malloc(sizeof(*entry));
@@ -2141,7 +2201,29 @@ static void *ck_get_q4k_packed_meta_x8_cached(const void *B, int N, int K)
         return NULL;
     }
 
-    pack_q4_k_to_packed_meta_x8(B, packed, N, K);
+    int active = pool ? ck_threadpool_n_threads(pool) : 1;
+    /* Match the VNNI pack grain. Dispatch outside the cache lock and
+     * recheck before publishing in case a concurrent caller won the race. */
+    if (active > 1 && bytes >= (512u << 10) && !ck_threadpool_in_dispatch(pool)) {
+        if (groups < (size_t)active) active = (int)groups;
+        if ((bytes >> 18) < (size_t)active) active = (int)(bytes >> 18);
+        ck_q4_pack_job job = {B, packed, N, K, groups, group_bytes, 8,
+                              pack_q4_k_to_packed_meta_x8};
+        pthread_mutex_unlock(&ck_q4k_packed_meta_x8_cache_mu);
+        ck_threadpool_dispatch_n(pool, active, work_q4_pack, &job);
+        pthread_mutex_lock(&ck_q4k_packed_meta_x8_cache_mu);
+        for (ck_q4k_packed_meta_x8_cache_entry_t *e = ck_q4k_packed_meta_x8_cache_head; e; e = e->next) {
+            if (e->src == B && e->N == N && e->K == K) {
+                free(entry);
+                free(packed);
+                packed = e->packed;
+                pthread_mutex_unlock(&ck_q4k_packed_meta_x8_cache_mu);
+                return packed;
+            }
+        }
+    } else {
+        pack_q4_k_to_packed_meta_x8(B, packed, N, K);
+    }
     entry->src = B;
     entry->N = N;
     entry->K = K;
@@ -2150,39 +2232,6 @@ static void *ck_get_q4k_packed_meta_x8_cached(const void *B, int N, int K)
     ck_q4k_packed_meta_x8_cache_head = entry;
     pthread_mutex_unlock(&ck_q4k_packed_meta_x8_cache_mu);
     return packed;
-}
-
-/* Split only complete x8 groups. Each worker runs the canonical packer
- * over disjoint storage, including zero padding for the final partial group. */
-typedef struct {
-    const block_q4_K *src;
-    unsigned char *dst;
-    int n, k;
-    size_t groups, group_bytes;
-} ck_q4_pack_job;
-
-static void work_q4_pack_x8(int ith, int nth, void *opaque)
-{
-    const ck_q4_pack_job *job = opaque;
-    const size_t first = job->groups * ith / nth;
-    const size_t end = job->groups * (ith + 1) / nth;
-    const size_t row = first * 8;
-    const size_t stop = end == job->groups ? (size_t)job->n : end * 8;
-    pack_q4_k_to_packed_vnni_x8(job->src + row * (job->k / QK_K),
-                               job->dst + first * job->group_bytes,
-                               (int)(stop - row), job->k);
-}
-
-static void work_q4_pack_x16(int ith, int nth, void *opaque)
-{
-    const ck_q4_pack_job *job = opaque;
-    const size_t first = job->groups * ith / nth;
-    const size_t end = job->groups * (ith + 1) / nth;
-    const size_t row = first * 16;
-    const size_t stop = end == job->groups ? (size_t)job->n : end * 16;
-    pack_q4_k_to_packed_vnni_x16(job->src + row * (job->k / QK_K),
-                               job->dst + first * job->group_bytes,
-                               (int)(stop - row), job->k);
 }
 
 static void *ck_get_q4k_packed_vnni_x8_cached(const void *B, int N, int K,
@@ -2223,9 +2272,10 @@ static void *ck_get_q4k_packed_vnni_x8_cached(const void *B, int N, int K,
     if (pool && active > 1 && bytes >= (512u << 10) && !ck_threadpool_in_dispatch(pool)) {
         if (groups < (size_t)active) active = (int)groups;
         if ((bytes >> 18) < (size_t)active) active = (int)(bytes >> 18);
-        ck_q4_pack_job job = {B, packed, N, K, groups, group_bytes};
+        ck_q4_pack_job job = {B, packed, N, K, groups, group_bytes, 8,
+                              pack_q4_k_to_packed_vnni_x8};
         pthread_mutex_unlock(&ck_q4k_packed_vnni_x8_cache_mu);
-        ck_threadpool_dispatch_n(pool, active, work_q4_pack_x8, &job);
+        ck_threadpool_dispatch_n(pool, active, work_q4_pack, &job);
         pthread_mutex_lock(&ck_q4k_packed_vnni_x8_cache_mu);
         for (ck_q4k_packed_vnni_x8_cache_entry_t *e =
                  ck_q4k_packed_vnni_x8_cache_head; e; e = e->next) {
@@ -2254,7 +2304,9 @@ static void *ck_get_q4k_packed_vnni_x8_cached(const void *B, int N, int K,
 static int ck_prepare_x8_entry(const void *B, int N, int K, int retain)
 {
     if (!ck_q4k_packed_vnni_x8_available()) return 0;
-    void *packed = ck_get_q4k_packed_vnni_x8_cached(B, N, K, NULL, 1);
+    ck_threadpool_t *pool = ck_threadpool_global();
+    void *packed = ck_get_q4k_packed_vnni_x8_cached(
+            B, N, K, pool, pool ? ck_threadpool_n_threads(pool) : 1);
     if (packed && retain) {
         /* The compiler already admits these weights under the map budget.
          * Never retain lazy or expert packs just because they share a format. */
@@ -2273,6 +2325,14 @@ static int ck_prepare_x8_entry(const void *B, int N, int K, int retain)
 
 int ck_q4k_prepare_vnni_x8_weight(const void *B, int N, int K)
 {
+#ifdef CK_Q4_SEGMENTS_V1
+    /* A different segment can still materialize x8 lazily. Expert preparation
+     * is independent of the dense projection schedule. */
+    ck_threadpool_t *pool = ck_threadpool_global();
+    if (pool && ck_q4k_packed_vnni_x16_available() &&
+        !ck_env_enabled("CK_DISABLE_Q4K_AVX512_X16_PREFILL") &&
+        ck_q4_segments_v1(0, N, K, ck_threadpool_n_threads(pool))) return 0;
+#endif
     return ck_prepare_x8_entry(B, N, K, ck_env_enabled("CK_PREFILL_RETAIN_Q4_X8"));
 }
 
@@ -2393,9 +2453,10 @@ static void *ck_get_q4k_packed_vnni_x16_cached(const void *B, int N, int K)
     if (pool && active > 1 && bytes >= (512u << 10) && !ck_threadpool_in_dispatch(pool)) {
         if (groups < (size_t)active) active = (int)groups;
         if ((bytes >> 18) < (size_t)active) active = (int)(bytes >> 18);
-        ck_q4_pack_job job = {B, packed, N, K, groups, group_bytes};
+        ck_q4_pack_job job = {B, packed, N, K, groups, group_bytes, 16,
+                              pack_q4_k_to_packed_vnni_x16};
         pthread_mutex_unlock(&ck_q4k_packed_vnni_x16_cache_mu);
-        ck_threadpool_dispatch_n(pool, active, work_q4_pack_x16, &job);
+        ck_threadpool_dispatch_n(pool, active, work_q4_pack, &job);
         pthread_mutex_lock(&ck_q4k_packed_vnni_x16_cache_mu);
         for (ck_q4k_packed_vnni_x16_cache_entry_t *e =
                  ck_q4k_packed_vnni_x16_cache_head; e; e = e->next) {
@@ -2948,7 +3009,24 @@ static void work_gemm_nt_q8_0_q8_0_m2n4_output_tiles(
 static inline void work_gemm_nt_q8_0_q8_0_contract_rows(
         const gemm_args_t *a, int begin, int end)
 {
-    for (int m = begin; m < end; ++m) {
+    int m = begin;
+    if (a->K > 0 && a->K <= 8192 && a->K % 32 == 0) {
+#ifdef CK_Q8_TILE_4X4
+        if (a->tile_m == 4) {
+            extern void ck_q80_contract_four_rows(const float *, const void *,
+                                                   const float *, float *, int, int);
+            for (; m + 3 < end; m += 4)
+                ck_q80_contract_four_rows((const float *)a->A + (size_t)m*a->K,
+                    a->B, a->bias, a->C + (size_t)m*a->N, a->N, a->K);
+        }
+#endif
+        for (; m + 1 < end; m += 2) {
+            gemm_nt_q8_0_q8_0_contract_m2(
+                (const float *)a->A + (size_t)m * a->K, a->B, a->bias,
+                a->C + (size_t)m * a->N, 2, a->N, a->K);
+        }
+    }
+    for (; m < end; ++m) {
         float *output = a->C + (size_t)m * (size_t)a->N;
         gemv_q8_0_q8_0_contract(
             output, a->B,
@@ -3165,6 +3243,13 @@ static void work_gemm_nt_q6_k_q8_k(int ith, int nth, void *args)
     if (r0 >= a->M) return;
 
     if (a->use_q6_tiled_parity) {
+#ifdef CK_Q6_SLAB_M4
+        if (a->use_q6_slab_m4) {
+            ck_q6_slab_m4_tile(a->A, a->B, a->bias, a->C,
+                               a->M, a->N, a->K, r0, r1, 0, a->N);
+            return;
+        }
+#endif
         gemm_nt_q6_k_q8_k_tiled_parity(
             (const char *)a->A + (size_t)r0 * a->A_row_bytes,
             a->B, a->bias, a->C + (size_t)r0 * a->N,
@@ -3206,6 +3291,13 @@ static inline void work_gemm_nt_q6_k_q8_k_2d_job(
     const int n0 = jn * tile_n;
     const int n1 = ck_min_int(n0 + tile_n, a->N);
     if (a->use_q6_tiled_parity) {
+#ifdef CK_Q6_SLAB_M4
+        if (a->use_q6_slab_m4) {
+            ck_q6_slab_m4_tile(a->A, a->B, a->bias, a->C,
+                               a->M, a->N, a->K, m0, m1, n0, n1);
+            return;
+        }
+#endif
         gemm_nt_q6_k_q8_k_tiled_parity_tile(a->A, a->B, a->bias, a->C,
                                              a->M, a->N, a->K, m0, m1, n0, n1);
     } else if (a->use_q6_prepared) {
@@ -3717,6 +3809,9 @@ void gemm_nt_q8_0_q8_0_contract_parallel_dispatch(
     };
     int active = ck_select_gemm_active_threads(pool, M, N, K);
     if (active > M) active = M;
+#ifdef CK_Q8_TILE_4X4
+    if (N % 4 == 0 && CK_Q8_TILE_4X4(M, N, K, active)) args.tile_m = 4;
+#endif
     if (ck_gemm_dynamic_schedule_enabled()) {
         const int grain = 4;
         ck_threadpool_parallel_for_n(
@@ -3905,11 +4000,25 @@ void gemm_nt_q4_k_q8_k_pairwise_split_min_parallel_dispatch(
     /* Profiles are optional and match an exact measured geometry. Avoid
      * changing the provider for any residual rows or existing map route. */
     int planned_four = 0;
-#ifdef CK_Q4_GEOMETRY_V1
+#if defined(CK_Q4_GEOMETRY_V1) || defined(CK_MIXED_PREFILL_PROBE)
     if (!serial && !x16_route && M == packed_rows && M >= 16 &&
             !ck_env_enabled("CK_DISABLE_Q4K_AVX512_X16_PREFILL") &&
             ck_q4k_packed_vnni_x16_available()) {
+#ifdef CK_Q4_GEOMETRY_V1
         planned_four = ck_q4_geometry_v1(M, N, K, ck_select_gemm_active_threads(pool, M, N, K));
+#else
+        planned_four = probe_columns == 16;
+#endif
+    }
+#endif
+#ifdef CK_Q4_SEGMENTS_V1
+    /* Segment profiles also certify the GEMV-order tail against default
+     * dispatch. Keep the existing map and full-row profile precedence. */
+    if (!serial && !x16_route && !planned_four && packed_rows >= 4 &&
+            !ck_env_enabled("CK_DISABLE_Q4K_AVX512_X16_PREFILL") &&
+            ck_q4k_packed_vnni_x16_available()) {
+        planned_four = ck_q4_segments_v1(M, N, K,
+                ck_select_gemm_active_threads(pool, packed_rows, N, K));
     }
 #endif
     if (x16_route || planned_four) {
@@ -3948,6 +4057,9 @@ void gemm_nt_q4_k_q8_k_pairwise_split_min_parallel_dispatch(
         /* The map-selected x16 route preserves the same pairwise split-min
          * arithmetic as x8 while doubling output lanes per dot product. */
         if (packed_vnni_x16 && planned_four) {
+#ifdef CK_Q4_SEGMENT_PROBE
+            ++ck_q4_segment_calls;
+#endif
             ck_q4k_prefill_debug_dispatch("avx512_vnni_x16_4m", M, N, K, active);
             gemm_nt_q4_k_packed_vnni_x16_q8_k_split_min_threaded_4m(
                     A, packed_vnni_x16, bias, C, packed_rows, N, K, active);
@@ -4271,6 +4383,10 @@ static void dispatch_q6_k(
         const int q6_cap = ck_env_int_or2("CK_Q6K_Q8K_THREAD_CAP", NULL, q6_profile_cap);
         active = ck_min_int(active, q6_cap);
     }
+#ifdef CK_Q6_SLAB_M4
+    args.use_q6_slab_m4 = slab && !ck_strict_parity_enabled() &&
+        CK_Q6_SLAB_M4(M, N, K, active);
+#endif
     /* A build can explicitly include a calibrated, exact-shape schedule.
      * Never substitute it for prepared weights or another reduction. */
     int planned = 0;
@@ -4525,19 +4641,44 @@ static void gemm_nt_q5_k_parallel_dispatch_impl(
             (size_t)M * (size_t)blocks_per_row * sizeof(block_q8_K);
         if (scratch && scratch_bytes >= q8_bytes) {
             block_q8_K *A_q8 = (block_q8_K *)scratch;
-            for (int m = 0; m < M; ++m) {
-                quantize_row_q8_k(
-                    A + (size_t)m * K,
-                    A_q8 + (size_t)m * blocks_per_row, K);
+            int columns = 64, parallel = 0;
+#ifdef CK_Q5_GEOMETRY_V1
+            /* Local builds only. Keep the canonical reduction, scratch,
+             * prepared-weight and serial fallback boundaries above. */
+            if (!bias && !ck_strict_parity_enabled() &&
+                !getenv("CK_GEMM_THREAD_CAP") && !getenv("CK_GEMV_THREAD_CAP") &&
+                !getenv("CK_PREFILL_TILE_N") && !getenv("CK_PREFILL_TILE_M")) {
+                ck_q5_geometry_v1(M, N, K, ck_threadpool_n_threads(pool),
+                                  &columns, &parallel);
+            }
+#elif defined(CK_MIXED_PREFILL_PROBE)
+            if (probe_columns == 16 || probe_columns == 32 || probe_columns == 128)
+                columns = probe_columns;
+            parallel = probe_parallel;
+#endif
+            if (parallel) {
+                quantize_batch_q8_k_parallel_dispatch(A, A_q8, M, K);
+            } else {
+                for (int m = 0; m < M; ++m) {
+                    quantize_row_q8_k(
+                        A + (size_t)m * K,
+                        A_q8 + (size_t)m * blocks_per_row, K);
+                }
             }
             gemm_args_t nsplit_args = {
                 .A = A_q8, .B = prepared, .bias = bias, .C = C,
                 .M = M, .N = N, .K = K,
-                .tile_n = 64,
+                .tile_n = columns,
             };
             const int jobs = ck_ceil_div_int(N, nsplit_args.tile_n);
             const int active = ck_min_int(
                 ck_select_gemm_active_threads(pool, M, N, K), jobs);
+#ifdef CK_MIXED_PREFILL_PROBE
+            probe_path = "prepared_q5_m4";
+            probe_columns = columns;
+            probe_parallel = parallel;
+            probe_active = active;
+#endif
             ck_threadpool_parallel_for_n(
                 pool, active, 0, jobs, 1,
                 work_gemm_nt_q5_k_prepared_nrange, &nsplit_args);

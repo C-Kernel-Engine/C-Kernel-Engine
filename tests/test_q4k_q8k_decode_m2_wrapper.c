@@ -3,12 +3,15 @@
 #include "ck_threadpool.h"
 
 #include <stdint.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 static int requested_workers = 1;
-static int pack_calls = 0;
+static atomic_int pack_calls = 0;
+static const void *probe_src;
+static void *probe_dst;
 
 int ck_get_num_threads(void) { return requested_workers; }
 int ck_get_physical_cores(void) { return requested_workers; }
@@ -17,6 +20,7 @@ void __real_pack_q4_k_to_packed_meta_x8(const void *, void *, int, int);
 void __wrap_pack_q4_k_to_packed_meta_x8(const void *src, void *dst, int n, int k)
 {
     ++pack_calls;
+    if (src == probe_src) probe_dst = dst;
     __real_pack_q4_k_to_packed_meta_x8(src, dst, n, k);
 }
 
@@ -133,6 +137,45 @@ static int run_case(int n, int k, int with_bias)
     return pass;
 }
 
+size_t q4_k_packed_meta_x8_block_size(void);
+
+/* Cross the parallel grain with uneven groups and a partial final group.
+ * Check the complete representation, including metadata and padding. */
+static int check_large_pack(void)
+{
+    const int n = 4099, k = 2048;
+    const size_t blocks = k / QK_K;
+    const size_t bytes = ((n + 7) / 8) * blocks * q4_k_packed_meta_x8_block_size();
+    block_q4_K *weights = calloc(n * blocks, sizeof(*weights));
+    block_q8_K *input = calloc(blocks, sizeof(*input));
+    float *out = calloc(n, sizeof(*out));
+    void *reference = malloc(bytes);
+    if (!weights || !input || !out || !reference) return 0;
+    uint32_t seed = 42;
+    for (size_t i = 0; i < n * blocks; ++i) {
+        weights[i].d = 0x3400;
+        weights[i].dmin = 0x3000;
+        for (size_t j = 0; j < sizeof(weights[i].qs); ++j)
+            weights[i].qs[j] = (uint8_t)next_u32(&seed);
+        for (int j = 0; j < K_SCALE_SIZE; ++j)
+            weights[i].scales[j] = (uint8_t)next_u32(&seed);
+    }
+    __real_pack_q4_k_to_packed_meta_x8(weights, reference, n, k);
+    probe_src = weights;
+    pack_calls = 0;
+    gemv_q4_k_q8_k_repacked_parallel_dispatch(out, weights, input, n, k);
+    const int calls = pack_calls;
+    int ok = calls == requested_workers && probe_dst &&
+             memcmp(reference, probe_dst, bytes) == 0;
+    gemv_q4_k_q8_k_repacked_parallel_dispatch(out, weights, input, n, k);
+    ok &= pack_calls == calls;
+    probe_src = probe_dst = NULL;
+    ck_q4k_packed_weight_cache_clear();
+    free(reference); free(out); free(input); free(weights);
+    if (!ok) fprintf(stderr, "large pack mismatch: workers=%d calls=%d\n", requested_workers, calls);
+    return ok;
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 2) return 2;
@@ -146,6 +189,7 @@ int main(int argc, char **argv)
         for (size_t j = 0; j < sizeof(ks) / sizeof(ks[0]); ++j)
             for (int bias = 0; bias < 2; ++bias)
                 if (!run_case(ns[i], ks[j], bias)) return 1;
+    if (!check_large_pack()) return 1;
     ck_threadpool_global_destroy();
     puts("Q4_K/Q8_K real M=2 wrapper: PASS");
     return 0;

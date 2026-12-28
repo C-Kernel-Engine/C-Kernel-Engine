@@ -98,3 +98,120 @@ def test_native_panel_tail():
     finally:
         lib.ck_parallel_prefill_release_transient_caches()
     assert result["decision"]["exact"]
+
+
+def test_cold_q4_segments_execute_both_routes(tmp_path, monkeypatch):
+    monkeypatch.setenv("CK_PERFORMANCE_LEDGER", str(tmp_path / "history.sqlite3"))
+    import os
+    import subprocess
+    import sys
+    import json
+
+    root = Path(__file__).resolve().parents[1]
+    engine = root / "build/libckernel_engine.so"
+    if not engine.exists() or not sys.platform.startswith("linux") or len(os.sched_getaffinity(0)) < 2:
+        pytest.skip("requires a native Linux engine and two CPUs")
+    lib = ct.CDLL(str(engine))
+    if not (lib.ck_q4k_packed_vnni_x8_available() and lib.ck_q4k_packed_vnni_x16_available()):
+        pytest.skip("requires x8 and x16 VNNI")
+    report = tmp_path / "results.json"
+    subprocess.run([sys.executable, str(root / "benchmarks/plan_q4_segments.py"),
+                    "--uses", "2", "--rows", "4", "32", "18", "--shape", "1024", "4096",
+                    "--workers", "2", "--iters", "10", "--out", str(report)],
+                   check=True, timeout=90)
+    row, = json.loads(report.read_text())["runs"]
+    assert row["decision"]["exact"]
+    for samples in row["samples"].values():
+        assert len(samples) == 10
+        assert all(s["dispatch_ms"] > 0 and s["average_cpu_cores"] > 0 for s in samples)
+
+
+def test_vision_exact_geometry():
+    from version.v8.scripts.performance_planner_v8 import vision_geometry_header, verified_tile_route
+    shape = ("q8", 512, 3456, 1152, 6)
+    other = ("f16", 515, 1153, 4304, 6)
+    assert vision_geometry_header([shape, other]) == vision_geometry_header([other, shape])
+    assert "(t)==6" in vision_geometry_header([shape])
+    assert "F16" not in vision_geometry_header([shape])
+    for routes in ([shape, shape], [("q8", 512, 7, 32, 6)], [("f16", 8, 64, 64, 6)],
+                   [("q8", 64, 64, 8224, 6)], [("bad", 512, 32, 32, 6)]):
+        with pytest.raises(ValueError):
+            vision_geometry_header(routes)
+    for exact, times, selected in ((False, [5]*12, "default"), (True, [5,12]*6, "default"),
+                                   (True, [5]*12, "4x4")):
+        assert verified_tile_route([10]*12, times, exact=exact)["selected"] == selected
+
+
+def test_native_vision_tiles(tmp_path, monkeypatch):
+    monkeypatch.setenv("CK_PERFORMANCE_LEDGER", str(tmp_path / "history.sqlite3"))
+    import json
+    import os
+    import subprocess
+    import sys
+
+    root = Path(__file__).resolve().parents[1]
+    if (not sys.platform.startswith("linux") or not (root / "build/libckernel_engine.so").exists()
+            or len(os.sched_getaffinity(0)) < 2 or not
+            {"avx512f", "avx512vl", "avx512bw", "avx512dq", "avx512_vnni", "f16c", "fma"}
+            .issubset(Path("/proc/cpuinfo").read_text().split())):
+        pytest.skip("requires native AVX512 VNNI engine on Linux")
+    output = tmp_path / "tiles.json"
+    subprocess.run([sys.executable, str(root / "benchmarks/plan_vision_tiles.py"),
+                    "--shape", "f16", "131", "257", "272",
+                    "--shape", "q8", "131", "512", "512",
+                    "--workers", "2", "--iters", "10", "--out", str(output)],
+                   check=True, timeout=90)
+    runs = json.loads(output.read_text())["runs"]
+    assert len(runs) == 2
+    assert all(run["decision"]["exact"] for run in runs)
+
+
+def test_q6_slab_exact_geometry():
+    from benchmarks.plan_q6_slab import header
+
+    route = (128, 512, 2560, 6)
+    assert header([]) == ""
+    assert "(m)==128 && (n)==512 && (k)==2560 && (t)==6" in header([route])
+    for routes in ([route, route], [(7, 512, 256, 2)], [(128, 512, 255, 2)],
+                   [(128, 512, 256, 1)], [(128, True, 256, 2)], [(128, 2**30, 256, 2)]):
+        with pytest.raises(ValueError):
+            header(routes)
+
+
+def test_native_q6_slab(tmp_path, monkeypatch):
+    import json
+    import os
+    import subprocess
+    import sys
+    from benchmarks.plan_q6_slab import header
+
+    root = Path(__file__).resolve().parents[1]
+    if (not sys.platform.startswith("linux") or len(os.sched_getaffinity(0)) < 2
+            or not (root / "build/libckernel_engine.so").exists()
+            or not {"avx2", "f16c", "fma"}.issubset(Path("/proc/cpuinfo").read_text().split())):
+        pytest.skip("requires Linux engine with AVX2, FMA, F16C and two CPUs")
+    monkeypatch.setenv("CK_PERFORMANCE_LEDGER", str(tmp_path / "ledger.db"))
+    report, config = tmp_path / "report.json", tmp_path / "slab.h"
+    cmd = [sys.executable, str(root / "benchmarks/plan_q6_slab.py"),
+           "--shape", "131", "513", "512", "--workers", "2", "--iters", "10"]
+    subprocess.run(cmd + ["--out", str(report), "--header", str(config)], check=True, timeout=90)
+    run, = json.loads(report.read_text())["runs"]
+    assert run["decision"]["exact"]
+    assert len(run["baseline"]) == len(run["tile"]) == 10
+    selected = run["decision"]["selected"] == "slab_m4"
+    assert config.read_text() == header([run["route"]] if selected else [])
+    replay = subprocess.check_output(cmd + ["--history-only"], text=True)
+    assert "slab_m4" in replay
+
+
+def test_independent_prompts_require_unanimous_packing_wins():
+    from benchmarks.plan_q4_segments import selected_routes
+
+    routes = [([29, 128], n, 1536, 6) for n in (512, 2048)]
+    runs = [dict(route=([m], n, 1536, 6), decision=dict(selected="x16_4m"))
+            for n in (512, 2048) for m in (29, 128)]
+    assert selected_routes(runs, routes, True) == routes
+    assert not selected_routes(runs, routes, False)
+    runs[0]["decision"]["selected"] = "default"
+    assert selected_routes(runs, routes, True) == routes[1:]
+    assert not selected_routes(runs[:-1], routes, True)
