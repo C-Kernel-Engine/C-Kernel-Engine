@@ -128,8 +128,176 @@ static void done(void *cls, struct MHD_Connection *c, void **state,
     *state = NULL;
 }
 
+/* Single trusted loopback client. The user label partitions replay, it is
+ * never authentication. The session owns the numerical arena and its ticket. */
+typedef struct {
+    CKSessionResidentV8 ticket;
+    int32_t *ids;
+    char owner[129];
+    char request_id[64];
+} History;
+
+static void forget(History *history) {
+    free(history->ids);
+    *history = (History){0};
+}
+
+typedef struct {
+    Output output;
+    int32_t *tokens;
+    int count, capacity;
+} Completion;
+
+static int capture_token(void *data, int32_t id, const char *text, size_t n, int32_t index) {
+    Completion *completion = data;
+    if (completion->count >= completion->capacity ||
+        collect(&completion->output, id, text, n, index)) return 1;
+    if (completion->tokens) completion->tokens[completion->count] = id;
+    completion->count++;
+    return 0;
+}
+
+static enum MHD_Result responses(CKSessionV8 *session, History *history, int raw,
+                                 struct MHD_Connection *c, json_object *obj) {
+    const char *input = NULL, *owner = NULL, *instructions = NULL;
+    int budget = 64;
+    if (!json_object_is_type(obj, json_type_object)) goto invalid;
+    json_object_object_foreach(obj, key, value) {
+        if (!strcmp(key, "model")) {
+            const char *name = string_field(obj, key);
+            if (!name || strcmp(name, "local")) goto invalid;
+        } else if (!strcmp(key, "input")) {
+            input = string_field(obj, key);
+        } else if (!strcmp(key, "instructions") && !raw) {
+            if (!(instructions = string_field(obj, key))) goto invalid;
+        } else if (!strcmp(key, "user")) {
+            owner = string_field(obj, key);
+            if (!owner || !*owner || strlen(owner) > 128) goto invalid;
+        } else if (!strcmp(key, "max_output_tokens")) {
+            if (!json_object_is_type(value, json_type_int)) goto invalid;
+            budget = json_object_get_int(value);
+            if (budget < 1 || budget > 8192) goto invalid;
+        } else if (!strcmp(key, "stream") || !strcmp(key, "store")) {
+            if (!json_object_is_type(value, json_type_boolean) || json_object_get_boolean(value)) goto invalid;
+        } else if (!strcmp(key, "temperature")) {
+            if ((!json_object_is_type(value, json_type_int) && !json_object_is_type(value, json_type_double))
+                || json_object_get_double(value) != 0) goto invalid;
+        } else goto invalid;
+    }
+    if (!input || !*input) goto invalid;
+
+    CKSessionGenerateRequestV8 request = {
+        .struct_size = sizeof(request), .abi_version = CK_SESSION_ABI_V8_VERSION,
+        .user_text = raw ? "" : input, .system_text = instructions,
+        .max_tokens = budget, .top_p = 1.0f,
+        .flags = CK_SESSION_REQUEST_REJECT_PROMPT_TRUNCATION
+    };
+    CKSessionGenerateResultV8 result = {
+        .struct_size = sizeof(result), .abi_version = CK_SESSION_ABI_V8_VERSION
+    };
+    CKSessionResidentV8 ticket = {0};
+    int32_t *ids = NULL;
+    int total = 0, reused = 0;
+    char previous[64] = {0};
+    if (raw) {
+        CKModelRuntimeDescriptorV8 descriptor = {0};
+        if (ck_session_v8_get_model_descriptor(session, &descriptor, sizeof(descriptor)) ||
+            descriptor.context_length <= 0) return reply(c, 501, "{\"error\":\"missing context descriptor\"}");
+        /* Bound scratch independently of an artifact's maximum context. */
+        int capacity = descriptor.context_length < 1048576 ? descriptor.context_length : 1048576;
+        ids = malloc((size_t)capacity * sizeof(*ids));
+        if (!ids) return MHD_NO;
+        total = ck_session_v8_encode_prompt_ids(session, input, ids, capacity);
+        if (total <= 0 || total > capacity - budget) {
+            free(ids);
+            if (total == CK_SESSION_V8_ERROR_CAPABILITY)
+                return reply(c, 501, "{\"error\":\"exact prompt encoding unavailable\"}");
+            goto invalid;
+        }
+        request.flags |= CK_SESSION_REQUEST_RAW_PROMPT;
+        if (owner && history->ids && !strcmp(owner, history->owner) &&
+            total > history->ticket.position &&
+            !memcmp(ids, history->ids, (size_t)history->ticket.position * sizeof(*ids))) {
+            ticket = history->ticket;
+            reused = ticket.position;
+            memcpy(previous, history->request_id, sizeof(previous));
+            request.flags |= CK_SESSION_REQUEST_CONTINUE_STATE;
+        }
+    }
+    Completion *out = calloc(1, sizeof(*out));
+    if (!out) { free(ids); return MHD_NO; }
+    out->tokens = ids ? ids + total : NULL;
+    out->capacity = budget;
+    forget(history);
+    int rc = raw ? ck_session_v8_generate_resident_ids(session, &request, ids + reused,
+                    total - reused, capture_token, out, &result, &ticket)
+                 : ck_session_v8_generate(session, &request, capture_token, out, &result);
+    if (!raw) total = result.prompt_tokens;
+    if (rc || out->output.overflow || (result.stop_reason != CK_SESSION_STOP_EOS &&
+            result.stop_reason != CK_SESSION_STOP_TOKEN_LIMIT) ||
+            (raw && (ticket.position < total || ticket.position - total > out->count))) {
+        free(ids);
+        free(out);
+        if (rc == CK_SESSION_V8_ERROR_INVALID_ARGUMENT) goto invalid;
+        return reply(c, 500, "{\"error\":\"generation failed\"}");
+    }
+
+    static unsigned long long sequence;
+    char id[64];
+    snprintf(id, sizeof(id), "resp_%ld_%llu", (long)getpid(), ++sequence);
+    json_object *body = json_tokener_parse(
+        "{\"object\":\"response\",\"model\":\"local\",\"output\":[{\"type\":\"message\","
+        "\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"annotations\":[]}]}],"
+        "\"usage\":{\"input_tokens_details\":{}},\"performance\":{}}");
+    json_object *message = json_object_array_get_idx(json_object_object_get(body, "output"), 0);
+    json_object *content = json_object_array_get_idx(json_object_object_get(message, "content"), 0);
+    json_object *text = json_object_new_string_len(out->output.text, (int)out->output.size);
+    free(out);
+    const char *status = result.stop_reason == CK_SESSION_STOP_EOS ? "completed" : "incomplete";
+    json_object_object_add(body, "id", json_object_new_string(id));
+    json_object_object_add(body, "status", json_object_new_string(status));
+    if (result.stop_reason == CK_SESSION_STOP_TOKEN_LIMIT)
+        json_object_object_add(body, "incomplete_details", json_tokener_parse("{\"reason\":\"max_output_tokens\"}"));
+    json_object_object_add(message, "status", json_object_new_string(status));
+    json_object_object_add(content, "text", json_object_get(text));
+    json_object_object_add(body, "output_text", text);
+    json_object *usage = json_object_object_get(body, "usage");
+    json_object_object_add(usage, "input_tokens", json_object_new_int(total));
+    json_object_object_add(usage, "output_tokens", json_object_new_int(result.generated_tokens));
+    json_object_object_add(usage, "total_tokens", json_object_new_int(total + result.generated_tokens));
+    json_object_object_add(json_object_object_get(usage, "input_tokens_details"), "cached_tokens",
+                           json_object_new_int(reused));
+    json_object *perf = json_object_object_get(body, "performance");
+    json_object_object_add(perf, "prefill_ms", json_object_new_double(result.prefill_time_ms));
+    json_object_object_add(perf, "decode_ms", json_object_new_double(result.decode_time_ms));
+    if (raw) {
+        json_object *state = json_object_new_object();
+        json_object_object_add(state, "request_id", json_object_new_string(id));
+        json_object_object_add(state, "previous_request_id", reused ? json_object_new_string(previous) : NULL);
+        json_object_object_add(state, "reused_tokens", json_object_new_int(reused));
+        json_object_object_add(state, "suffix_tokens", json_object_new_int(total - reused));
+        json_object_object_add(state, "decode_prompt_rows", json_object_new_int(ticket.decode_rows));
+        json_object_object_add(state, "committed_tokens", json_object_new_int(ticket.position));
+        json_object_object_add(state, "committed_generated_tokens", json_object_new_int(ticket.position - total));
+        json_object_object_add(perf, "prefix_cache", state);
+    }
+    enum MHD_Result ok = reply(c, 200, json_object_to_json_string(body));
+    json_object_put(body);
+    if (ok == MHD_YES && raw && owner) {
+        history->ids = ids;
+        history->ticket = ticket;
+        strcpy(history->owner, owner);
+        strcpy(history->request_id, id);
+    } else free(ids);
+    return ok;
+invalid:
+    return reply(c, 400, "{\"error\":\"invalid or unsupported Responses request\"}");
+}
+
 typedef struct {
     CKSessionV8 *session;
+    History history;
+    int raw;
     ck_read_image_v8 read_image;
     void *provider;
     ck_transcribe_v8 transcribe;
@@ -199,13 +367,16 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
     if (!strcmp(method, "GET") && !strcmp(path, "/v1/models"))
         return reply(c, 200, "{\"object\":\"list\",\"data\":[{\"id\":\"local\",\"object\":\"model\"}]}");
     Host *host = cls;
-    size_t limit = host->read_image ? 8u * 1024 * 1024 : host->transcribe ? 1024 * 1024 : BODY_LIMIT;
+    if (!strcmp(method, "GET") && !strcmp(path, "/health"))
+        return reply(c, 200, "{\"status\":\"ok\"}");
+    int is_response = host->session && !strcmp(path, "/v1/responses");
+    size_t limit = is_response ? 4u * 1024 * 1024 : host->read_image ? 8u * 1024 * 1024 : host->transcribe ? 1024 * 1024 : BODY_LIMIT;
     int audio_path = !strcmp(path, "/audio/transcriptions") || !strcmp(path, "/v1/audio/transcriptions");
     const char *route = host->read_image ? "/v1/images/read" : host->score ? "/v1/decisions" : host->synthesize ? "/v1/audio/speech" : "/v1/chat/completions";
-    if (strcmp(method, "POST") || (host->transcribe ? !audio_path : strcmp(path, route)))
+    if (strcmp(method, "POST") || (!is_response && (host->transcribe ? !audio_path : strcmp(path, route))))
         return reply(c, 404, "{\"error\":\"unsupported endpoint\"}");
     if (!*state) {
-        if (host->read_image || host->score || host->synthesize || host->transcribe) {
+        if (is_response || host->read_image || host->score || host->synthesize || host->transcribe) {
             const char *type = MHD_lookup_connection_value(c, MHD_HEADER_KIND, "Content-Type");
             const char *expected = host->read_image ? "image/x-portable-pixmap" : host->transcribe ? "audio/wav" : "application/json";
             if (!type || strcmp(type, expected))
@@ -245,6 +416,12 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
     int valid = json_tokener_get_error(tok) == json_tokener_success &&
                 json_tokener_get_parse_end(tok) == u->size;
     json_tokener_free(tok);
+    if (is_response) {
+        enum MHD_Result result = responses(host->session, &host->history, host->raw, c, valid ? obj : NULL);
+        json_object_put(obj);
+        return result;
+    }
+    if (host->session) forget(&host->history);
     if (host->score) {
         json_object *response = NULL;
         int status = valid ? host->score(host->provider, obj, &response) : 400;
@@ -287,8 +464,10 @@ int ck_http_v8(const CKSessionConfigV8 *config, int port) {
         fprintf(stderr, "Cannot open generated v8 session\n");
         return 1;
     }
-    Host host = { .session = session };
+    const char *raw = getenv("CK_NATIVE_RAW_RESPONSES");
+    Host host = { .session = session, .raw = raw && !strcmp(raw, "1") };
     int rc = run_server(&host, port);
+    forget(&host.history);
     ck_session_v8_close(session);
     return rc;
 }
