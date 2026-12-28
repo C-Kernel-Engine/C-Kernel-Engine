@@ -141,7 +141,7 @@ size_t q4_k_packed_meta_x8_block_size(void);
 
 /* Cross the parallel grain with uneven groups and a partial final group.
  * Check the complete representation, including metadata and padding. */
-static int check_large_pack(void)
+static int check_large_pack(int resolved_workers)
 {
     const int n = 4099, k = 2048;
     const size_t blocks = k / QK_K;
@@ -165,9 +165,9 @@ static int check_large_pack(void)
     pack_calls = 0;
     gemv_q4_k_q8_k_repacked_parallel_dispatch(out, weights, input, n, k);
     const int calls = pack_calls;
-    /* The global pool clips the request to the process CPU affinity. */
-    const int resolved = ck_threadpool_n_threads(ck_threadpool_global());
-    int ok = calls == resolved && probe_dst &&
+    /* This fixture has enough complete groups and 256 KiB grains to
+     * occupy every available worker, even on affinity-limited runners. */
+    int ok = calls == resolved_workers && probe_dst &&
              memcmp(reference, probe_dst, bytes) == 0;
     gemv_q4_k_q8_k_repacked_parallel_dispatch(out, weights, input, n, k);
     ok &= pack_calls == calls;
@@ -175,7 +175,7 @@ static int check_large_pack(void)
     ck_q4k_packed_weight_cache_clear();
     free(reference); free(out); free(input); free(weights);
     if (!ok) fprintf(stderr, "large pack mismatch: requested=%d resolved=%d calls=%d\n",
-                     requested_workers, resolved, calls);
+                     requested_workers, resolved_workers, calls);
     return ok;
 }
 
@@ -184,15 +184,16 @@ int main(int argc, char **argv)
     if (argc != 2) return 2;
     requested_workers = atoi(argv[1]);
     if (requested_workers < 1 || requested_workers > 32) return 2;
-    printf("resolved_workers=%d\n",
-           ck_threadpool_n_threads(ck_threadpool_global()));
+    const int resolved = ck_threadpool_n_threads(ck_threadpool_global());
+    printf("resolved_workers=%d\n", resolved);
+    if (resolved < 1 || resolved > requested_workers) return 1;
     const int ns[] = {1, 7, 8, 9, 17, 32};
     const int ks[] = {256, 512};
     for (size_t i = 0; i < sizeof(ns) / sizeof(ns[0]); ++i)
         for (size_t j = 0; j < sizeof(ks) / sizeof(ks[0]); ++j)
             for (int bias = 0; bias < 2; ++bias)
                 if (!run_case(ns[i], ks[j], bias)) return 1;
-    if (!check_large_pack()) return 1;
+    if (!check_large_pack(resolved)) return 1;
     ck_threadpool_global_destroy();
     puts("Q4_K/Q8_K real M=2 wrapper: PASS");
     return 0;

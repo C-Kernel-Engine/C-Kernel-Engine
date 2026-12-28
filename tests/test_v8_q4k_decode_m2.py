@@ -43,24 +43,23 @@ class Q4KDecodeM2Tests(unittest.TestCase):
                 "-pthread", "-lm", "-o", str(binary),
             ]
             subprocess.run(command, check=True, capture_output=True, text=True)
-            # Exercise the hosted runner case even on a many-core developer CPU.
-            if hasattr(os, "sched_getaffinity") and shutil.which("taskset"):
-                cpus = sorted(os.sched_getaffinity(0))[:2]
-                restricted = subprocess.run(
-                    ["taskset", "-c", ",".join(map(str, cpus)), str(binary), "16"],
-                    capture_output=True, text=True)
-                self.assertEqual(restricted.returncode, 0, restricted.stderr)
-                self.assertIn(f"resolved_workers={len(cpus)}", restricted.stdout.splitlines())
-            for workers in (1, 4, 16):
-                with self.subTest(workers=workers):
-                    result = subprocess.run([str(binary), str(workers)],
+            allowed = sorted(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else None
+            available = len(allowed) if allowed else os.cpu_count() or 1
+            cases = [(workers, available, []) for workers in (1, 4, 16)]
+            # Exercise CI-sized affinity even on a large developer host.
+            if allowed and shutil.which("taskset"):
+                for width in (1, 2, 4):
+                    if width < available:
+                        cpus = ",".join(map(str, allowed[:width]))
+                        cases.append((16, width, ["taskset", "-c", cpus]))
+            for workers, limit, prefix in cases:
+                with self.subTest(workers=workers, limit=limit):
+                    result = subprocess.run([*prefix, str(binary), str(workers)],
                                             capture_output=True, text=True)
-                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                     self.assertIn("real M=2 wrapper: PASS", result.stdout)
                     resolved = int(result.stdout.split("resolved_workers=")[1].splitlines()[0])
-                    if (workers > 1 and hasattr(os, "sched_getaffinity")
-                            and len(os.sched_getaffinity(0)) > 1):
-                        self.assertGreater(resolved, 1)
+                    self.assertEqual(resolved, min(workers, limit))
 
     def test_packed_two_row_decode_matches_one_row_contract(self) -> None:
         flags = _cpu_flags()
