@@ -1,0 +1,58 @@
+<!-- TITLE: LingSanté 3.1 Flash CPU decoder experiment -->
+<!-- NAV: contributing -->
+
+<div class="container">
+<h1>LingSanté 3.1 Flash CPU decoder experiment</h1>
+<p>This is a Linux research benchmark for the <a href="https://huggingface.co/inclusionAI/LingSante-3.1-flash/tree/7a6274439e29a425e62f0189dee2b4068ced0301">pinned publisher checkpoint</a>. It evaluates a single short sequence across all 72 autoregressive layers and 157,184 vocabulary logits. The auxiliary multi-token prediction layer is excluded. Do not use private prompts. The cache and logs can reveal the tokens and routes.</p>
+<h2>Native FP8 text replay</h2>
+<p>The default runner uses CKE ByteBPE and eleven checked DSL stages. Python binds checkpoint bytes, schedules layers and experts, and commits recurrent and attention state after a successful step. CKE computes all model operations, including greedy selection. The runner supports one sequence, with eight positions by default. It requires a trusted local build and a private range cache. Offline execution is the default. A missing range stops execution. To start with an empty cache without a reference run, add --fetch-missing to the runner. This can fetch tens of GiB and reveals accessed token and expert ranges to the weight host. A different prompt or continuation can require additional ranges.</p>
+<p>Run from the repository root with CACHE pointing at the cache populated by the FP8 reference and continuation commands below. The comparison uses the two greedy steps beginning with Hello. Captures contain real checkpoint data and prompt state. Keep the entire work directory private and outside any report server.</p>
+<pre><code class="language-sh">set -eu
+root=$PWD
+work=$(mktemp -d)
+make build/libckernel_tokenizer.so
+python -m version.v8.scripts.lingsante_native_v8 &quot;$work/stages&quot;
+(
+  cd &quot;$CACHE&quot;
+  python -I -S &quot;$root/benchmarks/lingsante/run.py&quot; &quot;$work/stages&quot; \
+    --prompt Hello --steps 2 --output &quot;$work/out&quot; --capture &gt; &quot;$work/run.log&quot;
+)
+for stage in &quot;$work&quot;/stages/*; do
+  python version/v8/scripts/bringup_checklist_v8.py native \
+    --checked-bundle &quot;$stage&quot; --output &quot;$work/$(basename &quot;$stage&quot;).json&quot;
+done
+python scripts/audit_model_runtime_dependencies.py --candidate benchmarks/lingsante/run.py
+python benchmarks/lingsante/check_replay.py &quot;$CACHE&quot; &quot;$work/out&quot; &quot;$work/run.log&quot;
+LING_TOKENIZER=&quot;$CACHE/tokenizer.json&quot; python -m pytest -q benchmarks/lingsante/test_tokenizer.py
+</code></pre>
+<p>The comparison requires all 72 layers on both steps, identical first-step expert IDs in order, identical greedy predictions, finite scores, maximum absolute error at most 0.0001 and relative L2 error at most 0.00001. The reference has no second-step routing trace. The shared native gate checks each generated entry in isolation. It does not certify end-to-end parity with the publisher or a fused serving implementation.</p>
+<h2>Mixed reference and low-bit experiments</h2>
+<p>The probe stages only requested BF16 rows at their original offsets. CKE <code>embedding_forward_bf16_fp32</code> writes the selected embeddings directly into the FP32 output tensor.</p>
+<p>The baseline restores E4M3FN weights with 128 by 128 FP32 inverse scales and converts BF16 tensors to FP32. The CKE grouped sigmoid router selects eight of 512 experts at each of 68 MoE layers. Each selection and route weight is compared with PyTorch. Files are fetched in exact ranges only for requested rows, shared weights and selected experts. The loader checks header, configuration and tokenizer hashes, range responses and lengths. It cannot authenticate an individual slice against a whole-shard hash. Use a fresh private cache.</p>
+<p>The low-bit runs use GGML unit importance on each selected routed gate, up and down projection. Checked CKE kernels consume the packed rows. Packing is repeated per step. The first projection of each shape is compared with a float64 product of GGML-decoded weights. The shared experts, dense FFNs, attention, cache, normalization, activation, residuals and output head use PyTorch. Python schedules the layers. This path does not establish native DSL support or parity with publisher logits.</p>
+<p>The <a href="https://huggingface.co/inclusionAI/LingSante-3.1-flash/blob/7a6274439e29a425e62f0189dee2b4068ced0301/config.json">config</a> supplies independent SwiGLU limits of 10 starting at zero-based layer 64 for shared experts and 65 for routed experts. The <a href="https://huggingface.co/inclusionAI/LingSante-3.1-flash/blob/7a6274439e29a425e62f0189dee2b4068ced0301/modeling_bailing_moe_v3.py">publisher Python MLP</a> omits those clamps. This experiment follows the config. Use short prompts because MLA uses an expanded KV cache and full causal prefill. Do not infer task or clinical accuracy from a one-token comparison.</p>
+<h3>Reproduce the reference</h3>
+<p>Use the current checkout and llama.cpp submodule c0c90515, a CPU PyTorch with float8_e4m3fn, tokenizers, NumPy and pytest. Set PROBE to the absolute path of benchmarks/lingsante and run from the CKE root. Building these checked providers requires a GNU-compatible linker. Set GGML to the corresponding absolute libggml-base.so path. Allocate tens of GiB of disk space for the default runs. Additional prompts and generated tokens can grow the cache toward the full checkpoint size.</p>
+<pre><code class="language-sh">set -eu
+cache=$(mktemp -d)
+sh &quot;$PROBE/build.sh&quot; &quot;$cache/providers.so&quot;
+ln -s &quot;$GGML&quot; &quot;$cache/ggml.so&quot;
+python -m pytest -q &quot;$PROBE/test_stream.py&quot;
+cd &quot;$cache&quot;
+export CK_NUM_THREADS=16 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+for fmt in fp8 iq1_s iq2_xxs iq3_xxs; do
+    taskset -c 0-15 python -u &quot;$PROBE/fp8_reference.py&quot; --format &quot;$fmt&quot; &gt; &quot;$fmt.log&quot;
+done
+export LING_OFFLINE=1
+python &quot;$PROBE/compare.py&quot;
+python &quot;$PROBE/cache_check.py&quot;
+for threads in 1 8 16; do
+    CK_NUM_THREADS=$threads taskset -c 0-15 python &quot;$PROBE/verify_providers.py&quot;
+done
+</code></pre>
+<p>Adjust affinity to the host. Use --steps 2 to test greedy continuation in a separate run with network access. The comparison script expects single-step logs with identical input IDs and matching .f32 files. It writes comparison.sqlite3 with layer elapsed times including I/O and packing, per-layer expert IDs and overlap, top-10 overlap, raw logit cosine and KL from baseline to candidate in nats. The warm_projection table measures median checked CKE projection time across 21 calls after two warmups for one real layer-4 expert-106 gate matrix and a random vector. These measures do not predict sustained token throughput.</p>
+<p>Run the following after the four jobs to replay the default baseline from the private cache. The second invocation explicitly enables fetching any missing ranges for the generated token, then goes offline again to compare a new two-token prefill to the cached continuation.</p>
+<pre><code class="language-sh">python &quot;$PROBE/replay.py&quot;
+python &quot;$PROBE/replay.py&quot; --continue-greedy
+</code></pre>
+</div>

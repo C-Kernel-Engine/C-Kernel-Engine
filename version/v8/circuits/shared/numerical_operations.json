@@ -251,5 +251,28 @@
         "channel"
       ]
     }
+  },
+  "grouped_sigmoid_router_checked": {
+    "op": "grouped_sigmoid_router_checked",
+    "operation_interface": "moe.router.grouped_sigmoid_unbiased_weights.checked.fp32.v1",
+    "template_ops": [
+      "grouped_sigmoid_router_checked"
+    ],
+    "phases": {
+      "prefill": {
+        "contract_id": "grouped_sigmoid_router_checked_f32_ordered_v1",
+        "validation": "validated",
+        "evidence": "tests/test_v8_deepseek_mtp.py"
+      }
+    },
+    "checkpoint": {
+      "id": "decoder.grouped_sigmoid_router_checked",
+      "producer": "grouped_sigmoid_router_checked",
+      "logical_layout": "token_major",
+      "axis_names": [
+        "token",
+        "channel"
+      ]
+    }
   }
 }

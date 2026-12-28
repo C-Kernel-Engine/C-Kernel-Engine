@@ -170,7 +170,7 @@ def verify_memory(graph, memory, expected):
                 if role == "output":
                     require(key not in spans, f"memory: unsupported alias or overwrite {label}")
                     available.add(key)
-                shape = [params[dim] for dim in port["shape"]]
+                shape = [dim if type(dim) is int else params[dim] for dim in port["shape"]]
                 require(all(type(d) is int and d > 0 for d in shape), f"memory: invalid shape {label}")
                 if role != "weight":
                     physical_shape = graph["activation_buffers"][key[1]]["shape"]

@@ -17,8 +17,8 @@ SCHEMA = ROOT / "version" / "v8" / "schemas" / "kernel_call_abi.schema.json"
 REGISTRY = MAPS / "KERNEL_REGISTRY.json"
 EXCLUDED = {"KERNEL_REGISTRY.json", "kernel_bindings.json", "kernel_bindings.overlay.json"}
 BUILD_IR = ROOT / "version" / "v8" / "scripts" / "build_ir_v8.py"
-EXPECTED_GOVERNED_MAP_COUNT = 404
-EXPECTED_MAP_OWNED_ABI_COUNT = 793
+EXPECTED_GOVERNED_MAP_COUNT = 413
+EXPECTED_MAP_OWNED_ABI_COUNT = 799
 GLM4_PARITY_PROVIDERS = {
     "rope_forward_qk_pairwise_llama_cpu",
     "rope_precompute_cache_llama_cpu",
@@ -251,6 +251,9 @@ class V8KernelCallABITests(unittest.TestCase):
         legacy = build_ir_v8.load_kernel_bindings()
         self.assertEqual(len(call_abis), EXPECTED_MAP_OWNED_ABI_COUNT)
         self.assertIn("clamped_swiglu_rows_checked_f32", call_abis)
+        for op in ("block_e4m3_matvec", "channel_delta_step", "conv4_silu_step",
+                   "mla_interleaved_step", "rms_prefix_f32", "weighted_residual"):
+            self.assertIn(f"{op}_checked", call_abis)
         for stage in ("coefficients", "pre", "post"):
             self.assertIn(f"manifold_{stage}4_checked_f32", call_abis)
         self.assertIn("sqrtsoftplus_topk_router_checked_f32", call_abis)
