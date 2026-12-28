@@ -474,7 +474,7 @@ Variables</h2></td></tr>
 <div class="line"><span class="lineno">   49</span>    <span class="keywordflow">return</span> v &amp;&amp; v[0] &amp;&amp; strcmp(v, <span class="stringliteral">&quot;0&quot;</span>) != 0;</div>
 <div class="line"><span class="lineno">   50</span>}</div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="gemm__kernels__q8__0__q8__0__contract_8c_source.html#l00447">gemm_nt_q8_0_q8_0_contract()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="gemm__kernels__q8__0__q8__0__contract_8c_source.html#l00464">gemm_nt_q8_0_q8_0_contract()</a>.</p>
 
 </div>
 </div>
@@ -507,7 +507,7 @@ Variables</h2></td></tr>
 <div class="line"><span class="lineno">   43</span>    <span class="keywordflow">return</span> v &amp;&amp; v[0] &amp;&amp; strcmp(v, <span class="stringliteral">&quot;0&quot;</span>) != 0;</div>
 <div class="line"><span class="lineno">   44</span>}</div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="gemm__kernels__q8__0__q8__0__contract_8c_source.html#l00447">gemm_nt_q8_0_q8_0_contract()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="gemm__kernels__q8__0__q8__0__contract_8c_source.html#l00464">gemm_nt_q8_0_q8_0_contract()</a>.</p>
 
 </div>
 </div>
@@ -583,7 +583,7 @@ Variables</h2></td></tr>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="gemm__kernels__q8__0__q8__0__contract_8c_source.html#l00036">ck_q80_contract_magic</a>, and <a class="el" href="gemm__kernels__q8__0__q8__0__contract_8c_source.html#l00037">ck_q80_contract_version</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="gemm__kernels__q8__0__q8__0__contract_8c_source.html#l00447">gemm_nt_q8_0_q8_0_contract()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="gemm__kernels__q8__0__q8__0__contract_8c_source.html#l00464">gemm_nt_q8_0_q8_0_contract()</a>.</p>
 
 </div>
 </div>
@@ -1083,79 +1083,79 @@ Variables</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="gemm__kernels__q8__0__q8__0__contract_8c_source.html#l00447">447</a> of file <a class="el" href="gemm__kernels__q8__0__q8__0__contract_8c_source.html">gemm_kernels_q8_0_q8_0_contract.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  454</span>{</div>
-<div class="line"><span class="lineno">  455</span>    <span class="keywordflow">if</span> (!A || !B || !<a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a> || M &lt;= 0 || N &lt;= 0 || K &lt;= 0) {</div>
-<div class="line"><span class="lineno">  456</span>        <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno">  457</span>    }</div>
-<div class="line"><span class="lineno">  458</span> </div>
-<div class="line"><span class="lineno">  459</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> *A_use = A;</div>
-<div class="line"><span class="lineno">  460</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> strict = <a class="code hl_function" href="ckernel__engine_8h.html#aef8c9a331116ff9c2d77b03152aa8004">ck_strict_parity_enabled</a>();</div>
-<div class="line"><span class="lineno">  461</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> dump_enabled = strict &amp;&amp; <a class="code hl_function" href="#aed3c4bd54098ddb7d345cc239ef7938b">ck_q80_contract_dump_enabled</a>();</div>
-<div class="line"><span class="lineno">  462</span>    <span class="keywordtype">int</span> strict_cached_layer = -1;</div>
-<div class="line"><span class="lineno">  463</span>    <span class="keywordtype">int</span> strict_dump_layer = -1;</div>
-<div class="line"><span class="lineno">  464</span>    <span class="keywordflow">if</span> (<a class="code hl_function" href="ckernel__engine_8h.html#aef8c9a331116ff9c2d77b03152aa8004">ck_strict_parity_enabled</a>() &amp;&amp; <a class="code hl_function" href="#a71038f5dbd82d788da431de92bf5c432">ck_q80_contract_cached_input_enabled</a>()) {</div>
-<div class="line"><span class="lineno">  465</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *cached = <a class="code hl_function" href="ckernel__engine_8h.html#a75c7765e632ce028248d865a2b7b82a5">ck_strict_consume_next_gemm_a</a>((<span class="keywordtype">size_t</span>) M * (<span class="keywordtype">size_t</span>) K);</div>
-<div class="line"><span class="lineno">  466</span>        <span class="keywordflow">if</span> (cached) {</div>
-<div class="line"><span class="lineno">  467</span>            A_use = cached;</div>
-<div class="line"><span class="lineno">  468</span>            strict_cached_layer = <a class="code hl_variable" href="#acd64f0cd3b293702684699503fd50470">ck_q80_contract_cached_gemm_seq</a>++;</div>
-<div class="line"><span class="lineno">  469</span>        }</div>
-<div class="line"><span class="lineno">  470</span>    }</div>
-<div class="line"><span class="lineno">  471</span>    <span class="keywordflow">if</span> (dump_enabled) {</div>
-<div class="line"><span class="lineno">  472</span>        strict_dump_layer = strict_cached_layer &gt;= 0</div>
-<div class="line"><span class="lineno">  473</span>            ? strict_cached_layer</div>
-<div class="line"><span class="lineno">  474</span>            : <a class="code hl_variable" href="#acd64f0cd3b293702684699503fd50470">ck_q80_contract_cached_gemm_seq</a>++;</div>
-<div class="line"><span class="lineno">  475</span>    }</div>
-<div class="line"><span class="lineno">  476</span> </div>
-<div class="line"><span class="lineno">  477</span>    <span class="keywordflow">if</span> (dump_enabled &amp;&amp; strict_dump_layer &gt;= 0) {</div>
-<div class="line"><span class="lineno">  478</span>        <a class="code hl_function" href="#a7354ac34859bb413e86904d59905caf1">ck_q80_contract_dump_tensor</a>(strict_cached_layer &gt;= 0</div>
-<div class="line"><span class="lineno">  479</span>                                        ? <span class="stringliteral">&quot;strict_out_proj_input_cached&quot;</span></div>
-<div class="line"><span class="lineno">  480</span>                                        : <span class="stringliteral">&quot;strict_out_proj_input_live&quot;</span>,</div>
-<div class="line"><span class="lineno">  481</span>                                    strict_dump_layer,</div>
-<div class="line"><span class="lineno">  482</span>                                    A_use,</div>
-<div class="line"><span class="lineno">  483</span>                                    (<span class="keywordtype">size_t</span>) M * (<span class="keywordtype">size_t</span>) K);</div>
-<div class="line"><span class="lineno">  484</span>    }</div>
-<div class="line"><span class="lineno">  485</span> </div>
-<div class="line"><span class="lineno">  486</span>    <span class="keywordflow">if</span> (strict &amp;&amp;</div>
-<div class="line"><span class="lineno">  487</span>        <a class="code hl_function" href="#a3b0e8de31ffad5dfddb74a0dd7c2a5b0">gemm_nt_q8_0_q8_0_ggml_strict</a>(A_use, B, bias, <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>, M, N, K)) {</div>
-<div class="line"><span class="lineno">  488</span>        <span class="keywordflow">if</span> (dump_enabled &amp;&amp; strict_dump_layer &gt;= 0) {</div>
-<div class="line"><span class="lineno">  489</span>            <a class="code hl_function" href="#a7354ac34859bb413e86904d59905caf1">ck_q80_contract_dump_tensor</a>(<span class="stringliteral">&quot;strict_out_proj_output_ggml&quot;</span>,</div>
-<div class="line"><span class="lineno">  490</span>                                        strict_dump_layer,</div>
-<div class="line"><span class="lineno">  491</span>                                        <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>,</div>
-<div class="line"><span class="lineno">  492</span>                                        (<span class="keywordtype">size_t</span>) M * (<span class="keywordtype">size_t</span>) N);</div>
-<div class="line"><span class="lineno">  493</span>        }</div>
-<div class="line"><span class="lineno">  494</span>        <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno">  495</span>    }</div>
-<div class="line"><span class="lineno">  496</span> </div>
-<div class="line"><span class="lineno">  497</span>    <span class="keywordflow">if</span> (!strict) {</div>
-<div class="line"><span class="lineno">  498</span><span class="preprocessor">#pragma omp parallel for schedule(static) if(M &gt; 1)</span></div>
-<div class="line"><span class="lineno">  499</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> m = 0; m &lt; M; ++m) {</div>
-<div class="line"><span class="lineno">  500</span>            <a class="code hl_function" href="#a4f11509e1e7b5d11992dd9328cff17f1">gemv_q8_0_q8_0_contract</a>(&amp;<a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>[m * N], B, &amp;A_use[m * K], N, K);</div>
-<div class="line"><span class="lineno">  501</span>            <span class="keywordflow">if</span> (bias) {</div>
-<div class="line"><span class="lineno">  502</span>                <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = 0; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt; N; ++<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>) {</div>
-<div class="line"><span class="lineno">  503</span>                    <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>[m * N + <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>] += bias[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>];</div>
-<div class="line"><span class="lineno">  504</span>                }</div>
-<div class="line"><span class="lineno">  505</span>            }</div>
-<div class="line"><span class="lineno">  506</span>        }</div>
-<div class="line"><span class="lineno">  507</span>        <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno">  508</span>    }</div>
-<div class="line"><span class="lineno">  509</span> </div>
-<div class="line"><span class="lineno">  510</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> m = 0; m &lt; M; ++m) {</div>
-<div class="line"><span class="lineno">  511</span>        <a class="code hl_function" href="#a4f11509e1e7b5d11992dd9328cff17f1">gemv_q8_0_q8_0_contract</a>(&amp;<a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>[m * N], B, &amp;A_use[m * K], N, K);</div>
-<div class="line"><span class="lineno">  512</span>        <span class="keywordflow">if</span> (bias) {</div>
-<div class="line"><span class="lineno">  513</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = 0; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt; N; ++<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>) {</div>
-<div class="line"><span class="lineno">  514</span>                <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>[m * N + <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>] += bias[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>];</div>
-<div class="line"><span class="lineno">  515</span>            }</div>
-<div class="line"><span class="lineno">  516</span>        }</div>
-<div class="line"><span class="lineno">  517</span>    }</div>
-<div class="line"><span class="lineno">  518</span> </div>
-<div class="line"><span class="lineno">  519</span>    <span class="keywordflow">if</span> (dump_enabled &amp;&amp; strict_dump_layer &gt;= 0) {</div>
-<div class="line"><span class="lineno">  520</span>        <a class="code hl_function" href="#a7354ac34859bb413e86904d59905caf1">ck_q80_contract_dump_tensor</a>(<span class="stringliteral">&quot;strict_out_proj_output_fallback&quot;</span>,</div>
-<div class="line"><span class="lineno">  521</span>                                    strict_dump_layer,</div>
-<div class="line"><span class="lineno">  522</span>                                    <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>,</div>
-<div class="line"><span class="lineno">  523</span>                                    (<span class="keywordtype">size_t</span>) M * (<span class="keywordtype">size_t</span>) N);</div>
-<div class="line"><span class="lineno">  524</span>    }</div>
-<div class="line"><span class="lineno">  525</span>}</div>
+<p class="definition">Definition at line <a class="el" href="gemm__kernels__q8__0__q8__0__contract_8c_source.html#l00464">464</a> of file <a class="el" href="gemm__kernels__q8__0__q8__0__contract_8c_source.html">gemm_kernels_q8_0_q8_0_contract.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  471</span>{</div>
+<div class="line"><span class="lineno">  472</span>    <span class="keywordflow">if</span> (!A || !B || !<a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a> || M &lt;= 0 || N &lt;= 0 || K &lt;= 0) {</div>
+<div class="line"><span class="lineno">  473</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">  474</span>    }</div>
+<div class="line"><span class="lineno">  475</span> </div>
+<div class="line"><span class="lineno">  476</span>    <span class="keyword">const</span> <span class="keywordtype">float</span> *A_use = A;</div>
+<div class="line"><span class="lineno">  477</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> strict = <a class="code hl_function" href="ckernel__engine_8h.html#aef8c9a331116ff9c2d77b03152aa8004">ck_strict_parity_enabled</a>();</div>
+<div class="line"><span class="lineno">  478</span>    <span class="keyword">const</span> <span class="keywordtype">int</span> dump_enabled = strict &amp;&amp; <a class="code hl_function" href="#aed3c4bd54098ddb7d345cc239ef7938b">ck_q80_contract_dump_enabled</a>();</div>
+<div class="line"><span class="lineno">  479</span>    <span class="keywordtype">int</span> strict_cached_layer = -1;</div>
+<div class="line"><span class="lineno">  480</span>    <span class="keywordtype">int</span> strict_dump_layer = -1;</div>
+<div class="line"><span class="lineno">  481</span>    <span class="keywordflow">if</span> (<a class="code hl_function" href="ckernel__engine_8h.html#aef8c9a331116ff9c2d77b03152aa8004">ck_strict_parity_enabled</a>() &amp;&amp; <a class="code hl_function" href="#a71038f5dbd82d788da431de92bf5c432">ck_q80_contract_cached_input_enabled</a>()) {</div>
+<div class="line"><span class="lineno">  482</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *cached = <a class="code hl_function" href="ckernel__engine_8h.html#a75c7765e632ce028248d865a2b7b82a5">ck_strict_consume_next_gemm_a</a>((<span class="keywordtype">size_t</span>) M * (<span class="keywordtype">size_t</span>) K);</div>
+<div class="line"><span class="lineno">  483</span>        <span class="keywordflow">if</span> (cached) {</div>
+<div class="line"><span class="lineno">  484</span>            A_use = cached;</div>
+<div class="line"><span class="lineno">  485</span>            strict_cached_layer = <a class="code hl_variable" href="#acd64f0cd3b293702684699503fd50470">ck_q80_contract_cached_gemm_seq</a>++;</div>
+<div class="line"><span class="lineno">  486</span>        }</div>
+<div class="line"><span class="lineno">  487</span>    }</div>
+<div class="line"><span class="lineno">  488</span>    <span class="keywordflow">if</span> (dump_enabled) {</div>
+<div class="line"><span class="lineno">  489</span>        strict_dump_layer = strict_cached_layer &gt;= 0</div>
+<div class="line"><span class="lineno">  490</span>            ? strict_cached_layer</div>
+<div class="line"><span class="lineno">  491</span>            : <a class="code hl_variable" href="#acd64f0cd3b293702684699503fd50470">ck_q80_contract_cached_gemm_seq</a>++;</div>
+<div class="line"><span class="lineno">  492</span>    }</div>
+<div class="line"><span class="lineno">  493</span> </div>
+<div class="line"><span class="lineno">  494</span>    <span class="keywordflow">if</span> (dump_enabled &amp;&amp; strict_dump_layer &gt;= 0) {</div>
+<div class="line"><span class="lineno">  495</span>        <a class="code hl_function" href="#a7354ac34859bb413e86904d59905caf1">ck_q80_contract_dump_tensor</a>(strict_cached_layer &gt;= 0</div>
+<div class="line"><span class="lineno">  496</span>                                        ? <span class="stringliteral">&quot;strict_out_proj_input_cached&quot;</span></div>
+<div class="line"><span class="lineno">  497</span>                                        : <span class="stringliteral">&quot;strict_out_proj_input_live&quot;</span>,</div>
+<div class="line"><span class="lineno">  498</span>                                    strict_dump_layer,</div>
+<div class="line"><span class="lineno">  499</span>                                    A_use,</div>
+<div class="line"><span class="lineno">  500</span>                                    (<span class="keywordtype">size_t</span>) M * (<span class="keywordtype">size_t</span>) K);</div>
+<div class="line"><span class="lineno">  501</span>    }</div>
+<div class="line"><span class="lineno">  502</span> </div>
+<div class="line"><span class="lineno">  503</span>    <span class="keywordflow">if</span> (strict &amp;&amp;</div>
+<div class="line"><span class="lineno">  504</span>        <a class="code hl_function" href="#a3b0e8de31ffad5dfddb74a0dd7c2a5b0">gemm_nt_q8_0_q8_0_ggml_strict</a>(A_use, B, bias, <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>, M, N, K)) {</div>
+<div class="line"><span class="lineno">  505</span>        <span class="keywordflow">if</span> (dump_enabled &amp;&amp; strict_dump_layer &gt;= 0) {</div>
+<div class="line"><span class="lineno">  506</span>            <a class="code hl_function" href="#a7354ac34859bb413e86904d59905caf1">ck_q80_contract_dump_tensor</a>(<span class="stringliteral">&quot;strict_out_proj_output_ggml&quot;</span>,</div>
+<div class="line"><span class="lineno">  507</span>                                        strict_dump_layer,</div>
+<div class="line"><span class="lineno">  508</span>                                        <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>,</div>
+<div class="line"><span class="lineno">  509</span>                                        (<span class="keywordtype">size_t</span>) M * (<span class="keywordtype">size_t</span>) N);</div>
+<div class="line"><span class="lineno">  510</span>        }</div>
+<div class="line"><span class="lineno">  511</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">  512</span>    }</div>
+<div class="line"><span class="lineno">  513</span> </div>
+<div class="line"><span class="lineno">  514</span>    <span class="keywordflow">if</span> (!strict) {</div>
+<div class="line"><span class="lineno">  515</span><span class="preprocessor">#pragma omp parallel for schedule(static) if(M &gt; 1)</span></div>
+<div class="line"><span class="lineno">  516</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> m = 0; m &lt; M; ++m) {</div>
+<div class="line"><span class="lineno">  517</span>            <a class="code hl_function" href="#a4f11509e1e7b5d11992dd9328cff17f1">gemv_q8_0_q8_0_contract</a>(&amp;<a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>[m * N], B, &amp;A_use[m * K], N, K);</div>
+<div class="line"><span class="lineno">  518</span>            <span class="keywordflow">if</span> (bias) {</div>
+<div class="line"><span class="lineno">  519</span>                <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = 0; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt; N; ++<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>) {</div>
+<div class="line"><span class="lineno">  520</span>                    <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>[m * N + <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>] += bias[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>];</div>
+<div class="line"><span class="lineno">  521</span>                }</div>
+<div class="line"><span class="lineno">  522</span>            }</div>
+<div class="line"><span class="lineno">  523</span>        }</div>
+<div class="line"><span class="lineno">  524</span>        <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">  525</span>    }</div>
+<div class="line"><span class="lineno">  526</span> </div>
+<div class="line"><span class="lineno">  527</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> m = 0; m &lt; M; ++m) {</div>
+<div class="line"><span class="lineno">  528</span>        <a class="code hl_function" href="#a4f11509e1e7b5d11992dd9328cff17f1">gemv_q8_0_q8_0_contract</a>(&amp;<a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>[m * N], B, &amp;A_use[m * K], N, K);</div>
+<div class="line"><span class="lineno">  529</span>        <span class="keywordflow">if</span> (bias) {</div>
+<div class="line"><span class="lineno">  530</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> = 0; <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a> &lt; N; ++<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>) {</div>
+<div class="line"><span class="lineno">  531</span>                <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>[m * N + <a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>] += bias[<a class="code hl_variable" href="rank__bpe_8c.html#a3d05cf6aa68b03e254d70afbe869e305">n</a>];</div>
+<div class="line"><span class="lineno">  532</span>            }</div>
+<div class="line"><span class="lineno">  533</span>        }</div>
+<div class="line"><span class="lineno">  534</span>    }</div>
+<div class="line"><span class="lineno">  535</span> </div>
+<div class="line"><span class="lineno">  536</span>    <span class="keywordflow">if</span> (dump_enabled &amp;&amp; strict_dump_layer &gt;= 0) {</div>
+<div class="line"><span class="lineno">  537</span>        <a class="code hl_function" href="#a7354ac34859bb413e86904d59905caf1">ck_q80_contract_dump_tensor</a>(<span class="stringliteral">&quot;strict_out_proj_output_fallback&quot;</span>,</div>
+<div class="line"><span class="lineno">  538</span>                                    strict_dump_layer,</div>
+<div class="line"><span class="lineno">  539</span>                                    <a class="code hl_define" href="show__config_8c.html#a3d5cffd490a70d568b820514b5a0f937">C</a>,</div>
+<div class="line"><span class="lineno">  540</span>                                    (<span class="keywordtype">size_t</span>) M * (<span class="keywordtype">size_t</span>) N);</div>
+<div class="line"><span class="lineno">  541</span>    }</div>
+<div class="line"><span class="lineno">  542</span>}</div>
 <div class="ttc" id="ackernel__engine_8h_html_a75c7765e632ce028248d865a2b7b82a5"><div class="ttname"><a href="ckernel__engine_8h.html#a75c7765e632ce028248d865a2b7b82a5">ck_strict_consume_next_gemm_a</a></div><div class="ttdeci">const float * ck_strict_consume_next_gemm_a(size_t elems)</div><div class="ttdef"><b>Definition</b> <a href="ckernel__strict_8c_source.html#l00070">ckernel_strict.c:70</a></div></div>
 <div class="ttc" id="ackernel__engine_8h_html_aef8c9a331116ff9c2d77b03152aa8004"><div class="ttname"><a href="ckernel__engine_8h.html#aef8c9a331116ff9c2d77b03152aa8004">ck_strict_parity_enabled</a></div><div class="ttdeci">int ck_strict_parity_enabled(void)</div><div class="ttdef"><b>Definition</b> <a href="ckernel__strict_8c_source.html#l00043">ckernel_strict.c:43</a></div></div>
 <div class="ttc" id="agemm__kernels__q8__0__q8__0__contract_8c_html_a3b0e8de31ffad5dfddb74a0dd7c2a5b0"><div class="ttname"><a href="#a3b0e8de31ffad5dfddb74a0dd7c2a5b0">gemm_nt_q8_0_q8_0_ggml_strict</a></div><div class="ttdeci">static int gemm_nt_q8_0_q8_0_ggml_strict(const float *A, const void *B, const float *bias, float *C, int M, int N, int K)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q8__0__q8__0__contract_8c_source.html#l00219">gemm_kernels_q8_0_q8_0_contract.c:219</a></div></div>
@@ -1418,7 +1418,7 @@ Variables</h2></td></tr>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="show__config_8c_source.html#l00039">C</a>, <a class="el" href="gemm__kernels__q8__0__q8__0__contract_8c_source.html#l00153">ck_q80_resolve_ggml_build_forward_expand()</a>, <a class="el" href="gemm__kernels__q8__0__q8__0__contract_8c_source.html#l00175">ck_q80_resolve_ggml_cpu_init()</a>, <a class="el" href="gemm__kernels__q8__0__q8__0__contract_8c_source.html#l00109">ck_q80_resolve_ggml_free()</a>, <a class="el" href="gemm__kernels__q8__0__q8__0__contract_8c_source.html#l00186">ck_q80_resolve_ggml_get_data()</a>, <a class="el" href="gemm__kernels__q8__0__q8__0__contract_8c_source.html#l00197">ck_q80_resolve_ggml_get_data_f32()</a>, <a class="el" href="gemm__kernels__q8__0__q8__0__contract_8c_source.html#l00164">ck_q80_resolve_ggml_graph_compute_with_ctx()</a>, <a class="el" href="gemm__kernels__q8__0__q8__0__contract_8c_source.html#l00098">ck_q80_resolve_ggml_init()</a>, <a class="el" href="gemm__kernels__q8__0__q8__0__contract_8c_source.html#l00131">ck_q80_resolve_ggml_mul_mat()</a>, <a class="el" href="gemm__kernels__q8__0__q8__0__contract_8c_source.html#l00208">ck_q80_resolve_ggml_nbytes()</a>, <a class="el" href="gemm__kernels__q8__0__q8__0__contract_8c_source.html#l00142">ck_q80_resolve_ggml_new_graph()</a>, <a class="el" href="gemm__kernels__q8__0__q8__0__contract_8c_source.html#l00120">ck_q80_resolve_ggml_new_tensor_2d()</a>, <a class="el" href="ggml__runtime__compat_8h_source.html#l00030">GGML_STATUS_SUCCESS</a>, <a class="el" href="ggml__runtime__compat_8h_source.html#l00021">GGML_TYPE_F32</a>, <a class="el" href="ggml__runtime__compat_8h_source.html#l00023">GGML_TYPE_Q8_0</a>, <a class="el" href="ggml__runtime__compat_8h_source.html#l00015">ggml_init_params::mem_size</a>, and <a class="el" href="rank__bpe_8c_source.html#l00018">n</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="gemm__kernels__q8__0__q8__0__contract_8c_source.html#l00447">gemm_nt_q8_0_q8_0_contract()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="gemm__kernels__q8__0__q8__0__contract_8c_source.html#l00464">gemm_nt_q8_0_q8_0_contract()</a>.</p>
 
 </div>
 </div>
@@ -1577,7 +1577,7 @@ Variables</h2></td></tr>
 <div class="ttc" id="agemm__kernels__q8__0_8c_html_a7e5a611b6fcfc7119a1c689a7347f768"><div class="ttname"><a href="gemm__kernels__q8__0_8c.html#a7e5a611b6fcfc7119a1c689a7347f768">gemv_q8_0_q8_0_x4</a></div><div class="ttdeci">void gemv_q8_0_q8_0_x4(float *y, const void *W, const void *x_q8, int M, int K)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q8__0_8c_source.html#l01430">gemm_kernels_q8_0.c:1430</a></div></div>
 <div class="ttc" id="agemm__kernels__q8__0_8c_html_ab56038b4e1cf73692b6be9c28ada9023"><div class="ttname"><a href="gemm__kernels__q8__0_8c.html#ab56038b4e1cf73692b6be9c28ada9023">gemv_q8_0_q8_0</a></div><div class="ttdeci">void gemv_q8_0_q8_0(float *y, const void *W, const void *x_q8, int M, int K)</div><div class="ttdoc">Matrix-vector multiply with Q8_0 weights and Q8_0 input.</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q8__0_8c_source.html#l01407">gemm_kernels_q8_0.c:1407</a></div></div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="gemm__kernels__q8__0__q8__0__contract_8c_source.html#l00418">gemm_nt_q8_0_q8_0_contract_m2()</a>, and <a class="el" href="gemm__kernels__q8__0_8c_source.html#l01615">gemm_q8_0_q8_0_m2n4()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="gemm__kernels__q8__0__q8__0__contract_8c_source.html#l00418">gemm_nt_q8_0_q8_0_contract_m2()</a>, and <a class="el" href="gemm__kernels__q8__0_8c_source.html#l01660">gemm_q8_0_q8_0_m2n4()</a>.</p>
 
 </div>
 </div>
@@ -1646,7 +1646,7 @@ Variables</h2></td></tr>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="gemm__kernels__q8__0__q8__0__contract_8c_source.html#l00021">CK_Q80_STACK_Q8_BLOCKS</a>, <a class="el" href="ckernel__strict_8c_source.html#l00043">ck_strict_parity_enabled()</a>, <a class="el" href="gemm__kernels__q8__0_8c_source.html#l00696">gemv_q8_0()</a>, <a class="el" href="gemm__kernels__q8__0__q8__0__contract_8c_source.html#l00366">gemv_q8_0_q8_0_ref_rows()</a>, <a class="el" href="gemm__kernels__q8__0_8c_source.html#l01430">gemv_q8_0_q8_0_x4()</a>, <a class="el" href="ckernel__quant_8h_source.html#l00102">QK8_0</a>, <a class="el" href="gemm__kernels__q8__0_8c_source.html#l00127">quantize_row_q8_0()</a>, and <a class="el" href="gemm__kernels__q8__0__q8__0__contract_8c_source.html#l00332">quantize_row_q8_0_ref_local()</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="gemm__kernels__q8__0__q8__0__contract_8c_source.html#l00447">gemm_nt_q8_0_q8_0_contract()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="gemm__kernels__q8__0__q8__0__contract_8c_source.html#l00464">gemm_nt_q8_0_q8_0_contract()</a>.</p>
 
 </div>
 </div>
@@ -1882,7 +1882,7 @@ Variables</h2></td></tr>
 
 <p class="definition">Definition at line <a class="el" href="gemm__kernels__q8__0__q8__0__contract_8c_source.html#l00038">38</a> of file <a class="el" href="gemm__kernels__q8__0__q8__0__contract_8c_source.html">gemm_kernels_q8_0_q8_0_contract.c</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="gemm__kernels__q8__0__q8__0__contract_8c_source.html#l00447">gemm_nt_q8_0_q8_0_contract()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="gemm__kernels__q8__0__q8__0__contract_8c_source.html#l00464">gemm_nt_q8_0_q8_0_contract()</a>.</p>
 
 </div>
 </div>

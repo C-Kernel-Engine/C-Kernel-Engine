@@ -1036,6 +1036,38 @@ permalink: /q6-prefill-roofline/
 
 <div class="container">
   <h1>Q6_K Prefill Roofline Notes</h1>
+  <section id="vision-comparison">
+    <h2>Compare CPU vision runtimes and resident replay</h2>
+    <p>Run the same receipt question through four local CLIs on Linux. Provision the
+      Qwen3-VL-8B-Instruct Q4_K_M GGUF, its Q8_0 projector and a pixel-identical PNG
+      of <code>version/v8/test_assets/v8_ocr_receipt.ppm</code>. The benchmark checks
+      the pixels with Pillow. Use CPU builds of llama-mtmd-cli from llama.cpp
+      c0c90515ab6c9f3c891e6a8e138d6f5a55d83c61 and ik_llama.cpp
+      2bdaeff87b60f04b25577d7fc27b01fe4124243b, plus llamafile 0.10.7 thin.
+      Treat all executables as trusted local inputs. Only the benchmark invokes external engines.</p>
+    <pre><code>taskset -c 2-7 python benchmarks/compare_vision_cli.py --workers 6 \
+  --model "$MODEL" --mmproj "$PROJECTOR" --png receipt.png \
+  --llama "$LLAMA" --ik "$IK" --llamafile "$LLAMAFILE" --out comparison.json</code></pre>
+    <p>Use an isolated CKE cache. Round zero warms artifacts and the file cache.
+      The measured rounds rotate process order, require the answer 17 and check
+      CKE token IDs, reported top logits and stop reason. Commands, file hashes,
+      CPU affinity and CPU seconds per wall second accompany the samples.
+      Log the compiler flags, source revisions, machine and competing workloads separately.
+      CLI startup and model preparation are included. Verify numerical equivalence
+      separately with X-Ray. Cross-engine tokenization and logits may differ.</p>
+    <p>Point WORKDIR at the CKE multimodal_bridge directory of that run. Keep the
+      same environment, weights, geometry header, compiler and worker count.</p>
+    <pre><code>CK_NUM_THREADS=6 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 taskset -c 2-7 python benchmarks/replay_vision_resident.py \
+  --workdir "$WORKDIR" --model "$MODEL" --mmproj "$PROJECTOR" --out replay.json --steps 32</code></pre>
+    <p>Use zero steps for the greedy receipt answer. Positive steps force alternating
+      answer IDs. The bridge samples one extra ID so the requested number of decode
+      calls actually executes. Compare the two in-process modes after excluding round
+      zero in each. Both execute the whole visual and text prompt. The resident mode
+      retains model initialization. Embeddings and returned logits must match byte for
+      byte. Timers omit process launch and artifact preparation. This synchronous
+      experiment excludes HTTP serving, cross-request prefix reuse and concurrency.</p>
+  </section>
+
   <section id="packed-q4">
     <h2>Profile packed Q4_K prefill</h2>
     <p>Build the normal engine first. Pin one hardware thread per physical core and use the same worker count and CPU set when replaying the profile. This example uses the two CCDs of a Ryzen 9950X3D.</p>
@@ -1100,6 +1132,79 @@ taskset -c 0-7 make performance-plan-q6 PLAN_ARGS="--threads 8 --profile build/c
     the 2D scheduler is a load-balancing optimization, not a replacement for row-split prefill.
     It helps wide Q6_K shapes such as Nanbeige MLP-down, but can regress narrower Qwen2/Gemma/Qwen3.5 shapes.
   </div>
+
+  <h2 id="mixed-prefill">Plan Q5_K jobs and compare Q4_K placement</h2>
+  <p>Start with the lowered prefill call list and the number of rows that
+    actually ran. A 512-token allocation can serve a 128-row prompt.
+    Supply the row count of one batched call. Split prompts, padding and
+    cached prefixes can make that count different from the prompt length.</p>
+  <pre><code>make performance-plan-mixed PLAN_ARGS="--call-ir build/model/lowered_prefill_call.json --rows 128 --placement --iters 15"
+taskset -c 0-15 make performance-plan-mixed PLAN_ARGS="--call-ir build/model/lowered_prefill_call.json --rows 128 --header build/q5-local.h --iters 20"</code></pre>
+  <p>Use a Linux AVX2/FMA host and adjust the second mask to your physical
+    cores. Save <code>build/mixed_prefill.json</code> between runs. Add
+    <code>--ck-profile trace.json --ck-wall-ms 158.577</code> inside
+    <code>PLAN_ARGS</code> with the wall time from that exact trace to
+    rank observed costs by shape. Check the call list and trace came from
+    the same build. Synthetic measurements remain separate.</p>
+  <ul>
+    <li>Placement uses one allowed thread per core and separate processes
+      for cache domains, core classes and the full mask. Compare both seeds.
+      The weighted sum of default projection medians excludes attention,
+      recurrent work, first-use packing and other prefill costs.</li>
+    <li>Q4_K preserves the pairwise split-min provider. Inspect its observed
+      path, complete four-row groups, residual GEMV rows and possible x8
+      and x16 weight footprints. To test the packed 16-lane, four-row
+      kernel as well, add <code>--q4-x16</code> on an AVX-512 VNNI CPU.
+      The probe skips tails, existing map routes and worker counts above
+      24. It records first use separately and selects on warm calls.
+      Include the extra packed weights and first-use cost in deployment tests.</li>
+    <li>Prepared Q5_K needs 64–256 rows and sufficient canonical Q8_K scratch.
+      The planner ranks 16, 32, 64 and 128 columns per job using private L2
+      fit, final-wave utilization and job count. It times each width with
+      serial and parallel row conversion against the stock 64-column route.</li>
+  </ul>
+  <p>Only the single-mask command can write a new local header. Candidate
+    outputs must match the same dispatcher's bytes. The selection requires
+    at least 1.05× paired and aggregate median speedup on both inputs and
+    wins on at least 80% of holdout rounds. A recompiled proposal must pass
+    again on two fresh inputs. No winner leaves the header absent.</p>
+  <p>To test a winner, set <code>CK_V8_EXTRA_CFLAGS="-include $PWD/build/q5-local.h"</code>
+    for a separate <code>ck_run_v8.py run</code> build with the same CPU
+    mask and worker count. The lookup checks shape and pool size. Recalibrate
+    when the machine, affinity or build changes. Compare whole prompt latency,
+    logits and state with the original build before deployment. The default
+    build reads no local schedule. Cross-engine comparisons still follow
+    each model's numerical contract.</p>
+
+  <h3>Ryzen replay, 27 December 2026</h3>
+  <p>On a 9950X3D with 16 workers, Qwen3.5 0.8B Q4_K_M used two prepared
+    Q5_K shapes. For 128 rows the 1,024 × 2,048 projection passed compiled
+    replay with 16-column jobs and parallel conversion. The 6,144 × 1,024
+    projection kept the default after its initial gain faded on the second
+    input. The selected kernel's 1.57× holdout speedup translated to a
+    1.04× median paired speedup for the whole prefill.</p>
+  <p>Median time to first logits moved from 139.2 to 132.2 ms in the
+    lower-load series. The planned build won 14 of 16 pairs. Logits, KV,
+    convolution and recurrent state matched at all nine positions.
+    Both builds saw stalls on this shared host. The
+    <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/docs/notes/artifacts/mixed_prefill_ryzen_2026-12-27.json">raw replay results</a>
+    include the two busier series and all outliers. This result covers one
+    synthetic prompt and one CPU placement.</p>
+
+  <p>After the packed Q4_K planner landed, we repeated the comparison
+    on <code>b5f7b23a94</code> with <code>--q4-x16</code>. Five Q4_K
+    shapes and one Q5_K shape passed compiled replay. Additional Q4_K
+    packs could consume up to 142 MiB. On a fresh process, median prefill
+    was 134.8 ms with stock dispatch and 134.0 ms with the combined plan
+    (9 of 16 wins). That small difference is inconclusive. In a separate
+    repeated-prompt run, the median of process medians fell from 151.8 to
+    130.2 ms (6 of 8 wins). Each process reused its weights and reset KV
+    and recurrent state before each repeat. Keep these results separate
+    from the earlier Q5_K-only build and from first-use latency.</p>
+  <p>On the same updated revision a separate Q5_K-only control moved
+    from 136.7 to 133.2 ms (10 of 16 pairs). Both fresh-process effects
+    were small. Recheck the full request on the deployment host before
+    using either schedule.</p>
 
   <h2 id="provider-impact">Choose what to optimize first</h2>
   <p>Use one serial, non-overlapping CK_PROFILE capture from a generated model.
@@ -1367,6 +1472,106 @@ CK_REQUIRE_Q5K_STRIDED=1 python3 -m pytest -q unittest/test_q5_k_q8_k_neon_parit
     the existing pool, with a 512 KiB threshold and at least 256 KiB per worker. Tiny and nested calls
     keep the serial packer. Check packed bytes and partial groups with
     <code>python -m pytest tests/test_v8_q4k_decode_m2.py</code>.</p>
+
+  <section id="q6-slab">
+    <h2>Reuse Q6 weights across four rows</h2>
+    <p>First confirm the generated C calls <code>gemm_nt_q6_k_q8_k_slab_dispatch</code>.
+      This probe keeps the integer sum over each 256-element block before scaling and FMA.
+      The independent floating-point lane reduction has a different contract.</p>
+    <pre><code>taskset -c 2-7 make performance-plan-q6-slab PLAN_ARGS="--shape 128 2560 10496 --workers 6 --history-only"
+taskset -c 2-7 make performance-plan-q6-slab PLAN_ARGS="--shape 128 2560 10496 --workers 6 --header build/slab.h"</code></pre>
+    <p>On Linux with AVX2, FMA and F16C, inspect <code>build/q6-slab.json</code>.
+      The probe counts actual tiles and requires finite byte-identical results with and without bias.
+      Only accepted rows, output widths, inner widths and active worker counts enter the header.
+      Compile the engine and generated runtime together with the same absolute
+      <code>-include</code> path. Recheck logits, generated tokens and elapsed time on the target.
+      Leave the header out to retain defaults. Serial work, strict mode and short tails use the original path.</p>
+  </section>
+  <section id="performance-ledger">
+    <h2>Check experiment history before tuning</h2>
+    <pre><code>make performance-ledger
+make performance-ledger PLAN_QUERY="q8 default" PLAN_FORMAT=json
+taskset -c 2-7 make performance-plan-vision-tiles PLAN_ARGS="--shape q8 512 1152 1152 --workers 6 --history-only"</code></pre>
+    <p>The first two commands are offline. They read reviewed snapshots in
+      <code>docs/notes/artifacts/performance-ledger</code> and the current user's SQLite history.
+      The last command compares the requested route with related observations using the
+      local build. It does not time kernels or emit a header. An empty differences list means
+      the recorded fields match. Check conditions such as contention and power limits separately.</p>
+    <p>Vision tile, Q6 slab and Q4 segment probes append an experiment after timing. Each records
+      the engine and source hashes, CPU, cache domains, affinity, compiler, scheduling
+      overrides digest, shapes, worker count, uses and paired times. Rejections identify
+      insufficient gain or too few held-out wins. A numerical mismatch records the failed
+      pair and still stops the probe. Failed launches and incomplete runs are not timing
+      evidence. Older imported evidence with missing fields remains historical.</p>
+    <p>For example, the Ryzen Q8 512 by 1152 by 1152 trial missed its holdout gain.
+      A second trial improved the median but won only three of six held-out pairs.
+      Both kept the default. Review both before spending another run on that tile.
+      Use the replay command when the implementation, hardware, workload or validation
+      goal changes. History never promotes a route or relaxes numerical gates.</p>
+    <p>The default file is <code>$XDG_CACHE_HOME/ck-engine/performance-ledger.sqlite3</code>
+      with <code>~/.cache</code> as the cache root fallback. Set <code>CK_PERFORMANCE_LEDGER</code>
+      to a local file for an isolated run. Worktrees using the same account share the default.
+      For another host, export a unique ID prefix and review the JSON before committing it.
+      Keep the database local. Do not commit binaries, model inputs or prompts.</p>
+    <pre><code>python version/v8/scripts/performance_ledger_v8.py --export "$ID" --directory build
+# Review build/&lt;full-id&gt;.json and copy it to docs/notes/artifacts/performance-ledger/</code></pre>
+  </section>
+  <h2 id="vision-tiles">Measure projection geometry and scheduling together</h2>
+  <p>On Linux x86 with AVX512 VNNI, compare four-row tiles against the existing
+    mixed FP16-weight / FP32-input and Q8_0 contract projections. Specify the actual
+    token rows, output columns and reduction width from the generated calls.
+    Use an unmodified engine and pin physical cores on one cache domain.</p>
+  <pre><code>taskset -c 2-7 make performance-plan-vision-tiles PLAN_ARGS="--workers 6 --shape q8 512 1152 1152 --shape q8 512 3456 1152 --shape q8 512 4304 1152 --shape f16 512 1152 4304 --header build/vision.h"</code></pre>
+  <p>The probe compiles a private library and measures complete calls including
+    quantization, pool scheduling, output tails and bias. The FP16 tile reuses one
+    conversion across four inputs. Its pool grain must also be four. The Q8 tile
+    shares weight blocks across rows. Both retain the per-output dot order.
+    Counters inside the tiles catch dispatches that never run the intended loop.</p>
+  <p>Check <code>build/vision-tiles.json</code>. Each fresh pair must be finite and
+    byte-identical. Require at least 5% median gain on calibration and held-out pairs
+    and overall, with at least 80% held-out wins. An empty header is a valid result.
+    Use the compiler wrapper below with vision.h in place of segments.h, or concatenate
+    both headers for one build. Rebuild the engine and generated artifacts together.
+    Unmatched shapes and worker counts retain the existing provider. Recalibrate
+    after changing hardware, affinity, compiler flags or schedule.</p>
+  <p>External CPU profiles can suggest alternative register tiles, packing or scheduling.
+    Only CKE trials can enable a route. Compare fresh process latency separately from
+    resident throughput, keep identical inputs, and check model outputs again after compiling.
+    Record initialization, prefill and decode separately. A busy worker may be spinning.</p>
+  <h2 id="q4-segments">Plan across prompt segments</h2>
+  <p>For a mixed prompt with four initial text rows, 128 image rows and 18 final text rows,
+    time the complete projection sequence. Packing only the long segment differently can leave
+    the runtime building multiple representations of the same weights. Use an unprofiled engine build
+    on Linux with both VNNI implementations. Pin one logical CPU per physical core.</p>
+  <pre><code>taskset -c 0-5 make performance-plan-q4-segments PLAN_ARGS="--rows 4 128 18 --shape 1024 4096 --shape 4096 4096 --shape 24576 4096 --shape 4096 12288 --workers 6 --iters 12 --header build/segments.h"</code></pre>
+  <p>Pass <code>--uses 4</code> to measure four complete sequences with different inputs sharing the same weights. The default is one. Each trial starts with cold packed caches and includes one preparation attempt, all segments,
+    and cache release. The default side assumes this projection fits the preparation budget.
+    New random inputs and weights exercise exact outputs including residual GEMV rows. Both
+    calibration and holdout must meet the existing Q4 gain and consistency thresholds.
+    The optional header matches individual measured row counts, dimensions and worker counts.
+    It defers eager x8 preparation for matching weight shapes. Unmeasured row counts can still
+    pack x8 on demand. A different mix of segments needs a fresh benchmark.</p>
+  <p>For generated bridge builds use a private compiler wrapper. Keep the header immutable for
+    that build and use a new wrapper path and clean build directory when changing profiles.</p>
+  <pre><code>printf '#!/bin/sh\nexec gcc -include "%s/build/segments.h" "$@"\n' "$PWD" &gt; build/cc-segments
+chmod +x build/cc-segments
+export CK_V8_COMPILER="$PWD/build/cc-segments"</code></pre>
+  <p>Rerun the same application and compare it with default dispatch. Set
+    <code>CK_DISABLE_Q4K_AVX512_X16_PREFILL=1</code> to disable this profile.
+    Measure process startup separately. The planner excludes model loading, image encoding and sampling.</p>
+  <p>Use <code>--independent-rows --rows 29 128</code> to test two separate cold prompt
+    lengths. Each must independently justify deferring eager weight packing for that projection.
+    Without this flag, the rows describe consecutive segments sharing preparation.
+    Review <code>selected</code> in the report for the combined decision. Unmeasured lengths
+    can still pay for lazy packing during prefill. Compare time to first token and total CLI
+    time across representative prompts before deployment.</p>
+  <p>Inspect <code>build/q4-segments.json</code> for process CPU time, worker capacity fraction,
+    time outside pool dispatch and completion waits. In X-Ray, pass <code>--ck-workers 6</code>
+    with <code>--plan-speedup</code> to see aggregate occupancy and timer coverage.
+    Intervals without timers remain unknown. High occupancy alone cannot establish efficient work.
+    Check per-thread timelines for imbalance or spinning and use measured bandwidth and arithmetic
+    intensity to interpret the roofline. Only promote a profile after verifying end-to-end latency
+    and numerical parity.</p>
 
   <h2 id="q4-pack">Measure Q4_K x16 packing</h2>
   <p>Keep a copy of the baseline engine before rebuilding with the same flags.
@@ -1641,7 +1846,7 @@ CK_NUM_THREADS=12 OMP_NUM_THREADS=1 CK_Q6K_Q8K_SIMD=1 \
             </div>
             <div style="text-align: right;">
                 <p style="color: #606060; font-size: 0.75rem; margin: 0;">Static docs · C-first execution</p>
-                <p style="color: #606060; font-size: 0.75rem; margin: 0.5rem 0 0 0;">2026-12-27</p>
+                <p style="color: #606060; font-size: 0.75rem; margin: 0.5rem 0 0 0;">2026-12-28</p>
             </div>
         </div>
     </footer>
