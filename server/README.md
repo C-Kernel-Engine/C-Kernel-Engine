@@ -229,3 +229,20 @@ python -m server.gemma_antigravity_acceptance --endpoint http://127.0.0.1:8000/v
 A tool task outcome measures the combined agent, model and server. Check
 the identity, actual calls and result handling before attributing a failure.
 Neither check establishes numerical parity.
+
+### Native versus Python text replay
+
+Run the C worker with a freshly generated bundle in default templated mode.
+In another process on the builder with the Python server dependencies and
+httpx installed, use the same bundle, CPU placement, and worker count.
+
+```sh
+make ck-session-v8
+python -m server.native.parity "$BUNDLE" --port 8080 --threads 8
+```
+
+This loads another copy of the model for the Python reference. The six
+checks compare greedy output hashes, completion status and token counts for
+single-turn, bounded generation and a follow-up. Both streams pass through
+the existing localhost SSE schema validator. The command exits nonzero on
+a difference. These are functional checks. Measure latency separately.

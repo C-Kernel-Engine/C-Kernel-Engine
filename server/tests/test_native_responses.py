@@ -1,5 +1,7 @@
 """Real HTTP requests to the C binary with a small deterministic ABI fixture."""
+import ctypes
 import json
+import sys
 import os
 from pathlib import Path
 import socket
@@ -16,11 +18,23 @@ HOST = ROOT / "build/ck-host-v8"
 
 @unittest.skipUnless(HOST.exists(), "build make ck-host-v8 first")
 class NativeHTTP(unittest.TestCase):
-    def start(self, raw):
+    def start(self, raw, generated=False):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         folder = Path(tmp.name)
-        subprocess.run(["cc", "-shared", "-fPIC", "-I", ROOT / "include",
+        formatter = []
+        if generated:
+            sys.path[:0] = [str(ROOT / "version/v8"), str(ROOT / "version/v8/scripts")]
+            try:
+                from dsl_compiler.configuration import _generate_chat_contract_c_api
+            finally:
+                del sys.path[:2]
+            contract = json.loads((ROOT / "version/v8/circuits/qwen2.json").read_text())["contract"]
+            source = folder / "chat.c"
+            source.write_text("#include <string.h>\n#define CK_EXPORT\n" +
+                              _generate_chat_contract_c_api(contract["chat_contract"]))
+            formatter = ["-DGENERATED_CHAT", source]
+        subprocess.run(["cc", "-shared", "-fPIC", *formatter, "-I", ROOT / "include",
                         ROOT / "server/tests/fixtures/http_text_model.c",
                         "-o", folder / "libmodel.so"], check=True)
         for name in ("weights.bump", "weights_manifest.map"):
@@ -40,7 +54,7 @@ class NativeHTTP(unittest.TestCase):
             try:
                 with urlopen(self.url + "/health", timeout=1) as f:
                     self.assertEqual(json.load(f)["status"], "ok")
-                return
+                return folder
             except URLError:
                 time.sleep(.03)
         self.fail("worker readiness timeout")
@@ -121,3 +135,32 @@ class NativeHTTP(unittest.TestCase):
             terminal = [json.loads(line[6:]) for line in f if line.startswith(b"data: ")][-1]
             self.assertEqual(terminal["type"], "response.cancelled")
         self.assertEqual(self.post(input="after", max_output_tokens=2)["output_text"], "xx")
+
+    def test_generated_dialogue(self):
+        folder = self.start(False, generated=True)
+        model = ctypes.CDLL(str(folder / "libmodel.so"))
+        turns = (ctypes.c_char_p * 3)(b"Hi", b"xx", b"Next")
+        expected = (b"<|im_start|>system\nYou are a helpful assistant.<|im_end|>\n"
+                    b"<|im_start|>user\nHi<|im_end|>\n<|im_start|>assistant\nxx<|im_end|>\n"
+                    b"<|im_start|>user\nNext<|im_end|>\n<|im_start|>assistant\n")
+        n = model.ck_model_format_turns(None, turns, 3, None, 0)
+        self.assertEqual(n, len(expected))
+        out = ctypes.create_string_buffer(n+1)
+        self.assertEqual(model.ck_model_format_turns(None, turns, 3, out, n+1), n)
+        self.assertEqual(out.value, expected)
+        self.assertLess(model.ck_model_format_turns(None, turns, 2, out, n+1), 0)
+        self.assertLess(model.ck_model_format_turns(None, turns, 3, out, n), 0)
+        first = self.post(input="Hi", max_output_tokens=2, store=True)
+        follow = self.post(input="Next", previous_response_id=first["id"], max_output_tokens=2)
+        messages = [{"role": role, "content": text} for role, text in
+                    (("user", "Hi"), ("assistant", "xx"), ("user", "Next"))]
+        explicit = self.post(input=messages, max_output_tokens=2)
+        chat = self.post("/v1/chat/completions", messages=messages, max_tokens=2)
+        self.assertEqual(follow["output_text"], explicit["output_text"])
+        self.assertEqual(follow["output_text"], chat["choices"][0]["message"]["content"])
+        for body, status in ((dict(input=messages[:2]), 400),
+                             (dict(input="test", previous_response_id=explicit["id"]), 404)):
+            with self.assertRaises(HTTPError) as error:
+                self.post(**body)
+            self.assertEqual(error.exception.code, status)
+            error.exception.close()

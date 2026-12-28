@@ -82,6 +82,7 @@ typedef struct {
     unsigned long long sequence;
     char active[64];
     char *stored[16];
+    json_object *turns[16];
     char keys[16][64];
     unsigned next;
 } TextHost;
@@ -275,13 +276,15 @@ typedef struct {
     CKSessionGenerateRequestV8 request;
     CKSessionResidentV8 ticket;
     Completion completion;
-    int raw, total, reused, store;
+    int raw, total, reused, store, chat;
+    json_object *turns;
     int32_t *ids;
     char previous[64], owner[129], id[64];
     char *input, *instructions;
 } Job;
 
 static void free_job(Job *job) {
+    json_object_put(job->turns);
     free(job->input);
     free(job->instructions);
     free(job->ids);
@@ -373,10 +376,33 @@ static enum MHD_Result execute(Job *job, struct MHD_Connection *c) {
         unsigned index = host->next++ % 16;
         free(host->stored[index]);
         host->stored[index] = strdup(json);
+        json_object_put(host->turns[index]);
+        host->turns[index] = NULL;
+        if (host->stored[index] && job->turns && string_field(body, "output_text")) {
+            json_object_array_add(job->turns, json_object_get(text));
+            host->turns[index] = json_object_get(job->turns);
+        }
         strcpy(host->keys[index], id);
         pthread_mutex_unlock(&host->lock);
     }
     if (stream) finish_events(stream, body, message, content, status);
+    if (job->chat && !stream) {
+        json_object *data = json_tokener_parse(
+            "{\"object\":\"chat.completion\",\"model\":\"local\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\"}}],\"usage\":{}}");
+        json_object_object_add(data, "id", json_object_new_string(id));
+        json_object_object_add(data, "created", json_object_new_int64(time(NULL)));
+        json_object *choice = json_object_array_get_idx(json_object_object_get(data, "choices"), 0);
+        json_object_object_add(json_object_object_get(choice, "message"), "content", json_object_get(text));
+        json_object_object_add(choice, "finish_reason", json_object_new_string(
+            result.stop_reason == CK_SESSION_STOP_EOS ? "stop" : "length"));
+        json_object *counts = json_object_object_get(data, "usage");
+        json_object_object_add(counts, "prompt_tokens", json_object_new_int(total));
+        json_object_object_add(counts, "completion_tokens", json_object_new_int(result.generated_tokens));
+        json_object_object_add(counts, "total_tokens", json_object_new_int(total + result.generated_tokens));
+        json_object_put(body);
+        body = data;
+        json = json_object_to_json_string(body);
+    }
     enum MHD_Result ok = stream ? MHD_YES : reply(c, 200, json);
     json_object_put(body);
     if (ok == MHD_YES && raw && job->owner[0]) {
@@ -430,7 +456,7 @@ static enum MHD_Result start_stream(Job *job, struct MHD_Connection *c, int chat
 }
 
 static enum MHD_Result responses(TextHost *host, struct MHD_Connection *c,
-                                 json_object *obj, int chat_mode, int *async) {
+                                 json_object *obj, int chat_mode, int *async, int rendered, json_object *turns) {
     CKSessionV8 *session = host->session;
     History *history = &host->history;
     int raw = host->raw && !chat_mode, streaming = 0, store = 0;
@@ -503,6 +529,14 @@ static enum MHD_Result responses(TextHost *host, struct MHD_Connection *c,
     job->host = host;
     job->raw = raw;
     job->store = store;
+    job->chat = chat_mode;
+    if (rendered) request.flags |= CK_SESSION_REQUEST_RAW_PROMPT;
+    /* Give the producer independent ownership before starting its thread. */
+    if (store && turns && json_object_deep_copy(turns, &job->turns, NULL)) {
+        free(ids);
+        free_job(job);
+        return MHD_NO;
+    }
     job->ids = ids;
     job->ticket = ticket;
     job->total = total;
@@ -597,86 +631,122 @@ static enum MHD_Result speech(Host *host, struct MHD_Connection *c, json_object 
     return ok;
 }
 
-static enum MHD_Result chat(TextHost *host, struct MHD_Connection *c, json_object *obj, int *async) {
-    CKSessionV8 *session = host->session;
-    int streaming = 0;
-    const char *user = NULL, *system = NULL;
-    int limit = 64;
-    if (!json_object_is_type(obj, json_type_object)) goto invalid;
+/* Build a bounded text transcript. The generated model owns turn markers,
+ * BOS placement, system policy and the final generation prefix. */
+static int read_turns(json_object *input, json_object *turns, const char **system) {
+    if (json_object_is_type(input, json_type_string)) {
+        const char *text = json_object_get_string(input);
+        if (!*text || strlen(text) != (size_t)json_object_get_string_len(input)) return 0;
+        json_object_array_add(turns, json_object_new_string(text));
+        return 1;
+    }
+    if (!json_object_is_type(input, json_type_array) || !json_object_array_length(input) ||
+        json_object_array_length(input) > 256) return 0;
+    size_t start = json_object_array_length(turns);
+    for (size_t i = 0; i < json_object_array_length(input); ++i) {
+        json_object *message = json_object_array_get_idx(input, i);
+        if (!json_object_is_type(message, json_type_object)) return 0;
+        const char *role = string_field(message, "role");
+        const char *type = string_field(message, "type");
+        if (!role || (type && strcmp(type, "message")) ||
+            json_object_object_length(message) != (type ? 3 : 2)) return 0;
+        const char *text = string_field(message, "content");
+        if (!text) {
+            json_object *parts = json_object_object_get(message, "content");
+            if (!json_object_is_type(parts, json_type_array) || json_object_array_length(parts) != 1) return 0;
+            json_object *part = json_object_array_get_idx(parts, 0);
+            if (!json_object_is_type(part, json_type_object) || json_object_object_length(part) != 2) return 0;
+            const char *kind = string_field(part, "type");
+            if (!kind || (strcmp(kind, "text") && strcmp(kind,
+                    !strcmp(role, "assistant") ? "output_text" : "input_text"))) return 0;
+            text = string_field(part, "text");
+        }
+        if (!text || !*text) return 0;
+        if (!i && !*system && !strcmp(role, "system")) {
+            *system = text;
+            continue;
+        }
+        if (strcmp(role, json_object_array_length(turns) % 2 ? "assistant" : "user")) return 0;
+        json_object_array_add(turns, json_object_new_string(text));
+    }
+    return json_object_array_length(turns) > start;
+}
+
+static enum MHD_Result dialogue(TextHost *host, struct MHD_Connection *c,
+                                json_object *obj, int chat_mode, int *async) {
+    if (!json_object_is_type(obj, json_type_object))
+        return reply(c, 400, "{\"error\":\"expected object\"}");
+    int raw = host->raw && !chat_mode;
+    json_object *args = json_object_new_object();
+    json_object *turns = json_object_new_array();
+    json_object *input = NULL;
+    char *rendered = NULL;
+    const char *system = NULL, *previous = NULL;
+    enum MHD_Result rc;
     json_object_object_foreach(obj, key, value) {
-        if (!strcmp(key, "model")) {
-            const char *name = string_field(obj, key);
-            if (!name || strcmp(name, "local")) goto invalid;
-        } else if (!strcmp(key, "max_tokens")) {
-            if (!json_object_is_type(value, json_type_int)) goto invalid;
-            limit = json_object_get_int(value);
-            if (limit < 1 || limit > 1024) goto invalid;
-        } else if (!strcmp(key, "stream")) {
-            if (!json_object_is_type(value, json_type_boolean)) goto invalid;
-            streaming = json_object_get_boolean(value);
-        } else if (!strcmp(key, "temperature")) {
-            if ((!json_object_is_type(value, json_type_int) && !json_object_is_type(value, json_type_double))
-                    || json_object_get_double(value) != 0) goto invalid;
-        } else if (!strcmp(key, "messages")) {
-            if (!json_object_is_type(value, json_type_array)) goto invalid;
-            size_t count = json_object_array_length(value);
-            if (count != 1 && count != 2) goto invalid;
-            for (size_t i = 0; i < count; i++) {
-                json_object *m = json_object_array_get_idx(value, i);
-                if (!json_object_is_type(m, json_type_object) || json_object_object_length(m) != 2) goto invalid;
-                const char *role = string_field(m, "role"), *text = string_field(m, "content");
-                if (!role || !text || !*text) goto invalid;
-                if (i + 1 == count && !strcmp(role, "user")) user = text;
-                else if (i == 0 && !strcmp(role, "system")) system = text;
-                else goto invalid;
-            }
-        } else goto invalid;
+        if (!strcmp(key, chat_mode ? "messages" : "input")) input = value;
+        else if (!strcmp(key, "instructions") && !chat_mode && !raw) {
+            if (!(system = string_field(obj, key))) goto bad;
+        } else if (!strcmp(key, "previous_response_id") && !chat_mode && !raw) {
+            if (!(previous = string_field(obj, key)) || !*previous) goto bad;
+        } else if (!strcmp(key, "max_tokens") && chat_mode) {
+            if (!json_object_is_type(value, json_type_int) || json_object_get_int(value) > 1024) goto bad;
+            json_object_object_add(args, "max_output_tokens", json_object_get(value));
+        } else if (!strcmp(key, "model") || !strcmp(key, "stream") || !strcmp(key, "temperature") ||
+                   !strcmp(key, "user") || (!chat_mode && (!strcmp(key, "max_output_tokens") ||
+                                                         !strcmp(key, "store"))))
+            json_object_object_add(args, key, json_object_get(value));
+        else goto bad;
     }
-    if (!user) goto invalid;
-    if (streaming) {
-        json_object *args = json_object_new_object();
-        json_object_object_add(args, "input", json_object_new_string(user));
+    if (previous) {
+        /* Only the generation lease holder writes history. */
+        size_t index = 0;
+        while (index < 16 && strcmp(previous, host->keys[index])) ++index;
+        if (index == 16 || !host->turns[index]) {
+            rc = reply(c, 404, "{\"error\":\"text history unavailable\"}");
+            goto cleanup;
+        }
+        size_t previous_count = json_object_array_length(host->turns[index]);
+        for (size_t i = 0; i < previous_count; ++i)
+            json_object_array_add(turns, json_object_get(json_object_array_get_idx(host->turns[index], i)));
+    }
+    if ((raw && !json_object_is_type(input, json_type_string)) ||
+        (chat_mode && !json_object_is_type(input, json_type_array)) ||
+        !read_turns(input, turns, &system)) goto bad;
+    size_t count = json_object_array_length(turns);
+    if (count > 255 || !(count & 1)) goto bad;
+    if (count > 1) {
+        const char *texts[255];
+        size_t bytes = 0;
+        for (size_t i = 0; i < count; ++i) {
+            texts[i] = json_object_get_string(json_object_array_get_idx(turns, i));
+            bytes += strlen(texts[i]);
+            if (bytes > 4 * 1024 * 1024) goto bad;
+        }
+        int size = ck_session_v8_format_turns(host->session, system, texts, (int)count, NULL, 0);
+        if (size <= 0) {
+            rc = reply(c, 501, "{\"error\":\"regenerate with a multi-turn chat contract\"}");
+            goto cleanup;
+        }
+        if (size > 4 * 1024 * 1024) goto bad;
+        rendered = malloc((size_t)size + 1);
+        if (!rendered) { rc = MHD_NO; goto cleanup; }
+        if (ck_session_v8_format_turns(host->session, system, texts, (int)count, rendered, size+1) != size)
+            goto bad;
+        json_object_object_add(args, "input", json_object_new_string(rendered));
+    } else {
+        json_object_object_add(args, "input", json_object_get(json_object_array_get_idx(turns, 0)));
         if (system) json_object_object_add(args, "instructions", json_object_new_string(system));
-        json_object_object_add(args, "stream", json_object_new_boolean(1));
-        json_object_object_add(args, "max_output_tokens", json_object_new_int(limit));
-        enum MHD_Result rc = responses(host, c, args, 1, async);
-        json_object_put(args);
-        return rc;
     }
-    CKSessionGenerateRequestV8 request = {
-        .struct_size = sizeof(request), .abi_version = CK_SESSION_ABI_V8_VERSION,
-        .user_text = user, .system_text = system, .max_tokens = limit,
-        .flags = CK_SESSION_REQUEST_REJECT_PROMPT_TRUNCATION
-    };
-    CKSessionGenerateResultV8 result = {
-        .struct_size = sizeof(result), .abi_version = CK_SESSION_ABI_V8_VERSION
-    };
-    Output *out = calloc(1, sizeof(*out));
-    if (!out) return MHD_NO;
-    int rc = ck_session_v8_generate(session, &request, collect, out, &result);
-    if (rc || out->overflow || (result.stop_reason != CK_SESSION_STOP_EOS &&
-                                result.stop_reason != CK_SESSION_STOP_TOKEN_LIMIT)) {
-        free(out);
-        if (rc == CK_SESSION_V8_ERROR_INVALID_ARGUMENT) goto invalid;
-        return reply(c, 500, "{\"error\":\"generation failed\"}");
-    }
-    json_object *response = json_tokener_parse(
-        "{\"object\":\"chat.completion\",\"model\":\"local\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\"}}],\"usage\":{}}");
-    json_object *choice = json_object_array_get_idx(json_object_object_get(response, "choices"), 0);
-    json_object_object_add(json_object_object_get(choice, "message"), "content",
-                           json_object_new_string_len(out->text, (int)out->size));
-    free(out);
-    json_object_object_add(choice, "finish_reason", json_object_new_string(
-        result.stop_reason == CK_SESSION_STOP_EOS ? "stop" : "length"));
-    json_object *usage = json_object_object_get(response, "usage");
-    json_object_object_add(usage, "prompt_tokens", json_object_new_int(result.prompt_tokens));
-    json_object_object_add(usage, "completion_tokens", json_object_new_int(result.generated_tokens));
-    json_object_object_add(usage, "total_tokens", json_object_new_int(result.prompt_tokens + result.generated_tokens));
-    enum MHD_Result ok = reply(c, 200, json_object_to_json_string(response));
-    json_object_put(response);
-    return ok;
-invalid:
-    return reply(c, 400, "{\"error\":\"invalid or unsupported chat request\"}");
+    rc = responses(host, c, args, chat_mode, async, count > 1, raw ? NULL : turns);
+    goto cleanup;
+bad:
+    rc = reply(c, 400, "{\"error\":\"invalid or unsupported text request\"}");
+cleanup:
+    free(rendered);
+    json_object_put(args);
+    json_object_put(turns);
+    return rc;
 }
 
 static void done(void *cls, struct MHD_Connection *c, void **state,
@@ -723,12 +793,7 @@ static enum MHD_Result text_request(TextHost *host, struct MHD_Connection *c,
     host->cancelled = 0;
     pthread_mutex_unlock(&host->lock);
     int async = 0;
-    enum MHD_Result result;
-    if (is_response) result = responses(host, c, obj, 0, &async);
-    else {
-        forget(&host->history);
-        result = chat(host, c, obj, &async);
-    }
+    enum MHD_Result result = dialogue(host, c, obj, !is_response, &async);
     if (!async) release_text(host);
     return result;
 }
@@ -862,7 +927,10 @@ int ck_http_v8(const CKSessionConfigV8 *config, int port) {
         .session = session, .raw = raw && !strcmp(raw, "1"), .lock = PTHREAD_MUTEX_INITIALIZER } };
     int rc = run_server(&host, port);
     forget(&host.text.history);
-    for (int i = 0; i < 16; ++i) free(host.text.stored[i]);
+    for (int i = 0; i < 16; ++i) {
+        free(host.text.stored[i]);
+        json_object_put(host.text.turns[i]);
+    }
     pthread_mutex_destroy(&host.text.lock);
     ck_session_v8_close(session);
     return rc;

@@ -36,9 +36,16 @@ sha256sum -c SHA256SUMS
 ./ck-host-v8 --bundle .
 ./ck-host-v8 --viz . &gt; /tmp/cke-ir.html
 ./ck-host-v8 --server . --port 8080</code></pre>
-<p>The native terminal accepts independent prompts. The HTTP preview binds to loopback and handles one request at a time. GET /v1/models lists the local model. POST /v1/chat/completions accepts a user message with an optional preceding system message. Use greedy decoding. The request limit is 64 KiB and the maximum generation budget is 1,024 tokens within model capacity. Python still provides the default host, conversation history and tools. The visualizer command writes the HTML prepared at compilation.</p>
+<p>The native terminal accepts independent prompts. The HTTP preview binds to loopback and handles one request at a time. GET /v1/models lists the local model. POST /v1/chat/completions accepts alternating text messages with an optional preceding system message. Use greedy decoding. The request limit is 64 KiB and the maximum generation budget is 1,024 tokens within model capacity. Python still provides the default host and structured tools. The visualizer command writes the HTML prepared at compilation.</p>
 <pre><code>curl -H 'Content-Type: application/json' http://127.0.0.1:8080/v1/chat/completions \
   -d '{"model":"local","messages":[{"role":"user","content":"What is the capital of France?"}],"max_tokens":64}'</code></pre>
+<h3 id="native-turns">Continue a text dialog</h3>
+<p>Recompile bundles to export <code>ck_model_format_turns</code>. The compiler reads role delimiters, system policy and the generation prefix from the chat contract. A legacy bundle keeps single-turn support. Unsupported historical formatting returns HTTP 501. Validate each family against the publisher template before promoting it.</p>
+<pre><code>curl -H 'Content-Type: application/json' http://127.0.0.1:8080/v1/responses \
+  -d '{"input":"What is 8 plus 7?","store":true}'
+curl -H 'Content-Type: application/json' http://127.0.0.1:8080/v1/responses \
+  -d '{"input":"Now add 5.","previous_response_id":"RESPONSE_ID"}'</code></pre>
+<p>Alternatively pass a text message array as <code>input</code> or Chat Completions <code>messages</code>. An optional system message precedes alternating user and assistant messages ending with a user. A stored follow-up carries the text turns only. Resend any instructions. History is limited to 255 turns and the 16-result store. Raw mode accepts rendered strings instead. Stored text is re-rendered and evaluated separately from raw resident KV reuse. Shared endpoints need authenticated ownership before enabling retrieval.</p>
 <h3 id="native-streams">Stream and cancel generation</h3>
 <pre><code>curl -N -H 'Content-Type: application/json' http://127.0.0.1:8080/v1/responses \
   -d '{"model":"local","input":"Write a poem","stream":true,"store":true,"max_output_tokens":256}'

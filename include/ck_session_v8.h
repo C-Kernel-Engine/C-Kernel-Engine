@@ -186,6 +186,11 @@ int ck_session_v8_decode(
 int ck_session_v8_get_stop_token_ids(
     CKSessionV8 *session, int32_t *output, int32_t capacity);
 
+/* Optional generated formatter. Turns alternate user/assistant and end
+ * on a user. Size query excludes the trailing NUL. */
+int ck_session_v8_format_turns(CKSessionV8 *session, const char *system,
+                               const char *const *turns, int count, char *output, int capacity);
+
 int ck_session_v8_format_chat(
     CKSessionV8 *session,
     const char *system_text,
