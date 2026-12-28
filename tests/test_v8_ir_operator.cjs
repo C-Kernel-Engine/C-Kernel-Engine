@@ -133,7 +133,8 @@ async function checkStandalone(browser, dir, training) {
     const errors = [];
     page.on('pageerror',e=>errors.push(e.message));
     await page.route(/^https?:/,route=>route.abort());
-    await page.goto(pathToFileURL(generate(dir)).href);
+    await page.goto(pathToFileURL(generate(dir)).href + '#tab=kernels');
+    await page.locator('#kernels').waitFor({state:'visible', timeout:4000});
     if (training) assert.ok(await page.locator('.tabs [data-tab=training]').isVisible());
     await page.locator('.tabs [data-tab=kernels]').click();
     assert.match(await page.locator('#flowInspector').innerText(),training ? /Training plan/ : /acoustic.*prefill/s);

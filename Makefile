@@ -8438,7 +8438,7 @@ test-v8-ir-browser:
 	@PYTHON="$(PYTHON)" node tests/test_v8_ir_operator.cjs $(if $(RUN),"$(RUN)/ir_report.html",)
 
 v8-visualizer-health:
-	@$(PYTHON) -m pytest -q tests/test_v8_ir_visualizer_discovery.py tests/test_v8_ir_gallery.py
+	@$(PYTHON) -m pytest -q tests/test_v8_ir_visualizer_discovery.py tests/test_v8_ir_gallery.py tests/test_v8_cachegrind_artifacts.py
 	@echo "Running visualizer health checks..."
 	@$(PYTHON) version/v8/scripts/test_visualizer_health_v8.py --source --json-out $(V8_REPORT_DIR)/visualizer_health_latest.json
 	@echo "Running visualizer JS unit tests..."

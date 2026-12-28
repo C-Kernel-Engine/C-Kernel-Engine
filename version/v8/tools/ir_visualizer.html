@@ -1361,6 +1361,7 @@
                 var(--dark-card);
         }
 
+        #tests pre { overflow-x: auto; }
         .tests-hero-grid {
             display: grid;
             grid-template-columns: 1.15fr 1fr;
@@ -2143,7 +2144,8 @@
                 justify-content: flex-start;
             }
 
-            .tests-hero-grid {
+            #tests pre { overflow-x: auto; }
+        .tests-hero-grid {
                 grid-template-columns: 1fr;
             }
 
@@ -3374,7 +3376,7 @@ python3 ck_test_runner.py --quick</pre>
             <!-- Common Workflows -->
             <div class="parity-section">
                 <h3><span class="badge badge-orange">Workflows</span> Common Debugging Workflows</h3>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr)); gap: 1rem;">
                     <div style="background: var(--dark-card); padding: 1rem; border-radius: 6px;">
                         <h4 style="color: var(--orange); margin-bottom: 0.5rem;">New Runtime Issue</h4>
                         <pre style="font-size: 0.8rem;">
@@ -4583,7 +4585,7 @@ python3 trace_divergence.py --model "$MODEL_DIR" --token 25 --threads 1 --contex
                 { key: 'cachegrind_summary', label: 'cachegrind_summary.json', ready: Boolean(cachegrindSummaryData) },
                 { key: 'vtune_summary', label: 'vtune_summary.json', ready: Boolean(vtuneSummaryData) },
                 { key: 'advisor_summary', label: 'advisor_summary.json', ready: Boolean(advisorSummaryData) },
-                { key: 'likwid_summary', label: 'likwid_summary.json', ready: Boolean(likwidSummaryData) },
+                { key: 'likwid_summary', label: 'likwid_summary.json', ready: Boolean(likwidSummaryData && likwidSummaryData.status !== 'skip') },
                 { key: 'memory_signoff', label: 'memory_signoff.json', ready: Boolean(memorySignoffData) },
                 { key: 'perf_gate_report', label: 'perf_gate_report.json', ready: Boolean(perfGateData) },
                 { key: 'multimodal_bridge_report', label: 'multimodal_bridge/bridge_report.json', ready: Boolean(bridgeView) },
@@ -5091,7 +5093,7 @@ python3 trace_divergence.py --model "$MODEL_DIR" --token 25 --threads 1 --contex
                             { label: 'cachegrind', ready: Boolean(cachegrindSummaryData) },
                             { label: 'vtune', ready: Boolean(vtuneSummaryData) },
                             { label: 'advisor', ready: Boolean(advisorSummaryData) },
-                            { label: 'likwid', ready: Boolean(likwidSummaryData) },
+                            { label: 'likwid', ready: Boolean(likwidSummaryData && likwidSummaryData.status !== 'skip') },
                         ])}
                     </div>`;
                 }
@@ -7924,6 +7926,11 @@ python3 trace_divergence.py --model "$MODEL_DIR" --token 25 --threads 1 --contex
         }
 
         window.addEventListener('load', () => {
+            const tab = /^#tab=([a-z-]+)$/.exec(location.hash);
+            if (tab && document.querySelector('.tabs [data-tab="' + tab[1] + '"]')?.offsetWidth) {
+                showTab(tab[1]);
+                return;
+            }
             const target = /^#circuit=(\d+)$/.exec(location.hash);
             if (!target) return;
             showTab('components');
@@ -12635,7 +12642,7 @@ function renderProfileHowTo() {
         { name: 'perf_gate_report.json', ok: Boolean(perfGateData) },
         { name: 'vtune_summary.json', ok: Boolean(vtuneSummaryData) },
         { name: 'advisor_summary.json', ok: Boolean(advisorSummaryData) },
-        { name: 'likwid_summary.json', ok: Boolean(likwidSummaryData) },
+        { name: 'likwid_summary.json', ok: Boolean(likwidSummaryData && likwidSummaryData.status !== 'skip') },
     ];
     const optionalDepChips = [];
     if (hasTrainRuntimeContext || Boolean(asanSummaryData)) {
@@ -13040,7 +13047,7 @@ function renderProfileHowTo() {
         { label: 'Gate',      filled: Boolean(perfGateData) },
         { label: 'VTune',     filled: Boolean(vtuneSummaryData) },
         { label: 'Advisor',   filled: Boolean(advisorSummaryData) },
-        { label: 'LIKWID',    filled: Boolean(likwidSummaryData) },
+        { label: 'LIKWID',    filled: Boolean(likwidSummaryData && likwidSummaryData.status !== 'skip') },
     ];
     const storyArcHtml = storySteps.map((s, i) => {
         const dot = `<div class="profile-story-arc-step"><div class="profile-story-arc-dot ${s.filled ? 'filled' : ''}"></div><div class="profile-story-arc-label">${escapeHtml(s.label)}</div></div>`;
@@ -15164,7 +15171,7 @@ function renderProfileHowTo() {
                     : '<span style="color:var(--text-muted);">No Advisor report links found.</span>';
                 advisorPanelHtml = `
                     <div class="profile-artifact-panel" style="margin-top:0.8rem;">
-                        <h3><span class="badge badge-blue">Advisor</span> Roofline Summary</h3>
+                        <h3><span class="badge badge-blue">Advisor</span> ${advisorSummaryData.analysis === 'survey' ? 'Survey' : 'Roofline'} Summary</h3>
                         <table class="profile-hotspot-table">
                             <tbody>
                                 <tr><td>Generated</td><td>${escapeHtml(String(advisorGenerated))}</td></tr>
@@ -18240,7 +18247,7 @@ ${globalRefreshCmd}</pre>
             const schema = String(report.schema || '');
             if (schema === 'cke.whisper_encoder_pytorch_xray') return 'PyTorch';
             if (schema === 'cke.xray.decoder_pytorch') return 'PyTorch';
-            if (schema === 'cke.xray_ranking_report') return 'ggml-oracle';
+            if (schema === 'cke.xray_ranking_report') return String(report.oracle?.backend || report.oracle_backend || 'unknown');
             if (schema === 'cke.xray_execution_trace') return String(report.backend || 'unknown');
             const oracle = report.oracle_backend
                 || (report.final_report && report.final_report.oracle_backend)
