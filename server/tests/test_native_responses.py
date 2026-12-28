@@ -132,9 +132,10 @@ class NativeHTTP(unittest.TestCase):
 
     def test_cancel_busy_and_recovery(self):
         self.start(True)
-        with self.stream(input="slow", max_output_tokens=54) as f:
+        with self.stream(input="slow", max_output_tokens=54, store=True) as f:
             event = json.loads(next(line[6:] for line in f if line.startswith(b"data: ")))
             rid = event["response"]["id"]
+            self.assertRegex(rid, r"^resp_[0-9a-f]{24}$")
             with urlopen(self.url + "/v1/cke/native-progress", timeout=5) as progress:
                 self.assertEqual(json.load(progress)["schema"], "cke.native_progress.v1")
             with self.assertRaises(HTTPError) as error:
@@ -144,6 +145,12 @@ class NativeHTTP(unittest.TestCase):
             self.assertEqual(self.post(f"/v1/responses/{rid}/cancel")["status"], "cancelling")
             terminal = [json.loads(line[6:]) for line in f if line.startswith(b"data: ")][-1]
             self.assertEqual(terminal["type"], "response.cancelled")
+        with urlopen(self.url + "/v1/responses/" + rid, timeout=5) as stored:
+            self.assertEqual(json.load(stored)["status"], "cancelled")
+        with self.assertRaises(HTTPError) as error:
+            self.post("/v1/responses/" + rid + "/cancel")
+        self.assertEqual(error.exception.code, 409)
+        error.exception.close()
         self.assertEqual(self.post(input="after", max_output_tokens=2)["output_text"], "xx")
 
     def test_generated_dialogue(self):

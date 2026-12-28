@@ -1,5 +1,9 @@
 /* Optional loopback host. Keep tokenization, chat formatting, sampling and
- * model lifecycle in the existing v8 session. One request runs at a time. */
+ * model lifecycle in the existing v8 session. Each lane admits one active request. */
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+#include <poll.h>
 #include "ck_http_v8.h"
 #include "ck_http_batch_v8.h"
 #include <arpa/inet.h>
@@ -51,6 +55,17 @@ static enum MHD_Result reply(struct MHD_Connection *c, unsigned status, const ch
     enum MHD_Result result = MHD_queue_response(c, status, response);
     MHD_destroy_response(response);
     return result;
+}
+
+/* Same opaque ID shape as the Python host. Never recycle PIDs as keys
+ * across restarts. These identifiers still require trusted loopback. */
+static int new_id(char *out, const char *prefix) {
+    unsigned char bytes[12];
+    if (getentropy(bytes, sizeof bytes)) return -1;
+    memcpy(out, prefix, 5);
+    for (size_t i = 0; i < sizeof bytes; ++i)
+        snprintf(out + 5 + 2*i, 3, "%02x", bytes[i]);
+    return 0;
 }
 
 static const char *string_field(json_object *obj, const char *key) {
@@ -126,6 +141,7 @@ typedef struct TextHost {
 
 typedef struct {
     TextHost *host;
+    int client_fd;
     int fd[2], started, event, chat, include_usage;
     pthread_t thread;
     char id[64];
@@ -275,6 +291,18 @@ static void finish_events(Stream *s, json_object *body, json_object *message,
 static ssize_t read_events(void *cls, uint64_t pos, char *buf, size_t max) {
     (void)pos;
     Stream *s = cls;
+    /* Waiting only for the next model event hides client disconnects
+     * throughout long prefills. Observe closure without consuming HTTP data. */
+    if (s->client_fd >= 0) {
+        struct pollfd fds[] = {{.fd=s->fd[0], .events=POLLIN},
+                               {.fd=s->client_fd, .events=0}};
+#ifdef POLLRDHUP
+        fds[1].events = POLLRDHUP;
+#endif
+        int rc;
+        do { rc = poll(fds, 2, -1); } while (rc < 0 && errno == EINTR);
+        if (rc < 0 || fds[1].revents) return MHD_CONTENT_READER_END_WITH_ERROR;
+    }
     ssize_t n;
     do { n = recv(s->fd[0], buf, max, 0); } while (n < 0 && errno == EINTR);
     return n > 0 ? n : MHD_CONTENT_READER_END_OF_STREAM;
@@ -348,6 +376,32 @@ static void free_job(Job *job) {
     free(job);
 }
 
+static void store_result(Job *job, json_object *body) {
+    if (job->store) {
+        TextHost *host = job->host;
+        const char *id = job->id;
+        const char *json = json_object_to_json_string(body);
+        json_object *text = json_object_object_get(body, "output_text");
+        TextHost *storage = host->store_host;
+        pthread_mutex_lock(&storage->lock);
+        unsigned index = storage->next++ % 16;
+        free(storage->stored[index]);
+        storage->stored[index] = strdup(json);
+        json_object_put(storage->turns[index]);
+        storage->turns[index] = NULL;
+        if (storage->stored[index] && job->turns && string_field(body, "output_text")) {
+            /* Transfer exclusive ownership before the peer can evict this
+             * entry. No json-c refcount is shared with the SSE producer. */
+            json_object_array_add(job->turns, json_object_new_string_len(
+                json_object_get_string(text), json_object_get_string_len(text)));
+            storage->turns[index] = job->turns;
+            job->turns = NULL;
+        }
+        strcpy(storage->keys[index], id);
+        pthread_mutex_unlock(&storage->lock);
+    }
+}
+
 static int is_cancelled(void *arg) {
     TextHost *host = arg;
     pthread_mutex_lock(&host->lock);
@@ -393,6 +447,9 @@ static enum MHD_Result execute(Job *job, struct MHD_Connection *c) {
             json_object_object_add(failure, "model", json_object_new_string("local"));
             json_object_object_add(failure, "id", json_object_new_string(id));
             json_object_object_add(failure, "status", json_object_new_string(cancelled ? "cancelled" : "failed"));
+            json_object_object_add(failure, "object", json_object_new_string("response"));
+            json_object_object_add(failure, "output", json_object_new_array());
+            store_result(job, failure);
             response_event(stream, cancelled ? "response.cancelled" : "response.failed", failure);
             json_object_put(failure);
             return MHD_NO;
@@ -448,21 +505,7 @@ static enum MHD_Result execute(Job *job, struct MHD_Connection *c) {
     json_object_object_add(body, "temperature", json_object_new_double(request.temperature));
     json_object_object_add(body, "top_p", json_object_new_double(request.top_p));
     const char *json = json_object_to_json_string(body);
-    if (job->store) {
-        TextHost *storage = host->store_host;
-        pthread_mutex_lock(&storage->lock);
-        unsigned index = storage->next++ % 16;
-        free(storage->stored[index]);
-        storage->stored[index] = strdup(json);
-        json_object_put(storage->turns[index]);
-        storage->turns[index] = NULL;
-        if (storage->stored[index] && job->turns && string_field(body, "output_text")) {
-            json_object_array_add(job->turns, json_object_get(text));
-            storage->turns[index] = json_object_get(job->turns);
-        }
-        strcpy(storage->keys[index], id);
-        pthread_mutex_unlock(&storage->lock);
-    }
+    store_result(job, body);
     if (stream) finish_events(stream, body, message, content, status);
     if (job->chat && !stream) {
         json_object *data = json_tokener_parse(
@@ -509,6 +552,9 @@ static enum MHD_Result start_stream(Job *job, struct MHD_Connection *c, int chat
     }
     struct timeval timeout = {.tv_sec = 10};
     setsockopt(s->fd[1], SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));
+    const union MHD_ConnectionInfo *info =
+        MHD_get_connection_info(c, MHD_CONNECTION_INFO_CONNECTION_FD);
+    s->client_fd = info ? info->connect_fd : -1;
     s->host = job->host;
     s->job = job;
     s->chat = chat_mode;
@@ -672,8 +718,12 @@ static enum MHD_Result responses(TextHost *host, struct MHD_Connection *c,
         free_job(job);
         return MHD_NO;
     }
+    if (new_id(job->id, "resp_")) {
+        free_job(job);
+        return MHD_NO;
+    }
     pthread_mutex_lock(&host->lock);
-    snprintf(job->id, sizeof(job->id), "resp_%ld_%u_%llu", (long)getpid(), host->lane, ++host->sequence);
+    ++host->sequence;
     strcpy(host->active, job->id);
     pthread_mutex_unlock(&host->lock);
     if (streaming) {
@@ -943,7 +993,10 @@ static enum MHD_Result conversation(TextHost *host, struct MHD_Connection *c,
     if (create) {
         index = host->created % 16;
         char id[64];
-        snprintf(id, sizeof id, "conv_%08lx%016llx", (unsigned long)getpid(), host->created+1);
+        if (new_id(id, "conv_")) {
+            pthread_mutex_unlock(&host->lock);
+            return MHD_NO;
+        }
         candidate = json_tokener_parse("{\"object\":\"conversation\",\"items\":[]}");
         json_object_object_add(candidate, "id", json_object_new_string(id));
         json_object_object_add(candidate, "created_at", json_object_new_int64(time(NULL)));
@@ -1019,12 +1072,7 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
     if (!strcmp(method, "GET") && !strcmp(path, "/v1/models/local"))
         return reply(c, 200, "{\"id\":\"local\",\"object\":\"model\"}");
     if (host->session && !strncmp(path, "/v1/responses/", 14))
-    {
-        char prefix[48];
-        snprintf(prefix, sizeof prefix, "resp_%ld_1_", (long)getpid());
-        int second = host->text.batch && !strncmp(path + 14, prefix, strlen(prefix));
-        return lookup(second ? &host->second : &host->text, c, method, path + 14);
-    }
+        return lookup(host->text.batch ? &host->second : &host->text, c, method, path + 14);
     static const char observe[] = "/v1/cke/batch-observation";
     if (host->text.batch && !strcmp(method, "GET") &&
         !strncmp(path, observe, sizeof observe - 1)) {
