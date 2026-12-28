@@ -9,6 +9,50 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def test_avx512_staging_against_strided_control(tmp_path):
+    """Compare the same keys with and without padding across 32-key tile edges."""
+    import shutil
+    if not shutil.which("gcc") or not Path("/proc/cpuinfo").exists() or (
+            "avx512f" not in Path("/proc/cpuinfo").read_text()):
+        pytest.skip("requires native GCC AVX512F")
+    source = tmp_path / "staging.c"
+    source.write_text(r"""#include "src/kernels/attention_kernels.c"
+#include <string.h>
+int main(void) {
+    static float q[64], k[257*64], v[257*64], kp[257*80], vp[257*80], a[64], b[80];
+    void (*volatile query)(const float *,const float *,const float *,int,int,int,float,float *) =
+        attention_flash_query_causal_avx512;
+    for (int i = 0; i < 64; ++i) q[i] = sinf(i+1);
+    for (int i = 0; i < 257*64; ++i) {
+        int offset = i/64*80 + i%64;
+        kp[offset] = k[i] = cosf(i*0.007f);
+        vp[offset] = v[i] = sinf(i*0.017f);
+    }
+    for (int trial = 0; trial < 3; ++trial) {
+        if (trial) for (int i = 0; i < 257; ++i) {
+            memset(k+i*64, 0, 64*sizeof(float));
+            k[i*64] = trial == 1 ? i*0.08f : 0;
+            memcpy(kp+i*80, k+i*64, 64*sizeof(float));
+        }
+        for (int n = 31; n <= 257; ++n) {
+            query(q,k,v,n,64,64,0.125f,a);
+            query(q,kp,vp,n,64,80,0.125f,b);
+            if (memcmp(a,b,sizeof a)) {
+                fprintf(stderr,"trial=%d count=%d\n",trial,n);
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+""")
+    binary = tmp_path / "staging"
+    subprocess.run(["gcc", "-I.", "-Iinclude", "-O3", "-march=native", "-fno-math-errno",
+                    "-ffunction-sections", "-fdata-sections", str(source), "-Wl,--gc-sections",
+                    "-lm", "-o", str(binary)], cwd=ROOT, check=True)
+    subprocess.run([str(binary)], check=True)
+
+
 @pytest.fixture(scope="module")
 def engine():
     subprocess.run(["make", "-s", "build/libckernel_engine.so"], cwd=ROOT, check=True)

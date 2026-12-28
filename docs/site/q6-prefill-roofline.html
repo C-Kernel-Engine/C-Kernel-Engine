@@ -1306,6 +1306,15 @@ make performance-planner-discovery PLAN_QUERY=cache PLAN_FORMAT=json</code></pre
     Effective payload bandwidth counts packed blocks and output once. Warm cache reuse
     can make it exceed measured DRAM bandwidth. The planner leaves dispatch unchanged.</p>
 
+  <h2 id="causal64">Stage independent FP32 attention scores</h2>
+  <p>For contiguous 64-wide AVX-512 causal queries with at least 32 keys,
+    stage up to 32 dot products and weights. Update the running maximum,
+    denominator and value vectors in key order. Round the rescaled denominator
+    before adding one. A fused multiply-add at this boundary changed final logits.
+    Padded rows keep the generic path. Compare both with
+    <code>python -m pytest tests/test_v8_causal_fp32_attention.py -k staging</code>
+    on an AVX-512 host. Time identical token IDs with the same engine build flags,
+    CPU affinity and KV precision. Compare full last-token logits before timing claims.</p>
   <h2 id="calibration">Calibrate one CPU placement</h2>
   <p>Use one logical CPU from each physical core in a single L3 domain.
     Set the thread count equal to the CPU count. Calibrate each CCD separately.
