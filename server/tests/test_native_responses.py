@@ -31,6 +31,9 @@ class NativeHTTP(unittest.TestCase):
             finally:
                 del sys.path[:2]
             contract = json.loads((ROOT / "version/v8/circuits/qwen2.json").read_text())["contract"]
+            if generated == "preamble":
+                contract["chat_contract"].update(assistant_history_preamble="<think>\n",
+                    assistant_generation_prefix="<|im_start|>assistant\n<think>\n")
             source = folder / "chat.c"
             source.write_text("#include <string.h>\n#define CK_EXPORT\n" +
                               _generate_chat_contract_c_api(contract["chat_contract"]))
@@ -262,6 +265,28 @@ class NativeHTTP(unittest.TestCase):
         self.assertEqual(error.exception.code, 409)
         error.exception.close()
         self.assertEqual(self.post(input="after", max_output_tokens=2)["output_text"], "xx")
+
+    def test_required_turns_rejects_old_model_before_listen(self):
+        old = self.start(False)
+        check = subprocess.run([HOST, "--server", old, "--port", "24539"],
+                               env={"CK_NATIVE_REQUIRE_TURNS": "1", "PATH": "/no-python",
+                                    "LD_LIBRARY_PATH": os.getenv("LD_LIBRARY_PATH", "")},
+                               capture_output=True, timeout=5)
+        self.assertNotEqual(check.returncode, 0)
+        self.assertIn(b"Multi-turn formatting unavailable", check.stderr)
+
+    def test_declared_preamble_replay(self):
+        self.start(False, generated="preamble", CK_NATIVE_REQUIRE_TURNS="1",
+                   CK_NATIVE_RESIDENT_SLOTS="1")
+        first = self.post(input="Hi", store=True, max_output_tokens=3)
+        second = self.post(input="Next", previous_response_id=first["id"], max_output_tokens=2)
+        self.assertEqual(second["usage"]["input_tokens_details"]["cached_tokens"],
+                         first["performance"]["prefix_cache"]["committed_tokens"])
+        for lead in ("", "<think>\n"):
+            cold = self.post(input=[dict(role="user", content="Hi"),
+                                    dict(role="assistant", content=lead + first["output_text"]),
+                                    dict(role="user", content="Next")], max_output_tokens=2)
+            self.assertEqual(second["usage"]["input_tokens"], cold["usage"]["input_tokens"])
 
     def test_generated_dialogue(self):
         folder = self.start(False, generated=True)

@@ -1333,6 +1333,15 @@ int ck_http_v8(const CKSessionConfigV8 *config, int port) {
         host.text.batch = host.second.batch = &batch;
         host.second.raw = host.text.raw;
     }
+    const char *require_turns = getenv("CK_NATIVE_REQUIRE_TURNS");
+    if (require_turns && strcmp(require_turns, "0")) {
+        const char *probe[] = {"first", "answer", "next"};
+        if (strcmp(require_turns, "1") || host.text.raw ||
+            ck_session_v8_format_turns(session, NULL, probe, 3, NULL, 0) <= 0) {
+            fprintf(stderr, "Multi-turn formatting unavailable. Regenerate IR and model library.\n");
+            goto bad_config;
+        }
+    }
     int rc = run_server(&host, port);
     for (int i = 0; i < host.text.slots; ++i) forget(&host.text.history[i]);
     for (int i = 0; i < 16; ++i) {
