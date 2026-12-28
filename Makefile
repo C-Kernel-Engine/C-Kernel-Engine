@@ -8429,6 +8429,10 @@ v7-visualizer-generated-e2e:
 		$(if $(RUN),--run $(RUN),) \
 		--json-out $(V7_REPORT_DIR)/visualizer_generated_e2e_latest.json
 
+.PHONY: test-v8-ir-browser
+test-v8-ir-browser:
+	@PYTHON="$(PYTHON)" node tests/test_v8_ir_operator.cjs $(if $(RUN),"$(RUN)/ir_report.html",)
+
 v8-visualizer-health:
 	@$(PYTHON) -m pytest -q tests/test_v8_ir_visualizer_discovery.py
 	@echo "Running visualizer health checks..."

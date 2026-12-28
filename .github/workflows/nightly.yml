@@ -28,6 +28,25 @@ permissions:
   pages: write
 
 jobs:
+  ir-operator-browser:
+    name: Offline IR operator views
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test generated reports with the runner's Chrome
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ir-browser" --ignore-scripts --no-audit --no-fund playwright-core@1.66.1
+          export NODE_PATH="$RUNNER_TEMP/ir-browser/node_modules"
+          CHROME="$(command -v google-chrome)" make PYTHON=python test-v8-ir-browser
+
   declaration-standards:
     name: v8 kernel map and circuit standards
     runs-on: ubuntu-22.04
