@@ -230,7 +230,8 @@ report.print_report()
         runner = _load_runner()
         dashboard = runner.MAKE_TARGETS["v8_architecture_contracts"]
         gate = runner.MAKE_TARGETS["v8_kernel_map_contracts"]
-        self.assertGreaterEqual(gate["timeout_sec"], dashboard["timeout_sec"])
+        self.assertEqual(gate["timeout_sec"], dashboard["timeout_sec"])
+        self.assertGreater(gate["timeout_sec"], 900)
         for status in ("pass", "timeout", "skip", "fail", None):
             prior = [] if status is None else [mock.Mock(
                 execution_kind="make", execution_id=gate["target"], execution_args=[], status=status)]
@@ -239,11 +240,12 @@ report.print_report()
                 runner.run_make_target(dashboard, prior_results=prior)
             flags = ["-o", gate["target"]] if status == "pass" else []
             self.assertEqual(run.call_args.args[0], ["make", *flags, dashboard["target"]])
+            self.assertEqual(run.call_args.kwargs["timeout"], dashboard["timeout_sec"])
 
     def test_map_timeout_preserves_bounded_public_progress_only(self):
         runner = _load_runner()
         gate = runner.MAKE_TARGETS["v8_kernel_map_contracts"]
-        error = subprocess.TimeoutExpired("make", 900, output=b"x" * 50000 + b"last test", stderr=b"detail")
+        error = subprocess.TimeoutExpired("make", gate["timeout_sec"], output=b"x" * 50000 + b"last test", stderr=b"detail")
         with mock.patch.object(runner.subprocess, "run", side_effect=error):
             result = runner.run_make_target(gate)
             private = runner.run_make_target(dict(gate, redact_output=True))

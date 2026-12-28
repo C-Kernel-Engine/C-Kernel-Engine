@@ -849,7 +849,7 @@ def _generate_chat_contract_c_api(
     chat_contract: Optional[Dict[str, Any]],
     special_tokens: Optional[Dict[str, Any]] = None,
 ) -> str:
-    """Emit the native single-turn formatter from declarative circuit metadata."""
+    """Emit the native text formatters from declarative circuit metadata."""
     if not isinstance(chat_contract, dict):
         return ""
 
@@ -918,6 +918,16 @@ def _generate_chat_contract_c_api(
     if bool((special_tokens or {}).get("add_bos_token", False)):
         bos_prefix = ""
 
+    # Only expose historical turns when the contract defines their delimiters.
+    history_prefix = str((turn_prefix_by_role or {}).get("assistant", turn_prefix)
+                         if isinstance(turn_prefix_by_role, dict) else turn_prefix)
+    history_suffix = str((turn_suffix_by_role or {}).get("assistant", turn_suffix)
+                         if isinstance(turn_suffix_by_role, dict) else turn_suffix)
+    history_enabled = bool(history_prefix and history_suffix and (
+        "{role}" in history_prefix or isinstance(turn_prefix_by_role, dict)
+        and "assistant" in turn_prefix_by_role))
+    history_prefix = history_prefix.replace("{role}", str(role_labels.get("assistant") or "assistant"))
+
     def lit(value: str) -> str:
         return _c_string_literal(value)
 
@@ -967,12 +977,12 @@ CK_EXPORT int ck_model_has_chat_template(void) {{
 /* Return the required byte count excluding NUL. A NULL/zero-capacity output is
  * a size query. Return a negative required count when the supplied buffer is
  * too small. */
-CK_EXPORT int ck_model_format_chat(const char *system_text,
-                                   const char *user_text,
-                                   char *output,
-                                   int output_capacity) {{
+CK_EXPORT int ck_model_format_turns(const char *system_text,
+                                    const char *const *turns, int count,
+                                    char *output, int output_capacity) {{
+    if (!turns || count < 1 || !(count & 1) || count > 255 ||
+        (count > 1 && !{int(history_enabled)})) return -1;
     const char *system_value = system_text ? system_text : "";
-    const char *user_value = user_text ? user_text : "";
     if (!system_value[0] && {1 if inject_default_system else 0}) {{
         system_value = {lit(default_system)};
     }}
@@ -987,22 +997,38 @@ CK_EXPORT int ck_model_format_chat(const char *system_text,
         position = ck_model_chat_append(output, output_capacity, position, system_value);
         position = ck_model_chat_append(output, output_capacity, position, {lit(system_suffix)});
     }}
-    position = ck_model_chat_append(output, output_capacity, position, {lit(user_prefix)});
-    if ((system_value[0] || {1 if system_content_prefix else 0}) &&
-        !strcmp({lit(system_mode)}, "prepend_first_user")) {{
-        position = ck_model_chat_append(output, output_capacity, position, {lit(system_content_prefix)});
-        position = ck_model_chat_append(output, output_capacity, position, system_value);
-        if (user_value[0]) {{
-            position = ck_model_chat_append(output, output_capacity, position, {lit(system_separator)});
+    for (int turn = 0; turn < count; ++turn) {{
+        const char *user_value = turns[turn];
+        if (!user_value) return -1;
+        if (turn & 1) {{
+            position = ck_model_chat_append(output, output_capacity, position, {lit(history_prefix)});
+            position = ck_model_chat_append(output, output_capacity, position, user_value);
+            position = ck_model_chat_append(output, output_capacity, position, {lit(history_suffix)});
+            continue;
         }}
+        position = ck_model_chat_append(output, output_capacity, position, {lit(user_prefix)});
+        if (!turn && (system_value[0] || {1 if system_content_prefix else 0}) &&
+            !strcmp({lit(system_mode)}, "prepend_first_user")) {{
+            position = ck_model_chat_append(output, output_capacity, position, {lit(system_content_prefix)});
+            position = ck_model_chat_append(output, output_capacity, position, system_value);
+            if (user_value[0]) {{
+                position = ck_model_chat_append(output, output_capacity, position, {lit(system_separator)});
+            }}
+        }}
+        if (turn == count - 1) {user_guard}position = ck_model_chat_append(output, output_capacity, position, {lit(last_user_prefix)});
+        position = ck_model_chat_append(output, output_capacity, position, user_value);
+        position = ck_model_chat_append(output, output_capacity, position, {lit(user_suffix)});
     }}
-    {user_guard}position = ck_model_chat_append(output, output_capacity, position, {lit(last_user_prefix)});
-    position = ck_model_chat_append(output, output_capacity, position, user_value);
-    position = ck_model_chat_append(output, output_capacity, position, {lit(user_suffix)});
     position = ck_model_chat_append(output, output_capacity, position, {lit(assistant_prefix)});
     if (!output || output_capacity <= 0) return position;
     if (position >= output_capacity) return position > 0 ? -position : -1;
     return position;
+}}
+
+CK_EXPORT int ck_model_format_chat(const char *system_text, const char *user_text,
+                                   char *output, int output_capacity) {{
+    const char *one[] = {{user_text ? user_text : ""}};
+    return ck_model_format_turns(system_text, one, 1, output, output_capacity);
 }}
 """
 
