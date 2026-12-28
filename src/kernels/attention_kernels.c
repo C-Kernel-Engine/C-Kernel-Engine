@@ -2353,6 +2353,35 @@ static void attention_flash_query_causal_exact_prerounded_f16kv(
 
     float sum = 0.0f;
     float max_score = -INFINITY;
+    /* Stage independent key dots. Keep the online max, exponential,
+     * denominator and value updates in absolute key order. */
+    if (precision && rounded_kv && head_dim == 128) {
+        const int scaled = precision == CK_CAUSAL_FP32_QUERY_SCALE;
+        for (int j = 0; j < kv_tokens; ) {
+            float scores[8];
+            const int count = kv_tokens - j < 8 ? kv_tokens - j : 8;
+            for (int i = 0; i < count; ++i) {
+                const float *key = k_head + (size_t)(j+i) * aligned_head_dim;
+                const float dot = ck_attention_dot_fp32_query(q_vec, key, 128, 1,
+                                                               scaled ? scale : 1.0f);
+                scores[i] = scaled ? dot : dot * scale;
+            }
+            for (int i = 0; i < count; ++i) {
+                const float *value = v_head + (size_t)(j+i) * aligned_head_dim;
+                float a = 1.0f, b = 1.0f;
+                if (scores[i] > max_score) {
+                    a = isfinite(max_score) ? expf(max_score - scores[i]) : 0.0f;
+                    max_score = scores[i];
+                    for (int d = 0; d < 128; ++d) out_vec[d] *= a;
+                } else {
+                    b = expf(scores[i] - max_score);
+                }
+                for (int d = 0; d < 128; ++d) out_vec[d] = fmaf(b, value[d], out_vec[d]);
+                sum = fmaf(sum, a, b);
+            }
+            j += count;
+        }
+    } else
     for (int j = 0; j < kv_tokens; ++j) {
         const float *k_vec = k_head + (size_t)j * (size_t)aligned_head_dim;
         const float *v_vec = v_head + (size_t)j * (size_t)aligned_head_dim;
