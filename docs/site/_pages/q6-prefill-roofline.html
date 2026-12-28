@@ -6,6 +6,27 @@ permalink: /q6-prefill-roofline/
 
 <div class="container">
   <h1>Q6_K Prefill Roofline Notes</h1>
+  <section id="resident-q4">
+    <h2>Retain model-owned Q4_K prefill weights across requests</h2>
+    <p>Set <code>CK_PREFILL_RETAIN_Q4_X8=1</code> before loading a regenerated v8
+      runtime to retain the dense VNNI x8 weights admitted at model initialization.
+      Leave it unset or set it to zero for the usual release after prefill.
+      The existing kernel map limits load-time preparation to 2 GiB.
+      Retained packs share the model lifetime and can coexist with decode packs.
+      Budget the extra memory per process. Use immutable weights and unload the
+      model before replacing them. Explicit cache clear and shutdown free all packs.</p>
+    <p>Lazy packs, routed expert packs and other layouts still expire after prefill.
+      This setting preserves weight transforms across independent requests.
+      KV and recurrent state still follow their own reset rules.</p>
+    <p>Test repeated requests in a single process. Reset sequence state and replay
+      identical token IDs. Compare final logits, warm prefill latency, decode latency
+      and peak RSS. Record user cycles only during the measured phase and inspect
+      <code>pack_q4_k_to_packed_vnni_x8</code>. On an eight-core Ryzen 9950X3D
+      placement, Nanbeige4.1 3B Q4_K_M prefill at 100 synthetic tokens fell from 488
+      to 343 ms. At 1,000 tokens the medians were 3.88 and 3.90 seconds.
+      The final logits were byte-identical between CKE configurations at both lengths.
+      Recheck the memory tradeoff on the actual request mix.</p>
+  </section>
   <section id="vision-comparison">
     <h2>Compare CPU vision runtimes and resident replay</h2>
     <p>Run the same receipt question through four local CLIs on Linux. Provision the
