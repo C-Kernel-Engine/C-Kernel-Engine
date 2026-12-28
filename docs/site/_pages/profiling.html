@@ -675,6 +675,29 @@ tokenization and cache reset are excluded. Ratios require stable logits, five ma
 top tokens and at most 1% relative L2 error per step. Sequential cohorts experience
 different host loads and always remain unscored. They cannot promote a dispatch profile.</p>
 
+<h3 id="dense-context">Measure a continuous 16K token history</h3>
+<p>Rebuild the reference adapter with append support. Keep the verified model
+pins, loader environment and CPU affinity from the dense example. Run each
+engine separately on an idle host. Use a fresh directory for each pair.</p>
+<pre><code>mkdir history
+export CK_PERFORMANCE_LEDGER="$PWD/history/planner.sqlite3" OPENBLAS_NUM_THREADS=1
+taskset -c 8-15 python benchmarks/dense_context.py cke "$MODEL_SO" "$CK_SESSION_GGUF" \
+    --bundle "$CK_SESSION_BUNDLE" --directory history &gt; history/cke.jsonl
+taskset -c 8-15 python benchmarks/dense_context.py llama.cpp "$CK_SESSION_LLAMA" "$CK_SESSION_GGUF" \
+    --directory history &gt; history/llama.jsonl
+python benchmarks/report_dense_context.py history &gt; history/report.json</code></pre>
+<p>Both engines consume the same sequence of IDs, 100 plus the absolute position
+modulo 97. They append up to 512 tokens per call and decode 32 forced tokens at
+512, 4096, 8192 and 16352 occupied positions. The final decode fills the 16384-token
+window. Earlier decode tokens count toward each subsequent checkpoint. The append
+rate covers only the prompt chunks since the preceding decode block. This measures
+a growing session. A single large prefill can use a different kernel schedule.</p>
+<p>Keep the ledger, logs and content-addressed FP32 logits together. Replay verifies
+every chunk's final logits and every decode vector. It withholds the phase ratio
+on any top-token disagreement or relative L2 error over 1%. Worker wait is summed
+across threads and can exceed wall time. A single sequential run cannot establish a
+repeatable speedup or measure answer quality.</p>
+
 <h2 id="ordered-q8">Compile and recheck an ordered Q8 prefill profile</h2>
 <p>The ordered route shares eight weight columns across four rows while retaining
 the x4 kernel’s eight FP32 accumulators and addition order. The separate block16
