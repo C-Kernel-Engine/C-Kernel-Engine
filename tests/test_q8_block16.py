@@ -29,20 +29,22 @@ def test_native_block16(tmp_path):
 #include <vector>
 #include <cstring>
 #include <cstdint>
-#include "q8_block16.hpp"
-extern "C" void run(const void *a, const void *w, float *out, int m, int n, int k) {
-    block16(a, w, nullptr, out, m, n, k);
+#include "q8_block16.h"
+extern "C" int run(const void *a, const void *w, const float *bias, float *out, int m, int n, int k) {
+    return ck_q8_block16(a, w, bias, out, m, n, k);
 }
 """
     so = tmp_path/'block.so'
-    include = Path(__file__).resolve().parents[1]/'benchmarks'
+    include = Path(__file__).resolve().parents[1]/'src'/'kernels'
     subprocess.run(['g++', '-O3', '-march=native', '-I', str(include), '-shared', '-fPIC',
                     '-x', 'c++', '-', '-o', str(so)], input=source, text=True, check=True)
     fn = ct.CDLL(str(so)).run
-    fn.argtypes = [ct.c_void_p]*3 + [ct.c_int]*3
-    fn.restype = None
+    fn.argtypes = [ct.c_void_p]*4 + [ct.c_int]*3
+    fn.restype = ct.c_int
+    for shape in [(7, 16, 32), (8, 17, 32), (8, 16, 31), (8, 16, 3104)]:
+        assert not fn(None, None, None, None, *shape)
     rng = np.random.default_rng(76)
-    for m, n, k in [(8, 16, 256), (32, 48, 1024), (128, 64, 2048)]:
+    for m, n, k in [(8, 16, 256), (32, 48, 1024), (128, 64, 2048), (16, 16, 3072)]:
         def blocks(rows):
             raw = rng.integers(-128, 128, (rows, k//32, 34), dtype=np.int8)
             raw[:, :, :2].view(np.float16)[:] = rng.uniform(-1, 1, (rows, k//32, 1))
@@ -55,6 +57,10 @@ extern "C" void run(const void *a, const void *w, float *out, int m, int n, int 
             da, dw = [v[:, b, :2].view(np.float16).astype(float) for v in (a, w)]
             expected = (expected + dot * (da * dw.T)).astype(np.float32)
         out = np.full(m*n+2, np.nan, dtype=np.float32)
-        fn(a.ctypes.data, w.ctypes.data, out[1:].ctypes.data, m, n, k)
-        assert np.isnan(out[[0,-1]]).all()
-        np.testing.assert_array_equal(out[1:-1], expected.ravel())
+        for bias in (None, rng.standard_normal(n).astype(np.float32)):
+            out.fill(np.nan)
+            assert fn(a.ctypes.data, w.ctypes.data, None if bias is None else bias.ctypes.data,
+                      out[1:].ctypes.data, m, n, k)
+            assert np.isnan(out[[0,-1]]).all()
+            ref = expected if bias is None else expected + bias
+            np.testing.assert_array_equal(out[1:-1], ref.ravel())

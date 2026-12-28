@@ -13,7 +13,7 @@
 #ifdef CK_BENCH_CKE
 #include <dlfcn.h>
 #ifdef CK_BENCH_Q8_BLOCK16
-#include "q8_block16.hpp"
+#include "../src/kernels/q8_block16.h"
 #endif
 #else
 #ifndef CK_BENCH_IK
@@ -85,7 +85,9 @@ int main(int argc, char **argv) {
     auto gemm = reinterpret_cast<Gemm>(dlsym(lib, names[format]));
 #ifdef CK_BENCH_Q8_BLOCK16
     if (format != 3 || m % 8 || n % 16 || k > 2048) return 2;
-    gemm = block16;
+    gemm = [](const void *a, const void *w, const float *bias, float *c, int m, int n, int k) {
+        if (!ck_q8_block16(a, w, bias, c, m, n, k)) std::abort();
+    };
 #endif
     auto pack = reinterpret_cast<Pack>(dlsym(lib, format < 5 ? "quantize_row_q8_0" : "quantize_row_q8_k"));
     if (!gemm || !pack) return 3;
