@@ -61,6 +61,26 @@ int main(void) {
 
 class PortableTrainingRuntime(unittest.TestCase):
 
+    def test_runtime_state_has_one_owner(self):
+        compiler = workflow._load_module(
+            "cke_portable_state_test", ROOT / "version/v8/scripts/train_runtime_v8.py"
+        )
+        summary = {"declared_kernel_providers": {"projection": "external_projection"}}
+        files = ["src/kernels/linear_rows_checked.c", "src/ckernel_strict.c", "src/ck_threadpool.c"]
+        registry = {"kernels": [{"id": "projection", "impl": {"sources": files}}]}
+        for exports, expected in (
+            ("", files),
+            ("0000 T ck_set_strict_parity", [files[0], files[2]]),
+            ("0000 T ck_set_strict_parity\n0010 T ck_threadpool_global", [files[0]]),
+        ):
+            with self.subTest(exports=exports), patch.object(
+                compiler.subprocess, "check_output", return_value=exports
+            ):
+                self.assertEqual(
+                    compiler._resolve_training_provider_sources(summary, registry, Path("engine")),
+                    sorted(ROOT / file for file in expected),
+                )
+
     def test_provider_dependency_resolution_rejects_missing_contracts(self):
         compiler = workflow._load_module(
             "cke_portable_dependency_test", ROOT / "version/v8/scripts/train_runtime_v8.py"

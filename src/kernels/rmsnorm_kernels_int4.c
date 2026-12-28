@@ -32,14 +32,14 @@ static inline int8_t decode_int4(uint8_t packed, int index)
     return nibble;
 }
 
-static inline uint8_t encode_int4_nibble(int8_t value)
+static inline uint8_t encode_int4_nibble(float value)
 {
     if (value > 7) {
         value = 7;
     } else if (value < -8) {
         value = -8;
     }
-    return (uint8_t)(value & 0x0F);
+    return (uint8_t)(lrintf(value) & 0x0F);
 }
 
 static void convert_int4_to_float(const uint8_t *src,
@@ -61,7 +61,7 @@ static void convert_float_to_int4(const float *src,
         dst[i] = 0;
     }
     for (size_t i = 0; i < count; ++i) {
-        uint8_t quant = encode_int4_nibble((int8_t)lrintf(src[i]));
+        uint8_t quant = encode_int4_nibble(src[i]);
         size_t byte_idx = i >> 1;
         if ((i & 1) == 0) {
             dst[byte_idx] = (dst[byte_idx] & 0xF0) | quant;

@@ -1,0 +1,189 @@
+{
+  "id": "gemm_backward_bf16_mixed",
+  "op": "gemm_backward_bf16_mixed",
+  "operation_interface": "gemm_backward_bf16_mixed.v1",
+  "variant": "bf16",
+  "quant": {
+    "weight": "none",
+    "activation": "bf16",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "d_output",
+      "dtype": "bf16",
+      "shape": [
+        "tokens",
+        "out_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "input",
+      "dtype": "bf16",
+      "shape": [
+        "tokens",
+        "in_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "weight",
+      "dtype": "bf16",
+      "shape": [
+        "out_dim",
+        "in_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "d_input",
+      "dtype": "fp32",
+      "shape": [
+        "tokens",
+        "in_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_weight",
+      "dtype": "fp32",
+      "shape": [
+        "out_dim",
+        "in_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_bias",
+      "dtype": "fp32",
+      "shape": [
+        "out_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "tokens",
+    "in_dim",
+    "out_dim"
+  ],
+  "modes": {
+    "training": true,
+    "backward": true,
+    "inference": false
+  },
+  "impl": {
+    "function": "gemm_backward_bf16_mixed",
+    "c_declaration": "void gemm_backward_bf16_mixed(const uint16_t *d_output, const uint16_t *input, const uint16_t *weight, float *d_input, float *d_weight, float *d_bias, int tokens, int in_dim, int out_dim);",
+    "sources": [
+      "src/kernels/gemm_kernels_bf16.c"
+    ],
+    "variants": [
+      {
+        "name": "default",
+        "requires": [],
+        "compile_flags": []
+      }
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "d_output",
+        "source": "activation:d_output",
+        "cast": "const uint16_t *",
+        "ports": [
+          "input:d_output"
+        ]
+      },
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const uint16_t *",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "weight",
+        "source": "activation:weight",
+        "cast": "const uint16_t *",
+        "ports": [
+          "input:weight"
+        ]
+      },
+      {
+        "name": "d_input",
+        "source": "output:d_input",
+        "cast": "float *",
+        "ports": [
+          "output:d_input"
+        ]
+      },
+      {
+        "name": "d_weight",
+        "source": "output:d_weight",
+        "cast": "float *",
+        "ports": [
+          "output:d_weight"
+        ]
+      },
+      {
+        "name": "d_bias",
+        "source": "output:d_bias",
+        "cast": "float *",
+        "ports": [
+          "output:d_bias"
+        ]
+      },
+      {
+        "name": "tokens",
+        "source": "runtime:tokens"
+      },
+      {
+        "name": "in_dim",
+        "source": "runtime:in_dim"
+      },
+      {
+        "name": "out_dim",
+        "source": "runtime:out_dim"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_provider_gradients.py"
+    ]
+  },
+  "notes": "BF16 operands. Returns FP32 input, weight and bias gradients."
+}

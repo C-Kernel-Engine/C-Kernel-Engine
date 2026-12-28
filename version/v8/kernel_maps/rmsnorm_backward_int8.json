@@ -1,0 +1,252 @@
+{
+  "id": "rmsnorm_backward_int8",
+  "op": "rmsnorm_backward_int8",
+  "operation_interface": "rmsnorm_backward_int8.v1",
+  "variant": "int8",
+  "quant": {
+    "weight": "fp32",
+    "activation": "int8",
+    "output": "int8"
+  },
+  "inputs": [
+    {
+      "name": "d_output",
+      "dtype": "i8",
+      "shape": [
+        "tokens",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "input",
+      "dtype": "i8",
+      "shape": [
+        "tokens",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "gamma",
+      "dtype": "fp32",
+      "shape": [
+        "d_model"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "rstd_cache",
+      "dtype": "fp32",
+      "shape": [
+        "tokens"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "d_input",
+      "dtype": "i8",
+      "shape": [
+        "tokens",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_gamma",
+      "dtype": "fp32",
+      "shape": [
+        "d_model"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [
+    {
+      "name": "scratch_d_output",
+      "dtype": "fp32",
+      "shape": [
+        "tokens",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "size_bytes": "4 * tokens * aligned_embed_dim",
+      "lifetime": "kernel_call",
+      "alignment": 4
+    },
+    {
+      "name": "scratch_input",
+      "dtype": "fp32",
+      "shape": [
+        "tokens",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "size_bytes": "4 * tokens * aligned_embed_dim",
+      "lifetime": "kernel_call",
+      "alignment": 4
+    },
+    {
+      "name": "scratch_d_input",
+      "dtype": "fp32",
+      "shape": [
+        "tokens",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "size_bytes": "4 * tokens * aligned_embed_dim",
+      "lifetime": "kernel_call",
+      "alignment": 4
+    }
+  ],
+  "dims": [
+    "tokens",
+    "d_model",
+    "aligned_embed_dim"
+  ],
+  "modes": {
+    "training": true,
+    "backward": true,
+    "inference": false
+  },
+  "impl": {
+    "function": "rmsnorm_backward_int8",
+    "c_declaration": "void rmsnorm_backward_int8(const int8_t *d_output, const int8_t *input, const float *gamma, const float *rstd_cache, int8_t *d_input, float *d_gamma, int tokens, int d_model, int aligned_embed_dim, float *scratch_d_output, float *scratch_input, float *scratch_d_input);",
+    "sources": [
+      "src/kernels/rmsnorm_kernels_int8.c",
+      "src/kernels/rmsnorm_kernels.c"
+    ],
+    "variants": [
+      {
+        "name": "default",
+        "requires": [],
+        "compile_flags": []
+      }
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "d_output",
+        "source": "activation:d_output",
+        "cast": "const int8_t *",
+        "ports": [
+          "input:d_output"
+        ]
+      },
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const int8_t *",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "gamma",
+        "source": "activation:gamma",
+        "cast": "const float *",
+        "ports": [
+          "input:gamma"
+        ]
+      },
+      {
+        "name": "rstd_cache",
+        "source": "activation:rstd_cache",
+        "cast": "const float *",
+        "ports": [
+          "input:rstd_cache"
+        ]
+      },
+      {
+        "name": "d_input",
+        "source": "output:d_input",
+        "cast": "int8_t *",
+        "ports": [
+          "output:d_input"
+        ]
+      },
+      {
+        "name": "d_gamma",
+        "source": "output:d_gamma",
+        "cast": "float *",
+        "ports": [
+          "output:d_gamma"
+        ]
+      },
+      {
+        "name": "tokens",
+        "source": "runtime:tokens"
+      },
+      {
+        "name": "d_model",
+        "source": "runtime:d_model"
+      },
+      {
+        "name": "aligned_embed_dim",
+        "source": "runtime:aligned_embed_dim"
+      },
+      {
+        "name": "scratch_d_output",
+        "source": "scratch:scratch_d_output",
+        "cast": "float *"
+      },
+      {
+        "name": "scratch_input",
+        "source": "scratch:scratch_input",
+        "cast": "float *"
+      },
+      {
+        "name": "scratch_d_input",
+        "source": "scratch:scratch_d_input",
+        "cast": "float *"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_provider_gradients.py"
+    ]
+  },
+  "notes": "Signed unit-scale int8 activations and upstream gradient. FP32 gamma gradient. Saturating rounded d_input. INT4 packs low nibble first across rows. Caller supplies contiguous rows and valid RMS cache."
+}
