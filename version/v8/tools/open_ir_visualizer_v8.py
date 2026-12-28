@@ -5133,7 +5133,7 @@ def load_model_data(
     from version.v8.tools.visualizer_components import build_component_inventory
     # Keep this view confined to the selected root, independent of legacy aliases.
     data["files"]["component_inventory"] = build_component_inventory(
-        run_dir if run_dir is not None else model_root, V8_ROOT / "circuits")
+        run_dir if run_dir is not None else model_root)
 
     print(f"  Loaded {len(loaded)} files")
     return data

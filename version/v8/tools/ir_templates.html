@@ -1,0 +1,83 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CKE · Circuit templates</title>
+<style>
+body{background:#191c21;color:#e9edf2;font:16px/1.5 system-ui;max-width:1100px;margin:auto;padding:3vw}
+a,h1{color:#ffbf45}select,input{font:inherit;max-width:100%;padding:.45rem}pre{white-space:pre-wrap;overflow-wrap:anywhere}
+        #declaredStructure { overflow-wrap:anywhere; }
+        #declaredStructure details { margin:.6rem 0; border-left:3px solid #489aca; padding-left:.8rem; }
+        #declaredStructure summary { cursor:pointer; font-weight:600; }
+        #declaredStructure details div { margin-top:.75rem; }
+        #declaredStructure ol { display:flex; flex-wrap:wrap; gap:.4rem; padding:0; list-style:none; margin:.4rem 0; }
+        #declaredStructure li { background:rgba(80,155,205,.14); border-radius:5px; padding:.35rem .55rem; font-family:monospace; max-width:100%; }
+
+</style>
+<a href="index.html#templates">← IR gallery</a>
+<h1>Circuit templates</h1>
+<p>Built-in declarations only. Branches and alternative operators depend on compilation settings.
+Use a model report to inspect its generated calls and memory.</p>
+<label for="componentsSearch">Filter</label>
+<input id="componentsSearch" type="search" placeholder="Family, block or operation">
+<label for="declaredCircuit">Circuit</label>
+<select id="declaredCircuit"></select>
+<div id="declaredStructure"></div>
+<details><summary>Declaration and source</summary><pre id="metadata"></pre></details>
+<script>
+const catalog = CATALOG_JSON;
+const select = document.getElementById('declaredCircuit');
+const search = document.getElementById('componentsSearch');
+function escapeHtml(value) {
+    const node = document.createElement('span');
+    node.textContent = String(value);
+    return node.innerHTML;
+}
+        function renderDeclaredCircuit() {
+            const select = document.getElementById('declaredCircuit');
+            const root = document.getElementById('declaredStructure');
+            document.getElementById('metadata').textContent = JSON.stringify(catalog[select.value] || {}, null, 2);
+            const circuit = catalog[select.value];
+            const structure = circuit?.structure;
+            if (!structure) {
+                root.replaceChildren();
+                return;
+            }
+            const text = escapeHtml;
+            root.innerHTML = `<p><strong>${text(circuit.family || 'Unspecified family')}</strong>
+                · ${structure.ordered ? 'Declared sequence' : 'Local definitions'}
+                ${structure.extends ? ' · Extends ' + text(structure.extends) + ' (parent blocks excluded)' : ''}</p>
+                ${structure.blocks.map((block, index) => `
+                <details ${index === 0 ? 'open' : ''}>
+                    <summary>${structure.ordered ? index + 1 + '. ' : ''}${text(block.name)}
+                        ${block.reference ? ' → ' + text(block.reference) : ''}</summary>
+                    ${block.groups.map(group => `<div><strong>${text(group.label)}</strong>
+                        <ol>${group.ops.map(op => `<li>${text(op)}</li>`).join('')}</ol></div>`).join('')}
+                </details>`).join('')}`;
+        }
+
+
+function update() {
+    const previous = select.value;
+    select.replaceChildren(new Option('Choose a circuit template', ''));
+    const query = search.value.trim().toLowerCase();
+    for (const [i,c] of catalog.entries()) {
+        if (!query || JSON.stringify(c).toLowerCase().includes(query)) select.add(new Option(c.name+' · '+c.family,i));
+    }
+    select.value = previous;
+    if (select.selectedIndex < 0) select.selectedIndex = 0;
+    renderDeclaredCircuit();
+}
+function followLink() {
+    search.value = '';
+    update();
+    const target = /^#circuit=(\d+)$/.exec(location.hash);
+    if (target && catalog[target[1]]) select.value = target[1];
+    renderDeclaredCircuit();
+}
+select.onchange = () => {
+    history.replaceState(null,'','#circuit='+select.value);
+    renderDeclaredCircuit();
+};
+search.oninput = update;
+window.addEventListener('hashchange',followLink);
+followLink();
+</script></html>

@@ -2371,12 +2371,11 @@
         .dp-ascii-filter:hover { border-color: var(--orange); color: var(--text-secondary); }
         .dp-ascii-filter.active { background: var(--orange); color: var(--dark); border-color: var(--orange); font-weight: 600; }
         #components select { max-width:100%; padding:.55rem; background:var(--grey); color:inherit; border:1px solid #737373; border-radius:5px; }
-        #declaredStructure { overflow-wrap:anywhere; }
-        #declaredStructure details { margin:.6rem 0; border-left:3px solid #489aca; padding-left:.8rem; }
-        #declaredStructure summary { cursor:pointer; font-weight:600; }
-        #declaredStructure details div { margin-top:.75rem; }
-        #declaredStructure ol { display:flex; flex-wrap:wrap; gap:.4rem; padding:0; list-style:none; margin:.4rem 0; }
-        #declaredStructure li { background:rgba(80,155,205,.14); border-radius:5px; padding:.35rem .55rem; font-family:monospace; max-width:100%; }
+        .composition-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr)); gap:.75rem; margin:1rem 0; }
+        .composition-grid button { background:var(--dark-card); color:inherit; border:1px solid #646464; border-radius:8px; padding:1rem; text-align:left; cursor:pointer; }
+        .composition-grid strong { display:block; font-size:1.05rem; color:var(--orange); margin-bottom:.6rem; overflow-wrap:anywhere; }
+        .composition-grid button:hover { border-color:var(--orange); }
+        #modelComposition details { overflow-wrap:anywhere; cursor:pointer; }
     </style>
 </head>
 <body>
@@ -2425,7 +2424,7 @@
         <div class="tab" data-tab="xray" data-mode="inference,training" onclick="showTab('xray')">X-Ray</div>
         <div class="tab" data-tab="explain" data-mode="inference,training" onclick="showTab('explain')">Explain</div>
         <div class="tab" data-tab="dataflow" data-mode="inference" onclick="showTab('dataflow')">Dataflow Graph</div>
-        <button type="button" class="tab" data-tab="components" data-mode="inference,training" onclick="showTab('components')">Components &amp; Coverage</button>
+        <button type="button" class="tab" data-tab="components" data-mode="inference,training" onclick="showTab('components')">Model Composition</button>
         <div class="tab" data-tab="multimodal" data-mode="inference" onclick="showTab('multimodal')">Multimodal Bridge</div>
         <div class="tab" data-tab="tests" data-mode="inference" onclick="showTab('tests')">Tests</div>
         <div class="tab" data-tab="stats" data-mode="inference" onclick="showTab('stats')">Statistics</div>
@@ -3471,21 +3470,14 @@ python3 trace_divergence.py --model "$MODEL_DIR" --token 25 --threads 1 --contex
         </div>
 
         <div id="components" class="panel">
-            <h2>Components &amp; Artifact Coverage</h2>
-            <p>Read-only view of text, vision, audio, speech and decision artifact components. No inference, compilation or profiler is launched by this tab.</p>
-            <label for="componentsSearch">Filter component, family, scope or provider</label>
-            <input id="componentsSearch" type="search" oninput="renderComponents()" placeholder="e.g. encoder, parakeet, instella, codec" style="width:100%;max-width:42rem;margin:0.5rem 0 1rem;padding:0.6rem;">
+            <h2>Model Composition</h2>
+            <section class="parity-section" id="modelComposition"></section>
+            <label for="componentsSearch">Filter this run by component, file or provider</label>
+            <input id="componentsSearch" type="search" oninput="renderComponents()" placeholder="e.g. encoder, prefill, rmsnorm" style="width:100%;max-width:42rem;margin:0.5rem 0 1rem;padding:0.6rem;">
             <details><summary>Plain-text summary for copying or speech</summary>
                 <label for="componentsSummary">Inventory summary</label>
                 <textarea id="componentsSummary" readonly rows="8" style="width:100%;"></textarea>
             </details>
-            <section class="parity-section">
-                <h3>Circuit templates</h3>
-                <p>Browse built-in declarations independently of the loaded model. Variants and branches describe possible paths. Inspect generated operations below to check the compiled path.</p>
-                <label for="declaredCircuit">Circuit and family</label>
-                <select id="declaredCircuit" onchange="renderDeclaredCircuit()"></select>
-                <div id="declaredStructure"></div>
-            </section>
             <section class="parity-section">
                 <h3>Component operation dependencies</h3>
                 <p>Inspect recorded operations within one artifact. This does not connect separate encoder, decoder or codec components automatically.</p>
@@ -7841,6 +7833,11 @@ python3 trace_divergence.py --model "$MODEL_DIR" --token 25 --threads 1 --contex
             return null;
         }
 
+        window.addEventListener('load', () => {
+            const tab = /^#tab=([a-z-]+)$/.exec(location.hash);
+            if (tab && document.querySelector('.tabs [data-tab="' + tab[1] + '"]')?.offsetWidth) showTab(tab[1]);
+        });
+
         function componentText(value) {
             return value === null || value === undefined ? 'Not recorded' : String(value);
         }
@@ -7850,10 +7847,9 @@ python3 trace_divergence.py --model "$MODEL_DIR" --token 25 --threads 1 --contex
                 return 'No component inventory loaded. Generate an HTML-only report from the selected artifact directory.';
             }
             const components = Array.isArray(payload.components) ? payload.components : [];
-            const catalog = Array.isArray(payload.catalog) ? payload.catalog : [];
             const issues = Array.isArray(payload.issues) ? payload.issues : [];
             return [
-                `Artifact components: ${components.length}. Circuit declarations: ${catalog.length}.`,
+                `Artifact components: ${components.length}.`,
                 'Read-only inventory. Directory membership is not execution order. Execution is not independently verified.',
                 ...components.map(c => `${c.id}: ${(c.artifacts || []).length} JSON artifacts.`),
                 ...issues.map(issue => `Inventory gap: ${issue}`),
@@ -7867,7 +7863,6 @@ python3 trace_divergence.py --model "$MODEL_DIR" --token 25 --threads 1 --contex
             const text = value => escapeHtml(componentText(value));
             const matches = value => JSON.stringify(value).toLowerCase().includes(query.toLowerCase());
             const components = (payload.components || []).filter(matches);
-            const catalog = (payload.catalog || []).filter(matches);
             const issues = payload.issues || [];
             const artifactRows = artifacts => artifacts.map(a => `
                 <tr><td><code>${text(a.path)}</code><details><summary>Identity and declared bindings</summary>
@@ -7885,19 +7880,12 @@ python3 trace_divergence.py --model "$MODEL_DIR" --token 25 --threads 1 --contex
                 <td>${a.reported_status == null ? 'No execution verdict' : `Reported ${text(a.reported_status)} — not independently verified`}</td></tr>`).join('');
             return `
                 <p><strong>${components.length} component directories shown.</strong> JSON artifacts are grouped by directory, not connected into an inferred execution graph.
-                Existing graph and X-Ray tabs retain their own evidence. Circuit declarations below are not loaded-model certification.</p>
+                Existing graph and X-Ray tabs retain their own evidence.</p>
                 ${issues.length ? `<details open><summary>Inventory gaps (${issues.length})</summary><ul>${issues.map(i => `<li>${text(i)}</li>`).join('')}</ul></details>` : '<p>No scan errors reported within the bounded search. This is not a completeness certificate.</p>'}
                 ${components.map(c => `<section class="parity-section"><h3>${text(c.id)}</h3>
                     <div style="overflow-x:auto"><table><thead><tr><th>Artifact</th><th>Schema</th><th>Phase</th><th>Declared model</th><th>Declared scope</th><th>Ops</th><th>Layout</th><th>Producer verdict</th></tr></thead>
                     <tbody>${artifactRows(c.artifacts || [])}</tbody></table></div></section>`).join('') || '<p>No matching component artifacts found.</p>'}
-                <details class="parity-section"><summary>Circuit declaration catalog (${catalog.length} shown; not execution evidence)</summary>
-                <div style="overflow-x:auto"><table><thead><tr><th>Circuit</th><th>Declared family</th><th>Contract sections</th><th>Serving profile declaration</th><th>Source and scope</th></tr></thead><tbody>
-                ${catalog.map(c => `<tr><td>${text(c.name)}</td><td>${text(c.family)}</td><td>${text((c.contract_sections || []).join(', '))}</td>
-                    <td>${text(c.serving_profile)}</td><td><details><summary>${text(c.path)}</summary><p>SHA-256: <code>${text(c.sha256)}</code></p>
-                    <p>Declared status: ${text(c.declared_status)}</p><p>Checked entry declaration: ${text(c.checked_native_entry)}</p>
-                    <pre>${text(Object.keys(c.runtime_invariants || {}).length ? JSON.stringify(c.runtime_invariants, null, 2) : null)}</pre></details></td></tr>`).join('')}
-                </tbody></table></div></details>
-                <p>Serving and harness lifecycle: no common request-timeline artifact is loaded by this view. No queue, tool call or streaming event is inferred from model IR.</p>`;
+                `;
         }
 
         function buildComponentOperationHTML(graph) {
@@ -7925,43 +7913,54 @@ python3 trace_divergence.py --model "$MODEL_DIR" --token 25 --threads 1 --contex
             root.innerHTML = buildComponentOperationHTML(artifact && artifact.operation_graph);
         }
 
-        window.addEventListener('load', () => {
-            const tab = /^#tab=([a-z-]+)$/.exec(location.hash);
-            if (tab && document.querySelector('.tabs [data-tab="' + tab[1] + '"]')?.offsetWidth) {
-                showTab(tab[1]);
-                return;
+        function renderModelComposition(files) {
+            const root = document.getElementById('modelComposition');
+            root.replaceChildren();
+            const training = window.__ckReportMode === 'training';
+            const phase = training ? 'train' : currentMode;
+            const call = training ? files.train_exec_plan : files['lowered_' + phase + '_call'];
+            const layout = files['layout_' + phase];
+            const config = call?.config || layout?.config || {};
+            const name = config.model_name || config.model || config.arch ||
+                files.run_config?.model || files.run_config?.template || 'Selected run';
+            flowElement(root, 'h3', name + ' · ' + (call?.mode || phase));
+            const grid = flowElement(root, 'div');
+            grid.className = 'composition-grid';
+            const card = (title, value, tab) => {
+                const button = flowElement(grid, 'button');
+                button.type = 'button';
+                flowElement(button, 'strong', value);
+                flowElement(button, 'span', title + ' →');
+                button.onclick = () => showTab(tab);
+            };
+            const ops = call?.operations || call?.ops;
+            if (Array.isArray(ops)) card('Kernel Flow', ops.length + ' calls', 'kernels');
+            const arena = layout?.memory?.arena?.total_size;
+            if (Number.isFinite(arena)) card('Planned arena', formatBytes(arena), 'memory');
+            const entries = files.manifest?.entries;
+            if (!training && Array.isArray(entries)) {
+                const types = [...new Set(entries.map(e => e?.dtype).filter(Boolean))];
+                if (types.length) card('Manifest data types', types.join(' · '), 'quantization');
             }
-            const target = /^#circuit=(\d+)$/.exec(location.hash);
-            if (!target) return;
-            showTab('components');
-            renderComponents();
-            const select = document.getElementById('declaredCircuit');
-            select.value = target[1];
-            renderDeclaredCircuit();
-            select.scrollIntoView({block:'center'});
-        });
-
-        function renderDeclaredCircuit() {
-            const select = document.getElementById('declaredCircuit');
-            const root = document.getElementById('declaredStructure');
-            const catalog = getEmbeddedFiles().component_inventory?.catalog || [];
-            const circuit = catalog[select.value];
-            const structure = circuit?.structure;
-            if (!structure) {
-                root.replaceChildren();
-                return;
+            const bridge = files.multimodal_bridge_report;
+            if (bridge && !training) {
+                card('Multimodal Bridge', bridge.prefix_tokens == null ? 'Recorded handoff' :
+                    bridge.prefix_tokens + ' prefix tokens', 'multimodal');
+                flowField(root, 'Prefix source', bridge.prefix_source);
+                flowField(root, 'Decoder input width', bridge.decoder_input_embed_dim);
             }
-            const text = escapeHtml;
-            root.innerHTML = `<p><strong>${text(circuit.family || 'Unspecified family')}</strong>
-                · ${structure.ordered ? 'Declared sequence' : 'Local definitions'}
-                ${structure.extends ? ' · Extends ' + text(structure.extends) + ' (parent blocks excluded)' : ''}</p>
-                ${structure.blocks.map((block, index) => `
-                <details ${index === 0 ? 'open' : ''}>
-                    <summary>${structure.ordered ? index + 1 + '. ' : ''}${text(block.name)}
-                        ${block.reference ? ' → ' + text(block.reference) : ''}</summary>
-                    ${block.groups.map(group => `<div><strong>${text(group.label)}</strong>
-                        <ol>${group.ops.map(op => `<li>${text(op)}</li>`).join('')}</ol></div>`).join('')}
-                </details>`).join('')}`;
+            const buffers = layout?.memory?.activations?.buffers;
+            if (Array.isArray(buffers)) {
+                const state = buffers.filter(b => b.lifetime === 'sequence');
+                if (state.length) {
+                    const details = flowDetails(root, state.length + (state.length === 1 ? ' sequence buffer' : ' sequence buffers'));
+                    for (const b of state) flowField(details, b.name, [
+                        b.dtype, b.shape?.join?.(' × '), Number.isFinite(b.size) ? formatBytes(b.size) : '',
+                        b.abs_offset == null ? '' : 'offset ' + b.abs_offset
+                    ].filter(Boolean).join(' · '));
+                }
+            }
+            return training ? 'train_exec_plan.json' : 'lowered_' + phase + '_call.json';
         }
 
         function renderComponents() {
@@ -7969,25 +7968,23 @@ python3 trace_divergence.py --model "$MODEL_DIR" --token 25 --threads 1 --contex
             if (!root) return;
             const payload = getEmbeddedFiles().component_inventory;
             const search = document.getElementById('componentsSearch');
-            const chooser = document.getElementById('declaredCircuit');
-            const selected = chooser.value;
+            const preferred = renderModelComposition(getEmbeddedFiles());
             const query = search.value.trim().toLowerCase();
-            chooser.replaceChildren(new Option('Choose a circuit template', ''));
-            for (const [index, circuit] of (payload?.catalog || []).entries()) {
-                if (circuit.structure && (!query || JSON.stringify(circuit).toLowerCase().includes(query)))
-                    chooser.add(new Option(circuit.name + ' · ' + circuit.family, index));
-            }
-            chooser.value = selected;
-            if (chooser.selectedIndex < 0) chooser.selectedIndex = 0;
-            renderDeclaredCircuit();
             root.innerHTML = buildComponentInventoryHTML(payload, search ? search.value : '');
             const artifacts = (payload && payload.components || []).flatMap(c => c.artifacts || []);
             const select = document.getElementById('componentOperationSelect');
             if (select) {
-                const previous = select.value;
+                const previous = select.dataset.phase === preferred ? select.value : '';
+                select.dataset.phase = preferred;
                 select.innerHTML = '<option value="-1">Select a generated IR artifact</option>' + artifacts.map((a, i) =>
-                    a.operation_graph && a.operation_graph.total_operations ? `<option value="${i}">${escapeHtml(a.path)}</option>` : '').join('');
-                if (Array.from(select.options).some(o => o.value === previous)) select.value = previous;
+                    a.operation_graph?.nodes?.length && (!query || JSON.stringify(a).toLowerCase().includes(query)) ? `<option value="${i}">${escapeHtml(a.path)}</option>` : '').join('');
+                const choices = Array.from(select.options).slice(1);
+                select.value = (choices.find(o => o.value === previous) ||
+                    choices.find(o => o.text === preferred) || choices.find(o => o.text === 'call.json') ||
+                    choices.find(o => o.text.endsWith('/' + preferred)) ||
+                    choices.find(o => o.text.split('/').pop() === 'lowered_' + currentMode + '.json') ||
+                    choices.find(o => o.text.split('/').pop() === 'ir1_' + currentMode + '.json') ||
+                    choices.find(o => artifacts[Number(o.value)].phase === currentMode) || choices[0])?.value ?? '-1';
             }
             renderComponentOperations();
             const summary = document.getElementById('componentsSummary');

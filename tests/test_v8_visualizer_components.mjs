@@ -13,8 +13,8 @@ const payload={schema:'cke.visualizer.components.v1',issues:[],components:[{id:'
 test('renders artifacts, provenance and declared-not-certified boundaries',()=>{
     const html=context.buildComponentInventoryHTML(payload);
     assert.match(html,/real_kernel/);assert.match(html,/Reported PASS — not independently verified/);
-    assert.match(html,/complete_synthesis/);assert.match(html,/false/);
-    assert.match(html,/not execution evidence/);assert.match(html,/not verified ownership/);
+    assert.doesNotMatch(html,/qwen_tts|complete_synthesis/);
+    assert.doesNotMatch(context.componentSummary(payload),/Circuit declarations/);assert.match(html,/not verified ownership/);
     assert.match(context.componentSummary(payload),/Artifact components: 1/);
 });
 test('missing reports and unknown schemas do not invent a pipeline',()=>{

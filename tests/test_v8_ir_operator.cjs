@@ -96,6 +96,15 @@ async function check(browser, file, synthetic) {
     assert.equal(await page.locator('#explainOpSelect').inputValue(),'call:0');
     if (synthetic) {
         await page.locator('.tabs [data-tab=components]').click();
+        assert.equal(await page.locator('#declaredCircuit').count(),0);
+        assert.equal(await page.evaluate(()=>getEmbeddedFiles().component_inventory.catalog.length),0);
+        assert.match(await page.locator('#modelComposition').innerText(),/State fixture/);
+        assert.equal(await page.locator('#componentOperationSelect option:checked').innerText(),'lowered_prefill_call.json');
+        await page.selectOption('#modeSelect','decode');
+        await page.waitForFunction(()=>document.querySelector('#componentOperationSelect option:checked')?.text === 'lowered_decode_call.json',null,{timeout:4000});
+        const out = path.join(path.dirname(file),'gallery');
+        execFileSync(python,['version/v8/tools/ir_gallery.py','--root',path.dirname(file),'--out',out]);
+        await page.goto(pathToFileURL(path.join(out,'templates.html')).href+'#circuit=0');
         const directory = 'version/v8/circuits';
         const sources = fs.readdirSync(directory).filter(name=>name.endsWith('.json')).sort();
         const chooser = page.locator('#declaredCircuit');

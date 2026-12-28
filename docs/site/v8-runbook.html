@@ -4766,13 +4766,16 @@ possible paths. Snapshots show recorded artifacts. To label a bounded fixture, p
 Expand the model, circuit section and layer. Use Explain on a call to follow it through the recorded
 provider selection. Graph View groups calls by declared operation and kernel map, falling back to operation
 and function names. Other means the viewer cannot classify a node. It does not establish a missing kernel.</p>
-<p>Under Components &amp; Coverage, filter by family, block or operation. Select a circuit to inspect
-its local template, including encoder and decoder stages, alternative bodies, branches and referenced components.
-Inherited templates are named separately. Individual blocks expand independently for long speech and decision pipelines.
-These built-in definitions appear even when no corresponding model was loaded. Check the generated component artifact
-and Kernel Flow for the actual execution path. Standalone checked bundles can supply <code>call.json</code>
+<p>On a cluster, mount the source PVC read-only and use a separate writable directory
+for the generated gallery. Run <code>make ir-gallery IR_ROOT=/mnt/cke-runs IR_OUT=/mnt/gallery</code>.
+The gallery scans existing standalone reports recursively. It requires no Kubernetes API or model weights.
+The gallery template viewer is separate from the individual model reports.</p>
+<p>Under Model Composition, inspect the selected phase, recorded calls, manifest data types,
+planned arena and sequence buffers. Open the bridge when a handoff is present. Filter this
+run by file or provider. Directory membership alone does not establish a graph edge.
+Standalone checked bundles can supply <code>call.json</code>
 and <code>layout.json</code> with matching phase, model and memory. Training-only aliases are labeled
-as training plans. Regenerate older reports to include the catalog.</p>
+as training plans. Regenerate older model reports to remove their embedded catalog.</p>
 <p>Sequence state lists the planned regions and their call arguments. On hybrid circuits inspect the
 convolution history and recurrent matrix alongside KV. A shared KV source identifies a dependency on another
 layer. These declarations do not certify checkpoint or server behavior. Execution contracts show available
