@@ -292,6 +292,29 @@ def _infer_explicit_contract_name(
     return None
 
 
+def resolve_tool_variant(directory: Path, pin: dict):
+    """A secondary template requires both operator selection and a circuit pin."""
+    protocol = pin.get("tool_protocol")
+    if not protocol:
+        return None, None
+    additional = directory / "additional_chat_templates"
+    selected = next((additional / filename for filename in ("tool_use.jinja", "tools.jinja", "default.jinja")
+                     if (additional / filename).is_file()), None)
+    sidecar = directory / "tool_protocol.json"
+    if selected is None and not sidecar.is_file():
+        return protocol, None
+    from server.runtime import load_tool_protocol, load_manifest_templates
+    primary, variants, _ = load_manifest_templates(directory)
+    declared = load_tool_protocol(directory, primary, variants)
+    if not selected:
+        return (protocol if declared == protocol else None), None
+    data = selected.read_bytes()
+    allowed = pin.get("tool_variants_by_template_sha256", {}).get(hashlib.sha256(data).hexdigest())
+    if not isinstance(allowed, list) or declared not in allowed or not declared:
+        return None, None
+    return declared, data
+
+
 def resolve_declared_chat_contract(declarations: dict[str, Any], chat_template: Optional[str]):
     """Apply only a circuit-declared override for the exact publisher template."""
     declared_contract = normalize_chat_contract(declarations.get("chat_contract"))

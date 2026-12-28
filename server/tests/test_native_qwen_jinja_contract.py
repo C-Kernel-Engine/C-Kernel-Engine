@@ -593,3 +593,27 @@ def test_run_directory_rejects_missing_template_before_session_open(tmp_path: Pa
     monkeypatch.setattr(session_v8.SessionV8, "open", lambda *a, **k: pytest.fail("session opened"))
     with pytest.raises(ValueError, match="normal chat serving requires"):
         create_live_app_from_run_dir(tmp_path)
+
+
+def test_native_variant_requires_primary_pin_and_matching_operator_selection(tmp_path):
+    from scripts.chat_contract import resolve_tool_variant
+    from server.tests.test_native_responses import stage_code_variant
+    from server.native.protocol_codegen import ROOT
+    template = (ROOT / "server/tests/fixtures/qwen38_native_chat_template.jinja").read_bytes()
+    circuit = json.loads((ROOT / "version/v8/circuits/qwen38.json").read_text())
+    pin = circuit["contract"]["chat_contract_by_template_sha256"][hashlib.sha256(template).hexdigest()]
+    assert resolve_tool_variant(tmp_path, pin) == ("qwen_xml", None)
+    stage_code_variant(tmp_path, template.decode())
+    assert resolve_tool_variant(tmp_path, {}) == (None, None)
+    assert resolve_tool_variant(tmp_path, pin) == ("qwen_code_xml_raw_v2", TOOL_VARIANT.read_bytes())
+    path = tmp_path / "tool_protocol.json"
+    document = json.loads(path.read_text())
+    path.write_text(json.dumps(dict(document, protocol="qwen_code_xml")))
+    assert resolve_tool_variant(tmp_path, pin) == ("qwen_code_xml", TOOL_VARIANT.read_bytes())
+    path.write_text(json.dumps(dict(document, protocol="qwen_xml")))
+    assert resolve_tool_variant(tmp_path, pin) == (None, None)
+    (tmp_path / "additional_chat_templates/tool_use.jinja").write_text("unknown")
+    with pytest.raises(ValueError, match="does not match"):
+        resolve_tool_variant(tmp_path, pin)
+    path.unlink()
+    assert resolve_tool_variant(tmp_path, pin) == (None, None)

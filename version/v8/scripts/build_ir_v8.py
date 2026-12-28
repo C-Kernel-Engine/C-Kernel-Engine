@@ -73,7 +73,7 @@ if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 
 from jsonschema import Draft202012Validator
-from scripts.chat_contract import resolve_declared_chat_contract
+from scripts.chat_contract import resolve_declared_chat_contract, resolve_tool_variant
 
 # Preserve the builder import surface for existing CLI and library callers.
 from version.v8.dsl_compiler.configuration import (
@@ -922,6 +922,9 @@ def main(args: List[str]) -> int:
                 contract = resolve_declared_chat_contract(
                     dict(declarations, chat_contract=contract), template.read_bytes().decode("utf-8")
                 )
+                if contract and contract.get("tool_protocol"):
+                    protocol, _variant = resolve_tool_variant(template.parent, contract)
+                    contract = dict(contract, tool_protocol=protocol)
             if parsed_args.thinking_mode != "auto":
                 contract = dict(contract, thinking_mode_default=parsed_args.thinking_mode)
             config = dict(config, chat_contract=contract)
