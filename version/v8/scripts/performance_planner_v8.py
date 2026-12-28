@@ -4,6 +4,47 @@ from math import isfinite
 from statistics import median
 
 
+def weight_lookahead(lowered, *, direct, free_bytes, spare_gbs, lead_ns, line_bytes):
+    """Bound an advisory probe to one following, immutable, direct-read panel.
+
+    The caller must confirm actual physical reads for each (provider, argument)
+    pair. A logical weight reference alone cannot establish packed storage.
+    GB/s * ns gives bytes. This is spare capacity after the current operation.
+    """
+    if (any(type(v) is not int or v < 0 for v in (free_bytes, line_bytes))
+            or not line_bytes or line_bytes & (line_bytes - 1)
+            or any(type(v) not in (int, float) or not isfinite(v) or v < 0
+                   for v in (spare_gbs, lead_ns))):
+        raise ValueError("invalid cache, bandwidth or overlap budget")
+    budget = int(min(free_bytes, spare_gbs * lead_ns))
+    weights = lowered["memory"]["weights"]
+    entries = {e["name"]: e for e in weights["entries"]}
+    if len(entries) != len(weights["entries"]) or lowered.get("errors"):
+        raise ValueError("invalid lowered weight plan")
+    ops = lowered["operations"]
+    result = []
+    for prev, op in zip(ops, ops[1:]):
+        used = {a.get("weight_ref") for a in prev["args"]}
+        remaining = budget
+        for arg in op["args"]:
+            ref = arg.get("weight_ref")
+            if not ref or ref in used or (op["function"], arg["name"]) not in direct:
+                continue
+            entry = entries[ref]
+            start, size = entry["offset"], entry["size"]
+            if (type(start) is not int or type(size) is not int or start < 0
+                    or size <= 0 or start + size > weights["size"]):
+                raise ValueError("invalid weight extent")
+            # Reserve a line for unknown alignment of the runtime base.
+            length = min(size, max(0, remaining - line_bytes)) // line_bytes * line_bytes
+            if length:
+                result.append(dict(after_idx=prev["idx"], consumer_idx=op["idx"],
+                                   weight_ref=ref, probe_bytes=length))
+                remaining -= length + line_bytes
+                used.add(ref)
+    return result
+
+
 def gqa_ring_plan(rows, heads, kv_heads, dim, pos, capacity):
     """FP32 cache footprint and work for attention_gqa_ring_append_f32."""
     if (any(type(x) is not int or not 0 < x <= 2147483647

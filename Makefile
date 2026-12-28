@@ -5892,6 +5892,10 @@ ck-host-bundle-v8: ck-host-v8
 	cd "$(CK_HOST_DIR)" && sha256sum ck-host-v8 libmodel.so libckernel_engine.so libckernel_tokenizer.so weights.bump weights_manifest.map ir_report.html > SHA256SUMS
 
 ck-host-v8: $(BUILD_DIR)/ck-host-v8
+.PHONY: test-native-responses-v8
+test-native-responses-v8: ck-host-v8
+	@test -x build/ck-host-v8
+	$(PYTHON) -m unittest server.tests.test_native_responses
 
 # Keep libcrypto optional for ordinary text/speech builds. Decision readers
 # need a positive capability check before downloading weights or packing an arena.
@@ -7447,6 +7451,7 @@ test-kernel-maps:
 		tests/test_v8_kernel_dispatch_policy.py \
 		tests/test_v8_performance_planner.py \
 		tests/test_v8_performance_discovery.py \
+		tests/test_v8_repo_workflow.py \
 		tests/test_v8_kernel_allocation_audit.py \
 		tests/test_v8_quantized_write_bounds.py \
 		tests/test_v8_provider_selection.py \
@@ -10053,7 +10058,7 @@ test-kokoro-whisper-assets:
 .PHONY: v8-intellect4-preflight
 v8-intellect4-preflight:
 	@$(PYTHON) -m version.v8.scripts.intellect4_preflight
-	@$(PYTHON) -m pytest -q tests/test_v8_low_bit_projection.py tests/test_v8_intellect4_expert.py tests/test_v8_intellect4_router.py tests/test_v8_intellect4_streams.py tests/test_v8_intellect4_planner.py tests/test_v8_intellect4_decode.py tests/test_v8_intellect4_precision.py
+	@$(PYTHON) -m pytest -q tests/test_v8_low_bit_projection.py tests/test_v8_intellect4_expert.py tests/test_v8_intellect4_router.py tests/test_v8_intellect4_streams.py tests/test_v8_intellect4_planner.py tests/test_v8_intellect4_decode.py tests/test_v8_intellect4_precision.py tests/test_v8_intellect4_native.py
 
 .PHONY: performance-plan-intellect4
 performance-plan-intellect4:
