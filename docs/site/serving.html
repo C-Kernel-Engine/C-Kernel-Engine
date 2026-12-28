@@ -1075,6 +1075,7 @@ curl -H 'Content-Type: application/json' http://127.0.0.1:8080/v1/responses \
   -d '{"input":"Now add 5.","previous_response_id":"RESPONSE_ID"}'</code></pre>
 <p>Alternatively pass a text message array as <code>input</code> or Chat Completions <code>messages</code>. An optional system message precedes alternating user and assistant messages ending with a user. A stored follow-up carries the text turns only. Resend any instructions. History is limited to 255 turns and the 16-result store. Raw mode accepts rendered strings instead. Stored text is re-rendered and evaluated separately from raw resident KV reuse. Shared endpoints need authenticated ownership before enabling retrieval.</p>
 <h3 id="native-streams">Stream and cancel generation</h3>
+<p>For streamed Chat Completions, set <code>stream_options.include_usage</code> to true to receive an empty choices array with prompt, completion and total counts immediately before <code>[DONE]</code>.</p>
 <pre><code>curl -N -H 'Content-Type: application/json' http://127.0.0.1:8080/v1/responses \
   -d '{"model":"local","input":"Write a poem","stream":true,"store":true,"max_output_tokens":256}'
 curl http://127.0.0.1:8080/v1/cke/native-progress

@@ -89,7 +89,7 @@ typedef struct {
 
 typedef struct {
     TextHost *host;
-    int fd[2], started, event, chat;
+    int fd[2], started, event, chat, include_usage;
     pthread_t thread;
     char id[64];
     size_t sent;
@@ -133,6 +133,7 @@ static int chunk(Stream *s, const char *bytes, int n, const char *finish) {
         "{\"object\":\"chat.completion.chunk\",\"model\":\"local\","
         "\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":null}]}");
     json_object_object_add(data, "id", json_object_new_string(s->id));
+    json_object_object_add(data, "created", json_object_new_int64(time(NULL)));
     json_object *choice = json_object_array_get_idx(json_object_object_get(data, "choices"), 0);
     json_object *delta = json_object_object_get(choice, "delta");
     if (finish) json_object_object_add(choice, "finish_reason", json_object_new_string(finish));
@@ -196,10 +197,26 @@ static int send_delta(Stream *s, const Output *out) {
     return event(s, "response.output_text.delta", data);
 }
 
+static json_object *chat_usage(json_object *usage) {
+    json_object *counts = json_object_new_object();
+    json_object_object_add(counts, "prompt_tokens", json_object_get(json_object_object_get(usage, "input_tokens")));
+    json_object_object_add(counts, "completion_tokens", json_object_get(json_object_object_get(usage, "output_tokens")));
+    json_object_object_add(counts, "total_tokens", json_object_get(json_object_object_get(usage, "total_tokens")));
+    return counts;
+}
+
 static void finish_events(Stream *s, json_object *body, json_object *message,
                           json_object *content, const char *status) {
     if (s->chat) {
         chunk(s, NULL, 0, !strcmp(status, "completed") ? "stop" : "length");
+        if (s->include_usage) {
+            json_object *tail = json_tokener_parse(
+                "{\"object\":\"chat.completion.chunk\",\"model\":\"local\",\"choices\":[]}");
+            json_object_object_add(tail, "id", json_object_new_string(s->id));
+            json_object_object_add(tail, "created", json_object_new_int64(time(NULL)));
+            json_object_object_add(tail, "usage", chat_usage(json_object_object_get(body, "usage")));
+            event(s, NULL, tail);
+        }
         stream_write(s, "data: [DONE]\n\n");
         return;
     }
@@ -276,7 +293,7 @@ typedef struct {
     CKSessionGenerateRequestV8 request;
     CKSessionResidentV8 ticket;
     Completion completion;
-    int raw, total, reused, store, chat;
+    int raw, total, reused, store, chat, include_usage;
     json_object *turns;
     int32_t *ids;
     char previous[64], owner[129], id[64];
@@ -395,10 +412,7 @@ static enum MHD_Result execute(Job *job, struct MHD_Connection *c) {
         json_object_object_add(json_object_object_get(choice, "message"), "content", json_object_get(text));
         json_object_object_add(choice, "finish_reason", json_object_new_string(
             result.stop_reason == CK_SESSION_STOP_EOS ? "stop" : "length"));
-        json_object *counts = json_object_object_get(data, "usage");
-        json_object_object_add(counts, "prompt_tokens", json_object_new_int(total));
-        json_object_object_add(counts, "completion_tokens", json_object_new_int(result.generated_tokens));
-        json_object_object_add(counts, "total_tokens", json_object_new_int(total + result.generated_tokens));
+        json_object_object_add(data, "usage", chat_usage(usage));
         json_object_put(body);
         body = data;
         json = json_object_to_json_string(body);
@@ -436,6 +450,7 @@ static enum MHD_Result start_stream(Job *job, struct MHD_Connection *c, int chat
     s->host = job->host;
     s->job = job;
     s->chat = chat_mode;
+    s->include_usage = job->include_usage;
     strcpy(s->id, job->id);
     job->completion.stream = s;
     struct MHD_Response *response = MHD_create_response_from_callback(
@@ -459,7 +474,7 @@ static enum MHD_Result responses(TextHost *host, struct MHD_Connection *c,
                                  json_object *obj, int chat_mode, int *async, int rendered, json_object *turns) {
     CKSessionV8 *session = host->session;
     History *history = &host->history;
-    int raw = host->raw && !chat_mode, streaming = 0, store = 0;
+    int raw = host->raw && !chat_mode, streaming = 0, store = 0, include_usage = 0;
     const char *input = NULL, *owner = NULL, *instructions = NULL;
     int budget = 64;
     if (!json_object_is_type(obj, json_type_object)) goto invalid;
@@ -482,12 +497,19 @@ static enum MHD_Result responses(TextHost *host, struct MHD_Connection *c,
             if (!json_object_is_type(value, json_type_boolean)) goto invalid;
             if (!strcmp(key, "stream")) streaming = json_object_get_boolean(value);
             else store = json_object_get_boolean(value);
+        } else if (chat_mode && !strcmp(key, "stream_options")) {
+            if (!json_object_is_type(value, json_type_object)) goto invalid;
+            json_object_object_foreach(value, option, flag) {
+                if (strcmp(option, "include_usage") || !json_object_is_type(flag, json_type_boolean))
+                    goto invalid;
+                include_usage = json_object_get_boolean(flag);
+            }
         } else if (!strcmp(key, "temperature")) {
             if ((!json_object_is_type(value, json_type_int) && !json_object_is_type(value, json_type_double))
                 || json_object_get_double(value) != 0) goto invalid;
         } else goto invalid;
     }
-    if (!input || !*input) goto invalid;
+    if (!input || !*input || (include_usage && !streaming)) goto invalid;
 
     CKSessionGenerateRequestV8 request = {
         .struct_size = sizeof(request), .abi_version = CK_SESSION_ABI_V8_VERSION,
@@ -530,6 +552,7 @@ static enum MHD_Result responses(TextHost *host, struct MHD_Connection *c,
     job->raw = raw;
     job->store = store;
     job->chat = chat_mode;
+    job->include_usage = include_usage;
     if (rendered) request.flags |= CK_SESSION_REQUEST_RAW_PROMPT;
     /* Give the producer independent ownership before starting its thread. */
     if (store && turns && json_object_deep_copy(turns, &job->turns, NULL)) {
@@ -693,7 +716,7 @@ static enum MHD_Result dialogue(TextHost *host, struct MHD_Connection *c,
             if (!json_object_is_type(value, json_type_int) || json_object_get_int(value) > 1024) goto bad;
             json_object_object_add(args, "max_output_tokens", json_object_get(value));
         } else if (!strcmp(key, "model") || !strcmp(key, "stream") || !strcmp(key, "temperature") ||
-                   !strcmp(key, "user") || (!chat_mode && (!strcmp(key, "max_output_tokens") ||
+                   (chat_mode && !strcmp(key, "stream_options")) || !strcmp(key, "user") || (!chat_mode && (!strcmp(key, "max_output_tokens") ||
                                                          !strcmp(key, "store"))))
             json_object_object_add(args, key, json_object_get(value));
         else goto bad;

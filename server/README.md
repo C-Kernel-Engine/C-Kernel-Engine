@@ -241,8 +241,9 @@ make ck-session-v8
 python -m server.native.parity "$BUNDLE" --port 8080 --threads 8
 ```
 
-This loads another copy of the model for the Python reference. The six
+This loads another copy of the model for the Python reference. The twelve
 checks compare greedy output hashes, completion status and token counts for
-single-turn, bounded generation and a follow-up. Both streams pass through
-the existing localhost SSE schema validator. The command exits nonzero on
+single-turn, bounded generation and a follow-up across Responses and Chat Completions. Responses streams pass through
+the existing localhost SSE schema validator. Chat streams require a consistent ID,
+a final usage chunk and the completion marker. The command exits nonzero on
 a difference. These are functional checks. Measure latency separately.

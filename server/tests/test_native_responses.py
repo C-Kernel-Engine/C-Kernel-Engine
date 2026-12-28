@@ -120,6 +120,16 @@ class NativeHTTP(unittest.TestCase):
         self.assertEqual("".join(json.loads(line)["choices"][0]["delta"].get("content", "")
                                  for line in parts), "xx")
 
+        with self.stream("/v1/chat/completions", messages=[{"role":"user","content":"Hi"}],
+                         max_tokens=2, stream_options={"include_usage": True}) as f:
+            parts = [line[6:].strip() for line in f if line.startswith(b"data: ")]
+        self.assertEqual(parts.pop(), b"[DONE]")
+        tail = json.loads(parts.pop())
+        self.assertEqual(tail["choices"], [])
+        self.assertEqual(tail["usage"]["completion_tokens"], 2)
+        self.assertEqual(tail["id"], json.loads(parts[0])["id"])
+        self.assertEqual(json.loads(parts[-1])["choices"][0]["finish_reason"], "length")
+
     def test_cancel_busy_and_recovery(self):
         self.start(True)
         with self.stream(input="slow", max_output_tokens=54) as f:
