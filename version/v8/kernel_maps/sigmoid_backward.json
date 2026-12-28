@@ -1,0 +1,114 @@
+{
+  "id": "sigmoid_backward",
+  "op": "sigmoid_backward",
+  "operation_interface": "sigmoid_backward.v1",
+  "variant": "fp32",
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "fp32",
+      "shape": [
+        "n"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_output",
+      "dtype": "fp32",
+      "shape": [
+        "n"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "d_input",
+      "dtype": "fp32",
+      "shape": [
+        "n"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "n"
+  ],
+  "modes": {
+    "inference": false,
+    "training": true,
+    "backward": true
+  },
+  "impl": {
+    "function": "sigmoid_backward",
+    "c_declaration": "void sigmoid_backward(const float *input, const float *d_output, float *d_input, size_t n);",
+    "sources": [
+      "src/kernels/sigmoid_kernels.c"
+    ],
+    "variants": [
+      {
+        "name": "default",
+        "requires": [],
+        "compile_flags": []
+      }
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const float *",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "d_output",
+        "source": "activation:d_output",
+        "cast": "const float *",
+        "ports": [
+          "input:d_output"
+        ]
+      },
+      {
+        "name": "d_input",
+        "source": "output:d_input",
+        "cast": "float *",
+        "ports": [
+          "output:d_input"
+        ]
+      },
+      {
+        "name": "n",
+        "source": "runtime:n",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_provider_gradients.py"
+    ]
+  }
+}

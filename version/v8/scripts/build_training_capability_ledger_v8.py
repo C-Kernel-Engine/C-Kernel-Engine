@@ -174,6 +174,12 @@ def render_html(ledger: dict[str, Any]) -> str:
              'circuit, or executed PyTorch parity. BF16-tagged includes storage or arithmetic tags. Quantized '
              'forward maps do not imply quantized-base gradients or QLoRA support. Direct executed evidence: '
              '<code>NOT_MEASURED_BY_MAP_INVENTORY</code>.</p>',
+             '<p><strong>What gets a gradient?</strong> The six raw GGML GEMM backward providers '
+             'compute the input gradient <code>dX = dY @ W</code> with frozen weights. The separate '
+             '<code>packed_projection_backward</code> provider handles eight formats for generated LoRA. '
+             'The base stays frozen while the FP32 adapters learn. See '
+             '<code>tests/test_v8_provider_gradients.py</code> for direct kernel checks and '
+             '<code>tests/test_v8_packed_lora_training.py</code> for generated training checks.</p>',
              '<p><strong>Authoring, lowering, and execution are separate.</strong> The public '
              '<code>cke.nn</code> module list below comes from its Python source. A class existing there does '
              'not establish that v8 can lower it, select a backward provider, or certify a generated training '

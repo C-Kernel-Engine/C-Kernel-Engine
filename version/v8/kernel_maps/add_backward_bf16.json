@@ -1,0 +1,114 @@
+{
+  "id": "add_backward_bf16",
+  "op": "add_backward_bf16",
+  "operation_interface": "add_backward_bf16.v1",
+  "variant": "bf16",
+  "quant": {
+    "weight": "none",
+    "activation": "bf16",
+    "output": "bf16"
+  },
+  "inputs": [
+    {
+      "name": "d_y",
+      "dtype": "bf16",
+      "shape": [
+        "n"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "d_a",
+      "dtype": "bf16",
+      "shape": [
+        "n"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_b",
+      "dtype": "bf16",
+      "shape": [
+        "n"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "n"
+  ],
+  "modes": {
+    "inference": false,
+    "training": true,
+    "backward": true
+  },
+  "impl": {
+    "function": "add_backward_bf16",
+    "c_declaration": "void add_backward_bf16(const uint16_t *d_y, uint16_t *d_a, uint16_t *d_b, size_t n);",
+    "sources": [
+      "src/kernels/add_kernels_bf16.c"
+    ],
+    "variants": [
+      {
+        "name": "default",
+        "requires": [],
+        "compile_flags": []
+      }
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "d_y",
+        "source": "activation:d_y",
+        "cast": "const uint16_t *",
+        "ports": [
+          "input:d_y"
+        ]
+      },
+      {
+        "name": "d_a",
+        "source": "output:d_a",
+        "cast": "uint16_t *",
+        "ports": [
+          "output:d_a"
+        ]
+      },
+      {
+        "name": "d_b",
+        "source": "output:d_b",
+        "cast": "uint16_t *",
+        "ports": [
+          "output:d_b"
+        ]
+      },
+      {
+        "name": "n",
+        "source": "runtime:n",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_provider_gradients.py"
+    ]
+  }
+}

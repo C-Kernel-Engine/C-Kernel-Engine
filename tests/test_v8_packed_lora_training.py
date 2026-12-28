@@ -58,23 +58,36 @@ class PackedLoRA(unittest.TestCase):
     def test_generated_q8_0(self):
         self.certify("q8_0")
 
+    def test_generated_q5_k(self):
+        self.certify("q5_k")
+
+    def test_generated_q6_k(self):
+        self.certify("q6_k")
+
     def test_adapter_only(self):
         self.certify("q4_k", adapter_only=True)
 
     def certify(self, quant, adapter_only=False, muon=False):
         rng = np.random.default_rng(1534)
         width = FORMATS[quant][1]
-        raw = bytearray()
-        codes = rng.integers(0, 16, (4, width), dtype=np.uint8)
-        weights = (codes.astype("f") - 8) / 128
-        for q in codes:
-            if quant == "q4_k":
-                # All eight scale/min pairs are one. Bias reconstructs zero code 8.
-                raw.extend(struct.pack("<ee", 1/128, 8/128) + bytes([1]*8 + [17]*4))
-                pairs = q.reshape(4, 64)
-                raw.extend((pairs[:, :32] | (pairs[:, 32:] << 4)).tobytes())
-            else:
-                raw.extend(struct.pack("<e", 1/128) + (q.astype("b") - 8).tobytes())
+        if quant in ("q5_k", "q6_k"):
+            # Scale the wider code ranges to keep the training probe away from saturation.
+            divisor = 1024 if quant == "q6_k" else 256
+            packed, logical = zip(*(block(quant, rng, divisor) for _ in range(4)))
+            raw = b"".join(packed)
+            weights = np.stack(logical).astype("f")
+        else:
+            raw = bytearray()
+            codes = rng.integers(0, 16, (4, width), dtype=np.uint8)
+            weights = (codes.astype("f") - 8) / 128
+            for q in codes:
+                if quant == "q4_k":
+                    # All eight scale/min pairs are one. Bias reconstructs zero code 8.
+                    raw.extend(struct.pack("<ee", 1/128, 8/128) + bytes([1]*8 + [17]*4))
+                    pairs = q.reshape(4, 64)
+                    raw.extend((pairs[:, :32] | (pairs[:, 32:] << 4)).tobytes())
+                else:
+                    raw.extend(struct.pack("<e", 1/128) + (q.astype("b") - 8).tobytes())
         ir, spec = attach(quant, bytes(raw), width)
         if adapter_only:
             for op in ir["ops"]:
@@ -107,22 +120,24 @@ class PackedLoRA(unittest.TestCase):
             update = x @ p["lora.demo.a"].T @ p["lora.demo.b"].T
             return (base + update * p["lora.demo.scale"]) @ p["score"].T
 
+        rate = {"q4_k": .01, "q5_k": .005, "q6_k": .01, "q8_0": .02}[quant]
         certify_training(self, ir2, training_registry(), values,
                          {"lora.demo.a", "lora.demo.b"} | (set() if adapter_only else {"up", "score"}), oracle,
                          optimizer_factory=optimizer_factory,
                          probe_parameter="lora.demo.b" if adapter_only else "up",
-                         learning_rate=.03 if adapter_only else (.01 if quant == "q4_k" else .02), checked_runtime=True, fresh_process=True, check_evaluation=True,
+                         learning_rate=.03 if adapter_only else rate, checked_runtime=True,
+                         fresh_process=True, check_evaluation=True,
                          precision_label=quant + " frozen / FP32 LoRA",
                          extra_sources=("src/kernels/linear_rows_checked.c",
                                         "src/kernels/transformer_rows_checked.c"))
 
 
-def block(quant, rng):
+def block(quant, rng, divisor=64):
     """Pack known logical codes independently of the C decoder."""
-    scale = struct.pack("<e", 1 / 64)
+    scale = struct.pack("<e", 1 / divisor)
     if quant == "q8_0":
         q = rng.integers(-127, 128, 32, dtype="b")
-        return scale + q.tobytes(), q.astype(float) / 64
+        return scale + q.tobytes(), q.astype(float) / divisor
     lanes = FORMATS[quant][1]
     bits = int(quant[1])
     q = rng.integers(0, 1 << bits, lanes, dtype=np.uint8)
@@ -131,20 +146,20 @@ def block(quant, rng):
         low = (groups[:, :2] & 15) | (groups[:, 2:] << 4)
         high = np.bitwise_or.reduce([(groups[:, j] >> 4) << (2*j) for j in range(4)])
         return (low.tobytes() + high.tobytes() + bytes([1]*16) + scale,
-                (q.astype(float)-32) / 64)
+                (q.astype(float)-32) / divisor)
     offset = 5 if quant.endswith(("1", "k")) else (1 << (bits-1))
     if lanes == 256:
-        header = scale + struct.pack("<e", offset/64) + bytes([1]*8+[17]*4)
+        header = scale + struct.pack("<e", offset/divisor) + bytes([1]*8+[17]*4)
         if bits == 5:
             header += np.packbits(q.reshape(8, 32).T >> 4, axis=1, bitorder="little").tobytes()
         qlo = q.reshape(4, 64)
     else:
-        header = scale + (struct.pack("<e", -offset/64) if quant.endswith("1") else b"")
+        header = scale + (struct.pack("<e", -offset/divisor) if quant.endswith("1") else b"")
         if bits == 5:
             header += np.packbits(q >> 4, bitorder="little").tobytes()
         qlo = q.reshape(1, 32)
     lo, hi = np.split(qlo, 2, axis=1)
-    return header + ((lo & 15) | (hi << 4)).tobytes(), (q.astype(float)-offset) / 64
+    return header + ((lo & 15) | (hi << 4)).tobytes(), (q.astype(float)-offset) / divisor
 
 
 def test_generated_packed_projection_adjoint(tmp_path):
