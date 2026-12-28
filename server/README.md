@@ -274,3 +274,24 @@ for item storage limits and sampling controls. Cache tests should vary one of
 user, conversation ID, safety identifier and prompt cache key at a time.
 Reusing an exact prefix under a changed identity is a regression. This rule
 does not secure the process-local history against other clients.
+
+### Combine prefix reuse and two-slot execution
+
+Set all three environment variables on the worker. Reuse requires a strict
+extension with exact token IDs and matching identity fields. A busy state
+cannot serve a second request. A miss takes the least recently used idle
+arena. The HTTP lane number is independent of the chosen physical slot.
+
+```sh
+CK_NATIVE_BATCH2=replay CK_NATIVE_RESIDENT_SLOTS=2 CK_NATIVE_STATE_BYTES=1073741824 \
+  build/ck-host-v8 --server "$BUNDLE" --port 8080
+python -m server.native.parity "$BUNDLE" --batch-replay-bytes 1073741824
+```
+
+Run the Python command on the builder. Also compare without the replay
+flag to check the original prefill schedule. Replay uses generated decode
+arithmetic for every prompt row. It can make a cold request slower. On
+Gemma 3, switching from cached decode to prefill-phase history changed
+a trailing newline versus cold prefill. That combination is rejected.
+A successful replay comparison says nothing about task quality or
+equivalence across all possible prompts.

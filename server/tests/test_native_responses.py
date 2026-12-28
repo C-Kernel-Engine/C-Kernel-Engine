@@ -265,3 +265,28 @@ class NativeHTTP(unittest.TestCase):
         sampled = self.post(input="A", temperature=0.001, top_p=0.75, max_output_tokens=2)
         self.assertEqual(sampled["output_text"], "xx")
         self.assertEqual(sampled["top_p"], 0.75)
+
+    def test_resident_batch_replay(self):
+        self.start(True, CK_NATIVE_BATCH2="replay", CK_NATIVE_RESIDENT_SLOTS="2",
+                   CK_NATIVE_STATE_BYTES="4096")
+        first = self.post(input="A", user="A", max_output_tokens=3)
+        with self.stream(input="B", user="B", max_output_tokens=55) as f:
+            for line in f:
+                if line.startswith(b"event: response.output_text.delta"):
+                    break
+            # The last sampled x has not run through the decoder.
+            nxt = self.post(input="Axxx!", user="A", max_output_tokens=3)
+            cache = nxt["performance"]["prefix_cache"]
+            self.assertEqual(cache["previous_request_id"], first["id"])
+            self.assertEqual(cache["reused_tokens"], 3)
+            self.assertEqual(cache["suffix_tokens"], 2)
+            self.assertEqual(cache["decode_prompt_rows"], 2)
+            self.assertEqual(cache["committed_tokens"], 7)
+            self.assertEqual(nxt["performance"]["shared_decode_steps"], 4)
+            self.assertEqual(nxt["usage"]["input_tokens_details"]["cached_tokens"], 3)
+            different = self.post(input="Axxx!xxx?", user="other", max_output_tokens=2)
+            self.assertEqual(different["usage"]["input_tokens_details"]["cached_tokens"], 0)
+            end = [json.loads(line[6:]) for line in f if line.startswith(b"data: ")][-1]
+            self.assertEqual(end["response"]["output_text"], "x"*55)
+        resumed = self.post(input="B" + "x"*55 + "!", user="B", max_output_tokens=1)
+        self.assertEqual(resumed["performance"]["prefix_cache"]["reused_tokens"], 55)

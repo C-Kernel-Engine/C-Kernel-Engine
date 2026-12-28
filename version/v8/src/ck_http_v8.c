@@ -75,12 +75,6 @@ static const char *string_field(json_object *obj, const char *key) {
     return strlen(s) == (size_t)json_object_get_string_len(value) ? s : NULL;
 }
 
-/* Keep identity components separate. User-controlled delimiters must not
- * collapse distinct cache keys. These labels never authorize retrieval. */
-typedef struct {
-    char user[129], conversation[257], cache[257], safety[257];
-} PrefixOwner;
-
 static int has_owner(const PrefixOwner *key) {
     return key->user[0] || key->conversation[0] || key->cache[0] || key->safety[0];
 }
@@ -102,16 +96,6 @@ static void owner_fields(json_object *body, const PrefixOwner *key) {
     if (key->safety[0]) json_object_object_add(body, "safety_identifier", json_object_new_string(key->safety));
 }
 
-/* Single trusted loopback client. The user label partitions replay, it is
- * never authentication. The session owns the numerical arena and its ticket. */
-typedef struct {
-    CKSessionResidentV8 ticket;
-    int32_t *ids;
-    unsigned long long used;
-    PrefixOwner owner;
-    char request_id[64];
-} History;
-
 static void forget(History *history) {
     free(history->ids);
     *history = (History){0};
@@ -124,7 +108,6 @@ typedef struct TextHost {
     CKSessionV8 *session;
     struct TextHost *store_host;
     CKHTTPBatch *batch;
-    unsigned lane;
     History history[3];
     int slots, resident;
     int raw, busy, cancelled;
@@ -427,12 +410,19 @@ static enum MHD_Result execute(Job *job, struct MHD_Connection *c) {
     if (stream && begin_events(stream)) return MHD_NO;
     forget(history);
     unsigned shared = 0;
-    int rc = host->batch ? ck_http_batch_run(host->batch, host->lane, ids, total,
+    CKBatchReplay replay = {.key = job->owner};
+    int rc = host->batch ? ck_http_batch_run(host->batch, &replay, &job->ids, total,
                     id, &request, capture_token, out, is_cancelled, host, &result, &shared)
                  : raw ? ck_session_v8_generate_resident_ids(session, &request, ids + reused,
                     total - reused, capture_token, out, &result, &ticket)
                  : ck_session_v8_generate(session, &request, capture_token, out, &result);
     if (!raw) total = result.prompt_tokens;
+    if (host->batch && host->batch->schedule == CK_HTTP_REPLAY) {
+        reused = replay.reused;
+        previous = replay.previous;
+        ticket.position = replay.committed;
+        ticket.decode_rows = total - reused;
+    }
     pthread_mutex_lock(&host->lock);
     int cancelled = host->cancelled || result.stop_reason == CK_SESSION_STOP_CANCELLED;
     host->active[0] = 0;
@@ -487,10 +477,10 @@ static enum MHD_Result execute(Job *job, struct MHD_Connection *c) {
     json_object_object_add(perf, "stop_reason", json_object_new_string(
         result.stop_reason == CK_SESSION_STOP_EOS ? "eos" : "token_limit"));
     if (host->batch) {
-        json_object_object_add(perf, "batch_slot", json_object_new_int(host->lane));
+        json_object_object_add(perf, "batch_slot", json_object_new_int(replay.slot));
         json_object_object_add(perf, "shared_decode_steps", json_object_new_int(shared));
     }
-    if (raw) {
+    if (raw || (host->batch && host->batch->schedule == CK_HTTP_REPLAY)) {
         json_object *state = json_object_new_object();
         json_object_object_add(state, "request_id", json_object_new_string(id));
         json_object_object_add(state, "previous_request_id", reused ? json_object_new_string(previous) : NULL);
@@ -1229,7 +1219,7 @@ int ck_http_v8(const CKSessionConfigV8 *config, int port) {
     const char *raw = getenv("CK_NATIVE_RAW_RESPONSES");
     CKHTTPBatch batch = {.entry = PTHREAD_MUTEX_INITIALIZER, .mu = PTHREAD_MUTEX_INITIALIZER, .changed = PTHREAD_COND_INITIALIZER};
     Host host = { .session = session, .second = {
-        .session = session, .lane = 1, .slots = 1, .lock = PTHREAD_MUTEX_INITIALIZER }, .text = {
+        .session = session, .slots = 1, .lock = PTHREAD_MUTEX_INITIALIZER }, .text = {
         .session = session, .raw = raw && !strcmp(raw, "1"), .lock = PTHREAD_MUTEX_INITIALIZER } };
     /* Single trusted client. Explicitly opt in because suffix execution
      * can select a different arithmetic schedule than cold prefill. */
@@ -1243,8 +1233,15 @@ int ck_http_v8(const CKSessionConfigV8 *config, int port) {
     }
     const char *batch_mode = getenv("CK_NATIVE_BATCH2");
     host.text.store_host = host.second.store_host = &host.text;
-    batch.phase = batch_mode && !strcmp(batch_mode, "phase");
-    if (batch_mode && ((!batch.phase && strcmp(batch_mode, "1")) || slots)) goto bad_config;
+    if (batch_mode && slots) {
+        /* Never replay cached decoder rows as prefill-phase activations. */
+        if (strcmp(batch_mode, "replay") || host.text.slots != 2) goto bad_config;
+        batch.schedule = CK_HTTP_REPLAY;
+        host.text.slots = 1;
+        host.text.resident = 0;
+    } else if (batch_mode && !strcmp(batch_mode, "phase")) {
+        batch.schedule = CK_HTTP_PHASE;
+    } else if (batch_mode && strcmp(batch_mode, "1")) goto bad_config;
     if (host.text.slots > 1 || batch_mode) {
         if (!budget || !*budget || strspn(budget, "0123456789") != strlen(budget)) goto bad_config;
         errno = 0;
