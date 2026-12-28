@@ -829,25 +829,27 @@ void gemv_q6_k_q8_k_checked_cpu(float *out, const void *weights, const void *inp
 }
 
 #if defined(__AVX2__)
-/*
- * Four-token Q6_K x Q8_K microkernel.
- *
- * Each output keeps the same independent integer and FP32 reduction tree as
- * dot_q6_k_q8_k_avx2().  The only changed ordering is between independent
- * outputs: Q6 low/high-bit unpack and scale shuffles are performed once, then
- * reused by as many as four Q8_K activation rows.  This makes the provider
- * eligible for exact llama.cpp parity while removing repeated Q6 decode work.
- */
-static void dot_q6_k_q8_k_avx2_m4(const block_q6_K *w,
+static inline int32_t ck_q6_slab_sum(__m256i lanes)
+{
+    __m128i sum = _mm_add_epi32(_mm256_castsi256_si128(lanes),
+                                _mm256_extracti128_si256(lanes, 1));
+    sum = _mm_hadd_epi32(sum, sum);
+    return _mm_cvtsi128_si32(_mm_hadd_epi32(sum, sum));
+}
+
+/* Reuse Q6 unpack across independent activation rows. The caller fixes
+ * the reduction at compile time, either FP32 lanes or integer slabs. */
+static inline void dot_q6_k_q8_k_avx2_m4(const block_q6_K *w,
                                    const block_q8_K *x,
                                    int x_row_blocks,
                                    int rows,
                                    int K,
-                                   float out[4])
+                                   float out[4], int slab)
 {
     const int nb = K / QK_K;
     const __m256i m3 = _mm256_set1_epi8(3);
     const __m256i m15 = _mm256_set1_epi8(15);
+    float totals[4] = {0};
     __m256 acc[4] = {
         _mm256_setzero_ps(), _mm256_setzero_ps(),
         _mm256_setzero_ps(), _mm256_setzero_ps()
@@ -932,6 +934,12 @@ static void dot_q6_k_q8_k_avx2_m4(const block_q6_K *w,
             const __m256i q8sclsub = _mm256_slli_epi32(
                 _mm256_madd_epi16(q8sums, scales_16), 5);
             sumi[r] = _mm256_sub_epi32(sumi[r], q8sclsub);
+            /* The slab contract reduces integer lanes BEFORE scaling.
+             * Never substitute the eight-lane floating point reduction. */
+            if (slab) {
+                totals[r] = fmaf(wd * (float)ck_q6_slab_sum(sumi[r]), xb->d, totals[r]);
+                continue;
+            }
             const float d = wd * xb->d;
             acc[r] = _mm256_fmadd_ps(
                 _mm256_broadcast_ss(&d), _mm256_cvtepi32_ps(sumi[r]), acc[r]);
@@ -939,7 +947,7 @@ static void dot_q6_k_q8_k_avx2_m4(const block_q6_K *w,
     }
 
     for (int r = 0; r < rows; ++r) {
-        out[r] = ck_q6k_hsum_float_8(acc[r]);
+        out[r] = slab ? totals[r] : ck_q6k_hsum_float_8(acc[r]);
     }
 }
 
@@ -1645,10 +1653,7 @@ void gemm_nt_q6_k_q8_k_tiled_parity_tile(const void *A_q8,
                 const block_q8_K *a = A + (size_t)m * (size_t)nb + b;
 #if defined(__AVX2__)
                 const __m256i lanes = ck_q6k_block_lanes(w, a);
-                __m128i sum = _mm_add_epi32(_mm256_castsi256_si128(lanes),
-                                            _mm256_extracti128_si256(lanes, 1));
-                sum = _mm_hadd_epi32(sum, sum);
-                const int32_t dot = _mm_cvtsi128_si32(_mm_hadd_epi32(sum, sum));
+                const int32_t dot = ck_q6_slab_sum(lanes);
 #else
                 int32_t dot = 0;
                 for (int e = 0; e < QK_K; ++e) {
@@ -1680,6 +1685,37 @@ void gemm_nt_q6_k_q8_k_tiled_parity(const void *A_q8,
     gemm_nt_q6_k_q8_k_tiled_parity_tile(A_q8, B, bias, C,
                                         M, N, K, 0, M, 0, N);
 }
+
+#ifdef CK_Q6_SLAB_M4
+/* Internal geometry of the existing integer-slab provider. */
+void ck_q6_slab_m4_tile(const void *A_q8, const void *B, const float *bias,
+                         float *C, int M, int N, int K,
+                         int m0, int m1, int n0, int n1)
+{
+    if (!A_q8 || !B || !C || K <= 0 || K % QK_K || m0 < 0 || m1 > M ||
+        n0 < 0 || n1 > N || m0 >= m1 || n0 >= n1) return;
+#if defined(__AVX2__)
+    const int nb = K / QK_K;
+    const block_q8_K *a = A_q8;
+    const block_q6_K *w = B;
+    for (; m1 - m0 >= 4; m0 += 4) {
+#ifdef CK_Q6_SLAB_PROBE
+        CK_Q6_SLAB_PROBE();
+#endif
+        for (int n = n0; n < n1; ++n) {
+            float values[4];
+            dot_q6_k_q8_k_avx2_m4(w + (size_t)n * nb, a + (size_t)m0 * nb,
+                                   nb, 4, K, values, 1);
+            const float b = bias ? bias[n] : 0.0f;
+            for (int r = 0; r < 4; ++r)
+                C[(size_t)(m0 + r) * N + n] = values[r] + b;
+        }
+    }
+#endif
+    if (m0 < m1)
+        gemm_nt_q6_k_q8_k_tiled_parity_tile(A_q8, B, bias, C, M, N, K, m0, m1, n0, n1);
+}
+#endif
 
 static void gemm_nt_q6_k_q8_k_prepared_tile_impl(
                                       const void *A_q8,
@@ -1874,7 +1910,7 @@ void gemm_nt_q6_k_q8_k_m4_tile(const void *A_q8,
                 float values[4];
                 dot_q6_k_q8_k_avx2_m4(
                     w_row, A + (size_t)m * (size_t)blocks_per_vec,
-                    blocks_per_vec, 4, K, values);
+                    blocks_per_vec, 4, K, values, 0);
                 for (int r = 0; r < 4; ++r) {
                     C[(size_t)(m + r) * (size_t)N + (size_t)n] = values[r] + b;
                 }
@@ -1884,7 +1920,7 @@ void gemm_nt_q6_k_q8_k_m4_tile(const void *A_q8,
                 const int rows = m1 - m;
                 dot_q6_k_q8_k_avx2_m4(
                     w_row, A + (size_t)m * (size_t)blocks_per_vec,
-                    blocks_per_vec, rows, K, values);
+                    blocks_per_vec, rows, K, values, 0);
                 for (int r = 0; r < rows; ++r) {
                     C[(size_t)(m + r) * (size_t)N + (size_t)n] = values[r] + b;
                 }
