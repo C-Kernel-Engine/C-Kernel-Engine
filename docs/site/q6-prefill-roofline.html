@@ -1067,6 +1067,35 @@ make -B CC="gcc -include $PWD/build/q4-local.h" build/libckernel_engine.so</code
 taskset -c 16 make gate-quantized-projections PLAN_ARGS="--baseline build/reference.json --iters 51 --limit 0.15"</code></pre>
     <p>Capture a reference before rebuilding on the same machine. A median latency increase above the chosen fraction fails any of 40 panels. These single-thread panels use the full hidden widths and 64 or 65 output channels, with 1 or 32 tokens, for Q4_K, Q5_K, Q5_0, Q6_K and Q8_0. Each timed result must exactly match the dyadic reference and preserve both guards. Hosted nightly workers run correctness only because their CPU and placement vary.</p>
   </section>
+  <section id="engine-pair">
+    <h2>Check two CPU engines against one generated model</h2>
+    <p>Use a trusted Linux v8 bundle with the manifest, KV reset and decode ABI.
+      Pin an idle CPU set. Supply two ABI-compatible builds. This compares changes
+      in the engine library. Changes compiled into libmodel.so need separate bundle tests.</p>
+    <pre><code>CK_NUM_THREADS=8 taskset -c 0-7 python benchmarks/replay_engine_pair.py \
+  BUNDLE OLD/libckernel_engine.so NEW/libckernel_engine.so --output pair.json</code></pre>
+    <p>The warmup checks every logit row after prefill and each forced decode step.
+      Timed repeats check the last row. Inspect <code>sibling_busy_fraction</code>
+      for competing activity on SMT siblings outside the selected CPU set.
+      The comparison fails closed if sibling activity cannot be established
+      or exceeds 5% in any timed repeat. This conservative screening threshold
+      does not guarantee isolation from other workloads. Each phase independently fails above 5% median
+      regression by default. Use <code>--candidate-profile strict</code> or
+      <code>native</code> to probe the runtime parity switch. A mismatch fails
+      exact replay and requires X-Ray investigation. This comparison cannot
+      certify a different reduction against an external oracle.</p>
+    <p>For automatic checks, provision <code>CK_REPLAY_BUNDLE</code>,
+      <code>CK_REPLAY_BASELINE</code> and <code>CK_REPLAY_CANDIDATE</code> on
+      a dedicated runner and run <code>python -m pytest -s tests/test_v8_performance_planner.py</code>.
+      The two libraries must have the basename libckernel_engine.so. The bundle
+      must support 1000 tokens. The test covers 100 plus 32 tokens and 1000 plus zero.</p>
+    <p>Before experimenting with cross-kernel prefetch, call
+      <code>weight_lookahead</code> on the lowered call JSON with confirmed
+      direct reader pairs, spare GB/s, overlap in ns, free cache bytes and line size.
+      The planner bounds probes by both budgets and reserves one line for
+      alignment. Exclude repacked and indirect readers. Suggestions issue no loads.
+      Measure candidate and control before adopting any hint.</p>
+  </section>
 
   <p class="lead">
     Why the Q6_K x Q8_K 2D prefill scheduler is shape-gated instead of enabled globally.

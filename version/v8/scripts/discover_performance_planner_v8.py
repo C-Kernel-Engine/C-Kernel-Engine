@@ -40,6 +40,9 @@ ENTRIES = [
      "make gate-quantized-projections",
      "Check full-width decode and prefill panels with optional pinned latency baseline.",
      "build/quantized-projections.json"),
+    ("engine-pair", "related", "benchmarks/replay_engine_pair.py",
+     "python benchmarks/replay_engine_pair.py BUNDLE OLD/libckernel_engine.so NEW/libckernel_engine.so --output pair.json",
+     "Check generated CPU prefill and forced decode logits before comparing phase medians.", "pair.json"),
     ("arm-q5", "planner", "benchmarks/plan_arm_q5.py",
      'make performance-plan-arm-q5 PLAN_ARGS="--iters 15"',
      "Compare Q5_K GEMV builds on Linux AArch64 dot-product CPUs. Pin each core class and cache domain. "
