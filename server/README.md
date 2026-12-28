@@ -361,6 +361,14 @@ python -m server.native.batch_replay --port 8080 --expect-rewind
 The probe requires actual shared decode during the edit, compares greedy
 responses to isolated owners and checks four concurrent requests. An early
 EOS can prevent overlap. Use the session certifier for KV and logit comparisons.
+For a rewind-capable worker, run the following separately on the builder.
+It replaces the last evaluated row and checks both slots against isolated
+execution for exact KV, logit and position agreement.
+
+```sh
+python version/v8/scripts/certify_batch_session_v8.py --bundle "$BUNDLE" \
+  --session-library build/libck_session_v8.so --max-extra-bytes 6442450944 --rewind
+```
 
 ### Check tool prompt parity before debugging generation
 
