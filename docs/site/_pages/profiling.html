@@ -645,6 +645,36 @@ python benchmarks/rebuild_generated_session.py &quot;$REPORT_ID&quot; --require-
 <p>Calibration rotates four prompt lengths for twelve rounds. The 128-token example uses lengths 64, 192, 96 and 160. With the provisional 64-row alignment, only 64 and 192 have the same residue as 128. Those two estimate prefill and total. The other pair still tests for a tail penalty. Decode uses all four. At 256 tokens with step 64 all four neighbors match. The temporal check compares the first six and last six anchor measurements as well as alternating samples. Drift, disagreement, jitter or phase error over 5% blocks acceptance. The benchmark treats this alignment as a hypothesis. The benchmark does not modify production dispatch.</p>
 <p>Use the SQLite snapshot and explicit IDs for replay. The tools verify content hashes, correction exclusions, linked scopes, recalculated forecasts and target results. Session replay also rebuilds the three timing series from the five individual step durations. The ledger retains misses and failed numerical comparisons. A raw generated session excludes CLI, REPL, training and multimodal preprocessing costs.</p>
 
+<h2 id="dense-27b">Profile Qwen3.8 27B Dense on a shared CPU</h2>
+<p>Use the resident adapters described below, rebuilt with the optional worker argument.
+Pin an independently verified GGUF and BUMP conversion pair using
+<code>CK_SESSION_GGUF_SHA</code> and <code>CK_SESSION_BUMP_SHA</code>.
+Set <code>MODEL_SO</code> to the generated model library and configure its loader
+paths for the engine under test. Use a 16384-token bundle with a 248320-token vocabulary.
+Run trusted binaries only. The recorder inspects shared library dependencies with ldd.</p>
+<pre><code>export CK_PERFORMANCE_LEDGER="$PWD/dense.sqlite3" OPENBLAS_NUM_THREADS=1
+run_dense() {
+    taskset -c 8-15 python benchmarks/measure_dense_session.py "$@" --directory logits --prompt 128
+}
+run_dense llama.cpp "$CK_SESSION_LLAMA" "$CK_SESSION_GGUF" &gt; llama.jsonl
+run_dense ik_llama.cpp "$CK_SESSION_IK" "$CK_SESSION_GGUF" &gt; ik.jsonl
+run_dense cke "$MODEL_SO" "$CK_SESSION_GGUF" --bundle "$CK_SESSION_BUNDLE" &gt; cke.jsonl
+python benchmarks/report_dense_session.py logits cke.jsonl llama.jsonl ik.jsonl</code></pre>
+<p>For the experimental Q4 memory policy set
+<code>CK_EXPERIMENTAL_TRANSIENT_Q4_X8=1</code> and
+<code>CK_PREFILL_RETAIN_Q4_X8=1</code> before loading CKE. Prepared x8 weights
+survive cache releases. The pairwise prefill route frees newly packed x8 misses
+after synchronous GEMM. Repacking adds work on later requests. This setting
+does not bound other layouts or total process memory. The independent
+<code>CK_EXPERIMENTAL_DIRECT_Q4_DECODE=1</code> switch targets two FFN shapes.</p>
+<p>Choose physical cores appropriate to your host. Check memory headroom before
+each launch. Repeat with 512 prompt tokens in a separate set of logs. Keep the SQLite
+database, raw logits and all three logs. The first request is reported separately.
+Warm medians cover prefill, four forced decode steps and their sum. Model loading,
+tokenization and cache reset are excluded. Ratios require stable logits, five matching
+top tokens and at most 1% relative L2 error per step. Sequential cohorts experience
+different host loads and always remain unscored. They cannot promote a dispatch profile.</p>
+
 <h2 id="ordered-q8">Compile and recheck an ordered Q8 prefill profile</h2>
 <p>The ordered route shares eight weight columns across four rows while retaining
 the x4 kernel’s eight FP32 accumulators and addition order. The separate block16

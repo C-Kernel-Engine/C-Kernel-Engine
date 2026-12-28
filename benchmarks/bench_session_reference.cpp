@@ -8,7 +8,10 @@
 #include <vector>
 
 int main(int argc, char **argv) {
-    if (argc != 4) return 1;
+    if (argc != 4 && argc != 5) return 1;
+    char *end = nullptr;
+    const long workers = argc == 5 ? std::strtol(argv[4], &end, 10) : 1;
+    if ((end && *end) || workers < 1 || workers > 1024) return 1;
     const int prompt = std::atoi(argv[2]), context = std::atoi(argv[3]);
     if (prompt <= 0 || prompt > 512 || context < prompt+4) return 1;
     llama_backend_init();
@@ -19,7 +22,7 @@ int main(int argc, char **argv) {
     auto c = llama_context_default_params();
     c.n_ctx = context;
     c.n_batch = c.n_ubatch = 512;
-    c.n_threads = c.n_threads_batch = 1;
+    c.n_threads = c.n_threads_batch = static_cast<int>(workers);
 #ifdef CK_BENCH_IK
     c.flash_attn = true;
 #else
