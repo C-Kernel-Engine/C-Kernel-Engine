@@ -500,6 +500,7 @@ static enum MHD_Result execute(Job *job, struct MHD_Connection *c) {
     if (!raw) total = result.prompt_tokens;
     if (host->batch && host->batch->schedule == CK_HTTP_REPLAY) {
         reused = replay.reused;
+        rewound = replay.rewound;
         previous = replay.previous;
         ticket.position = replay.committed;
         ticket.decode_rows = total - reused;
@@ -785,12 +786,8 @@ static enum MHD_Result responses(TextHost *host, struct MHD_Connection *c, json_
         for (int i = 0; i < host->slots; ++i) {
             History *h = &host->history[i];
             if (h->used < host->history[victim].used) victim = i;
-            if ((!has_owner(&owner) && !host->resident) || !h->ids ||
-                memcmp(&owner, &h->owner, sizeof owner)) continue;
-            int matched = 0;
-            while (matched < h->ticket.position && matched < total - 1 &&
-                   ids[matched] == h->ids[matched]) ++matched;
-            if (matched != h->ticket.position && !rewindable) continue;
+            if (!has_owner(&owner) && !host->resident) continue;
+            int matched = reusable_prefix(h, &owner, ids, total, rewindable);
             if (matched > reused || (matched && matched == reused &&
                 matched == h->ticket.position && host->history[best].ticket.position > reused)) {
                 best = i;
@@ -1384,10 +1381,14 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
         !strncmp(path, observe, sizeof observe - 1)) {
         const char *key = path + sizeof observe - 1;
         CKHTTPBatch *b = host->text.batch;
+        pthread_mutex_lock(&host->admission.lock);
+        unsigned waiting = host->admission.count;
+        pthread_mutex_unlock(&host->admission.lock);
         ck_http_batch_lock(b);
         json_object *info = NULL;
         if (!*key) {
-            info = json_tokener_parse("{\"schema\":\"cke.batch2_observation.v1\",\"pending_requests\":0}");
+            info = json_tokener_parse("{\"schema\":\"cke.batch2_observation.v1\"}");
+            json_object_object_add(info, "pending_requests", json_object_new_int(waiting));
             json_object_object_add(info, "active_slots", json_object_new_int(
                 !!b->active[0] + !!b->active[1]));
             json_object_object_add(info, "shared_steps", json_object_new_uint64(b->total_shared));
@@ -1596,7 +1597,7 @@ int ck_http_v8(const CKSessionConfigV8 *config, int port) {
         unsigned long long limit = strtoull(budget, NULL, 10);
         size_t needed = 0;
         if (errno || !limit || limit > SIZE_MAX ||
-            (batch_mode ? ck_http_batch_open(&batch, session, limit) :
+            (batch_mode ? ck_http_batch_open(&batch, session, limit, &needed) :
              ck_session_v8_enable_resident_slots(session, host.text.slots, limit, &needed))) {
             fprintf(stderr, "Resident state unavailable, required extra bytes %zu\n", needed);
             goto bad_config;

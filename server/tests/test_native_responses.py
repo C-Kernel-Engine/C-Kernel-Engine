@@ -19,7 +19,7 @@ HOST = ROOT / "build/ck-host-v8"
 
 @unittest.skipUnless(HOST.exists(), "build make ck-host-v8 first")
 class NativeHTTP(unittest.TestCase):
-    def start(self, raw, generated=False, health_key=None, rewind=False, measured=False, **options):
+    def start(self, raw, generated=False, health_key=None, rewind=False, measured=False, startup_error=None, **options):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         folder = Path(tmp.name)
@@ -71,10 +71,16 @@ class NativeHTTP(unittest.TestCase):
             port = s.getsockname()[1]
         self.url = f"http://127.0.0.1:{port}"
         proc = subprocess.Popen([HOST, "--server", folder, "--port", str(port)], cwd=folder,
+                                stderr=subprocess.PIPE if startup_error else None,
                                 env={**options, "PATH": "/no-python", "CK_NATIVE_RAW_RESPONSES": str(int(raw)),
                                      "LD_LIBRARY_PATH": os.getenv("LD_LIBRARY_PATH", "")})
         self.addCleanup(proc.wait, 5)
         self.addCleanup(proc.terminate)
+        if startup_error:
+            _, stderr = proc.communicate(timeout=5)
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn(startup_error, stderr)
+            return
         for _ in range(100):
             if proc.poll() is not None:
                 self.fail("worker exited")
@@ -417,6 +423,8 @@ class NativeHTTP(unittest.TestCase):
                 self.assertNotEqual(created(b), rid)
                 pending = pool.submit(self.post, input="A", user="c", max_output_tokens=2)
                 self.wait_depth(1)
+                with urlopen(self.url + "/v1/cke/batch-observation", timeout=2) as obs:
+                    self.assertEqual(json.load(obs)["pending_requests"], 1)
                 self.post("/v1/responses/" + rid + "/cancel")
                 self.assertIn(b"response.cancelled", a.read())
                 result = pending.result()
@@ -674,6 +682,42 @@ class NativeHTTP(unittest.TestCase):
         sampled = self.post(input="A", temperature=0.001, top_p=0.75, max_output_tokens=2)
         self.assertEqual(sampled["output_text"], "xx")
         self.assertEqual(sampled["top_p"], 0.75)
+
+    def test_batch_budget_includes_two_logits_and_workspace(self):
+        # Two 128-float logits buffers, two 64-byte slots and 64 bytes of work.
+        self.start(True, CK_NATIVE_BATCH2="replay", CK_NATIVE_RESIDENT_SLOTS="2",
+                   CK_NATIVE_STATE_BYTES="1", startup_error=b"required extra bytes 1216")
+
+    def test_batch_rewind_during_peer_decode(self):
+        self.start(True, rewind=True, CK_NATIVE_BATCH2="replay",
+                   CK_NATIVE_RESIDENT_SLOTS="2", CK_NATIVE_STATE_BYTES="4096")
+        def ask(prompt, owner="a"):
+            return self.post(input=prompt, user=owner, max_output_tokens=3)
+        first = ask("prompt:alpha")
+        with self.stream(input="prompt:alpha", user="b", max_output_tokens=48) as f:
+            for line in f:
+                if line.startswith(b"event: response.output_text.delta"):
+                    break
+            for text, keep, dropped in (("prompt:beta", 7, 7), ("prompt:beta", 10, 3), ("prompt", 5, 8)):
+                nxt = ask(text)
+                cache = nxt["performance"]["prefix_cache"]
+                self.assertEqual(cache["previous_request_id"], first["id"])
+                self.assertEqual((cache["reused_tokens"], cache["rewound_tokens"]), (keep, dropped))
+                self.assertEqual(cache["decode_prompt_rows"], len(text) - keep)
+                self.assertEqual(cache["committed_tokens"], len(text) + 2)
+                first = nxt
+            self.assertIn(b"response.incomplete", f.read())
+        # The peer still owns the full evaluated prefix including decode rows.
+        peer = ask("prompt:alpha" + "x"*48, "b")
+        self.assertEqual(peer["performance"]["prefix_cache"]["reused_tokens"], 59)
+        self.assertEqual(ask("prompt:gamma", "c")["performance"]["prefix_cache"]["reused_tokens"], 0)
+
+    def test_batch_legacy_state_rejects_partial_match(self):
+        self.start(True, CK_NATIVE_BATCH2="replay", CK_NATIVE_RESIDENT_SLOTS="2",
+                   CK_NATIVE_STATE_BYTES="4096")
+        for text in ("prompt:a", "prompt:b", "prompt:b"):
+            cache = self.post(input=text, user="a", max_output_tokens=2)["performance"]["prefix_cache"]
+            self.assertEqual((cache["reused_tokens"], cache["rewound_tokens"]), (0, 0))
 
     def test_resident_batch_replay(self):
         self.start(True, CK_NATIVE_BATCH2="replay", CK_NATIVE_RESIDENT_SLOTS="2",
