@@ -72,7 +72,7 @@ def test_ledger_shared_evidence_replays(monkeypatch, tmp_path):
     assert entries and not ledger.database().exists()
     for _, entry in entries:
         for run in entry["runs"]:
-            tile = "4x4" if run["key"]["planner"] == "vision-tiles" else "x16_4m"
+            tile = {"vision-tiles": "4x4", "q4-segments": "x16_4m", "q6-slab": "slab_m4"}[run["key"]["planner"]]
             if not run["decision"]["exact"]:
                 assert run["decision"]["selected"] == "rejected"
                 continue
