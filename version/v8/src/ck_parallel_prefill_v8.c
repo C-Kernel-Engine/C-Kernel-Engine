@@ -2957,6 +2957,15 @@ static inline void work_gemm_nt_q8_0_q8_0_contract_rows(
 {
     int m = begin;
     if (a->K > 0 && a->K <= 8192 && a->K % 32 == 0) {
+#ifdef CK_Q8_TILE_4X4
+        if (a->tile_m == 4) {
+            extern void ck_q80_contract_four_rows(const float *, const void *,
+                                                   const float *, float *, int, int);
+            for (; m + 3 < end; m += 4)
+                ck_q80_contract_four_rows((const float *)a->A + (size_t)m*a->K,
+                    a->B, a->bias, a->C + (size_t)m*a->N, a->N, a->K);
+        }
+#endif
         for (; m + 1 < end; m += 2) {
             gemm_nt_q8_0_q8_0_contract_m2(
                 (const float *)a->A + (size_t)m * a->K, a->B, a->bias,
@@ -3732,6 +3741,9 @@ void gemm_nt_q8_0_q8_0_contract_parallel_dispatch(
     };
     int active = ck_select_gemm_active_threads(pool, M, N, K);
     if (active > M) active = M;
+#ifdef CK_Q8_TILE_4X4
+    if (N % 4 == 0 && CK_Q8_TILE_4X4(M, N, K, active)) args.tile_m = 4;
+#endif
     if (ck_gemm_dynamic_schedule_enabled()) {
         const int grain = 4;
         ck_threadpool_parallel_for_n(

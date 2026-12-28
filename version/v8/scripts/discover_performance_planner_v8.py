@@ -17,6 +17,14 @@ POLICY = [
 ]
 # Separate planner capabilities from adjacent tools. Presence is source evidence only.
 ENTRIES = [
+    ("ledger", "planner", "version/v8/scripts/performance_ledger_v8.py",
+     "make performance-ledger PLAN_QUERY=q8",
+     "Search prior wins and rejected tiles before benchmarking. Use --history-only on vision and Q4 segments.",
+     "docs/notes/artifacts/performance-ledger and local cache"),
+    ("vision-tiles", "planner", "benchmarks/plan_vision_tiles.py",
+     'taskset -c 2-7 make performance-plan-vision-tiles PLAN_ARGS="--shape q8 512 1152 1152 --workers 6 --history-only"',
+     "Compare exact FP16 and Q8 worker geometry and scheduling. Remove --history-only to rerun.",
+     "build/vision-tiles.json"),
     ("packed-q4", "planner", "benchmarks/plan_q4_prefill.py",
      'make performance-plan-q4 PLAN_ARGS="--workers 16 --iters 20 --header build/q4.h"',
      "Verify packed Q4_K geometry for Muse, Gemma, Qwen and Llama on VNNI.", "build/q4-plan.json"),

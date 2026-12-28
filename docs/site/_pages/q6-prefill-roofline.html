@@ -370,13 +370,64 @@ CK_REQUIRE_Q5K_STRIDED=1 python3 -m pytest -q unittest/test_q5_k_q8_k_neon_parit
     keep the serial packer. Check packed bytes and partial groups with
     <code>python -m pytest tests/test_v8_q4k_decode_m2.py</code>.</p>
 
+  <section id="performance-ledger">
+    <h2>Check experiment history before tuning</h2>
+    <pre><code>make performance-ledger
+make performance-ledger PLAN_QUERY="q8 default" PLAN_FORMAT=json
+taskset -c 2-7 make performance-plan-vision-tiles PLAN_ARGS="--shape q8 512 1152 1152 --workers 6 --history-only"</code></pre>
+    <p>The first two commands are offline. They read reviewed snapshots in
+      <code>docs/notes/artifacts/performance-ledger</code> and the current user's SQLite history.
+      The last command compares the requested route with related observations using the
+      local build. It does not time kernels or emit a header. An empty differences list means
+      the recorded fields match. Check conditions such as contention and power limits separately.</p>
+    <p>Vision tiles and Q4 segment probes append an experiment after timing. Each records
+      the engine and source hashes, CPU, cache domains, affinity, compiler, scheduling
+      overrides digest, shapes, worker count, uses and paired times. Rejections identify
+      insufficient gain or too few held-out wins. A numerical mismatch records the failed
+      pair and still stops the probe. Failed launches and incomplete runs are not timing
+      evidence. Older imported evidence with missing fields remains historical.</p>
+    <p>For example, the Ryzen Q8 512 by 1152 by 1152 trial missed its holdout gain.
+      A second trial improved the median but won only three of six held-out pairs.
+      Both kept the default. Review both before spending another run on that tile.
+      Use the replay command when the implementation, hardware, workload or validation
+      goal changes. History never promotes a route or relaxes numerical gates.</p>
+    <p>The default file is <code>$XDG_CACHE_HOME/ck-engine/performance-ledger.sqlite3</code>
+      with <code>~/.cache</code> as the cache root fallback. Set <code>CK_PERFORMANCE_LEDGER</code>
+      to a local file for an isolated run. Worktrees using the same account share the default.
+      For another host, export a unique ID prefix and review the JSON before committing it.
+      Keep the database local. Do not commit binaries, model inputs or prompts.</p>
+    <pre><code>python version/v8/scripts/performance_ledger_v8.py --export "$ID" --directory build
+# Review build/&lt;full-id&gt;.json and copy it to docs/notes/artifacts/performance-ledger/</code></pre>
+  </section>
+  <h2 id="vision-tiles">Measure projection geometry and scheduling together</h2>
+  <p>On Linux x86 with AVX512 VNNI, compare four-row tiles against the existing
+    mixed FP16-weight / FP32-input and Q8_0 contract projections. Specify the actual
+    token rows, output columns and reduction width from the generated calls.
+    Use an unmodified engine and pin physical cores on one cache domain.</p>
+  <pre><code>taskset -c 2-7 make performance-plan-vision-tiles PLAN_ARGS="--workers 6 --shape q8 512 1152 1152 --shape q8 512 3456 1152 --shape q8 512 4304 1152 --shape f16 512 1152 4304 --header build/vision.h"</code></pre>
+  <p>The probe compiles a private library and measures complete calls including
+    quantization, pool scheduling, output tails and bias. The FP16 tile reuses one
+    conversion across four inputs. Its pool grain must also be four. The Q8 tile
+    shares weight blocks across rows. Both retain the per-output dot order.
+    Counters inside the tiles catch dispatches that never run the intended loop.</p>
+  <p>Check <code>build/vision-tiles.json</code>. Each fresh pair must be finite and
+    byte-identical. Require at least 5% median gain on calibration and held-out pairs
+    and overall, with at least 80% held-out wins. An empty header is a valid result.
+    Use the compiler wrapper below with vision.h in place of segments.h, or concatenate
+    both headers for one build. Rebuild the engine and generated artifacts together.
+    Unmatched shapes and worker counts retain the existing provider. Recalibrate
+    after changing hardware, affinity, compiler flags or schedule.</p>
+  <p>External CPU profiles can suggest alternative register tiles, packing or scheduling.
+    Only CKE trials can enable a route. Compare fresh process latency separately from
+    resident throughput, keep identical inputs, and check model outputs again after compiling.
+    Record initialization, prefill and decode separately. A busy worker may be spinning.</p>
   <h2 id="q4-segments">Plan across prompt segments</h2>
   <p>For a mixed prompt with four initial text rows, 128 image rows and 18 final text rows,
     time the complete projection sequence. Packing only the long segment differently can leave
     the runtime building multiple representations of the same weights. Use an unprofiled engine build
     on Linux with both VNNI implementations. Pin one logical CPU per physical core.</p>
   <pre><code>taskset -c 0-5 make performance-plan-q4-segments PLAN_ARGS="--rows 4 128 18 --shape 1024 4096 --shape 4096 4096 --shape 24576 4096 --shape 4096 12288 --workers 6 --iters 12 --header build/segments.h"</code></pre>
-  <p>Each trial starts with cold packed caches and includes one preparation attempt, all segments,
+  <p>Pass <code>--uses 4</code> to measure four complete sequences with different inputs sharing the same weights. The default is one. Each trial starts with cold packed caches and includes one preparation attempt, all segments,
     and cache release. The default side assumes this projection fits the preparation budget.
     New random inputs and weights exercise exact outputs including residual GEMV rows. Both
     calibration and holdout must meet the existing Q4 gain and consistency thresholds.

@@ -364,6 +364,11 @@ def packed_q4_plan(m, n, k, lanes):
 
 def verified_q4_route(baseline, candidate, *, exact, minimum_gain=1.05):
     """Choose between two implementations of the pairwise split-min reduction."""
+    return verified_tile_route(baseline, candidate, exact=exact, minimum_gain=minimum_gain, tile="x16_4m")
+
+
+def verified_tile_route(baseline, candidate, *, exact, minimum_gain=1.05, tile="4x4"):
+    """Require exact arithmetic and consistent wins on unseen pairs."""
     if (len(baseline) != len(candidate) or len(baseline) < 10 or len(baseline) % 2
             or not all(isfinite(t) and t > 0 for t in [*baseline, *candidate])
             or not isfinite(minimum_gain) or minimum_gain < 1):
@@ -374,7 +379,7 @@ def verified_q4_route(baseline, candidate, *, exact, minimum_gain=1.05):
     wins = sum(r > 1 for r in holdout)
     promote = (exact is True and min(median(train), median(holdout), overall) >= minimum_gain
                and wins * 5 >= len(holdout) * 4)
-    return dict(selected="x16_4m" if promote else "default", exact=exact,
+    return dict(selected=tile if promote else "default", exact=exact,
                 training_gain=median(train), holdout_gain=median(holdout), median_gain=overall,
                 holdout_wins=wins, holdout_count=len(holdout))
 
@@ -471,3 +476,23 @@ def cpu_occupancy(wall_ns, cpu_ns, workers, dispatch_ns, completion_wait_ns):
                 dispatch_ms=dispatch_ns / 1e6,
                 outside_dispatch_ms=(wall_ns - dispatch_ns) / 1e6,
                 completion_wait_ms=completion_wait_ns / 1e6)
+
+
+def vision_geometry_header(routes):
+    """Emit only verified, exact (token rows, outputs, inputs, active workers) keys."""
+    lines = []
+    seen = set()
+    for kind, m, n, k, workers in routes:
+        if (kind not in ("q8", "f16")
+                or any(type(v) is not int or not 0 < v <= 2147483647 for v in (m, n, k, workers))
+                or workers > m // 4 or n < 4 or k % 16
+                or (kind == "q8" and (n % 4 or k % 32 or k > 8192))
+                or (kind, m, n, k, workers) in seen):
+            raise ValueError("invalid or duplicate vision geometry")
+        seen.add((kind, m, n, k, workers))
+    for kind in ("f16", "q8"):
+        keys = [f"((m)=={m} && (n)=={n} && (k)=={k} && (t)=={w})"
+                for name, m, n, k, w in sorted(seen) if name == kind]
+        if keys:
+            lines.append(f"#define CK_{kind.upper()}_TILE_4X4(m,n,k,t) (" + " || ".join(keys) + ")")
+    return "\n".join(lines) + "\n"
