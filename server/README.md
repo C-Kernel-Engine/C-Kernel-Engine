@@ -247,3 +247,24 @@ single-turn, bounded generation and a follow-up across Responses and Chat Comple
 the existing localhost SSE schema validator. Chat streams require a consistent ID,
 a final usage chunk and the completion marker. The command exits nonzero on
 a difference. These are functional checks. Measure latency separately.
+
+### Native scheduler acceptance
+
+Use the [native scheduler guide](../docs/site/serving.html#native-scheduling)
+to choose a resident or two-row worker. Rebuild the model's init, prefill
+and decode IR before generating C. Updating the host alone cannot add a
+missing model entry. Test with `make test-native-responses-v8` and the
+twelve live checks above for every selected schedule.
+
+For a resident worker, send A, unrelated B, then an extension of A. Verify
+the previous request ID and evaluated token count. Change system instructions
+and require a miss. For two-row execution, overlap a long response with two
+successive shorter responses. Verify output against isolated requests and
+positive symmetric per-peer step counts. A mixed step must be observed to
+certify prompt/decode overlap. Repeat after cancellation. A 200 response
+alone provides no evidence of sharing.
+
+The Python server remains supported. Deprecation requires equivalent
+tool and harness workflows, conversation APIs, supported sampling controls,
+modality coverage, admission and cancellation behavior, and verified deployment.
+The C worker has no authenticated isolation. Keep it on trusted loopback.
