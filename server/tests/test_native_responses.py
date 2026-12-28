@@ -82,3 +82,42 @@ class NativeHTTP(unittest.TestCase):
         data = self.post(input="Hi", instructions="answer", max_output_tokens=2)
         self.assertEqual(data["output"][0]["content"][0]["text"], "xx")
         self.assertNotIn("prefix_cache", data["performance"])
+
+    def stream(self, path="/v1/responses", **body):
+        request = Request(self.url + path, data=json.dumps(dict(stream=True, **body)).encode(),
+                          headers={"Content-Type": "application/json"})
+        return urlopen(request, timeout=5)
+
+    def test_stream_and_lookup(self):
+        self.start(False)
+        with self.stream(input="ab", max_output_tokens=3, store=True) as f:
+            self.assertEqual(f.headers.get_content_type(), "text/event-stream")
+            events = [json.loads(line[6:]) for line in f if line.startswith(b"data: ")]
+        self.assertEqual([e["sequence_number"] for e in events], list(range(len(events))))
+        self.assertEqual(events[-1]["type"], "response.incomplete")
+        self.assertEqual("".join(e.get("delta","") for e in events), "xxx")
+        response = events[-1]["response"]
+        with urlopen(self.url + "/v1/responses/" + response["id"], timeout=5) as f:
+            self.assertEqual(json.load(f), response)
+        with self.stream("/v1/chat/completions", messages=[{"role":"user","content":"Hi"}],
+                         max_tokens=2) as f:
+            parts = [line[6:].strip() for line in f if line.startswith(b"data: ")]
+        self.assertEqual(parts.pop(), b"[DONE]")
+        self.assertEqual("".join(json.loads(line)["choices"][0]["delta"].get("content", "")
+                                 for line in parts), "xx")
+
+    def test_cancel_busy_and_recovery(self):
+        self.start(True)
+        with self.stream(input="slow", max_output_tokens=54) as f:
+            event = json.loads(next(line[6:] for line in f if line.startswith(b"data: ")))
+            rid = event["response"]["id"]
+            with urlopen(self.url + "/v1/cke/native-progress", timeout=5) as progress:
+                self.assertEqual(json.load(progress)["schema"], "cke.native_progress.v1")
+            with self.assertRaises(HTTPError) as error:
+                self.post(input="other", max_output_tokens=1)
+            self.assertEqual(error.exception.code, 429)
+            error.exception.close()
+            self.assertEqual(self.post(f"/v1/responses/{rid}/cancel")["status"], "cancelling")
+            terminal = [json.loads(line[6:]) for line in f if line.startswith(b"data: ")][-1]
+            self.assertEqual(terminal["type"], "response.cancelled")
+        self.assertEqual(self.post(input="after", max_output_tokens=2)["output_text"], "xx")

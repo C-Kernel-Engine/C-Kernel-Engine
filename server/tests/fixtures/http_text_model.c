@@ -1,6 +1,7 @@
 /* Test the native host/session boundary. One ASCII byte per token, always emit x. */
 #include "ck_model_abi_v8.h"
 #include <string.h>
+#include <unistd.h>
 
 static int active;
 static int32_t ids[64];
@@ -27,7 +28,7 @@ float *ck_model_get_logits(void) { return logits; }
 int ck_model_kv_cache_enable(int count) { return count == 64 ? 0 : -1; }
 void ck_model_kv_cache_reset(void) { active = 0; }
 int ck_model_forward(float *output) { return 0; }
-int ck_model_embed_tokens(const int32_t *tokens, int count) { active += count; return 0; }
+int ck_model_embed_tokens(const int32_t *tokens, int count) { if (count == 4) usleep(300000); active += count; return 0; }
 int ck_model_decode(int32_t token, float *output) { active++; return 0; }
 int ck_model_can_encode_text(void) { return 1; }
 int ck_model_has_chat_template(void) { return 1; }

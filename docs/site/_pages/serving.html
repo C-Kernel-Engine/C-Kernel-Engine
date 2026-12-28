@@ -36,9 +36,16 @@ sha256sum -c SHA256SUMS
 ./ck-host-v8 --bundle .
 ./ck-host-v8 --viz . &gt; /tmp/cke-ir.html
 ./ck-host-v8 --server . --port 8080</code></pre>
-<p>The native terminal accepts independent prompts. The HTTP preview binds to loopback and handles one request at a time. GET /v1/models lists the local model. POST /v1/chat/completions accepts a user message with an optional preceding system message. Use greedy decoding and no streaming. The request limit is 64 KiB and the maximum generation budget is 1,024 tokens within model capacity. Python still provides the default host, conversation history, streaming and tools. The visualizer command writes the HTML prepared at compilation.</p>
+<p>The native terminal accepts independent prompts. The HTTP preview binds to loopback and handles one request at a time. GET /v1/models lists the local model. POST /v1/chat/completions accepts a user message with an optional preceding system message. Use greedy decoding. The request limit is 64 KiB and the maximum generation budget is 1,024 tokens within model capacity. Python still provides the default host, conversation history and tools. The visualizer command writes the HTML prepared at compilation.</p>
 <pre><code>curl -H 'Content-Type: application/json' http://127.0.0.1:8080/v1/chat/completions \
   -d '{"model":"local","messages":[{"role":"user","content":"What is the capital of France?"}],"max_tokens":64}'</code></pre>
+<h3 id="native-streams">Stream and cancel generation</h3>
+<pre><code>curl -N -H 'Content-Type: application/json' http://127.0.0.1:8080/v1/responses \
+  -d '{"model":"local","input":"Write a poem","stream":true,"store":true,"max_output_tokens":256}'
+curl http://127.0.0.1:8080/v1/cke/native-progress
+curl -X POST http://127.0.0.1:8080/v1/responses/RESPONSE_ID/cancel</code></pre>
+<p>Read the ID from <code>response.created</code>. Other connections can inspect progress and cancel the active request. A second generation receives HTTP 429. Both text APIs support streaming. The native host retains up to 16 successful Responses results in process memory when requested with <code>store:true</code>. Retrieve them at <code>GET /v1/responses/RESPONSE_ID</code>. Restarting clears results. Cancellation is cooperative. The server keeps one inference lease until the producer exits.</p>
+<p>Production deployment remains a separate milestone. Keep the compiler and artifact verification in a builder. Run the native worker unprivileged with read-only bundles. For remote service, plan a gateway in the same network namespace for TLS termination and per-user authorization. Keep keys outside the image. Validate renewal, overlapping key rotation, revocation, rate limits and isolation of history and cancellation before enabling shared access. The native worker currently has no authentication or TLS.</p>
 <h3 id="native-responses">Run the text data plane in C</h3>
 <p>The same <code>ck-host-v8</code> executable runs the CLI, interactive terminal and HTTP server. The worker needs the generated bundle and native libraries. Python can remain on the build machine. Check readiness at <code>GET /health</code>.</p>
 <pre><code>curl -H 'Content-Type: application/json' http://127.0.0.1:8080/v1/responses \
