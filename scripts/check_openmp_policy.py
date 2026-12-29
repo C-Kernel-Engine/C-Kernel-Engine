@@ -40,8 +40,10 @@ def main():
     parser.add_argument("base")
     parser.add_argument("head", nargs="?", default="HEAD")
     args = parser.parse_args()
+    # Anchor repetitive generated registries on unique IDs so inserted providers
+    # do not appear to delete and re-add neighboring legacy compiler flags.
     diff = subprocess.check_output(
-        ["git", "diff", "--no-color", "--no-ext-diff", "--unified=0",
+        ["git", "diff", "--diff-algorithm=patience", "--no-color", "--no-ext-diff", "--unified=0",
          f"{args.base}...{args.head}", "--", *PATHS], text=True, errors="replace"
     )
     findings = list(violations(diff))
