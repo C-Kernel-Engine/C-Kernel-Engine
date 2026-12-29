@@ -221,6 +221,7 @@ typedef struct {
     get_int_t has_chat_template;
     format_chat_t format_chat;
     format_turns_t format_turns;
+    const char *(*tool_protocol)(void);
     get_int_t get_num_stop_tokens;
     get_stop_tokens_t get_stop_tokens;
     is_stop_token_t is_stop_token;
@@ -1950,6 +1951,7 @@ static bool load_model_api(const char *lib_path, ModelAPI *api) {
     CK_BIND_MODEL(ck_model_has_chat_template, has_chat_template);
     CK_BIND_MODEL(ck_model_format_chat, format_chat);
     CK_BIND_MODEL(ck_model_format_turns, format_turns);
+    CK_BIND_MODEL(ck_model_tool_protocol, tool_protocol);
     CK_BIND_MODEL(ck_model_get_num_stop_tokens, get_num_stop_tokens);
     CK_BIND_MODEL(ck_model_get_stop_tokens, get_stop_tokens);
     CK_BIND_MODEL(ck_model_is_stop_token, is_stop_token);
@@ -6304,6 +6306,10 @@ int ck_session_v8_get_stop_token_ids(
     if (capacity < count) return CK_SESSION_V8_ERROR_BUFFER_TOO_SMALL;
     if (count) memcpy(output, ids, (size_t)count * sizeof(*output));
     return count;
+}
+
+const char *ck_session_v8_tool_protocol(CKSessionV8 *session) {
+    return session && session->api.tool_protocol ? session->api.tool_protocol() : "";
 }
 
 int ck_session_v8_format_turns(CKSessionV8 *session, const char *system,

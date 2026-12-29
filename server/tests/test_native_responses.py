@@ -31,6 +31,8 @@ class NativeHTTP(unittest.TestCase):
             finally:
                 del sys.path[:2]
             contract = json.loads((ROOT / "version/v8/circuits/qwen2.json").read_text())["contract"]
+            if generated == "tools":
+                contract["chat_contract"]["tool_protocol"] = "chatml_json_v1"
             if generated == "preamble":
                 contract["chat_contract"].update(assistant_history_preamble="<think>\n",
                     assistant_generation_prefix="<|im_start|>assistant\n<think>\n")
@@ -38,6 +40,8 @@ class NativeHTTP(unittest.TestCase):
             source.write_text("#include <string.h>\n#define CK_EXPORT\n" +
                               _generate_chat_contract_c_api(contract["chat_contract"]))
             formatter = ["-DGENERATED_CHAT", source]
+            if generated == "tools":
+                formatter.append("-DSCRIPTED_CALL")
         subprocess.run(["cc", "-shared", "-fPIC", *formatter, "-I", ROOT / "include",
                         ROOT / "server/tests/fixtures/http_text_model.c",
                         "-o", folder / "libmodel.so"], check=True)
@@ -287,6 +291,58 @@ class NativeHTTP(unittest.TestCase):
                                     dict(role="assistant", content=lead + first["output_text"]),
                                     dict(role="user", content="Next")], max_output_tokens=2)
             self.assertEqual(second["usage"]["input_tokens"], cold["usage"]["input_tokens"])
+
+    def test_native_tool_roundtrip(self):
+        self.start(False, generated="tools", CK_NATIVE_REQUIRE_TOOLS="1")
+        fn = dict(name="lookup", parameters=dict(type="object", properties=dict(n=dict(type="integer"))))
+        opts = dict(tools=[dict(type="function", **fn)], tool_choice="auto", parallel_tool_calls=True)
+        parts = [dict(type="input_text", text=x) for x in ("one", "two")]
+        with self.stream(input=[dict(role="user", content=parts)], store=True, **opts) as f:
+            events = [json.loads(line[6:]) for line in f if line.startswith(b"data: ")]
+        self.assertEqual([e["sequence_number"] for e in events], list(range(len(events))))
+        self.assertEqual(events[-1]["type"], "response.completed")
+        self.assertIn("response.function_call_arguments.done", [e["type"] for e in events])
+        self.assertFalse(any("output_text" in e["type"] for e in events))
+        response = events[-1]["response"]
+        call, = response["output"]
+        self.assertEqual(call["name"], "lookup")
+        self.assertEqual(json.loads(call["arguments"]), {"n": 3})
+        result = dict(type="function_call_output", call_id=call["call_id"], output="answer")
+        with self.assertRaises(HTTPError) as err:
+            self.post(input=[dict(result, call_id="wrong")], previous_response_id=response["id"], **opts)
+        self.assertEqual(err.exception.code, 400)
+        for data in (dict(input=[result], previous_response_id=response["id"]),
+                     dict(input=[dict(role="user", content="one"), call, result])):
+            self.assertEqual(self.post(**data, **opts)["output_text"], "done")
+        incomplete = self.post(input="Hi", max_output_tokens=7, **opts)
+        self.assertEqual(incomplete["output"][0]["type"], "message")
+        chat = "/v1/chat/completions"
+        messages = [dict(role="user", content="one")]
+        tools = [dict(type="function", function=fn)]
+        with self.stream(chat, messages=messages, tools=tools) as f:
+            chunks = [json.loads(line[6:])["choices"][0] for line in f if line.startswith(b"data: {")]
+        self.assertEqual(chunks[-1]["finish_reason"], "tool_calls")
+        self.assertEqual(chunks[1]["delta"]["tool_calls"][0]["index"], 0)
+        choice = self.post(chat, messages=messages, tools=tools)["choices"][0]
+        self.assertEqual(choice["finish_reason"], "tool_calls")
+        entry, = choice["message"]["tool_calls"]
+        messages.extend([choice["message"], dict(role="tool", tool_call_id=entry["id"], content="answer")])
+        self.assertEqual(self.post(chat, messages=messages, tools=tools)["choices"][0]["message"]["content"], "done")
+        for bad in (tools * 2, [dict(type="function", function=dict(fn, strict=True))]):
+            with self.assertRaises(HTTPError):
+                self.post(chat, messages=messages, tools=bad)
+
+    def test_tool_contract_and_schema_rejection(self):
+        self.start(False, generated=True)
+        tool = dict(type="function", name="lookup", parameters=dict(type="object"))
+        with self.assertRaises(HTTPError) as err:
+            self.post(input="Hi", tools=[tool])
+        self.assertEqual(err.exception.code, 501)
+        for malformed in (None, [None], [dict(tool, name="")],
+                          [dict(tool, parameters=dict(type="object", required=["missing"]))]):
+            with self.assertRaises(HTTPError) as err:
+                self.post(input="Hi", tools=malformed)
+            self.assertEqual(err.exception.code, 400)
 
     def test_generated_dialogue(self):
         folder = self.start(False, generated=True)
