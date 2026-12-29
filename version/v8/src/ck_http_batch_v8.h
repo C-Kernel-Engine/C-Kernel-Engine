@@ -3,6 +3,30 @@
 #include "ck_session_v8.h"
 #include <pthread.h>
 
+/* Keep identity components separate. User-controlled delimiters must not
+ * collapse distinct cache keys. These labels never authorize retrieval. */
+typedef struct {
+    char user[129], conversation[257], cache[257], safety[257];
+    char principal[33];
+} PrefixOwner;
+
+/* Single trusted loopback client. The user label partitions replay, it is
+ * never authentication. The session owns the numerical arena and its ticket. */
+typedef struct {
+    CKSessionResidentV8 ticket;
+    int32_t *ids;
+    unsigned long long used;
+    PrefixOwner owner;
+    char request_id[64];
+} History;
+
+typedef struct {
+    PrefixOwner key;
+    unsigned slot;
+    int reused, committed;
+    char previous[64];
+} CKBatchReplay;
+
 /* Two HTTP producers rendezvous at decode boundaries. Only the owner of mu
  * may call session APIs, including tokenization. Network writes are outside
  * mu. A finished lane may be refilled while the other is still decoding. */
@@ -14,7 +38,9 @@ typedef struct {
     int32_t next[2], stops[64];
     int vocab, stop_count, failed;
     unsigned ready, pending, shared[2], staging, mixed[2];
-    int phase;
+    enum { CK_HTTP_WHOLE, CK_HTTP_PHASE, CK_HTTP_REPLAY } schedule;
+    History parked[2];
+    uint64_t clock;
     int32_t consumed[2];
     uint64_t tickets[2], total_shared, total_mixed;
     struct json_object *active[2], *recent[32];
@@ -31,7 +57,7 @@ static inline void ck_http_batch_lock(CKHTTPBatch *b) {
 
 int ck_http_batch_open(CKHTTPBatch *b, CKSessionV8 *session, size_t budget);
 void ck_http_batch_close(CKHTTPBatch *b);
-int ck_http_batch_run(CKHTTPBatch *b, unsigned slot, const int32_t *ids, int count,
+int ck_http_batch_run(CKHTTPBatch *b, CKBatchReplay *replay, int32_t **buffer, int count,
     const char *id, const CKSessionGenerateRequestV8 *request, ck_session_token_callback_v8 emit, void *ctx, int (*cancelled)(void *),
     void *owner, CKSessionGenerateResultV8 *out, unsigned *shared);
 #endif

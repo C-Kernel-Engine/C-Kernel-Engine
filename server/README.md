@@ -18,7 +18,7 @@ behind the C session ABI shared with the native C worker.
 ## Native C worker
 
 Build with `make ck-host-v8` and run `make test-native-responses-v8` with
-libmicrohttpd and json-c development headers installed. Run
+libmicrohttpd, json-c and libcrypto development headers installed. Run
 `build/ck-host-v8 --server BUNDLE --port 8080` for a trusted local client.
 CLI and REPL use the same binary with `--bundle BUNDLE` and an optional
 `--prompt TEXT`. See [streaming and resident replay](../docs/site/serving.html#native-streams)
@@ -267,10 +267,35 @@ alone provides no evidence of sharing.
 The Python server remains supported. Deprecation requires equivalent
 tool and harness workflows, conversation APIs, supported sampling controls,
 modality coverage, admission and cancellation behavior, and verified deployment.
-The C worker has no authenticated isolation. Keep it on trusted loopback.
+For optional bearer authentication on loopback build with pkg-config and
+libcrypto development files. Configure `CK_NATIVE_KEYS_FILE` according to
+[local principals](../docs/site/serving.html#native-principals). Without it
+use one trusted client. Shared capacity, timing, rate limits and transport
+security still require deployment controls.
 
 See [native conversation items](../docs/site/serving.html#native-conversation-api)
 for item storage limits and sampling controls. Cache tests should vary one of
 user, conversation ID, safety identifier and prompt cache key at a time.
 Reusing an exact prefix under a changed identity is a regression. This rule
 does not secure the process-local history against other clients.
+
+### Combine prefix reuse and two-slot execution
+
+Set all three environment variables on the worker. Reuse requires a strict
+extension with exact token IDs and matching identity fields. A busy state
+cannot serve a second request. A miss takes the least recently used idle
+arena. The HTTP lane number is independent of the chosen physical slot.
+
+```sh
+CK_NATIVE_BATCH2=replay CK_NATIVE_RESIDENT_SLOTS=2 CK_NATIVE_STATE_BYTES=1073741824 \
+  build/ck-host-v8 --server "$BUNDLE" --port 8080
+python -m server.native.parity "$BUNDLE" --batch-replay-bytes 1073741824
+```
+
+Run the Python command on the builder. Also compare without the replay
+flag to check the original prefill schedule. Replay uses generated decode
+arithmetic for every prompt row. It can make a cold request slower. On
+Gemma 3, switching from cached decode to prefill-phase history changed
+a trailing newline versus cold prefill. That combination is rejected.
+A successful replay comparison says nothing about task quality or
+equivalence across all possible prompts.

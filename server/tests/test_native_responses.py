@@ -1,5 +1,6 @@
 """Real HTTP requests to the C binary with a small deterministic ABI fixture."""
 import ctypes
+import hashlib
 import json
 import sys
 import os
@@ -18,7 +19,7 @@ HOST = ROOT / "build/ck-host-v8"
 
 @unittest.skipUnless(HOST.exists(), "build make ck-host-v8 first")
 class NativeHTTP(unittest.TestCase):
-    def start(self, raw, generated=False, **options):
+    def start(self, raw, generated=False, health_key=None, **options):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         folder = Path(tmp.name)
@@ -52,7 +53,10 @@ class NativeHTTP(unittest.TestCase):
             if proc.poll() is not None:
                 self.fail("worker exited")
             try:
-                with urlopen(self.url + "/health", timeout=1) as f:
+                req = Request(self.url + "/health")
+                if health_key:
+                    req.add_header("Authorization", "Bearer " + health_key)
+                with urlopen(req, timeout=1) as f:
                     self.assertEqual(json.load(f)["status"], "ok")
                 return folder
             except URLError:
@@ -64,6 +68,94 @@ class NativeHTTP(unittest.TestCase):
                           headers={"Content-Type": "application/json"})
         with urlopen(request, timeout=5) as f:
             return json.load(f)
+
+    def secured(self, raw, **options):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        keys = Path(tmp.name) / "keys"
+
+        def rotate(key):
+            temp = keys.with_suffix(".new")
+            temp.touch(mode=0o600)
+            temp.write_text("".join(name*32 + " " + hashlib.sha256(token.encode()).hexdigest() + "\n"
+                                    for name, token in (("1", key), ("2", "b"*64))))
+            temp.replace(keys)
+
+        rotate("a"*64)
+        self.start(raw, generated=not raw, health_key="a"*64, CK_NATIVE_KEYS_FILE=str(keys), **options)
+        return keys, rotate
+
+    def authorized(self, token, path, body=None, status=200, stream=False):
+        headers = {"Content-Type": "application/json"}
+        if token:
+            headers["Authorization"] = "Bearer " + token*64
+        req = Request(self.url + path, headers=headers,
+                      data=None if body is None else json.dumps(body).encode())
+        if status != 200:
+            with self.assertRaises(HTTPError) as failure:
+                urlopen(req, timeout=5)
+            with failure.exception as f:
+                self.assertEqual(f.code, status)
+                if status == 401:
+                    self.assertEqual(f.headers["WWW-Authenticate"], "Bearer")
+            return
+        f = urlopen(req, timeout=5)
+        if stream:
+            return f
+        with f:
+            return json.load(f)
+
+    def test_principal_storage_and_rotation(self):
+        keys, rotate = self.secured(False)
+        call = self.authorized
+        for path in ("/health", "/v1/models", "/v1/cke/native-progress"):
+            call(None, path, status=401)
+        call("a", "/v1/cke/native-progress", status=404)
+        root = "/v1/responses"
+        ask = dict(input="Hi", max_output_tokens=2, store=True, user="same")
+        call("c", root, ask, 401)
+        first = call("a", root, ask)
+        saved = root + "/" + first["id"]
+        call("b", saved, status=404)
+        follow = dict(ask, previous_response_id=first["id"])
+        call("b", root, follow, 404)
+        conv = "/v1/conversations"
+        path = conv + "/" + call("a", conv, {"items":["private"]})["id"]
+        call("b", path, status=404)
+        call("b", path + "/items", {"items":["more"]}, 404)
+        rotate("c"*64)
+        call("a", saved, status=401)
+        self.assertEqual(call("c", saved), first)
+        self.assertEqual(call("c", path)["items"], ["private"])
+        call("c", root, follow)
+        keys.chmod(0o644)
+        call("c", saved, status=401)
+        rotate("b"*64)
+        call("b", saved, status=401)
+        rotate("c"*64)
+        keys.write_text(keys.read_text() + "bad")
+        call("c", saved, status=401)
+        keys.unlink()
+        call("c", saved, status=401)
+
+    def test_principal_replay_and_cancel(self):
+        self.secured(True, CK_NATIVE_BATCH2="replay", CK_NATIVE_RESIDENT_SLOTS="2",
+                     CK_NATIVE_STATE_BYTES="4096")
+        call = self.authorized
+        root = "/v1/responses"
+        ask = dict(input="A", user="same", max_output_tokens=3)
+        call("a", root, ask)
+        extended = dict(ask, input="Axxx!")
+        self.assertEqual(call("b", root, extended)["performance"]["prefix_cache"]["reused_tokens"], 0)
+        self.assertEqual(call("a", root, extended)["performance"]["prefix_cache"]["reused_tokens"], 3)
+        with call("a", root, dict(ask, stream=True, max_output_tokens=54), stream=True) as f:
+            event = json.loads(next(line[6:] for line in f if line.startswith(b"data: ")))
+            active = root + "/" + event["response"]["id"]
+            call("b", active, status=404)
+            call("b", active + "/cancel", {}, 404)
+            call("b", "/v1/cke/batch-observation", status=404)
+            call("a", active + "/cancel", {})
+            self.assertIn(b"response.cancelled", f.read())
 
     def test_resident(self):
         self.start(True)
@@ -265,3 +357,28 @@ class NativeHTTP(unittest.TestCase):
         sampled = self.post(input="A", temperature=0.001, top_p=0.75, max_output_tokens=2)
         self.assertEqual(sampled["output_text"], "xx")
         self.assertEqual(sampled["top_p"], 0.75)
+
+    def test_resident_batch_replay(self):
+        self.start(True, CK_NATIVE_BATCH2="replay", CK_NATIVE_RESIDENT_SLOTS="2",
+                   CK_NATIVE_STATE_BYTES="4096")
+        first = self.post(input="A", user="A", max_output_tokens=3)
+        with self.stream(input="B", user="B", max_output_tokens=55) as f:
+            for line in f:
+                if line.startswith(b"event: response.output_text.delta"):
+                    break
+            # The last sampled x has not run through the decoder.
+            nxt = self.post(input="Axxx!", user="A", max_output_tokens=3)
+            cache = nxt["performance"]["prefix_cache"]
+            self.assertEqual(cache["previous_request_id"], first["id"])
+            self.assertEqual(cache["reused_tokens"], 3)
+            self.assertEqual(cache["suffix_tokens"], 2)
+            self.assertEqual(cache["decode_prompt_rows"], 2)
+            self.assertEqual(cache["committed_tokens"], 7)
+            self.assertEqual(nxt["performance"]["shared_decode_steps"], 4)
+            self.assertEqual(nxt["usage"]["input_tokens_details"]["cached_tokens"], 3)
+            different = self.post(input="Axxx!xxx?", user="other", max_output_tokens=2)
+            self.assertEqual(different["usage"]["input_tokens_details"]["cached_tokens"], 0)
+            end = [json.loads(line[6:]) for line in f if line.startswith(b"data: ")][-1]
+            self.assertEqual(end["response"]["output_text"], "x"*55)
+        resumed = self.post(input="B" + "x"*55 + "!", user="B", max_output_tokens=1)
+        self.assertEqual(resumed["performance"]["prefix_cache"]["reused_tokens"], 55)
