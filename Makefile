@@ -4435,6 +4435,10 @@ performance-plan-gemv: $(BUILD_DIR)/libckernel_engine.so
 performance-plan-q6-slab: $(BUILD_DIR)/libckernel_engine.so
 	@$(PYTHON) benchmarks/plan_q6_slab.py $(PLAN_ARGS)
 
+.PHONY: performance-plan-precision
+performance-plan-precision:
+	@$(PYTHON) benchmarks/plan_precision_sensitivity.py $(PLAN_ARGS)
+
 .PHONY: performance-plan-vision-tiles
 performance-plan-vision-tiles: $(BUILD_DIR)/libckernel_engine.so
 	@$(PYTHON) benchmarks/plan_vision_tiles.py $(PLAN_ARGS)
