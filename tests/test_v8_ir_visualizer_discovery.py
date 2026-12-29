@@ -78,3 +78,35 @@ def test_family_visualizer_column(tmp_path):
     for render in (regression.render_terminal_matrix, regression.render_markdown_report):
         report = render({"families": [family]})
         assert "IR visualizer" in report and report.count("FAIL") >= 2
+
+
+def test_run_tokenizer_uses_local_source_and_rejects_stale_captures(tmp_path):
+    import hashlib
+    from version.v8.tools.open_ir_visualizer_v8 import _bundle_tokenizer
+
+    manifest = {"tokenizer_contract": {"tokenizer_type": None}, "vocab_size": 262144}
+    raw = json.dumps(manifest).encode()
+    (tmp_path / "weights_manifest.json").write_bytes(raw)
+    (tmp_path / "tokenizer_config.json").write_text(json.dumps({"chat_template": [
+        {"name": "tools", "template": "other"}, {"name": "default", "template": "{{ fallback }}"}]}))
+    assert _bundle_tokenizer(tmp_path, manifest)["template"]["text"] == "{{ fallback }}"
+    template = tmp_path / "chat_template.jinja"
+    template.write_bytes(b"{{ message }}\r\n")
+    capture = {"manifest_sha256": hashlib.sha256(raw).hexdigest(),
+               "runtime_sha256": hashlib.sha256(b"runtime").hexdigest(),
+               "rows": [{"id": 0, "piece": "a"}],
+               "samples": [{"text": "a", "ids": [0], "decoded": "a"}]}
+    (tmp_path / "tokenizer_examples.json").write_text(json.dumps(capture))
+    bundle = _bundle_tokenizer(tmp_path, manifest)
+    assert bundle["contract"]["tokenizer_type"] is None
+    assert bundle["template"]["text"] == "{{ message }}\r\n"
+    assert bundle["samples"] == capture["samples"]
+    runtime = tmp_path / "libmodel.so"
+    runtime.write_bytes(b"stale")
+    assert "samples" not in _bundle_tokenizer(tmp_path, manifest)
+    runtime.unlink()
+    (tmp_path / "weights_manifest.json").write_bytes(raw + b" ")
+    assert "samples" not in _bundle_tokenizer(tmp_path, manifest)
+    template.unlink()
+    template.symlink_to(tmp_path / "weights_manifest.json")
+    assert "template" not in _bundle_tokenizer(tmp_path, manifest)

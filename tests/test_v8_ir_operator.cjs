@@ -14,12 +14,24 @@ function generate(dir) {
     return path.join(dir, 'ir_report.html');
 }
 
+const jinja = "{% if messages %}\n{{ '<tag>' }}\n</script><b>source</b>{% endif %}\n";
+
 function fixture(dir) {
     const write = (name, obj) => {
         const file = path.join(dir, name + '.json');
         fs.writeFileSync(file, JSON.stringify(obj));
         return file;
     };
+    const manifest = write('weights_manifest', {
+        tokenizer_contract:{tokenizer_type:'sentencepiece', source:'fixture'},
+        vocab_size:262144, num_merges:0, special_tokens:{bos_token_id:0, add_bos_token:true}
+    });
+    fs.writeFileSync(path.join(dir,'chat_template.jinja'), jinja);
+    write('tokenizer_examples', {
+        manifest_sha256:require('node:crypto').createHash('sha256').update(fs.readFileSync(manifest)).digest('hex'),
+        rows:[{id:0,piece:'<bos>'},{id:1,piece:'東京'}],
+        samples:[{text:'東京',ids:[0,1],decoded:'<bos>東京'},{text:'東京',ids:[1],decoded:'東京'}]
+    });
     for (const mode of ['prefill','decode']) {
         const config = {model:'fixture', model_name:'State fixture', num_layers:2,
             layer_attention_plan:[{layer:1, kv_source_layer:0, kv_policy:'share', attention_kind:'sliding'}]};
@@ -60,6 +72,18 @@ async function check(browser, file, synthetic) {
     }
     await page.setViewportSize({width:1280,height:800});
     await page.locator('.tabs [data-tab=kernels]').click();
+    if (synthetic) {
+        await page.locator('.tabs [data-tab=data-pipeline]').click();
+        assert.match(await page.locator('#dpBundle').innerText(), /SentencePiece/);
+        assert.equal(await page.locator('#dpJinja').textContent(), jinja);
+        assert.equal(await page.locator('#dpJinja b').count(), 0);
+        assert.equal(await page.locator('#dpModelTokenizerBanner:visible').count(), 0);
+        assert.match(await page.locator('#dpComparison').innerText(), /Decoded with BOS/);
+        await page.locator('#dpExamples select').selectOption({index:1});
+        assert.match(await page.locator('#dpComparison').innerText(), /Exact roundtrip/);
+        assert.equal(await page.locator('#dpExamples small').innerText(), '#1');
+        await page.locator('.tabs [data-tab=kernels]').click();
+    }
     const inspect = page.locator('#flowInspector');
     assert.equal(await page.locator('#graphContainer').isVisible(), false);
     assert.ok(await page.locator('#kernelFlow .kernel-node:visible').count());

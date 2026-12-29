@@ -1557,6 +1557,76 @@ def _parse_merge_row(row) -> tuple[str, str]:
     return "", ""
 
 
+def _bundle_tokenizer(root: Path, manifest: dict) -> dict:
+    """Read run-local data only. Report generation never loads a model library."""
+    def read(name, limit=512 * 1024):
+        path = root / name
+        try:
+            if path.is_symlink() or not path.is_file() or path.stat().st_size > limit:
+                return None
+            with path.open("rb") as src:
+                raw = src.read(limit + 1)
+            if len(raw) <= limit:
+                return raw.decode("utf-8")
+        except (OSError, UnicodeError):
+            return None
+
+    def metadata(name):
+        try:
+            obj = json.loads(read(name) or "{}")
+            return obj if isinstance(obj, dict) else {}
+        except (ValueError, RecursionError):
+            return {}
+
+    contract = manifest.get("tokenizer_contract")
+    result = {}
+    if isinstance(contract, dict) and contract:
+        result["contract"] = contract
+        for key in ("vocab_size", "num_merges", "special_tokens"):
+            if key in manifest:
+                result[key] = manifest[key]
+
+    source = "chat_template.jinja"
+    template = read(source)
+    if template is None and not (root / source).exists():
+        source = "tokenizer_config.json"
+        template = metadata(source).get("chat_template")
+        if isinstance(template, list):
+            defaults = [t.get("template") for t in template
+                        if isinstance(t, dict) and t.get("name") == "default"]
+            template = defaults[0] if len(defaults) == 1 else None
+        elif isinstance(template, dict):
+            template = template.get("default")
+    if isinstance(template, str) and template:
+        result["template"] = dict(source=source, text=template,
+                                  sha256=hashlib.sha256(template.encode()).hexdigest())
+
+    capture = metadata("tokenizer_examples.json")
+    runtime = root / "libmodel.so"
+    if capture and runtime.exists():
+        # A portable archive may deliberately omit the library.
+        if runtime.is_symlink() or not runtime.is_file() or runtime.stat().st_size > 64 * 1024 * 1024:
+            return result
+        if hashlib.sha256(runtime.read_bytes()).hexdigest() != capture.get("runtime_sha256"):
+            return result
+    if capture and "contract" in result:
+        raw = read("weights_manifest.json", 32 * 1024 * 1024)
+        samples, rows = capture.get("samples"), capture.get("rows")
+        size = result.get("vocab_size")
+        if (raw and hashlib.sha256(raw.encode()).hexdigest() == capture.get("manifest_sha256")
+                and isinstance(size, int) and isinstance(rows, list) and rows
+                and all(isinstance(r, dict) and type(r.get("id")) is int and 0 <= r["id"] < size
+                        and isinstance(r.get("piece"), str) for r in rows)):
+            ids = {r["id"] for r in rows}
+            if (len(ids) == len(rows) and isinstance(samples, list) and 0 < len(samples) <= 16
+                    and all(isinstance(s, dict) and isinstance(s.get("text"), str)
+                            and isinstance(s.get("decoded"), str) and isinstance(s.get("ids"), list)
+                            and 0 < len(s["ids"]) <= 256
+                            and all(type(i) is int and i in ids for i in s["ids"]) for s in samples)):
+                result.update(samples=samples, rows=rows, runtime_sha256=capture.get("runtime_sha256"))
+    return result
+
+
 def _build_tokenizer_preview(
     files: dict,
     ck_build_path: Path,
@@ -4480,6 +4550,12 @@ def load_model_data(
     if aliased_optional:
         data['meta']['training_aliases'] = aliased_optional
         missing_optional = [k for k in missing_optional if k not in aliased_optional]
+
+    manifest = files.get("manifest")
+    local_manifest = isinstance(manifest, dict) and Path(loaded_paths.get("manifest", "")) == model_root / "weights_manifest.json"
+    bundle = _bundle_tokenizer(model_root, manifest if local_manifest else {})
+    if bundle:
+        files["bundle_tokenizer"] = bundle
 
     tokenizer_preview = _build_tokenizer_preview(data["files"], ck_build_path, model_root, run_dir=run_dir)
     if isinstance(tokenizer_preview, dict):
