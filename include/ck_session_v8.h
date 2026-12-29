@@ -241,6 +241,16 @@ typedef struct CKSessionResidentV8 {
 int ck_session_v8_enable_resident_slots(CKSessionV8 *session, uint32_t slots,
                                          size_t budget, size_t *needed_bytes);
 
+/* A rewind is only legal when the generated model explicitly supports it.
+ * Keep the original ticket intact and supply the exact shared prefix length
+ * plus at least one new ID. The caller owns exact ID and owner checks. */
+int ck_session_v8_can_rewind_prefix(const CKSessionV8 *session);
+int ck_session_v8_generate_prefix_ids(
+    CKSessionV8 *session, const CKSessionGenerateRequestV8 *request,
+    int32_t keep, const int32_t *suffix, int32_t count,
+    ck_session_token_callback_v8 callback, void *user_data,
+    CKSessionGenerateResultV8 *result, CKSessionResidentV8 *resident);
+
 int ck_session_v8_generate_resident_ids(
     CKSessionV8 *session, const CKSessionGenerateRequestV8 *request,
     const int32_t *prompt_ids, int32_t prompt_id_count,

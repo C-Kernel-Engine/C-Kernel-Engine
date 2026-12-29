@@ -4,7 +4,15 @@ import argparse
 import json
 import re
 import subprocess
+import sys
 from pathlib import Path
+
+if __package__:
+    from .audit_model_runtime_dependencies import candidate_imports, provider_dependencies
+    from .check_external_runtime_evidence import signals
+else:
+    from audit_model_runtime_dependencies import candidate_imports, provider_dependencies
+    from check_external_runtime_evidence import signals
 
 DIRECTORY = "version/v8/testing/execution/"
 REGISTRY = "version/v8/kernel_maps/KERNEL_REGISTRY.json"
@@ -28,6 +36,41 @@ def read(rev, path):
         return result
 
     return json.loads(git("show", f"{rev}:{path}"), object_pairs_hook=unique)
+
+
+def native_providers(registry):
+    """Provider registration alone does not guarantee native execution."""
+    kernels = registry["kernels"]
+    require(len({item["id"] for item in kernels}) == len(kernels), "duplicate provider IDs")
+    return {item["id"] for item in kernels if not provider_dependencies(item)}
+
+
+def verify_candidates(head, candidates):
+    require(isinstance(candidates, list) and candidates and all(
+        isinstance(p, str) and Path(p).suffix in {".py", ".c", ".cc", ".cpp", ".cxx"} for p in candidates
+    ), "declare candidate_sources for every native execution harness")
+    paths = set(git("ls-tree", "-r", "--name-only", "-z", head).decode().split("\0"))
+    for path in candidates:
+        require(path in paths and git("ls-tree", head, "--", path).startswith(b"100"),
+                f"missing regular candidate source {path}")
+        if not path.endswith(".py"):
+            found = signals(path, git("show", f"{head}:{path}").decode(), candidate=True)
+            require(not found, f"{path}: external native candidate signals {sorted(found)}")
+    imports = candidate_imports(candidates, paths, lambda path: git("show", f"{head}:{path}").decode())
+    require(not imports, f"external candidate imports {imports}. Isolate the oracle or declare partial execution")
+
+
+def audit_records(head):
+    providers = native_providers(read(head, REGISTRY))
+    paths = git("ls-tree", "-r", "--name-only", "-z", head, "--", DIRECTORY).decode().split("\0")
+    for path in paths:
+        if not path.endswith(".json"):
+            continue
+        record = read(head, path)
+        check_record(record, None, providers)
+        if record["status"] == "generated-e2e":
+            verify_candidates(head, record["evidence"].get("candidate_sources"))
+        print(path, record["status"])
 
 
 def check_record(record, previous, providers):
@@ -84,6 +127,13 @@ def check_record(record, previous, providers):
         require(re.fullmatch(SHA, stage["generated_c_sha256"]), f"{name}: missing generated C hash")
         require(type(stage["calls"]) is int and stage["calls"] > 0, f"{name}: entry never executed")
         require(stage["failure_propagated"] is True, f"{name}: missing forced failure check")
+        native = stage.get("native")
+        require(isinstance(native, dict) and native.get("status") == "pass"
+                and native.get("entry") == stage["entry"] and native.get("isolated") is True
+                and native.get("failure_propagated") is True
+                and native.get("generated_c_sha256") == stage["generated_c_sha256"]
+                and re.fullmatch(SHA, native.get("library_sha256", "")),
+                f"{name}: missing or mismatched isolated native replay")
         planned, observed = stage["planned"], stage["observed"]
         for counts in (planned, observed):
             require(
@@ -93,6 +143,7 @@ def check_record(record, previous, providers):
                 and all(type(v) is int and v > 0 for v in counts.values()),
                 f"{name}: missing or invalid registered provider counts",
             )
+        require(native.get("providers") == sorted(planned), f"{name}: isolated provider set differs from plan")
         require(planned == observed, f"{name}: planned and executed provider counts differ")
 
 
@@ -116,6 +167,11 @@ def check(body, base, head):
             ),
             "circuit and model map changes require a capability record",
         )
+        # Benchmark runners used to sit outside both production and execution gates.
+        runners = [p for p in paths if p.startswith("benchmarks/") and Path(p).suffix in {".py", ".c", ".cc", ".cpp", ".cxx"}
+                   and git("ls-tree", head, "--", p)]
+        if runners:
+            verify_candidates(head, runners)
         return line
     match = re.fullmatch(rf"(partial|generated-e2e) ({SLUG})", line)
     require(match, "expected Execution: partial <stream> or generated-e2e <stream>")
@@ -139,10 +195,11 @@ def check(body, base, head):
                 f"continue unfinished capability in {other}",
             )
     providers = (
-        {k["id"] for k in read(head, REGISTRY)["kernels"]} if status == "generated-e2e" else set()
+        native_providers(read(head, REGISTRY)) if status == "generated-e2e" else set()
     )
     check_record(record, previous, providers)
     if status == "generated-e2e":
+        verify_candidates(head, record["evidence"].get("candidate_sources"))
         source = record["evidence"]["source_commit"]
         git("merge-base", "--is-ancestor", source, head)
         changed = git("diff", "--name-only", "-z", source, head).decode().split("\0")
@@ -155,11 +212,17 @@ def check(body, base, head):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("base")
-    parser.add_argument("head")
-    parser.add_argument("--body-file", required=True, type=Path)
+    parser.add_argument("base", nargs="?")
+    parser.add_argument("head", nargs="?")
+    parser.add_argument("--body-file", type=Path)
+    parser.add_argument("--audit-records", metavar="REV")
     args = parser.parse_args()
     try:
+        if args.audit_records:
+            audit_records(args.audit_records)
+            sys.exit(0)
+        if not (args.base and args.head and args.body_file):
+            parser.error("expected base, head and --body-file")
         print(check(args.body_file.read_text(), args.base, args.head))
     except (KeyError, ValueError, TypeError, subprocess.CalledProcessError) as exc:
         raise SystemExit(f"Execution boundary check failed: {exc}") from exc

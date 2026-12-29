@@ -54,8 +54,8 @@ def in_scope(path):
              and p.suffix in {".c", ".cpp", ".h", ".cc", ".py"}))
 
 
-def signals(path, body, external_providers=frozenset()):
-    if not body or not in_scope(path):
+def signals(path, body, external_providers=frozenset(), *, candidate=False):
+    if not body or (not candidate and not in_scope(path)):
         return set()
     if path.startswith("version/v8/kernel_maps/") and path.endswith(".json"):
         if PurePosixPath(path).name.startswith("KERNEL_"):

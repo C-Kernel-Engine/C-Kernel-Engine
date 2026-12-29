@@ -34,6 +34,65 @@ def _layout(*, extra: list[dict] | None = None) -> dict:
 
 
 class SequenceStateContractTests(unittest.TestCase):
+    def test_generated_rewind_rejects_stale_or_nonstandard_positions(self):
+        from sequence_state_codegen_v8 import emit_kv_prefix_rewind
+        source = """
+#define CK_EXPORT
+#define MAX_SEQ_LEN 128
+static struct {int pos, rope_pos, bridge_has_explicit_positions;} model, *g_model;
+""" + emit_kv_prefix_rewind() + """
+int main(void) {
+    if (!ck_model_rewind_kv_prefix(6, 3)) return 1;
+    g_model = &model;
+    model.pos = model.rope_pos = 6;
+    if (!ck_model_rewind_kv_prefix(7, 3) || !ck_model_rewind_kv_prefix(6, 0)
+        || !ck_model_rewind_kv_prefix(6, 6)) return 2;
+    model.bridge_has_explicit_positions = 1;
+    if (!ck_model_rewind_kv_prefix(6, 3)) return 3;
+    model.bridge_has_explicit_positions = 0;
+    model.rope_pos = 5;
+    if (!ck_model_rewind_kv_prefix(6, 3) || model.pos != 6 || model.rope_pos != 5) return 4;
+    model.rope_pos = 6;
+    return ck_model_rewind_kv_prefix(6, 3) || model.pos != 3 || model.rope_pos != 3;
+}
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            binary = Path(tmp) / "rewind"
+            subprocess.run(["cc", "-std=c11", "-x", "c", "-", "-o", binary],
+                           input=source, text=True, check=True)
+            subprocess.run([binary], check=True)
+
+    def test_only_full_exact_append_owns_rewind(self):
+        from sequence_state_contract_v8 import supports_kv_prefix_rewind
+        layout = _layout()
+        kv = layout["memory"]["activations"]["buffers"][0]
+        kv.update(shape="[1, 2, 1, 4, 1]", dtype="fp32")
+        config = dict(num_layers=1, num_kv_heads=1, max_seq_len=4, head_dim=1)
+
+        def op(name, **args):
+            return dict(function=name, layer=0, call_abi=dict(owner="kernel_map", kernel_id=name),
+                        args=[dict(name=k, expr=v) for k, v in
+                              dict(kv_cache_k="model->kv_cache", **args).items()])
+
+        decode = dict(config=config, operations=[
+            op("kv_cache_store", pos="model->pos", max_seq_len="4"),
+            op("attention_forward_decode_head_major_gqa_flash", kv_tokens="model->pos + 1")])
+        prefill = dict(config=config, operations=[
+            op("kv_cache_store_batch_f32", start_pos="model->pos", max_seq_len="4"),
+            dict(op("attention_forward_causal_head_major_gqa_flash_strided"), op="attn", args=[])])
+        self.assertTrue(supports_kv_prefix_rewind(layout, decode, prefill))
+        reversed_decode = dict(decode, operations=decode["operations"][::-1])
+        self.assertFalse(supports_kv_prefix_rewind(layout, reversed_decode, prefill))
+        for flag in ("sliding_window", "uses_vision", "uses_cross_attention"):
+            changed = dict(prefill, config=dict(config, **{flag: 1}))
+            self.assertFalse(supports_kv_prefix_rewind(layout, decode, changed))
+        for bad in ([], [op("unknown")], prefill["operations"][:1],
+                    [prefill["operations"][0], dict(op("noncausal"), op="attn")],
+                    [op("kv_cache_store_batch_f32", start_pos="0", max_seq_len="4")]):
+            self.assertFalse(supports_kv_prefix_rewind(layout, decode, dict(prefill, operations=bad)))
+        config["layer_recurrent_policy"] = ["recurrent"]
+        self.assertFalse(supports_kv_prefix_rewind(layout, decode, prefill))
+
     def test_recurrent_named_activation_tracks_active_arena(self) -> None:
         layout = {"memory": {"arena": {"activations_base": 0},
                              "activations": {"buffers": [

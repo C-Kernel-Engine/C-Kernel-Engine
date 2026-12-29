@@ -147,6 +147,105 @@ def broadcast_fixture():
 
 
 class CircuitTrainingTests(unittest.TestCase):
+    def test_bf16_shared_bias_reduction(self):
+        import torch
+
+        graph, weights, args = broadcast_fixture()
+        item = graph["block_types"]["component"]["body"]["ops"][2]
+        item.update(kernel="broadcast_add_rows_bf16_checked",
+                    graph_slots=dict(inputs=dict(input="up", bias="row_shift"), outputs=dict(out="shifted")),
+                    params=dict(call_constants=dict(elements=16, bias_elements=4)))
+        registry = training_registry()
+        rules = json.loads((ROOT / "version/v8/scripts/grad_rules_v8.json").read_text())
+        ir = lower_circuit_training(graph, weights, **args)
+        lowered = backend.backward.synthesize_ir2_backward(
+            ir, registry, backend.BINDINGS, rules, strict=True, allow_partial=False, checkpoint_policy="none")
+
+        def rounded(x):
+            return x.detach().bfloat16().float() + (x - x.detach())
+
+        def forward(p):
+            x = rounded(p["features"] @ p["up"].T)
+            y = torch.nn.functional.gelu(rounded(x + rounded(p["offsets"])))
+            return y @ p["bridge"].T @ p["score"].T
+
+        certify_training(
+            self, lowered, registry, weights, {"up", "score", "offsets"}, forward,
+            integer_inputs=np.array([2, 2, 0, 1, 2, 3, 0, 1], dtype="i4"),
+            loss_function=lambda z: torch.nn.functional.cross_entropy(z.reshape(2, 2), torch.arange(2)),
+            extra_sources=("src/kernels/linear_rows_checked.c",),
+            finite_difference=False, match_step_inputs=True, check_evaluation=True, checked_runtime=True,
+            fresh_process=True, verify_build=True, precision_label="BF16 broadcast / FP32 bias gradient reduction")
+        item["params"]["call_constants"]["bias_elements"] = 3
+        with self.assertRaisesRegex(ValueError, "BF16 broadcast spans"):
+            lower_circuit_training(graph, weights, **args)
+
+    def test_checked_bf16_weight_training(self):
+        import torch
+
+        registry = training_registry()
+        rules = json.loads((ROOT / "version/v8/scripts/grad_rules_v8.json").read_text())
+
+        def rounded(x):
+            return x.detach().bfloat16().float() + (x - x.detach())
+
+        for biased in (False, True):
+            with self.subTest(bias=biased):
+                graph, weights, args = fixture()
+                ops = graph["block_types"]["component"]["body"]["ops"]
+                for item in ops[1:]:
+                    n = weights[item["id"]].shape[0]
+                    c = dict(rows=4, input_width=4, output_width=n, input_elements=16,
+                             weight_elements=4*n, output_elements=4*n, staged_elements=4*n)
+                    item["kernel"] = "linear_rows_bf16_checked"
+                    if biased and item["id"] == "up":
+                        item["kernel"] = "linear_rows_bias_bf16_checked"
+                        weights["bias"] = np.array([.1, -.2, .3, -.4], dtype="f")
+                        item["weight_refs"]["bias"] = "bias"
+                        c["bias_elements"] = n
+                    item["params"] = dict(call_constants=c)
+
+                if biased:
+                    # A uniform shift cancels from grouped softmax. Make dBias
+                    # observable before comparing the reduction and AdamW update.
+                    graph["activation_buffers"]["activated"] = dict(shape=[4, 4])
+                    ops[2]["graph_slots"]["inputs"]["input"] = "activated"
+                    ops.insert(2, dict(id="gate", kernel="silu_bf16_checked",
+                                       params=dict(call_constants=dict(elements=16)),
+                                       graph_slots=dict(inputs=dict(input="up"), outputs=dict(out="activated"))))
+                ir = lower_circuit_training(graph, weights, **args)
+                for item in ir["ops"][1:]:
+                    if item["op"] == "gate":
+                        continue
+                    self.assertEqual(item["save_for_backward"]["saved_weight"]["dtype"], "bf16")
+                lowered = backend.backward.synthesize_ir2_backward(
+                    ir, registry, backend.BINDINGS, rules, strict=True,
+                    allow_partial=False, checkpoint_policy="none")
+                self.assertNotIn("grad.weight.bridge", lowered["tensors"])
+                self.assertEqual(lowered["tensors"]["grad.weight.up"]["dtype"], "fp32")
+
+                def forward(p):
+                    x = p["features"]
+                    for layer in ("up", "bridge", "score"):
+                        result = rounded(x).double() @ rounded(p[layer]).double().T
+                        if layer == "up" and biased:
+                            result = result + rounded(p["bias"]).double()
+                        x = rounded(result.float())
+                        if layer == "up" and biased:
+                            x = rounded(torch.nn.functional.silu(x))
+                    return x
+
+                certify_training(
+                    self, lowered, registry, weights, {"up", "score"} | ({"bias"} if biased else set()),
+                    forward, integer_inputs=np.array([2, 2, 0, 1, 2, 3, 0, 1], dtype="i4"),
+                    loss_function=lambda z: torch.nn.functional.cross_entropy(z.reshape(2, 2), torch.arange(2)),
+                    finite_difference=False, match_step_inputs=True, check_evaluation=True,
+                    checked_runtime=True, fresh_process=True, verify_build=True,
+                    precision_label="Checked BF16 weights / FP32 masters")
+                ops[1]["params"]["call_constants"]["weight_elements"] -= 1
+                with self.assertRaisesRegex(ValueError, "BF16 projection geometry"):
+                    lower_circuit_training(graph, weights, **args)
+
     def test_bf16_inference_pointwise_training(self):
         import ctypes
         import torch

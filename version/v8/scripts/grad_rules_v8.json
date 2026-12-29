@@ -7,6 +7,14 @@
     "expand_group_row_indices_checked_i32": "integer indices",
     "muon_prepare_f32": "optimizer update"
   },
+  "broadcast_training_rewrites": {
+    "broadcast_add_rows_bf16_checked": "add_bf16_checked",
+    "broadcast_add_rows_checked_f32": "add_rows_checked_f32"
+  },
+  "bf16_projection_rewrites": {
+    "linear_rows_bf16_checked": "linear_rows_bf16_train_forward",
+    "linear_rows_bias_bf16_checked": "linear_rows_bf16_train_bias_forward"
+  },
   "bf16_training_rewrites": {
     "relu2_bf16_checked": {"kind": 1, "ports": ["input"]},
     "silu_bf16_checked": {"kind": 2, "ports": ["input"]},
@@ -24,6 +32,8 @@
     "gelu_rows_erf_checked_f32": 5
   },
   "training_provider_rules": {
+    "linear_rows_bf16_train_forward": "projection_bf16_train_backward",
+    "linear_rows_bf16_train_bias_forward": "projection_bf16_train_bias_backward",
     "binary_bf16_train_forward": "binary_bf16_train_backward",
     "unary_bf16_train_forward": "unary_bf16_train_backward",
     "rmsnorm_forward": "rmsnorm_backward",
