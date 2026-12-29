@@ -6,10 +6,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-static int ck_q8_block16(const void *a, const void *w, const float *bias, float *out,
+static void ck_q8_block16_tile(const void *a, const void *w, const float *bias, float *out,
                     int m, int n, int k) {
-    if (m < 8 || m > 512 || m % 8 || n <= 0 || n > 16384 || n % 16 ||
-        k <= 0 || k > 3072 || k % 32) return 0;
     struct Panel { __m512i weights[8], correction; __m512 scale; } panel[96];
     const int nb = k / 32;
     const int stride = nb * 34;
@@ -17,8 +15,7 @@ static int ck_q8_block16(const void *a, const void *w, const float *bias, float 
         _mm512_setr_epi32(0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15));
     const __m512i sign = _mm512_set1_epi8(-128);
     struct Row { int bytes[8]; float scale; };
-    struct Row *rows = (struct Row *)malloc((size_t)m * nb * sizeof(*rows));
-    if (!rows) return 0;
+    struct Row rows[32 * 96];
     for (int i = 0; i < m; ++i) {
         for (int b = 0; b < nb; ++b) {
             const uint8_t *x = (const uint8_t *)a + i * stride + b * 34;
@@ -87,6 +84,17 @@ static int ck_q8_block16(const void *a, const void *w, const float *bias, float 
                 _mm512_storeu_ps(out + (i+r)*n+j, bias ? _mm512_add_ps(acc[r], add) : acc[r]);
         }
     }
-    free(rows);
+}
+
+static int ck_q8_block16(const void *a, const void *w, const float *bias, float *out,
+                         int m, int n, int k) {
+    if (m < 8 || m > 512 || m % 8 || n <= 0 || n > 16384 || n % 16 ||
+        k <= 0 || k > 3072 || k % 32) return 0;
+    // Bound the activation scratch independently of prompt length.
+    for (int base = 0; base < m; base += 32) {
+        const int rows = m - base < 32 ? m - base : 32;
+        ck_q8_block16_tile((const uint8_t *)a + (size_t)base * (k / 32) * 34,
+                           w, bias, out + (size_t)base * n, rows, n, k);
+    }
     return 1;
 }
