@@ -964,7 +964,7 @@ static const MediaRoute *media_route(const Host *host) {
                                        "P6 RGB, maxval 255, one image", 8 * 1024 * 1024 };
     if (host->transcribe) return &asr;
     if (host->synthesize) return &tts;
-    if (host->read_image) return &reader;
+    if (host->read_image && !host->session) return &reader;
     return NULL;
 }
 
@@ -1035,6 +1035,28 @@ static int media_type_matches(const char *type, const MediaRoute *media) {
     return !strcasecmp(type, "charset=utf-8") || !strcasecmp(type, "charset=\"utf-8\"");
 }
 
+/* Require a canonical encoding even for the scalar at offset zero. */
+static int wire_scalar(const char **p, const char *end, int32_t *cp) {
+    int n = ck_utf8_char_length((unsigned char)**p);
+    if (n < 2 || end - *p < n) return 0;
+    const char *start = *p;
+    int width;
+    *cp = ck_utf8_next_char(p, &width);
+    char canonical[5];
+    return *cp >= 0 && *cp <= 0x10ffff && (*cp < 0xd800 || *cp > 0xdfff) &&
+           width == n && ck_utf8_from_cp(*cp, canonical) == n && !memcmp(start, canonical, n);
+}
+
+static int wire_valid(const char *p, size_t n) {
+    const char *end = p+n;
+    while (p < end) {
+        int32_t cp;
+        if ((unsigned char)*p < 128) ++p;
+        else if (!wire_scalar(&p, end, &cp)) return 0;
+    }
+    return 1;
+}
+
 typedef struct { const char *model, *hint; int invalid; } ASRQuery;
 
 static enum MHD_Result asr_option(void *ctx, enum MHD_ValueKind kind, const char *key,
@@ -1042,7 +1064,7 @@ static enum MHD_Result asr_option(void *ctx, enum MHD_ValueKind kind, const char
     (void)kind;
     ASRQuery *q = ctx;
     if (!key || !value || strlen(key) != k || strlen(value) != n || n > 1024 ||
-        !ck_utf8_is_valid(value, n)) q->invalid = 1;
+        !wire_valid(value, n)) q->invalid = 1;
     else if (!strcmp(key, "model") && !q->model) q->model = value;
     else if (!strcmp(key, "vocabulary_hint") && !q->hint) q->hint = value;
     else q->invalid = 1;
@@ -1523,6 +1545,8 @@ static TextHost *admit_text(Host *root, struct MHD_Connection *c) {
     return lane;
 }
 
+#include "ck_http_document_v8.h"
+
 static enum MHD_Result text_request(Host *root, struct MHD_Connection *c,
                                     json_object *obj, int is_response, Principal principal) {
     TextHost *host = admit_text(root, c);
@@ -1531,6 +1555,15 @@ static enum MHD_Result text_request(Host *root, struct MHD_Connection *c,
     host->principal = principal;
     host->cancelled = 0;
     pthread_mutex_unlock(&host->lock);
+#if defined(CK_NATIVE_AUTH) && defined(CK_HTTP_CODECS)
+    if (root->read_image && !is_response) {
+        int status = document_turn(root, obj);
+        if (status != 200) {
+            release_text(host);
+            return reply(c, status, "{\"error\":\"invalid document turn or reader failure\"}");
+        }
+    }
+#endif
     int async = 0;
     enum MHD_Result result = dialogue(host, c, obj, !is_response, &async);
     if (!async) release_text(host);
@@ -1557,15 +1590,8 @@ static int json_wire(Upload *u, char **escaped, size_t *length) {
             continue;
         }
         /* An unpaired backslash before a literal scalar is invalid JSON. */
-        int n = ck_utf8_char_length((unsigned char)*s);
-        if (slash || n < 2 || end - s < n) return 0;
-        const char *start = s;
-        int width;
-        int32_t cp = ck_utf8_next_char(&s, &width);
-        char canonical[5];
-        if (cp < 0 || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff) ||
-            width != n || ck_utf8_from_cp(cp, canonical) != n ||
-            memcmp(start, canonical, n)) return 0;
+        int32_t cp;
+        if (slash || !wire_scalar(&s, end, &cp)) return 0;
         if (cp > 0xffff) {
             cp -= 0x10000;
             snprintf(out, 7, "\\u%04x", 0xd800u + ((unsigned)cp >> 10));
@@ -1592,6 +1618,11 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
         return reply(c, 404, "{\"error\":\"unsupported endpoint\"}");
     Host *host = cls;
     const MediaRoute *media = media_route(host);
+    int document = host->read_image && host->session && !strcmp(path, "/v1/chat/completions");
+    if (host->read_image && host->session && !strcmp(method, "GET") && !strcmp(path, "/v1/models"))
+        return reply(c, 200, "{\"object\":\"list\",\"data\":[{\"id\":\"local\",\"object\":\"model\",\"cke_input\":\"ocr_grounded_chat\"}]}");
+    if (host->read_image && host->session && !strcmp(method, "GET") && !strcmp(path, "/v1/models/local"))
+        return reply(c, 200, "{\"id\":\"local\",\"object\":\"model\",\"cke_input\":\"ocr_grounded_chat\"}");
     if (media && !strcmp(method, "GET") && (!strcmp(path, "/v1/models") || !strncmp(path, "/v1/models/", 11)))
         return media_model(c, host, media, path[10] ? path + 11 : NULL);
     if (!strcmp(method, "GET") && !strcmp(path, "/v1/models"))
@@ -1669,7 +1700,7 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
     if (conv && !strcmp(method, "GET"))
         return conversation(&host->text, c, path + sizeof prefix - 1, NULL, 0, principal);
     int is_response = host->session && !strcmp(path, "/v1/responses");
-    size_t limit = is_response ? 4u * 1024 * 1024 : media ? media->limit : BODY_LIMIT;
+    size_t limit = document ? 12u*1024*1024 : is_response ? 4u * 1024 * 1024 : media ? media->limit : BODY_LIMIT;
     const char *route = media ? media->path : host->score ? "/v1/decisions" : "/v1/chat/completions";
     int stream = host->synthesize && !strcmp(path, "/audio/speech");
 #ifdef CK_NATIVE_AUTH
@@ -1680,12 +1711,12 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
     if (strcmp(method, "POST") || (!is_response && !conv && !alias && strcmp(path, route)))
         return reply(c, 404, "{\"error\":\"unsupported endpoint\"}");
     if (!*state) {
-        if (conv || is_response || host->score || media) {
+        if (document || conv || is_response || host->score || media) {
             const char *type = MHD_lookup_connection_value(c, MHD_HEADER_KIND, "Content-Type");
             if (media ? !media_type_matches(type, media) : (!type || strcmp(type, "application/json")))
                 return reply(c, 415, "{\"error\":\"unsupported request media type\"}");
             const char *encoding = MHD_lookup_connection_value(c, MHD_HEADER_KIND, "Content-Encoding");
-            if (media && encoding && strcasecmp(encoding, "identity"))
+            if ((media || document) && encoding && strcasecmp(encoding, "identity"))
                 return reply(c, 415, "{\"error\":\"compressed uploads are unsupported\"}");
             if (!host->transcribe && MHD_get_connection_values(c, MHD_GET_ARGUMENT_KIND, NULL, NULL))
                 return reply(c, 400, "{\"error\":\"unsupported request options\"}");
@@ -1706,7 +1737,7 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
     }
     if (u->oversized) return reply(c, 413, "{\"error\":\"request too large\"}");
     if (media && !u->size) return reply(c, 400, "{\"error\":\"empty request\"}");
-    if (host->read_image) {
+    if (host->read_image && !host->session) {
         char *json = NULL;
         const char *type = MHD_lookup_connection_value(c, MHD_HEADER_KIND, "Content-Type");
         int status = read_upload(host, type, (const uint8_t *)u->body, u->size, &json);
@@ -1783,7 +1814,8 @@ static int run_server(Host *host, int port) {
     return daemon ? 0 : 1;
 }
 
-int ck_http_v8(const CKSessionConfigV8 *config, int port) {
+static int serve_text(const CKSessionConfigV8 *config, int port, void *reader,
+                      ck_read_image_v8 callback) {
     NativeFiles files;
     const char *verify = getenv("CK_NATIVE_MEASURE_IDENTITY");
     int measure = verify && strcmp(verify, "0");
@@ -1798,7 +1830,7 @@ int ck_http_v8(const CKSessionConfigV8 *config, int port) {
     }
     const char *raw = getenv("CK_NATIVE_RAW_RESPONSES");
     CKHTTPBatch batch = {.entry = PTHREAD_MUTEX_INITIALIZER, .mu = PTHREAD_MUTEX_INITIALIZER, .changed = PTHREAD_COND_INITIALIZER};
-    Host host = { .session = session,
+    Host host = { .session = session, .provider = reader, .read_image = callback,
         .admission = {.lock = PTHREAD_MUTEX_INITIALIZER, .changed = PTHREAD_COND_INITIALIZER},
         .second = {
         .session = session, .slots = 1, .lock = PTHREAD_MUTEX_INITIALIZER }, .text = {
@@ -1928,7 +1960,31 @@ int ck_http_decision_v8(void *package, ck_score_v8 score, int port) {
     return run_server(&host, port);
 }
 
+int ck_http_v8(const CKSessionConfigV8 *config, int port) {
+    return serve_text(config, port, NULL, NULL);
+}
+
 int ck_http_reader_v8(void *reader, ck_read_image_v8 callback, int port) {
+    const char *root = getenv("CK_NATIVE_READER_CHAT_BUNDLE");
+    if (root) {
+#if defined(CK_NATIVE_AUTH) && defined(CK_HTTP_CODECS)
+        char lib[4096], weights[4096], manifest[4096];
+        if (!*root || getenv("CK_NATIVE_BATCH2") || getenv("CK_NATIVE_MEASURE_IDENTITY") ||
+            snprintf(lib, sizeof lib, "%s/libmodel.so", root) >= (int)sizeof lib ||
+            snprintf(weights, sizeof weights, "%s/weights.bump", root) >= (int)sizeof weights ||
+            snprintf(manifest, sizeof manifest, "%s/weights_manifest.map", root) >= (int)sizeof manifest)
+            return 1;
+        CKSessionConfigV8 config = {
+            .struct_size = sizeof(config), .abi_version = CK_SESSION_ABI_V8_VERSION,
+            .model_library_path = lib, .weights_path = weights, .manifest_path = manifest,
+            .required_capabilities = CK_MODEL_CAP_CHAT_FORMAT | CK_MODEL_CAP_STOP_TOKENS
+        };
+        return serve_text(&config, port, reader, callback);
+#else
+        fprintf(stderr, "Document chat requires libcrypto and PNG/JPEG codecs\\n");
+        return 1;
+#endif
+    }
     Host host = { .provider = reader, .read_image = callback };
     return run_server(&host, port);
 }

@@ -1,8 +1,8 @@
 /* Invoke a trusted local lexicon package with its existing identity checks.
  * One native child per utterance. No shell or Python frontend. */
+#define _POSIX_C_SOURCE 200809L
 #include <stdatomic.h>
 #include <stdint.h>
-#define _POSIX_C_SOURCE 200809L
 #include <errno.h>
 #include <signal.h>
 #include <spawn.h>

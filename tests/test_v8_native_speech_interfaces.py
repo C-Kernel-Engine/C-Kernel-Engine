@@ -31,12 +31,13 @@ def run(*args, lines=""):
 
 
 @contextmanager
-def resident(mode, root, host=HOST):
+def resident(mode, root, host=HOST, chat_bundle=None):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     url = f"http://127.0.0.1:{port}"
-    proc = subprocess.Popen([host, mode, root, "--server", "--port", str(port)], env=ENV)
+    proc = subprocess.Popen([host, mode, root, "--server", "--port", str(port)],
+                            env=ENV if not chat_bundle else dict(ENV, CK_NATIVE_READER_CHAT_BUNDLE=str(chat_bundle)))
     try:
         for _ in range(300):
             assert proc.poll() is None
@@ -50,6 +51,10 @@ def resident(mode, root, host=HOST):
         else:
             pytest.fail("native speech server startup timed out")
         with urlopen(url + "/v1/models/local", timeout=3) as res:
+            if chat_bundle:
+                assert json.load(res)["cke_input"] == "ocr_grounded_chat"
+                yield url
+                return
             assert json.load(res) == model
         media = model["cke_media"]
         assert (media["endpoint"], media["content_type"], media["response_type"]) == {
@@ -188,6 +193,10 @@ def test_media_contract(mode, tmp_path):
             post(endpoint + "?model=local&model=local", b"w\0av", "audio/wav", 400)
             post(endpoint, b"w\0av", "text/plain", 415)
             post(endpoint, b"bad", "audio/wav", 400)
+            for hint in ("a&vocabulary_hint=b", "a%00b", "%FF", "%C0%AF", "%ED%A0%80", "%F4%90%80%80", "x"*1025):
+                post(endpoint + "?vocabulary_hint=" + hint, b"w\0av", "audio/wav", 400)
+            result = json.loads(post(endpoint + "?vocabulary_hint=a%20b", b"w\0av", "audio/wav"))
+            assert result["vocabulary_hint_applied"] and result["vocabulary_hint_token_count"] == 1
             assert json.loads(post(endpoint + "?model=local", b"w\0av", "Audio/WAV"))["text"] == "voice"
         elif mode == "--reader":
             endpoint = url + "/v1/images/read"
@@ -200,12 +209,18 @@ def test_media_contract(mode, tmp_path):
         else:
             endpoint = url + "/v1/audio/speech"
             stream = url + "/audio/speech"
-            records = [json.loads(row) for row in post(stream, b'{"text":"hello. hello"}').splitlines()]
-            assert [r["type"] for r in records] == ["started", "chunk", "chunk", "complete"]
-            assert records[2]["source_start"] == 7 and records[-1]["samples"] == 2
-            post(stream, b'{"text":"hello","seed":-1}', status=400)
-            post(stream, b'{"text":"hello","technical_mode":"exact"}', status=400)
-            post(stream + "/missing/cancel", b"", status=404)
+            with urlopen(url + "/v1/models/local") as res:
+                route = json.load(res)["cke_media"].get("stream_endpoint")
+            if not route:
+                post(stream, b'{"text":"hello"}', status=501)
+            else:
+                assert route == "/audio/speech"
+                records = [json.loads(row) for row in post(stream, b'{"text":"hello. hello"}').splitlines()]
+                assert [r["type"] for r in records] == ["started", "chunk", "chunk", "complete"]
+                assert records[2]["source_start"] == 7 and records[-1]["samples"] == 2
+                post(stream, b'{"text":"hello","seed":-1}', status=400)
+                post(stream, b'{"text":"hello","technical_mode":"exact"}', status=400)
+                post(stream + "/missing/cancel", b"", status=404)
             for change in ({"voice": "other"}, {"response_format": "mp3"}, {"voice": None},
                            {"input": " \t"}, {"input": "x\0y"}, {"input": "é" * 513}, {"stream": True}):
                 post(endpoint, json.dumps({"input": "hello", **change}).encode(), status=400)

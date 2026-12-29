@@ -181,3 +181,24 @@ def test_native_reader_codecs():
             assert actual == expected
             answers.append(actual["text"])
         check_invoice_order(answers)
+
+
+def test_native_document_chat():
+    """The invoice number is present only in the uploaded document."""
+    import base64
+    image = ROOT / "tests/fixtures/v8/invoice-0142.png"
+    with resident("--reader", package("CK_NATIVE_OCR_DIR"),
+                  chat_bundle=package("CK_DOCUMENT_CHAT_MODEL")) as url:
+        endpoint = url + "/v1/chat/completions"
+        def payload(uri):
+            parts = [{"type": "text", "text": "Copy the four-digit invoice identifier verbatim, preserving leading zeros. Return only those four digits."},
+                     {"type": "image_url", "image_url": {"url": uri}}]
+            return json.dumps(dict(model="local", temperature=0, max_tokens=128,
+                                   messages=[dict(role="user", content=parts)])).encode()
+
+        for invalid in ("file:///tmp/local", "https://example.invalid/image.png",
+                        "data:image/png;base64,====", "data:image/jpeg;base64,YWJj"):
+            post(endpoint, payload(invalid), status=400)
+        uri = "data:image/png;base64," + base64.b64encode(image.read_bytes()).decode()
+        body = json.loads(post(endpoint, payload(uri)))
+        assert "0142" in body["choices"][0]["message"]["content"]
