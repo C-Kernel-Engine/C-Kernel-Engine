@@ -3876,6 +3876,89 @@ int ck_q4_vnni_panel16(float *out, int stride, const block_q4_K *w,
     }
     return 1;
 }
+
+/* Separate accumulators retain the serial dispatcher's pairwise FMA order.
+ * Scratch is bounded to two 128 x 16 FP32 arrays plus one panel. */
+int ck_q4_serial16(const float *bias, float *out, int stride, const void *weights,
+                   const block_q8_K *x, int rows, int cols, int nb)
+{
+    const char *fast = getenv("CK_ENABLE_Q4K_Q8K_VNNI_FAST");
+    if (!weights || rows < 16 || rows > 128 || rows % 4 || cols % 16 || nb <= 0 ||
+        (fast && fast[0] == '0') || ck_strict_parity_enabled()) return 0;
+    float partial[128 * 16], mins_out[128 * 16];
+    for (int n = 0; n < cols; n += 16) {
+        for (int b = 0; b < nb; ++b) {
+            __m512 d, dm;
+            __m512i scales[8], mins[8], codes[8][8];
+            const block_q4_K_packed_vnni_x16 *tile =
+                (const block_q4_K_packed_vnni_x16 *)weights + (size_t)(n / 16) * nb + b;
+            d = _mm512_cvtph_ps(_mm256_loadu_si256((const __m256i *)tile->d));
+            dm = _mm512_cvtph_ps(_mm256_loadu_si256((const __m256i *)tile->dmin));
+            for (int g = 0; g < 8; ++g) {
+                scales[g] = _mm512_cvtepu8_epi32(_mm_loadu_si128((const __m128i *)tile->sc[g]));
+                mins[g] = _mm512_cvtepu8_epi32(_mm_loadu_si128((const __m128i *)tile->m[g]));
+            }
+            const __m512i mask = _mm512_set1_epi8(15);
+            for (int j = 0; j < 32; ++j) {
+                const __m512i q = _mm512_loadu_si512(tile->qs + j * 64);
+                codes[2 * (j / 8)][j % 8] = _mm512_and_si512(q, mask);
+                codes[2 * (j / 8) + 1][j % 8] = _mm512_and_si512(_mm512_srli_epi16(q, 4), mask);
+            }
+            for (int r = 0; r < rows; r += 4) {
+                __m512 wd[4], wm[4], acc[4], minimum[4];
+                for (int t = 0; t < 4; ++t) {
+                    const __m512 dx = _mm512_set1_ps(x[(size_t)(r + t) * nb + b].d);
+                    wd[t] = _mm512_mul_ps(dx, d);
+                    wm[t] = _mm512_mul_ps(dx, dm);
+                    const size_t offset = (size_t)(r + t) * 16;
+                    acc[t] = b ? _mm512_loadu_ps(partial + offset) : _mm512_setzero_ps();
+                    minimum[t] = b ? _mm512_loadu_ps(mins_out + offset) : _mm512_setzero_ps();
+                }
+                for (int g = 0; g < 8; g += 2) {
+                    const __m512i scale = scales[g] | _mm512_slli_epi32(scales[g + 1], 16);
+                    const __m512i m = mins[g] | _mm512_slli_epi32(mins[g + 1], 16);
+#if defined(__clang__)
+#pragma clang loop unroll(full)
+#elif defined(__GNUC__)
+#pragma GCC unroll 4
+#endif
+                    for (int t = 0; t < 4; ++t) {
+                        const block_q8_K *a = x + (size_t)(r + t) * nb + b;
+                        __m512i lo = _mm512_setzero_si512(), hi = _mm512_setzero_si512();
+                        for (int j = 0; j < 8; ++j) {
+                            int p, q;
+                            memcpy(&p, a->qs + 32 * g + 4 * j, 4);
+                            memcpy(&q, a->qs + 32 * g + 32 + 4 * j, 4);
+                            lo = _mm512_dpbusd_epi32(lo, codes[g][j], _mm512_set1_epi32(p));
+                            hi = _mm512_dpbusd_epi32(hi, codes[g + 1][j], _mm512_set1_epi32(q));
+                        }
+                        /* Match the packed llama-order provider's signed 16-bit
+                         * wrapping before the pair of scales is applied. */
+                        const __m512i sums = _mm512_mask_blend_epi16(0xaaaaaaaa, lo, _mm512_slli_epi32(hi, 16));
+                        const int16_t *bs = a->bsums + 2 * g;
+                        const unsigned pair = (uint16_t)(bs[0] + bs[1]) | ((uint32_t)(bs[2] + bs[3]) << 16);
+                        const __m512i weighted = _mm512_madd_epi16(sums, scale);
+                        const __m512i weighted_min = _mm512_madd_epi16(_mm512_set1_epi32(pair), m);
+                        acc[t] = _mm512_fmadd_ps(_mm512_cvtepi32_ps(weighted), wd[t], acc[t]);
+                        minimum[t] = _mm512_fmadd_ps(_mm512_cvtepi32_ps(weighted_min), wm[t], minimum[t]);
+                    }
+                }
+                for (int t = 0; t < 4; ++t) {
+                    const size_t offset = (size_t)(r + t) * 16;
+                    if (b + 1 == nb) {
+                        __m512 result = _mm512_sub_ps(acc[t], minimum[t]);
+                        if (bias) result = _mm512_add_ps(result, _mm512_loadu_ps(bias + n));
+                        _mm512_storeu_ps(out + (size_t)(r + t) * stride + n, result);
+                    } else {
+                        _mm512_storeu_ps(partial + offset, acc[t]);
+                        _mm512_storeu_ps(mins_out + offset, minimum[t]);
+                    }
+                }
+            }
+        }
+    }
+    return 1;
+}
 #endif
 
 void gemv_q4_k_q8_k_vnni(float *y,

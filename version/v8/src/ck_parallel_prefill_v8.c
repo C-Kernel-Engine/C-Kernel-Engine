@@ -4023,6 +4023,22 @@ void gemm_nt_q4_k_q8_k_pairwise_split_min_parallel_dispatch(
     const int serial = packed_rows > 0 &&
             (!pool || ck_threadpool_n_threads(pool) <= 1 ||
              ck_should_run_gemm_serial(pool, packed_rows, N, K));
+#if defined(__AVX512VNNI__) && defined(__AVX512VL__) && defined(__AVX512BW__) && defined(__AVX512DQ__) && !defined(CK_NO_AVX512_VNNI)
+    /* Opt in only for the serial x16 llama-order route. Parallel routes
+     * and segmented tails retain their existing provider contracts. */
+    extern int ck_q4_serial16(const float *, float *, int, const void *,
+                              const block_q8_K *, int, int, int);
+    if (serial && M == packed_rows && M >= 16 && M <= 128 && N % 16 == 0 &&
+        ck_env_enabled("CK_ENABLE_Q4K_SERIAL_PANEL16") &&
+        !ck_env_enabled("CK_DISABLE_Q4K_AVX512_X16_PREFILL") &&
+        ck_q4k_packed_vnni_x16_available()) {
+        const void *panel = ck_get_q4k_packed_vnni_x16_cached(B, N, K);
+        if (panel && ck_q4_serial16(bias, C, N, panel, A, M, N, K / QK_K)) {
+            ck_q4k_prefill_debug_dispatch("pairwise_serial_panel16", M, N, K, 1);
+            return;
+        }
+    }
+#endif
     const ck_gemm_route_v8 *x16_route = !serial
         ? ck_q4k_avx512_x16_prefill_route(packed_rows, N, K)
         : NULL;
