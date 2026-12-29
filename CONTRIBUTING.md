@@ -73,6 +73,29 @@ git config core.hooksPath
 
 It should print `.githooks`. If not, pushes will **not** run the pre-checks/e2e.
 
+### Kernel source and map coverage
+
+The **Kernel sources, maps and circuit declarations** check runs on PRs and
+merge groups independently of nightly. Register each new public kernel in a
+v8 map with the exact `impl.function` and defining file in `impl.sources`.
+Keep file-local helpers static. Regenerate the registry and provider inventories
+with `make v8-regenerate-provider-inventories`. Declare modes, ABI, interface,
+numerical contract and reviewed comparison. A PR cannot add its own exceptions
+to `declaration_gaps.tsv`.
+
+Run against a local merge result with the target commit as the first argument.
+For a topic branch, compare against its merge base.
+
+```sh
+python3 scripts/check_kernel_representation.py "$(git merge-base origin/main HEAD)" HEAD --out build/coverage/standards
+make coverage-standards
+```
+
+The artifact lists new, resolved and existing gaps. Source scanning covers
+ordinary functions in kernel translation units before preprocessing. Macro
+expansions, inline implementations and platform-specific symbols still need
+compiled provider and ABI checks. A source match alone cannot prove parity.
+
 ### Generated C execution boundary
 
 Finish the current model before starting another in the same workstream.
