@@ -2173,6 +2173,12 @@ static void work_q4_pack(int ith, int nth, void *opaque)
 
 /* Count completed ownership transfers on the submitting thread only. */
 static _Thread_local size_t ck_tail_releases;
+static _Thread_local size_t ck_tail_reused_rows;
+
+size_t ck_q4k_reused_tail_rows(void)
+{
+    return ck_tail_reused_rows;
+}
 
 size_t ck_q4k_transient_tail_releases(void)
 {
@@ -4125,8 +4131,12 @@ void gemm_nt_q4_k_q8_k_pairwise_split_min_parallel_dispatch(
     }
     void *packed_x8 = NULL;
     void *owned_tail = NULL;
+    /* Reuse the exact panel returned to this call, including a call-owned
+     * allocation. Bias and strict parity retain their established route. */
+    const int reuse_tail = packed_rows < M && packed_vnni_x8 && !bias &&
+            ck_env_enabled("CK_EXPERIMENTAL_Q4_X8_TAIL_REUSE") && !ck_strict_parity_enabled();
     if ((!packed_vnni_x16 && !packed_vnni_x8) ||
-        (packed_rows < M && !packed_vnni_x16)) {
+        (packed_rows < M && !packed_vnni_x16 && !reuse_tail)) {
         /* Only a VNNI body with a residual needs two different layouts.
          * Keep the reusable body and bound the tail to this projection. */
         const int transient = packed_vnni_x8 &&
@@ -4195,8 +4205,6 @@ void gemm_nt_q4_k_q8_k_pairwise_split_min_parallel_dispatch(
         }
     }
 
-    /* Threaded GEMM has joined. Residual GEMV uses a different layout. */
-    if (temporary_x8) free(temporary_x8);
 
     /* The loaded CPU provider executes complete four-row groups through its
      * repacked matrix kernel and routes residual rows through its repacked
@@ -4227,7 +4235,10 @@ void gemm_nt_q4_k_q8_k_pairwise_split_min_parallel_dispatch(
                         (size_t)(packed_rows + row) * row_bytes;
                 float *c_row =
                         C + (size_t)(packed_rows + row) * (size_t)N;
-                if (packed_vnni_x16) {
+                if (reuse_tail) {
+                    ck_q4_vnni_x8_decode(a_row, packed_vnni_x8, c_row, N, K);
+                    ++ck_tail_reused_rows;
+                } else if (packed_vnni_x16) {
                     run_gemv_q4_k_q8_k_repacked_x16_parallel(
                             pool, a_row, packed_vnni_x16, bias, c_row,
                             1, N, K, tail_thread_cap);
@@ -4240,6 +4251,7 @@ void gemm_nt_q4_k_q8_k_pairwise_split_min_parallel_dispatch(
         }
     }
     /* All residual GEMV dispatches have joined. Never free a borrowed hit. */
+    free(temporary_x8);
     if (owned_tail) {
         free(owned_tail);
         ++ck_tail_releases;

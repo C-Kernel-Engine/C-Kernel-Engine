@@ -165,6 +165,14 @@ lets decode borrow an existing prefill panel with GEMV reduction order.
 A cache miss still needs a metadata panel. The source-review planner keeps
 the original chunks, including short tails that may require two layouts.
 The block panel budget excludes KV, scratch and the vocabulary projection.</p>
+<p>For bias-free projections, the experimental source review option
+<code>--reuse-x8-tail</code> with <code>--match-q4 --x8-panel-mib 16384</code>
+uses the prepared body panel for the last one to three rows. A batch of
+89 queries therefore runs 88 matrix rows and one GEMV row with a single
+layout. The GEMV still reduces integer contributions over each entire Q4_K
+block before updating its floating-point accumulators. The planner leaves
+short appends without a VNNI body on their existing route and records
+the number of reused rows. The measurements below predate this option.</p>
 <p>On the pinned 10,585-token source review, CKE fed its own greedy tokens
 back for eight steps. They matched the continuation used by both references.
 Worst relative L2 across all nine predictions was 0.0000063% against llama.cpp
