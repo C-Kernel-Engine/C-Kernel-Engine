@@ -1,0 +1,42 @@
+[
+  {
+    "circuit": "whisper_audio_frontend",
+    "match": {
+      "encoder/config.json": {"arch": "whisper_encoder", "artifact_scope": "encoder_only", "audio_sample_rate": 16000},
+      "decoder/config.json": {"arch": "whisper_decoder", "artifact_scope": "decoder_only"}
+    },
+    "equal": [["encoder.context_length", "decoder.encoder_memory_length"], ["encoder.embed_dim", "decoder.embed_dim"]],
+    "host": "--asr",
+    "route": "/v1/audio/transcriptions",
+    "commands": [["--audio", "*"], ["--repl"]],
+    "probe": ["--repl"],
+    "reports": ["encoder", "decoder"],
+    "assets": [
+      "encoder/libmodel.so", "encoder/libckernel_engine.so", "encoder/weights.bump", "encoder/weights_manifest.map",
+      "decoder/libmodel.so", "decoder/libckernel_engine.so", "decoder/weights.bump", "decoder/weights_manifest.map"
+    ]
+  },
+  {
+    "circuit": "kokoro_runtime_waveform_bounded",
+    "match": {
+      "frontend/frontend_manifest.json": {"schema": "cke.kokoro.native_lexicon_text.v1"},
+      "bundle/bundle_manifest.json": {"schema": "cke.kokoro.native_dispatch_bundle.v1", "runtime_lengths": true}
+    },
+    "equal": [],
+    "identities": {
+      "frontend/native-kokoro-text": "frontend.frontend_binary_sha256",
+      "frontend/us-gold.cklex": "frontend.exported_lexicon_sha256",
+      "bundle/native-kokoro-dispatch": "bundle.dispatcher_sha256",
+      "bundle/af_heart.ckvoice": "bundle.voice_sha256"
+    },
+    "host": "--tts",
+    "route": "/v1/audio/speech",
+    "commands": [["--prompt", "*", "--output", "*"], ["--output-dir", "*"]],
+    "probe": ["--prompt", "Hello there.", "--output", "probe.wav"],
+    "reports": ["bundle/64"],
+    "assets": [
+      "frontend/native-kokoro-text", "frontend/us-gold.cklex", "bundle/af_heart.ckvoice",
+      "bundle/native-kokoro-dispatch", "bundle/64/native-kokoro-wav", "bundle/64/generated.so", "bundle/64/request.cktts"
+    ]
+  }
+]

@@ -7696,7 +7696,11 @@ static int video_package(int argc, char **argv) {
     return failed || ferror(stdin);
 }
 
+#ifdef CK_BOUND_WORKER
+int ck_worker_host_main(int argc, char **argv) {
+#else
 int main(int argc, char **argv) {
+#endif
     /* C requires setvbuf before any operation on the stream. Keeping this at
      * process entry also makes captured and interactive token output agree. */
     setvbuf(stdout, NULL, _IOFBF, 1 << 20);

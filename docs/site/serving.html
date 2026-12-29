@@ -1043,6 +1043,23 @@ kernel library and runtime; serving is a layer on top of the generated model, no
 of the project. This page documents how HTTP serving actually executes today, what the merged
 two-slot batch decode does and does not do, and what true continuous batching still requires.</p>
 
+<section id="compiled-speech-worker">
+<h2>Compile a native speech worker</h2>
+<p>Use a trusted, already generated Linux speech package. The build host needs the native HTTP build dependencies, OpenSSL development headers, Python and a compatible CPU. The compiler selects one profile from <code>version/v8/contracts/worker_profiles.json</code>, checks package metadata, generates a C binding and links the common native host. A native load probe must pass before publication. Choose a new output directory for each release.</p>
+<pre><code>make worker-v8 PACKAGE=/path/to/encoder-decoder-pair OUT=/tmp/asr-release IR=1
+cd /tmp/asr-release
+sha256sum -c SHA256SUMS
+./worker --capabilities
+./worker --verify
+./worker --audio /path/to/clip.wav
+./worker --repl
+./worker --server --port 8080</code></pre>
+<p>Whisper pairs contain <code>encoder/</code> and <code>decoder/</code>. Send a WAV body with <code>Content-Type: audio/wav</code> to <code>POST /v1/audio/transcriptions</code>. For the bounded Kokoro 64 package, pass the directory containing <code>frontend/</code> and <code>bundle/</code>. Try <code>./worker --prompt "Hello there." --output sample.wav</code> or <code>./worker --output-dir /tmp/speech</code> with an existing output directory. Send JSON <code>{"input":"Hello there."}</code> to <code>POST /v1/audio/speech</code>.</p>
+<p>Copy the complete release to a compatible Linux host. The worker locates assets relative to its executable and runs without Python. The host supplies the system loader, libc, libcrypto, OpenMP and system dependencies of the bundled HTTP libraries. Confirm the CPU supports the original package and build flags. The architecture string alone cannot certify ISA compatibility. Keep releases read-only and trusted. Checksums detect drift, including before model loading. They provide no publisher authentication. Shared libraries can load before main. Keep inspection files private.</p>
+<p>Desktop orchestrators can read <code>manifest.json</code> offline or call <code>--capabilities</code> for the compiled route, command patterns, file identities and optional report paths. A star accepts one value. Use <code>IR=1</code> with the original generated IR evidence to include the existing visualizer. The circuit file identifies the selected component, and the reports describe individual generated graphs. Loopback service only. This stage does not certify model accuracy, distributed serving or multi-user isolation.</p>
+<p>Run <code>make test-native-responses-v8</code> with <code>CK_WORKER_ASR_PAIR</code> and <code>CK_WORKER_TTS_PACKAGE</code> pointing to those input directories for live relocation and CLI, REPL and HTTP comparisons. Without those assets the native binding and rejection tests still run.</p>
+</section>
+
 <section id="native-server-v2">
 <h2>Server v2 and the native REPL</h2>
 <p><strong>Proposed deployment contract.</strong> Build a model once with the v8 compiler. Copy a verified bundle to a compatible CPU host. Run a terminal, an HTTP service or an embedded application without installing Python on that host. Python remains useful for compilation, reference tests, training and inspection. Each release should say which interfaces were tested for each bundle.</p>

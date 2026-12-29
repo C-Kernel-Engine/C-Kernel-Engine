@@ -5901,7 +5901,7 @@ ck-host-v8: $(BUILD_DIR)/ck-host-v8
 .PHONY: test-native-responses-v8
 test-native-responses-v8: ck-host-v8
 	@test -x build/ck-host-v8
-	$(PYTHON) -m unittest server.tests.test_native_responses
+	$(PYTHON) -m unittest server.tests.test_native_responses tests.test_v8_compiled_worker
 
 # Live acceptance on a disposable, already-running loopback worker.
 .PHONY: test-native-agent-clients-v8
@@ -5944,11 +5944,26 @@ $(BUILD_DIR)/reader.so: version/v8/vision/reader.c Makefile
 	@mkdir -p $(BUILD_DIR)
 	$(CC) -std=c11 -O3 -shared -fPIC -Wall -Wextra -Werror -ffp-contract=off $(CK_HOST_CFLAGS) -o $@ $< $(CK_HOST_LIBS) -ldl -lm
 
+# Compile the existing host with one immutable, circuit-selected service binding.
+.PHONY: worker-v8 worker-link-v8
+worker-v8: ck-host-v8
+	@test -n "$(PACKAGE)" -a -n "$(OUT)" || { echo 'Set PACKAGE and OUT (new directory)' >&2; exit 2; }
+	$(PYTHON) version/v8/scripts/compile_worker_v8.py --package "$(PACKAGE)" --out "$(OUT)" --host "$(BUILD_DIR)/ck-host-v8" $(if $(filter 1,$(IR)),--visualize)
+
+worker-link-v8: $(LIB_TOKENIZER)
+	@test -n "$(CK_DECISION_LIBS)" || { echo "Worker verification requires pkg-config libcrypto" >&2; exit 2; }
+	@test -s "$(WORKER_BUILD)/binding.h"
+	$(call link-native-host,$(WORKER_BUILD)/worker,-DCK_BOUND_WORKER -I$(WORKER_BUILD) version/v8/src/ck_worker_v8.c)
+
+define link-native-host
+	$(CC) $(CFLAGS) $(CK_HOST_CFLAGS) $(CK_DECISION_FLAGS) -DCK_NATIVE_HTTP=1 -DCK_NATIVE_SPEECH=1 -o $(1) version/v8/tts/ck_lexicon_host_v8.c $(CK_CLI_V8) version/v8/src/ck_http_v8.c version/v8/src/ck_http_batch_v8.c $(CK_DECISION_SRC) $(CK_SAMPLER_V8) \
+		-L$(BUILD_DIR) -Wl,--no-as-needed -lckernel_tokenizer -Wl,--as-needed \
+		$(2) $(CK_HOST_LIBS) $(CK_DECISION_LIBS) -ldl -lpthread -lm -Wl,-rpath,'$$ORIGIN'
+endef
+
 $(BUILD_DIR)/ck-host-v8: $(CK_CLI_V8) include/ck_features.h version/v8/tts/ck_lexicon_host_v8.c version/v8/src/ck_http_v8.c version/v8/src/ck_http_auth_v8.h version/v8/src/ck_http_tools_v8.h version/v8/src/ck_http_batch_v8.c version/v8/src/ck_http_batch_v8.h $(CK_DECISION_SRC) version/v8/src/ck_text_input_v8.h version/v8/src/ck_http_v8.h $(CK_SAMPLER_V8) include/ck_model_abi_v8.h include/ck_token_decoder_v8.h include/ck_sampler_v8.h include/ck_session_v8.h version/v8/src/ck_session_batch_ticket_v8.h include/ckernel_audio.h $(LIB_TOKENIZER) Makefile
 	@mkdir -p $(BUILD_DIR)
-	$(CC) $(CFLAGS) $(CK_HOST_CFLAGS) $(CK_DECISION_FLAGS) -DCK_NATIVE_HTTP=1 -DCK_NATIVE_SPEECH=1 -o $@ version/v8/tts/ck_lexicon_host_v8.c $(CK_CLI_V8) version/v8/src/ck_http_v8.c version/v8/src/ck_http_batch_v8.c $(CK_DECISION_SRC) $(CK_SAMPLER_V8) \
-		-L$(BUILD_DIR) -Wl,--no-as-needed -lckernel_tokenizer -Wl,--as-needed \
-		$(CK_HOST_LIBS) $(CK_DECISION_LIBS) -ldl -lpthread -lm -Wl,-rpath,'$$ORIGIN'
+	$(call link-native-host,$@)
 
 # v8 Native CLI
 $(BUILD_DIR)/ck-cli-v8: $(CK_CLI_V8) include/ck_features.h version/v8/tts/ck_lexicon_host_v8.c $(CK_SAMPLER_V8) include/ck_model_abi_v8.h include/ck_token_decoder_v8.h include/ck_sampler_v8.h include/ck_session_v8.h version/v8/src/ck_session_batch_ticket_v8.h include/ckernel_audio.h $(LIB_TOKENIZER) Makefile
