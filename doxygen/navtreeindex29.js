@@ -1,5 +1,6 @@
 var NAVTREEINDEX29 =
 {
+"structPCIeDevice.html#a3acd9044981a0acf21e4bbad490782b0":[1,0,115,14],
 "structPCIeDevice.html#a3c9a5d7185811db52d5443d767c155e7":[1,0,115,2],
 "structPCIeDevice.html#a492fb416b29956d0442ec47c57c3f091":[1,0,115,6],
 "structPCIeDevice.html#a7179511c6502936e503a2ff80dcf464d":[1,0,115,4],
@@ -248,6 +249,5 @@ var NAVTREEINDEX29 =
 "structck__checked__frame__loop__control.html":[1,0,27],
 "structck__checked__frame__loop__control.html#a43eb73e6f213229b3ddc9d0121c6b22b":[1,0,27,0],
 "structck__checked__frame__loop__control.html#a49cf9cbb125563e6bc9ef052ff079d38":[1,0,27,2],
-"structck__checked__frame__loop__control.html#a709f96887974a273255fa49df2c34794":[1,0,27,1],
-"structck__checked__latent__loop.html":[1,0,28]
+"structck__checked__frame__loop__control.html#a709f96887974a273255fa49df2c34794":[1,0,27,1]
 };

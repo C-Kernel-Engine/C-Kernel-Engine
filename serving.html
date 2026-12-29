@@ -1064,9 +1064,31 @@ sha256sum -c SHA256SUMS
 ./ck-host-v8 --bundle .
 ./ck-host-v8 --viz . &gt; /tmp/cke-ir.html
 ./ck-host-v8 --server . --port 8080</code></pre>
-<p>The native terminal accepts independent prompts. The HTTP preview binds to loopback and handles one request at a time. GET /v1/models lists the local model. POST /v1/chat/completions accepts a user message with an optional preceding system message. Use greedy decoding and no streaming. The request limit is 64 KiB and the maximum generation budget is 1,024 tokens within model capacity. Python still provides the default host, conversation history, streaming, tools and Responses. The visualizer command writes the HTML prepared at compilation.</p>
+<p>The native terminal accepts independent prompts. The HTTP preview binds to loopback and handles one request at a time. GET /v1/models lists the local model. POST /v1/chat/completions accepts alternating text messages with an optional preceding system message. Use greedy decoding. The request limit is 64 KiB and the maximum generation budget is 1,024 tokens within model capacity. Python still provides the default host and structured tools. The visualizer command writes the HTML prepared at compilation.</p>
 <pre><code>curl -H 'Content-Type: application/json' http://127.0.0.1:8080/v1/chat/completions \
   -d '{"model":"local","messages":[{"role":"user","content":"What is the capital of France?"}],"max_tokens":64}'</code></pre>
+<h3 id="native-turns">Continue a text dialog</h3>
+<p>Recompile bundles to export <code>ck_model_format_turns</code>. The compiler reads role delimiters, system policy and the generation prefix from the chat contract. A legacy bundle keeps single-turn support. Unsupported historical formatting returns HTTP 501. Validate each family against the publisher template before promoting it.</p>
+<pre><code>curl -H 'Content-Type: application/json' http://127.0.0.1:8080/v1/responses \
+  -d '{"input":"What is 8 plus 7?","store":true}'
+curl -H 'Content-Type: application/json' http://127.0.0.1:8080/v1/responses \
+  -d '{"input":"Now add 5.","previous_response_id":"RESPONSE_ID"}'</code></pre>
+<p>Alternatively pass a text message array as <code>input</code> or Chat Completions <code>messages</code>. An optional system message precedes alternating user and assistant messages ending with a user. A stored follow-up carries the text turns only. Resend any instructions. History is limited to 255 turns and the 16-result store. Raw mode accepts rendered strings instead. Stored text is re-rendered and evaluated separately from raw resident KV reuse. Shared endpoints need authenticated ownership before enabling retrieval.</p>
+<h3 id="native-streams">Stream and cancel generation</h3>
+<p>For streamed Chat Completions, set <code>stream_options.include_usage</code> to true to receive an empty choices array with prompt, completion and total counts immediately before <code>[DONE]</code>.</p>
+<pre><code>curl -N -H 'Content-Type: application/json' http://127.0.0.1:8080/v1/responses \
+  -d '{"model":"local","input":"Write a poem","stream":true,"store":true,"max_output_tokens":256}'
+curl http://127.0.0.1:8080/v1/cke/native-progress
+curl -X POST http://127.0.0.1:8080/v1/responses/RESPONSE_ID/cancel</code></pre>
+<p>Read the ID from <code>response.created</code>. Other connections can inspect progress and cancel the active request. A second generation receives HTTP 429. Both text APIs support streaming. The native host retains up to 16 successful Responses results in process memory when requested with <code>store:true</code>. Retrieve them at <code>GET /v1/responses/RESPONSE_ID</code>. Restarting clears results. Cancellation is cooperative. The server keeps one inference lease until the producer exits.</p>
+<p>Production deployment remains a separate milestone. Keep the compiler and artifact verification in a builder. Run the native worker unprivileged with read-only bundles. For remote service, plan a gateway in the same network namespace for TLS termination and per-user authorization. Keep keys outside the image. Validate renewal, overlapping key rotation, revocation, rate limits and isolation of history and cancellation before enabling shared access. The native worker currently has no authentication or TLS.</p>
+<h3 id="native-responses">Run the text data plane in C</h3>
+<p>The same <code>ck-host-v8</code> executable runs the CLI, interactive terminal and HTTP server. The worker needs the generated bundle and native libraries. Python can remain on the build machine. Check readiness at <code>GET /health</code>.</p>
+<pre><code>curl -H 'Content-Type: application/json' http://127.0.0.1:8080/v1/responses \
+  -d '{"model":"local","input":"What is 8 plus 7?","max_output_tokens":32}'</code></pre>
+<p>The default uses the generated template with a string input and optional instructions. For trusted, already rendered input, launch <code>CK_NATIVE_RAW_RESPONSES=1 ./ck-host-v8 --server .</code>. Send the full rendered string and a stable <code>user</code> label on each request. One serialized resident slot reuses only a strict extension of the evaluated token IDs. Inspect <code>performance.prefix_cache</code> and <code>usage.input_tokens_details.cached_tokens</code>. A changed owner, missing label, changed history or intervening chat request forces a cold start. Labels provide no authentication. Keep this mode on a trusted single-user loopback host.</p>
+<p>Responses accepts up to 4 MiB of JSON and 8,192 output tokens within the compiled context. Raw encoding has a one-million-token allocation bound. Run <code>make test-native-responses-v8</code> for the loopback fixture. Keep Python serving for structured tools, multimodal dialogs and batching until those paths have passed independent acceptance.</p>
+
 <h3 id="native-worker-image">Run a text worker without Python</h3>
 <p>Use the trusted Linux builder that produced <code>ck-host-v8</code>. The staging tool inspects that local executable with <code>ldd</code>.
 Use a dedicated clean build environment with trusted library paths. It copies the host, dynamic loader and its resolved native dependencies
@@ -1986,7 +2008,7 @@ An unset variable reports SKIP.</p>
             </div>
             <div style="text-align: right;">
                 <p style="color: #606060; font-size: 0.75rem; margin: 0;">Static docs · C-first execution</p>
-                <p style="color: #606060; font-size: 0.75rem; margin: 0.5rem 0 0 0;">2026-12-28</p>
+                <p style="color: #606060; font-size: 0.75rem; margin: 0.5rem 0 0 0;">2026-12-29</p>
             </div>
         </div>
     </footer>

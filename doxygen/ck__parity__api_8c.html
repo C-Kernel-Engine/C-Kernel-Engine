@@ -348,19 +348,19 @@ Functions</h2></td></tr>
 <p>Variant with configurable kv_stride_tokens for KV cache layouts where K/V may not be contiguous in memory.</p>
 <p>After changes: make test </p>
 
-<p class="definition">Definition at line <a class="el" href="attention__kernels_8c_source.html#l04670">4670</a> of file <a class="el" href="attention__kernels_8c_source.html">attention_kernels.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno"> 4680</span>{</div>
-<div class="line"><span class="lineno"> 4681</span>    <a class="code hl_function" href="attention__kernels_8c.html#a7f3a8b47228451145bf6ff6d8726157d">attention_forward_head_major_gqa_flash_impl</a>(q, k, v, output,</div>
-<div class="line"><span class="lineno"> 4682</span>                                                num_heads, num_kv_heads,</div>
-<div class="line"><span class="lineno"> 4683</span>                                                num_tokens, head_dim,</div>
-<div class="line"><span class="lineno"> 4684</span>                                                aligned_head_dim,</div>
-<div class="line"><span class="lineno"> 4685</span>                                                kv_stride_tokens,</div>
-<div class="line"><span class="lineno"> 4686</span>                                                <span class="comment">/*causal=*/</span>1,</div>
-<div class="line"><span class="lineno"> 4687</span>                                                <span class="comment">/*round_full_kv_fp16=*/</span>0,</div>
-<div class="line"><span class="lineno"> 4688</span>                                                <span class="comment">/*output_token_major=*/</span>0,</div>
-<div class="line"><span class="lineno"> 4689</span>                                                1.0f / sqrtf((<span class="keywordtype">float</span>)head_dim));</div>
-<div class="line"><span class="lineno"> 4690</span>}</div>
-<div class="ttc" id="aattention__kernels_8c_html_a7f3a8b47228451145bf6ff6d8726157d"><div class="ttname"><a href="attention__kernels_8c.html#a7f3a8b47228451145bf6ff6d8726157d">attention_forward_head_major_gqa_flash_impl</a></div><div class="ttdeci">static void attention_forward_head_major_gqa_flash_impl(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int kv_stride_tokens, int causal, int round_full_kv_fp16, int output_token_major, float scale)</div><div class="ttdef"><b>Definition</b> <a href="attention__kernels_8c_source.html#l04357">attention_kernels.c:4357</a></div></div>
+<p class="definition">Definition at line <a class="el" href="attention__kernels_8c_source.html#l04722">4722</a> of file <a class="el" href="attention__kernels_8c_source.html">attention_kernels.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno"> 4732</span>{</div>
+<div class="line"><span class="lineno"> 4733</span>    <a class="code hl_function" href="attention__kernels_8c.html#a7f3a8b47228451145bf6ff6d8726157d">attention_forward_head_major_gqa_flash_impl</a>(q, k, v, output,</div>
+<div class="line"><span class="lineno"> 4734</span>                                                num_heads, num_kv_heads,</div>
+<div class="line"><span class="lineno"> 4735</span>                                                num_tokens, head_dim,</div>
+<div class="line"><span class="lineno"> 4736</span>                                                aligned_head_dim,</div>
+<div class="line"><span class="lineno"> 4737</span>                                                kv_stride_tokens,</div>
+<div class="line"><span class="lineno"> 4738</span>                                                <span class="comment">/*causal=*/</span>1,</div>
+<div class="line"><span class="lineno"> 4739</span>                                                <span class="comment">/*round_full_kv_fp16=*/</span>0,</div>
+<div class="line"><span class="lineno"> 4740</span>                                                <span class="comment">/*output_token_major=*/</span>0,</div>
+<div class="line"><span class="lineno"> 4741</span>                                                1.0f / sqrtf((<span class="keywordtype">float</span>)head_dim));</div>
+<div class="line"><span class="lineno"> 4742</span>}</div>
+<div class="ttc" id="aattention__kernels_8c_html_a7f3a8b47228451145bf6ff6d8726157d"><div class="ttname"><a href="attention__kernels_8c.html#a7f3a8b47228451145bf6ff6d8726157d">attention_forward_head_major_gqa_flash_impl</a></div><div class="ttdeci">static void attention_forward_head_major_gqa_flash_impl(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int kv_stride_tokens, int causal, int round_full_kv_fp16, int output_token_major, float scale)</div><div class="ttdef"><b>Definition</b> <a href="attention__kernels_8c_source.html#l04409">attention_kernels.c:4409</a></div></div>
 </div><!-- fragment -->
 <p class="reference">Referenced by <a class="el" href="ck__parity__api_8c_source.html#l00899">ck_test_attention_causal()</a>.</p>
 
@@ -651,9 +651,9 @@ Functions</h2></td></tr>
 <div class="line"><span class="lineno">  917</span>        seq_len              <span class="comment">/* kv_stride_tokens = seq_len for contiguous KV */</span></div>
 <div class="line"><span class="lineno">  918</span>    );</div>
 <div class="line"><span class="lineno">  919</span>}</div>
-<div class="ttc" id="ack__parity__api_8c_html_a09d8f520b4991ea1b8b75891b1baf59e"><div class="ttname"><a href="#a09d8f520b4991ea1b8b75891b1baf59e">attention_forward_causal_head_major_gqa_flash_strided</a></div><div class="ttdeci">void attention_forward_causal_head_major_gqa_flash_strided(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int kv_stride_tokens)</div><div class="ttdef"><b>Definition</b> <a href="attention__kernels_8c_source.html#l04670">attention_kernels.c:4670</a></div></div>
+<div class="ttc" id="ack__parity__api_8c_html_a09d8f520b4991ea1b8b75891b1baf59e"><div class="ttname"><a href="#a09d8f520b4991ea1b8b75891b1baf59e">attention_forward_causal_head_major_gqa_flash_strided</a></div><div class="ttdeci">void attention_forward_causal_head_major_gqa_flash_strided(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int kv_stride_tokens)</div><div class="ttdef"><b>Definition</b> <a href="attention__kernels_8c_source.html#l04722">attention_kernels.c:4722</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="attention__kernels_8c_source.html#l04670">attention_forward_causal_head_major_gqa_flash_strided()</a>.</p>
+<p class="reference">References <a class="el" href="attention__kernels_8c_source.html#l04722">attention_forward_causal_head_major_gqa_flash_strided()</a>.</p>
 
 </div>
 </div>

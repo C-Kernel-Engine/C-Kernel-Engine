@@ -218,6 +218,7 @@ Functions</h2></td></tr>
 <tr class="memitem:aa364837eac8585e557f9f155b363a144" id="r_aa364837eac8585e557f9f155b363a144"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#aa364837eac8585e557f9f155b363a144">ck_session_v8_encode</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session, const char *<a class="el" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>, int32_t *output, int32_t capacity)</td></tr>
 <tr class="memitem:a54bbdde8e5f6dbd76eb40b4ce006b4d2" id="r_a54bbdde8e5f6dbd76eb40b4ce006b4d2"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a54bbdde8e5f6dbd76eb40b4ce006b4d2">ck_session_v8_encode_prompt_ids</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session, const char *<a class="el" href="tokenizer_8h.html#a462f1390f421769e5f487370f8f21ee9">text</a>, int32_t *output, int32_t capacity)</td></tr>
 <tr class="memitem:a772e200b97037aae7c5584914b6676be" id="r_a772e200b97037aae7c5584914b6676be"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a772e200b97037aae7c5584914b6676be">ck_session_v8_format_chat</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session, const char *system_text, const char *user_text, char *output, int32_t capacity)</td></tr>
+<tr class="memitem:a0ae94b9ffb1ffa53410a79b6c5188dcf" id="r_a0ae94b9ffb1ffa53410a79b6c5188dcf"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a0ae94b9ffb1ffa53410a79b6c5188dcf">ck_session_v8_format_turns</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session, const char *system, const char *const *turns, int <a class="el" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>, char *output, int capacity)</td></tr>
 <tr class="memitem:a974e5fe465942fb57e6ac6e6216af5a9" id="r_a974e5fe465942fb57e6ac6e6216af5a9"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a974e5fe465942fb57e6ac6e6216af5a9">ck_session_v8_generate</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session, const <a class="el" href="structCKSessionGenerateRequestV8.html">CKSessionGenerateRequestV8</a> *request, <a class="el" href="#a16ef8c38f1a1006190320a0419d857db">ck_session_token_callback_v8</a> callback, void *user_data, <a class="el" href="structCKSessionGenerateResultV8.html">CKSessionGenerateResultV8</a> *result)</td></tr>
 <tr class="memitem:af683b26fd374f29d8b96d7b3638b6b88" id="r_af683b26fd374f29d8b96d7b3638b6b88"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af683b26fd374f29d8b96d7b3638b6b88">ck_session_v8_generate_ids</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session, const <a class="el" href="structCKSessionGenerateRequestV8.html">CKSessionGenerateRequestV8</a> *request, const int32_t *prompt_ids, int32_t prompt_id_count, <a class="el" href="#a16ef8c38f1a1006190320a0419d857db">ck_session_token_callback_v8</a> callback, void *user_data, <a class="el" href="structCKSessionGenerateResultV8.html">CKSessionGenerateResultV8</a> *result)</td></tr>
 <tr class="memitem:a002c8f2f494be50c0c622ea265706469" id="r_a002c8f2f494be50c0c622ea265706469"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a002c8f2f494be50c0c622ea265706469">ck_session_v8_generate_resident_ids</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session, const <a class="el" href="structCKSessionGenerateRequestV8.html">CKSessionGenerateRequestV8</a> *request, const int32_t *prompt_ids, int32_t prompt_id_count, <a class="el" href="#a16ef8c38f1a1006190320a0419d857db">ck_session_token_callback_v8</a> callback, void *user_data, <a class="el" href="structCKSessionGenerateResultV8.html">CKSessionGenerateResultV8</a> *result, <a class="el" href="structCKSessionResidentV8.html">CKSessionResidentV8</a> *resident)</td></tr>
@@ -298,11 +299,11 @@ Functions</h2></td></tr>
 <tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="ab150db94561001cdd19380fff0d5eba9abca8642a2d47294052259d93ecfdc8d9" name="ab150db94561001cdd19380fff0d5eba9abca8642a2d47294052259d93ecfdc8d9"></a>CK_SESSION_PREFILL_CONTINUE_STATE&#160;</td><td class="fielddoc"></td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="ck__session__v8_8h_source.html#l00283">283</a> of file <a class="el" href="ck__session__v8_8h_source.html">ck_session_v8.h</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  283</span>                             {</div>
-<div class="line"><span class="lineno">  284</span>    <a class="code hl_enumvalue" href="#ab150db94561001cdd19380fff0d5eba9abca8642a2d47294052259d93ecfdc8d9">CK_SESSION_PREFILL_CONTINUE_STATE</a> = UINT32_C(1) &lt;&lt; 0</div>
-<div class="line"><span class="lineno">  285</span>};</div>
-<div class="ttc" id="ack__session__v8_8h_html_ab150db94561001cdd19380fff0d5eba9abca8642a2d47294052259d93ecfdc8d9"><div class="ttname"><a href="#ab150db94561001cdd19380fff0d5eba9abca8642a2d47294052259d93ecfdc8d9">CK_SESSION_PREFILL_CONTINUE_STATE</a></div><div class="ttdeci">@ CK_SESSION_PREFILL_CONTINUE_STATE</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00284">ck_session_v8.h:284</a></div></div>
+<p class="definition">Definition at line <a class="el" href="ck__session__v8_8h_source.html#l00288">288</a> of file <a class="el" href="ck__session__v8_8h_source.html">ck_session_v8.h</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  288</span>                             {</div>
+<div class="line"><span class="lineno">  289</span>    <a class="code hl_enumvalue" href="#ab150db94561001cdd19380fff0d5eba9abca8642a2d47294052259d93ecfdc8d9">CK_SESSION_PREFILL_CONTINUE_STATE</a> = UINT32_C(1) &lt;&lt; 0</div>
+<div class="line"><span class="lineno">  290</span>};</div>
+<div class="ttc" id="ack__session__v8_8h_html_ab150db94561001cdd19380fff0d5eba9abca8642a2d47294052259d93ecfdc8d9"><div class="ttname"><a href="#ab150db94561001cdd19380fff0d5eba9abca8642a2d47294052259d93ecfdc8d9">CK_SESSION_PREFILL_CONTINUE_STATE</a></div><div class="ttdeci">@ CK_SESSION_PREFILL_CONTINUE_STATE</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00289">ck_session_v8.h:289</a></div></div>
 </div><!-- fragment -->
 </div>
 </div>
@@ -1161,6 +1162,49 @@ Functions</h2></td></tr>
         </tr>
       </table>
 </div><div class="memdoc">
+
+</div>
+</div>
+<a id="a0ae94b9ffb1ffa53410a79b6c5188dcf" name="a0ae94b9ffb1ffa53410a79b6c5188dcf"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a0ae94b9ffb1ffa53410a79b6c5188dcf">&#9670;&#160;</a></span>ck_session_v8_format_turns()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int ck_session_v8_format_turns </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *</td>          <td class="paramname"><span class="paramname"><em>session</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const char *</td>          <td class="paramname"><span class="paramname"><em>system</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const char *const *</td>          <td class="paramname"><span class="paramname"><em>turns</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>count</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">char *</td>          <td class="paramname"><span class="paramname"><em>output</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>capacity</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00221">count</a>.</p>
 
 </div>
 </div>
