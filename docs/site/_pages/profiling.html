@@ -585,6 +585,43 @@ warmup. The last five gave CKE 5.16 prompt and 1.45 generated tokens/s,
 llama.cpp 5.09 and 1.30, and ik_llama.cpp 7.75 and 2.08. Keep these
 unscored because cache precision and run order differ.</p>
 
+<h2 id="cpu-1897">CPU projection cost and qualification</h2>
+<h3>Measurement boundaries</h3>
+<p>The projection gate times one CPU core, FP32 input and native weight bytes. CK calls the public serial entry points and packs activations inside the timer. Each GGML process reuses a one-node graph, including its normal activation conversion in graph execution. Graph construction, process creation, file I/O and comparison stay outside the timer. The three persistent processes rotate first position across twelve rounds after warmup. Use a reserved physical core with an idle SMT sibling.</p>
+<p>The test uses synthetic dyadic values. For K quants, one activation per 32 values is set to -127/16. This aligns the maxima for the tested ik Q8_2_X4 and Q8_K conversions. Check every output including warmup against an independent FP64 matrix product. A single mismatch leaves the comparison unverified. This fixture isolates execution cost and cannot establish application quality on natural activations.</p>
+<p>Use the pinned GGML trees and shared builds from <a href="#runtime-comparisons">the comparison guide</a>. Run from the repository root.</p>
+<pre><code class="language-bash">src=benchmarks/bench_projection_cpu.cpp
+g++ -O3 -DCK_BENCH_CKE &quot;$src&quot; -ldl -o build/cke-projection
+g++ -O3 &quot;$src&quot; -I&quot;$LLAMA/ggml/include&quot; -Lbuild/upstream/bin \
+    -Wl,-rpath,&quot;$PWD/build/upstream/bin&quot; -lggml -lggml-cpu -lggml-base -o build/llama-projection
+g++ -O3 -DCK_BENCH_IK &quot;$src&quot; -I&quot;$IK/ggml/include&quot; -Lbuild/ik-build/ggml/src \
+    -Wl,-rpath,&quot;$PWD/build/ik-build/ggml/src&quot; -lggml -o build/ik-projection
+OPENBLAS_NUM_THREADS=1 taskset -c 2 python benchmarks/compare_projection_cpu.py \
+    --cke build/cke-projection --llama build/llama-projection --ik build/ik-projection \
+    --library build/libckernel_engine.so --family cpu-1024 --width 1024 --depth 1024 \
+    --rows 1 32 128 --require-qualified
+</code></pre>
+<p>The command appends samples, checks and binary identities to the runtime SQLite ledger. It finishes the matrix before returning failure on any gap, instability or mismatch. Check the paired gate in the JSON output, since the ledger's historical median verdict alone does not enforce holdout stability. For a fixed geometry the latency budget is 1.05 times the smaller reference median. The paired calibration and holdout medians must also pass independently, with at least five of six holdout passes per reference.</p>
+<h3>Planning VNNI Q8 columns</h3>
+<p>Build two identical native engine configurations on an AVX512 VNNI host. Compile the first normally. For the second, force-include the following probe header when compiling ck_parallel_prefill_v8.c. Leave CK_Q8_PLAN_V1 undefined in both builds. The probe is for measuring candidate shapes only.</p>
+<pre><code class="language-c">#define CK_Q8_COLUMNS_V1 1
+#define ck_q8_octets_v1(m,n,k,workers) 1
+</code></pre>
+<pre><code class="language-bash">OPENBLAS_NUM_THREADS=1 taskset -c 0-7 python benchmarks/plan_q8_columns.py \
+    --four four/libckernel_engine.so --eight octets/libckernel_engine.so \
+    --lowered &quot;$RUN/lowered_prefill_call.json&quot; --family qwen38 --rows 128 512 \
+    --header build/columns.h &gt;build/columns.json
+plan=$(python -c 'import json; print(json.load(open(&quot;build/columns.json&quot;))[&quot;id&quot;])')
+python benchmarks/rebuild_q8_columns.py &quot;$plan&quot; &gt;build/replayed.h
+cmp build/columns.h build/replayed.h
+</code></pre>
+<p>Each measured point contains twelve alternating pairs. Two disjoint neighboring widths estimate cost at fixed M, K, worker count and L3 residency band. The linear interpolation assumes fixed activation packing and dispatch overhead with weight traffic and multiply work proportional to width. The runner records the predictions before timing any target shape. It skips boundary crossings, incomplete tiles and calibration collisions. Replay checks the linked trial hashes, corrections, contexts, samples and decisions. The report uses the shared decision vocabulary. Pair means four columns here and wide means eight. Both process four rows.</p>
+<p>Force-include the resulting numeric header in the same prefill translation unit for a candidate build. Bind the build to the recorded CPU, affinity and cache domain externally. The generated C checks dimensions and worker count only. An unmatched call retains native dispatch. The default build enables no new column policy. The runner trusts the supplied build configurations. Compare the generated workload against native and both rivals before deploying any schedule.</p>
+<h3>Observations on shared CPUs</h3>
+<p>At 1024 by 1024 and 128 input rows, the Intel BF16 projection fell from 49.66 ms to about 5.8 ms in separate runs. It retained sequential FP32 accumulation with BF16-rounded inputs. The Intel Q5_0 ratio against the faster rival fell from 5.51 to 2.63 after sharing weight reconstruction over four rows. Ryzen Q5_0 moved from 10.90 to 5.81. The Q6_K 128-row ik output failed exact verification on both machines. Preserve that failure when evaluating follow-up work.</p>
+<p>On Ryzen, eight of twelve Qwen3.8 Q8 shapes passed the column selection checks. Gemma admitted one of two. Qwen3.5 admitted neither. At 512 tokens the selected Qwen Q8 calls summed to 3.238 s predicted and 3.232 s measured after weighting by lowered counts. At 128 tokens the corresponding totals were 0.908 and 1.128 s. These sums omit all other operations and interactions.</p>
+<p>Two 27B model replays per build gave 14.62 and 12.39 s with the header and 13.82 and 13.59 s without it at 512 tokens. The saved prefill endpoint and four decode logits matched in every replay. The two reference sessions were separate and one llama.cpp run overlapped a microbenchmark. All full-model observations remain unscored. No universal deployment or speed claim follows from this calibration.</p>
+
 <h2 id="memory-profiling">Memory Profiling with Valgrind</h2>
 
 <p>Valgrind's <code>memcheck</code> tool detects memory errors: leaks, use-after-free, uninitialized reads, and buffer overflows.</p>

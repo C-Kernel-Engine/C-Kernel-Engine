@@ -3006,6 +3006,11 @@ static void work_gemm_nt_q8_0_q8_0_m2n4_output_tiles(
     }
 }
 
+#ifdef CK_Q8_COLUMNS_V1
+extern int ck_q8_try_m4n8(const block_q8_0 *, const block_q8_0 *, const float *,
+                          float *, int, int);
+#endif
+
 static inline void work_gemm_nt_q8_0_q8_0_contract_rows(
         const gemm_args_t *a, int begin, int end)
 {
@@ -3028,11 +3033,19 @@ static inline void work_gemm_nt_q8_0_q8_0_contract_rows(
 #else
         const int wide = 1;
 #endif
+#ifdef CK_Q8_COLUMNS_V1
+        const int octets = ck_q8_octets_v1(a->M, a->N, a->K,
+                                            ck_threadpool_n_threads(ck_threadpool_global()));
+#endif
         for (; wide && m + 3 < end; m += 4) {
             block_q8_0 panel[4 * (8192 / QK8_0)];
             for (int r = 0; r < 4; ++r)
                 quantize_row_q8_0((const float *)a->A + (size_t)(m + r) * a->K,
                                   panel + r * (a->K / QK8_0), a->K);
+#ifdef CK_Q8_COLUMNS_V1
+            if (octets && ck_q8_try_m4n8(panel, a->B, a->bias,
+                    a->C + (size_t)m * a->N, a->N, a->K)) continue;
+#endif
             gemm_nt_q8_0_q8_0_m2n4_tile(panel, a->B, a->bias,
                     a->C + (size_t)m * a->N, 4, a->N, a->K, a->N);
         }

@@ -812,3 +812,37 @@ def q8_cache_fit(rows, llc_bytes):
     for work, t in rows:
         groups.setdefault(q8_cache_band(work, llc_bytes), []).append((work, t))
     return {band: q8_fit(group) for band, group in sorted(groups.items()) if len(group) >= 3}
+
+
+def q8_column_forecast(shape, workers, llc_bytes, calibration):
+    """Interpolate two neighboring widths at fixed row count, depth and cache band."""
+    m, n, k = shape
+    work = q8_work(m, n, k, workers, 4)
+    if workers < 2 or m % (4 * workers) or n % 8:
+        raise ValueError('incomplete Q8 panel')
+    band = q8_cache_band(work, llc_bytes)
+    lo, hi = sorted(calibration)
+    if not lo < n < hi:
+        raise ValueError('require disjoint bracketing widths')
+    for width in (lo, hi):
+        other = q8_work(m, width, k, workers, 4)
+        if width % 8 or q8_cache_band(other, llc_bytes) != band:
+            raise ValueError('incompatible calibration geometry')
+        times = calibration[width]
+        if set(times) != {'four', 'eight'} or any(
+                type(t) not in (float, int) or not isfinite(t) or t <= 0 for t in times.values()):
+            raise ValueError('invalid calibration latency')
+    # Within this interval the quantization and dispatch costs are fixed.
+    # Projection operations, streamed weight bytes and stores scale with N.
+    return {name: ((hi-n)*calibration[lo][name] + (n-lo)*calibration[hi][name]) / (hi-lo)
+            for name in ('four', 'eight')}
+
+
+def q8_column_header(routes):
+    routes = list(routes)
+    for m, n, k, workers in routes:
+        q8_work(m, n, k, workers, 4)
+        if n % 8 or m % (4 * workers):
+            raise ValueError('incomplete Q8 panel')
+    return q8_header(routes).replace('CK_Q8_PLAN_V1', 'CK_Q8_COLUMNS_V1').replace(
+        'ck_q8_wide_v1', 'ck_q8_octets_v1')
