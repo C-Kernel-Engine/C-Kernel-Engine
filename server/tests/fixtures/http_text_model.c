@@ -75,6 +75,12 @@ int ck_model_encode_prompt_ids(const char *text, int length, int32_t *out, int c
     if (!strstr(text,"<tools>") || !strstr(text,"lookup")) return -1;
     script = strstr(text,"<tool_response>\nanswer\n</tool_response>") ? "done" :
         "<tool_call>\n{\"name\":\"lookup\",\"arguments\":{\"n\":3}}\n</tool_call>";
+    if (strstr(text,"group request") && !strstr(text,"<tool_response>"))
+        script="<tool_call>{\"name\":\"lookup\",\"arguments\":{\"n\":1}}</tool_call>\n"
+               "<tool_call>{\"name\":\"lookup\",\"arguments\":{\"n\":2}}</tool_call>";
+    if (strstr(text,"bad group"))
+        script="<tool_call>{\"name\":\"lookup\",\"arguments\":{}}</tool_call>"
+               "<tool_call>{\"name\":\"unknown\",\"arguments\":{}}</tool_call>";
     step=0;
     scripted_logits();
 #endif

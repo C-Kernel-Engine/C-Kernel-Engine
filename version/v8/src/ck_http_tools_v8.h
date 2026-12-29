@@ -1,4 +1,4 @@
-/* Single-call ChatML JSON protocol. The generated model opts in.
+/* Bounded ChatML JSON protocol. The generated model opts in.
  * The host never invokes a tool. Execution and authorization belong to the client. */
 #include <ctype.h>
 
@@ -122,25 +122,44 @@ static int tool_fields(json_object *defs, const char *name, json_object *args) {
 
 /* Only a complete, declared call after an optional closed reasoning span
  * may cause a structured event. Never promote a substring of prose. */
-static json_object *tool_parse(json_object *defs, const char *text) {
+#define CK_CHAT_MAX_CALLS 8
+static json_object *tool_parse(json_object *defs, const char *text, const char *id, int multiple) {
     const char *p = tool_space(text);
     if (!strncmp(p, "<think>", 7)) {
         p = strstr(p + 7, "</think>");
         if (!p) return NULL;
         p = tool_space(p + 8);
     }
-    if (strncmp(p, "<tool_call>", 11)) return NULL;
-    p += 11;
-    const char *end = strstr(p, "</tool_call>");
-    if (!end || *tool_space(end + 12)) return NULL;
-    json_object *call = tool_json(p, (size_t)(end - p));
-    const char *name = string_field(call, "name");
-    if (!name || !json_object_object_get(defs, name) || json_object_object_length(call) != 2 ||
-        !tool_fields(defs, name, json_object_object_get(call, "arguments"))) {
-        json_object_put(call);
-        return NULL;
-    }
-    return call;
+    json_object *calls = json_object_new_array();
+    do {
+        size_t i = json_object_array_length(calls);
+        if (i >= CK_CHAT_MAX_CALLS || (i && !multiple) || strncmp(p, "<tool_call>", 11)) goto bad;
+        p += 11;
+        const char *end = strstr(p, "</tool_call>");
+        if (!end) goto bad;
+        json_object *call = tool_json(p, (size_t)(end - p));
+        const char *name = string_field(call, "name");
+        if (!name || !json_object_object_get(defs, name) || json_object_object_length(call) != 2 ||
+            !tool_fields(defs, name, json_object_object_get(call, "arguments"))) {
+            json_object_put(call);
+            goto bad;
+        }
+        json_object *args = json_object_new_string(json_object_to_json_string_ext(
+            json_object_object_get(call, "arguments"), JSON_C_TO_STRING_PLAIN));
+        json_object_object_add(call, "arguments", args);
+        json_object *entry = json_object_new_object();
+        char key[96];
+        if (i) snprintf(key, sizeof(key), "%s_%zu", id, i);
+        json_object_object_add(entry, "id", json_object_new_string(i ? key : id));
+        json_object_object_add(entry, "type", json_object_new_string("function"));
+        json_object_object_add(entry, "function", call);
+        json_object_array_add(calls, entry);
+        p = tool_space(end + 12);
+    } while (*p);
+    return calls;
+bad:
+    json_object_put(calls);
+    return NULL;
 }
 
 static int tool_history(json_object *turns, json_object *defs, json_object *fn, const char *id,
@@ -168,5 +187,51 @@ static int tool_history(json_object *turns, json_object *defs, json_object *fn, 
     free(a);
     free(b);
     json_object_put(params);
+    return ok;
+}
+
+/* The publisher groups consecutive results into a single user turn.
+ * Pair each returned result by ID even if the client finished out of order. */
+static int chat_group(json_object *turns, json_object *defs, json_object *calls, json_object *input,
+                      size_t start) {
+    size_t n = json_object_array_length(calls);
+    if (!n || n > CK_CHAT_MAX_CALLS || start + n > json_object_array_length(input)) return 0;
+    json_object *pair = json_object_new_array();
+    unsigned matched = 0;
+    int ok = 0;
+    for (size_t j = 0; j < n; j++) {
+        json_object *entry = json_object_array_get_idx(calls, j);
+        const char *kind = string_field(entry, "type"), *id = string_field(entry, "id");
+        if (!kind || strcmp(kind, "function") || !id) goto done;
+        size_t k = 0;
+        for (; k < n; k++) {
+            const char *result_id =
+                string_field(json_object_array_get_idx(input, start + k), "tool_call_id");
+            if (result_id && !strcmp(id, result_id)) break;
+        }
+        if (k == n || (matched & (1u << k))) goto done;
+        matched |= 1u << k;
+        if (!tool_history(pair, defs, json_object_object_get(entry, "function"), id,
+                          json_object_array_get_idx(input, start + k), 1))
+            goto done;
+    }
+    for (size_t offset = 0; offset < 2; offset++) {
+        char *buf = NULL;
+        size_t size = 0;
+        FILE *file = open_memstream(&buf, &size);
+        if (!file) goto done;
+        for (size_t j = 0; j < n; j++)
+            fprintf(file, "%s%s", j ? "\n" : "",
+                    json_object_get_string(json_object_array_get_idx(pair, 2 * j + offset)));
+        if (fclose(file)) {
+            free(buf);
+            goto done;
+        }
+        json_object_array_add(turns, json_object_new_string(buf));
+        free(buf);
+    }
+    ok = 1;
+done:
+    json_object_put(pair);
     return ok;
 }

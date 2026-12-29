@@ -325,3 +325,9 @@ check even when the task succeeds. Keep the Python service available.
 The HTTP fixture covers one call per turn, streamed and nonstreamed, stored
 and explicit histories, bad result IDs, invalid definitions and token limits.
 It uses scripted logits and does not certify model reasoning or task success.
+
+Chat also accepts complete groups of up to eight calls. A malformed member
+prevents the entire group from becoming executable calls. Results are
+paired by ID and replayed in declaration order. Set `parallel_tool_calls`
+to false when your client cannot manage dependencies between calls.
+Responses currently supports one call per turn.
