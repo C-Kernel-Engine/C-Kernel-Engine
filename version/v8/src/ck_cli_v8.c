@@ -49,6 +49,7 @@
 #include "ck_token_decoder_v8.h"
 #include "ck_sampler_v8.h"
 #include "ck_session_v8.h"
+#include "ck_worker_v8.h"
 #if defined(CK_NATIVE_HTTP) || defined(CK_NATIVE_DECISION)
 #include "ck_http_v8.h"
 #endif
@@ -3017,6 +3018,7 @@ typedef struct {
     ModelAPI *encoder;
     ModelAPI *decoder;
     CLIOptions *options;
+    const CKWorkerRouteV8 *route;
     int (*parse_wav)(const uint8_t *, size_t, CKAudioWavInfo *);
 } AudioPair;
 
@@ -3125,7 +3127,8 @@ static int transcribe_upload(void *ctx, const uint8_t *bytes, size_t size,
     CKAudioWavInfo info;
     if (pair->parse_wav(bytes, size, &info) || info.channels != 1 ||
         info.format_tag != 1 || info.bits_per_sample != 16 ||
-        info.sample_rate != 16000 || info.frames <= 0 || info.frames > 28 * 16000)
+        info.sample_rate != (pair->route ? pair->route->sample_rate : 16000u) ||
+        info.frames <= 0 || info.frames > (pair->route ? pair->route->max_frames : 448000u))
         return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
     CLIOptions options = *pair->options;
     options.quiet_output = true;
@@ -3162,7 +3165,7 @@ static int audio_repl(AudioPair *pair) {
     return rc;
 }
 
-static int run_audio(ModelAPI *decoder, CLIOptions *opt, int port) {
+static int run_audio(ModelAPI *decoder, CLIOptions *opt, int port, const CKWorkerRouteV8 *route) {
     if (!decoder || !opt || (!opt->audio_path && !decoder->kv_reset)) return -1;
     if (!decoder->has_descriptor ||
         !(decoder->descriptor.capabilities & CK_MODEL_CAP_ENCODER_MEMORY)) {
@@ -3192,12 +3195,13 @@ static int run_audio(ModelAPI *decoder, CLIOptions *opt, int port) {
         fprintf(stderr, "Error: incompatible audio pair or missing decoder policy\n");
         goto cleanup;
     }
-    AudioPair pair = { .encoder = &encoder, .decoder = decoder, .options = opt };
+    AudioPair pair = { .route = route, .encoder = &encoder, .decoder = decoder, .options = opt };
     if (port) {
 #ifdef CK_NATIVE_HTTP
         if (!resolve_symbol(encoder.handle, "audio_wav_parse_memory", (void **)&pair.parse_wav, true))
             goto cleanup;
-        result = ck_http_asr_v8(&pair, transcribe_upload, port);
+        result = route ? ck_http_asr_route_v8(&pair, transcribe_upload, port, route)
+                       : ck_http_asr_v8(&pair, transcribe_upload, port);
 #else
         fprintf(stderr, "Build make ck-host-v8 for native HTTP.\n");
 #endif
@@ -7555,6 +7559,44 @@ const char *ck_session_v8_last_error(const CKSessionV8 *session) {
     return session ? session->last_error : "invalid session";
 }
 
+#ifdef CK_BOUND_WORKER
+/* Direct adapter to the session loader and the existing generated audio pair.
+ * The compiler has checked the command shape and bound all six asset slots. */
+int ck_worker_audio_pair(const CKWorkerPlanV8 *plan, const char *root, int port, int argc, char **argv) {
+    const char *files[] = {plan->encoder_lib, plan->encoder_weights, plan->encoder_manifest,
+                           plan->decoder_lib, plan->decoder_weights, plan->decoder_manifest};
+    char paths[6][4096];
+    for (int i = 0; i < 6; ++i) {
+        int n = snprintf(paths[i], sizeof paths[i], "%s/%s", root, files[i]);
+        if (n < 0 || (size_t)n >= sizeof paths[i]) return 1;
+    }
+    CKSessionConfigV8 config = {
+        .struct_size = sizeof(config), .abi_version = CK_SESSION_ABI_V8_VERSION,
+        .model_library_path = paths[3], .weights_path = paths[4], .manifest_path = paths[5],
+        .required_capabilities = CK_MODEL_CAP_ENCODER_MEMORY | CK_MODEL_CAP_GENERATION_POLICY |
+                                 CK_MODEL_CAP_STOP_TOKENS
+    };
+    CKSessionV8 *session = NULL;
+    if (ck_session_v8_open(&config, &session) != CK_SESSION_V8_OK) return 1;
+    CLIOptions opt = {
+        .encoder_lib_path = paths[0], .encoder_weights_path = paths[1], .encoder_manifest_path = paths[2],
+        .audio_path = argc == 2 ? argv[1] : NULL, .stream = true, .timing = true,
+        .max_tokens = CK_CLI_DEFAULT_MAX_TOKENS, .language = "en", .task = "transcribe"
+    };
+    ModelAPI *api = &session->api;
+    int count = api->get_num_stop_tokens ? api->get_num_stop_tokens() : 0;
+    const int32_t *ids = api->get_stop_tokens ? api->get_stop_tokens() : NULL;
+    int rc = -1;
+    if (ids && count > 0 && count <= CK_CLI_EOS_MAX) {
+        opt.eos_count = count;
+        for (int i = 0; i < count; ++i) opt.eos_ids[i] = ids[i];
+        rc = run_audio(api, &opt, port, &plan->route);
+    }
+    ck_session_v8_close(session);
+    return rc != 0;
+}
+#endif
+
 #ifndef CK_CLI_V8_NO_MAIN
 
 /* Packages are trusted native code. Both entry points use one resident provider. */
@@ -7696,11 +7738,7 @@ static int video_package(int argc, char **argv) {
     return failed || ferror(stdin);
 }
 
-#ifdef CK_BOUND_WORKER
-int ck_worker_host_main(int argc, char **argv) {
-#else
 int main(int argc, char **argv) {
-#endif
     /* C requires setvbuf before any operation on the stream. Keeping this at
      * process entry also makes captured and interactive token output agree. */
     setvbuf(stdout, NULL, _IOFBF, 1 << 20);
@@ -7950,7 +7988,7 @@ int main(int argc, char **argv) {
 
     int run_rc = 0;
     if (asr || opt.audio_path) {
-        run_rc = run_audio(&api, &opt, port);
+        run_rc = run_audio(&api, &opt, port, NULL);
     } else if (opt.image_tensor_f32_path) {
         run_rc = run_image_tensor_file(&api, &opt);
     } else if (opt.bridge_report_path) {

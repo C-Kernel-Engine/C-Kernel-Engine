@@ -2,6 +2,7 @@
  * One native child per utterance. No shell or Python frontend. */
 #define _POSIX_C_SOURCE 200809L
 #include <errno.h>
+#include "../src/ck_worker_v8.h"
 #include <signal.h>
 #include <spawn.h>
 #include <stdio.h>
@@ -49,18 +50,19 @@ static int synthesize(void *context, const char *text, const char *output) {
     return 1;
 }
 
-int ck_lexicon_host_v8(const char *root, int port, int argc, char **argv) {
+int ck_worker_lexicon(const CKWorkerPlanV8 *plan, const char *root, int port, int argc, char **argv) {
     LexiconPackage pkg;
     if (!*root ||
-        snprintf(pkg.frontend, sizeof(pkg.frontend), "%s/frontend/native-kokoro-text", root) >= (int)sizeof(pkg.frontend) ||
-        snprintf(pkg.lexicon, sizeof(pkg.lexicon), "%s/frontend/us-gold.cklex", root) >= (int)sizeof(pkg.lexicon) ||
-        snprintf(pkg.bundle, sizeof(pkg.bundle), "%s/bundle", root) >= (int)sizeof(pkg.bundle) ||
+        snprintf(pkg.frontend, sizeof(pkg.frontend), "%s/%s", root, plan->frontend) >= (int)sizeof(pkg.frontend) ||
+        snprintf(pkg.lexicon, sizeof(pkg.lexicon), "%s/%s", root, plan->lexicon) >= (int)sizeof(pkg.lexicon) ||
+        snprintf(pkg.bundle, sizeof(pkg.bundle), "%s/%s", root, plan->bundle) >= (int)sizeof(pkg.bundle) ||
         access(pkg.frontend, X_OK) || access(pkg.lexicon, R_OK) || access(pkg.bundle, X_OK)) {
         fprintf(stderr, "Missing native speech frontend, lexicon or bundle\n");
         return 1;
     }
 #ifdef CK_NATIVE_HTTP
-    if (port) return ck_http_tts_v8(&pkg, synthesize, port);
+    if (port) return plan->route.path ? ck_http_tts_route_v8(&pkg, synthesize, port, &plan->route)
+                                      : ck_http_tts_v8(&pkg, synthesize, port);
 #else
     if (port) {
         fprintf(stderr, "Build make ck-host-v8 for native HTTP.\n");
@@ -99,4 +101,12 @@ int ck_lexicon_host_v8(const char *root, int port, int argc, char **argv) {
     }
     free(line);
     return rc;
+}
+
+
+int ck_lexicon_host_v8(const char *root, int port, int argc, char **argv) {
+    static const CKWorkerPlanV8 legacy = {
+        .frontend = "frontend/native-kokoro-text", .lexicon = "frontend/us-gold.cklex", .bundle = "bundle"
+    };
+    return ck_worker_lexicon(&legacy, root, port, argc, argv);
 }

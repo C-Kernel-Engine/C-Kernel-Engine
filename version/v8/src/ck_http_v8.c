@@ -867,6 +867,7 @@ typedef struct {
     ck_transcribe_v8 transcribe;
     ck_synthesize_v8 synthesize;
     ck_score_v8 score;
+    const CKWorkerRouteV8 *route;
 } Host;
 
 static enum MHD_Result transcribe(Host *host, struct MHD_Connection *c, const Upload *u) {
@@ -898,7 +899,7 @@ static enum MHD_Result speech(Host *host, struct MHD_Connection *c, json_object 
     if (!json_object_is_type(obj, json_type_object) || json_object_object_length(obj) != 1)
         return reply(c, 400, "{\"error\":\"expected input only\"}");
     const char *input = string_field(obj, "input");
-    if (!input || !*input || strlen(input) > 1024)
+    if (!input || !*input || strlen(input) > host->route->max_text_bytes)
         return reply(c, 400, "{\"error\":\"invalid input\"}");
     char dir[] = "/tmp/cke-speech-XXXXXX";
     if (!mkdtemp(dir)) return MHD_NO;
@@ -1433,15 +1434,15 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
     if (conv && !strcmp(method, "GET"))
         return conversation(&host->text, c, path + sizeof prefix - 1, NULL, 0, principal);
     int is_response = host->session && !strcmp(path, "/v1/responses");
-    size_t limit = is_response ? 4u * 1024 * 1024 : host->read_image ? 8u * 1024 * 1024 : host->transcribe ? 1024 * 1024 : BODY_LIMIT;
-    int audio_path = !strcmp(path, "/audio/transcriptions") || !strcmp(path, "/v1/audio/transcriptions");
-    const char *route = host->read_image ? "/v1/images/read" : host->score ? "/v1/decisions" : host->synthesize ? "/v1/audio/speech" : "/v1/chat/completions";
-    if (strcmp(method, "POST") || (!is_response && !conv && (host->transcribe ? !audio_path : strcmp(path, route))))
+    const CKWorkerRouteV8 *route = host->route;
+    size_t limit = is_response ? 4u * 1024 * 1024 : route->max_bytes;
+    if (strcmp(method, "POST") || (!is_response && !conv && strcmp(path, route->path) &&
+                                    (!route->alias || strcmp(path, route->alias))))
         return reply(c, 404, "{\"error\":\"unsupported endpoint\"}");
     if (!*state) {
-        if (conv || is_response || host->read_image || host->score || host->synthesize || host->transcribe) {
+        if (conv || is_response || route->media) {
             const char *type = MHD_lookup_connection_value(c, MHD_HEADER_KIND, "Content-Type");
-            const char *expected = host->read_image ? "image/x-portable-pixmap" : host->transcribe ? "audio/wav" : "application/json";
+            const char *expected = route->media ? route->media : "application/json";
             if (!type || strcmp(type, expected))
                 return reply(c, 415, "{\"error\":\"unsupported request media type\"}");
             if (MHD_get_connection_values(c, MHD_GET_ARGUMENT_KIND, NULL, NULL))
@@ -1530,7 +1531,7 @@ static int run_server(Host *host, int port) {
         MHD_OPTION_CONNECTION_LIMIT, 8u, MHD_OPTION_CONNECTION_TIMEOUT, 120u,
         MHD_OPTION_NOTIFY_COMPLETED, done, NULL, MHD_OPTION_END);
     if (daemon) {
-        fprintf(stderr, "CKE native %s server http://127.0.0.1:%d\n", host->read_image ? "image" : host->score ? "decision" : host->transcribe ? "ASR" : host->synthesize ? "TTS" : "text", port);
+        fprintf(stderr, "CKE native %s server http://127.0.0.1:%d\n", host->route->path, port);
         while (!stopping) sleep(1);
         MHD_stop_daemon(daemon);
     } else fprintf(stderr, "Cannot bind loopback server\n");
@@ -1545,7 +1546,8 @@ int ck_http_v8(const CKSessionConfigV8 *config, int port) {
     }
     const char *raw = getenv("CK_NATIVE_RAW_RESPONSES");
     CKHTTPBatch batch = {.entry = PTHREAD_MUTEX_INITIALIZER, .mu = PTHREAD_MUTEX_INITIALIZER, .changed = PTHREAD_COND_INITIALIZER};
-    Host host = { .session = session,
+    static const CKWorkerRouteV8 chat = {"/v1/chat/completions", NULL, NULL, BODY_LIMIT, 0, 0, 0};
+    Host host = { .route = &chat, .session = session,
         .admission = {.lock = PTHREAD_MUTEX_INITIALIZER, .changed = PTHREAD_COND_INITIALIZER},
         .second = {
         .session = session, .slots = 1, .lock = PTHREAD_MUTEX_INITIALIZER }, .text = {
@@ -1635,22 +1637,41 @@ bad_config:
     return 1;
 }
 
-int ck_http_asr_v8(void *pair, ck_transcribe_v8 callback, int port) {
-    Host host = { .provider = pair, .transcribe = callback };
+int ck_http_asr_route_v8(void *pair, ck_transcribe_v8 callback, int port, const CKWorkerRouteV8 *route) {
+    if (!route || !route->path || !route->media || !callback || !route->max_bytes ||
+        route->max_bytes > 1024 * 1024) return 1;
+    Host host = { .route = route, .provider = pair, .transcribe = callback };
     return run_server(&host, port);
+}
+
+int ck_http_tts_route_v8(void *package, ck_synthesize_v8 callback, int port, const CKWorkerRouteV8 *route) {
+    if (!route || !route->path || !route->media || !callback || !route->max_bytes ||
+        route->max_bytes > BODY_LIMIT || !route->max_text_bytes || route->max_text_bytes > 1024) return 1;
+    Host host = { .route = route, .provider = package, .synthesize = callback };
+    return run_server(&host, port);
+}
+
+/* Unbound host compatibility. Compiled workers pass their own immutable route. */
+int ck_http_asr_v8(void *pair, ck_transcribe_v8 callback, int port) {
+    static const CKWorkerRouteV8 route = {
+        "/v1/audio/transcriptions", "/audio/transcriptions", "audio/wav", 1024 * 1024, 16000, 448000, 0
+    };
+    return ck_http_asr_route_v8(pair, callback, port, &route);
 }
 
 int ck_http_tts_v8(void *package, ck_synthesize_v8 callback, int port) {
-    Host host = { .provider = package, .synthesize = callback };
-    return run_server(&host, port);
+    static const CKWorkerRouteV8 route = {"/v1/audio/speech", NULL, "application/json", BODY_LIMIT, 0, 0, 1024};
+    return ck_http_tts_route_v8(package, callback, port, &route);
 }
 
 int ck_http_decision_v8(void *package, ck_score_v8 score, int port) {
-    Host host = { .provider = package, .score = score };
+    static const CKWorkerRouteV8 route = {"/v1/decisions", NULL, "application/json", BODY_LIMIT, 0, 0, 0};
+    Host host = { .route = &route, .provider = package, .score = score };
     return run_server(&host, port);
 }
 
 int ck_http_reader_v8(void *reader, ck_read_image_v8 callback, int port) {
-    Host host = { .provider = reader, .read_image = callback };
+    static const CKWorkerRouteV8 route = {"/v1/images/read", NULL, "image/x-portable-pixmap", 8u * 1024 * 1024, 0, 0, 0};
+    Host host = { .route = &route, .provider = reader, .read_image = callback };
     return run_server(&host, port);
 }

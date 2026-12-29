@@ -3,6 +3,13 @@
   "name": "kokoro_runtime_waveform_bounded",
   "family": "bounded_graph",
   "contract": {
+    "serving": {
+      "provider": "lexicon",
+      "post": "/v1/audio/speech",
+      "media": "application/json",
+      "max_text_bytes": 1024,
+      "max_bytes": 65536
+    },
     "runtime_invariants": {
       "inference_only": true,
       "production_kernel_heap_allocation": false,

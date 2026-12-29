@@ -29,6 +29,47 @@ sha256sum -c SHA256SUMS
 <p>Whisper pairs contain <code>encoder/</code> and <code>decoder/</code>. Send a WAV body with <code>Content-Type: audio/wav</code> to <code>POST /v1/audio/transcriptions</code>. For the bounded Kokoro 64 package, pass the directory containing <code>frontend/</code> and <code>bundle/</code>. Try <code>./worker --prompt "Hello there." --output sample.wav</code> or <code>./worker --output-dir /tmp/speech</code> with an existing output directory. Send JSON <code>{"input":"Hello there."}</code> to <code>POST /v1/audio/speech</code>.</p>
 <p>Copy the complete release to a compatible Linux host. The worker locates assets relative to its executable and runs without Python. The host supplies the system loader, libc, libcrypto, OpenMP and system dependencies of the bundled HTTP libraries. Confirm the CPU supports the original package and build flags. The architecture string alone cannot certify ISA compatibility. Keep releases read-only and trusted. Checksums detect drift, including before model loading. They provide no publisher authentication. Shared libraries can load before main. Keep inspection files private.</p>
 <p>Desktop orchestrators can read <code>manifest.json</code> offline or call <code>--capabilities</code> for the compiled route, command patterns, file identities and optional report paths. A star accepts one value. Use <code>IR=1</code> with the original generated IR evidence to include the existing visualizer. The circuit file identifies the selected component, and the reports describe individual generated graphs. Loopback service only. This stage does not certify model accuracy, distributed serving or multi-user isolation.</p>
+<h3 id="worker-compilation">How a circuit becomes a service</h3>
+<p>A generated speech worker serves one package. An external orchestrator such as LinuxUtilities can choose the machine, launch the release and send requests to the published route. CKE owns the contract for a single worker. The compiler runs on the build host and the compiled service runs independently.</p>
+<pre><code>Generated package metadata ──► worker_profiles.json ──► named asset slots
+                                                         │
+Circuit contract.serving ────► registered adapter ────────┤
+                                                         ▼
+                                               compile_worker_v8.py
+                                                  │             │
+                                          C binding.h       manifest.json
+                                                  │             │
+                                      native worker + HTTP    discovery
+                                                  │
+                                       generated model runtime</code></pre>
+<p>In <code>version/v8/circuits/whisper_audio_frontend.json</code>, the component declares the following service.</p>
+<pre><code>"serving": {
+  "provider": "audio_pair",
+  "post": "/v1/audio/transcriptions",
+  "media": "audio/wav",
+  "sample_rate": 16000,
+  "max_frames": 448000,
+  "max_bytes": 1048576,
+  "alias": "/audio/transcriptions"
+}</code></pre>
+<p>One request accepts mono PCM16 at 16 kHz for at most 28 seconds. The byte limit bounds the upload independently of the frame limit. Kokoro declares a JSON speech endpoint with a 65,536-byte request limit and a 1,024-byte input text limit. Its generated waveform graph has additional phoneme constraints.</p>
+<table class="sv-table">
+<thead><tr><th>Owner</th><th>Decision</th><th>Where to inspect</th></tr></thead>
+<tbody>
+<tr><td>Circuit</td><td>Requested provider, POST path, alias, media and input limits</td><td><code>contract.serving</code></td></tr>
+<tr><td>Package profile</td><td>Match exactly one package, check dimensions or declared identities and bind named files</td><td><code>version/v8/contracts/worker_profiles.json</code></td></tr>
+<tr><td>Compiler</td><td>Check the provider ABI and its limits, emit a direct function reference, route, asset slots, accepted commands and digests</td><td><code>version/v8/scripts/compile_worker_v8.py</code> and release <code>inspection/binding.h</code></td></tr>
+<tr><td>Native adapter</td><td>Open the decoder session and encoder or call the native lexicon and waveform pipeline</td><td><code>ck_worker_audio_pair</code> and <code>ck_worker_lexicon</code></td></tr>
+<tr><td>Shared C host</td><td>Verify runtime assets, enforce the compiled route and limits, manage connections and reuse protocol handlers</td><td><code>ck_worker_v8.c</code> and <code>ck_http_v8.c</code></td></tr>
+</tbody></table>
+<p>The generated binding is compiled into the executable. Changing the manifest cannot redirect execution. Recompile to change a route or limit. The worker omits the generic CLI main and retains reusable C functions from the CLI source. A matching CLI or HTTP result establishes transport agreement. Numerical certification still requires model-specific oracle evidence.</p>
+<h3>Adding another model</h3>
+<ol>
+<li>Choose an existing adapter and declare the service in the component circuit. Add package matching and asset bindings only where needed. Keep family names and filenames out of the HTTP request loop.</li>
+<li>For a genuinely new execution interface, register one typed C adapter with supported slots, commands and limits. Keep the mathematical graph in the generated runtime. Add negative tests for mismatched contracts and missing assets.</li>
+<li>Run the live route test and provision the real package. Compare CLI, REPL and HTTP after relocation. Check the generated binding, manifest and IR before advertising capabilities.</li>
+</ol>
+<p>The compiled path currently covers the Whisper audio pair and bounded Kokoro lexicon package. The unbound host retains compatibility defaults. Text, OCR, scheduling, fleet orchestration and multi-user authorization have separate migration and acceptance requirements.</p>
 <p>Run <code>make test-native-responses-v8</code> with <code>CK_WORKER_ASR_PAIR</code> and <code>CK_WORKER_TTS_PACKAGE</code> pointing to those input directories for live relocation and CLI, REPL and HTTP comparisons. Without those assets the native binding and rejection tests still run.</p>
 </section>
 

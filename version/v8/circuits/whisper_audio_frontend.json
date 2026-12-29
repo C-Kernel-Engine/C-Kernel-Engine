@@ -8,6 +8,15 @@
     "feature_layout": "mel_major"
   },
   "contract": {
+    "serving": {
+      "provider": "audio_pair",
+      "post": "/v1/audio/transcriptions",
+      "media": "audio/wav",
+      "sample_rate": 16000,
+      "max_frames": 448000,
+      "max_bytes": 1048576,
+      "alias": "/audio/transcriptions"
+    },
     "audio_frontend": {
       "input_modality": "wav_bytes",
       "container": "riff_wave",

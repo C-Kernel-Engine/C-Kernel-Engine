@@ -8,9 +8,8 @@
 
 typedef struct { const char *path, *digest; } Asset;
 typedef struct { int count; const char *args[4]; } Command;
+#include "ck_worker_v8.h"
 #include "binding.h"
-
-extern int ck_worker_host_main(int argc, char **argv);
 
 static int verified(const char *path, const char *expected) {
     FILE *file = fopen(path, "rb");
@@ -74,9 +73,18 @@ int main(int argc, char **argv) {
     if (verify) return 0;
     if (sizeof "runtime" > sizeof path - prefix) return 1;
     strcpy(path + prefix, "runtime");
-    char *args[8] = {argv[0], binding, path};
-    int count = 3;
-    if (strcmp(argv[1], "--repl"))
-        for (int i = 1; i < argc; ++i) args[count++] = argv[i];
-    return ck_worker_host_main(count, args);
+    int port = 0;
+    if (!strcmp(argv[1], "--server")) {
+        port = 8080;
+        if (argc == 4) {
+            port = 0;
+            for (const char *p = argv[3]; *p; ++p) {
+                if (*p < '0' || *p > '9') return 2;
+                port = port * 10 + (*p - '0');
+                if (port > 65535) return 2;
+            }
+            if (!port) return 2;
+        }
+    }
+    return execute_worker(&plan, path, port, argc - 1, argv + 1);
 }
