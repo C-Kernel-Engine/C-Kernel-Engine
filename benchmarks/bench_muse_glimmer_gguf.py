@@ -44,6 +44,7 @@ def record(results, references, model, prompt, database, *,
     ctx = dict(ledger.host(), model=ledger.fingerprint(model), prompt=prompt,
                engine=ledger.fingerprint(library), match_q4=match_q4,
                references=files, history=history, numerical=numeric,
+               x8_tail=os.getenv("CK_EXPERIMENTAL_Q4_X8_TAIL_REUSE"),
                x8_decode=os.getenv("CK_EXPERIMENTAL_Q4_X8_DECODE_REUSE"),
                transient_tail=os.getenv("CK_EXPERIMENTAL_TRANSIENT_Q4_TAIL"),
                protocol="fixed history" if history else "separate process series, greedy top one")

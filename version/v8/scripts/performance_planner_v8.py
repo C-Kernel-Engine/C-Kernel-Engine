@@ -968,7 +968,7 @@ def q4_tail_schedule(tokens, projections, *, chunk=256, panel_budget):
                 deficit=max(0, (bounded if transient else cached)-panel_budget))
 
 
-def q4_replay_schedule(tokens, projections, *, panel_budget):
+def q4_replay_schedule(tokens, projections, *, panel_budget, reuse_tail=False):
     """Fixed 256-row numerical replay with borrowed VNNI x8 decode panels.
 
     Budget covers the supplied block projections only. A short final append
@@ -978,6 +978,9 @@ def q4_replay_schedule(tokens, projections, *, panel_budget):
     plan = q4_tail_schedule(tokens, projections, panel_budget=panel_budget)
     full, tail = divmod(tokens, 256)
     plan["batches"] = [256]*full + ([tail] if tail else [])
+    if type(reuse_tail) is not bool:
+        raise ValueError("expected a boolean x8 tail capability")
+    plan["reuse_x8_tail"] = reuse_tail and tail >= 16 and tail % 4 != 0
     if full and 1 < tail < 16:
         # The small GEMM fallback requires metadata for every projection.
         # Unlike a residual attached to a VNNI body, it retains the layout.
@@ -985,8 +988,8 @@ def q4_replay_schedule(tokens, projections, *, panel_budget):
                        for n, k in projections)
         plan.update(cached_peak=peak, transient_peak=peak, transient_tail=False,
                     deficit=max(0, peak-panel_budget))
-    elif full and tail == 1:
-        # The final row goes directly through GEMV with the existing panel.
+    elif (full and tail == 1) or plan["reuse_x8_tail"]:
+        # A singleton append or a bias-free VNNI residual can use one panel.
         peak = plan["cached_peak"] // 2
         plan.update(cached_peak=peak, transient_peak=peak, transient_tail=False,
                     deficit=max(0, peak-panel_budget))

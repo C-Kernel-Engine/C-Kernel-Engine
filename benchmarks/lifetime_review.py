@@ -41,7 +41,7 @@ def checked_prompt(path):
     return data.decode()
 
 
-def panel_plan(decoder, tokens, budget, *, replay=False):
+def panel_plan(decoder, tokens, budget, *, replay=False, reuse_tail=False):
     """Geometry for large threaded Muse Q4 matrices on the AVX-VNNI x8 route."""
     from version.v8.scripts.performance_planner_v8 import q4_replay_schedule, q4_tail_schedule
     weights = {}
@@ -57,8 +57,9 @@ def panel_plan(decoder, tokens, budget, *, replay=False):
             # requires a separate panel even if its base address is shared.
             shape = (n, packed_width//144*256)
             weights[(w.ctypes.data, *shape)] = shape
-    schedule = q4_replay_schedule if replay else q4_tail_schedule
-    return schedule(tokens, weights.values(), panel_budget=budget)
+    if replay:
+        return q4_replay_schedule(tokens, weights.values(), panel_budget=budget, reuse_tail=reuse_tail)
+    return q4_tail_schedule(tokens, weights.values(), panel_budget=budget)
 
 
 def memory_forecast(decoder, plan, private, tokens):

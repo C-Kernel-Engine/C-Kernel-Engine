@@ -544,3 +544,43 @@ def test_fixed_history_reports_independent_reference_failures(tmp_path, monkeypa
     assert report["quality_by_engine"]["llama"]["passed"]
     assert not report["quality_by_engine"]["ik"]["passed"]
     assert report["top1_match"] and not report["joint_quality"] and not report["greedy_history"]
+
+
+@pytest.mark.parametrize("temporary", [False, True])
+def test_x8_tail_reuses_panel_without_repacking(decoder, temporary, monkeypatch):
+    import ctypes as ct
+    lib = decoder.lib
+    if not lib.ck_q4k_packed_vnni_x8_available() or int(os.getenv("CK_NUM_THREADS", "2")) < 2:
+        pytest.skip("requires threaded VNNI x8")
+    monkeypatch.setenv("CK_DISABLE_Q4K_AVX512_X16_PREFILL", "1")
+    monkeypatch.setenv("CK_EXPERIMENTAL_TRANSIENT_Q4_TAIL", "1")
+    monkeypatch.setenv("CK_EXPERIMENTAL_TRANSIENT_Q4_X8", str(int(temporary)))
+    counter = lib.ck_q4k_transient_tail_releases
+    counter.restype = ct.c_size_t
+    reused = lib.ck_q4k_reused_tail_rows
+    reused.restype = ct.c_size_t
+    clear = lib.ck_parallel_prefill_release_transient_caches
+    clear.restype = None
+    rng = np.random.default_rng(1945)
+    w = rng.integers(256, size=(520, 4, 144), dtype=np.uint8)
+    w[:, :, :4] = [0, 44, 0, 42]
+    activations = rng.standard_normal((89, 1024), dtype=np.float32)
+    decoder.w, decoder.kinds = {"w": w}, {"w": "Q4_K"}
+    decoder.match_q4 = True
+    decoder._bind_replay_q4(lib)
+    clear()
+    try:
+        for rows in (16, 17, 18, 19, 89):
+            before = counter()
+            initial_rows = reused()
+            monkeypatch.setenv("CK_EXPERIMENTAL_Q4_X8_TAIL_REUSE", "0")
+            (ref,) = decoder.project(activations[:rows], "w")
+            expected = before + int(rows % 4 != 0)
+            assert counter() == expected
+            monkeypatch.setenv("CK_EXPERIMENTAL_Q4_X8_TAIL_REUSE", "1")
+            (candidate,) = decoder.project(activations[:rows], "w")
+            np.testing.assert_array_equal(candidate, ref)
+            assert reused() - initial_rows == rows % 4
+            assert counter() == expected
+    finally:
+        clear()

@@ -61,6 +61,7 @@ def main():
         p.add_argument('--'+arg, required=True, type=Path)
     task = p.add_mutually_exclusive_group()
     task.add_argument('--source-review', type=Path, help='pinned lifetime_review.py dossier')
+    p.add_argument('--reuse-x8-tail', action='store_true', help='let residual GEMV borrow the prefill panel')
     p.add_argument('--match-q4', action='store_true', help='experimental fixed-chunk Q4_K replay')
     p.add_argument('--save-probe', action='store_true', help='store first nine raw logit vectors')
     p.add_argument('--x8-panel-mib', type=int, help='experimental AVX-VNNI x8 panel budget')
@@ -74,6 +75,8 @@ def main():
     p.add_argument('--effort', choices=['low', 'medium', 'high', 'xhigh'], default='low')
     p.add_argument('--date', default='2026-12-28')
     a = p.parse_args()
+    if a.reuse_x8_tail and not (a.match_q4 and a.x8_panel_mib):
+        p.error('--reuse-x8-tail requires --match-q4 and --x8-panel-mib')
     if a.reserve_mib < 0 or (a.reserve_mib and not a.decode_budget_mib) or (
             a.decode_budget_mib is not None and a.decode_budget_mib <= a.reserve_mib):
         p.error('decode budget must exceed the nonnegative reserve')
@@ -113,6 +116,13 @@ def main():
         counter.argtypes = []
         counter.restype = ct.c_size_t
         initial = counter()
+    if a.reuse_x8_tail:
+        reused = getattr(decoder.lib, 'ck_q4k_reused_tail_rows', None)
+        if reused is None:
+            p.error('rebuild the engine with x8 residual reuse support')
+        reused.argtypes = []
+        reused.restype = ct.c_size_t
+        start_rows = reused()
     if a.x8_panel_mib is not None:
         if counter is None:
             p.error('rebuild the engine with transient Q4 tail support')
@@ -122,7 +132,11 @@ def main():
                 or decoder.lib.ck_q4k_packed_vnni_x16_available()
                 or os.getenv('CK_DISABLE_Q4K_VNNI_X8_PREFILL')):
             p.error('expected threaded VNNI x8, no x16 and a positive panel budget')
-        plan = panel_plan(decoder, len(ids), a.x8_panel_mib << 20, replay=a.match_q4)
+        if a.reuse_x8_tail and decoder.lib.ck_strict_parity_enabled():
+            p.error('x8 tail probe is disabled by strict parity')
+        plan = panel_plan(decoder, len(ids), a.x8_panel_mib << 20, replay=a.match_q4,
+                          reuse_tail=a.reuse_x8_tail)
+        os.environ['CK_EXPERIMENTAL_Q4_X8_TAIL_REUSE'] = str(int(plan.get('reuse_x8_tail', False)))
         ctx['q4_plan'] = plan
         if plan['deficit']:
             ledger.save('muse-glimmer-1.5', 'panel_budget_rejected', ctx, {},
@@ -134,6 +148,7 @@ def main():
             os.environ['CK_EXPERIMENTAL_Q4_X8_DECODE_REUSE'] = str(int(plan['probe_x8_decode']))
         batches = plan['batches']
         os.environ['CK_EXPERIMENTAL_TRANSIENT_Q4_TAIL'] = str(int(plan['transient_tail']))
+    ctx['x8_tail'] = os.getenv('CK_EXPERIMENTAL_Q4_X8_TAIL_REUSE')
     ctx['x8_decode'] = os.getenv('CK_EXPERIMENTAL_Q4_X8_DECODE_REUSE')
     ctx['tail_override'] = os.getenv('CK_EXPERIMENTAL_TRANSIENT_Q4_TAIL')
     ctx['runner'] = ledger.fingerprint(__file__)
@@ -170,6 +185,10 @@ def main():
             ctx['memory_error_bytes'] = observed-estimate['estimated_anon']
     if counter is not None:
         ctx['q4_tail_releases'] = counter()-initial
+    if a.reuse_x8_tail:
+        ctx['q4_reused_rows'] = reused() - start_rows
+        if plan['reuse_x8_tail'] and not ctx['q4_reused_rows']:
+            raise RuntimeError('planned x8 residual reuse did not execute')
     samples = {'prefill_chunks': chunks}
     if a.decode_budget_mib:
         start = time.perf_counter()
