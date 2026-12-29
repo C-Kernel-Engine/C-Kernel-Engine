@@ -11,7 +11,7 @@ MAPS = Path(__file__).resolve().parents[1] / "kernel_maps"
 D, V, H, W = 4096, 157184, 64, 8192
 
 
-PACKED = {"iq1_s": 50, "iq2_xxs": 66, "iq3_xxs": 98}
+PACKED = {"iq1_s": 50, "iq2_xxs": 66, "iq3_xxs": 98, "q4_k": 144, "q6_k": 210}
 
 
 def stored_bytes(shape, dtype):
@@ -116,7 +116,7 @@ class Stage:
         self.g.ops.append(node)
 
     def projection(self, label, x, key, k, n, bf=False):
-        if self.packed:
+        if self.packed and (not bf or self.name == "head"):
             self.emit(
                 f"linear_rows_{self.packed}_checked_f32",
                 x,
@@ -269,7 +269,7 @@ class Stage:
         )
 
 
-def stages(capacity, packed=None):
+def stages(capacity, packed=None, mixed=False):
     g = Stage("embedding")
     g.emit(
         "bf16_token_lookup_checked",
@@ -280,7 +280,7 @@ def stages(capacity, packed=None):
     )
     yield g
     for name in ("kda", "mla"):
-        g = Stage(name)
+        g = Stage(name, "q4_k" if mixed else None)
         g.attention(name == "mla", capacity)
         yield g
     g = Stage("router")
@@ -302,13 +302,13 @@ def stages(capacity, packed=None):
         ("expert", 1280, float.fromhex("0x1.fffffep+127"), True),
         ("expert_clamped", 1280, 10.0, True),
     ]:
-        g = Stage(name, packed if expert else None)
+        g = Stage(name, packed if expert else ("q4_k" if mixed else None))
         g.ffn(width, limit, expert)
         yield g
     g = Stage("skip_sum")
     g.add("hidden", "external:skip", "external:branch")
     yield g
-    g = Stage("head")
+    g = Stage("head", "q6_k" if mixed else None)
     g.norm("normalized", "external:hidden", "model.norm")
     g.projection("scores_out", "normalized", "lm_head", D, V, True)
     g.emit(
@@ -328,12 +328,19 @@ if __name__ == "__main__":
     parser.add_argument("--capacity", type=int, default=8)
     parser.add_argument("--stage", action="append")
     parser.add_argument(
-        "--packed", choices=PACKED, help="routed expert projections only"
+        "--packed",
+        choices=[fmt for fmt in PACKED if fmt.startswith("iq")],
+        help="routed expert projections only",
+    )
+    parser.add_argument(
+        "--mixed",
+        action="store_true",
+        help="Q4_K FP8 attention and non-routed FFN projections, Q6_K vocabulary head",
     )
     args = parser.parse_args()
-    if args.capacity < 1:
-        parser.error("capacity must be positive")
-    graphs = list(stages(args.capacity, args.packed))
+    if not 1 <= args.capacity <= 32768:
+        parser.error("capacity must be between 1 and 32768")
+    graphs = list(stages(args.capacity, args.packed, args.mixed))
     if args.stage and set(args.stage) - {g.name for g in graphs}:
         parser.error("unknown stage")
     for stage in graphs:

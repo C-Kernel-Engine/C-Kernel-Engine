@@ -1,7 +1,7 @@
 {
   "model": "inclusionAI/LingSante-3.1-flash",
-  "capability": "LingSanté streaming FP8 text generation",
+  "capability": "LingSanté mapped FP8 and mixed-precision text generation",
   "status": "partial",
   "stages": ["tokenizer", "embedding", "channel-delta", "latent-attention", "routing", "selected-expert", "shared-expert", "logits", "greedy-decoding"],
-  "remaining": "The mapped C request loop matches four FP8 steps against streaming stages. Independent CPU checks use publisher components with a separate KDA recurrence. The publisher MLP omits config clamps. Full upstream fused execution, long-context end-to-end parity, sustained low-bit generation and serving remain unverified."
+  "remaining": "The mapped C request loop matches four FP8 steps under forced expert eviction. The IQ1_S, IQ2_XXS and IQ3_XXS expert probes each cover one reference token. The 32K MLA test uses repeated history. Independent CPU checks use publisher components with a separate KDA recurrence. The publisher MLP omits config clamps. Full upstream fused execution, long-context end-to-end parity, sustained low-bit generation and serving remain unverified."
 }

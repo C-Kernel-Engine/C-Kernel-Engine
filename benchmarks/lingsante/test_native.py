@@ -97,6 +97,22 @@ int main(void) {
     p[50]=7;
     assert(bind_bank(&b,&stage,dir,"good",&r)==p&&r.hits==1);
     release(b);
+    Bank experts[E]={0};
+    size_t resident=0;
+    for(int t=0;t<128;t++){
+        int ids[K];
+        for(int j=0;j<K;j++) ids[j]=(t+K-1-j)%32;
+        Stats step={0};
+        reserve_group(experts,&resident,K,ids,t,&step);
+        assert(resident==K);
+        assert(step.expert_hits==(t?K-1:0));
+        assert(step.evictions==(t?1:0));
+        for(int j=0;j<K;j++)
+            assert(bind_bank(experts+ids[j],&stage,dir,"good",&step));
+        assert(step.hits==step.expert_hits);
+        assert(step.bytes==128*(K-step.hits));
+    }
+    for(int j=0;j<E;j++) release(experts[j]);
     close(dir);
 }
 """)
@@ -142,8 +158,34 @@ def test_native_multistep_replay(tmp_path):
         s[t + 2] = 1
         s.tofile(refs / f"{t}.f32")
         s.tofile(tmp_path / f"{t}.f32")
-        native.append(dict(step=t, token=t + 1, next_id=t + 2))
-    native.append(dict(prompt=[1], tokens=[1, 2, 3], format="fp8", mlp_policy="config"))
+        native.append(
+            dict(
+                step=t,
+                token=t + 1,
+                next_id=t + 2,
+                seconds=1,
+                expert_seconds=0.2,
+                expert_hits=t * 544,
+                expert_evictions=0,
+                new_mapping_bytes=545 if not t else 0,
+            )
+        )
+    mapping = dict(
+        layer_bytes=[1] * 68,
+        fixed_mapping_bytes=1,
+        expert_limit_per_layer=8,
+        expert_mapping_bytes=544,
+        max_mapping_bytes=545,
+    )
+    native.append(
+        dict(
+            prompt=[1],
+            tokens=[1, 2, 3],
+            format="fp8",
+            mlp_policy="config",
+            mapping_plan=mapping,
+        )
+    )
     reference = tmp_path / "reference.log"
     reference.write_text("\n".join(map(json.dumps, layers)))
     path = tmp_path / "native.log"
@@ -153,6 +195,14 @@ def test_native_multistep_replay(tmp_path):
         return check(path, tmp_path, reference, refs, [1], "fp8", "config")
 
     assert replay()["routes_matched"] == 1088
+    del native[-1]["mapping_plan"]
+    with pytest.raises(ValueError, match="missing mapping plan"):
+        replay()
+    native[-1]["mapping_plan"] = mapping
+    native[-2]["expert_hits"] = 0
+    with pytest.raises(ValueError, match="expert_hits"):
+        replay()
+    native[-2]["expert_hits"] = 544
     native[73 + 7]["ids"] = ids[::-1]
     with pytest.raises(ValueError, match="step 1, layer 7"):
         replay()

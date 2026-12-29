@@ -12,6 +12,7 @@ from stage import ROOT, Stage, load
 from true_bpe_v8 import ByteBPE
 from ranges import metadata
 from banks import tag
+from performance_planner_v8 import routed_mapping_plan
 
 SLOTS = {
     "embedding": "hidden token",
@@ -47,6 +48,9 @@ class Stats(c.Structure):
         ("kernels", c.c_double),
         ("bytes", Size),
         ("hits", Size),
+        ("expert_hits", Size),
+        ("evictions", Size),
+        ("expert_seconds", c.c_double),
         ("minor", c.c_long),
         ("major", c.c_long),
         ("token", c.c_int),
@@ -68,7 +72,45 @@ def describe(stage):
     )
 
 
-def request(stages, root, fmt, limits, prompt, steps):
+def plan(stages, limits, n, budget, fmt):
+    expected = "I8" if fmt == "fp8" else fmt.upper()
+    for name in ("expert", "expert_clamped"):
+        for matrix in ("gate_proj", "up_proj", "down_proj"):
+            if stages[name].weights[matrix + ".weight"]["dtype"] != expected:
+                raise ValueError("expert dtype does not match requested format")
+    if (
+        len(limits) != 144
+        or not 1 <= n <= len(stages["mla"].view("cache")) // (64 * 320 * 4) <= 32768
+    ):
+        raise ValueError("invalid limits or context length")
+    sizes = {name: len(stage.buf) for name, stage in stages.items()}
+    fixed = (
+        63 * sizes["kda"]
+        + 9 * sizes["mla"]
+        + 4 * sizes["dense"]
+        + 68 * sizes["router"]
+        + sizes["head"]
+    )
+    fixed += sum(
+        sizes["shared_clamped" if limits[i] else "shared"] for i in range(4, 72)
+    )
+    layer_bytes = [
+        sizes["expert_clamped" if limits[72 + i] else "expert"] for i in range(4, 72)
+    ]
+    return dict(
+        layer_bytes=layer_bytes,
+        **routed_mapping_plan(
+            layer_bytes=layer_bytes,
+            experts=512,
+            top_k=8,
+            steps=n,
+            fixed_bytes=fixed,
+            byte_budget=budget,
+        ),
+    )
+
+
+def request(stages, root, fmt, limits, prompt, steps, expert_limit):
     n = len(prompt) + steps - 1
     capacity = len(stages["mla"].view("cache")) // (64 * 320 * 4)
     if (
@@ -78,14 +120,13 @@ def request(stages, root, fmt, limits, prompt, steps):
         or n > capacity
     ):
         raise ValueError("invalid prompt or context length")
-    for name in ("expert", "expert_clamped"):
-        expected = "I8" if fmt == "fp8" else fmt.upper()
-        if stages[name].weights["gate_proj.weight"]["dtype"] != expected:
-            raise ValueError("expert dtype does not match requested format")
     table = (Desc * len(SLOTS))(*(describe(stages[name]) for name in SLOTS))
     lib = c.CDLL(str(ROOT / "build/ling-session.so"))
-    fn = lib.ck_stream_request
-    fn.argtypes = [Ptr, Size, c.c_int, c.c_int, Ptr, Size, Size, Size] + [Ptr, Size] * 5
+    fn = lib.ck_stream_request_v2
+    fn.argtypes = [Ptr, Size, c.c_int, c.c_int, Ptr, Size, Size, Size, Size] + [
+        Ptr,
+        Size,
+    ] * 5
     fn.restype = c.c_int
     rows = (Stats * n)()
     scores = (c.c_float * (V * n))()
@@ -103,6 +144,7 @@ def request(stages, root, fmt, limits, prompt, steps):
                 len(prompt),
                 n,
                 capacity,
+                expert_limit,
                 (c.c_ubyte * len(limits))(*limits),
                 len(limits),
                 rows,
@@ -141,13 +183,19 @@ def main():
         default="config",
         help="publisher follows its Python MLP without config clamps",
     )
+    p.add_argument(
+        "--mapping-budget-mib",
+        type=int,
+        help="bound concurrent file mappings across all layers",
+    )
+    p.add_argument("--plan-only", action="store_true")
     p.add_argument("--prompt", default="Hello")
     p.add_argument("--steps", type=int, default=1)
-    p.add_argument("--output", type=Path, required=True)
+    p.add_argument("--output", type=Path)
     a = p.parse_args()
     os.environ["LING_OFFLINE"] = "1"
-    if (a.format == "fp8") != (a.packed_stages is None):
-        p.error("packed formats require --packed-stages")
+    if a.format == "fp8" and a.packed_stages:
+        p.error("--packed-stages requires a packed expert format")
     for name, digest in (
         (
             "config.json",
@@ -180,8 +228,29 @@ def main():
     }
     tok = ByteBPE(load(a.banks / "tokenizer.json"), gpt2=True)
     prompt = tok.encode(a.prompt).ids
+    if not prompt or a.steps < 1:
+        p.error("empty prompt or invalid generation length")
+    budget = None if a.mapping_budget_mib is None else a.mapping_budget_mib * 2**20
+    mapping = plan(stages, limits, len(prompt) + a.steps - 1, budget, a.format)
+    mapping["logit_bytes"] = (len(prompt) + a.steps - 1) * V * 4
+    mapping["stage_arena_bytes"] = sum(len(stage.buf) for stage in stages.values())
+    mapping["projection_dtypes"] = {
+        name: sorted({w["dtype"] for w in stage.weights.values()})
+        for name, stage in stages.items()
+    }
+    if a.plan_only:
+        print(json.dumps(mapping))
+        return
+    if not a.output:
+        p.error("--output required for generation")
     rows, scores = request(
-        stages, a.banks, a.format, [bool(x) for x in limits], prompt, a.steps
+        stages,
+        a.banks,
+        a.format,
+        [bool(x) for x in limits],
+        prompt,
+        a.steps,
+        mapping["expert_limit_per_layer"],
     )
     a.output.mkdir(parents=True, exist_ok=True)
     for t, row in enumerate(rows):
@@ -199,6 +268,9 @@ def main():
                     kernel_seconds=row.kernels,
                     new_mapping_bytes=row.bytes,
                     reused_mappings=row.hits,
+                    expert_hits=row.expert_hits,
+                    expert_evictions=row.evictions,
+                    expert_seconds=row.expert_seconds,
                     minor_faults=row.minor,
                     major_faults=row.major,
                 )
@@ -213,6 +285,7 @@ def main():
                 text=tok.decode(tokens),
                 format=a.format,
                 mlp_policy=a.mlp_policy,
+                mapping_plan=mapping,
             )
         )
     )

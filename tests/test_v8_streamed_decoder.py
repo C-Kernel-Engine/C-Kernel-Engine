@@ -130,21 +130,22 @@ def test_channel_decay_with_nonzero_state(lib):
     )
 
 
-def test_mla_nonzero_position(lib):
+@pytest.mark.parametrize("t,pos", [(4, 2), (2048, 2047), (8192, 8191), (32768, 32767)])
+def test_mla_nonzero_position(lib, t, pos):
     torch.manual_seed(21)
-    h, t = 3, 4
+    h = 3 if t == 4 else 1
     q = torch.randn(h, 192)
     latent = torch.randn(576)
     kv = torch.randn(h, 256)
     gate = torch.randn(h)
-    position = torch.tensor([2], dtype=torch.int32)
+    position = torch.tensor([pos], dtype=torch.int32)
     cache = torch.randn(t, h, 320)
     new = torch.empty_like(cache)
     y = torch.empty(h, 128)
     args = [q, latent, kv, gate, position, cache, y, new]
     dims = dict(R=1, Q=h * 192, P=576, V=h * 256, H=h, C=t, S=h * 320, W=h * 128)
     invoke(lib, "mla_interleaved_step", args, dims)
-    theta = 2 * 6000000.0 ** (-torch.arange(32) / 32)
+    theta = pos * 6000000.0 ** (-torch.arange(32) / 32)
 
     def rope(x):
         a, b = x[..., ::2], x[..., 1::2]
@@ -153,9 +154,10 @@ def test_mla_nonzero_position(lib):
         ).flatten(-2)
 
     keys = torch.cat((kv[:, :128], rope(latent[-64:]).expand(h, -1), kv[:, 128:]), -1)
-    expected = torch.cat((cache[:2], keys[None]), 0)
-    torch.testing.assert_close(new[:3], expected)
-    assert not new[3].any()
+    expected = torch.cat((cache[:pos], keys[None]), 0)
+    torch.testing.assert_close(new[:pos], cache[:pos], atol=0, rtol=0)
+    torch.testing.assert_close(new[pos], keys)
+    assert not new[pos + 1 :].any()
     query = torch.cat((q[:, :128], rope(q[:, 128:])), 1)
     scores = (expected[:, :, :192] * query).sum(-1) / 192**0.5
     torch.testing.assert_close(
@@ -216,7 +218,7 @@ def test_fp8_dispatch_preserves_scalar_order(tmp_path, lib):
         invoke(lib, "block_e4m3_matvec", [x, raw, scales, b], dims, True)
 
 
-@pytest.mark.parametrize("fmt", ["iq1_s", "iq2_xxs", "iq3_xxs"])
+@pytest.mark.parametrize("fmt", ["iq1_s", "iq2_xxs", "iq3_xxs", "q4_k", "q6_k"])
 def test_packed_stage_rejects_inconsistent_span(tmp_path, fmt):
     from version.v8.scripts.lingsante_native_v8 import stages
     from version.v8.scripts.validate_generated_entry_v8 import (
@@ -249,3 +251,20 @@ def test_tls_loader_exception_is_interpreter_only(monkeypatch):
     assert native.loader_dependencies() == {"ld-linux-x86-64.so.2"}
     monkeypatch.setattr(native.subprocess, "run", lambda *a, **kw: probe("relative.so"))
     assert not native.loader_dependencies()
+
+
+def test_mixed_stitching_keeps_sensitive_weights():
+    from version.v8.scripts.lingsante_native_v8 import stages
+
+    model = {s.name: s.g.weights for s in stages(32768, "iq2_xxs", mixed=True)}
+    for name in ("kda", "mla", "dense", "shared", "shared_clamped"):
+        types = {dtype for _, dtype in model[name].values()}
+        assert "Q4_K" in types and "I8" not in types
+    assert model["mla"]["attention.g_proj.weight"][1] == "BF16"
+    assert model["kda"]["attention.b_proj.weight"][1] == "BF16"
+    assert model["head"]["lm_head.weight"][1] == "Q6_K"
+    assert model["head"]["model.norm.weight"][1] == "BF16"
+    for name in ("embedding", "router"):
+        assert all(dtype in ("F32", "BF16") for _, dtype in model[name].values())
+    for name in ("expert", "expert_clamped"):
+        assert {dtype for _, dtype in model[name].values()} == {"IQ2_XXS"}

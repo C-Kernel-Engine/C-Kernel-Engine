@@ -63,6 +63,28 @@ python -m version.v8.scripts.lingsante_native_v8 "$work/long" --capacity 128 --s
     "$CACHE/$fmt.log" "$CACHE/$fmt-0.f32" --prompt 14455 --fmt "$fmt" --policy config
 done
 </code></pre>
+<h3>Mixed projections and a bounded expert cache</h3>
+<p>Pass <code>--mixed</code> at compile time to pack E4M3 attention, dense and shared projections as Q4_K and the vocabulary matrix as Q6_K. The router, embeddings, normalization parameters, convolution and BF16 gate projections retain checkpoint precision. Add <code>--packed iq3_xxs</code> (or IQ1_S or IQ2_XXS in lowercase) to pack routed experts as well. Supply the same expert format to the runner. Its <code>format</code> field describes the routed experts only. Check <code>mapping_plan.projection_dtypes</code> for the other stages.</p>
+<p>Use a new bank directory per layout. Offline preparation runs the checked stages to discover actual routes, since changing a projection can change every subsequent selection. It requires the pinned GGML base library and CPU PyTorch. Add <code>--fetch-missing</code> only if willing to transfer additional checkpoint ranges. The isolated native rerun consumes local files only. Its comparison against the preparation trace tests scheduling, state, cache reuse, IDs and logits. Both runs use CKE arithmetic.</p>
+<pre><code class="language-sh">python -m version.v8.scripts.lingsante_native_v8 "$work/mixed" --mixed --capacity 8
+(
+  cd "$CACHE"
+  python "$probe/prepare_trace.py" "$work/mixed" "$work/mixed-banks" "$GGML" \
+    "$work/reference" --steps 2 --capture &gt; "$work/trace.log"
+)
+python -I -S "$probe/run.py" "$work/mixed" "$work/mixed-banks" --steps 2 --plan-only
+python -I -S "$probe/run.py" "$work/mixed" "$work/mixed-banks" --steps 2 \
+  --mapping-budget-mib 19000 --output "$work/mapped" &gt; "$work/mapped.log"
+python "$probe/check_session.py" "$work/mapped.log" "$work/mapped" "$work/trace.log" \
+  "$work/reference" --prompt 14455 --fmt fp8 --policy config --ledger "$work/performance.sqlite3"
+python "$probe/check_projections.py" "$GGML" "$work/mixed/kda" "$work/mixed/mla" \
+  "$work/mixed/dense" "$work/mixed/shared" "$work/mixed/shared_clamped" "$work/mixed/head"
+</code></pre>
+<p>The budget counts concurrent file mapping lengths, including padding within banks. Page rounding, anonymous stage arenas, saved logits, runtime memory and the OS page cache are outside this limit. Allow additional RAM. The planner rejects budgets below one complete top-k group per routed layer. At each step the C runner protects all selected IDs before evicting the least recently used banks, breaking ties by lower ID. The checker reconstructs expected hits, evictions and bytes from ordered routes before archiving. Expert wall time includes mapping and eviction and overlaps kernel and mapping timers. A four-step FP8 replay with a 25,500 MiB budget used at most 26,237,181,888 mapped bytes and recorded 574 expert hits and 1,058 evictions. All 2,176 expert choices and all logits matched the streaming replay exactly.</p>
+<p>Use the following check for a large arena and a single real-weight MLA stage. It repeats an eight-position history and compares attention to an FP64 softmax oracle. The 32,768-position stage needs roughly 5.4 GB for its two expanded FP32 caches and other buffers. The host commits one row per successful step. The checked provider still materializes the proposed cache. This test cannot establish full-model long-context accuracy or speed.</p>
+<pre><code class="language-sh">python -m version.v8.scripts.lingsante_native_v8 "$work/wide" --mixed --stage mla --capacity 32768
+python "$probe/check_context.py" "$work/mixed/mla" "$work/wide/mla"
+</code></pre>
 <h2>Mixed reference and low-bit experiments</h2>
 <p>The probe stages only requested BF16 rows at their original offsets. CKE <code>embedding_forward_bf16_fp32</code> writes the selected embeddings directly into the FP32 output tensor.</p>
 <p>The baseline restores E4M3FN weights with 128 by 128 FP32 inverse scales and converts BF16 tensors to FP32. The CKE grouped sigmoid router selects eight of 512 experts at each of 68 MoE layers. Each selection and route weight is compared with PyTorch. Files are fetched in exact ranges only for requested rows, shared weights and selected experts. The loader checks header, configuration and tokenizer hashes, range responses and lengths. It cannot authenticate an individual slice against a whole-shard hash. Use a fresh private cache.</p>

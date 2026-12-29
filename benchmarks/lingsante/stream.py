@@ -5,6 +5,7 @@ commits proposed state only after every generated call in a step succeeds.
 """
 
 import argparse
+import json
 import os
 from pathlib import Path
 import struct
@@ -18,14 +19,17 @@ from true_bpe_v8 import ByteBPE
 
 
 class Decoder:
-    def __init__(self, root, capture=False):
-        self.cp = Checkpoint()
+    def __init__(self, root, capture=False, checkpoint=None):
+        self.cp = checkpoint if checkpoint is not None else Checkpoint()
         self.cfg = load(Path("config.json"))
         names = "embedding kda mla dense router shared shared_clamped expert expert_clamped skip_sum head"
         self.stages = {key: Stage(root / key, capture) for key in names.split()}
         self.state = {}
         self.position = 0
         self.capacity = len(self.stages["mla"].view("cache")) // (64 * 320 * 4)
+
+    def bind(self, stage, chunks, prefix, key):
+        stage.bind(chunks, prefix)
 
     def step(self, token):
         if (
@@ -49,7 +53,7 @@ class Decoder:
             prefix = f"model.layers.{i}."
             chunks = cp.prefetch([(i, None)])
             attention = s["mla" if i % 8 == 7 else "kda"]
-            attention.bind(chunks, prefix)
+            self.bind(attention, chunks, prefix, f"attention-{i}")
             external = {
                 key: self.state[(i, key)]
                 if (i, key) in self.state
@@ -65,11 +69,11 @@ class Decoder:
             ids = ()
             if i < 4:
                 f = s["dense"]
-                f.bind(chunks, prefix + "mlp.")
+                self.bind(f, chunks, prefix + "mlp.", f"ffn-{i}")
                 y = f(hidden=z).view("down")
             else:
                 router = s["router"]
-                router.bind(chunks, prefix)
+                self.bind(router, chunks, prefix, f"router-{i}")
                 ids = struct.unpack("<8i", router(hidden=z).view("ids"))
                 if len(set(ids)) != 8 or min(ids) < 0 or max(ids) >= 512:
                     raise ValueError(ids)
@@ -79,7 +83,7 @@ class Decoder:
                     if self.cfg["share_expert_swiglu_limit_list"][i]
                     else "shared"
                 ]
-                shared.bind(chunks, prefix + "mlp.shared_experts.")
+                self.bind(shared, chunks, prefix + "mlp.shared_experts.", f"ffn-{i}")
                 y = shared(hidden=z).view("down")
                 expert = s[
                     "expert_clamped"
@@ -87,7 +91,7 @@ class Decoder:
                     else "expert"
                 ]
                 for j, req in requests.items():
-                    expert.bind(req, prefix + f"mlp.experts.{j}.")
+                    self.bind(expert, req, prefix + f"mlp.experts.{j}.", f"{i}-{j}")
                     at = 4 * ids.index(j)
                     y = expert(
                         hidden=z, running=y, route=router.view("routes")[at : at + 4]
@@ -106,7 +110,9 @@ class Decoder:
             )
         head = s["head"]
         if not head.calls:
-            head.bind(cp.prefetch(["model.norm.weight", "lm_head.weight"]), "")
+            self.bind(
+                head, cp.prefetch(["model.norm.weight", "lm_head.weight"]), "", "head"
+            )
         head(hidden=x)
         result = struct.unpack("<i", head.view("prediction"))[0]
         self.state = proposed

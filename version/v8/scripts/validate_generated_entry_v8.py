@@ -190,7 +190,7 @@ def verify_memory(graph, memory, expected):
                 region = regions[key]
                 dtype = port["dtype"]
                 size = {"fp32": 4, "i32": 4, "bf16": 2, "i8": 1}.get(dtype)
-                block = {"iq1_s": 50, "iq2_xxs": 66, "iq3_xxs": 98}.get(dtype)
+                block = {"iq1_s": 50, "iq2_xxs": 66, "iq3_xxs": 98, "q4_k": 144, "q6_k": 210}.get(dtype)
                 if block:
                     require(role == "weight" and len(shape) == 2 and shape[-1] % 256 == 0,
                             f"memory: invalid packed shape {label}")

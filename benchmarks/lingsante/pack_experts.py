@@ -9,8 +9,11 @@ from concurrent.futures import ThreadPoolExecutor
 import tempfile
 import torch
 from fp8_reference import Checkpoint, restore
-from packed import FORMATS
+from packed import FORMATS as IQ_FORMATS
 from banks import cached, tag
+
+
+FORMATS = {**IQ_FORMATS, "q4_k": (12, 144), "q6_k": (14, 210)}
 
 
 def selected(log):
@@ -24,6 +27,55 @@ def selected(log):
                         if not (4 <= row["layer"] < 72 and 0 <= j < 512):
                             raise ValueError(row)
                         yield row["layer"], j
+
+
+def quantizer(path):
+    lib = c.CDLL(str(path.resolve()))
+    quant = lib.ggml_quantize_chunk
+    quant.argtypes = [
+        c.c_int,
+        c.c_void_p,
+        c.c_void_p,
+        c.c_int64,
+        c.c_int64,
+        c.c_int64,
+        c.c_void_p,
+    ]
+    quant.restype = c.c_size_t
+    return quant
+
+
+def encode(quant, pool, w, entry):
+    kind, block = FORMATS[entry["dtype"].lower()]
+    if w.device.type != "cpu" or not w.is_contiguous() or w.ndim != 2:
+        raise ValueError("expected contiguous CPU matrix")
+    n, k = w.shape
+    if (
+        min(n, k) <= 0
+        or k % 256
+        or n * (k // 256) * block != entry["size"]
+        or w.dtype != torch.float32
+        or not torch.isfinite(w).all()
+    ):
+        raise ValueError(entry)
+
+    importance = torch.ones(k, dtype=torch.float32)
+    buf = torch.empty(entry["size"], dtype=torch.uint8)
+
+    def pack(row):
+        return quant(
+            kind,
+            w.data_ptr(),
+            buf.data_ptr(),
+            row * k,
+            min(64, n - row),
+            k,
+            importance.data_ptr(),
+        )
+
+    if sum(pool.map(pack, range(0, n, 64))) != buf.numel():
+        raise ValueError("short quantized projection")
+    return memoryview(buf.numpy())
 
 
 def main():
@@ -44,22 +96,10 @@ def main():
     os.environ["LING_OFFLINE"] = "1"
     torch.set_num_threads(1)
     cp = Checkpoint()
-    lib = c.CDLL(str(a.ggml.resolve()))
-    quant = lib.ggml_quantize_chunk
-    quant.argtypes = [
-        c.c_int,
-        c.c_void_p,
-        c.c_void_p,
-        c.c_int64,
-        c.c_int64,
-        c.c_int64,
-        c.c_void_p,
-    ]
-    quant.restype = c.c_size_t
+    quant = quantizer(a.ggml)
     mem = json.loads((a.stages / "expert/layout.json").read_bytes())["memory"]
     entries = mem["weights"]["entries"]
     fmt = entries[0]["dtype"].lower()
-    kind, block = FORMATS[fmt]
     a.out.mkdir(parents=True, exist_ok=True)
     if a.all_cached:
         keys = ((i, j) for i in range(4, 72) for j in range(512) if cached(cp, i, j))
@@ -86,32 +126,11 @@ def main():
                 f.write(tag(mem, f"{i}-{j}"))
                 for entry in entries:
                     w = tensors[entry["name"].removesuffix(".weight")].contiguous()
-                    n, k = w.shape
-                    importance = torch.ones(k)
-                    buf = torch.empty(entry["size"], dtype=torch.uint8)
-                    if (
-                        k % 256
-                        or n * (k // 256) * block != buf.numel()
-                        or w.dtype != torch.float32
-                        or entry["dtype"].lower() != fmt
-                    ):
+                    if entry["dtype"].lower() != fmt:
                         raise ValueError(entry)
-
-                    def pack(row):
-                        return quant(
-                            kind,
-                            w.data_ptr(),
-                            buf.data_ptr(),
-                            row * k,
-                            min(64, n - row),
-                            k,
-                            importance.data_ptr(),
-                        )
-
-                    if sum(pool.map(pack, range(0, n, 64))) != buf.numel():
-                        raise ValueError("short quantized projection")
+                    payload = encode(quant, pool, w, entry)
                     f.seek(entry["abs_offset"])
-                    f.write(memoryview(buf.numpy()))
+                    f.write(payload)
             os.replace(f.name, target)
             if idx % 32 == 0:
                 print(fmt, idx, i, j, flush=True)

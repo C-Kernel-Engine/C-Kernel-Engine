@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import sys
 from pathlib import Path
 import numpy as np
 from check_replay import logits, records
@@ -20,7 +21,7 @@ def compare(log, out, oracle_log, reference, prompt, fmt, policy):
             or [r["step"] for r in layers] != [i // 72 for i in range(steps * 72)]
         ):
             raise ValueError("invalid streaming reference")
-        gold = np.stack([logits(reference / f"{t}.f32") for t in range(steps)])
+        gold = None
         if len(prompt) > steps:
             raise ValueError("wrong prompt length")
     else:
@@ -30,7 +31,7 @@ def compare(log, out, oracle_log, reference, prompt, fmt, policy):
         if reference.stat().st_size != steps * 157184 * 4:
             raise ValueError("wrong reference length")
         gold = np.fromfile(reference, dtype="<f4").reshape(steps, -1)
-    if not np.isfinite(gold).all():
+    if gold is not None and not np.isfinite(gold).all():
         raise ValueError("nonfinite reference")
     if len(trace) != steps * 73 + 1:
         raise ValueError("wrong native trace length")
@@ -58,17 +59,18 @@ def compare(log, out, oracle_log, reference, prompt, fmt, policy):
             ) != (t, i, ids):
                 raise ValueError(f"route mismatch at step {t}, layer {i}")
         scores = logits(out / f"{t}.f32")
-        diff = scores - gold[t]
+        target = logits(reference / f"{t}.f32") if gold is None else gold[t]
+        diff = scores - target
         peak = float(np.max(np.abs(diff)))
         relative = float(
-            np.linalg.norm(diff) / max(1e-12, np.linalg.norm(gold[t].astype(float)))
+            np.linalg.norm(diff) / max(1e-12, np.linalg.norm(target.astype(float)))
         )
         record = trace[73 * t + 72]
         if (
             record["step"] != t
             or record["token"] != token
-            or record["next_id"] != gold[t].argmax()
-            or scores.argmax() != gold[t].argmax()
+            or record["next_id"] != target.argmax()
+            or scores.argmax() != target.argmax()
             or peak > 1e-4
             or relative > 1e-5
         ):
@@ -78,9 +80,21 @@ def compare(log, out, oracle_log, reference, prompt, fmt, policy):
         metrics.append(dict(**record, max_abs=peak, relative_l2=relative))
     if summary["tokens"] != tokens:
         raise ValueError("inconsistent output tokens")
-    return dict(
+    result = dict(
         format=fmt, mlp_policy=policy, steps=metrics, routes_matched=steps * 544
     )
+    if "mapping_plan" not in summary:
+        raise ValueError("missing mapping plan")
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from version.v8.scripts.performance_planner_v8 import verify_routed_mappings
+
+    plan = summary["mapping_plan"]
+    routes = [[trace[t * 73 + i]["ids"] for i in range(4, 72)] for t in range(steps)]
+    result["mapping_plan"] = plan
+    result["observed"] = verify_routed_mappings(
+        plan, plan["layer_bytes"], routes, metrics, experts=512, top_k=8
+    )
+    return result
 
 
 if __name__ == "__main__":
@@ -99,8 +113,6 @@ if __name__ == "__main__":
     ledger = args.pop("ledger")
     result = compare(**args)
     if ledger:
-        import sys
-
         sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
         from version.v8.scripts.bringup_checklist_v8 import archive_workflow
 

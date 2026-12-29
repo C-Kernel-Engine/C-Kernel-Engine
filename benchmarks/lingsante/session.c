@@ -25,15 +25,17 @@ typedef struct {
 } Stage;
 typedef struct {
     double elapsed, mapped, kernels;
-    size_t bytes, hits;
+    size_t bytes, hits, expert_hits, evictions;
+    double expert_seconds;
     long minor, major;
     int token, next, ids[LAYERS][K];
 } Stats;
 typedef struct {
     byte *base;
-    size_t size;
+    size_t size, used;
 } Bank;
 typedef struct {
+    size_t resident[LAYERS];
     Bank att[LAYERS], ffn[LAYERS], router[LAYERS], expert[LAYERS][E], head;
 } Session;
 
@@ -46,6 +48,33 @@ static void release(Bank b) {
     if (b.base)
         munmap(b.base, b.size);
 }
+/* Pin the entire current top-k before eviction. A later rank can still read
+ * the previous expert's accumulation directly from its mapped arena. */
+static void reserve_group(Bank *banks, size_t *resident, size_t limit, const int *ids, size_t step,
+                          Stats *r) {
+    for (int j = 0; j < K; j++) {
+        Bank *b = banks + ids[j];
+        b->used = step + 1;
+        if (b->base)
+            r->expert_hits++;
+        else
+            (*resident)++;
+    }
+    while (*resident > limit) {
+        Bank *oldest = NULL;
+        for (int j = 0; j < E; j++) {
+            Bank *b = banks + j;
+            if (b->base && b->used < step + 1 && (!oldest || b->used < oldest->used))
+                oldest = b;
+        }
+        /* limit >= K and the selected IDs are unique. */
+        release(*oldest);
+        *oldest = (Bank){0};
+        (*resident)--;
+        r->evictions++;
+    }
+}
+
 static int file(int dir, const char *path, size_t bytes) {
     int fd = openat(dir, path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
     if (fd < 0)
@@ -91,7 +120,7 @@ static int invoke(Stage *s, byte *buf, Stats *r) {
     return rc;
 }
 static int valid(Stage *s, int kind, size_t capacity) {
-    if (!s->call || s->size < 32 || s->size > INT32_MAX)
+    if (!s->call || s->size < 32 || s->size > PTRDIFF_MAX)
         return 0;
     /* Offsets are supplied from verified layouts. Check every host transfer. */
     size_t sizes[12] = {F};
@@ -136,14 +165,15 @@ static int valid(Stage *s, int kind, size_t capacity) {
     return 1;
 }
 
-int ck_stream_request(Stage *st, size_t count, int dir, int experts, const int32_t *prompt,
-                      size_t prompt_n, size_t steps, size_t capacity, const byte *limits,
-                      size_t limit_n, Stats *rows, size_t row_n, float *logits, size_t elements,
-                      byte *embedding, size_t emb_size, byte *sum, size_t sum_size) {
+int ck_stream_request_v2(Stage *st, size_t count, int dir, int experts, const int32_t *prompt,
+                         size_t prompt_n, size_t steps, size_t capacity, size_t expert_limit,
+                         const byte *limits, size_t limit_n, Stats *rows, size_t row_n,
+                         float *logits, size_t elements, byte *embedding, size_t emb_size,
+                         byte *sum, size_t sum_size) {
     if (!st || count != COUNT || !prompt || !prompt_n || prompt_n > steps || steps > capacity ||
-        !capacity || capacity > 16384 || !limits || limit_n != 2 * LAYERS || !rows ||
-        row_n != steps || !logits || elements != steps * V || !embedding || !sum ||
-        emb_size != st[EMB].size || sum_size != st[SUM].size)
+        !capacity || capacity > 32768 || expert_limit < K || expert_limit > E || !limits ||
+        limit_n != 2 * LAYERS || !rows || row_n != steps || !logits || elements != steps * V ||
+        !embedding || !sum || emb_size != st[EMB].size || sum_size != st[SUM].size)
         return -1;
     for (int i = 0; i < COUNT; i++)
         if (!valid(st + i, i, capacity))
@@ -226,6 +256,8 @@ int ck_stream_request(Stage *st, size_t count, int dir, int experts, const int32
                         goto done;
                     order[k] = j;
                 }
+                double expert_start = now();
+                reserve_group(s->expert[i], &s->resident[i], expert_limit, ids, t, r);
                 Stage *h = st + (limits[LAYERS + i] ? EC : EXPERT);
                 for (int j = 0; j < K; j++) {
                     int rank = order[j], id = ids[rank];
@@ -240,6 +272,7 @@ int ck_stream_request(Stage *st, size_t count, int dir, int experts, const int32
                         goto done;
                     y = ex + h->offset[2];
                 }
+                r->expert_seconds += now() - expert_start;
             }
             Stage *u = st + SUM;
             memcpy(sum + u->offset[1], att + a->offset[2], F);
@@ -265,9 +298,11 @@ int ck_stream_request(Stage *st, size_t count, int dir, int experts, const int32
                 byte *p = s->att[i].base;
                 int mla = i % 8 == 7;
                 Stage *a = st + (mla ? MLA : KDA);
-                if (mla)
-                    memcpy(p + a->offset[4], p + a->offset[5], capacity * 64 * 320 * 4);
-                else
+                if (mla) {
+                    /* The checked step preserves the prefix and never reads the unused tail. */
+                    const size_t row = 64 * 320 * 4;
+                    memcpy(p + a->offset[4] + t * row, p + a->offset[5] + t * row, row);
+                } else
                     for (int j = 3; j <= 9; j += 2)
                         memcpy(p + a->offset[j], p + a->offset[j + 1],
                                j == 9 ? 64 * 128 * 128 * 4 : 3 * 8192 * 4);
