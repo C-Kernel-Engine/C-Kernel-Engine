@@ -1078,9 +1078,22 @@ Circuit contract.serving ────► registered adapter ──────�
   "sample_rate": 16000,
   "max_frames": 448000,
   "max_bytes": 1048576,
-  "alias": "/audio/transcriptions"
+  "alias": "/audio/transcriptions",
+  "full_file": "/audio/transcriptions/file",
+  "file_bytes": 4194304,
+  "file_frames": 1440000,
+  "window_frames": 480000,
+  "timestamp_frames": 320
 }</code></pre>
-<p>One request accepts mono PCM16 at 16 kHz for at most 28 seconds. The byte limit bounds the upload independently of the frame limit. Kokoro declares a JSON speech endpoint with a 65,536-byte request limit and a 1,024-byte input text limit. Its generated waveform graph has additional phoneme constraints.</p>
+<h3 id="speech-worker-client">Connecting a desktop client to a generated speech worker</h3>
+<p>Verify the relocated release with <code>sha256sum -c SHA256SUMS</code> and <code>./worker --verify</code>. Compare <code>./worker --capabilities</code> with the manifest. After startup read <code>GET /health</code>, check <code>ready</code> and compare <code>manifest_sha256</code> with the trusted manifest digest. Use the returned <code>http</code> paths. The digest identifies a build and <code>service_instance_id</code> identifies a running process. A restart requires rediscovery even if the build stays the same. Each speech worker advertises one active slot and zero queued requests. The orchestrator owns admission and retries.</p>
+<p>For ASR also read <code>GET /audio/discovery</code>. Send a unique <code>X-CKE-Request-ID</code> and the expected <code>X-CKE-Service-Instance-ID</code>. A stale instance returns 409. Verify the echoed request ID and response instance before accepting <code>text</code>. Require <code>complete</code> and <code>stop=eos</code>. A token limit can produce partial text.</p>
+<ul>
+<li>Short dictation uses <code>http.post</code> or <code>http.alias</code> with mono PCM16 WAV at 16 kHz, up to 28 seconds and 1 MiB. Vocabulary hints are optional. Oversized bodies return 413.</li>
+<li>For longer recordings explicitly select <code>http.full_file</code> when <code>capabilities.timestamp_seek</code> is true. Send one WAV up to 90 seconds and 4 MiB without a vocabulary hint. The short endpoint keeps <code>long_audio=false</code>. Above 30 seconds the generated decoder policy uses timestamp tokens to advance encoder windows. A guard limits processing to 16 windows. The service returns a transcript without word alignment. Independently decoding client-side segments can change the transcript.</li>
+<li>Speech synthesis uses <code>http.post</code> for WAV or <code>http.stream</code> for a JSON lines reader. The body limit is 65,536 bytes. The stream accepts up to 8,192 text bytes split at sentence or whitespace boundaries with at most 1,024 bytes per synthesis call. Phoneme limits also apply. Check the started, chunk and complete events, contiguous Unicode character and sample spans, hashes and final bundle identity. A cancelled or failed stream is incomplete. POST to <code>{stream}/{id}/cancel</code> with the same principal. Keep unkeyed workers on trusted single-user loopback.</li>
+</ul>
+<p>The compiler validates the synthesis identity and stages an identity-only <code>runtime/bundle/bundle_manifest.json</code> under the release checksums. Rebuild older releases to obtain these contracts. Test a clean copy away from the build tree with the actual client before switching desktop shortcuts.</p>
 <table class="sv-table">
 <thead><tr><th>Owner</th><th>Decision</th><th>Where to inspect</th></tr></thead>
 <tbody>

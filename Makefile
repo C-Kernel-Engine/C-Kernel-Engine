@@ -5953,7 +5953,7 @@ worker-v8: ck-host-v8
 worker-link-v8: $(LIB_TOKENIZER)
 	@test -n "$(CK_DECISION_LIBS)" || { echo "Worker verification requires pkg-config libcrypto" >&2; exit 2; }
 	@test -s "$(WORKER_BUILD)/binding.h"
-	$(call link-native-host,$(WORKER_BUILD)/worker,-DCK_BOUND_WORKER -DCK_CLI_V8_NO_MAIN -ffunction-sections -fdata-sections -Xlinker --gc-sections -I$(WORKER_BUILD) version/v8/src/ck_worker_v8.c)
+	$(call link-native-host,$(WORKER_BUILD)/worker,-DCK_BOUND_WORKER -DCK_CLI_V8_NO_MAIN -ffunction-sections -fdata-sections -Xlinker --gc-sections -I$(WORKER_BUILD) -Iversion/v8/src version/v8/src/ck_worker_v8.c)
 
 define link-native-host
 	$(CC) $(CFLAGS) $(CK_HOST_CFLAGS) $(CK_DECISION_FLAGS) -DCK_NATIVE_HTTP=1 -DCK_NATIVE_SPEECH=1 -o $(1) version/v8/tts/ck_lexicon_host_v8.c $(CK_CLI_V8) version/v8/src/ck_http_v8.c version/v8/src/ck_http_batch_v8.c $(CK_DECISION_SRC) $(CK_SAMPLER_V8) \
@@ -5963,7 +5963,7 @@ endef
 
 $(BUILD_DIR)/ck-host-v8 $(BUILD_DIR)/ck-cli-v8 $(BUILD_DIR)/libck_session_v8.so: version/v8/src/ck_worker_v8.h
 
-$(BUILD_DIR)/ck-host-v8: $(CK_CLI_V8) include/ck_features.h version/v8/tts/ck_lexicon_host_v8.c version/v8/src/ck_http_v8.c version/v8/src/ck_http_identity_v8.h version/v8/src/ck_host_digest_v8.h version/v8/src/ck_http_auth_v8.h version/v8/src/ck_http_tools_v8.h version/v8/src/ck_http_batch_v8.c version/v8/src/ck_http_batch_v8.h $(CK_DECISION_SRC) version/v8/src/ck_text_input_v8.h version/v8/src/ck_http_v8.h $(CK_SAMPLER_V8) include/ck_model_abi_v8.h include/ck_token_decoder_v8.h include/ck_sampler_v8.h include/ck_session_v8.h version/v8/src/ck_session_batch_ticket_v8.h include/ckernel_audio.h $(LIB_TOKENIZER) Makefile
+$(BUILD_DIR)/ck-host-v8: $(CK_CLI_V8) include/ck_features.h version/v8/tts/ck_lexicon_host_v8.c version/v8/src/ck_http_v8.c version/v8/src/ck_http_stream_v8.h version/v8/src/ck_http_identity_v8.h version/v8/src/ck_host_digest_v8.h version/v8/src/ck_http_auth_v8.h version/v8/src/ck_http_tools_v8.h version/v8/src/ck_http_batch_v8.c version/v8/src/ck_http_batch_v8.h $(CK_DECISION_SRC) version/v8/src/ck_text_input_v8.h version/v8/src/ck_http_v8.h $(CK_SAMPLER_V8) include/ck_model_abi_v8.h include/ck_token_decoder_v8.h include/ck_sampler_v8.h include/ck_session_v8.h version/v8/src/ck_session_batch_ticket_v8.h include/ckernel_audio.h $(LIB_TOKENIZER) Makefile
 	@mkdir -p $(BUILD_DIR)
 	$(call link-native-host,$@)
 

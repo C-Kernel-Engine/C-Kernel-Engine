@@ -100,7 +100,11 @@ def test_audio_pair_matches_native_one_shot(tmp_path):
         post(endpoint, b"x" * 1048577, "audio/wav", 413)
         post(endpoint + "?timestamps=true", data, "audio/wav", 400)
         post(url + "/v1/chat/completions", b"{}", status=404)
-        assert json.loads(post(url + "/audio/transcriptions", data, "audio/wav")) == first
+        second = json.loads(post(url + "/audio/transcriptions", data, "audio/wav"))
+        assert first["id"] != second["id"]
+        assert first["complete"] and first["stop"] == "eos"
+        for key in first.keys() - {"id", "inference_seconds"}:
+            assert second[key] == first[key]
 
 
 def test_lexicon_speech_matches_generated_wav(tmp_path):

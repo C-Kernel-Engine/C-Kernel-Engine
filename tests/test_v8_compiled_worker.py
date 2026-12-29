@@ -1,5 +1,9 @@
 """Exercise real native bindings in CI and relocated speech releases when provisioned."""
 import json
+import hashlib
+from contextlib import contextmanager
+import io
+import wave
 import os
 from pathlib import Path
 import socket
@@ -65,6 +69,41 @@ int ck_worker_audio_pair(const CKWorkerPlanV8 *plan, const char *root, int port,
         asset.unlink()
         self.invoke("--verify", expected=1)
 
+    def test_generated_file_policy_matches_reference(self):
+        import ctypes
+        import numpy as np
+        from version.v8.scripts.codegen_v8 import _emit_generation_policy_api
+        from version.v8.scripts.run_whisper_v8 import apply_timestamp_logits_contract
+
+        config = dict(decoder_start_token_id=6, eos_token_id=5, no_timestamps_token_id=9,
+                      max_initial_timestamp_index=3, lang_to_id={"en": 7},
+                      task_to_id={"transcribe": 8})
+        source = self.root / "policy.c"
+        source.write_text('''#include <string.h>
+#include "ck_model_abi_v8.h"
+#include "ck_timestamp_policy_v8.h"
+''' + _emit_generation_policy_api(config, file_worker=True) + '''
+int policy(float *scores, int *history, int n) {
+    int32_t prefix[3];
+    if (ck_file_build_generation_prefix("en", "transcribe", CK_GENERATION_FLAG_TIMESTAMPS,
+                                         prefix, 3) != 3 || prefix[2] != 8) return -1;
+    return ck_file_apply_generation_policy(scores, 20, history, n, n, CK_GENERATION_FLAG_TIMESTAMPS);
+}
+''')
+        lib = self.root / "policy.so"
+        subprocess.run(["cc", "-shared", "-fPIC", "-I", V8 / "src", "-I", ROOT / "include",
+                        source, "-o", lib, "-lm"], check=True)
+        policy = ctypes.CDLL(str(lib)).policy
+        policy.argtypes = [np.ctypeslib.ndpointer(np.float32), np.ctypeslib.ndpointer(np.int32),
+                           ctypes.c_int]
+        rng = np.random.default_rng(1958)
+        for history in ([], [10], [10, 2], [10, 2, 13], [10, 2, 13, 13], [10, 2, 19, 19]):
+            for _ in range(12):
+                logits = rng.standard_normal(20).astype(np.float32)
+                expected = apply_timestamp_logits_contract(logits, history, config)
+                self.assertEqual(policy(logits, np.array(history, np.int32), len(history)), 0)
+                np.testing.assert_array_equal(logits, expected)
+
     def test_contract_rejection(self):
         for profile in json.loads((V8 / "contracts/worker_profiles.json").read_text()):
             circuit = json.loads((V8 / "circuits" / (profile["circuit"] + ".json")).read_text())
@@ -95,6 +134,7 @@ int ck_worker_audio_pair(const CKWorkerPlanV8 *plan, const char *root, int port,
             asset = package / path
             asset.parent.mkdir(parents=True, exist_ok=True)
             asset.write_bytes(b"fixture")
+        (package / profile["stream_identity"]).write_bytes(b"test bundle")
         # Echo a fixed WAV through the provider ABI. No inference claim.
         wav = (V8 / "test_assets/parakeet_tdt_0_6b_v3/2086-149220-0033.wav").read_bytes()
         (package / profile["files"]["lexicon"]).write_bytes(wav)
@@ -185,35 +225,81 @@ int main(int argc, char **argv) {
             self.assertGreater((moved / path).stat().st_size, 0)
         return info["http"]["post"]
 
-    def request(self, route, data, media):
+    @contextmanager
+    def service(self, keys=None):
+        env = dict(ENV)
+        auth = {}
+        if keys:
+            env["CK_NATIVE_KEYS_FILE"] = str(keys)
+            auth["Authorization"] = "Bearer " + "a"*64
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             port = sock.getsockname()[1]
         url = f"http://127.0.0.1:{port}"
         worker = subprocess.Popen([self.worker, "--server", "--port", str(port)],
-                                  env=ENV, cwd=self.root)
+                                  env=env, cwd=self.root)
         try:
             for _ in range(300):
                 self.assertIsNone(worker.poll())
                 try:
-                    with urlopen(url + "/v1/models", timeout=1):
-                        break
+                    with urlopen(Request(url + "/health", headers=auth), timeout=1) as response:
+                        health = json.load(response)
+                    break
                 except OSError:
                     time.sleep(.1)
             else:
                 self.fail("worker did not start")
-            req = Request(url + route, data, {"Content-Type": media})
-            with urlopen(req, timeout=90) as response:
-                return response.read()
+            self.assertTrue(health["ready"])
+            self.assertEqual(health["http"], json.loads(self.invoke("--capabilities"))["http"])
+            self.assertEqual(health["manifest_sha256"], sha(self.worker.parent / "manifest.json"))
+            yield url, health
         finally:
             worker.terminate()
             worker.wait(timeout=15)
+
+    def request(self, route, data, media):
+        with self.service() as (url, _):
+            req = Request(url + route, data, {"Content-Type": media, "X-CKE-Request-ID": "probe"})
+            with urlopen(req, timeout=90) as response:
+                self.assertEqual(response.headers["X-CKE-Request-ID"], "probe")
+                return response.read()
 
     def test_asr(self):
         route = self.release("CK_WORKER_ASR_PAIR")
         wav = V8 / "test_assets/parakeet_tdt_0_6b_v3/2086-149220-0033.wav"
         result = json.loads(self.request(route, wav.read_bytes(), "audio/wav"))
         self.assertTrue(result["text"].strip())
+        self.assertEqual((result["id"], result["stop"], result["complete"]), ("probe", "eos", True))
+        with self.service() as (url, health):
+            self.assertNotEqual(result["service_instance_id"], health["service_instance_id"])
+            with urlopen(url + "/audio/discovery") as res:
+                item = json.load(res)["http_endpoints"][0]
+            self.assertEqual(item["path"], route)
+            self.assertEqual(item["service_instance_id"], health["service_instance_id"])
+            headers = {"Content-Type": "audio/wav"}
+            stale = {**headers, "X-CKE-Service-Instance-ID": result["service_instance_id"]}
+            with self.assertRaises(HTTPError) as err:
+                urlopen(Request(url + route, wav.read_bytes(), stale))
+            self.assertEqual(err.exception.code, 409)
+            err.exception.close()
+            alias = health["http"]["alias"]
+            hinted = Request(url + alias + "?vocabulary_hint=portrait", wav.read_bytes(), headers)
+            with urlopen(hinted, timeout=90) as response:
+                self.assertTrue(json.load(response)["vocabulary_hint_applied"])
+            for frames, expected in [(448000, 200), (448001, 400), (524288, 413)]:
+                buf = io.BytesIO()
+                with wave.open(buf, "wb") as audio:
+                    audio.setparams((1, 2, 16000, 0, "NONE", ""))
+                    audio.writeframes(b"\0\0"*frames)
+                try:
+                    with urlopen(Request(url + route, buf.getvalue(), headers), timeout=90) as res:
+                        self.assertEqual(res.status, expected)
+                except HTTPError as exc:
+                    exc.close()
+                    self.assertEqual(exc.code, expected)
+            with urlopen(Request(url + health["http"]["full_file"], wav.read_bytes(), headers),
+                         timeout=90) as res:
+                self.assertEqual(json.load(res)["text"], result["text"])
         self.assertIn(result["text"], self.invoke("--audio", wav))
         self.assertIn(result["text"], self.invoke("--repl", lines=f"{wav}\n/exit\n"))
 
@@ -225,3 +311,45 @@ int main(int argc, char **argv) {
         self.invoke("--output-dir", self.root, lines="Hello there.\n/exit\n")
         for name in ("out.wav", "speech-000001.wav"):
             self.assertEqual(data, (self.root / name).read_bytes())
+        keys = self.root / "keys"
+        keys.touch(mode=0o600)
+        keys.write_text("".join(n*32 + " " + hashlib.sha256((c*64).encode()).hexdigest() + "\n"
+                                for n, c in [("1", "a"), ("2", "b")]))
+        with self.service(keys) as (url, health):
+            stream = url + health["http"]["stream"]
+            def send(path, owner, body, ident):
+                return urlopen(Request(path, body, {"Authorization": "Bearer " + owner*64,
+                               "Content-Type": "application/json", "X-CKE-Request-ID": ident}), timeout=90)
+            payload = b'{"text":"Hello there. Hello there."}'
+            with send(stream, "a", payload, "abort") as response:
+                self.assertEqual(json.loads(response.readline())["type"], "started")
+                cancel = stream + "/abort/cancel"
+                with self.assertRaises(HTTPError) as err:
+                    send(cancel, "b", b"", "wrong")
+                self.assertEqual(err.exception.code, 404)
+                err.exception.close()
+                with send(cancel, "a", b"", "owner") as reply:
+                    self.assertEqual(json.load(reply)["status"], "cancelling")
+                self.assertEqual(json.loads(response.readlines()[-1])["type"], "cancelled")
+            with send(stream, "b", payload, "new") as response:
+                self.assertEqual(response.headers["X-CKE-Request-ID"], "new")
+                rows = [json.loads(line) for line in response]
+            self.assertEqual([r["type"] for r in rows], ["started", "chunk", "chunk", "complete"])
+            source = json.loads(payload)["text"]
+            text_pos = audio_pos = 0
+            for row in rows[1:-1]:
+                self.assertEqual(row["source_start"], text_pos)
+                self.assertEqual(row["audio_start_sample"], audio_pos)
+                self.assertEqual(source[text_pos:row["source_end"]].strip(), row["source_text"].strip())
+                text_pos = row["source_end"]
+                audio_pos += row["samples"]
+                self.assertEqual(row["audio_end_sample"], audio_pos)
+            self.assertEqual((text_pos, audio_pos), (len(source), rows[-1]["samples"]))
+            self.assertEqual(rows[-1]["bundle_identity_sha256"], health["http"]["bundle_identity_sha256"])
+            self.assertTrue(all(r["id"] == "new" for r in rows))
+        identity = self.worker.parent / "runtime/bundle/bundle_manifest.json"
+        identity.chmod(0o600)
+        identity.write_text("{}")
+        self.invoke("--verify", expected=1)
+        identity.unlink()
+        self.invoke("--server", expected=1)

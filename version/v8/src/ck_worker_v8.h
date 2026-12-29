@@ -1,12 +1,19 @@
 #ifndef CK_WORKER_V8_H
 #define CK_WORKER_V8_H
 #include <stddef.h>
+#include <stdint.h>
 
 /* One POST operation per compiled speech service. Borrowed for the server lifetime. */
 typedef struct {
     const char *path, *alias, *media;
     size_t max_bytes;
     unsigned sample_rate, max_frames, max_text_bytes;
+    const char *stream, *bundle_identity, *release;
+    unsigned output_rate;
+    const char *full_file, *http;
+    unsigned file_bytes, file_frames, window_frames, timestamp_frames;
+    int (*prefix)(const char *, const char *, uint32_t, int32_t *, int);
+    int (*policy)(float *, int, const int32_t *, int, int, uint32_t);
 } CKWorkerRouteV8;
 
 typedef struct {

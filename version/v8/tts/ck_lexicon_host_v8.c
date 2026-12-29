@@ -1,6 +1,8 @@
 /* Invoke a trusted local lexicon package with its existing identity checks.
  * One native child per utterance. No shell or Python frontend. */
 #define _POSIX_C_SOURCE 200809L
+#include <stdatomic.h>
+#include <stdint.h>
 #include <errno.h>
 #include "../src/ck_worker_v8.h"
 #include <signal.h>
@@ -22,10 +24,12 @@ typedef struct {
 #include "../src/ck_http_v8.h"
 #endif
 
-static int synthesize(void *context, const char *text, const char *output) {
+static int synthesize(void *context, const char *text, const char *output, uint64_t seed, const atomic_int *cancel) {
     LexiconPackage *pkg = context;
     if (!text || !*text || strlen(text) > 1024) return 2;
-    char *argv[] = {pkg->frontend, pkg->bundle, pkg->lexicon, (char *)output, "42", (char *)text, NULL};
+    char number[32];
+    snprintf(number, sizeof number, "%llu", (unsigned long long)seed);
+    char *argv[] = {pkg->frontend, pkg->bundle, pkg->lexicon, (char *)output, number, (char *)text, NULL};
     pid_t pid;
     posix_spawnattr_t attr;
     if (posix_spawnattr_init(&attr)) return 1;
@@ -43,6 +47,7 @@ static int synthesize(void *context, const char *text, const char *output) {
             return WEXITSTATUS(status);
         }
         if (result < 0 && errno != EINTR) return 1;
+        if (cancel && atomic_load(cancel)) break;
         nanosleep(&pause, NULL);
     }
     kill(-pid, SIGKILL);
@@ -70,7 +75,7 @@ int ck_worker_lexicon(const CKWorkerPlanV8 *plan, const char *root, int port, in
     }
 #endif
     if (argc == 4 && !strcmp(argv[0], "--prompt") && !strcmp(argv[2], "--output"))
-        return synthesize(&pkg, argv[1], argv[3]);
+        return synthesize(&pkg, argv[1], argv[3], 42, NULL);
     if (argc != 2 || strcmp(argv[0], "--output-dir")) {
         fprintf(stderr, "Expected --prompt TEXT --output WAV or --output-dir DIR\n");
         return 2;
@@ -94,7 +99,7 @@ int ck_worker_lexicon(const CKWorkerPlanV8 *plan, const char *root, int port, in
             break;
         }
         /* The native WAV writer exclusively creates the output. */
-        if (synthesize(&pkg, line, path)) {
+        if (synthesize(&pkg, line, path, 42, NULL)) {
             fprintf(stderr, "Synthesis failed for utterance %u\n", count);
             rc = 1;
         } else printf("Wrote %s\n", path);
