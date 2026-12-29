@@ -289,88 +289,7 @@ static void print_runtime_capabilities(const ModelAPI *api) {
  * Chat Template Types
  * ============================================================================ */
 
-typedef enum {
-    CHAT_TEMPLATE_NONE = 0,
-    CHAT_TEMPLATE_QWEN,
-    CHAT_TEMPLATE_LLAMA,
-    CHAT_TEMPLATE_CHATML,
-    CHAT_TEMPLATE_MISTRAL,
-    CHAT_TEMPLATE_GEMMA,
-    CHAT_TEMPLATE_GEMMA4,
-} ChatTemplateType;
-
-typedef struct {
-    ChatTemplateType type;
-    const char *system_prefix;
-    const char *system_suffix;
-    const char *user_prefix;
-    const char *user_suffix;
-    const char *assistant_prefix;
-    const char *assistant_suffix;
-} ChatTemplate;
-
-static const ChatTemplate g_templates[] = {
-    [CHAT_TEMPLATE_NONE] = {
-        .type = CHAT_TEMPLATE_NONE,
-        .system_prefix = "", .system_suffix = "\n",
-        .user_prefix = "", .user_suffix = "\n",
-        .assistant_prefix = "", .assistant_suffix = "",
-    },
-    [CHAT_TEMPLATE_QWEN] = {
-        .type = CHAT_TEMPLATE_QWEN,
-        .system_prefix = "<|im_start|>system\n",
-        .system_suffix = "<|im_end|>\n",
-        .user_prefix = "<|im_start|>user\n",
-        .user_suffix = "<|im_end|>\n",
-        .assistant_prefix = "<|im_start|>assistant\n",
-        .assistant_suffix = "<|im_end|>",
-    },
-    [CHAT_TEMPLATE_LLAMA] = {
-        .type = CHAT_TEMPLATE_LLAMA,
-        .system_prefix = "[INST] <<SYS>>\n",
-        .system_suffix = "\n<</SYS>>\n\n",
-        .user_prefix = "",
-        .user_suffix = " [/INST]",
-        .assistant_prefix = " ",
-        .assistant_suffix = " </s><s>[INST] ",
-    },
-    [CHAT_TEMPLATE_CHATML] = {
-        .type = CHAT_TEMPLATE_CHATML,
-        .system_prefix = "<|im_start|>system\n",
-        .system_suffix = "<|im_end|>\n",
-        .user_prefix = "<|im_start|>user\n",
-        .user_suffix = "<|im_end|>\n",
-        .assistant_prefix = "<|im_start|>assistant\n",
-        .assistant_suffix = "<|im_end|>",
-    },
-    [CHAT_TEMPLATE_MISTRAL] = {
-        .type = CHAT_TEMPLATE_MISTRAL,
-        .system_prefix = "",
-        .system_suffix = "\n\n",
-        .user_prefix = "[INST] ",
-        .user_suffix = " [/INST]",
-        .assistant_prefix = "",
-        .assistant_suffix = "</s> ",
-    },
-    [CHAT_TEMPLATE_GEMMA] = {
-        .type = CHAT_TEMPLATE_GEMMA,
-        .system_prefix = "",
-        .system_suffix = "\n\n",
-        .user_prefix = "<start_of_turn>user\n",
-        .user_suffix = "<end_of_turn>\n",
-        .assistant_prefix = "<start_of_turn>model\n",
-        .assistant_suffix = "<end_of_turn>\n",
-    },
-    [CHAT_TEMPLATE_GEMMA4] = {
-        .type = CHAT_TEMPLATE_GEMMA4,
-        .system_prefix = "<|turn>system\n",
-        .system_suffix = "<turn|>\n",
-        .user_prefix = "<|turn>user\n",
-        .user_suffix = "<turn|>\n",
-        .assistant_prefix = "<|turn>model\n",
-        .assistant_suffix = "<turn|>\n",
-    },
-};
+#include "ck_legacy_chat_v8.h"
 
 /* ============================================================================
  * CLI Options
@@ -418,7 +337,7 @@ typedef struct {
     bool quiet_output;
     bool no_chat_template;
     bool multiline_input;
-    ChatTemplateType chat_template;
+    const LegacyChat *legacy_chat;
     int eos_ids[CK_CLI_EOS_MAX];
     int eos_count;
     ck_session_token_callback_v8 token_callback;
@@ -1463,6 +1382,36 @@ static bool load_eos_from_vocab_json(const char *weights_path, CLIOptions *opt) 
     return opt->eos_count > 0;
 }
 
+/* Explicit stops override the loaded model. Only descriptorless libraries
+ * without a stop contract need legacy vocabulary discovery. */
+static void configure_cli_stops(const ModelAPI *api, CLIOptions *opt, bool tokenizer, int vocab_size) {
+    if (opt->eos_explicit || api->is_stop_token) return;
+    if (api->get_num_stop_tokens && api->get_stop_tokens) {
+        int count = api->get_num_stop_tokens();
+        const int32_t *ids = api->get_stop_tokens();
+        if (count > 0 && ids) {
+            opt->eos_count = count < CK_CLI_EOS_MAX ? count : CK_CLI_EOS_MAX;
+            for (int i = 0; i < opt->eos_count; ++i) opt->eos_ids[i] = ids[i];
+            return;
+        }
+    }
+    if (api->get_eos_token_id) {
+        int id = api->get_eos_token_id();
+        if (id >= 0 && id < vocab_size) opt->eos_ids[opt->eos_count++] = id;
+    }
+    if (api->has_descriptor) return;
+    if (tokenizer && api->lookup_token) {
+        for (int i = 0; legacy_probes[i] && opt->eos_count < CK_CLI_EOS_MAX; ++i) {
+            int id = api->lookup_token(legacy_probes[i]);
+            if (id < 0 || id >= vocab_size) continue;
+            int j = 0;
+            while (j < opt->eos_count && opt->eos_ids[j] != id) ++j;
+            if (j == opt->eos_count) opt->eos_ids[opt->eos_count++] = id;
+        }
+    }
+    if (!opt->eos_count) load_eos_from_vocab_json(opt->weights_path, opt);
+}
+
 static void list_available_models(void) {
     const char *cache_dir = get_cache_dir();
     DIR *dir = opendir(cache_dir);
@@ -1519,7 +1468,7 @@ static bool scan_and_select_model(char *lib_out, char *weights_out, size_t out_s
         fprintf(stderr, "  To get started, compile a model first:\n");
         fprintf(stderr, "    python version/v8/scripts/ck_run_v8.py run <model-name>\n\n");
         fprintf(stderr, "  Example:\n");
-        fprintf(stderr, "    python version/v8/scripts/ck_run_v8.py run hf://Qwen/Qwen2-0.5B-Instruct-GGUF/qwen2-0_5b-instruct-q4_k_m.gguf\n\n");
+        fprintf(stderr, "    python version/v8/scripts/ck_run_v8.py run hf://ORG/REPOSITORY/MODEL.gguf\n\n");
         return false;
     }
 
@@ -1575,7 +1524,7 @@ static bool scan_and_select_model(char *lib_out, char *weights_out, size_t out_s
         } else {
             fprintf(stderr, "  No models found.\n\n");
             fprintf(stderr, "  To get started, download and compile a model:\n");
-            fprintf(stderr, "    python version/v8/scripts/ck_run_v8.py run hf://Qwen/Qwen2-0.5B-Instruct-GGUF/qwen2-0_5b-instruct-q4_k_m.gguf\n\n");
+            fprintf(stderr, "    python version/v8/scripts/ck_run_v8.py run hf://ORG/REPOSITORY/MODEL.gguf\n\n");
         }
         return false;
     }
@@ -2094,64 +2043,6 @@ int ck_token_decoder_open_v8(CKTokenDecoderV8 *out, const char *library,
 }
 
 /* ============================================================================
- * Chat Template Application
- * ============================================================================ */
-
-static ChatTemplateType detect_chat_template(const char *model_name) {
-    if (!model_name) return CHAT_TEMPLATE_CHATML;
-
-    /* Lowercase comparison */
-    char lower[256];
-    strncpy(lower, model_name, sizeof(lower) - 1);
-    for (char *p = lower; *p; p++) *p = (*p >= 'A' && *p <= 'Z') ? *p + 32 : *p;
-
-    if (strstr(lower, "qwen")) return CHAT_TEMPLATE_QWEN;
-    if (strstr(lower, "llama")) return CHAT_TEMPLATE_LLAMA;
-    if (strstr(lower, "mistral")) return CHAT_TEMPLATE_MISTRAL;
-    if (strstr(lower, "gemma4") || strstr(lower, "gemma-4") || strstr(lower, "gemma_4")) return CHAT_TEMPLATE_GEMMA4;
-    if (strstr(lower, "gemma")) return CHAT_TEMPLATE_GEMMA;
-
-    return CHAT_TEMPLATE_CHATML;  /* Default */
-}
-
-static char *apply_chat_template(const ChatTemplate *tmpl, const char *system, const char *user) {
-    size_t needed = 0;
-    const bool gemma_system_as_user_prefix = tmpl && tmpl->type == CHAT_TEMPLATE_GEMMA && system && *system;
-    if (system && *system) {
-        if (gemma_system_as_user_prefix) {
-            needed += strlen(system) + strlen(tmpl->system_suffix);
-        } else {
-            needed += strlen(tmpl->system_prefix) + strlen(system) + strlen(tmpl->system_suffix);
-        }
-    }
-    needed += strlen(tmpl->user_prefix) + strlen(user) + strlen(tmpl->user_suffix);
-    needed += strlen(tmpl->assistant_prefix);
-    needed += 1;  /* null terminator */
-
-    char *result = (char *)malloc(needed);
-    if (!result) return NULL;
-
-    result[0] = '\0';
-    if (system && *system) {
-        if (!gemma_system_as_user_prefix) {
-            strcat(result, tmpl->system_prefix);
-            strcat(result, system);
-            strcat(result, tmpl->system_suffix);
-        }
-    }
-    strcat(result, tmpl->user_prefix);
-    if (gemma_system_as_user_prefix) {
-        strcat(result, system);
-        strcat(result, tmpl->system_suffix);
-    }
-    strcat(result, user);
-    strcat(result, tmpl->user_suffix);
-    strcat(result, tmpl->assistant_prefix);
-
-    return result;
-}
-
-/* ============================================================================
  * EOS Token Handling
  * ============================================================================ */
 
@@ -2169,161 +2060,6 @@ static bool is_eos_token(const ModelAPI *api, const CLIOptions *opt, int token) 
     for (int i = 0; i < opt->eos_count; i++) {
         if (opt->eos_ids[i] == token) return true;
     }
-    return false;
-}
-
-/**
- * Text-based EOS pattern detection with pending output buffering.
- *
- * When special tokens like <|im_end|> are tokenized as regular text
- * (e.g., !, im, _end, !), we need to detect the pattern in the output
- * and avoid outputting the partial pattern tokens.
- *
- * This is a workaround for tokenizers that don't properly encode special tokens.
- */
-#define EOS_PATTERN_BUF_SIZE 64
-#define EOS_PENDING_MAX 8
-
-typedef struct {
-    char pattern_buf[EOS_PATTERN_BUF_SIZE];  /* Accumulated text for pattern matching */
-    int pattern_len;
-    char *pending[EOS_PENDING_MAX];          /* Pending token texts (not yet output) */
-    int pending_count;
-    const char *target_pattern;              /* Pattern to detect */
-    const char *partial_prefix;              /* Prefix that might start the pattern */
-} EOSPatternState;
-
-static EOSPatternState g_eos_state = {0};
-
-static void eos_pattern_reset(void) {
-    g_eos_state.pattern_len = 0;
-    g_eos_state.pattern_buf[0] = '\0';
-    for (int i = 0; i < g_eos_state.pending_count; i++) {
-        free(g_eos_state.pending[i]);
-        g_eos_state.pending[i] = NULL;
-    }
-    g_eos_state.pending_count = 0;
-    g_eos_state.target_pattern = NULL;
-    g_eos_state.partial_prefix = NULL;
-}
-
-static void eos_pattern_init(ChatTemplateType tmpl) {
-    eos_pattern_reset();
-    switch (tmpl) {
-        case CHAT_TEMPLATE_QWEN:
-        case CHAT_TEMPLATE_CHATML:
-            g_eos_state.target_pattern = "im_end";
-            g_eos_state.partial_prefix = "im";
-            break;
-        case CHAT_TEMPLATE_LLAMA:
-        case CHAT_TEMPLATE_MISTRAL:
-            g_eos_state.target_pattern = "</s>";
-            g_eos_state.partial_prefix = "</";
-            break;
-        case CHAT_TEMPLATE_GEMMA:
-            g_eos_state.target_pattern = "end_of_turn";
-            g_eos_state.partial_prefix = "end";
-            break;
-        case CHAT_TEMPLATE_GEMMA4:
-            g_eos_state.target_pattern = "turn|";
-            g_eos_state.partial_prefix = "turn";
-            break;
-        default:
-            break;
-    }
-}
-
-/**
- * Check if token might be start of EOS pattern.
- */
-static bool eos_is_potential_prefix(const char *token) {
-    if (!token || !g_eos_state.partial_prefix) return false;
-
-    /* Check if current accumulated buffer + token could start the pattern */
-    size_t tlen = strlen(token);
-    size_t plen = g_eos_state.pattern_len;
-    size_t target_len = g_eos_state.target_pattern ? strlen(g_eos_state.target_pattern) : 0;
-
-    /* If buffer + token contains partial match of target, it's a potential prefix */
-    if (target_len == 0) return false;
-
-    /* Build temp buffer */
-    char temp[EOS_PATTERN_BUF_SIZE];
-    if (plen + tlen >= EOS_PATTERN_BUF_SIZE) return false;
-    memcpy(temp, g_eos_state.pattern_buf, plen);
-    memcpy(temp + plen, token, tlen);
-    temp[plen + tlen] = '\0';
-
-    /* Check if temp is a prefix of target or contains start of target */
-    const char *target = g_eos_state.target_pattern;
-    size_t temp_len = plen + tlen;
-
-    /* Look for any suffix of temp that is a prefix of target */
-    for (size_t i = 0; i < temp_len; i++) {
-        size_t remaining = temp_len - i;
-        if (remaining > target_len) remaining = target_len;
-        if (strncmp(temp + i, target, remaining) == 0) {
-            return true;
-        }
-    }
-
-    return false;
-}
-
-/**
- * Process a token for EOS pattern detection.
- *
- * @param token_text  The token text to process
- * @param out_buf     Output buffer for safe-to-output text
- * @param out_len     Current length of output buffer
- * @param tmpl        Chat template type
- * @return            true if EOS pattern detected, false otherwise
- */
-static bool eos_pattern_process(const char *token_text, char *out_buf, size_t *out_len,
-                                 void (*output_fn)(char*, size_t*, const char*),
-                                 ChatTemplateType tmpl) {
-    if (!token_text || !g_eos_state.target_pattern) {
-        /* No pattern to match - output directly */
-        if (token_text && output_fn) output_fn(out_buf, out_len, token_text);
-        return false;
-    }
-
-    /* Append to pattern buffer */
-    size_t tlen = strlen(token_text);
-    if (g_eos_state.pattern_len + (int)tlen < EOS_PATTERN_BUF_SIZE - 1) {
-        memcpy(g_eos_state.pattern_buf + g_eos_state.pattern_len, token_text, tlen);
-        g_eos_state.pattern_len += (int)tlen;
-        g_eos_state.pattern_buf[g_eos_state.pattern_len] = '\0';
-    }
-
-    /* Check if pattern is complete */
-    if (strstr(g_eos_state.pattern_buf, g_eos_state.target_pattern)) {
-        /* EOS detected - don't output pending tokens */
-        eos_pattern_reset();
-        return true;
-    }
-
-    /* Check if this could still be part of the pattern */
-    if (eos_is_potential_prefix(token_text)) {
-        /* Hold this token - might be part of EOS */
-        if (g_eos_state.pending_count < EOS_PENDING_MAX) {
-            g_eos_state.pending[g_eos_state.pending_count] = strdup(token_text);
-            g_eos_state.pending_count++;
-        }
-        return false;
-    }
-
-    /* Not part of pattern - flush pending tokens and this one */
-    for (int i = 0; i < g_eos_state.pending_count; i++) {
-        if (output_fn) output_fn(out_buf, out_len, g_eos_state.pending[i]);
-        free(g_eos_state.pending[i]);
-        g_eos_state.pending[i] = NULL;
-    }
-    g_eos_state.pending_count = 0;
-    g_eos_state.pattern_len = 0;
-    g_eos_state.pattern_buf[0] = '\0';
-
-    if (output_fn) output_fn(out_buf, out_len, token_text);
     return false;
 }
 
@@ -2570,9 +2306,10 @@ static int run_generation_loop(ModelAPI *api, CLIOptions *opt) {
     char out_buf[CK_CLI_OUTPUT_BUF_SIZE];
     size_t out_len = 0;
 
-    /* Initialize EOS pattern detection for this prompt */
-    const bool generated_stop_contract = api->is_stop_token != NULL;
-    eos_pattern_init(generated_stop_contract ? CHAT_TEMPLATE_NONE : opt->chat_template);
+    /* Never infer text stops for generated artifacts or override explicit IDs. */
+    const bool generated_stop_contract = api->has_descriptor || api->is_stop_token ||
+        opt->eos_explicit || !opt->legacy_chat;
+    LegacyStop pending = {0};
 
     g_generation_active = 1;
 
@@ -2637,15 +2374,10 @@ static int run_generation_loop(ModelAPI *api, CLIOptions *opt) {
                 /* Token IDs are authoritative, so no textual EOS buffering is
                  * needed. The token still must reach the output stream. */
                 output_token(out_buf, &out_len, word);
-            } else {
-                /* Legacy artifacts need textual EOS-pattern buffering. */
-                if (eos_pattern_process(
-                        word, out_buf, &out_len, output_token, opt->chat_template)) {
-                    if (opt->verbose) {
-                        fprintf(stderr, "[DEBUG] EOS detected (text pattern), stopping\n");
-                    }
-                    break;
-                }
+            } else if (word && decode_bpe_token(word, pending.text + pending.length, 1024) > 0 &&
+                       legacy_chat_filter(&pending, opt->legacy_chat->stop, output_append, out_buf, &out_len)) {
+                stop_reason = CK_SESSION_STOP_EOS;
+                break;
             }
 
             if (opt->stream) {
@@ -2695,6 +2427,7 @@ static int run_generation_loop(ModelAPI *api, CLIOptions *opt) {
     #undef SAMPLE_NEXT_TOKEN
     g_generation_active = 0;
     if (!opt->quiet_output) {
+        if (pending.length) output_append(out_buf, &out_len, pending.text);
         output_flush(out_buf, &out_len);
         printf("\n");
     }
@@ -3529,12 +3262,10 @@ static int run_prompt(ModelAPI *api, CLIOptions *opt, const char *input) {
                 }
             }
         }
-    } else if (!api->has_descriptor) {
-        const ChatTemplate *tmpl = &g_templates[
-            opt->no_chat_template ? CHAT_TEMPLATE_NONE : opt->chat_template];
-        formatted = apply_chat_template(tmpl, opt->system_prompt, input);
     } else if (opt->no_chat_template) {
         formatted = strdup(input);
+    } else if (!api->has_descriptor && opt->legacy_chat) {
+        formatted = legacy_chat_render(opt->legacy_chat, opt->system_prompt, input);
     } else {
         fprintf(stderr,
                 "Error: generated runtime has no circuit-derived chat formatter; "
@@ -5454,7 +5185,7 @@ static void print_help(const char *prog) {
 #endif
     fprintf(stderr, "Quick start:\n");
     fprintf(stderr, "  %s                                      Scan cache and pick a model\n", prog);
-    fprintf(stderr, "  %s --model qwen                         Load by name from cache\n", prog);
+    fprintf(stderr, "  %s --model CACHE_NAME                   Load by name from cache\n", prog);
     fprintf(stderr, "\n");
     fprintf(stderr, "Advanced:\n");
     fprintf(stderr, "  %s <libmodel.so> <weights.bump>         Direct paths\n", prog);
@@ -5552,11 +5283,6 @@ static bool parse_args(int argc, char **argv, CLIOptions *opt,
     opt->language = "en";
     opt->task = "transcribe";
     opt->gemm_schedule = "auto";
-    /* Default EOS tokens for Qwen/ChatML */
-    opt->eos_ids[0] = 151643;  /* <|im_end|> */
-    opt->eos_ids[1] = 151645;  /* <|endoftext|> */
-    opt->eos_ids[2] = 151644;  /* <|im_sep|> */
-    opt->eos_count = 3;
 
     if (lib) {
         opt->lib_path = lib;
@@ -5763,21 +5489,6 @@ static bool parse_args(int argc, char **argv, CLIOptions *opt,
         static char manifest_buf[4096];
         if (derive_manifest_map_path(opt->weights_path, manifest_buf, sizeof(manifest_buf))) {
             opt->manifest_path = manifest_buf;
-        }
-    }
-
-    /* Auto-detect chat template from model name/path */
-    const char *name_for_template = opt->model_name ? opt->model_name : opt->lib_path;
-    opt->chat_template = detect_chat_template(name_for_template);
-
-    /* Load EOS tokens from vocab.json if available */
-    if (!opt->eos_explicit && load_eos_from_vocab_json(opt->weights_path, opt)) {
-        if (opt->verbose) {
-            printf("[DEBUG] Loaded %d EOS tokens: ", opt->eos_count);
-            for (int i = 0; i < opt->eos_count; i++) {
-                printf("%d ", opt->eos_ids[i]);
-            }
-            printf("\n");
         }
     }
 
@@ -7879,48 +7590,17 @@ int main(int argc, char **argv) {
         }
     }
 
-    /* Explicit caller stops take precedence. Generated metadata is the default;
-     * only old artifacts use text-token probing as a compatibility fallback. */
-    if (!opt.eos_explicit && api.get_num_stop_tokens && api.get_stop_tokens) {
-        const int generated_count = api.get_num_stop_tokens();
-        const int32_t *generated_stops = api.get_stop_tokens();
-        if (generated_count > 0 && generated_stops) {
-            opt.eos_count = generated_count < CK_CLI_EOS_MAX ? generated_count : CK_CLI_EOS_MAX;
-            for (int i = 0; i < opt.eos_count; i++) opt.eos_ids[i] = generated_stops[i];
-        }
-    } else if (!opt.eos_explicit && has_decode_tokenizer && api.lookup_token) {
-        static const char *eos_tokens[] = {
-            "<|im_end|>", "<|endoftext|>", "<|im_start|>",  /* Qwen/ChatML */
-            "<|eot_id|>", "<|end_of_text|>",  /* Llama 3 */
-            "</s>",  /* Generic */
-            NULL
-        };
-        opt.eos_count = 0;
-        for (int i = 0; eos_tokens[i] != NULL && opt.eos_count < CK_CLI_EOS_MAX; i++) {
-            int32_t id = api.lookup_token(eos_tokens[i]);
-            if (id >= 0) {
-                opt.eos_ids[opt.eos_count++] = id;
-                if (opt.verbose) {
-                    printf("[Tokenizer] EOS token: %s -> %d\n", eos_tokens[i], id);
-                }
-            }
-        }
-        if (opt.verbose && opt.eos_count > 0) {
-            printf("[Tokenizer] Found %d EOS tokens\n", opt.eos_count);
-        }
-    }
-
     const bool generated_chat = api.format_chat &&
         (!api.has_chat_template || api.has_chat_template());
+    if (!api.has_descriptor && !generated_chat && !opt.no_chat_template)
+        opt.legacy_chat = legacy_chat_select(opt.model_name ? opt.model_name : opt.lib_path);
+    configure_cli_stops(&api, &opt, has_decode_tokenizer, vocab_size);
+
     printf("Ready! Vocab: %d, Context: %d, Template: %s\n",
            vocab_size, ctx,
            opt.no_chat_template ? "none" :
            generated_chat ? "generated" :
-           opt.chat_template == CHAT_TEMPLATE_QWEN ? "qwen" :
-           opt.chat_template == CHAT_TEMPLATE_LLAMA ? "llama" :
-           opt.chat_template == CHAT_TEMPLATE_MISTRAL ? "mistral" :
-           opt.chat_template == CHAT_TEMPLATE_GEMMA4 ? "gemma4" :
-           opt.chat_template == CHAT_TEMPLATE_GEMMA ? "gemma" : "chatml");
+           opt.legacy_chat ? opt.legacy_chat->name : "unavailable");
     print_runtime_capabilities(&api);
 
     /* Print CPU capability info */

@@ -17,6 +17,10 @@ two-slot batch decode does and does not do, and what true continuous batching st
 
 <section id="native-server-v2">
 <h2>Server v2 and the native REPL</h2>
+<h3 id="native-cli-chat">Prompt and stop contracts in the native CLI</h3>
+<p>The command line and REPL use the loaded model’s generated formatter. A descriptor-bearing model without a formatter requires an explicit <code>--no-chat-template</code> for raw text. Changing its filename cannot switch its prompt format. The generated stop predicate takes precedence over legacy vocabulary probes. Use <code>--eos</code> to override the stop IDs or <code>--ignore-eos</code> to disable stopping.</p>
+<p>For older artifacts without a runtime descriptor or usable formatter, the compatibility table retains ordered name aliases and a single-turn ChatML default. The generator reads the relevant role labels, system placement and turn markers from v8 circuits. Older instruction wrappers are frozen in <code>version/v8/contracts/legacy_cli_chat.json</code>. Raw mode sends the input unchanged. Rebuild old bundles with explicit contracts before relying on them for deployment.</p>
+<p>For new models declare the formatter and stop behavior on the model. Keep family names, token IDs and per-model branches out of the shared CLI. After editing a compatibility source run <code>make generate-legacy-cli-chat-v8</code> and commit the resulting table. Run <code>make test-cli-chat-v8</code> to check table drift, alias precedence, prompt bytes, stop overrides and split markers without loading weights.</p>
 <p><strong>Proposed deployment contract.</strong> Build a model once with the v8 compiler. Copy a verified bundle to a compatible CPU host. Run a terminal, an HTTP service or an embedded application without installing Python on that host. Python remains useful for compilation, reference tests, training and inspection. Each release should say which interfaces were tested for each bundle.</p>
 
 <h3>What ships today</h3>
