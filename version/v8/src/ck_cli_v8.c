@@ -377,6 +377,7 @@ static const ChatTemplate g_templates[] = {
  * CLI Options
  * ============================================================================ */
 
+enum { PREVIOUS_HINT_TOKENS = 64, PREVIOUS_HINT_BYTES = 1024 };
 typedef struct {
     const char *model_name;     /* Model name for auto-discovery */
     const char *lib_path;
@@ -390,7 +391,7 @@ typedef struct {
     const char *encoder_weights_path;
     const char *encoder_manifest_path;
     const char *decoder_prefix_tokens_csv;
-    int32_t previous_context[65];
+    int32_t previous_context[PREVIOUS_HINT_TOKENS+1];
     int previous_count;
     const char *language;
     const char *task;
@@ -3124,6 +3125,20 @@ static int run_audio_path(AudioPair *pair, const char *path) {
 #ifdef CK_NATIVE_HTTP
 /* Whisper previous-context prompting. Only ordinary IDs from this decoder
  * can precede its generated language/task sequence. Never truncate a hint. */
+static const CKASRProfile whisper_profile = {
+    .family = "whisper", .schema = "cke.whisper.capabilities.v1",
+    .sample_rate_hz = 16000, .max_seconds = 28, .max_upload_bytes = 1024 * 1024,
+    .hint_bytes = PREVIOUS_HINT_BYTES, .hint_tokens = PREVIOUS_HINT_TOKENS
+};
+
+static int audio_supports_hints(ModelAPI *decoder) {
+    if (!decoder->lookup_token || !decoder->get_eos_token_id || !decoder->encode_text ||
+        !decoder->get_token_buffer || !decoder->get_context || decoder->get_context() <= PREVIOUS_HINT_TOKENS)
+        return 0;
+    int eos = decoder->get_eos_token_id();
+    return eos > 0 && decoder->lookup_token("<|startofprev|>") >= eos;
+}
+
 static int audio_hint(ModelAPI *decoder, const char *hint, CLIOptions *options, int *used) {
     const char *p = hint, *first = NULL, *end = NULL;
     while (*p) {
@@ -3137,13 +3152,11 @@ static int audio_hint(ModelAPI *decoder, const char *hint, CLIOptions *options, 
         }
     }
     if (!first) return 1;
-    if (end-first > 1024 || !decoder->lookup_token || !decoder->get_eos_token_id ||
-        !decoder->encode_text || !decoder->get_token_buffer || !decoder->get_context) return 0;
+    if (end-first > PREVIOUS_HINT_BYTES || !audio_supports_hints(decoder)) return 0;
     int previous = decoder->lookup_token("<|startofprev|>");
     int eos = decoder->get_eos_token_id();
     int capacity = decoder->get_context();
-    if (previous < eos || eos < 1 || capacity <= 64) return 0;
-    char input[1026] = " ";
+    char input[PREVIOUS_HINT_BYTES+2] = " ";
     memcpy(input+1, first, end-first);
     /* Some legacy tokenizers split literal control strings into ordinary
      * pieces. Reject registered control spellings before that split. */
@@ -3158,7 +3171,7 @@ static int audio_hint(ModelAPI *decoder, const char *hint, CLIOptions *options, 
     }
     int count = decoder->encode_text(input, 1+(int)(end-first));
     const int32_t *ids = decoder->get_token_buffer();
-    if (!ids || count < 1 || count > 64 || count >= capacity/2) return 0;
+    if (!ids || count < 1 || count > PREVIOUS_HINT_TOKENS || count >= capacity/2) return 0;
     options->previous_context[0] = previous;
     for (int i = 0; i < count; ++i) {
         if (ids[i] < 0 || ids[i] >= eos) return 0;
@@ -3176,7 +3189,8 @@ static int transcribe_upload(void *ctx, const uint8_t *bytes, size_t size, const
     CKAudioWavInfo info;
     if (pair->parse_wav(bytes, size, &info) || info.channels != 1 ||
         info.format_tag != 1 || info.bits_per_sample != 16 ||
-        info.sample_rate != 16000 || info.frames <= 0 || info.frames > 28 * 16000)
+        info.sample_rate != whisper_profile.sample_rate_hz || info.frames <= 0 ||
+        info.frames > whisper_profile.max_seconds * whisper_profile.sample_rate_hz)
         return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
     CLIOptions options = *pair->options;
     if (!audio_hint(pair->decoder, hint, &options, used)) return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
@@ -3255,7 +3269,16 @@ static int run_audio(ModelAPI *decoder, CLIOptions *opt, int port) {
 #ifdef CK_NATIVE_HTTP
         if (!resolve_symbol(encoder.handle, "audio_wav_parse_memory", (void **)&pair.parse_wav, true))
             goto cleanup;
-        result = ck_http_asr_v8(&pair, transcribe_upload, port);
+        /* The legacy WAV ABI does not identify the model family. Advertise
+         * the Whisper interface only with the previous-token protocol. */
+        int hints = audio_supports_hints(decoder);
+        CKASRProfile profile = whisper_profile;
+        if (!hints) {
+            profile.family = "audio_encoder_decoder";
+            profile.schema = "cke.asr.capabilities.v1";
+            profile.hint_bytes = profile.hint_tokens = 0;
+        }
+        result = ck_http_asr_v8(&profile, &pair, hints, transcribe_upload, port);
 #else
         fprintf(stderr, "Build make ck-host-v8 for native HTTP.\n");
 #endif

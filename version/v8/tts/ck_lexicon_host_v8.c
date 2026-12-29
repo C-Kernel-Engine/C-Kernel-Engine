@@ -73,7 +73,7 @@ int ck_lexicon_host_v8(const char *root, int port, int argc, char **argv) {
         json_object *id = json_object_object_get(manifest, "bundle_identity_sha256");
         const char *digest = json_object_get_string(id);
         int valid = digest && strlen(digest) == 64 && strspn(digest, "0123456789abcdef") == 64;
-        int rc = ck_http_tts_v8(&pkg, synthesize, valid ? digest : NULL, port);
+        int rc = ck_http_tts_v8(&pkg, synthesize, valid ? digest : NULL, 24000, port);
         json_object_put(manifest);
         return rc;
     }

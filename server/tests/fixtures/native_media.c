@@ -35,9 +35,12 @@ static int speech(void *p, const char *input, const char *path, uint64_t seed, c
 
 int main(int argc, char **argv) {
     if (argc != 6 || strcmp(argv[3], "--server") || strcmp(argv[4], "--port")) return 1;
+    static const CKASRProfile fixture = {
+        "fixture", "cke.fixture.capabilities.v1", 8000, 5, 16, 4, 81920
+    };
     int port = atoi(argv[5]);
     if (!strcmp(argv[1], "--reader")) return ck_http_reader_v8(NULL, image, port);
-    if (!strcmp(argv[1], "--asr")) return ck_http_asr_v8(NULL, audio, port);
-    if (!strcmp(argv[1], "--tts")) return ck_http_tts_v8(NULL, speech, "fixture", port);
+    if (!strcmp(argv[1], "--asr")) return ck_http_asr_v8(&fixture, NULL, 1, audio, port);
+    if (!strcmp(argv[1], "--tts")) return ck_http_tts_v8(NULL, speech, "fixture", 24000, port);
     return 1;
 }

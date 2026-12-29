@@ -24,7 +24,7 @@ static int catalog_paths(char paths[][4096], const char *base, json_object *item
 static int catalog_load(CatalogPair *slot, const char *base, json_object *spec, size_t index) {
     if (!json_object_is_type(spec, json_type_object) || json_object_object_length(spec) != 3 ||
         !json_object_is_type(json_object_object_get(spec,"family"), json_type_string) ||
-        strcmp(json_object_get_string(json_object_object_get(spec,"family")), "whisper") ||
+        strcmp(json_object_get_string(json_object_object_get(spec,"family")), whisper_profile.family) ||
         !catalog_paths(slot->paths, base, spec, "decoder") ||
         !catalog_paths(slot->paths+3, base, spec, "encoder")) return 0;
     CLIOptions *opt = &slot->options;
@@ -82,13 +82,13 @@ static int catalog_server(const char *file, int port) {
         if (!*name || strlen(name) > 128 ||
             strspn(name, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-") != strlen(name) ||
             !catalog_load(slots+index, base, spec, index)) goto cleanup;
-        entries[index] = (CKASREntry){name, &slots[index].pair};
+        entries[index] = (CKASREntry){name, &slots[index].pair, audio_supports_hints(&slots[index].decoder)};
         if (!strcmp(name,json_object_get_string(def))) {
             CKASREntry tmp = entries[0]; entries[0] = entries[index]; entries[index] = tmp;
         }
         index++;
     }
-    rc = ck_http_catalog_v8(entries, n, transcribe_upload, port);
+    rc = ck_http_catalog_v8(&whisper_profile, entries, n, transcribe_upload, port);
 cleanup:
     for (int i=n-1; i>=0; i--) {
         ModelAPI *apis[] = {&slots[i].encoder, &slots[i].decoder};

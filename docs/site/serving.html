@@ -1136,6 +1136,21 @@ curl -fsS -H 'Content-Type: image/x-portable-pixmap' --data-binary @page.ppm htt
 <li>Lexicon speech takes nonblank input up to 1,024 UTF-8 bytes and returns WAV. Model, voice and response format may be omitted. The native frontend runs once per utterance. For natural speech with libcrypto and a bundle identity, discover <code>stream_endpoint</code> and POST <code>{"text":"Hello there. Hello there.","seed":7}</code> to <code>/audio/speech</code>. NDJSON begins with started, includes base64 WAV chunks with source and sample offsets, then complete, cancelled or error. Use the returned X-CKE-Request-ID in POST <code>/audio/speech/ID/cancel</code>. One active utterance per worker, busy returns 429. Text is limited to 8192 UTF-8 bytes and 512 chunks. Chunk boundaries follow sentences and whitespace, with seed plus chunk index. Python accessibility planning and exact technical mode remain separate.</li>
 <li>The generated image reader takes one binary P6 PPM with 8-bit RGB channels up to 8 MiB. Build with libpng and libjpeg development files for direct image/png and image/jpeg uploads. Check cke_media.input_types. Both compressed and decoded inputs must fit the reader limit. Orientation follows the raster. PNG transparency is composited over white. The loaded package selects the task. Check the OCR result's text, token IDs and stop condition. General vision chat requires a separate compatibility check.</li>
 </ul>
+<h4>Verify the speech worker before migrating a client</h4>
+<p>For a single Whisper pair run <code>server/examples/whisper_http_client.py</code>
+with <code>--url</code>, <code>--audio</code> and <code>--output</code>. The client reads
+<code>/health</code> before sending a WAV. Check the returned request ID, service instance
+and <code>complete</code> flag. A restarted process has a new service instance.
+Catalog clients should inspect <code>/audio/discovery</code> for per-model hint support.
+IDs correlate attempts. They provide no retry deduplication. Active ASR cancellation
+and long-recording segmentation remain outside this single-flight worker.</p>
+<p>For streaming speech, require a terminal <code>complete</code> record and verify chunk
+offsets and WAV hashes. The lexicon may reject currency, code or unsupported scripts
+after HTTP 200. Treat a terminal error, cancellation or early EOF as incomplete audio.</p>
+<p>Adapter authors supply the PCM16 mono limits and discovery metadata in
+<code>CKASRProfile</code> and the output rate with the synthesis callback. The current
+profile comes from the native adapter. The model ABI does not declare all frontend
+constraints. Keep tokenizer and text normalization rules in providers.</p>
 <h4>Ask about a document with two native packages</h4>
 <pre><code>CK_NATIVE_READER_CHAT_BUNDLE=/models/chat build/ck-host-v8 --reader /models/ocr --server --port 8112</code></pre>
 <p>This opt-in worker loads both models. Check <code>GET /v1/models/local</code> for
