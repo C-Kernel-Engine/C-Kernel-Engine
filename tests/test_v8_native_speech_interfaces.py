@@ -144,7 +144,25 @@ def test_lexicon_speech_matches_generated_wav(tmp_path):
         run(HOST, "--tts", root, "--output-dir", tmp_path, lines=f"{text}\n/exit\n")
     assert existing.read_bytes() == b"preserve"
     with resident("--tts", root) as url:
+        import hashlib
+        import base64
         endpoint = url + "/v1/audio/speech"
+        source = text + " " + text
+        stream = url + "/audio/speech"
+        records = [json.loads(row) for row in post(stream, json.dumps(
+            dict(text=source, seed=42)).encode()).splitlines()]
+        assert [r["type"] for r in records] == ["started", "chunk", "chunk", "complete"]
+        assert records[-1]["source_sha256"] == hashlib.sha256(source.encode()).hexdigest()
+        assert base64.b64decode(records[1]["wav_base64"]) == expected
+        assert records[1]["audio_end_sample"] == records[2]["audio_start_sample"]
+        assert records[2]["audio_end_sample"] == records[-1]["samples"]
+        req = Request(stream, json.dumps(dict(text=source)).encode(),
+                      {"Content-Type": "application/json", "X-CKE-Request-ID": "abort_22"})
+        with urlopen(req, timeout=30) as res:
+            assert json.loads(res.readline())["id"] == "abort_22"
+            post(endpoint, b'{"input":"hello"}', status=429)
+            assert json.loads(post(stream + "/abort_22/cancel", b""))["status"] == "cancelling"
+            assert json.loads(res.readlines()[-1])["type"] == "cancelled"
         request = json.dumps({"input": text}).encode()
         assert post(endpoint, request) == expected
         body = json.dumps(dict(input=text, model="local", voice="default", response_format="wav")).encode()
@@ -181,6 +199,13 @@ def test_media_contract(mode, tmp_path):
             assert json.loads(post(endpoint, b"p\0m", "image/x-portable-pixmap")) == {"text": "page"}
         else:
             endpoint = url + "/v1/audio/speech"
+            stream = url + "/audio/speech"
+            records = [json.loads(row) for row in post(stream, b'{"text":"hello. hello"}').splitlines()]
+            assert [r["type"] for r in records] == ["started", "chunk", "chunk", "complete"]
+            assert records[2]["source_start"] == 7 and records[-1]["samples"] == 2
+            post(stream, b'{"text":"hello","seed":-1}', status=400)
+            post(stream, b'{"text":"hello","technical_mode":"exact"}', status=400)
+            post(stream + "/missing/cancel", b"", status=404)
             for change in ({"voice": "other"}, {"response_format": "mp3"}, {"voice": None},
                            {"input": " \t"}, {"input": "x\0y"}, {"input": "é" * 513}, {"stream": True}):
                 post(endpoint, json.dumps({"input": "hello", **change}).encode(), status=400)

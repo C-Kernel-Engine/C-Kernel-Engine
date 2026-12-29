@@ -5505,6 +5505,7 @@ static void print_help(const char *prog) {
     fprintf(stderr, "  %s --viz DIR                             Print compiled IR report HTML\n", prog);
 #ifdef CK_NATIVE_HTTP
     fprintf(stderr, "  %s --asr|--tts DIR --server [--port PORT] Loopback audio\n", prog);
+    fprintf(stderr, "  %s --asr-catalog FILE --server [--port PORT] Whisper catalog\n", prog);
 #ifdef CK_NATIVE_DECISION
     fprintf(stderr, "  %s --decision DIR [--request JSON | --server [--port PORT]]  Token scores or REPL\n", prog);
 #endif

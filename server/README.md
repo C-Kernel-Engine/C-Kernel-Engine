@@ -50,7 +50,7 @@ for API limits, cancellation, storage and deployment boundaries. Use a [verified
 For transcription, WAV synthesis and OCR, see the [native media migration guide](../docs/site/serving.html#native-media).
 Check the worker's `GET /v1/models/local` response for the `cke_media` contract.
 Use `--asr PAIR --server`, `--tts PACKAGE --server` or `--reader PACKAGE --server`.
-The Python streaming speech and catalog APIs still have features outside these single-package routes.
+For multiple Whisper pairs, use `--asr-catalog FILE --server`. Check `cke_media.stream_endpoint` for natural speech streaming.
 
 ### Restore a resident branch point
 

@@ -937,6 +937,10 @@ typedef struct {
     const CKASREntry *asr;
     size_t asr_count;
     ck_synthesize_v8 synthesize;
+    const char *speech_identity;
+    pthread_mutex_t speech_lock;
+    int speaking;
+    struct SpeechStream *stream;
     ck_score_v8 score;
     char identity[2048];
 } Host;
@@ -964,7 +968,7 @@ static const MediaRoute *media_route(const Host *host) {
     return NULL;
 }
 
-static json_object *media_info(const MediaRoute *route, const char *name) {
+static json_object *media_info(Host *host, const MediaRoute *route, const char *name) {
     json_object *model = json_object_new_object(), *media = json_object_new_object();
     json_object_object_add(model, "id", json_object_new_string(name));
     json_object_object_add(model, "object", json_object_new_string("model"));
@@ -974,6 +978,12 @@ static json_object *media_info(const MediaRoute *route, const char *name) {
     json_object_object_add(media, "response_type", json_object_new_string(route->output));
     json_object_object_add(media, "format", json_object_new_string(route->format));
     json_object_object_add(media, "max_body_bytes", json_object_new_int64(route->limit));
+#ifdef CK_NATIVE_AUTH
+    if (host->synthesize && host->speech_identity)
+        json_object_object_add(media, "stream_endpoint", json_object_new_string("/audio/speech"));
+#else
+    (void)host;
+#endif
 #ifdef CK_HTTP_CODECS
     if (!strcmp(route->input, "image/x-portable-pixmap"))
         json_object_object_add(media, "input_types", json_tokener_parse(
@@ -997,15 +1007,15 @@ static enum MHD_Result media_model(struct MHD_Connection *c, Host *host, const M
         json_object *array = json_object_new_array();
         if (host->asr) {
             for (size_t i = 0; i < host->asr_count; ++i)
-                json_object_array_add(array, media_info(route, host->asr[i].name));
-        } else json_object_array_add(array, media_info(route, "local"));
+                json_object_array_add(array, media_info(host, route, host->asr[i].name));
+        } else json_object_array_add(array, media_info(host, route, "local"));
         model = json_object_new_object();
         json_object_object_add(model, "object", json_object_new_string("list"));
         json_object_object_add(model, "data", array);
     } else {
         if (host->asr ? !find_asr(host, name) : strcmp(name, "local"))
             return reply(c, 404, "{\"error\":\"unknown model\"}");
-        model = media_info(route, name);
+        model = media_info(host, route, name);
     }
     enum MHD_Result rc = reply(c, 200, json_object_to_json_string(model));
     json_object_put(model);
@@ -1074,6 +1084,27 @@ static enum MHD_Result transcribe(Host *host, struct MHD_Connection *c, const Up
     return ok;
 }
 
+static int render_wav(Host *host, const char *input, uint64_t seed,
+                      const atomic_int *cancel, size_t *bytes) {
+    char dir[] = "/tmp/cke-speech-XXXXXX";
+    if (!mkdtemp(dir)) return -1;
+    char path[sizeof(dir) + 16];
+    snprintf(path, sizeof(path), "%s/output.wav", dir);
+    int rc = host->synthesize(host->provider, input, path, seed, cancel);
+    int fd = rc ? -1 : open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+    unlink(path);
+    rmdir(dir);
+    struct stat info;
+    if (fd < 0 || fstat(fd, &info) || !S_ISREG(info.st_mode) || info.st_size <= 44) {
+        if (fd >= 0) close(fd);
+        return rc == 2 ? -2 : -1;
+    }
+    *bytes = info.st_size;
+    return fd;
+}
+
+#include "ck_http_stream_v8.h"
+
 static enum MHD_Result speech(Host *host, struct MHD_Connection *c, json_object *obj) {
     if (!json_object_is_type(obj, json_type_object))
         return reply(c, 400, "{\"error\":\"expected speech request object\"}");
@@ -1093,20 +1124,12 @@ static enum MHD_Result speech(Host *host, struct MHD_Connection *c, json_object 
     const char *input = string_field(obj, "input");
     if (!input || !input[strspn(input, " \t\r\n\v\f")] || strlen(input) > 1024)
         return reply(c, 400, "{\"error\":\"expected nonblank input up to 1024 UTF-8 bytes\"}");
-    char dir[] = "/tmp/cke-speech-XXXXXX";
-    if (!mkdtemp(dir)) return MHD_NO;
-    char path[sizeof(dir) + 16];
-    snprintf(path, sizeof(path), "%s/output.wav", dir);
-    int rc = host->synthesize(host->provider, input, path);
-    int fd = rc ? -1 : open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
-    unlink(path);
-    rmdir(dir);
-    struct stat info;
-    if (fd < 0 || fstat(fd, &info) || !S_ISREG(info.st_mode) || info.st_size <= 44) {
-        if (fd >= 0) close(fd);
-        return reply(c, rc == 2 ? 400 : 500, "{\"error\":\"speech synthesis failed\"}");
-    }
-    struct MHD_Response *response = MHD_create_response_from_fd64(info.st_size, fd);
+    if (!begin_speech(host, NULL)) return reply(c, 429, "{\"error\":\"speech busy\"}");
+    size_t bytes;
+    int fd = render_wav(host, input, 42, NULL, &bytes);
+    finish_speech(host);
+    if (fd < 0) return reply(c, fd == -2 ? 400 : 500, "{\"error\":\"speech synthesis failed\"}");
+    struct MHD_Response *response = MHD_create_response_from_fd64(bytes, fd);
     if (!response) {
         close(fd);
         return MHD_NO;
@@ -1648,7 +1671,12 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
     int is_response = host->session && !strcmp(path, "/v1/responses");
     size_t limit = is_response ? 4u * 1024 * 1024 : media ? media->limit : BODY_LIMIT;
     const char *route = media ? media->path : host->score ? "/v1/decisions" : "/v1/chat/completions";
-    int alias = host->transcribe && !strcmp(path, "/audio/transcriptions");
+    int stream = host->synthesize && !strcmp(path, "/audio/speech");
+#ifdef CK_NATIVE_AUTH
+    if (host->synthesize && !strcmp(method, "POST") && !strncmp(path, "/audio/speech/", 14))
+        return cancel_speech(host, c, path + 14, principal);
+#endif
+    int alias = stream || (host->transcribe && !strcmp(path, "/audio/transcriptions"));
     if (strcmp(method, "POST") || (!is_response && !conv && !alias && strcmp(path, route)))
         return reply(c, 404, "{\"error\":\"unsupported endpoint\"}");
     if (!*state) {
@@ -1722,7 +1750,8 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
         json_object_put(obj);
         return result;
     }
-    enum MHD_Result result = speech(host, c, valid ? obj : NULL);
+    enum MHD_Result result = stream ? stream_speech(host, c, valid ? obj : NULL, principal)
+                                    : speech(host, c, valid ? obj : NULL);
     json_object_put(obj);
     return result;
 }
@@ -1742,7 +1771,7 @@ static int run_server(Host *host, int port) {
     signal(SIGTERM, stop_server);
     signal(SIGINT, stop_server);
     struct MHD_Daemon *daemon = MHD_start_daemon(MHD_USE_INTERNAL_POLLING_THREAD |
-        (host->session ? MHD_USE_THREAD_PER_CONNECTION : 0), port,
+        ((host->session || host->synthesize) ? MHD_USE_THREAD_PER_CONNECTION : 0), port,
         NULL, NULL, serve, host, MHD_OPTION_SOCK_ADDR, &local,
         MHD_OPTION_CONNECTION_LIMIT, 8u, MHD_OPTION_CONNECTION_TIMEOUT, 120u,
         MHD_OPTION_NOTIFY_COMPLETED, done, NULL, MHD_OPTION_END);
@@ -1888,8 +1917,9 @@ int ck_http_catalog_v8(const CKASREntry *models, size_t count, ck_transcribe_v8 
     return run_server(&host, port);
 }
 
-int ck_http_tts_v8(void *package, ck_synthesize_v8 callback, int port) {
-    Host host = { .provider = package, .synthesize = callback };
+int ck_http_tts_v8(void *package, ck_synthesize_v8 callback, const char *identity, int port) {
+    Host host = { .provider = package, .synthesize = callback, .speech_identity = identity,
+                  .speech_lock = PTHREAD_MUTEX_INITIALIZER };
     return run_server(&host, port);
 }
 
