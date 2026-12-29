@@ -1,5 +1,6 @@
 var NAVTREEINDEX22 =
 {
+"murmurhash3_8h.html#ade6144552507c82df209f93a2543f85e":[2,0,0,1,2,0],
 "murmurhash3_8h.html#ae8f90f9cebde2f057d0eb50592af0c94":[2,0,0,1,2,3],
 "murmurhash3_8h_source.html":[2,0,0,1,2],
 "mx__cache__rounding_8h.html":[2,0,1,1,174],
@@ -248,6 +249,5 @@ var NAVTREEINDEX22 =
 "rank__bpe_8c.html#afc22b1371025ed58dcf17d2d8435e56b":[2,0,1,3,5,4],
 "rank__bpe_8c_source.html":[2,0,1,3,5],
 "recurrent__gate__kernels_8c.html":[2,0,1,1,194],
-"recurrent__gate__kernels_8c.html#a20197e2fe5e187e14f575b9a1b24af3c":[2,0,1,1,194,4],
-"recurrent__gate__kernels_8c.html#a29f48b99af73f1ef9c48b8a9ce53397d":[2,0,1,1,194,1]
+"recurrent__gate__kernels_8c.html#a20197e2fe5e187e14f575b9a1b24af3c":[2,0,1,1,194,4]
 };

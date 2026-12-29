@@ -49,6 +49,7 @@ var NAVTREEINDEX6 =
 "ck__session__v8_8h.html#a8f848567fcc235b5e27d0244cf21197a":[2,0,0,20,25],
 "ck__session__v8_8h.html#a911d429d509d03113fdc3376e7bbf777":[2,0,0,20,34],
 "ck__session__v8_8h.html#a92b6b52e7a4dd1bb884c4da19a3b5015":[2,0,0,20,19],
+"ck__session__v8_8h.html#a9589de0518d3a756acd085e8be1c9cd0":[2,0,0,20,53],
 "ck__session__v8_8h.html#a974e5fe465942fb57e6ac6e6216af5a9":[2,0,0,20,40],
 "ck__session__v8_8h.html#a99c0690a6129f5be6fe2adeb628fb083":[2,0,0,20,13],
 "ck__session__v8_8h.html#a99c0690a6129f5be6fe2adeb628fb083a9f4a6088b37f0170b85b61905e9ccac3":[2,0,0,20,13,3],
@@ -248,6 +249,5 @@ var NAVTREEINDEX6 =
 "ckernel__alloc_8c.html#ada1defb15c658adb17b9058087525057":[2,0,1,17,7],
 "ckernel__alloc_8c.html#ae8cf2951c2be25ccbe20a7bf9f9ff32b":[2,0,1,17,13],
 "ckernel__alloc_8c.html#af40ff2d14fdebba00915237c11b490c8":[2,0,1,17,1],
-"ckernel__alloc_8c.html#af814a916b578d2824aa0e9ec230ea166":[2,0,1,17,8],
-"ckernel__alloc_8c.html#afdf45ab35654e7a2a7e52a624a4b737b":[2,0,1,17,5]
+"ckernel__alloc_8c.html#af814a916b578d2824aa0e9ec230ea166":[2,0,1,17,8]
 };

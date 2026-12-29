@@ -83,5 +83,6 @@ var ck__session__v8_8h =
     [ "ck_session_v8_open", "ck__session__v8_8h.html#a1135a4513592770a326eaf0bd2d8a2ca", null ],
     [ "ck_session_v8_prefill_contract", "ck__session__v8_8h.html#abcc9951c8b5842c50e19fab18e957571", null ],
     [ "ck_session_v8_prefill_ids", "ck__session__v8_8h.html#a35f3b6b479ce7f912a5fb746859b72ec", null ],
-    [ "ck_session_v8_reset", "ck__session__v8_8h.html#a8ea23a67d215065ed8fe1cf4386f86f1", null ]
+    [ "ck_session_v8_reset", "ck__session__v8_8h.html#a8ea23a67d215065ed8fe1cf4386f86f1", null ],
+    [ "ck_session_v8_tool_protocol", "ck__session__v8_8h.html#a9589de0518d3a756acd085e8be1c9cd0", null ]
 ];

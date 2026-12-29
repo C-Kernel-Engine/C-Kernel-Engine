@@ -1,5 +1,6 @@
 var NAVTREEINDEX30 =
 {
+"structck__bump__alloc__t.html#a66772500081c422f01e036ff8f6db361":[1,0,21,1],
 "structck__bump__alloc__t.html#ab1f7de12a27705ebfc6390028d494a4b":[1,0,21,6],
 "structck__bump__alloc__t.html#ac6dedb478c486e2b22066b7bef49676d":[1,0,21,4],
 "structck__bump__alloc__t.html#ac9f12cd3ed6cd33ea08e2bcabe752d9c":[1,0,21,3],
@@ -248,6 +249,5 @@ var NAVTREEINDEX30 =
 "structck__mtp__session__v1.html#a4a5d8ade3d7a11e020de18e94e4eaaed":[1,0,43,19],
 "structck__mtp__session__v1.html#a50f27c4445aaff3b33910e65a03e51d4":[1,0,43,14],
 "structck__mtp__session__v1.html#a639f01c0dad49b00fe965d5ff43c11d3":[1,0,43,6],
-"structck__mtp__session__v1.html#a72218a7fc08e53d12b1fb1f627ab48e7":[1,0,43,13],
-"structck__mtp__session__v1.html#a790bf4894d8b2f678bac65c1a29ffbba":[1,0,43,11]
+"structck__mtp__session__v1.html#a72218a7fc08e53d12b1fb1f627ab48e7":[1,0,43,13]
 };

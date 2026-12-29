@@ -1,5 +1,6 @@
 var NAVTREEINDEX15 =
 {
+"deltanet__kernels_8c.html#a357c0e1f9059fc199d845a50214ba0ac":[2,0,1,1,64,18],
 "deltanet__kernels_8c.html#a369266c24eacffb87046522897a570d5":[2,0,1,1,64,0],
 "deltanet__kernels_8c.html#a3b5f0bf210ec71d6ea26f424fabbbd40":[2,0,1,1,64,37],
 "deltanet__kernels_8c.html#a3ec61d4c0579fc5e4b8d4d8b311da427":[2,0,1,1,64,9],
@@ -248,6 +249,5 @@ var NAVTREEINDEX15 =
 "gelu__erf__piecewise__coefficients_8h.html":[2,0,1,1,82],
 "gelu__erf__piecewise__coefficients_8h.html#ab8b232678cb67e1cb76cf1a706ad58c5":[2,0,1,1,82,0],
 "gelu__erf__piecewise__coefficients_8h_source.html":[2,0,1,1,82],
-"gelu__kernels_8c.html":[2,0,1,1,83],
-"gelu__kernels_8c.html#a00a159366f55fa61abad786ce582d4f8":[2,0,1,1,83,5]
+"gelu__kernels_8c.html":[2,0,1,1,83]
 };
