@@ -220,6 +220,14 @@ def render_html(ledger: dict[str, Any]) -> str:
              'The base stays frozen while the FP32 adapters learn. See '
              '<code>tests/test_v8_provider_gradients.py</code> for direct kernel checks and '
              '<code>tests/test_v8_packed_lora_training.py</code> for generated training checks.</p>',
+             '<p>The externally frozen decoder consumes integer IDs and declares a stop-gradient output. '
+             'It is excluded from the gradient target. Training a head on the resulting features does not '
+             'update decoder parameters.</p>',
+             '<p><strong>FP32 expert training.</strong> ReLU², routed ReLU² and SwiGLU experts and the shared '
+             'SwiGLU branch use direct gradient rules in fixed batches. Routing coefficients, expert matrices '
+             'and hidden inputs receive gradients. Integer expert choices stay fixed. The generated test '
+             '<code>test_generated_expert_training</code> includes repeated expert selections and shared input '
+             'gradients. Hidden and intermediate widths are capped at 16,384 to bound native stack arrays.</p>',
              '<p><strong>Authoring, lowering, and execution are separate.</strong> The public '
              '<code>cke.nn</code> module list below comes from its Python source. A class existing there does '
              'not establish that v8 can lower it, select a backward provider, or certify a generated training '

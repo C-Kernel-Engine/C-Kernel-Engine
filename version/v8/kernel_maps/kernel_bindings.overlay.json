@@ -1222,24 +1222,6 @@
         }
       ]
     },
-    "relu2_forward": {
-      "params": [
-        {
-          "name": "input",
-          "source": "activation:x",
-          "cast": "const float*"
-        },
-        {
-          "name": "output",
-          "source": "output:out",
-          "cast": "float*"
-        },
-        {
-          "name": "n",
-          "source": "dim:relu2_elems"
-        }
-      ]
-    },
     "spatial_average_pool_contiguous": {
       "note": "Average-pool merge_size x merge_size spatial tiles while preserving embedding width.",
       "params": [
@@ -1497,111 +1479,6 @@
         {
           "name": "qk_rope_dim",
           "source": "dim:qk_rope_head_dim"
-        }
-      ]
-    },
-    "moe_swiglu_expert_forward_f32": {
-      "params": [
-        {
-          "name": "hidden",
-          "source": "activation:hidden",
-          "cast": "const float*"
-        },
-        {
-          "name": "indices",
-          "source": "activation:indices",
-          "cast": "const int*"
-        },
-        {
-          "name": "routing_weights",
-          "source": "activation:routing_weights",
-          "cast": "const float*"
-        },
-        {
-          "name": "expert_gate",
-          "source": "weight:moe_expert_gate",
-          "cast": "const float*"
-        },
-        {
-          "name": "expert_up",
-          "source": "weight:moe_expert_up",
-          "cast": "const float*"
-        },
-        {
-          "name": "expert_down",
-          "source": "weight:moe_expert_down",
-          "cast": "const float*"
-        },
-        {
-          "name": "output",
-          "source": "output:output",
-          "cast": "float*"
-        },
-        {
-          "name": "rows",
-          "source": "dim:_m"
-        },
-        {
-          "name": "hidden_dim",
-          "source": "dim:embed_dim"
-        },
-        {
-          "name": "intermediate_dim",
-          "source": "dim:moe_intermediate_size"
-        },
-        {
-          "name": "n_experts",
-          "source": "dim:n_routed_experts"
-        },
-        {
-          "name": "top_k",
-          "source": "dim:num_experts_per_tok"
-        }
-      ]
-    },
-    "moe_swiglu_shared_forward_f32": {
-      "params": [
-        {
-          "name": "hidden",
-          "source": "activation:hidden",
-          "cast": "const float*"
-        },
-        {
-          "name": "routed",
-          "source": "activation:routed",
-          "cast": "const float*"
-        },
-        {
-          "name": "shared_gate",
-          "source": "weight:moe_shared_gate",
-          "cast": "const float*"
-        },
-        {
-          "name": "shared_up",
-          "source": "weight:moe_shared_up",
-          "cast": "const float*"
-        },
-        {
-          "name": "shared_down",
-          "source": "weight:moe_shared_down",
-          "cast": "const float*"
-        },
-        {
-          "name": "output",
-          "source": "output:output",
-          "cast": "float*"
-        },
-        {
-          "name": "rows",
-          "source": "dim:_m"
-        },
-        {
-          "name": "hidden_dim",
-          "source": "dim:embed_dim"
-        },
-        {
-          "name": "intermediate_dim",
-          "source": "dim:moe_intermediate_size"
         }
       ]
     },
