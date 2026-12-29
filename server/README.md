@@ -18,7 +18,7 @@ behind the C session ABI shared with the native C worker.
 ## Native C worker
 
 Build with `make ck-host-v8` and run `make test-native-responses-v8` with
-libmicrohttpd and json-c development headers installed. Run
+libmicrohttpd, json-c and libcrypto development headers installed. Run
 `build/ck-host-v8 --server BUNDLE --port 8080` for a trusted local client.
 CLI and REPL use the same binary with `--bundle BUNDLE` and an optional
 `--prompt TEXT`. See [streaming and resident replay](../docs/site/serving.html#native-streams)
@@ -267,7 +267,11 @@ alone provides no evidence of sharing.
 The Python server remains supported. Deprecation requires equivalent
 tool and harness workflows, conversation APIs, supported sampling controls,
 modality coverage, admission and cancellation behavior, and verified deployment.
-The C worker has no authenticated isolation. Keep it on trusted loopback.
+For optional bearer authentication on loopback build with pkg-config and
+libcrypto development files. Configure `CK_NATIVE_KEYS_FILE` according to
+[local principals](../docs/site/serving.html#native-principals). Without it
+use one trusted client. Shared capacity, timing, rate limits and transport
+security still require deployment controls.
 
 See [native conversation items](../docs/site/serving.html#native-conversation-api)
 for item storage limits and sampling controls. Cache tests should vary one of

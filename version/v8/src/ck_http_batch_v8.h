@@ -7,6 +7,7 @@
  * collapse distinct cache keys. These labels never authorize retrieval. */
 typedef struct {
     char user[129], conversation[257], cache[257], safety[257];
+    char principal[33];
 } PrefixOwner;
 
 /* Single trusted loopback client. The user label partitions replay, it is
