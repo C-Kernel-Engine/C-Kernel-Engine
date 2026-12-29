@@ -314,13 +314,16 @@ Inspect `performance.prefix_cache.rewound_tokens` for rows discarded and
 Equivalent text can tokenize differently across tool turns. Compare cold
 and resumed logits before certifying a new bundle or arithmetic schedule.
 
-Legacy bundles, recurrent or windowed state, and two-slot replay still
+Legacy bundles and recurrent or windowed state still
 require an exact extension. No inverse recurrent update is attempted.
 
 ### Combine prefix reuse and two-slot execution
 
-Set all three environment variables on the worker. Reuse requires a strict
-extension with exact token IDs and matching identity fields. A busy state
+Set all three environment variables on the worker. Replay selects the longest
+exact prefix among idle slots with matching identity fields. Rewinding also
+requires the generated KV rewind entry point. Otherwise the new prompt must
+strictly extend the committed history. A fresh ticket protects the resumed
+request from cancellation using an earlier request ID. A busy state
 cannot serve a second request. A miss takes the least recently used idle
 arena. The HTTP lane number is independent of the chosen physical slot.
 
@@ -330,6 +333,11 @@ CK_NATIVE_BATCH2=replay CK_NATIVE_RESIDENT_SLOTS=2 CK_NATIVE_STATE_BYTES=1073741
 python -m server.native.parity "$BUNDLE" --batch-replay-bytes 1073741824
 ```
 
+Budget two state arenas, the batch workspace and two FP32 vocabulary rows.
+The startup diagnostic reports their combined size for a supported bundle.
+Check waiting requests via `pending_requests` on `GET /v1/cke/batch-observation`.
+This snapshot can change between admission and slot observation.
+
 Run the Python command on the builder. Also compare without the replay
 flag to check the original prefill schedule. Replay uses generated decode
 arithmetic for every prompt row. It can make a cold request slower. On
@@ -338,12 +346,60 @@ a trailing newline versus cold prefill. That combination is rejected.
 A successful replay comparison says nothing about task quality or
 equivalence across all possible prompts.
 
+On a separate disposable worker, run the edited-history and queue probe.
+Use an artifact that exports both two-row decode and KV rewind. Adjust the
+byte budget to the artifact. Omit `--expect-rewind` to require a cold miss
+on a bundle without rewind support. Run the client in a second terminal.
+
+```sh
+CK_NATIVE_RAW_RESPONSES=1 CK_NATIVE_QUEUE_DEPTH=4 CK_NATIVE_BATCH2=replay \
+  CK_NATIVE_RESIDENT_SLOTS=2 CK_NATIVE_STATE_BYTES=6442450944 \
+  build/ck-host-v8 --server "$BUNDLE" --port 8080
+python -m server.native.batch_replay --port 8080 --expect-rewind
+```
+
+The probe requires actual shared decode during the edit, compares greedy
+responses to isolated owners and checks four concurrent requests. An early
+EOS can prevent overlap. Use the session certifier for KV and logit comparisons.
+For a rewind-capable worker, run the following separately on the builder.
+It replaces the last evaluated row and checks both slots against isolated
+execution for exact KV, logit and position agreement.
+
+```sh
+python version/v8/scripts/certify_batch_session_v8.py --bundle "$BUNDLE" \
+  --session-library build/libck_session_v8.so --max-extra-bytes 6442450944 --rewind
+```
+
 ### Check tool prompt parity before debugging generation
 
-For a Qwen3 bundle with suppressed thinking and one of the pinned chat
-template digests, regenerate the model library. The native worker uses a
-compiled chat contract and the C tool renderer. Python renders the exact
-publisher Jinja on the builder as an independent reference.
+Regenerate the library with the exact publisher template in the bundle.
+The generated protocol selects a bounded C adapter. The worker does not
+import Jinja or run a tool. The builder uses Jinja as a reference.
+
+| Circuit | Wire protocol | Scope |
+|---|---|---|
+| qwen3 | chatml_json_v1 | Pinned ChatML templates |
+| qwen38 | qwen_xml | Suppressed thinking, XML function and parameter tags |
+| nemotron_h | nemotron_toolcall_v1 | TOOLCALL JSON array, explicit /think and /no_think |
+| muse_glimmer_text | muse_atem_v1 | Recipient and invocation must agree, flat function definitions |
+
+The circuit pins the template digest. For the three new adapters the
+builder checks the protocol against the serving profile and extracts
+fixed prompt spans. Run `python -m server.native.protocol_codegen` after
+reviewing any change to those templates. Regenerate serving coverage,
+run `make test-native-responses-v8` and run the two-turn probe below.
+Use `CK_NATIVE_REQUIRE_TOOLS=1` on a normal templated worker to reject
+an unsupported bundle at startup.
+
+Use automatic choice and client-executed functions. Chat supports up to
+eight calls. Responses accepts one pending call. The worker buffers through
+EOS before releasing a structured call. It rejects unknown functions,
+duplicate argument keys and trailing text as executable calls. Keep
+argument validation and permission checks in the client. Namespace tools,
+strict JSON Schema, free-form reasoning before a call and alternate Qwen
+Code templates are outside this gate. Muse prompts with an explicit
+reasoning-effort override are unsupported. The Gemma tool DSL still
+requires Python serving.
 
 Start an isolated test worker with no other clients. Raw Responses mode
 is for this comparison only. Omit the tool preflight and batch flags.
@@ -352,6 +408,8 @@ is for this comparison only. Omit the tool preflight and batch flags.
 CK_NATIVE_RAW_RESPONSES=1 CK_NATIVE_RESIDENT_SLOTS=1 build/ck-host-v8 --server "$BUNDLE" --port 8080
 # On the builder, in another shell
 python -m server.native.tool_parity "$BUNDLE" --port 8080
+make bringup-checklist MODEL=qwen38 ACTION=verify \
+  BRINGUP_ARGS="--native-tool-bundle $BUNDLE --native-tool-port 8080"
 ```
 
 The probe sends a native Chat request with a one-token output budget.

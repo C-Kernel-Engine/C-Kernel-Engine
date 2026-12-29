@@ -335,6 +335,15 @@ class BatchSessionSchedulerTests(unittest.TestCase):
                 prefill(1, [4])
                 self.assertEqual(step(1, 1), (0, 2))
                 fresh_ticket = ctypes.c_uint64()
+                partial = session.ck_session_v8_batch2_resume_prefix
+                partial.argtypes = suspend.argtypes + [
+                    ctypes.c_int32, ctypes.c_int32, ctypes.POINTER(ctypes.c_uint64)]
+                # Invalid bounds, stale ticket and missing rewind must leave the slot parked.
+                for key, keep, end in ((old, 0, 3), (old, 3, 4), (old, 1, 1),
+                                       (old+1, 1, 3), (old, 1, 3)):
+                    self.assertEqual(partial(handle, 0, key, 2, keep, end,
+                                             ctypes.byref(fresh_ticket)), -1)
+                    self.assertEqual(fresh_ticket.value, 0)
                 for key, position, end in ((old+1, 2, 3), (old, 1, 3), (old, 2, 2)):
                     self.assertEqual(resume(handle, 0, key, position, end,
                                             ctypes.byref(fresh_ticket)), -1)
