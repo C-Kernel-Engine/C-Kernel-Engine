@@ -1523,7 +1523,7 @@ TEST_SUITES = {
     ),
     "generated_composition_training": TestSuite(
         "Generated Composition Claims and Shared Circuit Training Lowering", "training",
-        ROOT / "tests" / "test_v8_generated_composition_contract.py",
+        ROOT / "tests" / "test_v8_circuit_training_lowering.py",
         unittest_targets=("tests.test_v8_generated_composition_contract", "tests.test_v8_map_training_binding", "tests.test_v8_circuit_training_lowering", "tests.test_v8_training_float_inputs", "tests.test_v8_portable_training_runtime", "tests.test_v8_frozen_component_training"),
     ),
     "decision_native_frontend": TestSuite(
@@ -1845,6 +1845,10 @@ TEST_SUITES = {
     "tts_runtime_extent_contract": TestSuite(
         "TTS Runtime Extent IR Contract", "kernels",
         ROOT / "tests" / "test_v8_runtime_extent_contract.py",
+    ),
+    "v8_streamed_decoder": TestSuite(
+        "Streamed decoder provider parity and generated request composition", "kernels",
+        ROOT / "tests" / "test_v8_streamed_decoder.py", pytest=True, timeout_sec=600,
     ),
     "low_bit_projection": TestSuite(
         "GGUF low-bit generated projection parity and source spans", "kernels",

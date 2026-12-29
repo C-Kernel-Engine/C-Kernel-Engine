@@ -12,7 +12,7 @@ from threading import Thread
 import pytest
 
 from server.checked_chat import Chat, Handler, parse_output
-from server.opencode_acceptance import SOURCE, TEST, perform, verify
+from server.opencode_acceptance import SOURCE, TEST, TaskFailure, perform, verify
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -188,6 +188,29 @@ def test_client_success_requires_real_edit_test_and_answer(tmp_path):
     for invalid in (events[1:], events[:-1], events[:1] + events[2:], events + [events[0]]):
         with pytest.raises(ValueError):
             verify(invalid, tmp_path)
+
+
+def test_independent_retest_without_promoting_the_answer(tmp_path, monkeypatch):
+    (tmp_path / "test.py").write_text(TEST)
+    (tmp_path / "add.py").write_text(SOURCE)
+    perform(tmp_path, "change", {"expression": "a+b"})
+    events = [dict(type="tool_use", part=dict(tool=name, state=dict(status="completed", output=out)))
+              for name, out in (("code_change", "Saved"), ("code_testcode", "PASS"))]
+    events.append(dict(type="text", part=dict(text="The test passed successfully.")))
+    with pytest.raises(TaskFailure) as caught:
+        verify(events, tmp_path)
+    report = caught.value.report
+    assert report["independent_retest"] == "pass" and report["test_tool_passed"]
+    assert report["status"] == "fail" and not report["final_status"]
+    monkeypatch.setattr("server.opencode_acceptance.check", lambda _: pytest.fail("unexpected execution"))
+    for file in ("add.py", "test.py"):
+        path = tmp_path / file
+        valid = path.read_text()
+        path.write_text("unverified")
+        with pytest.raises(TaskFailure) as caught:
+            verify(events, tmp_path)
+        assert caught.value.report["independent_retest"] == "skipped"
+        path.write_text(valid)
 
 
 def test_slow_prefill_sends_heartbeats_until_completion():

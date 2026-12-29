@@ -3434,6 +3434,10 @@ def main(argv: list[str] | None = None) -> int:
                     1,
                 )
             code = code + "\n\n" + prefill_code
+            from sequence_state_contract_v8 import supports_kv_prefix_rewind
+            from sequence_state_codegen_v8 import emit_kv_prefix_rewind
+            if supports_kv_prefix_rewind(layout_obj, ir_obj, prefill_obj):
+                code += emit_kv_prefix_rewind()
             if args.prefill_layout is None:
                 code = _inject_decode_runtime_multimodal_fallback(code, layout_obj, ir_obj)
         elif (

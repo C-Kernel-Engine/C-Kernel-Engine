@@ -1926,6 +1926,7 @@ test-v8-qwen38-dense-contracts:
 test-v8-dense-vision-contracts:
 	@$(PYTHON) -m pytest -q \
 		tests/test_v8_vision_declarations.py \
+		tests/test_v8_xray_precision_sensitivity.py \
 		tests/test_v8_vision_checkpoint.py \
 		tests/test_v8_full_vision_xray.py \
 		tests/test_v8_visual_prefix.py \
@@ -4433,6 +4434,10 @@ performance-plan-gemv: $(BUILD_DIR)/libckernel_engine.so
 .PHONY: performance-plan-q6-slab
 performance-plan-q6-slab: $(BUILD_DIR)/libckernel_engine.so
 	@$(PYTHON) benchmarks/plan_q6_slab.py $(PLAN_ARGS)
+
+.PHONY: performance-plan-precision
+performance-plan-precision:
+	@$(PYTHON) benchmarks/plan_precision_sensitivity.py $(PLAN_ARGS)
 
 .PHONY: performance-plan-vision-tiles
 performance-plan-vision-tiles: $(BUILD_DIR)/libckernel_engine.so

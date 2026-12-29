@@ -316,6 +316,40 @@ class ExecutionTest(unittest.TestCase):
 
 
 class ExecutionOwnershipTests(unittest.TestCase):
+    def test_staged_main_merge_checks_topic_and_resolution(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+            def git(*args):
+                return subprocess.check_output(
+                    ["git", "-C", tmp, "-c", "user.name=Test", "-c", "user.email=test@example.org", *args],
+                    env=env,
+                )
+
+            git("init", "-q")
+            git("commit", "--allow-empty", "-qm", "base")
+            git("switch", "-qc", "topic")
+            source = "def step(scores): return int(scores.argmax())"
+            (root / "topic.py").write_text(source)
+            git("add", ".")
+            git("commit", "-qm", "topic")
+            git("switch", "-qc", "upstream", "HEAD^")
+            (root / "legacy.py").write_text(source)
+            git("add", ".")
+            git("commit", "-qm", "upstream")
+            git("update-ref", "refs/remotes/origin/main", "HEAD")
+            git("switch", "-q", "topic")
+            self.assertEqual(audit.staged_execution_base(git), "HEAD")
+            git("merge", "--no-commit", "upstream")
+            (root / "resolution.py").write_text(source)
+            git("add", ".")
+            base = audit.staged_execution_base(git)
+            found = audit.execution_changes(git, base, git("write-tree").decode().strip())
+            self.assertEqual({item["path"] for item in found}, {"topic.py", "resolution.py"})
+            git("update-ref", "refs/remotes/origin/main", "HEAD^")
+            self.assertEqual(audit.staged_execution_base(git), "HEAD")
+
     def test_reject_out_of_tree_schedulers_even_when_renamed(self):
         cases = [
             (
