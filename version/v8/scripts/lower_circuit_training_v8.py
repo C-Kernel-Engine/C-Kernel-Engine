@@ -14,8 +14,39 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 
 
+# The training kernels use contiguous geometry and FP32 external edges.
+# Accept only the checked source layouts whose entire span can be verified.
+def _pointwise_extent(kind, x, out, constants):
+    shape = x["shape"]
+    if (not shape or any(type(d) is not int or d <= 0 for d in shape)
+            or out["shape"] != shape or x["dtype"] != "fp32" or out["dtype"] != "fp32"):
+        raise ValueError("expected matching FP32 activation shapes")
+    n, width = math.prod(shape), shape[-1]
+    rows = n // width
+    if kind <= 2:
+        expected = dict(input_elements=n, output_elements=n)
+        if kind == 1:
+            expected.update(rows=rows, width=width)
+        else:
+            expected.update(n=n)
+    else:
+        prefix = "tanh_" if kind == 3 else "gelu_"
+        expected = dict(input_elements=n, output_elements=n, input_stride=width,
+                        output_stride=width, rows=rows)
+        if kind == 3:
+            expected.update(columns=width)
+        else:
+            expected.update(channels=width, scratch_elements=n)
+        expected = {prefix + key: val for key, val in expected.items()}
+    if n > 2147483647 or any(type(constants.get(k)) is not int or constants[k] != v
+                             for k, v in expected.items()):
+        raise ValueError("training activation requires a complete contiguous span")
+    return n
+
+
 def lower_circuit_training(
-    graph, weights, *, inputs, bindings, frozen, config, loss, activation_dtypes=None
+    graph, weights, *, inputs, bindings, frozen, config, loss, activation_dtypes=None,
+    bf16_saved_activations=(),
 ):
     """Lower declared buffers/edges and explicit input/parameter ownership to IR1.
 
@@ -25,11 +56,16 @@ def lower_circuit_training(
     from version.v8.scripts.map_training_binding_v8 import resolve_training_binding
 
     provider_maps = {m["id"]: m for m in training_registry()["kernels"]}
-    gradient_rules = json.loads(
+    gradient_document = json.loads(
         (ROOT / "version/v8/scripts/grad_rules_v8.json").read_text()
-    )["rules"]
+    )
+    gradient_rules = gradient_document["rules"]
+    pointwise = gradient_document["pointwise_training_rewrites"]
     from version.v8.scripts.native_entry_binding_v8 import resolve_entry_argument
 
+    if isinstance(bf16_saved_activations, str):
+        raise ValueError("provide a collection of BF16 activation operation IDs")
+    mixed = set(bf16_saved_activations)
     native_contexts = []
     activation_dtypes = activation_dtypes or {}
     frozen = set(frozen)
@@ -259,6 +295,51 @@ def lower_circuit_training(
                 continue
             if kernel not in provider_maps:
                 raise ValueError("unsupported circuit training provider: " + kernel)
+            storage = gradient_document["bf16_training_rewrites"].get(kernel)
+            if storage:
+                # Reuse the exact BF16 checked forward on FP32 master edges.
+                # The typed saved operands are local to this training operation.
+                ports = storage["ports"]
+                if (set(inputs) != set(ports) or set(outnames) != {"out"} or ws or p
+                        or any(t["dtype"] != "fp32" or t["shape"] != out["shape"]
+                               for t in [*inputs.values(), out])):
+                    raise ValueError("BF16 training requires matching FP32 master edges")
+                n = c.get("elements")
+                if (type(n) is not int or not 0 < n <= 2147483647 or n != out["numel"]
+                        or any(type(d) is not int or d <= 0 for d in out["shape"])):
+                    raise ValueError("invalid BF16 training extent")
+                names = ["input"] if len(ports) == 1 else ["left", "right"]
+                prefix = "unary_bf16_train_" if len(ports) == 1 else "binary_bf16_train_"
+                values = {key: inputs[port] for key, port in zip(names, ports, strict=True)}
+                aux = {}
+                for key in ["saved_" + k for k in names] + ["packed", "stage"]:
+                    tid = f"aux.activation.{name}.{key}"
+                    if tid in tensors:
+                        raise ValueError("saved activation identity collision")
+                    aux[key] = ref(tid, [n], "aux", dtype="bf16", grad=False)
+                op = emit(name, prefix + "forward", values, out, dict(n=n, kind=storage["kind"]),
+                          prefix + "backward", saved={k: v for k, v in aux.items() if k.startswith("saved_")})
+                op["dataflow"]["outputs"].update(aux)
+                continue
+            if kernel in pointwise and (name in mixed or kernel != "gelu_rows_erf_checked_f32"):
+                if set(inputs) != {"input"} or set(outnames) != {"output"} or ws or p:
+                    raise ValueError("unexpected training activation ports")
+                kind = pointwise[kernel]
+                n = _pointwise_extent(kind, inputs["input"], out, c)
+                prefix = "activation_train_f32_"
+                saved = inputs
+                if name in mixed:
+                    mixed.remove(name)
+                    prefix = "activation_train_bf16_"
+                    tid = "aux.activation." + name
+                    if tid in tensors:
+                        raise ValueError("saved activation identity collision")
+                    saved = dict(saved_input=ref(tid, [n], "aux", dtype="bf16", grad=False))
+                op = emit(name, prefix + "forward", inputs, out, dict(n=n, kind=kind),
+                          prefix + "backward", saved=saved)
+                if "saved_input" in saved:
+                    op["dataflow"]["outputs"].update(saved)
+                continue
             binding = resolve_training_binding(
                 provider_maps[kernel],
                 gradient_rules,
@@ -540,6 +621,8 @@ def lower_circuit_training(
                 )
                 continue
             raise ValueError("unsupported circuit training provider: " + kernel)
+    if mixed:
+        raise ValueError(f"unsupported BF16 saved activations: {sorted(mixed)}")
     return dict(
         format="ir1-train-v7",
         version=1,

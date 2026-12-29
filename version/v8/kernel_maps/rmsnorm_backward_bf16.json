@@ -1,0 +1,187 @@
+{
+  "id": "rmsnorm_backward_bf16",
+  "op": "rmsnorm_backward_bf16",
+  "operation_interface": "rmsnorm_backward_bf16.v1",
+  "variant": "bf16",
+  "quant": {
+    "weight": "none",
+    "activation": "bf16",
+    "output": "bf16"
+  },
+  "inputs": [
+    {
+      "name": "d_output",
+      "dtype": "bf16",
+      "shape": [
+        "tokens",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "input",
+      "dtype": "bf16",
+      "shape": [
+        "tokens",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "gamma",
+      "dtype": "fp32",
+      "shape": [
+        "d_model"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "rstd_cache",
+      "dtype": "fp32",
+      "shape": [
+        "tokens"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "d_input",
+      "dtype": "bf16",
+      "shape": [
+        "tokens",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_gamma",
+      "dtype": "fp32",
+      "shape": [
+        "d_model"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "tokens",
+    "d_model",
+    "aligned_embed_dim"
+  ],
+  "modes": {
+    "training": true,
+    "backward": true,
+    "inference": false
+  },
+  "impl": {
+    "function": "rmsnorm_backward_bf16",
+    "c_declaration": "void rmsnorm_backward_bf16(const uint16_t *d_output, const uint16_t *input, const float *gamma, const float *rstd_cache, uint16_t *d_input, float *d_gamma, int tokens, int d_model, int aligned_embed_dim);",
+    "sources": [
+      "src/kernels/rmsnorm_kernels_bf16.c"
+    ],
+    "variants": [
+      {
+        "name": "default",
+        "requires": [],
+        "compile_flags": []
+      }
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "d_output",
+        "source": "activation:d_output",
+        "cast": "const uint16_t *",
+        "ports": [
+          "input:d_output"
+        ]
+      },
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const uint16_t *",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "gamma",
+        "source": "activation:gamma",
+        "cast": "const float *",
+        "ports": [
+          "input:gamma"
+        ]
+      },
+      {
+        "name": "rstd_cache",
+        "source": "activation:rstd_cache",
+        "cast": "const float *",
+        "ports": [
+          "input:rstd_cache"
+        ]
+      },
+      {
+        "name": "d_input",
+        "source": "output:d_input",
+        "cast": "uint16_t *",
+        "ports": [
+          "output:d_input"
+        ]
+      },
+      {
+        "name": "d_gamma",
+        "source": "output:d_gamma",
+        "cast": "float *",
+        "ports": [
+          "output:d_gamma"
+        ]
+      },
+      {
+        "name": "tokens",
+        "source": "runtime:tokens"
+      },
+      {
+        "name": "d_model",
+        "source": "runtime:d_model"
+      },
+      {
+        "name": "aligned_embed_dim",
+        "source": "runtime:aligned_embed_dim"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_provider_gradients.py"
+    ]
+  },
+  "notes": "RMS normalization with FP32 scale, reciprocal RMS and scale gradient. Requires aligned_embed_dim >= d_model."
+}

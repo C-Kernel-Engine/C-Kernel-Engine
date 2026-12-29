@@ -483,6 +483,7 @@ SRCS    := src/backend_native.c \
 	           src/kernels/gelu_rows_tanh_checked.c \
 	           src/kernels/gelu_rows_erf_checked.c \
 	           src/kernels/head_backward.c \
+	           src/kernels/activation_train.c \
 	           src/kernels/projection_bf16_train.c \
 	           src/kernels/packed_projection_train.c \
 	           src/kernels/grouped_cross_entropy.c \

@@ -3,6 +3,7 @@
  * Only FP32 activations are differentiated. Decode one block at a time. */
 #include "ckernel_engine.h"
 #include "ckernel_quant.h"
+#include <math.h>
 #include <string.h>
 
 static int finite_array(const float *x, size_t n)
@@ -15,13 +16,43 @@ static int finite_array(const float *x, size_t n)
     return 1;
 }
 
+/* GGML pairs the low half with the high half of each scale group.
+ * This is distinct from the adjacent nibble layout in ModelOpt rows. */
+static int unpack_fp4(const unsigned char *data, float *w, int nv, float tensor_scale)
+{
+    static const float e2m1[16] = {
+        0, .5f, 1, 1.5f, 2, 3, 4, 6, -0.f, -.5f, -1, -1.5f, -2, -3, -4, -6
+    };
+    const int groups = nv ? 4 : 1, half = nv ? 8 : 16;
+    const unsigned char *pairs = data + groups;
+    for (int g = 0; g < groups; ++g) {
+        unsigned raw = data[g];
+        float scale;
+        if (nv) {
+            if (raw >= 127) return -3;  /* unsigned finite E4M3 */
+            int e = (int)(raw >> 3), m = raw & 7;
+            scale = (e ? ldexpf((float)(8 + m), e - 10) : (float)m / 512) * tensor_scale;
+        } else {
+            if (raw == 255) return -3;  /* reserved E8M0 exponent */
+            scale = ldexpf(1.f, (int)raw - 127);
+        }
+        for (int j = 0; j < half; ++j) {
+            unsigned pair = *pairs++;
+            w[j] = scale * e2m1[pair & 15];
+            w[j + half] = scale * e2m1[pair >> 4];
+        }
+        w += 2 * half;
+    }
+    return 0;
+}
+
 static int project(const float *src, const int32_t *packed, float *dst,
                    size_t rows, size_t width, size_t channels, size_t words,
                    int format, int backward)
 {
     /* GGML type IDs, independent of the engine dtype enumeration. */
     size_t lanes, bytes;
-    void (*decode)(const void *, float *, size_t);
+    void (*decode)(const void *, float *, size_t) = NULL;
     union {
         block_q4_0 q40; block_q4_1 q41; block_q5_0 q50; block_q5_1 q51;
         block_q8_0 q80; block_q4_K q4k; block_q5_K q5k; block_q6_K q6k;
@@ -35,6 +66,8 @@ static int project(const float *src, const int32_t *packed, float *dst,
         case 12: lanes = 256; bytes = sizeof(block.q4k); decode = dequant_q4_k_row; break;
         case 13: lanes = 256; bytes = sizeof(block.q5k); decode = dequant_q5_k_row; break;
         case 14: lanes = 256; bytes = sizeof(block.q6k); decode = dequant_q6_k_row; break;
+        case 39: lanes = 32; bytes = 17; break; /* GGML MXFP4 */
+        case 40: lanes = QK_NVFP4; bytes = sizeof(block_nvfp4); break;
         default: return -1;
     }
     const uint32_t one = 1;
@@ -45,7 +78,8 @@ static int project(const float *src, const int32_t *packed, float *dst,
         rows > SIZE_MAX / sizeof(float) / channels) return -1;
 
     size_t blocks = width / lanes, length = channels * blocks * bytes;
-    if (length > 1048576 || words != 1 + (length + 3) / 4) return -2;
+    const size_t extra = format == 40 ? sizeof(float) : 0;
+    if (length > 1048576 - extra || words != 1 + (length + extra + 3) / 4) return -2;
     size_t in = rows * (backward ? channels : width);
     size_t out = rows * (backward ? width : channels);
     uintptr_t a = (uintptr_t)src, b = (uintptr_t)packed, c = (uintptr_t)dst;
@@ -56,12 +90,22 @@ static int project(const float *src, const int32_t *packed, float *dst,
         packed[0] != format || !finite_array(src, in)) return -1;
 
     const unsigned char *data = (const unsigned char *)(packed + 1);
+    float tensor_scale = 1.f;
+    if (extra) {
+        memcpy(&tensor_scale, data, sizeof(float));
+        if (!finite_array(&tensor_scale, 1) || tensor_scale <= 0) return -3;
+        data += extra;
+    }
     memset(dst, 0, out * sizeof(float));
     for (size_t j = 0; j < channels; ++j) {
         for (size_t k = 0; k < width; k += lanes, data += bytes) {
             float w[256];
-            memcpy(&block, data, bytes);
-            decode(&block, w, lanes);
+            if (decode) {
+                memcpy(&block, data, bytes);
+                decode(&block, w, lanes);
+            } else if (unpack_fp4(data, w, format == 40, tensor_scale)) {
+                return -3;
+            }
             if (!finite_array(w, lanes)) return -3;
             for (size_t r = 0; r < rows; ++r) {
                 size_t x = r * width + k, y = r * channels + j;

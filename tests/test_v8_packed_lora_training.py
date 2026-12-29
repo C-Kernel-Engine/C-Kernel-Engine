@@ -37,9 +37,9 @@ def graph(width):
     return ir
 
 
-def attach(quant, packed, width):
+def attach(quant, packed, width, **kwargs):
     return attach_packed_lora(graph(width), target="bridge", rank=2, alpha=3,
-                              name="demo", quant=quant, packed=packed)
+                              name="demo", quant=quant, packed=packed, **kwargs)
 
 
 class PackedLoRA(unittest.TestCase):
@@ -64,13 +64,31 @@ class PackedLoRA(unittest.TestCase):
     def test_generated_q6_k(self):
         self.certify("q6_k")
 
+    def test_generated_small_blocks(self):
+        for quant in ("q4_0", "q4_1", "q5_0", "q5_1"):
+            with self.subTest(quant=quant):
+                self.certify(quant)
+
+    def test_generated_mxfp4(self):
+        self.certify("mxfp4")
+
+    def test_generated_nvfp4(self):
+        self.certify("nvfp4")
+
+    def test_explicit_tensor_scale(self):
+        for scale in (None, 0, -1, float("nan"), float("inf"), 1e-50, True):
+            with self.assertRaises(ValueError):
+                attach("nvfp4", bytes(4 * 36), 64, tensor_scale=scale)
+        with self.assertRaises(ValueError):
+            attach("mxfp4", bytes(4 * 17), 32, tensor_scale=1.)
+
     def test_adapter_only(self):
         self.certify("q4_k", adapter_only=True)
 
     def certify(self, quant, adapter_only=False, muon=False):
         rng = np.random.default_rng(1534)
         width = FORMATS[quant][1]
-        if quant in ("q5_k", "q6_k"):
+        if quant not in ("q4_k", "q8_0"):
             # Scale the wider code ranges to keep the training probe away from saturation.
             divisor = 1024 if quant == "q6_k" else 256
             packed, logical = zip(*(block(quant, rng, divisor) for _ in range(4)))
@@ -88,7 +106,11 @@ class PackedLoRA(unittest.TestCase):
                     raw.extend((pairs[:, :32] | (pairs[:, 32:] << 4)).tobytes())
                 else:
                     raw.extend(struct.pack("<e", 1/128) + (q.astype("b") - 8).tobytes())
-        ir, spec = attach(quant, bytes(raw), width)
+        options = {}
+        if quant == "nvfp4":
+            options["tensor_scale"] = .375
+            weights *= .375
+        ir, spec = attach(quant, bytes(raw), width, **options)
         if adapter_only:
             for op in ir["ops"]:
                 for weight in op.get("weights", {}).values():
@@ -120,7 +142,7 @@ class PackedLoRA(unittest.TestCase):
             update = x @ p["lora.demo.a"].T @ p["lora.demo.b"].T
             return (base + update * p["lora.demo.scale"]) @ p["score"].T
 
-        rate = {"q4_k": .01, "q5_k": .005, "q6_k": .01, "q8_0": .02}[quant]
+        rate = {"q4_k": .01, "q5_k": .005, "q6_k": .01, "mxfp4": .01, "nvfp4": .01, "q8_0": .02}.get(quant, .015)
         certify_training(self, ir2, training_registry(), values,
                          {"lora.demo.a", "lora.demo.b"} | (set() if adapter_only else {"up", "score"}), oracle,
                          optimizer_factory=optimizer_factory,
@@ -134,6 +156,18 @@ class PackedLoRA(unittest.TestCase):
 
 def block(quant, rng, divisor=64):
     """Pack known logical codes independently of the C decoder."""
+    if quant in ("mxfp4", "nvfp4"):
+        # Explicit real scale values independent of the native bit decoder.
+        if quant == "nvfp4":
+            header, scales = bytes([1, 16, 21, 24]), [1/512, 1/32, 13/256, 1/16]
+        else:
+            exponent = int(rng.integers(-6, -3))
+            header, scales = bytes([127 + exponent]), [2. ** exponent]
+        codes = rng.integers(0, 16, (len(scales), FORMATS[quant][1] // len(scales)), dtype="u1")
+        lo, hi = np.split(codes, 2, axis=1)
+        magnitude = np.array([0., .5, 1., 1.5, 2., 3., 4., 6.])[codes % 8]
+        logical = np.where(codes < 8, magnitude, -magnitude) * np.array(scales)[:, None]
+        return header + (lo | (hi << 4)).tobytes(), logical.ravel()
     scale = struct.pack("<e", 1 / divisor)
     if quant == "q8_0":
         q = rng.integers(-127, 128, 32, dtype="b")
@@ -211,7 +245,11 @@ def test_generated_packed_projection_adjoint(tmp_path):
     for quant, (tag, lanes, _) in FORMATS.items():
         blocks, codes = zip(*(block(quant, rng) for _ in range(9)))
         weights = np.concatenate(codes).reshape(3, 3 * lanes)
-        raw = struct.pack("<i", tag) + b"".join(blocks)
+        raw = struct.pack("<i", tag)
+        if quant == "nvfp4":
+            raw += struct.pack("<f", .375)
+            weights *= .375
+        raw += b"".join(blocks)
         words = np.frombuffer(raw + bytes(-len(raw) % 4), dtype="<i4")
         for direction, matrix in (("forward", weights.T), ("backward", weights)):
             run = runners[direction]
@@ -227,6 +265,16 @@ def test_generated_packed_projection_adjoint(tmp_path):
                 bad[pos] = value
                 assert run(*bad) < 0, (quant, direction, pos)
                 np.testing.assert_array_equal(out, 123.)
+            if quant in ("mxfp4", "nvfp4"):
+                bad = args.copy()
+                corrupt = words.copy()
+                corrupt.view("u1")[8 if quant == "nvfp4" else 4] = 255
+                bad[1] = corrupt.ctypes.data_as(C.POINTER(C.c_int32))
+                assert run(*bad) < 0
+                if quant == "nvfp4":
+                    corrupt[:] = words
+                    corrupt[1] = 0
+                    assert run(*bad) < 0
             for _ in range(2):
                 assert run(*args) == 0, (quant, direction)
                 np.testing.assert_allclose(out, x @ matrix, atol=3e-5, rtol=3e-5)
