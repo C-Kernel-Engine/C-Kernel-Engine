@@ -1,5 +1,7 @@
 var NAVTREEINDEX16 =
 {
+"gelu__kernels__bf16_8c.html":[2,0,1,1,82],
+"gelu__kernels__bf16_8c.html#a6dc372b7ca52037556aaaa6c8aadf642":[2,0,1,1,82,1],
 "gelu__kernels__bf16_8c.html#a79b99577c3b4e080aa37e41ffa43c46f":[2,0,1,1,82,0],
 "gelu__kernels__bf16_8c.html#a9f5d586b285fab4efe8b7223748f9d00":[2,0,1,1,82,2],
 "gelu__kernels__bf16_8c_source.html":[2,0,1,1,82],
@@ -247,7 +249,5 @@ var NAVTREEINDEX16 =
 "gemm__kernels__gguf__lowbit_8c.html#ad89f87e0ec02b6dd9ed81b35611f6a9b":[2,0,1,1,92,14],
 "gemm__kernels__gguf__lowbit_8c.html#adac3444343b942872dd27d12d8302d17":[2,0,1,1,92,10],
 "gemm__kernels__gguf__lowbit_8c.html#addb50d383dcd12f432b971e2739d0ffb":[2,0,1,1,92,20],
-"gemm__kernels__gguf__lowbit_8c.html#ae1d8db84d503943c08fa564bee8abcdd":[2,0,1,1,92,0],
-"gemm__kernels__gguf__lowbit_8c.html#ae544e90606fa70fbdc7626690584a48a":[2,0,1,1,92,9],
-"gemm__kernels__gguf__lowbit_8c_source.html":[2,0,1,1,92]
+"gemm__kernels__gguf__lowbit_8c.html#ae1d8db84d503943c08fa564bee8abcdd":[2,0,1,1,92,0]
 };

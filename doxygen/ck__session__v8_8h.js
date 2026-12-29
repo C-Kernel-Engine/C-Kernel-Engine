@@ -65,6 +65,7 @@ var ck__session__v8_8h =
     [ "ck_session_v8_decode", "ck__session__v8_8h.html#a1b94f8066481ddb1fe895c08d2e49b08", null ],
     [ "ck_session_v8_enable_resident_slots", "ck__session__v8_8h.html#a911d429d509d03113fdc3376e7bbf777", null ],
     [ "ck_session_v8_encode", "ck__session__v8_8h.html#aa364837eac8585e557f9f155b363a144", null ],
+    [ "ck_session_v8_encode_counted", "ck__session__v8_8h.html#a3d7e77b5f7fbeb5b1019570957a88683", null ],
     [ "ck_session_v8_encode_prompt_ids", "ck__session__v8_8h.html#a54bbdde8e5f6dbd76eb40b4ce006b4d2", null ],
     [ "ck_session_v8_format_chat", "ck__session__v8_8h.html#a772e200b97037aae7c5584914b6676be", null ],
     [ "ck_session_v8_format_turns", "ck__session__v8_8h.html#a0ae94b9ffb1ffa53410a79b6c5188dcf", null ],

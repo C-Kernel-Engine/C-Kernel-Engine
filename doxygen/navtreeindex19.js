@@ -1,5 +1,7 @@
 var NAVTREEINDEX19 =
 {
+"globals_d.html":[2,1,0,4],
+"globals_defs.html":[2,1,6],
 "globals_defs.html":[2,1,6,0],
 "globals_defs_a.html":[2,1,6,1],
 "globals_defs_b.html":[2,1,6,2],
@@ -247,7 +249,5 @@ var NAVTREEINDEX19 =
 "hyper__connection__kernels_8c.html#afac10cd3b8fd76b0abe4d3dc71fe7982":[2,0,1,1,126,4],
 "hyper__connection__kernels_8c_source.html":[2,0,1,1,126],
 "image__hwc__conv__checked_8c.html":[2,0,1,1,127],
-"image__hwc__conv__checked_8c.html#a5c3c4e41fc0a19d1f66025605374e5c0":[2,0,1,1,127,0],
-"image__hwc__conv__checked_8c.html#a9c425fcd13c3cbd041f28aa0d7cc02fd":[2,0,1,1,127,5],
-"image__hwc__conv__checked_8c.html#a9cd978b2fcad8771fd42c66d6ac0d272":[2,0,1,1,127,2]
+"image__hwc__conv__checked_8c.html#a5c3c4e41fc0a19d1f66025605374e5c0":[2,0,1,1,127,0]
 };

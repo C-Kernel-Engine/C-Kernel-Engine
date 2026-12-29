@@ -166,6 +166,7 @@ var attention__kernels_8c =
     [ "ck_attention_strict_unfused_f16_enabled", "attention__kernels_8c.html#a47d881cfe1bcc1937d01532e4da0b135", null ],
     [ "ck_attention_thread_cap", "attention__kernels_8c.html#ac27ef3171bf5420793b5a11d6fb46d47", null ],
     [ "ck_attention_threadpool_disabled", "attention__kernels_8c.html#ac9afa0f9b0061330f7ea12d0f1472068", null ],
+    [ "ck_attention_tile_max", "attention__kernels_8c.html#af25b94087c36b0546d4eade3453c5b2c", null ],
     [ "ck_attention_trace", "attention__kernels_8c.html#aa38ebd7a7c8563f72ccae4a2090cf972", null ],
     [ "ck_attention_trace_float", "attention__kernels_8c.html#a285ef4d8ae783bf516966485ee8e6c75", null ],
     [ "ck_attention_trace_query", "attention__kernels_8c.html#a8e5b7b50223b9abd0d109e515e6aca1b", null ],
