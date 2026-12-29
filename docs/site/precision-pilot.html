@@ -1310,6 +1310,7 @@ file and MODEL_DIR to a fresh directory. Use a separate Python process per model
 <pre><code class="language-sh">export CK_NUM_THREADS=4 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 python version/v8/scripts/ck_run_v8.py run &quot;$GGUF&quot; --run &quot;$MODEL_DIR&quot; --context-len 128 --generate-only
 LD_LIBRARY_PATH=&quot;$MODEL_DIR&quot; taskset -c 6-9 python benchmarks/xray_text_precision.py &quot;$MODEL_DIR&quot; --out probe.json
+make build/libck_session_v8.so
 LD_LIBRARY_PATH=&quot;$MODEL_DIR&quot; taskset -c 6-9 python benchmarks/xray_text_precision.py &quot;$MODEL_DIR&quot; --sequence-steps 32 --out sequence.json
 python benchmarks/plan_precision_sensitivity.py --report sequence.json --record
 </code></pre>

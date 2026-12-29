@@ -10,6 +10,7 @@ import tempfile
 
 import numpy as np
 
+from benchmarks.native_feedback import greedy_replay
 from version.v8.scripts.performance_ledger_v8 import canonical, digest
 
 CALIBRATION = ("After the rain the path was wet and the sun broke through the clouds.",
@@ -105,11 +106,13 @@ def evaluate(lib, config, tmp, calibrate, qdq, steps):
             raise ValueError("indistinguishable answer tokens")
         tasks.append((ids, first, answer))
 
+    runtime = ct.CDLL(str(Path(__file__).resolve().parents[1] / "build/libck_session_v8.so"))
+
     def stream(ids, quantized, generate=0):
         lib.ck_model_kv_cache_reset()
         history = []
-        for i in range(len(ids) + max(0, generate-1)):
-            token = ids[i] if i < len(ids) else int(logits.argmax())
+
+        def observe(token):
             if quantized and token not in cache:
                 # A divergent continuation introduced a token absent from the
                 # baseline. Recover its embedding and rebuild the perturbed prefix.
@@ -119,8 +122,14 @@ def evaluate(lib, config, tmp, calibrate, qdq, steps):
                     step(old, qdq(cache[old], *scale))
             logits = step(token, qdq(cache[token], *scale) if quantized else None)
             history.append(token)
-            if not generate or i >= len(ids)-1:
+            return logits
+
+        for token in ids:
+            logits = observe(token)
+            if not generate:
                 yield logits
+        if generate:
+            yield from greedy_replay(runtime, logits, generate, observe)
 
     def run(quantized):
         losses, predictions, answers, generations = [], [], [], []
@@ -129,10 +138,10 @@ def evaluate(lib, config, tmp, calibrate, qdq, steps):
                 losses.append(nll(logits, label))
                 predictions.append(int(logits.argmax()))
         for ids, choices, answer in tasks:
-            final = list(stream(ids, quantized, 1))[0]
+            final = list(stream(ids, quantized))[-1]
             answers.append(int(final[choices].argmax()) == answer)
         for ids in seeds:
-            generations.append([int(x.argmax()) for x in stream(ids, quantized, steps)])
+            generations.append(list(stream(ids, quantized, steps)))
         return dict(perplexity=float(np.exp(np.mean(losses))), losses=losses, predictions=predictions,
                     correct=sum(answers), answers=answers, generations=generations)
 
