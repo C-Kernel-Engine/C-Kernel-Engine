@@ -221,3 +221,66 @@ def resolve_sequence_state_contract(
             cursor = (cursor + row["size"] + 63) & ~63
         result["arena_bytes"] = cursor
     return result
+
+
+def supports_kv_prefix_rewind(layout, decode, prefill):
+    """Only full, position-indexed FP32 KV stores with bounded decode reads.
+
+    Both phases must use the checked layer-major layout. An unknown cache
+    accessor, rolling window or recurrent region needs a separate proof.
+    """
+    config = dict(decode.get("config", {}))
+    config.update(layout.get("config") or {})
+    state = resolve_sequence_state_contract(layout, config, decode.get("operations", []))
+    if not state or "recurrent_conv_state_bytes" in state:
+        return False
+    keys = ("num_layers", "num_kv_heads", "max_seq_len", "head_dim")
+    dims = [config.get(key) for key in keys]
+    if any(type(d) is not int or d <= 0 for d in dims):
+        return False
+    layers, heads, capacity, width = dims
+    kv = next(b for b in layout["memory"]["activations"]["buffers"] if b["name"] == "kv_cache")
+    shape = [layers, 2, heads, capacity, width]
+    if kv.get("dtype") != "fp32" or kv.get("shape") != str(shape) or kv["size"] != 4 * prod(shape):
+        return False
+    if (config.get("sliding_window") or config.get("uses_vision")
+            or config.get("uses_cross_attention") or config.get("num_seqs", 1) != 1):
+        return False
+    for ir, store, cursor in ((decode, "kv_cache_store", "pos"),
+                              (prefill, "kv_cache_store_batch_f32", "start_pos")):
+        cfg = ir.get("config", {})
+        if ([cfg.get(k) for k in keys] != dims or cfg.get("num_seqs", 1) != 1
+                or cfg.get("sliding_window") or cfg.get("uses_vision")
+                or cfg.get("uses_cross_attention") or cfg.get("_template_uses_persistent_cross_kv_cache")):
+            return False
+        written, read = [], []
+        for op in ir.get("operations", []):
+            args = {a.get("name"): a.get("expr", "") for a in op.get("args", [])}
+            causal = ir is prefill and op.get("op") == "attn"
+            accesses_kv = any(a.get("buffer_ref") == "kv_cache" or
+                              "kv_cache" in str(a.get("expr", "")).lower()
+                              for a in op.get("args", []))
+            if not causal and not accesses_kv:
+                continue
+            abi = op.get("call_abi", {})
+            kernel = abi.get("kernel_id")
+            if abi.get("owner") != "kernel_map" or kernel != op.get("function"):
+                return False
+            if causal:
+                if accesses_kv or kernel != "attention_forward_causal_head_major_gqa_flash_strided":
+                    return False
+                read.append(op.get("layer"))
+            elif kernel == store:
+                if args.get(cursor) != "model->pos" or args.get("max_seq_len") != str(capacity):
+                    return False
+                if ir is decode and len(written) != len(read):
+                    return False
+                written.append(op.get("layer"))
+            elif (ir is decode and kernel == "attention_forward_decode_head_major_gqa_flash"
+                  and args.get("kv_tokens") == "model->pos + 1" and len(written) == len(read) + 1):
+                read.append(op.get("layer"))
+            else:
+                return False
+        if len(written) != layers or written != list(range(layers)) or read != written:
+            return False
+    return True
