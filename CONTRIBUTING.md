@@ -94,7 +94,10 @@ Use `generated-e2e` with the same stream ID only when the
 [completion evidence](version/v8/testing/README.md#generated-c-completion)
 is present. For changes without a model capability, use
 `Execution: infrastructure <reason>`. Changes to circuit or model map JSON
-require a record. Documentation-only PRs may omit the line.
+require a record. External dependencies in changed benchmark harnesses
+also require partial tracking until candidate and oracle are separated.
+Follow the [native execution gate](version/v8/testing/README.md#native-execution-gate)
+before claiming completion. Documentation-only PRs may omit the line.
 
 Run the same check locally against committed files.
 
