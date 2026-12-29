@@ -1,12 +1,19 @@
 """Muse Glimmer 1.5 direct GGUF decoder contracts."""
 
 import os
+import subprocess
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
 from benchmarks import run_muse_glimmer_gguf_v8 as muse
+
+
+@pytest.fixture(scope="module", autouse=True)
+def native_sampler():
+    # Even the synthetic decoders exercise the real feedback loop.
+    subprocess.run(["make", "build/libck_session_v8.so"], cwd=muse.ROOT, check=True)
 
 
 def test_greedy_consumes_prompt_once_and_stops_on_eot():

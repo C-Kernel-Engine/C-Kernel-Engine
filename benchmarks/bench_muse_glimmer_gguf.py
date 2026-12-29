@@ -1,6 +1,7 @@
 """Run the same prefill and 8 decode steps as bench_muse_glimmer_llama.cpp."""
 
 import argparse
+import ctypes as ct
 import hashlib
 import json
 import statistics
@@ -13,6 +14,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "benchmarks"))
 from run_muse_glimmer_gguf_v8 import Decoder, bind_engine
+from native_feedback import greedy_replay
 sys.path.insert(0, str(ROOT / "version/v8/scripts"))
 from performance_planner_v8 import gqa_ring_plan
 import runtime_ledger as ledger
@@ -115,6 +117,7 @@ def main():
     if trials < 1:
         parser.error("expected positive trials")
     lib = bind_engine(args.library.resolve())
+    sampler = ct.CDLL(str(ROOT / "build/libck_session_v8.so"))
     reader = gguf.GGUFReader(args.model)
     results = []
     prompt = [200000, *range(951, 982)]
@@ -133,11 +136,17 @@ def main():
             decoder.step(prompt[offset:offset+256], logits=False)
             offset += 256
         outputs.append(decoder.step(prompt[offset:]))
-        ids = [int(np.argmax(outputs[-1]))]
-        mid = time.perf_counter()
-        for _ in range(8):
-            outputs.append(decoder.step(ids[-1:]))
-            ids.append(int(np.argmax(outputs[-1])))
+
+        mid = None
+
+        def decode(token):
+            nonlocal mid
+            if mid is None:
+                mid = time.perf_counter()
+            outputs.append(decoder.step([token]))
+            return outputs[-1]
+
+        ids = greedy_replay(sampler, outputs[0], 9, decode)
         end = time.perf_counter()
         after = scheduler_counts() if args.pair_default else None
         scores = np.stack(outputs)

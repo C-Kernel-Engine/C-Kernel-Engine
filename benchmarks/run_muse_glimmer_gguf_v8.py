@@ -12,6 +12,11 @@ from pathlib import Path
 
 import numpy as np
 
+if __package__:
+    from .native_feedback import greedy_replay
+else:
+    from native_feedback import greedy_replay
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -389,14 +394,8 @@ def generate(decoder, ids, count, stops):
     for start in range(0, last_chunk, 256):
         decoder.step(ids[start : start + 256], logits=False)
     ids = ids[last_chunk:]
-    generated = []
-    for _ in range(count):
-        token = int(np.argmax(decoder.step(ids)))
-        ids = [token]
-        generated.append(token)
-        if token in stops:
-            break
-    return generated
+    sampler = ct.CDLL(str(ROOT / "build/libck_session_v8.so"))
+    return greedy_replay(sampler, decoder.step(ids), count, lambda t: decoder.step([t]), stops)
 
 
 def main():

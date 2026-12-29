@@ -280,3 +280,17 @@ def test_storage_reductions_match_each_phase_and_detect_drift(catalog):
     with pytest.raises(RuntimeError, match="out_proj.decode"):
         bind_storage_reduction({"op": "out_proj", "kernel": "gemm_nt_q5_k"},
                                providers["gemm_nt_q5_k"], decode, "decode")
+
+
+@pytest.mark.parametrize("phase", ["prefill", "decode"])
+def test_quantized_hybrid_projections_require_active_reductions(catalog, phase):
+    # A phase-agnostic inventory can count inactive BF16 oracle contracts.
+    config = dict(arch="qwen38", model_type="qwen38", dtype="fp32",
+                  prefer_q8_0_contract=True, recurrent_qkv_weight_dtype="q6_k")
+    circuit = _expand_numerical_operations(_load_builtin_template_doc("qwen38"), config)
+    check_circuit_reductions(circuit, catalog, phase=phase, config=config)
+    for op in ("k_proj", "recurrent_gate_proj", "mlp_down", "logits"):
+        broken = json.loads(json.dumps(circuit))
+        broken["storage_reductions"]["projection"].remove(op)
+        with pytest.raises(RuntimeError, match=op):
+            check_circuit_reductions(broken, catalog, phase=phase, config=config)
