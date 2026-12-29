@@ -25,15 +25,13 @@
 #endif
 #include <math.h>
 #include <stdlib.h>
+#include <stdatomic.h>
 #include <string.h>
 
 #include "ck_threadpool.h"
 #include "ckernel_quant.h"
 
-void gemv_q4_k_q8_k_avx2(float *y,
-                         const void *W,
-                         const void *x_q8,
-                         int M, int K);
+#include "checked_q4_k_activation.h"
 
 void gemv_q4_k_q8_k_vnni(float *y,
                          const void *W,
@@ -448,12 +446,14 @@ void gemv_q4_k_q8_k_ref(float *y,
 
 static int ck_q4k_q8k_force_ref(void)
 {
-    static int cached = -1;
-    if (cached < 0) {
+    static atomic_int cached = -1;
+    int value = atomic_load_explicit(&cached, memory_order_relaxed);
+    if (value < 0) {
         const char *env = getenv("CK_DEBUG_Q4K_Q8_REF");
-        cached = (env && env[0] && env[0] != '0') ? 1 : 0;
+        value = env && env[0] && env[0] != '0';
+        atomic_store_explicit(&cached, value, memory_order_relaxed);
     }
-    return cached;
+    return value;
 }
 
 /* ============================================================================
@@ -587,9 +587,42 @@ typedef struct {
     int M_out;
     int N_batch;
     int K;
-    int blocks_per_vec;
     int blocks_per_row;
 } gemm_q4_k_q8_k_work_t;
+
+static void q4_batch_range(float *y, int stride, const block_q4_K *w,
+                           const block_q8_K *x, int rows, int cols, int k)
+{
+    const int nb = k / QK_K;
+    int r = 0;
+#if defined(__AVX512VNNI__) && defined(__AVX512VL__) && defined(__AVX512BW__) && !defined(CK_NO_AVX512_VNNI)
+    extern int ck_q4_vnni_panel16(float *, int, const block_q4_K *, const block_q8_K *,
+                                  int, int, int);
+    if (rows >= 16 && cols >= 16 && k % QK_K == 0 && !ck_q4k_q8k_force_ref()) {
+        const int width = cols - cols % 16;
+        const int batch = rows - rows % 4;
+        if (ck_q4_vnni_panel16(y, stride, w, x, batch, width, nb)) {
+            /* A worker may own a partial last panel. Keep the full output stride. */
+            if (width < cols) {
+                for (; r < batch; ++r)
+                    gemv_q4_k_q8_k(y + (size_t)r * stride + width, w + (size_t)width * nb,
+                                   x + (size_t)r * nb, cols - width, k);
+            }
+            r = batch;
+        }
+    }
+#elif defined(__AVX2__) && !defined(__AVX512VNNI__)
+    if (rows >= 2 && k % QK_K == 0 && !ck_q4k_q8k_force_ref()) {
+        for (; r + 1 < rows; r += 2) {
+            const block_q8_K *a = x + (size_t)r * nb;
+            float *dst = y + (size_t)r * stride;
+            gemv_q4_k_q8_k_pair_checked_cpu(dst, dst + stride, w, a, a + nb, cols, k);
+        }
+    }
+#endif
+    for (; r < rows; ++r)
+        gemv_q4_k_q8_k(y + (size_t)r * stride, w, x + (size_t)r * nb, cols, k);
+}
 
 static void gemm_q4_k_q8_k_thread_fn(int ith, int nth, void *args)
 {
@@ -609,14 +642,7 @@ static void gemm_q4_k_q8_k_thread_fn(int ith, int nth, void *args)
     const block_q4_K *w_start = blocks + (size_t)r0 * (size_t)a->blocks_per_row;
     const int rows = r1 - r0;
 
-    for (int n = 0; n < a->N_batch; ++n) {
-        const block_q8_K *x_row = a->X + (size_t)n * (size_t)a->blocks_per_vec;
-        gemv_q4_k_q8_k(a->Y + (size_t)n * (size_t)a->M_out + (size_t)r0,
-                       w_start,
-                       x_row,
-                       rows,
-                       a->K);
-    }
+    q4_batch_range(a->Y + r0, a->M_out, w_start, a->X, a->N_batch, rows, a->K);
 }
 
 void gemm_q4_k_q8_k(float *Y,
@@ -629,7 +655,6 @@ void gemm_q4_k_q8_k(float *Y,
     }
 
     const block_q8_K *X = (const block_q8_K *)X_q8;
-    const int blocks_per_vec = K / QK_K;
     const int blocks_per_row = K / QK_K;
     const size_t work_items = (size_t)M * (size_t)N;
 
@@ -648,7 +673,6 @@ void gemm_q4_k_q8_k(float *Y,
                 .M_out = M,
                 .N_batch = N,
                 .K = K,
-                .blocks_per_vec = blocks_per_vec,
                 .blocks_per_row = blocks_per_row,
             };
             ck_threadpool_dispatch_n(pool, active_threads, gemm_q4_k_q8_k_thread_fn, &work);
@@ -656,10 +680,7 @@ void gemm_q4_k_q8_k(float *Y,
         }
     }
 
-    for (int n = 0; n < N; ++n) {
-        const block_q8_K *x_row = X + (size_t)n * (size_t)blocks_per_vec;
-        gemv_q4_k_q8_k(&Y[n * M], W, x_row, M, K);
-    }
+    q4_batch_range(Y, M, W, X, N, M, K);
 }
 
 void gemm_nt_q4_k_q8_k(const void *A_q8,
