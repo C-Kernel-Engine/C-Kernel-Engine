@@ -85,6 +85,13 @@ python "$probe/check_projections.py" "$GGML" "$work/mixed/kda" "$work/mixed/mla"
 <pre><code class="language-sh">python -m version.v8.scripts.lingsante_native_v8 "$work/wide" --mixed --stage mla --capacity 32768
 python "$probe/check_context.py" "$work/mixed/mla" "$work/wide/mla"
 </code></pre>
+<h3>Compare quantized runs on the same inputs</h3>
+<p>Use <code>--mixed --packed iq3_xxs</code> at build time and <code>--format iq3_xxs</code> for the mapped runner to combine Q4_K projections, a Q6_K head and IQ3_XXS experts. Use <code>prepare_trace.py</code> to populate a fresh directory for that combination. Validate each run with <code>check_session.py</code> before measuring drift across different quantizations.</p>
+<p>Given the two native logs and their corresponding output directories, the following command compares logits, top ten predictions and per-layer expert choices. Use the same tokenizer and expert numbering. Supply a common prompt covering every input position when the greedy predictions diverge. For example, the two-token prompt <code>"Hello "</code> forces the same second input as the combined model generated after <code>"Hello"</code>. The comparison rejects mismatched input histories. KL divergence measures the change in the next-token distribution from reference to candidate in nats.</p>
+<pre><code class="language-sh">python -m version.v8.scripts.compare_routed_decode_v8 \
+  "$fp8_log" "$fp8_output" "$combined_log" "$combined_output" --top-k 10
+</code></pre>
+<p>On the two positions above, the combined model retained 429 and 464 of 544 FP8 expert selections respectively. The native request matched the combined streaming replay exactly at both positions with both 8-slot and 128-slot MLA arenas. These are two input positions on a single prompt. They do not establish sustained generation or accuracy across tasks.</p>
 <h2>Mixed reference and low-bit experiments</h2>
 <p>The probe stages only requested BF16 rows at their original offsets. CKE <code>embedding_forward_bf16_fp32</code> writes the selected embeddings directly into the FP32 output tensor.</p>
 <p>The baseline restores E4M3FN weights with 128 by 128 FP32 inverse scales and converts BF16 tensors to FP32. The CKE grouped sigmoid router selects eight of 512 experts at each of 68 MoE layers. Each selection and route weight is compared with PyTorch. Files are fetched in exact ranges only for requested rows, shared weights and selected experts. The loader checks header, configuration and tokenizer hashes, range responses and lengths. It cannot authenticate an individual slice against a whole-shard hash. Use a fresh private cache.</p>
