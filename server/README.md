@@ -279,6 +279,44 @@ user, conversation ID, safety identifier and prompt cache key at a time.
 Reusing an exact prefix under a changed identity is a regression. This rule
 does not secure the process-local history against other clients.
 
+### Bound concurrent native text requests
+
+Set `CK_NATIVE_QUEUE_DEPTH=2` to let two additional Chat or Responses
+requests wait for a free generation lane. Values 0 (default) through 4
+are supported. The oldest waiting request gets the next free lane.
+The server returns HTTP 429 on overflow or a 30 second wait timeout.
+Allow for this delay in client first-byte timeouts. Waiting clients
+receive no SSE keep-alives. Each holds an HTTP connection and request
+body within the existing limits. Control endpoints bypass the queue
+but share the eight-connection limit. Local unauthenticated workers
+expose `queued_requests` on `GET /v1/cke/native-progress`.
+
+Waiting requests own no model scratch, resident tickets or batch slots.
+The producer releases its lane after generation and history commit or
+cleanup. Cancellation never reassigns an active lane mid-prefill.
+This applies to serial and two-lane text serving. It adds no compute
+parallelism. Image and speech endpoints retain their existing behavior.
+
+### Reuse a changed tool history
+
+Enable serial reuse with `CK_NATIVE_RESIDENT_SLOTS=1`. Rebuild a combined
+bundle to expose `ck_model_rewind_kv_prefix` when the compiler recognizes
+full, position-indexed FP32 KV stores, causal prefill and bounded decode.
+The server compares actual rendered token IDs within the same owner.
+A user label alone provides no authentication.
+
+On divergence the worker validates the slot generation and old position,
+then moves both token and rotary cursors back. Attention cannot read the
+discarded suffix. Decode overwrites it without copying the cache. Repeated
+or shortened prompts replay at least the final token to produce logits.
+Inspect `performance.prefix_cache.rewound_tokens` for rows discarded and
+`usage.prompt_tokens_details.cached_tokens` in Chat for rows retained.
+Equivalent text can tokenize differently across tool turns. Compare cold
+and resumed logits before certifying a new bundle or arithmetic schedule.
+
+Legacy bundles, recurrent or windowed state, and two-slot replay still
+require an exact extension. No inverse recurrent update is attempted.
+
 ### Combine prefix reuse and two-slot execution
 
 Set all three environment variables on the worker. Reuse requires a strict
@@ -299,3 +337,35 @@ Gemma 3, switching from cached decode to prefill-phase history changed
 a trailing newline versus cold prefill. That combination is rejected.
 A successful replay comparison says nothing about task quality or
 equivalence across all possible prompts.
+
+### Live native tool acceptance
+
+Use a disposable loopback worker with the generated Qwen3 tool contract.
+Set `CK_NATIVE_REQUIRE_TOOLS=1` when launching it. The versioned publisher
+template must match the circuit. Check the actual context capacity before
+starting Qwen Code. The client sends several thousand tokens of schemas.
+
+```sh
+make test-native-responses-v8
+make test-native-agent-clients-v8 NATIVE_AGENT_PORT=8080 NATIVE_AGENT_CONTEXT=8192 \
+    NATIVE_AGENT_RUN="$(mktemp -d)/run" NATIVE_QWEN_VERSION=0.25.1
+```
+
+The second target runs both installed coding clients and fails on either
+failure. Use a disposable test account and workspace. Clients execute tools.
+The native worker only returns structured calls. The OpenCode verifier
+requires an actual edit, passing test tool and final status. Qwen Code
+also requires artifact identity for certification.
+Supply independent digests through `NATIVE_AGENT_IDENTITY` and `NATIVE_SESSION_SHA256`.
+The native worker currently lacks loaded-identity support, so this remains a failing release
+check even when the task succeeds. Keep the Python service available.
+
+The HTTP fixture covers one call per turn, streamed and nonstreamed, stored
+and explicit histories, bad result IDs, invalid definitions and token limits.
+It uses scripted logits and does not certify model reasoning or task success.
+
+Chat also accepts complete groups of up to eight calls. A malformed member
+prevents the entire group from becoming executable calls. Results are
+paired by ID and replayed in declaration order. Set `parallel_tool_calls`
+to false when your client cannot manage dependencies between calls.
+Responses currently supports one call per turn.

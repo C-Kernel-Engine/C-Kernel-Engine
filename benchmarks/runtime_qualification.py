@@ -9,6 +9,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from benchmarks import runtime_ledger as ledger
+from version.v8.scripts import scheduler_cost_v8 as scheduler
 from version.v8.scripts.build_serving_coverage_inventory_v8 import inventory
 from version.v8.scripts.performance_planner_v8 import runtime_gate
 
@@ -32,6 +33,13 @@ def audit(path, ids=None):
             ctx = record['context']
             refs = ('torch',) if family == 'training_primitives' and phase in TRAINING else ledger.RIVALS[1:]
             verdict = runtime_gate(record['samples_seconds'], record['verified'], refs)
+            if phase.startswith('cpu_projection_') and 'scheduler' in ctx:
+                if ctx['scheduler'] != scheduler.POLICY:
+                    raise ValueError('unsupported scheduler policy')
+                observations = scheduler.projection(record['evidence']['scheduler'], ledger.RIVALS)
+                load = scheduler.guard(observations.values())
+                if load != 'clear' and verdict['status'] != 'unverified':
+                    verdict.update(raw_status=verdict['status'], status='scheduler_'+load)
             results[key] = dict(family=family, phase=phase, cpu=ctx['cpu'], **verdict)
         if ids is not None and set(results) != set(ids):
             raise ValueError('missing or superseded record')
