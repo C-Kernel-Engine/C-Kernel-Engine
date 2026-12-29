@@ -51,7 +51,7 @@ After a run exists:
   ./build/ck-cli-v8 --list
   version/v8/scripts/cks-v8-run audit-dependencies --bundles /path/to/prepared/bundle
 
-Serve over HTTP/SSE (OpenAI Responses shape):
+Serve with the native C worker (make ck-host-v8 first):
   version/v8/scripts/cks-v8-run serve hf://Qwen/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q8_0.gguf \\
     --port 8080
 
@@ -197,6 +197,42 @@ if requires_source_integrity "$@"; then
   export CK_SOURCE_INTEGRITY_CHECKED=1
 fi
 
+# Prepared bundles do not need the compiler environment. Only the C worker
+# owns the listener. Source inputs continue through normal model preparation.
+if [[ "${1:-}" == serve ]]; then
+  HOST="$PROJECT_ROOT/build/ck-host-v8"
+  if [[ $# -lt 2 || "$2" == --help || "$2" == -h ]]; then
+    echo "Usage: cks-v8-run serve BUNDLE_OR_GGUF [--port PORT] [build options]"
+    echo "Native loopback only. Build with make ck-host-v8. Use --no-build for a prepared bundle."
+    if [[ $# -lt 2 ]]; then exit 2; fi
+    exit 0
+  fi
+  if [[ ! -x "$HOST" ]]; then
+    echo "Native HTTP requires make ck-host-v8" >&2
+    exit 1
+  fi
+  if [[ -d "$2" && -f "$2/libmodel.so" ]]; then
+    bundle="$2"
+    shift 2
+    args=()
+    for arg in "$@"; do
+      if [[ "$arg" != --no-build ]]; then args+=("$arg"); fi
+    done
+    if [[ ${#args[@]} == 0 || ( ${#args[@]} == 2 && "${args[0]}" == --port ) ]]; then
+      exec "$HOST" --server "$bundle" "${args[@]}"
+    fi
+    echo "Prepared bundles support --port and --no-build only. Rebuild from source for other options." >&2
+    exit 2
+  fi
+  for arg in "${@:3}"; do
+    case "$arg" in
+      --runtime|--runtime=*|--no-build|--python-tokenizer)
+        echo "Native serving requires a compiled bundle or supported GGUF source. Unsupported option: $arg" >&2
+        exit 2 ;;
+    esac
+  done
+fi
+
 if [[ "${1:-}" == daisyrose ]]; then
   exec "$SYSTEM_PY" "$PROJECT_ROOT/scripts/ck_first_run.py" "$@"
 fi
@@ -231,15 +267,15 @@ if [[ "${1:-}" =~ ^(sigma|zaya|bison)$ ]]; then
 fi
 
 # Checked circuits share the REPL and HTTP lifecycle but have a distinct artifact loader.
-if [[ "${1:-}" =~ ^(run|serve)$ && "${2:-}" =~ ^(-h|--help)$ ]]; then
+if [[ "${1:-}" =~ ^run$ && "${2:-}" =~ ^(-h|--help)$ ]]; then
   echo "Checked BF16 session: cks-v8-run $1 CHECKPOINT_DIR --runtime {zaya,sigma} --help"
 fi
-if [[ "${1:-}" =~ ^(run|serve)$ && "${3:-}" == "--runtime" ]]; then
+if [[ "${1:-}" =~ ^run$ && "${3:-}" == "--runtime" ]]; then
   exec "$PY_BIN" "$PROJECT_ROOT/scripts/ck_resident.py" "$@"
 fi
 
 if [ "${1:-}" = "serve" ]; then
-  exec "$PY_BIN" "$SCRIPT_DIR/ck_serve_v8.py" "${@:2}"
+  exec "$PY_BIN" "$SCRIPT_DIR/ck_serve_runtime_v8.py" --native-http "${@:2}"
 fi
 
 exec "$PY_BIN" "$SCRIPT_DIR/ck_run_v8.py" "$@"

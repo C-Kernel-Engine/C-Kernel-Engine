@@ -30,7 +30,7 @@ def stage_code_variant(folder, template, protocol="qwen_code_xml_raw_v2"):
 
 @unittest.skipUnless(HOST.exists(), "build make ck-host-v8 first")
 class NativeHTTP(unittest.TestCase):
-    def start(self, raw, generated=False, health_key=None, rewind=False, measured=False, startup_error=None, **options):
+    def start(self, raw, generated=False, health_key=None, rewind=False, measured=False, startup_error=None, launcher=None, **options):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         folder = Path(tmp.name)
@@ -105,10 +105,12 @@ class NativeHTTP(unittest.TestCase):
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
         self.url = f"http://127.0.0.1:{port}"
-        proc = subprocess.Popen([HOST, "--server", folder, "--port", str(port)], cwd=folder,
+        command = [HOST, "--server"] if launcher is None else [launcher, "serve"]
+        proc = subprocess.Popen([*command, folder, "--port", str(port)], cwd=folder,
                                 stderr=subprocess.PIPE if startup_error else None,
-                                env={**options, "PATH": "/no-python", "CK_NATIVE_RAW_RESPONSES": str(int(raw)),
+                                env={"PATH": "/no-python", **options, "CK_NATIVE_RAW_RESPONSES": str(int(raw)),
                                      "LD_LIBRARY_PATH": os.getenv("LD_LIBRARY_PATH", "")})
+        self.worker_pid = proc.pid
         self.addCleanup(proc.wait, 5)
         self.addCleanup(proc.terminate)
         if startup_error:
