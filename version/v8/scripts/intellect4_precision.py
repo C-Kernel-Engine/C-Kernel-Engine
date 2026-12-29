@@ -2,13 +2,12 @@
 
 from version.v8.scripts.intellect4_preflight import (
     gguf,
+    ROLES,
     packed_layouts,
     router_circuit,
     stream_circuit,
 )
 from version.v8.scripts.intellect4_decode import geometry
-
-ROLES = ("gate", "up", "down", "shared_gate", "shared_up", "shared_down")
 
 
 def bank_graph(profile, layer, *, width=4096, inner=2048, slots=6, vocab=129280):
