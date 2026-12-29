@@ -23,6 +23,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <unistd.h>
 #include "ck_http_auth_v8.h"
 
@@ -55,6 +56,7 @@ static enum MHD_Result reply(struct MHD_Connection *c, unsigned status, const ch
         strlen(body), (void *)body, MHD_RESPMEM_MUST_COPY);
     if (!response) return MHD_NO;
     MHD_add_response_header(response, "Content-Type", "application/json");
+    MHD_add_response_header(response, "Cache-Control", "no-store");
     if (status == 401) MHD_add_response_header(response, "WWW-Authenticate", "Bearer");
     enum MHD_Result result = MHD_queue_response(c, status, response);
     MHD_destroy_response(response);
@@ -939,6 +941,57 @@ typedef struct {
 
 #include "ck_http_identity_v8.h"
 
+/* Use the same descriptor for discovery, routing and upload limits. Each
+ * package supplies one callback. Image readers can also serve document/SVG. */
+typedef struct {
+    const char *path, *input, *output, *format;
+    size_t limit;
+} MediaRoute;
+
+static const MediaRoute *media_route(const Host *host) {
+    static const MediaRoute asr = { "/v1/audio/transcriptions", "audio/wav", "application/json",
+                                    "PCM16 mono 16000 Hz, up to 28 seconds", 1024 * 1024 };
+    static const MediaRoute tts = { "/v1/audio/speech", "application/json", "audio/wav",
+                                    "input up to 1024 UTF-8 bytes, default voice, WAV only", BODY_LIMIT };
+    static const MediaRoute reader = { "/v1/images/read", "image/x-portable-pixmap", "application/json",
+                                       "P6 RGB, maxval 255, one image", 8 * 1024 * 1024 };
+    if (host->transcribe) return &asr;
+    if (host->synthesize) return &tts;
+    if (host->read_image) return &reader;
+    return NULL;
+}
+
+static enum MHD_Result media_model(struct MHD_Connection *c, const MediaRoute *route, int list) {
+    json_object *model = json_object_new_object(), *media = json_object_new_object();
+    json_object_object_add(model, "id", json_object_new_string("local"));
+    json_object_object_add(model, "object", json_object_new_string("model"));
+    json_object_object_add(model, "cke_media", media);
+    json_object_object_add(media, "endpoint", json_object_new_string(route->path));
+    json_object_object_add(media, "content_type", json_object_new_string(route->input));
+    json_object_object_add(media, "response_type", json_object_new_string(route->output));
+    json_object_object_add(media, "format", json_object_new_string(route->format));
+    json_object_object_add(media, "max_body_bytes", json_object_new_int64(route->limit));
+    if (list) {
+        json_object *array = json_object_new_array();
+        json_object_array_add(array, model);
+        model = json_object_new_object();
+        json_object_object_add(model, "object", json_object_new_string("list"));
+        json_object_object_add(model, "data", array);
+    }
+    enum MHD_Result rc = reply(c, 200, json_object_to_json_string(model));
+    json_object_put(model);
+    return rc;
+}
+
+static int media_type_matches(const char *type, const MediaRoute *media) {
+    if (!type) return 0;
+    if (!strcasecmp(type, media->input)) return 1;
+    if (strcmp(media->input, "application/json") || strncasecmp(type, "application/json;", 17)) return 0;
+    type += 17;
+    type += strspn(type, " \t");
+    return !strcasecmp(type, "charset=utf-8") || !strcasecmp(type, "charset=\"utf-8\"");
+}
+
 static enum MHD_Result transcribe(Host *host, struct MHD_Connection *c, const Upload *u) {
     Output *out = calloc(1, sizeof(*out));
     if (!out) return MHD_NO;
@@ -965,11 +1018,24 @@ static enum MHD_Result transcribe(Host *host, struct MHD_Connection *c, const Up
 }
 
 static enum MHD_Result speech(Host *host, struct MHD_Connection *c, json_object *obj) {
-    if (!json_object_is_type(obj, json_type_object) || json_object_object_length(obj) != 1)
-        return reply(c, 400, "{\"error\":\"expected input only\"}");
+    if (!json_object_is_type(obj, json_type_object))
+        return reply(c, 400, "{\"error\":\"expected speech request object\"}");
+    json_object_object_foreach(obj, key, value) {
+        (void)value;
+        const char *s = string_field(obj, key);
+        if (!s) return reply(c, 400, "{\"error\":\"invalid speech field\"}");
+        if (!strcmp(key, "input")) continue;
+        if (!strcmp(key, "model")) {
+            if (strcmp(s, "local")) return reply(c, 404, "{\"error\":\"unknown speech model\"}");
+            continue;
+        }
+        if (!strcmp(key, "voice") && !strcmp(s, "default")) continue;
+        if (!strcmp(key, "response_format") && !strcmp(s, "wav")) continue;
+        return reply(c, 400, "{\"error\":\"only default voice and wav output are supported\"}");
+    }
     const char *input = string_field(obj, "input");
-    if (!input || !*input || strlen(input) > 1024)
-        return reply(c, 400, "{\"error\":\"invalid input\"}");
+    if (!input || !input[strspn(input, " \t\r\n\v\f")] || strlen(input) > 1024)
+        return reply(c, 400, "{\"error\":\"expected nonblank input up to 1024 UTF-8 bytes\"}");
     char dir[] = "/tmp/cke-speech-XXXXXX";
     if (!mkdtemp(dir)) return MHD_NO;
     char path[sizeof(dir) + 16];
@@ -989,6 +1055,7 @@ static enum MHD_Result speech(Host *host, struct MHD_Connection *c, json_object 
         return MHD_NO;
     }
     MHD_add_response_header(response, "Content-Type", "audio/wav");
+    MHD_add_response_header(response, "Cache-Control", "no-store");
     enum MHD_Result ok = MHD_queue_response(c, 200, response);
     MHD_destroy_response(response);
     return ok;
@@ -1443,9 +1510,12 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
         return reply(c, 401, "{\"error\":\"authentication required\"}");
     if (keys && !strncmp(path, "/v1/cke/", 8))
         return reply(c, 404, "{\"error\":\"unsupported endpoint\"}");
+    Host *host = cls;
+    const MediaRoute *media = media_route(host);
+    if (media && !strcmp(method, "GET") && (!strcmp(path, "/v1/models") || !strcmp(path, "/v1/models/local")))
+        return media_model(c, media, !strcmp(path, "/v1/models"));
     if (!strcmp(method, "GET") && !strcmp(path, "/v1/models"))
         return reply(c, 200, "{\"object\":\"list\",\"data\":[{\"id\":\"local\",\"object\":\"model\"}]}");
-    Host *host = cls;
     if (!strcmp(method, "GET") && !strcmp(path, "/v1/cke/loaded-identity"))
         return host->identity[0] ? reply(c, 200, host->identity) :
             reply(c, 404, "{\"error\":\"identity unavailable\"}");
@@ -1519,18 +1589,24 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
     if (conv && !strcmp(method, "GET"))
         return conversation(&host->text, c, path + sizeof prefix - 1, NULL, 0, principal);
     int is_response = host->session && !strcmp(path, "/v1/responses");
-    size_t limit = is_response ? 4u * 1024 * 1024 : host->read_image ? 8u * 1024 * 1024 : host->transcribe ? 1024 * 1024 : BODY_LIMIT;
-    int audio_path = !strcmp(path, "/audio/transcriptions") || !strcmp(path, "/v1/audio/transcriptions");
-    const char *route = host->read_image ? "/v1/images/read" : host->score ? "/v1/decisions" : host->synthesize ? "/v1/audio/speech" : "/v1/chat/completions";
-    if (strcmp(method, "POST") || (!is_response && !conv && (host->transcribe ? !audio_path : strcmp(path, route))))
+    size_t limit = is_response ? 4u * 1024 * 1024 : media ? media->limit : BODY_LIMIT;
+    const char *route = media ? media->path : host->score ? "/v1/decisions" : "/v1/chat/completions";
+    int alias = host->transcribe && !strcmp(path, "/audio/transcriptions");
+    if (strcmp(method, "POST") || (!is_response && !conv && !alias && strcmp(path, route)))
         return reply(c, 404, "{\"error\":\"unsupported endpoint\"}");
     if (!*state) {
-        if (conv || is_response || host->read_image || host->score || host->synthesize || host->transcribe) {
+        if (conv || is_response || host->score || media) {
             const char *type = MHD_lookup_connection_value(c, MHD_HEADER_KIND, "Content-Type");
-            const char *expected = host->read_image ? "image/x-portable-pixmap" : host->transcribe ? "audio/wav" : "application/json";
-            if (!type || strcmp(type, expected))
+            if (media ? !media_type_matches(type, media) : (!type || strcmp(type, "application/json")))
                 return reply(c, 415, "{\"error\":\"unsupported request media type\"}");
-            if (MHD_get_connection_values(c, MHD_GET_ARGUMENT_KIND, NULL, NULL))
+            const char *encoding = MHD_lookup_connection_value(c, MHD_HEADER_KIND, "Content-Encoding");
+            if (media && encoding && strcasecmp(encoding, "identity"))
+                return reply(c, 415, "{\"error\":\"compressed uploads are unsupported\"}");
+            int options = MHD_get_connection_values(c, MHD_GET_ARGUMENT_KIND, NULL, NULL);
+            const char *model = MHD_lookup_connection_value(c, MHD_GET_ARGUMENT_KIND, "model");
+            if (host->transcribe && options == 1 && model) {
+                if (strcmp(model, "local")) return reply(c, 404, "{\"error\":\"unknown ASR model\"}");
+            } else if (options)
                 return reply(c, 400, "{\"error\":\"unsupported request options\"}");
         }
         *state = calloc(1, sizeof(Upload) + limit + 1);
@@ -1548,6 +1624,7 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
         return MHD_YES;
     }
     if (u->oversized) return reply(c, 413, "{\"error\":\"request too large\"}");
+    if (media && !u->size) return reply(c, 400, "{\"error\":\"empty request\"}");
     if (host->read_image) {
         char *json = NULL;
         int status = host->read_image(host->provider, (const uint8_t *)u->body, u->size, &json);

@@ -1115,6 +1115,32 @@ CK_NATIVE_BATCH2=phase CK_NATIVE_STATE_BYTES=1073741824 build/ck-host-v8 --serve
 curl -H 'Content-Type: application/json' http://127.0.0.1:8080/v1/responses \
   -d '{"input":"Now add 5.","previous_response_id":"RESPONSE_ID"}'</code></pre>
 <p>Alternatively pass a text message array as <code>input</code> or Chat Completions <code>messages</code>. An optional system message precedes alternating user and assistant messages ending with a user. A stored follow-up carries the text turns only. Resend any instructions. History is limited to 255 turns and the 16-result store. Raw mode accepts rendered strings instead. Stored text is re-rendered and evaluated separately from raw resident KV reuse. Shared endpoints need authenticated ownership before enabling retrieval.</p>
+<h3 id="native-media">Move transcription, speech and OCR clients to C</h3>
+<p>Build <code>make ck-host-v8</code> with libmicrohttpd and json-c development headers.
+Use a compatible generated package for each worker. Run each command in its own terminal.
+The servers bind to loopback. Keep Python for package generation and test clients.</p>
+<pre><code>build/ck-host-v8 --asr "$WHISPER_PAIR" --server --port 8110
+build/ck-host-v8 --tts "$LEXICON_PACKAGE" --server --port 8111
+build/ck-host-v8 --reader "$OCR_PACKAGE" --server --port 8112</code></pre>
+<p>Query <code>GET /v1/models/local</code> to check the selected worker before sending data.
+Its <code>cke_media</code> object returns <code>endpoint</code>, <code>content_type</code>,
+<code>response_type</code>, <code>format</code> and <code>max_body_bytes</code>.
+The same information appears on the model in <code>GET /v1/models</code>.
+The model ID is <code>local</code>. Each process accepts one package and runs requests serially.</p>
+<pre><code>curl -fsS http://127.0.0.1:8110/v1/models/local
+curl -fsS -H 'Content-Type: audio/wav' --data-binary @clip.wav http://127.0.0.1:8110/v1/audio/transcriptions
+curl -fsS -H 'Content-Type: application/json' -d '{"model":"local","input":"Hello there.","voice":"default","response_format":"wav"}' http://127.0.0.1:8111/v1/audio/speech -o hello.wav
+curl -fsS -H 'Content-Type: image/x-portable-pixmap' --data-binary @page.ppm http://127.0.0.1:8112/v1/images/read</code></pre>
+<ul>
+<li>Whisper takes raw mono PCM16 WAV at 16 kHz up to 28 seconds and 1 MiB. The response gives text, generated tokens and finish reason. The alias <code>/audio/transcriptions</code> accepts the same body. Only the optional query <code>?model=local</code> is supported.</li>
+<li>Lexicon speech takes nonblank input up to 1,024 UTF-8 bytes and returns WAV. Model, voice and response format may be omitted. The native frontend runs once per utterance. This endpoint does not implement the Python Kokoro NDJSON stream.</li>
+<li>The generated image reader takes one binary P6 PPM with 8-bit RGB channels up to 8 MiB. Convert PNG or JPEG client-side. The loaded package selects the task. Check the OCR result's text, token IDs and stop condition. General vision chat requires a separate compatibility check.</li>
+</ul>
+<p>Use a trusted local client. Preserve existing clients for catalog routing, vocabulary hints,
+timestamps, cancellation, voice selection and streamed speech until those features qualify.
+Unsupported bodies, options or encodings receive an error. Run <code>make test-native-media-v8</code>
+for the lightweight HTTP contract test and <code>python -m pytest tests/test_v8_native_speech_interfaces.py tests/test_v8_native_reader_interfaces.py</code>
+with the package variables documented in those tests for model acceptance.</p>
 <h3 id="native-streams">Stream and cancel generation</h3>
 <p>With <code>store:true</code>, a cancelled stream retains a terminal status for lookup and rejects repeated cancellation with HTTP 409. The worker checks for transport closure while it waits for the next generation event. Cancellation takes effect at runtime cancellation boundaries. A cancelled result cannot supply assistant history for a continuation.</p>
 <p>For streamed Chat Completions, set <code>stream_options.include_usage</code> to true to receive an empty choices array with prompt, completion and total counts immediately before <code>[DONE]</code>.</p>

@@ -31,23 +31,39 @@ def run(*args, lines=""):
 
 
 @contextmanager
-def resident(mode, root):
+def resident(mode, root, host=HOST):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     url = f"http://127.0.0.1:{port}"
-    proc = subprocess.Popen([HOST, mode, root, "--server", "--port", str(port)], env=ENV)
+    proc = subprocess.Popen([host, mode, root, "--server", "--port", str(port)], env=ENV)
     try:
         for _ in range(300):
             assert proc.poll() is None
             try:
                 with urlopen(url + "/v1/models", timeout=1) as res:
-                    assert json.load(res)["data"][0]["id"] == "local"
+                    model = json.load(res)["data"][0]
+                    assert model["id"] == "local"
                 break
             except OSError:
                 time.sleep(0.1)
         else:
             pytest.fail("native speech server startup timed out")
+        with urlopen(url + "/v1/models/local", timeout=3) as res:
+            assert json.load(res) == model
+        media = model["cke_media"]
+        assert (media["endpoint"], media["content_type"], media["response_type"]) == {
+            "--asr": ("/v1/audio/transcriptions", "audio/wav", "application/json"),
+            "--tts": ("/v1/audio/speech", "application/json", "audio/wav"),
+            "--reader": ("/v1/images/read", "image/x-portable-pixmap", "application/json"),
+        }[mode]
+        endpoint = url + media["endpoint"]
+        post(endpoint, b"", media["content_type"], 400)
+        post(endpoint, b"x" * (media["max_body_bytes"] + 1), media["content_type"], 413)
+        req = Request(endpoint, b"x", {"Content-Type": media["content_type"], "Content-Encoding": "gzip"})
+        with pytest.raises(HTTPError) as err:
+            urlopen(req, timeout=5)
+        assert err.value.code == 415
         yield url
     finally:
         proc.terminate()
@@ -62,6 +78,7 @@ def post(url, payload, media="application/json", status=200):
     try:
         with urlopen(Request(url, payload, {"Content-Type": media}), timeout=90) as res:
             assert res.status == status
+            assert res.headers["Cache-Control"] == "no-store"
             return res.read()
     except HTTPError as error:
         assert error.code == status
@@ -95,6 +112,9 @@ def test_audio_pair_matches_native_one_shot(tmp_path):
         assert repeated.count(first["text"]) == 2
         assert first["generated_tokens"] == len(original["token_ids"])
         assert first["finish_reason"] == "stop"
+        assert json.loads(post(endpoint + "?model=local", data, "Audio/WAV")) == first
+        post(endpoint + "?model=other", data, "audio/wav", 404)
+        post(endpoint + "?model=local&model=local", data, "audio/wav", 400)
         post(endpoint, b"bad", status=415)
         post(endpoint, data[:-10], "audio/wav", 400)
         post(endpoint, b"x" * 1048577, "audio/wav", 413)
@@ -126,6 +146,8 @@ def test_lexicon_speech_matches_generated_wav(tmp_path):
         endpoint = url + "/v1/audio/speech"
         request = json.dumps({"input": text}).encode()
         assert post(endpoint, request) == expected
+        body = json.dumps(dict(input=text, model="local", voice="default", response_format="wav")).encode()
+        assert post(endpoint, body, "application/json; charset=utf-8") == expected
         post(endpoint, request, "text/plain", 415)
         post(endpoint + "?stream=true", request, status=400)
         post(endpoint, b'{"input":"hello","output":"/tmp/invalid"}', status=400)
@@ -134,3 +156,30 @@ def test_lexicon_speech_matches_generated_wav(tmp_path):
         post(endpoint, b'{"input":"hi","stream":true}', status=400)
         post(endpoint, b"x" * 65537, status=413)
         assert post(endpoint, request) == expected
+
+
+@pytest.mark.parametrize("mode", ["--asr", "--tts", "--reader"])
+def test_media_contract(mode, tmp_path):
+    """No-weight regression for HTTP dispatch, default options and error recovery."""
+    with resident(mode, tmp_path, package("CK_MEDIA_TEST_HOST")) as url:
+        post(url + "/v1/chat/completions", b"{}", status=404)
+        if mode == "--asr":
+            endpoint = url + "/v1/audio/transcriptions"
+            post(endpoint + "?model=other", b"w\0av", "audio/wav", 404)
+            post(endpoint + "?model=local&model=local", b"w\0av", "audio/wav", 400)
+            post(endpoint, b"w\0av", "text/plain", 415)
+            post(endpoint, b"bad", "audio/wav", 400)
+            assert json.loads(post(endpoint + "?model=local", b"w\0av", "Audio/WAV"))["text"] == "voice"
+        elif mode == "--reader":
+            endpoint = url + "/v1/images/read"
+            post(endpoint, b"bad", "image/png", 415)
+            post(endpoint, b"bad", "image/x-portable-pixmap", 400)
+            assert json.loads(post(endpoint, b"p\0m", "image/x-portable-pixmap")) == {"text": "page"}
+        else:
+            endpoint = url + "/v1/audio/speech"
+            for change in ({"voice": "other"}, {"response_format": "mp3"}, {"voice": None},
+                           {"input": " \t"}, {"input": "x\0y"}, {"input": "é" * 513}, {"stream": True}):
+                post(endpoint, json.dumps({"input": "hello", **change}).encode(), status=400)
+            post(endpoint, b'{"model":"other","input":"hello"}', status=404)
+            body = b'{"model":"local","voice":"default","response_format":"wav","input":"hello"}'
+            assert post(endpoint, body, "application/json; charset=utf-8").startswith(b"RIFF")
