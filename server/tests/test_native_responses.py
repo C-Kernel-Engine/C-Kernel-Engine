@@ -18,7 +18,7 @@ HOST = ROOT / "build/ck-host-v8"
 
 @unittest.skipUnless(HOST.exists(), "build make ck-host-v8 first")
 class NativeHTTP(unittest.TestCase):
-    def start(self, raw, generated=False):
+    def start(self, raw, generated=False, **options):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         folder = Path(tmp.name)
@@ -44,7 +44,7 @@ class NativeHTTP(unittest.TestCase):
             port = s.getsockname()[1]
         self.url = f"http://127.0.0.1:{port}"
         proc = subprocess.Popen([HOST, "--server", folder, "--port", str(port)], cwd=folder,
-                                env={"PATH": "/no-python", "CK_NATIVE_RAW_RESPONSES": str(int(raw)),
+                                env={**options, "PATH": "/no-python", "CK_NATIVE_RAW_RESPONSES": str(int(raw)),
                                      "LD_LIBRARY_PATH": os.getenv("LD_LIBRARY_PATH", "")})
         self.addCleanup(proc.wait, 5)
         self.addCleanup(proc.terminate)
@@ -174,3 +174,43 @@ class NativeHTTP(unittest.TestCase):
                 self.post(**body)
             self.assertEqual(error.exception.code, status)
             error.exception.close()
+
+    def test_automatic_templated_reuse(self):
+        self.start(False, generated=True, CK_NATIVE_RESIDENT_SLOTS="2", CK_NATIVE_STATE_BYTES="4096")
+        first = self.post(input="Hello", max_output_tokens=3, store=True)
+        self.post(input="Other", user="other", max_output_tokens=2)
+        follow = self.post(input="Next", previous_response_id=first["id"], max_output_tokens=3)
+        state = follow["performance"]["prefix_cache"]
+        self.assertEqual(state["previous_request_id"], first["id"])
+        self.assertEqual(state["reused_tokens"], first["usage"]["input_tokens"] + 2)
+        changed = self.post(input="Next", instructions="Changed", previous_response_id=first["id"],
+                            max_output_tokens=3)
+        self.assertEqual(changed["performance"]["prefix_cache"]["reused_tokens"], 0)
+
+    def test_continuous_refill(self):
+        self.start(False, CK_NATIVE_BATCH2="phase", CK_NATIVE_STATE_BYTES="4096")
+        def observe(key):
+            with urlopen(self.url + "/v1/cke/batch-observation/" + key, timeout=5) as f:
+                return json.load(f)
+        with self.stream(input="A", max_output_tokens=55) as f:
+            for line in f:
+                if line.startswith(b"data: "):
+                    event = json.loads(line[6:])
+                    if event["type"] == "response.created":
+                        rid = event["response"]["id"]
+                    if event["type"] == "response.output_text.delta":
+                        break
+            for text in ("B", "CC"):
+                second = self.post(input=text, max_output_tokens=3, store=True)
+                self.assertEqual(second["output_text"], "xxx")
+                peer = second["id"]
+                self.assertEqual(observe(peer)["mixed_with"][rid], len(text))
+                self.assertEqual(observe(peer)["shared_with"][rid], len(text)+2)
+                self.assertEqual(observe(rid)["shared_with"][peer], len(text)+2)
+                with urlopen(self.url + "/v1/responses/" + peer, timeout=5) as stored:
+                    self.assertEqual(json.load(stored), second)
+            self.post(f"/v1/responses/{rid}/cancel")
+            terminal = [json.loads(line[6:]) for line in f if line.startswith(b"data: ")][-1]
+            self.assertEqual(terminal["type"], "response.cancelled")
+        self.assertTrue(observe(rid)["native_done"])
+        self.assertEqual(self.post(input="D", max_output_tokens=1)["output_text"], "x")

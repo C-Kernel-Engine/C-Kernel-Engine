@@ -174,6 +174,11 @@ int ck_session_v8_encode_prompt_ids(
     int32_t *output,
     int32_t capacity);
 
+/* Compatibility path for generated tokenizers with an independent full
+ * count entry. Reject truncated results and models without that entry. */
+int ck_session_v8_encode_counted(CKSessionV8 *session, const char *text,
+                                  int32_t *output, int32_t capacity);
+
 int ck_session_v8_decode(
     CKSessionV8 *session,
     const int32_t *tokens,

@@ -1,6 +1,7 @@
 /* Optional loopback host. Keep tokenization, chat formatting, sampling and
  * model lifecycle in the existing v8 session. One request runs at a time. */
 #include "ck_http_v8.h"
+#include "ck_http_batch_v8.h"
 #include <arpa/inet.h>
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -62,6 +63,7 @@ static const char *string_field(json_object *obj, const char *key) {
 typedef struct {
     CKSessionResidentV8 ticket;
     int32_t *ids;
+    unsigned long long used;
     char owner[129];
     char request_id[64];
 } History;
@@ -74,9 +76,13 @@ static void forget(History *history) {
 /* The HTTP connection owns a stream until MHD releases the response.
  * The producer never touches the connection. A bounded socket pair carries
  * events and backpressure, and closing the reader interrupts a blocked send. */
-typedef struct {
+typedef struct TextHost {
     CKSessionV8 *session;
-    History history;
+    struct TextHost *store_host;
+    CKHTTPBatch *batch;
+    unsigned lane;
+    History history[3];
+    int slots, resident;
     int raw, busy, cancelled;
     pthread_mutex_t lock;
     unsigned long long sequence;
@@ -202,6 +208,8 @@ static json_object *chat_usage(json_object *usage) {
     json_object_object_add(counts, "prompt_tokens", json_object_get(json_object_object_get(usage, "input_tokens")));
     json_object_object_add(counts, "completion_tokens", json_object_get(json_object_object_get(usage, "output_tokens")));
     json_object_object_add(counts, "total_tokens", json_object_get(json_object_object_get(usage, "total_tokens")));
+    json_object_object_add(counts, "prompt_tokens_details",
+                           json_object_get(json_object_object_get(usage, "input_tokens_details")));
     return counts;
 }
 
@@ -243,7 +251,7 @@ static ssize_t read_events(void *cls, uint64_t pos, char *buf, size_t max) {
 
 static void abort_active(TextHost *host) {
     host->cancelled = 1;
-    ck_session_v8_cancel(host->session);
+    if (!host->batch) ck_session_v8_cancel(host->session);
 }
 
 static void free_stream(void *cls) {
@@ -308,9 +316,17 @@ static void free_job(Job *job) {
     free(job);
 }
 
+static int is_cancelled(void *arg) {
+    TextHost *host = arg;
+    pthread_mutex_lock(&host->lock);
+    int stop = host->cancelled;
+    pthread_mutex_unlock(&host->lock);
+    return stop;
+}
+
 static enum MHD_Result execute(Job *job, struct MHD_Connection *c) {
     TextHost *host = job->host;
-    History *history = &host->history;
+    History *history = &host->history[job->ticket.slot];
     CKSessionV8 *session = host->session;
     CKSessionGenerateRequestV8 request = job->request;
     CKSessionResidentV8 ticket = job->ticket;
@@ -324,7 +340,10 @@ static enum MHD_Result execute(Job *job, struct MHD_Connection *c) {
     Stream *stream = out->stream;
     if (stream && begin_events(stream)) return MHD_NO;
     forget(history);
-    int rc = raw ? ck_session_v8_generate_resident_ids(session, &request, ids + reused,
+    unsigned shared = 0;
+    int rc = host->batch ? ck_http_batch_run(host->batch, host->lane, ids, total,
+                    id, request.max_tokens, capture_token, out, is_cancelled, host, &result, &shared)
+                 : raw ? ck_session_v8_generate_resident_ids(session, &request, ids + reused,
                     total - reused, capture_token, out, &result, &ticket)
                  : ck_session_v8_generate(session, &request, capture_token, out, &result);
     if (!raw) total = result.prompt_tokens;
@@ -376,6 +395,12 @@ static enum MHD_Result execute(Job *job, struct MHD_Connection *c) {
     json_object *perf = json_object_object_get(body, "performance");
     json_object_object_add(perf, "prefill_ms", json_object_new_double(result.prefill_time_ms));
     json_object_object_add(perf, "decode_ms", json_object_new_double(result.decode_time_ms));
+    json_object_object_add(perf, "stop_reason", json_object_new_string(
+        result.stop_reason == CK_SESSION_STOP_EOS ? "eos" : "token_limit"));
+    if (host->batch) {
+        json_object_object_add(perf, "batch_slot", json_object_new_int(host->lane));
+        json_object_object_add(perf, "shared_decode_steps", json_object_new_int(shared));
+    }
     if (raw) {
         json_object *state = json_object_new_object();
         json_object_object_add(state, "request_id", json_object_new_string(id));
@@ -389,18 +414,19 @@ static enum MHD_Result execute(Job *job, struct MHD_Connection *c) {
     }
     const char *json = json_object_to_json_string(body);
     if (job->store) {
-        pthread_mutex_lock(&host->lock);
-        unsigned index = host->next++ % 16;
-        free(host->stored[index]);
-        host->stored[index] = strdup(json);
-        json_object_put(host->turns[index]);
-        host->turns[index] = NULL;
-        if (host->stored[index] && job->turns && string_field(body, "output_text")) {
+        TextHost *storage = host->store_host;
+        pthread_mutex_lock(&storage->lock);
+        unsigned index = storage->next++ % 16;
+        free(storage->stored[index]);
+        storage->stored[index] = strdup(json);
+        json_object_put(storage->turns[index]);
+        storage->turns[index] = NULL;
+        if (storage->stored[index] && job->turns && string_field(body, "output_text")) {
             json_object_array_add(job->turns, json_object_get(text));
-            host->turns[index] = json_object_get(job->turns);
+            storage->turns[index] = json_object_get(job->turns);
         }
-        strcpy(host->keys[index], id);
-        pthread_mutex_unlock(&host->lock);
+        strcpy(storage->keys[index], id);
+        pthread_mutex_unlock(&storage->lock);
     }
     if (stream) finish_events(stream, body, message, content, status);
     if (job->chat && !stream) {
@@ -419,7 +445,8 @@ static enum MHD_Result execute(Job *job, struct MHD_Connection *c) {
     }
     enum MHD_Result ok = stream ? MHD_YES : reply(c, 200, json);
     json_object_put(body);
-    if (ok == MHD_YES && raw && job->owner[0]) {
+    if (ok == MHD_YES && raw && (host->resident || job->owner[0])) {
+        history->used = host->sequence;
         history->ids = ids;
         job->ids = NULL;
         history->ticket = ticket;
@@ -473,7 +500,7 @@ static enum MHD_Result start_stream(Job *job, struct MHD_Connection *c, int chat
 static enum MHD_Result responses(TextHost *host, struct MHD_Connection *c,
                                  json_object *obj, int chat_mode, int *async, int rendered, json_object *turns) {
     CKSessionV8 *session = host->session;
-    History *history = &host->history;
+    History *history = host->history;
     int raw = host->raw && !chat_mode, streaming = 0, store = 0, include_usage = 0;
     const char *input = NULL, *owner = NULL, *instructions = NULL;
     int budget = 64;
@@ -521,7 +548,10 @@ static enum MHD_Result responses(TextHost *host, struct MHD_Connection *c,
     int32_t *ids = NULL;
     int total = 0, reused = 0;
     char previous[64] = {0};
-    if (raw) {
+    /* When enabled, templated requests use the exact same ID path as raw
+     * requests. The generated formatter ran before taking this branch. */
+    raw |= host->resident;
+    if (raw || host->batch) {
         CKModelRuntimeDescriptorV8 descriptor = {0};
         if (ck_session_v8_get_model_descriptor(session, &descriptor, sizeof(descriptor)) ||
             descriptor.context_length <= 0) return reply(c, 501, "{\"error\":\"missing context descriptor\"}");
@@ -529,7 +559,11 @@ static enum MHD_Result responses(TextHost *host, struct MHD_Connection *c,
         int capacity = descriptor.context_length < 1048576 ? descriptor.context_length : 1048576;
         ids = malloc((size_t)capacity * sizeof(*ids));
         if (!ids) return MHD_NO;
+        if (host->batch) ck_http_batch_lock(host->batch);
         total = ck_session_v8_encode_prompt_ids(session, input, ids, capacity);
+        if (total == CK_SESSION_V8_ERROR_CAPABILITY && capacity > budget)
+            total = ck_session_v8_encode_counted(session, input, ids, capacity - budget);
+        if (host->batch) pthread_mutex_unlock(&host->batch->mu);
         if (total <= 0 || total > capacity - budget) {
             free(ids);
             if (total == CK_SESSION_V8_ERROR_CAPABILITY)
@@ -537,9 +571,22 @@ static enum MHD_Result responses(TextHost *host, struct MHD_Connection *c,
             goto invalid;
         }
         request.flags |= CK_SESSION_REQUEST_RAW_PROMPT;
-        if (owner && history->ids && !strcmp(owner, history->owner) &&
-            total > history->ticket.position &&
-            !memcmp(ids, history->ids, (size_t)history->ticket.position * sizeof(*ids))) {
+        /* Only a complete evaluated prefix can be continued. A common text
+         * prefix cannot roll back recurrent state. Evict the least recent
+         * slot on a miss, preferring an empty slot. */
+        int best = -1, victim = 0;
+        for (int i = 0; i < host->slots; ++i) {
+            History *h = &host->history[i];
+            if (h->used < host->history[victim].used) victim = i;
+            if ((owner || host->resident) && h->ids &&
+                !strcmp(owner ? owner : "", h->owner) &&
+                total > h->ticket.position &&
+                (best < 0 || h->ticket.position > host->history[best].ticket.position) &&
+                !memcmp(ids, h->ids, (size_t)h->ticket.position * sizeof(*ids))) best = i;
+        }
+        ticket.slot = best < 0 ? victim : best;
+        history = &host->history[ticket.slot];
+        if (best >= 0) {
             ticket = history->ticket;
             reused = ticket.position;
             memcpy(previous, history->request_id, sizeof(previous));
@@ -549,7 +596,7 @@ static enum MHD_Result responses(TextHost *host, struct MHD_Connection *c,
     Job *job = calloc(1, sizeof(*job));
     if (!job) { free(ids); return MHD_NO; }
     job->host = host;
-    job->raw = raw;
+    job->raw = raw && !host->batch;
     job->store = store;
     job->chat = chat_mode;
     job->include_usage = include_usage;
@@ -576,7 +623,7 @@ static enum MHD_Result responses(TextHost *host, struct MHD_Connection *c,
         return MHD_NO;
     }
     pthread_mutex_lock(&host->lock);
-    snprintf(job->id, sizeof(job->id), "resp_%ld_%llu", (long)getpid(), ++host->sequence);
+    snprintf(job->id, sizeof(job->id), "resp_%ld_%u_%llu", (long)getpid(), host->lane, ++host->sequence);
     strcpy(host->active, job->id);
     pthread_mutex_unlock(&host->lock);
     if (streaming) {
@@ -591,7 +638,7 @@ invalid:
 
 typedef struct {
     CKSessionV8 *session;
-    TextHost text;
+    TextHost text, second;
     ck_read_image_v8 read_image;
     void *provider;
     ck_transcribe_v8 transcribe;
@@ -722,23 +769,28 @@ static enum MHD_Result dialogue(TextHost *host, struct MHD_Connection *c,
         else goto bad;
     }
     if (previous) {
-        /* Only the generation lease holder writes history. */
+        TextHost *storage = host->store_host;
+        pthread_mutex_lock(&storage->lock);
         size_t index = 0;
-        while (index < 16 && strcmp(previous, host->keys[index])) ++index;
-        if (index == 16 || !host->turns[index]) {
+        while (index < 16 && strcmp(previous, storage->keys[index])) ++index;
+        json_object *saved = NULL;
+        if (index < 16 && storage->turns[index])
+            json_object_deep_copy(storage->turns[index], &saved, NULL);
+        pthread_mutex_unlock(&storage->lock);
+        if (!saved) {
             rc = reply(c, 404, "{\"error\":\"text history unavailable\"}");
             goto cleanup;
         }
-        size_t previous_count = json_object_array_length(host->turns[index]);
-        for (size_t i = 0; i < previous_count; ++i)
-            json_object_array_add(turns, json_object_get(json_object_array_get_idx(host->turns[index], i)));
+        json_object_put(turns);
+        turns = saved;
     }
     if ((raw && !json_object_is_type(input, json_type_string)) ||
         (chat_mode && !json_object_is_type(input, json_type_array)) ||
         !read_turns(input, turns, &system)) goto bad;
     size_t count = json_object_array_length(turns);
     if (count > 255 || !(count & 1)) goto bad;
-    if (count > 1) {
+    int format = count > 1 || ((host->resident || host->batch) && !raw);
+    if (format) {
         const char *texts[255];
         size_t bytes = 0;
         for (size_t i = 0; i < count; ++i) {
@@ -746,7 +798,10 @@ static enum MHD_Result dialogue(TextHost *host, struct MHD_Connection *c,
             bytes += strlen(texts[i]);
             if (bytes > 4 * 1024 * 1024) goto bad;
         }
-        int size = ck_session_v8_format_turns(host->session, system, texts, (int)count, NULL, 0);
+        if (host->batch) ck_http_batch_lock(host->batch);
+        int size = count == 1 ? ck_session_v8_format_chat(host->session, system, texts[0], NULL, 0) :
+                   ck_session_v8_format_turns(host->session, system, texts, (int)count, NULL, 0);
+        if (host->batch) pthread_mutex_unlock(&host->batch->mu);
         if (size <= 0) {
             rc = reply(c, 501, "{\"error\":\"regenerate with a multi-turn chat contract\"}");
             goto cleanup;
@@ -754,14 +809,18 @@ static enum MHD_Result dialogue(TextHost *host, struct MHD_Connection *c,
         if (size > 4 * 1024 * 1024) goto bad;
         rendered = malloc((size_t)size + 1);
         if (!rendered) { rc = MHD_NO; goto cleanup; }
-        if (ck_session_v8_format_turns(host->session, system, texts, (int)count, rendered, size+1) != size)
+        if (host->batch) ck_http_batch_lock(host->batch);
+        int written = count == 1 ? ck_session_v8_format_chat(host->session, system, texts[0], rendered, size+1) :
+                      ck_session_v8_format_turns(host->session, system, texts, (int)count, rendered, size+1);
+        if (host->batch) pthread_mutex_unlock(&host->batch->mu);
+        if (written != size)
             goto bad;
         json_object_object_add(args, "input", json_object_new_string(rendered));
     } else {
         json_object_object_add(args, "input", json_object_get(json_object_array_get_idx(turns, 0)));
         if (system) json_object_object_add(args, "instructions", json_object_new_string(system));
     }
-    rc = responses(host, c, args, chat_mode, async, count > 1, raw ? NULL : turns);
+    rc = responses(host, c, args, chat_mode, async, format, raw ? NULL : turns);
     goto cleanup;
 bad:
     rc = reply(c, 400, "{\"error\":\"invalid or unsupported text request\"}");
@@ -793,6 +852,9 @@ static enum MHD_Result lookup(TextHost *host, struct MHD_Connection *c, const ch
         if (cancel) abort_active(host);
         status = 200;
         body = cancel ? "{\"status\":\"cancelling\"}" : "{\"status\":\"in_progress\"}";
+    } else if (host != host->store_host) {
+        pthread_mutex_unlock(&host->lock);
+        return lookup(host->store_host, c, method, key);
     } else for (int i = 0; i < 16; ++i) {
         if (host->stored[i] && strlen(host->keys[i]) == len && !memcmp(key, host->keys[i], len)) {
             status = cancel ? 409 : 200;
@@ -805,9 +867,15 @@ static enum MHD_Result lookup(TextHost *host, struct MHD_Connection *c, const ch
     return rc;
 }
 
-static enum MHD_Result text_request(TextHost *host, struct MHD_Connection *c,
+static enum MHD_Result text_request(Host *root, struct MHD_Connection *c,
                                     json_object *obj, int is_response) {
+    TextHost *host = &root->text;
     pthread_mutex_lock(&host->lock);
+    if (host->busy && host->batch) {
+        pthread_mutex_unlock(&host->lock);
+        host = &root->second;
+        pthread_mutex_lock(&host->lock);
+    }
     if (host->busy) {
         pthread_mutex_unlock(&host->lock);
         return reply(c, 429, "{\"error\":\"generation busy\"}");
@@ -833,7 +901,48 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
     if (!strcmp(method, "GET") && !strcmp(path, "/v1/models/local"))
         return reply(c, 200, "{\"id\":\"local\",\"object\":\"model\"}");
     if (host->session && !strncmp(path, "/v1/responses/", 14))
-        return lookup(&host->text, c, method, path + 14);
+    {
+        char prefix[48];
+        snprintf(prefix, sizeof prefix, "resp_%ld_1_", (long)getpid());
+        int second = host->text.batch && !strncmp(path + 14, prefix, strlen(prefix));
+        return lookup(second ? &host->second : &host->text, c, method, path + 14);
+    }
+    static const char observe[] = "/v1/cke/batch-observation";
+    if (host->text.batch && !strcmp(method, "GET") &&
+        !strncmp(path, observe, sizeof observe - 1)) {
+        const char *key = path + sizeof observe - 1;
+        CKHTTPBatch *b = host->text.batch;
+        ck_http_batch_lock(b);
+        json_object *info = NULL;
+        if (!*key) {
+            info = json_tokener_parse("{\"schema\":\"cke.batch2_observation.v1\",\"pending_requests\":0}");
+            json_object_object_add(info, "active_slots", json_object_new_int(
+                !!b->active[0] + !!b->active[1]));
+            json_object_object_add(info, "shared_steps", json_object_new_uint64(b->total_shared));
+            json_object_object_add(info, "mixed_steps", json_object_new_uint64(b->total_mixed));
+            json_object_object_add(info, "poisoned", json_object_new_boolean(b->failed));
+        } else if (*key == '/') {
+            for (int i = 0; i < 34; ++i) {
+                json_object *record = i < 2 ? b->active[i] : b->recent[i-2];
+                if (!record || strcmp(key+1, string_field(record, "response_id"))) continue;
+                json_object_deep_copy(record, &info, NULL);
+                if (info && i < 2) {
+                    json_object_object_add(info, "shared_steps", json_object_new_int(b->shared[i]));
+                    json_object_object_add(info, "mixed_steps", json_object_new_int(b->mixed[i]));
+                    json_object_object_add(info, "native_done", json_object_new_boolean(0));
+                }
+                break;
+            }
+        }
+        pthread_mutex_unlock(&b->mu);
+        if (!info) return reply(c, 404, "{\"error\":\"batch request unavailable\"}");
+        char instance[64];
+        snprintf(instance, sizeof instance, "native_%ld", (long)getpid());
+        json_object_object_add(info, "server_instance_id", json_object_new_string(instance));
+        enum MHD_Result rc = reply(c, 200, json_object_to_json_string(info));
+        json_object_put(info);
+        return rc;
+    }
     if (host->session && !strcmp(method, "GET") && !strcmp(path, "/v1/cke/native-progress")) {
         CKSessionProgressV8 progress = { .struct_size = sizeof(progress),
                                          .abi_version = CK_SESSION_ABI_V8_VERSION };
@@ -898,7 +1007,7 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
                 json_tokener_get_parse_end(tok) == u->size;
     json_tokener_free(tok);
     if (host->session) {
-        enum MHD_Result result = text_request(&host->text, c, valid ? obj : NULL, is_response);
+        enum MHD_Result result = text_request(host, c, valid ? obj : NULL, is_response);
         json_object_put(obj);
         return result;
     }
@@ -946,17 +1055,58 @@ int ck_http_v8(const CKSessionConfigV8 *config, int port) {
         return 1;
     }
     const char *raw = getenv("CK_NATIVE_RAW_RESPONSES");
-    Host host = { .session = session, .text = {
+    CKHTTPBatch batch = {.entry = PTHREAD_MUTEX_INITIALIZER, .mu = PTHREAD_MUTEX_INITIALIZER, .changed = PTHREAD_COND_INITIALIZER};
+    Host host = { .session = session, .second = {
+        .session = session, .lane = 1, .slots = 1, .lock = PTHREAD_MUTEX_INITIALIZER }, .text = {
         .session = session, .raw = raw && !strcmp(raw, "1"), .lock = PTHREAD_MUTEX_INITIALIZER } };
+    /* Single trusted client. Explicitly opt in because suffix execution
+     * can select a different arithmetic schedule than cold prefill. */
+    const char *slots = getenv("CK_NATIVE_RESIDENT_SLOTS");
+    const char *budget = getenv("CK_NATIVE_STATE_BYTES");
+    host.text.slots = 1;
+    if (slots) {
+        if (strlen(slots) != 1 || *slots < '1' || *slots > '3') goto bad_config;
+        host.text.resident = 1;
+        host.text.slots = *slots - '0';
+    }
+    const char *batch_mode = getenv("CK_NATIVE_BATCH2");
+    host.text.store_host = host.second.store_host = &host.text;
+    batch.phase = batch_mode && !strcmp(batch_mode, "phase");
+    if (batch_mode && ((!batch.phase && strcmp(batch_mode, "1")) || slots)) goto bad_config;
+    if (host.text.slots > 1 || batch_mode) {
+        if (!budget || !*budget || strspn(budget, "0123456789") != strlen(budget)) goto bad_config;
+        errno = 0;
+        unsigned long long limit = strtoull(budget, NULL, 10);
+        size_t needed = 0;
+        if (errno || !limit || limit > SIZE_MAX ||
+            (batch_mode ? ck_http_batch_open(&batch, session, limit) :
+             ck_session_v8_enable_resident_slots(session, host.text.slots, limit, &needed))) {
+            fprintf(stderr, "Resident state unavailable, required extra bytes %zu\n", needed);
+            goto bad_config;
+        }
+    }
+    if (batch_mode) {
+        host.text.batch = host.second.batch = &batch;
+        host.second.raw = host.text.raw;
+    }
     int rc = run_server(&host, port);
-    forget(&host.text.history);
+    for (int i = 0; i < host.text.slots; ++i) forget(&host.text.history[i]);
     for (int i = 0; i < 16; ++i) {
         free(host.text.stored[i]);
         json_object_put(host.text.turns[i]);
     }
+    ck_http_batch_close(&batch);
+    pthread_mutex_destroy(&host.second.lock);
     pthread_mutex_destroy(&host.text.lock);
     ck_session_v8_close(session);
     return rc;
+bad_config:
+    fprintf(stderr, "Invalid or unsupported native state configuration\n");
+    ck_http_batch_close(&batch);
+    pthread_mutex_destroy(&host.second.lock);
+    pthread_mutex_destroy(&host.text.lock);
+    ck_session_v8_close(session);
+    return 1;
 }
 
 int ck_http_asr_v8(void *pair, ck_transcribe_v8 callback, int port) {
