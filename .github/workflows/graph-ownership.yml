@@ -2,6 +2,7 @@ name: Compiler ownership
 
 on:
   pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
   merge_group:
 
 permissions:
@@ -21,6 +22,7 @@ jobs:
           python-version: '3.11'
       - name: Audit committed blobs independently of PR metadata
         env:
+          PR_BODY: ${{ github.event.pull_request.body }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
         run: |
@@ -32,7 +34,8 @@ jobs:
             revision="$HEAD_SHA"
           fi
           git show "$revision:$policy" > "$RUNNER_TEMP/ownership.py"
-          python3 -I -S "$RUNNER_TEMP/ownership.py" "$BASE_SHA" "$HEAD_SHA"
+          printf '%s\n' "$PR_BODY" > "$RUNNER_TEMP/ownership-body.md"
+          python3 -I -S "$RUNNER_TEMP/ownership.py" "$BASE_SHA" "$HEAD_SHA" --body-file "$RUNNER_TEMP/ownership-body.md"
       - name: Test proposed policy
         run: python3 -m unittest discover -s tests -p test_graph_ownership.py
       - name: Replay pinned circuit generators with shared DSL preflight

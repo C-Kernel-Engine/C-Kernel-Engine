@@ -112,7 +112,7 @@ cache publication, token selection and feedback through the shared request
 runtime. A generated single-step entry alone does not establish ownership of
 the request.
 
-Every added or edited execution record, including partial work, must include
+Every added, edited or PR-claimed execution record, including partial work, must include
 a `"circuit"` string. Use the stem of a tracked v8 declaration (for example
 `llama` or `vision/deit_tiny`) or a pinned builder name in
 `version/v8/reports/diagnostic_circuit_exports.json`. Follow the existing
@@ -128,7 +128,7 @@ a legacy private runner can require migrating it. Deleting one is allowed.
 Neither `partial` nor `infrastructure` waives the check. Run locally with
 
 ```sh
-python3 scripts/check_graph_ownership.py origin/main HEAD
+python3 scripts/check_graph_ownership.py origin/main HEAD --body-file /path/to/pr-body.md
 python3 scripts/replay_circuit_exports.py
 python3 -m unittest discover -s tests -p test_graph_ownership.py
 ```

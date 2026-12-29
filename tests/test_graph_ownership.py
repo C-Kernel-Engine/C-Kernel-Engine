@@ -36,6 +36,17 @@ class Ownership(unittest.TestCase):
         self.assertTrue(run("benchmarks/private.py", source))
         self.assertTrue(run(path, source + "\nwhile active: token = argmax(step(token))"))
 
+    def test_unchanged_record_is_checked_when_claimed(self):
+        with patch.object(gate, "builders", return_value={}), patch.object(
+                gate, "git", return_value=b""), patch.object(gate, "document", return_value={}):
+            self.assertTrue(list(gate.audit("base", "head", "Execution: partial tiny\r\n")))
+            self.assertFalse(list(gate.audit("base", "head", "<!-- Execution: partial tiny -->")))
+
+    def test_framework_hybrid(self):
+        src = "import ctypes as c, torch\nlib = c.CDLL(path)\ny = torch.einsum(spec, x, w)"
+        self.assertTrue(list(gate.python_issues(src)))
+        self.assertFalse(list(gate.python_issues("import torch\ny = torch.einsum(spec, x, w)")))
+
     def test_private_graph(self):
         for src in (
             'graph["native_entry"]["function"] = name',

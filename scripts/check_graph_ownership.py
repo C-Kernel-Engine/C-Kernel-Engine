@@ -27,6 +27,16 @@ def python_issues(source):
     strings = {n.value for n in nodes if isinstance(n, ast.Constant) and isinstance(n.value, str)}
     calls = {n.id for n in nodes if isinstance(n, ast.Name)}
     calls.update(n.attr for n in nodes if isinstance(n, ast.Attribute))
+    imports = set()
+    for n in nodes:
+        if isinstance(n, ast.Import):
+            imports.update(a.name.split(".")[0] for a in n.names)
+        elif isinstance(n, ast.ImportFrom) and n.module:
+            imports.add(n.module.split(".")[0])
+    if (imports & {"torch", "numpy", "jax", "tensorflow"}
+            and calls & {"CDLL", "dlopen", "LoadLibrary"}
+            and calls & {"einsum", "matmul", "softmax", "scaled_dot_product_attention", "conv2d"}):
+        yield "Python combines native loading and framework model math"
     for n in nodes:
         fields = keys(n)
         if ({"op", "kernel", "returns_status"} <= fields or {"native_entry", "block_types"} <= fields
@@ -119,15 +129,19 @@ def check_record(head, path, catalog):
         raise ValueError(f"{path}: empty circuit {name!r}")
 
 
-def audit(base, head):
+def audit(base, head, body=""):
     catalog = builders(head)
     changed = git("diff", "--raw", "--no-abbrev", "--no-renames", "--diff-filter=AMT",
                   "-z", f"{base}...{head}")
+    visible = re.sub(r"<!--.*?-->", "", body, flags=re.DOTALL)
+    records = {RECORDS + slug + ".json" for slug in re.findall(
+        r"^Execution:[ \t]*(?:partial|generated-e2e)[ \t]+([a-z0-9_-]+)[ \t]*\r?$",
+        visible, re.MULTILINE)}
     fields = iter(changed.decode().split("\0")[:-1])
     for metadata, path in zip(fields, fields, strict=True):
         _, mode, _, blob, _ = metadata.split()
         if path.startswith(RECORDS) and path.endswith(".json"):
-            check_record(head, path, catalog)
+            records.add(path)
         file = PurePosixPath(path)
         suffix = file.suffix.lower()
         if suffix not in {".py", ".c", ".h", ".cc", ".cpp", ".cxx", ".hpp", ".cu"}:
@@ -146,14 +160,20 @@ def audit(base, head):
                              "Python rewrites the executable circuit"}:
                     continue
             yield f"{path!r}: {issue}"
+    for path in sorted(records):
+        try:
+            check_record(head, path, catalog)
+        except ValueError as exc:
+            yield str(exc)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("base")
     parser.add_argument("head")
+    parser.add_argument("--body-file", type=argparse.FileType("r", encoding="utf-8"))
     args = parser.parse_args()
-    errors = list(audit(args.base, args.head))
+    errors = list(audit(args.base, args.head, args.body_file.read() if args.body_file else ""))
     if errors:
         print(*errors, sep="\n", file=sys.stderr)
         sys.exit("Use circuit/model map data, shared compiler lowering and the shared request runtime. See CONTRIBUTING.md.")
