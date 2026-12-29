@@ -157,6 +157,24 @@ class NativeHTTP(unittest.TestCase):
             call("a", active + "/cancel", {})
             self.assertIn(b"response.cancelled", f.read())
 
+    def test_utf8_json_bytes(self):
+        self.start(False)
+        def submit(data):
+            return urlopen(Request(self.url + "/v1/conversations", data=data,
+                                   headers={"Content-Type": "application/json"}), timeout=5)
+        text = "é 你好 🙂 " + chr(0x10ffff) + "\\é"
+        for escaped in (False, True):
+            data = json.dumps({"items": [text]}, ensure_ascii=escaped).encode()
+            with submit(data) as f:
+                self.assertEqual(json.load(f)["items"], [text])
+        for seq in (b"\xff", b"\xc0\x80", b"\xe0\x80\x80", b"\xed\xa0\x80",
+                    b"\xf0\x80\x80\x80", b"\xf4\x90\x80\x80", b"\xf5\x80\x80\x80",
+                    b"\\\xc3\xa9", b"\xe2", b"\x80", b"\xe2\x28\xa1"):
+            with self.assertRaises(HTTPError) as err:
+                submit(b'{"items":["' + seq + b'"]}')
+            self.assertEqual(err.exception.code, 400)
+            err.exception.close()
+
     def test_resident(self):
         self.start(True)
         def ask(prompt, owner="one"):
