@@ -5970,6 +5970,7 @@ struct CKSessionV8 {
         int ready;
         int32_t prefill_total;
         int32_t prefill_done;
+        uint64_t suspended;
         atomic_uint_fast64_t ticket_state;
     } batch_slot[2];
     void *batch_workspace;
@@ -7036,6 +7037,58 @@ done:
     return status;
 }
 
+int ck_session_v8_batch2_suspend(CKSessionV8 *session, uint32_t slot,
+                                 uint64_t ticket, int32_t position) {
+    if (!session || slot >= 2 || !ticket || ticket > (UINT64_MAX >> 1) ||
+        position <= 0 || position > session->context_length)
+        return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
+    int rc = batch2_lock(session);
+    if (rc) return rc;
+    uint_fast64_t expected = ck_batch_ticket_state(ticket);
+    if (!session->batch_enabled || session->batch_poisoned ||
+        !session->batch_slot[slot].ready ||
+        session->api.sequence_activate(session->batch_slot[slot].handle) ||
+        session->api.get_active_tokens() != position ||
+        !atomic_compare_exchange_strong(&session->batch_slot[slot].ticket_state,
+                                        &expected, 0)) {
+        rc = CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
+    } else {
+        session->batch_slot[slot].ready = 0;
+        session->batch_slot[slot].suspended = ticket;
+        session->batch_slot[slot].prefill_done = position;
+        session->batch_slot[slot].prefill_total = position;
+    }
+    pthread_mutex_unlock(&session->generation_lock);
+    return rc;
+}
+
+int ck_session_v8_batch2_resume(CKSessionV8 *session, uint32_t slot,
+                                uint64_t previous_ticket, int32_t position,
+                                int32_t new_total, uint64_t *ticket_out) {
+    if (!session || slot >= 2 || !ticket_out || !previous_ticket ||
+        position <= 0 || new_total <= position || new_total > session->context_length)
+        return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
+    int rc = batch2_lock(session);
+    if (rc) return rc;
+    if (!session->batch_enabled || session->batch_poisoned ||
+        session->batch_slot[slot].suspended != previous_ticket ||
+        session->batch_slot[slot].prefill_done != position ||
+        !session->batch_next_ticket || session->batch_next_ticket > (UINT64_MAX >> 1) ||
+        session->api.sequence_activate(session->batch_slot[slot].handle) ||
+        session->api.get_active_tokens() != position) {
+        rc = CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
+    } else {
+        uint64_t ticket = session->batch_next_ticket++;
+        session->batch_slot[slot].suspended = 0;
+        session->batch_slot[slot].prefill_total = new_total;
+        atomic_store_explicit(&session->batch_slot[slot].ticket_state,
+                              ck_batch_ticket_state(ticket), memory_order_release);
+        *ticket_out = ticket;
+    }
+    pthread_mutex_unlock(&session->generation_lock);
+    return rc;
+}
+
 int ck_session_v8_batch2_prefill_begin(CKSessionV8 *session, uint32_t slot,
                                       int32_t total_tokens,
                                       uint64_t *ticket_out) {
@@ -7406,6 +7459,7 @@ int ck_session_v8_batch2_reset_slot(CKSessionV8 *session, uint32_t slot) {
     }
     session->api.kv_reset();
     session->batch_slot[slot].ready = 0;
+    session->batch_slot[slot].suspended = 0;
     session->batch_slot[slot].prefill_total = 0;
     session->batch_slot[slot].prefill_done = 0;
     atomic_store_explicit(&session->batch_slot[slot].ticket_state, 0,

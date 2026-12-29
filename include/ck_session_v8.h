@@ -358,6 +358,15 @@ int ck_session_v8_batch2_prefill(CKSessionV8 *session, uint32_t slot,
  * Decode replay can differ numerically from the generated batched prefill
  * path; callers must certify their selected artifact before using this mode.
  * This ABI does not perform mixed prefill/decode projection batching. */
+/* Suspend removes a completed lane from scheduling without copying or
+ * resetting its arena. Resume requires its original ticket, actual evaluated
+ * position and a strict extension. The caller verifies prompt identity.
+ * Resume issues a new cancellation ticket. Reset discards a suspended lane. */
+int ck_session_v8_batch2_suspend(CKSessionV8 *session, uint32_t slot,
+                                 uint64_t ticket, int32_t position);
+int ck_session_v8_batch2_resume(CKSessionV8 *session, uint32_t slot,
+                                uint64_t previous_ticket, int32_t position,
+                                int32_t new_total, uint64_t *ticket_out);
 int ck_session_v8_batch2_prefill_begin(CKSessionV8 *session, uint32_t slot,
                                       int32_t total_tokens,
                                       uint64_t *ticket_out);
