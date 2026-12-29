@@ -210,6 +210,7 @@ Functions</h2></td></tr>
 <tr class="memitem:a8f848567fcc235b5e27d0244cf21197a" id="r_a8f848567fcc235b5e27d0244cf21197a"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8f848567fcc235b5e27d0244cf21197a">ck_session_v8_batch2_resume</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session, uint32_t <a class="el" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a>, uint64_t previous_ticket, int32_t position, int32_t new_total, uint64_t *ticket_out)</td></tr>
 <tr class="memitem:acb9a36b7e815e71d85c9aa1ce705f45c" id="r_acb9a36b7e815e71d85c9aa1ce705f45c"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#acb9a36b7e815e71d85c9aa1ce705f45c">ck_session_v8_batch2_step</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session, const int32_t tokens[2], float *const logits[2], uint32_t *advanced_mask)</td></tr>
 <tr class="memitem:a678b4d8180379619e27d59c05403e3e0" id="r_a678b4d8180379619e27d59c05403e3e0"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a678b4d8180379619e27d59c05403e3e0">ck_session_v8_batch2_suspend</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session, uint32_t <a class="el" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a>, uint64_t ticket, int32_t position)</td></tr>
+<tr class="memitem:a7f0b097e275320a5172b4eaf741c6178" id="r_a7f0b097e275320a5172b4eaf741c6178"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a7f0b097e275320a5172b4eaf741c6178">ck_session_v8_can_rewind_prefix</a> (const <a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session)</td></tr>
 <tr class="memitem:a736aca1c8f8b56040646ae69087c8f70" id="r_a736aca1c8f8b56040646ae69087c8f70"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a736aca1c8f8b56040646ae69087c8f70">ck_session_v8_cancel</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session)</td></tr>
 <tr class="memitem:a8e72180b94a52b8272d8568b44264a69" id="r_a8e72180b94a52b8272d8568b44264a69"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8e72180b94a52b8272d8568b44264a69">ck_session_v8_checkpoint_requirements</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session, size_t *bytes, size_t *alignment)</td></tr>
 <tr class="memitem:ae75d7df4055901d423aca1bcd5313f7e" id="r_ae75d7df4055901d423aca1bcd5313f7e"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae75d7df4055901d423aca1bcd5313f7e">ck_session_v8_checkpoint_restore</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session, const void *snapshot, size_t snapshot_bytes)</td></tr>
@@ -224,6 +225,7 @@ Functions</h2></td></tr>
 <tr class="memitem:a0ae94b9ffb1ffa53410a79b6c5188dcf" id="r_a0ae94b9ffb1ffa53410a79b6c5188dcf"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a0ae94b9ffb1ffa53410a79b6c5188dcf">ck_session_v8_format_turns</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session, const char *system, const char *const *turns, int <a class="el" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>, char *output, int capacity)</td></tr>
 <tr class="memitem:a974e5fe465942fb57e6ac6e6216af5a9" id="r_a974e5fe465942fb57e6ac6e6216af5a9"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a974e5fe465942fb57e6ac6e6216af5a9">ck_session_v8_generate</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session, const <a class="el" href="structCKSessionGenerateRequestV8.html">CKSessionGenerateRequestV8</a> *request, <a class="el" href="#a16ef8c38f1a1006190320a0419d857db">ck_session_token_callback_v8</a> callback, void *user_data, <a class="el" href="structCKSessionGenerateResultV8.html">CKSessionGenerateResultV8</a> *result)</td></tr>
 <tr class="memitem:af683b26fd374f29d8b96d7b3638b6b88" id="r_af683b26fd374f29d8b96d7b3638b6b88"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#af683b26fd374f29d8b96d7b3638b6b88">ck_session_v8_generate_ids</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session, const <a class="el" href="structCKSessionGenerateRequestV8.html">CKSessionGenerateRequestV8</a> *request, const int32_t *prompt_ids, int32_t prompt_id_count, <a class="el" href="#a16ef8c38f1a1006190320a0419d857db">ck_session_token_callback_v8</a> callback, void *user_data, <a class="el" href="structCKSessionGenerateResultV8.html">CKSessionGenerateResultV8</a> *result)</td></tr>
+<tr class="memitem:ae2def7829c9a2827f4c8dbf32e3d5092" id="r_ae2def7829c9a2827f4c8dbf32e3d5092"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae2def7829c9a2827f4c8dbf32e3d5092">ck_session_v8_generate_prefix_ids</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session, const <a class="el" href="structCKSessionGenerateRequestV8.html">CKSessionGenerateRequestV8</a> *request, int32_t keep, const int32_t *suffix, int32_t <a class="el" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>, <a class="el" href="#a16ef8c38f1a1006190320a0419d857db">ck_session_token_callback_v8</a> callback, void *user_data, <a class="el" href="structCKSessionGenerateResultV8.html">CKSessionGenerateResultV8</a> *result, <a class="el" href="structCKSessionResidentV8.html">CKSessionResidentV8</a> *resident)</td></tr>
 <tr class="memitem:a002c8f2f494be50c0c622ea265706469" id="r_a002c8f2f494be50c0c622ea265706469"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a002c8f2f494be50c0c622ea265706469">ck_session_v8_generate_resident_ids</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session, const <a class="el" href="structCKSessionGenerateRequestV8.html">CKSessionGenerateRequestV8</a> *request, const int32_t *prompt_ids, int32_t prompt_id_count, <a class="el" href="#a16ef8c38f1a1006190320a0419d857db">ck_session_token_callback_v8</a> callback, void *user_data, <a class="el" href="structCKSessionGenerateResultV8.html">CKSessionGenerateResultV8</a> *result, <a class="el" href="structCKSessionResidentV8.html">CKSessionResidentV8</a> *resident)</td></tr>
 <tr class="memitem:ae5f93507dae14cee9be84503b76f257f" id="r_ae5f93507dae14cee9be84503b76f257f"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae5f93507dae14cee9be84503b76f257f">ck_session_v8_generate_visual</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session, const <a class="el" href="structCKSessionGenerateRequestV8.html">CKSessionGenerateRequestV8</a> *request, const <a class="el" href="structCKSessionVisualInputV8.html">CKSessionVisualInputV8</a> *visual, <a class="el" href="#a16ef8c38f1a1006190320a0419d857db">ck_session_token_callback_v8</a> callback, void *user_data, <a class="el" href="structCKSessionGenerateResultV8.html">CKSessionGenerateResultV8</a> *result)</td></tr>
 <tr class="memitem:a89aaf5e7382ca7e2c6c3caa2ec65bf45" id="r_a89aaf5e7382ca7e2c6c3caa2ec65bf45"><td class="memItemLeft" align="right" valign="top">uint32_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a89aaf5e7382ca7e2c6c3caa2ec65bf45">ck_session_v8_get_abi_version</a> (void)</td></tr>
@@ -303,11 +305,11 @@ Functions</h2></td></tr>
 <tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="ab150db94561001cdd19380fff0d5eba9abca8642a2d47294052259d93ecfdc8d9" name="ab150db94561001cdd19380fff0d5eba9abca8642a2d47294052259d93ecfdc8d9"></a>CK_SESSION_PREFILL_CONTINUE_STATE&#160;</td><td class="fielddoc"></td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="ck__session__v8_8h_source.html#l00294">294</a> of file <a class="el" href="ck__session__v8_8h_source.html">ck_session_v8.h</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">  294</span>                             {</div>
-<div class="line"><span class="lineno">  295</span>    <a class="code hl_enumvalue" href="#ab150db94561001cdd19380fff0d5eba9abca8642a2d47294052259d93ecfdc8d9">CK_SESSION_PREFILL_CONTINUE_STATE</a> = UINT32_C(1) &lt;&lt; 0</div>
-<div class="line"><span class="lineno">  296</span>};</div>
-<div class="ttc" id="ack__session__v8_8h_html_ab150db94561001cdd19380fff0d5eba9abca8642a2d47294052259d93ecfdc8d9"><div class="ttname"><a href="#ab150db94561001cdd19380fff0d5eba9abca8642a2d47294052259d93ecfdc8d9">CK_SESSION_PREFILL_CONTINUE_STATE</a></div><div class="ttdeci">@ CK_SESSION_PREFILL_CONTINUE_STATE</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00295">ck_session_v8.h:295</a></div></div>
+<p class="definition">Definition at line <a class="el" href="ck__session__v8_8h_source.html#l00304">304</a> of file <a class="el" href="ck__session__v8_8h_source.html">ck_session_v8.h</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">  304</span>                             {</div>
+<div class="line"><span class="lineno">  305</span>    <a class="code hl_enumvalue" href="#ab150db94561001cdd19380fff0d5eba9abca8642a2d47294052259d93ecfdc8d9">CK_SESSION_PREFILL_CONTINUE_STATE</a> = UINT32_C(1) &lt;&lt; 0</div>
+<div class="line"><span class="lineno">  306</span>};</div>
+<div class="ttc" id="ack__session__v8_8h_html_ab150db94561001cdd19380fff0d5eba9abca8642a2d47294052259d93ecfdc8d9"><div class="ttname"><a href="#ab150db94561001cdd19380fff0d5eba9abca8642a2d47294052259d93ecfdc8d9">CK_SESSION_PREFILL_CONTINUE_STATE</a></div><div class="ttdeci">@ CK_SESSION_PREFILL_CONTINUE_STATE</div><div class="ttdef"><b>Definition</b> <a href="ck__session__v8_8h_source.html#l00305">ck_session_v8.h:305</a></div></div>
 </div><!-- fragment -->
 </div>
 </div>
@@ -964,6 +966,23 @@ Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="a7f0b097e275320a5172b4eaf741c6178" name="a7f0b097e275320a5172b4eaf741c6178"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a7f0b097e275320a5172b4eaf741c6178">&#9670;&#160;</a></span>ck_session_v8_can_rewind_prefix()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int ck_session_v8_can_rewind_prefix </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *</td>          <td class="paramname"><span class="paramname"><em>session</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a736aca1c8f8b56040646ae69087c8f70" name="a736aca1c8f8b56040646ae69087c8f70"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a736aca1c8f8b56040646ae69087c8f70">&#9670;&#160;</a></span>ck_session_v8_cancel()</h2>
 
@@ -1400,6 +1419,64 @@ Functions</h2></td></tr>
         </tr>
       </table>
 </div><div class="memdoc">
+
+</div>
+</div>
+<a id="ae2def7829c9a2827f4c8dbf32e3d5092" name="ae2def7829c9a2827f4c8dbf32e3d5092"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae2def7829c9a2827f4c8dbf32e3d5092">&#9670;&#160;</a></span>ck_session_v8_generate_prefix_ids()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int ck_session_v8_generate_prefix_ids </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *</td>          <td class="paramname"><span class="paramname"><em>session</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structCKSessionGenerateRequestV8.html">CKSessionGenerateRequestV8</a> *</td>          <td class="paramname"><span class="paramname"><em>request</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int32_t</td>          <td class="paramname"><span class="paramname"><em>keep</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const int32_t *</td>          <td class="paramname"><span class="paramname"><em>suffix</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int32_t</td>          <td class="paramname"><span class="paramname"><em>count</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="#a16ef8c38f1a1006190320a0419d857db">ck_session_token_callback_v8</a></td>          <td class="paramname"><span class="paramname"><em>callback</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">void *</td>          <td class="paramname"><span class="paramname"><em>user_data</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="structCKSessionGenerateResultV8.html">CKSessionGenerateResultV8</a> *</td>          <td class="paramname"><span class="paramname"><em>result</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="structCKSessionResidentV8.html">CKSessionResidentV8</a> *</td>          <td class="paramname"><span class="paramname"><em>resident</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00221">count</a>.</p>
 
 </div>
 </div>

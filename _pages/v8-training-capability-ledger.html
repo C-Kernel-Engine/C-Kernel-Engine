@@ -1,26 +1,24 @@
 <!-- TITLE: v8 Training Kernel Capability Ledger -->
 <h1>v8 training kernel capability ledger</h1>
-<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>8c65717b2561889e9d866e51bd5b30fb80c88fa68f9cc3d51f9d2645b188c898</code>; provider maps: 915.</p>
+<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>e522e1da5aecb582f595eb328df1a8ee44717c21c84451d2dfcd536fbd88c972</code>; provider maps: 917.</p>
 <p>This is a <strong>map inventory, not a training PASS</strong>. A backward declaration means a backward provider is registered; it does not prove matching geometry, selection by a generated circuit, or executed PyTorch parity. BF16-tagged includes storage or arithmetic tags. Quantized forward maps do not imply quantized-base gradients or QLoRA support. Direct executed evidence: <code>NOT_MEASURED_BY_MAP_INVENTORY</code>.</p>
 <p><strong>What gets a gradient?</strong> The six raw GGML GEMM backward providers compute the input gradient <code>dX = dY @ W</code> with frozen weights. The separate <code>packed_projection_backward</code> provider uses the formats listed below for generated LoRA. The base stays frozen while the FP32 adapters learn. See <code>tests/test_v8_provider_gradients.py</code> for direct kernel checks and <code>tests/test_v8_packed_lora_training.py</code> for generated training checks.</p>
 <p><strong>Authoring, lowering, and execution are separate.</strong> The public <code>cke.nn</code> module list below comes from its Python source. A class existing there does not establish that v8 can lower it, select a backward provider, or certify a generated training run. Exact kernel-map operation names are not automatically equivalent to Python modules.</p>
 <table class="table"><thead><tr><th>Dtype family</th><th>Provider maps</th><th>Forward or unspecified</th><th>Declared training forward</th><th>Declared backward</th><th>Backward-named without mode</th><th>Maps with registered tests</th></tr></thead><tbody>
 <tr><td>fp32-tagged</td><td>509</td><td>448</td><td>36</td><td>61</td><td>0</td><td>509</td></tr>
-<tr><td>bf16-tagged</td><td>236</td><td>211</td><td>5</td><td>25</td><td>0</td><td>236</td></tr>
+<tr><td>bf16-tagged</td><td>238</td><td>213</td><td>7</td><td>25</td><td>0</td><td>238</td></tr>
 <tr><td>quantized</td><td>144</td><td>135</td><td>1</td><td>9</td><td>0</td><td>144</td></tr>
 <tr><td>unspecified</td><td>26</td><td>26</td><td>1</td><td>0</td><td>0</td><td>26</td></tr>
 </tbody></table>
 <h2>Inference maps with explicit training bindings</h2>
-<p>This narrower count starts from maps declaring inference. Each map counts once if it has a direct gradient binding, a managed training rule or a checked pointwise rewrite. Specialized layouts can share a derivative. Cache updates and integer routing may need a different training graph. An unpaired map needs review before a parity claim.</p>
+<p>This narrower count starts from maps declaring inference. Each map counts once if it has a direct gradient binding, a managed training rule or a checked pointwise, broadcast or projection rewrite. Specialized layouts can share a derivative. Cache updates and integer routing may need a different training graph. An unpaired map needs review before a parity claim.</p>
 <table class="table"><thead><tr><th>Family</th><th>Inference maps</th><th>Explicit binding</th><th>Unpaired</th></tr></thead><tbody>
-<tr><td>fp32-tagged</td><td>331</td><td>23</td><td>308</td></tr>
-<tr><td>bf16-tagged</td><td>167</td><td>9</td><td>158</td></tr>
+<tr><td>fp32-tagged</td><td>331</td><td>26</td><td>305</td></tr>
+<tr><td>bf16-tagged</td><td>167</td><td>12</td><td>155</td></tr>
 </tbody></table>
 <details><summary>Unpaired fp32-tagged inference maps</summary><ul>
 <li><code>adaptive_residual_rows_f32_checked</code></li>
 <li><code>adaptive_scale_rows_f32_checked</code></li>
-<li><code>add_rows_checked_f32</code></li>
-<li><code>add_weight_vector_checked_f32</code></li>
 <li><code>alignment_attention_dtw_f32</code></li>
 <li><code>attention_additive_bias_f32_checked</code></li>
 <li><code>attention_causal_head_major_bounded_f32</code></li>
@@ -127,7 +125,6 @@
 <li><code>audio_whisper_log_mel_window_wav_pcm16_f32</code></li>
 <li><code>audio_whisper_mel_filters_slaney_f32</code></li>
 <li><code>audio_zero_pad1d_left_channel_major_f32_checked</code></li>
-<li><code>broadcast_add_rows_checked_f32</code></li>
 <li><code>calibrated_prefix_softmax_rows_checked_f32</code></li>
 <li><code>causal_depthwise_residual_checked_f32</code></li>
 <li><code>causal_depthwise_residual_checked_ordered_f32</code></li>
@@ -352,7 +349,6 @@
 <li><code>bf16_swiglu_checked</code></li>
 <li><code>bf16_token_lookup_checked</code></li>
 <li><code>bias_rows_bf16_checked</code></li>
-<li><code>broadcast_add_rows_bf16_checked</code></li>
 <li><code>cast_bf16_f32_checked</code></li>
 <li><code>cast_f32_bf16_checked</code></li>
 <li><code>causal_silu_step_checked</code></li>
@@ -404,7 +400,6 @@
 <li><code>layernorm_rows_step_bf16_checked</code></li>
 <li><code>linear_rows_bf16_blas_checked</code></li>
 <li><code>linear_rows_bf16_cblas_checked</code></li>
-<li><code>linear_rows_bf16_checked</code></li>
 <li><code>linear_rows_bf16_interleaved64_checked</code></li>
 <li><code>linear_rows_bf16_lanes_checked_f32</code></li>
 <li><code>linear_rows_bf16_packed_checked</code></li>
@@ -412,7 +407,6 @@
 <li><code>linear_rows_bf16_tree64_checked</code></li>
 <li><code>linear_rows_bf16_weight_checked_f32</code></li>
 <li><code>linear_rows_bias_bf16_avx2_panel_checked</code></li>
-<li><code>linear_rows_bias_bf16_checked</code></li>
 <li><code>linear_rows_bias_bf16_packed_checked</code></li>
 <li><code>linear_rows_dynamic_bias_bf16_checked</code></li>
 <li><code>moe_softmax_topk_router_pytorch_bf16</code></li>
@@ -506,15 +500,31 @@
 <li><code>swiglu_bf16_checked</code> uses <code>binary_bf16_train_backward</code></li>
 <li><code>geglu_tanh_bf16_checked</code> uses <code>binary_bf16_train_backward</code></li>
 </ul>
+<h2>Shared bias reduction</h2>
+<p>FP32 and BF16 broadcast additions expand one bias row using compiler-owned indices. Backward sums the row gradients into the original bias in FP32. The BF16 path rounds both operands before addition and rounds the result.</p><ul>
+<li><code>broadcast_add_rows_bf16_checked</code> uses <code>add_bf16_checked</code></li>
+<li><code>broadcast_add_rows_checked_f32</code> uses <code>add_rows_checked_f32</code></li>
+</ul>
+<h2>BF16 dense projections with trainable weights</h2>
+<p>These training wrappers call the native BF16 inference projection. Inputs, weights, optional bias and output round to BF16. The input and weight survive in BF16 for backward. The projection uses its checked forward reduction. The backward pass uses ordered FP32 reductions for input, weight and bias gradients. Rounding uses a straight-through derivative. FP32 master weights and AdamW moments remain trainable. A frozen matrix still propagates input gradients and has no optimizer slot.</p><ul>
+<li><code>linear_rows_bf16_checked</code> uses <code>linear_rows_bf16_train_forward</code></li>
+<li><code>linear_rows_bias_bf16_checked</code> uses <code>linear_rows_bf16_train_bias_forward</code></li>
+</ul>
 <h2>Integer activation backward</h2>
 <p>RMSNorm decodes signed unit-scale activations and upstream gradients. It returns a saturated integer input gradient and an FP32 scale-parameter gradient. INT4 uses the low nibble first. These providers do not train GGML weights.</p><ul>
 <li>INT4 via <code>rmsnorm_backward_int4</code></li>
 <li>INT8 via <code>rmsnorm_backward_int8</code></li>
 </ul>
+<h2>Which BF16 weights learn?</h2>
+<p>For a trainable dense projection, <code>use_bf16_projection</code> rounds both the input and weight to BF16 and saves those operands. The backward pass uses the saved weight for <code>dX</code> and saved input for <code>dW</code>. Reductions, parameter gradients, master weights and AdamW moments stay in FP32. A bias stays in FP32. Saving only a BF16 activation does not change the weight dtype.</p>
+<p>For frozen LoRA, <code>attach_packed_lora</code> accepts row-major BF16 weight bytes with <code>quant="bf16"</code>. The base has no FP32 master, gradient or optimizer slot. The two FP32 adapters receive gradients. The generated tests cover adapter-only training and propagation through the frozen weight into an earlier trainable layer.</p>
 <h2>Frozen projection backward by weight format</h2>
+<p>For bitsandbytes NF4, pass high-nibble-first bytes and decoded little-endian FP32 absolute maxima to <code>pack_bnb_nf4</code>. Each 64-weight block uses one scale. For double quantization, first run <code>dequantize_blockwise(state.absmax, state.state2) + state.offset</code> offline. CKE stores the resulting scales with the codes in a private format. Use <code>quant="nf4"</code>. This FP32 compute path requires complete blocks per row and uses a different layout from signed INT4 and GGML Q4.</p>
 <p>Each provider returns FP32 input gradients. Packed codes and scales stay fixed. The generated path accepts up to 1 MiB of block data including any tensor multiplier. MXFP4 uses an E8M0 scale per 32 values. GGML NVFP4 uses four unsigned E4M3 scales per 64 values and requires an explicit FP32 tensor multiplier. These contracts exclude ModelOpt rows, routed experts and derivatives through rounding.</p>
-<table class="table"><thead><tr><th>GGML format</th><th>Input gradient providers</th></tr></thead><tbody>
+<table class="table"><thead><tr><th>Frozen weight format</th><th>Input gradient providers</th></tr></thead><tbody>
+<tr><td>BF16</td><td>packed_projection_backward</td></tr>
 <tr><td>MXFP4</td><td>packed_projection_backward</td></tr>
+<tr><td>NF4</td><td>packed_projection_backward</td></tr>
 <tr><td>NVFP4</td><td>packed_projection_backward</td></tr>
 <tr><td>Q4_0</td><td>gemm_q4_0_backward, packed_projection_backward</td></tr>
 <tr><td>Q4_1</td><td>gemm_q4_1_backward, packed_projection_backward</td></tr>
@@ -531,6 +541,8 @@
 <tr><td>bf16-tagged</td><td>activation_train_bf16_forward</td><td>activation_train_bf16_backward</td></tr>
 <tr><td>fp32-tagged</td><td>activation_train_f32_forward</td><td>activation_train_f32_backward</td></tr>
 <tr><td>fp32-tagged</td><td>adamw_update_f32</td><td>optimizer update</td></tr>
+<tr><td>fp32-tagged</td><td>add_rows_checked_f32</td><td>add_rows_checked_backward</td></tr>
+<tr><td>fp32-tagged</td><td>add_weight_vector_checked_f32</td><td>add_rows_checked_backward</td></tr>
 <tr><td>fp32-tagged</td><td>attention_cross_token_major_checked_f32</td><td>attention_cross_backward</td></tr>
 <tr><td>bf16-tagged</td><td>binary_bf16_train_forward</td><td>binary_bf16_train_backward</td></tr>
 <tr><td>fp32-tagged</td><td>decoder_features_sequence_checked_f32</td><td>unsupported training provider</td></tr>
@@ -548,6 +560,8 @@
 <tr><td>fp32-tagged</td><td>indexed_pair_features_checked_f32</td><td>indexed_pair_features_checked_backward</td></tr>
 <tr><td>fp32-tagged</td><td>last_valid_row_checked_f32</td><td>token_span_mean_checked_backward</td></tr>
 <tr><td>fp32-tagged</td><td>layernorm_train_forward_f32</td><td>layernorm_cached_backward</td></tr>
+<tr><td>bf16-tagged</td><td>linear_rows_bf16_train_bias_forward</td><td>projection_bf16_train_bias_backward</td></tr>
+<tr><td>bf16-tagged</td><td>linear_rows_bf16_train_forward</td><td>projection_bf16_train_backward</td></tr>
 <tr><td>fp32-tagged</td><td>linear_rows_checked_f32</td><td>linear_rows_train_backward</td></tr>
 <tr><td>fp32-tagged</td><td>linear_rows_checked_no_bias_f32</td><td>linear_rows_train_backward_nobias</td></tr>
 <tr><td>fp32-tagged</td><td>linear_rows_checked_no_bias_lanes8_f32</td><td>linear_rows_train_backward_nobias</td></tr>
@@ -667,6 +681,8 @@
 <tr><td>bf16-tagged</td><td>layernorm_backward_kernel_bf16</td><td>1</td><td>layernorm_backward_kernel_bf16</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>layernorm_rows_step_bf16_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>linear_rows_bf16_checked</td><td>6</td><td>—</td><td>—</td></tr>
+<tr><td>bf16-tagged</td><td>linear_rows_bf16_train_bias_forward</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>bf16-tagged</td><td>linear_rows_bf16_train_forward</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>linear_rows_bias_bf16_checked</td><td>3</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>linear_rows_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>linear_rows_checked_no_bias</td><td>2</td><td>—</td><td>—</td></tr>
@@ -1152,7 +1168,7 @@
 <tr><td>unspecified</td><td>speculative_commit_or_reject</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>unspecified</td><td>tokenizer</td><td>1</td><td>—</td><td>—</td></tr>
 </tbody></table>
-<details><summary>All 915 provider maps</summary>
+<details><summary>All 917 provider maps</summary>
 <table class="table"><thead><tr><th>Map</th><th>Provider ID</th><th>Operation</th><th>Dtype family</th><th>Backward mode</th><th>Registered test</th></tr></thead><tbody>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/activation_train_bf16_backward.json">version/v8/kernel_maps/activation_train_bf16_backward.json</a></td><td>activation_train_bf16_backward</td><td>activation_train_bf16_backward</td><td>bf16-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/activation_train_bf16_forward.json">version/v8/kernel_maps/activation_train_bf16_forward.json</a></td><td>activation_train_bf16_forward</td><td>activation_train_bf16_forward</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -1656,6 +1672,8 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/linear_rows_bf16_lanes_checked_f32.json">version/v8/kernel_maps/linear_rows_bf16_lanes_checked_f32.json</a></td><td>linear_rows_bf16_lanes_checked_f32</td><td>linear_rows_checked_no_bias</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/linear_rows_bf16_packed_checked.json">version/v8/kernel_maps/linear_rows_bf16_packed_checked.json</a></td><td>linear_rows_bf16_packed_checked</td><td>linear_rows_bf16_checked</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/linear_rows_bf16_rne_checked_f32.json">version/v8/kernel_maps/linear_rows_bf16_rne_checked_f32.json</a></td><td>linear_rows_bf16_rne_checked_f32</td><td>linear_rows_checked_no_bias</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/linear_rows_bf16_train_bias_forward.json">version/v8/kernel_maps/linear_rows_bf16_train_bias_forward.json</a></td><td>linear_rows_bf16_train_bias_forward</td><td>linear_rows_bf16_train_bias_forward</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/linear_rows_bf16_train_forward.json">version/v8/kernel_maps/linear_rows_bf16_train_forward.json</a></td><td>linear_rows_bf16_train_forward</td><td>linear_rows_bf16_train_forward</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/linear_rows_bf16_tree64_checked.json">version/v8/kernel_maps/linear_rows_bf16_tree64_checked.json</a></td><td>linear_rows_bf16_tree64_checked</td><td>linear_rows_bf16_checked</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/linear_rows_bf16_weight_checked_f32.json">version/v8/kernel_maps/linear_rows_bf16_weight_checked_f32.json</a></td><td>linear_rows_bf16_weight_checked_f32</td><td>linear_rows_checked</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/linear_rows_bias_bf16_avx2_panel_checked.json">version/v8/kernel_maps/linear_rows_bias_bf16_avx2_panel_checked.json</a></td><td>linear_rows_bias_bf16_avx2_panel_checked</td><td>linear_rows_bias_bf16_checked</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>

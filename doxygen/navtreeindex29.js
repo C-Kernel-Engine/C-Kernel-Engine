@@ -1,5 +1,17 @@
 var NAVTREEINDEX29 =
 {
+"structGEMMParams.html#aa84a148f54c8ec49fec73e7b2354761c":[1,0,108,0],
+"structGEMMParams.html#adc0714de30284b4b62ecfac446979251":[1,0,108,4],
+"structMemoryInfo.html":[1,0,110],
+"structMemoryInfo.html#a0ff8aa8993baa2138de40490c4545fff":[1,0,110,10],
+"structMemoryInfo.html#a2409920ad9ccdec3d75c1d81f1a664d2":[1,0,110,11],
+"structMemoryInfo.html#a3f07269515a43e096aa98be0daa48f46":[1,0,110,7],
+"structMemoryInfo.html#a4a595e517746ef202bb268465dd605b4":[1,0,110,5],
+"structMemoryInfo.html#a53dbc361ce7012951ceff084c52b17b9":[1,0,110,15],
+"structMemoryInfo.html#a558d233f4cd92a4c8fcde4e49da7db9d":[1,0,110,14],
+"structMemoryInfo.html#a58d128299366a3bbd1bef1b86180d2c9":[1,0,110,6],
+"structMemoryInfo.html#a72adfc47f767bf59141275a7e542f5e2":[1,0,110,0],
+"structMemoryInfo.html#a8ac82d5b5a76eb7a19634cff450bb897":[1,0,110,9],
 "structMemoryInfo.html#a8cf60ff7368ef5b531d0722edf78b2e2":[1,0,110,8],
 "structMemoryInfo.html#ab747a208ec62ee715eb864cfe1daec4d":[1,0,110,13],
 "structMemoryInfo.html#ac20112f20e405d5fafdd560b3535f000":[1,0,110,4],
@@ -237,17 +249,5 @@ var NAVTREEINDEX29 =
 "structck__block__iq3__s.html#acd5fe03919a440b0b02e009f215f2a54":[1,0,18,2],
 "structck__block__iq3__s.html#adf02498c0b862404131827c40ef1d013":[1,0,18,4],
 "structck__block__iq3__s.html#af9759cc62ffccc6eabdab5ee7e3e4513":[1,0,18,0],
-"structck__block__iq3__xxs.html":[1,0,19],
-"structck__block__iq3__xxs.html#a6464d1cd317719299ea7b198d5b70f6a":[1,0,19,0],
-"structck__block__iq3__xxs.html#a7a1ec10d83bebe98ba53e6652dd30307":[1,0,19,2],
-"structck__block__iq3__xxs.html#ada55438929900fc2e26502f546a85746":[1,0,19,1],
-"structck__block__q3__k.html":[1,0,20],
-"structck__block__q3__k.html#a2e787fd624e180c1d2e4bbbe5871119d":[1,0,20,3],
-"structck__block__q3__k.html#a534bc4d0d521098becf3c7799af7c4f8":[1,0,20,1],
-"structck__block__q3__k.html#a7175ccf2108fd7d02ab2b2ae3f6abea3":[1,0,20,2],
-"structck__block__q3__k.html#abadd6ff4c31cd2c5da33a242abe099d1":[1,0,20,0],
-"structck__bump__alloc__t.html":[1,0,21],
-"structck__bump__alloc__t.html#a02f56f6e9492c422502b8d69a9d266cc":[1,0,21,5],
-"structck__bump__alloc__t.html#a197ed664fe2b6dd05130e00c6093225d":[1,0,21,0],
-"structck__bump__alloc__t.html#a64fefe4e274a20faac155fc87b4dfc4a":[1,0,21,2]
+"structck__block__iq3__xxs.html":[1,0,19]
 };

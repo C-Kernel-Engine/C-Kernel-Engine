@@ -1603,6 +1603,21 @@ taskset -c 2-7 make performance-plan-q6-slab PLAN_ARGS="--shape 128 2560 10496 -
       <code>-include</code> path. Recheck logits, generated tokens and elapsed time on the target.
       Leave the header out to retain defaults. Serial work, strict mode and short tails use the original path.</p>
   </section>
+  <section id="direct-k-prefill">
+    <h2>Measure the direct Q5_K path</h2>
+    <p>Run <code>make gate-quantized-projections</code> to check exact outputs.
+      The single-worker plan describes eligible geometry before ISA and debug checks.
+      AVX2 Q5_K shares unpacking across four rows and finishes residual rows individually.</p>
+    <p>On one Ryzen 9950X3D core, 32 rows at 1024 by 1024 took 490 microseconds
+      for Q5_K, down from 787 including activation packing. Q5_K still trails both references.
+      These synthetic projections cannot predict whole-model speed or the prepared Muse path.</p>
+    <p>Reproduce with <code>benchmarks/compare_projection_cpu.py</code> at
+      <code>6da51ffb</code> using <code>--rows 1 32 128 --formats q4_k q5_k q6_k q5_0 q8_0</code>
+      with width and depth both 1024 or both 2048. The reference build commands
+      are in <code>docs/notes/RUNTIME_PROJECTION_COSTS.md</code> at that revision.
+      See <code>docs/notes/artifacts/direct_k_ryzen_2026-12-28.json</code> for the full matrix.</p>
+  </section>
+
   <section id="performance-ledger">
     <h2>Check experiment history before tuning</h2>
     <pre><code>make performance-ledger

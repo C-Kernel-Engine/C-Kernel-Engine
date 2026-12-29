@@ -1,5 +1,17 @@
 var NAVTREEINDEX28 =
 {
+"structCKSection.html#a54f5ffde9d9968d1f3b928dc54bbd439":[1,0,89,21],
+"structCKSection.html#a66b301cef7e5239b28cc6b37437d3ed7":[1,0,89,5],
+"structCKSection.html#a6bf4783cf0480cfc58c2f5f94a493e52":[1,0,89,16],
+"structCKSection.html#a74a02e21d1d89af4a3f64c236b5595d7":[1,0,89,3],
+"structCKSection.html#a77177dc1f5d94b91942e9dd199556661":[1,0,89,14],
+"structCKSection.html#a970402cf9743b507254e92ecdb06b224":[1,0,89,1],
+"structCKSection.html#aa030a13ebf6b121d19344e0249786fb8":[1,0,89,9],
+"structCKSection.html#aa21574168860ae278245951028df3ff0":[1,0,89,23],
+"structCKSection.html#aac276147ba6022404e73010f3ecd203b":[1,0,89,8],
+"structCKSection.html#aaccfd552f51b90a5aa47a76b0e4be4aa":[1,0,89,6],
+"structCKSection.html#aaf13683953b54b12a83a90251eb6a881":[1,0,89,26],
+"structCKSection.html#abd9ca87b9ad74cd97d0096872749fbc8":[1,0,89,27],
 "structCKSection.html#ac6da7ff6bd601c3b82ea4a5cebced72c":[1,0,89,4],
 "structCKSection.html#acd76a9f347cf9d4551e7c7cd33ca8f30":[1,0,89,13],
 "structCKSection.html#ad5514ab0802d55a8c9890b563467f25b":[1,0,89,19],
@@ -237,17 +249,5 @@ var NAVTREEINDEX28 =
 "structGEMMParams.html":[1,0,108],
 "structGEMMParams.html#a2956e1497d1e97174d5d17e872707769":[1,0,108,1],
 "structGEMMParams.html#a450121a9c76be4c90fe5326b1808eb1a":[1,0,108,3],
-"structGEMMParams.html#a6b0b003d129e3c027928ac6ad089e110":[1,0,108,2],
-"structGEMMParams.html#aa84a148f54c8ec49fec73e7b2354761c":[1,0,108,0],
-"structGEMMParams.html#adc0714de30284b4b62ecfac446979251":[1,0,108,4],
-"structMemoryInfo.html":[1,0,110],
-"structMemoryInfo.html#a0ff8aa8993baa2138de40490c4545fff":[1,0,110,10],
-"structMemoryInfo.html#a2409920ad9ccdec3d75c1d81f1a664d2":[1,0,110,11],
-"structMemoryInfo.html#a3f07269515a43e096aa98be0daa48f46":[1,0,110,7],
-"structMemoryInfo.html#a4a595e517746ef202bb268465dd605b4":[1,0,110,5],
-"structMemoryInfo.html#a53dbc361ce7012951ceff084c52b17b9":[1,0,110,15],
-"structMemoryInfo.html#a558d233f4cd92a4c8fcde4e49da7db9d":[1,0,110,14],
-"structMemoryInfo.html#a58d128299366a3bbd1bef1b86180d2c9":[1,0,110,6],
-"structMemoryInfo.html#a72adfc47f767bf59141275a7e542f5e2":[1,0,110,0],
-"structMemoryInfo.html#a8ac82d5b5a76eb7a19634cff450bb897":[1,0,110,9]
+"structGEMMParams.html#a6b0b003d129e3c027928ac6ad089e110":[1,0,108,2]
 };
