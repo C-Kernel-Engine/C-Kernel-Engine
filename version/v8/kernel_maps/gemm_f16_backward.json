@@ -1,0 +1,131 @@
+{
+  "id": "gemm_f16_backward",
+  "op": "gemm_f16_backward",
+  "operation_interface": "gemm_f16_backward.v1",
+  "variant": "fp32",
+  "quant": {
+    "weight": "fp16",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "dY",
+      "dtype": "fp32",
+      "shape": [
+        "N",
+        "M"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "W",
+      "dtype": "fp16",
+      "shape": [
+        "M",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "dX",
+      "dtype": "fp32",
+      "shape": [
+        "N",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "M",
+    "N",
+    "K"
+  ],
+  "modes": {
+    "inference": false,
+    "training": true,
+    "backward": true
+  },
+  "shape_constraints": {
+    "K_multiple": 1
+  },
+  "notes": "Frozen IEEE FP16 weights with FP32 upstream and input gradients. Positive dimensions only.",
+  "impl": {
+    "function": "gemm_f16_backward",
+    "c_declaration": "void gemm_f16_backward(float *dX, const uint16_t *W, const float *dY, int M, int N, int K);",
+    "sources": [
+      "src/kernels/gemm_kernels_f16.c"
+    ],
+    "variants": [
+      {
+        "name": "default",
+        "requires": [],
+        "compile_flags": []
+      }
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "dX",
+        "source": "output:dX",
+        "cast": "float *",
+        "ports": [
+          "output:dX"
+        ]
+      },
+      {
+        "name": "W",
+        "source": "weight:W",
+        "cast": "const uint16_t *",
+        "ports": [
+          "weight:W"
+        ]
+      },
+      {
+        "name": "dY",
+        "source": "activation:dY",
+        "cast": "const float *",
+        "ports": [
+          "input:dY"
+        ]
+      },
+      {
+        "name": "M",
+        "source": "runtime:M"
+      },
+      {
+        "name": "N",
+        "source": "runtime:N"
+      },
+      {
+        "name": "K",
+        "source": "runtime:K"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_provider_gradients.py"
+    ]
+  }
+}

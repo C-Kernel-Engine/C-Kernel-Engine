@@ -304,7 +304,8 @@ void embedding_backward(const int32_t *token_ids,
                         int context_window,
                         int add_pos)
 {
-    if (!token_ids || !d_output || !d_token_embeddings) {
+    if (!token_ids || !d_output || !d_token_embeddings || vocab_size <= 0 ||
+        embed_dim <= 0 || aligned_embed_dim < embed_dim) {
         return;
     }
 
@@ -324,12 +325,12 @@ void embedding_backward(const int32_t *token_ids,
 
         const float *d_out = d_output + (size_t)t * (size_t)aligned_embed_dim;
         float *d_tok = d_token_embeddings + (size_t)id * (size_t)aligned_embed_dim;
-        float *d_pos = d_pos_embeddings ? (d_pos_embeddings + (size_t)t * (size_t)aligned_embed_dim) : NULL;
+        float *d_pos = add_pos && d_pos_embeddings ? (d_pos_embeddings + (size_t)t * (size_t)aligned_embed_dim) : NULL;
 
         for (int d = 0; d < embed_dim; ++d) {
             float grad = d_out[d];
             d_tok[d] += grad;
-            if (add_pos && d_pos) {
+            if (d_pos) {
                 d_pos[d] += grad;
             }
         }

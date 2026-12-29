@@ -190,7 +190,7 @@ void gemv_q4_1_backward_ref(float *dX,
         const float dy = dY[row];
 
         for (int b = 0; b < blocks_per_row; b++) {
-            const block_q4_1 *block = &blocks[row * blocks_per_row + b];
+            const block_q4_1 *block = &blocks[(size_t)row * blocks_per_row + b];
             const float d = CK_FP16_TO_FP32(block->d);
             const float m = CK_FP16_TO_FP32(block->m);
             float *dxp = &dX[b * QK4_1];
@@ -218,6 +218,9 @@ void gemv_q4_1_backward(float *dX,
                         const float *dY,
                         int M, int K)
 {
+    if (!dX || !W || !dY || M <= 0 || K <= 0 || K % QK4_1 != 0) {
+        return;
+    }
     gemv_q4_1_backward_ref(dX, W, dY, M, K);
 }
 
@@ -229,8 +232,11 @@ void gemm_q4_1_backward(float *dX,
                         const float *dY,
                         int M, int N, int K)
 {
+    if (!dX || !W || !dY || M <= 0 || N <= 0 || K <= 0 || K % QK4_1 != 0) {
+        return;
+    }
     for (int n = 0; n < N; n++) {
-        gemv_q4_1_backward(&dX[n * K], W, &dY[n * M], M, K);
+        gemv_q4_1_backward(&dX[(size_t)n * K], W, &dY[(size_t)n * M], M, K);
     }
 }
 
