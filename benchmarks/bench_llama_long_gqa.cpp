@@ -1,4 +1,6 @@
+#ifndef CK_BENCH_IK
 #include "ggml-cpu.h"
+#endif
 #include "ggml.h"
 
 #include <chrono>
@@ -8,6 +10,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <limits>
+#include <initializer_list>
 
 static size_t tensor_offset(
     const ggml_tensor *tensor, int i0, int i1, int i2, int i3)
@@ -78,9 +81,9 @@ static uint64_t output_hash(const ggml_tensor *output)
 
 int main(int argc, char **argv)
 {
-    if (argc != 9) {
+    if (argc != 9 && argc != 12) {
         fprintf(stderr,
-                "usage: %s H Hkv Q KV D threads warmups iterations\n",
+                "usage: %s H Hkv Q KV D threads warmups iterations [qkv.bin out.f32 past]\n",
                 argv[0]);
         return 2;
     }
@@ -92,19 +95,25 @@ int main(int argc, char **argv)
     const int threads = atoi(argv[6]);
     const int warmups = atoi(argv[7]);
     const int iterations = atoi(argv[8]);
+    const int past = argc == 12 ? atoi(argv[11]) : kv_tokens - query_tokens;
     if (num_heads <= 0 || num_kv_heads <= 0 ||
         num_heads % num_kv_heads != 0 || query_tokens <= 0 ||
-        kv_tokens < query_tokens || head_dim <= 0 || threads <= 0 ||
+        kv_tokens < query_tokens || past < 0 || past > kv_tokens - query_tokens || head_dim <= 0 || threads <= 0 ||
         warmups < 0 || iterations <= 0) {
         return 2;
     }
 
+#ifndef CK_BENCH_IK
     ggml_cpu_init();
+    const int mask_rows = query_tokens;
+#else
+    const int mask_rows = GGML_PAD(query_tokens, GGML_KQ_MASK_PAD);
+#endif
     const size_t q_count = (size_t)num_heads * (size_t)query_tokens *
                            (size_t)head_dim;
     const size_t kv_count = (size_t)num_kv_heads * (size_t)kv_tokens *
                             (size_t)head_dim;
-    const size_t mask_count = (size_t)query_tokens * (size_t)kv_tokens;
+    const size_t mask_count = (size_t)mask_rows * (size_t)kv_tokens;
     const size_t memory = 256u * 1024u * 1024u +
                           2u * q_count * sizeof(float) +
                           2u * kv_count * sizeof(ggml_fp16_t) +
@@ -123,21 +132,41 @@ int main(int argc, char **argv)
     ggml_tensor *v = ggml_new_tensor_4d(
         context, GGML_TYPE_F16, head_dim, kv_tokens, num_kv_heads, 1);
     ggml_tensor *mask = ggml_new_tensor_2d(
-        context, GGML_TYPE_F16, kv_tokens, query_tokens);
-    fill_inputs(q, k, v, num_heads, num_kv_heads, query_tokens,
-                kv_tokens, head_dim);
-    fill_causal_mask(mask, query_tokens, kv_tokens, kv_tokens - query_tokens);
+        context, GGML_TYPE_F16, kv_tokens, mask_rows);
+    if (argc == 12) {
+        FILE *input = fopen(argv[9], "rb");
+        if (!input) return 6;
+        for (auto tensor : {q, k, v}) {
+            const size_t size = ggml_nbytes(tensor);
+            if (fread(tensor->data, 1, size, input) != size) return 6;
+        }
+        if (fgetc(input) != EOF || fclose(input)) return 6;
+    } else {
+        fill_inputs(q, k, v, num_heads, num_kv_heads, query_tokens,
+                    kv_tokens, head_dim);
+    }
+    fill_causal_mask(mask, query_tokens, kv_tokens, past);
 
     ggml_tensor *output = ggml_flash_attn_ext(
         context, q, k, v, mask, 1.0f / sqrtf((float)head_dim), 0.0f, 0.0f);
+#ifdef CK_BENCH_IK
+    ggml_flash_attn_ext_set_prec(output, GGML_PREC_F32);
+    const char *runtime = "ik_llama.cpp";
+#else
     GGML_ASSERT(ggml_prec_set_acc(output, GGML_PREC_F32));
+    const char *runtime = "llama.cpp";
+#endif
     ggml_cgraph *graph = ggml_new_graph(context);
     ggml_build_forward_expand(graph, output);
+#ifdef CK_BENCH_IK
+    ggml_cplan plan = ggml_graph_plan(graph, threads);
+#else
     ggml_threadpool_params threadpool_params =
         ggml_threadpool_params_default(threads);
     threadpool_params.paused = false;
     ggml_threadpool *threadpool = ggml_threadpool_new(&threadpool_params);
     ggml_cplan plan = ggml_graph_plan(graph, threads, threadpool);
+#endif
     plan.work_data = plan.work_size ? (uint8_t *)malloc(plan.work_size) : nullptr;
     if (plan.work_size && !plan.work_data) {
         fprintf(stderr, "work allocation failed for %zu bytes\n", plan.work_size);
@@ -156,15 +185,25 @@ int main(int argc, char **argv)
         std::chrono::duration<double>(finished - started).count() /
         (double)iterations;
     const uint64_t hash = output_hash(output);
+    if (argc == 12) {
+        if (output->type != GGML_TYPE_F32 || !ggml_is_contiguous(output) ||
+            output->ne[0] != head_dim || output->ne[1] != num_heads ||
+            output->ne[2] != query_tokens) return 7;
+        FILE *file = fopen(argv[10], "wb");
+        if (!file || fwrite(output->data, sizeof(float), q_count, file) != q_count ||
+            fclose(file)) return 7;
+    }
 
-    printf("{\"runtime\":\"llama.cpp\",\"heads\":%d,\"kv_heads\":%d,"
+    printf("{\"runtime\":\"%s\",\"heads\":%d,\"kv_heads\":%d,"
            "\"query_tokens\":%d,\"context_tokens\":%d,\"head_dim\":%d,"
            "\"threads\":%d,\"seconds\":%.9f,\"output_fnv1a64\":\"%016llx\"}\n",
-           num_heads, num_kv_heads, query_tokens, kv_tokens, head_dim,
+           runtime, num_heads, num_kv_heads, query_tokens, kv_tokens, head_dim,
            threads, seconds, (unsigned long long)hash);
 
     free(plan.work_data);
+#ifndef CK_BENCH_IK
     ggml_threadpool_free(threadpool);
+#endif
     ggml_free(context);
     return 0;
 }

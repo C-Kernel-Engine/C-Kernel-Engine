@@ -4,6 +4,47 @@ from math import isfinite
 from statistics import median
 
 
+def weight_lookahead(lowered, *, direct, free_bytes, spare_gbs, lead_ns, line_bytes):
+    """Bound an advisory probe to one following, immutable, direct-read panel.
+
+    The caller must confirm actual physical reads for each (provider, argument)
+    pair. A logical weight reference alone cannot establish packed storage.
+    GB/s * ns gives bytes. This is spare capacity after the current operation.
+    """
+    if (any(type(v) is not int or v < 0 for v in (free_bytes, line_bytes))
+            or not line_bytes or line_bytes & (line_bytes - 1)
+            or any(type(v) not in (int, float) or not isfinite(v) or v < 0
+                   for v in (spare_gbs, lead_ns))):
+        raise ValueError("invalid cache, bandwidth or overlap budget")
+    budget = int(min(free_bytes, spare_gbs * lead_ns))
+    weights = lowered["memory"]["weights"]
+    entries = {e["name"]: e for e in weights["entries"]}
+    if len(entries) != len(weights["entries"]) or lowered.get("errors"):
+        raise ValueError("invalid lowered weight plan")
+    ops = lowered["operations"]
+    result = []
+    for prev, op in zip(ops, ops[1:]):
+        used = {a.get("weight_ref") for a in prev["args"]}
+        remaining = budget
+        for arg in op["args"]:
+            ref = arg.get("weight_ref")
+            if not ref or ref in used or (op["function"], arg["name"]) not in direct:
+                continue
+            entry = entries[ref]
+            start, size = entry["offset"], entry["size"]
+            if (type(start) is not int or type(size) is not int or start < 0
+                    or size <= 0 or start + size > weights["size"]):
+                raise ValueError("invalid weight extent")
+            # Reserve a line for unknown alignment of the runtime base.
+            length = min(size, max(0, remaining - line_bytes)) // line_bytes * line_bytes
+            if length:
+                result.append(dict(after_idx=prev["idx"], consumer_idx=op["idx"],
+                                   weight_ref=ref, probe_bytes=length))
+                remaining -= length + line_bytes
+                used.add(ref)
+    return result
+
+
 def gqa_ring_plan(rows, heads, kv_heads, dim, pos, capacity):
     """FP32 cache footprint and work for attention_gqa_ring_append_f32."""
     if (any(type(x) is not int or not 0 < x <= 2147483647
@@ -349,6 +390,24 @@ def q6_geometry_header(routes):
     return "\n".join(lines + ["    return 0;", "}", ""])
 
 
+def direct_k_panel(kind, m, n, k):
+    """Candidate geometry for one direct GEMM worker, prior to ISA/debug checks.
+
+    A threaded call can have different output widths on different workers.
+    This describes the unprepared entry only. Prepared maps choose independently.
+    """
+    if (kind != "q5_k" or
+            any(type(v) is not int or v <= 0 for v in (m, n, k)) or k % 256):
+        raise ValueError("invalid direct K panel")
+    eligible = m >= 4
+    return dict(shape=[m, n, k], weight=kind, candidate="4x1",
+                geometry_eligible=eligible,
+                requires="avx2+fma",
+                row_tail=m % 4 if eligible else m,
+                temporary_panel_bytes=0,
+                retained_weight_bytes=0, advisory_only=True)
+
+
 def packed_q4_plan(m, n, k, lanes):
     """One read of an interleaved Q4_K panel including unpacked scale bytes."""
     if (any(type(v) is not int or v <= 0 for v in (m, n, k, lanes))
@@ -362,10 +421,10 @@ def packed_q4_plan(m, n, k, lanes):
                 ideal_bytes=sum(payload.values()), estimate_ms=None)
 
 
-def verified_q4_route(baseline, candidate, *, exact, minimum_gain=1.05):
-    """Choose between two implementations of the pairwise split-min reduction."""
+def paired_route_evidence(baseline, candidate, *, exact, minimum_gain=1.05):
+    """Require both alternating subsets and at least 80 percent holdout wins."""
     if (len(baseline) != len(candidate) or len(baseline) < 10 or len(baseline) % 2
-            or not all(isfinite(t) and t > 0 for t in [*baseline, *candidate])
+            or not all(type(t) in (float, int) and isfinite(t) and t > 0 for t in [*baseline, *candidate])
             or not isfinite(minimum_gain) or minimum_gain < 1):
         raise ValueError("need at least five valid pairs in each half")
     gains = [a / b for a, b in zip(baseline, candidate)]
@@ -374,9 +433,20 @@ def verified_q4_route(baseline, candidate, *, exact, minimum_gain=1.05):
     wins = sum(r > 1 for r in holdout)
     promote = (exact is True and min(median(train), median(holdout), overall) >= minimum_gain
                and wins * 5 >= len(holdout) * 4)
-    return dict(selected="x16_4m" if promote else "default", exact=exact,
+    return dict(promote=promote, exact=exact,
                 training_gain=median(train), holdout_gain=median(holdout), median_gain=overall,
                 holdout_wins=wins, holdout_count=len(holdout))
+
+
+def verified_q4_route(baseline, candidate, *, exact, minimum_gain=1.05):
+    """Choose between two implementations of the pairwise split-min reduction."""
+    return verified_tile_route(baseline, candidate, exact=exact, minimum_gain=minimum_gain, tile="x16_4m")
+
+
+def verified_tile_route(baseline, candidate, *, exact, minimum_gain=1.05, tile="4x4"):
+    """Require exact arithmetic and consistent wins on unseen pairs."""
+    result = paired_route_evidence(baseline, candidate, exact=exact, minimum_gain=minimum_gain)
+    return dict(selected=tile if result.pop("promote") else "default", **result)
 
 
 def q4_geometry_header(routes):
@@ -441,6 +511,143 @@ def verified_arm_gemv(geometry, trials, *, min_gain=1.05):
                 holdout_speedup=times[baseline][1] / times[chosen][1])
 
 
+# Restrict probes to the exact call ABIs whose arithmetic the probe executes.
+MIXED_PREFILL = {
+    "q5_k": ("gemm_nt_q5_k_parallel_dispatch_with_scratch",
+             "q5_k_weight_q8_k_input_avx2_fma_fp32_output", None),
+    "q4_k": ("gemm_nt_q4_k_q8_k_pairwise_split_min_parallel_dispatch",
+             "q4_k_x_q8_k_repacked_matmul_fp32", "q4k_q8k_packed_meta_superblock.v1"),
+}
+
+
+def mixed_shapes(ir, prompt_rows):
+    """Group equivalent compiler calls. The call's M is capacity, not live M."""
+    if ir.get("mode") != "prefill" or type(prompt_rows) is not int or prompt_rows < 4:
+        raise ValueError("need batched prefill with at least four rows")
+    groups, seen = {}, set()
+    functions = {spec[0]: kind for kind, spec in MIXED_PREFILL.items()}
+    for op in ir["operations"]:
+        kind = functions.get(op.get("function"))
+        if not kind:
+            continue
+        idx = op["idx"]
+        if type(idx) is not int or idx < 0 or idx in seen:
+            raise ValueError("invalid call index")
+        seen.add(idx)
+        ex = op["resolved_execution"]
+        _, contract, reduction = MIXED_PREFILL[kind]
+        kernel = "gemm_nt_q5_k" if kind == "q5_k" else "gemm_nt_q4_k_q8_k"
+        if (ex.get("kernel_id") != kernel or ex.get("numerical_contract") != contract
+                or op.get("prefill_row_reduction") != reduction):
+            raise ValueError(f"unsupported reduction at call {idx}")
+        args = {a["name"]: a["expr"] for a in op["args"]}
+        if len(args) != len(op["args"]) or args.get("bias") != "NULL":
+            raise ValueError(f"expected unbiased projection at call {idx}")
+        if any(not isinstance(args.get(d), str) or not args[d].isascii() or not args[d].isdigit()
+               for d in ("M", "N", "K")):
+            raise ValueError(f"non-literal projection shape at call {idx}")
+        capacity, n, k = (int(args[key]) for key in ("M", "N", "K"))
+        if not prompt_rows <= capacity or n <= 0 or k <= 0 or k % 256:
+            raise ValueError(f"incompatible dimensions at call {idx}")
+        if kind == "q5_k":
+            scratch = prompt_rows * (k // 256) * 292
+            if (not args.get("scratch") or args["scratch"] == "NULL"
+                    or int(args["scratch_bytes"]) < scratch):
+                raise ValueError(f"insufficient Q8_K scratch at call {idx}")
+        groups.setdefault((kind, prompt_rows, n, k), []).append(idx)
+    if not groups:
+        raise ValueError("no supported Q4_K or Q5_K prefill calls")
+    return groups
+
+
+def mixed_geometry(kind, m, n, k, workers, l2):
+    """Rank Q5 output jobs and describe candidate Q4 packed panels, per worker."""
+    if (kind not in MIXED_PREFILL or any(type(x) is not int or x <= 0
+            for x in (m, n, k, workers, l2)) or k % 256 or workers < 2 or m < 4):
+        raise ValueError("invalid mixed geometry")
+    q5 = kind == "q5_k"
+    if q5 and not 64 <= m <= 256:
+        raise ValueError("prepared Q5_K output jobs require 64 through 256 rows")
+    blocks = k // 256
+    q8 = blocks * 292
+    packed_rows = m if q5 else m - m % 4
+    plan = dict(kind=kind, shape=[m, n, k], workers=workers, private_l2_bytes=l2,
+                packed_rows=packed_rows, residual_rows=m-packed_rows,
+                weight_bytes=n*blocks*(176 if q5 else 144), output_bytes=m*n*4,
+                activation_bytes=m*(k*4 if q5 else q8), scratch_bytes=m*q8 if q5 else 0,
+                contract=MIXED_PREFILL[kind][1], equivalent_ops=2*m*n*k)
+    if not q5:
+        # The dispatcher owns selection. x8 and x16 include scales and lane metadata.
+        plan["vnni_panels"] = [
+            dict(lanes=w, panels=(n+w-1)//w, final_lanes=(n-1)%w+1,
+                 prepared_bytes=packed_q4_plan(m, n, k, w)["payload_bytes"]["q4_k_interleaved"]) for w in (8, 16)]
+        return plan
+    plan["prepared_bytes"] = n*blocks*276
+    candidates = []
+    for width in (16, 32, 64, 128):
+        jobs = (n+width-1)//width
+        waves = (jobs+workers-1)//workers
+        # One output job reuses its weight slice over groups of four Q8 rows.
+        panel = min(n, width)*(blocks*276 + 4*4) + 4*q8
+        candidates.append(dict(columns=width, jobs=jobs, waves=waves,
+                               utilization=n/(waves*workers*width), panel_bytes=panel,
+                               fits_l2=5*panel <= 4*l2))
+    plan["ranked"] = sorted(candidates, key=lambda c: (
+        not c["fits_l2"], -c["utilization"], c["jobs"], c["columns"]))
+    return plan
+
+
+def verified_mixed_schedule(rounds):
+    """Choose on one input, veto on another. A win is local evidence only."""
+    if len(rounds) != 2 or rounds[0]["seed"] == rounds[1]["seed"]:
+        raise ValueError("need separate calibration and holdout inputs")
+    first, second = rounds
+    if (first["route"] != second["route"] or set(first["ms"]) != set(second["ms"])
+            or first.get("active") != second.get("active")
+            or len(first["ms"]["default"]) != len(second["ms"]["default"])):
+        raise ValueError("inconsistent exposure")
+    for run in rounds:
+        baseline = run["ms"]["default"]
+        if run["exact"] is not True or len(baseline) < 10:
+            raise ValueError("require byte parity and ten paired rounds per seed")
+        for values in run["ms"].values():
+            if len(values) != len(baseline) or any(
+                    type(x) not in (int, float) or not isfinite(x) or x <= 0 for x in values):
+                raise ValueError("invalid paired samples")
+
+    def gain(run, name):
+        return [a/b for a, b in zip(run["ms"]["default"], run["ms"][name])]
+
+    name = max(sorted(first["ms"]), key=lambda key: median(gain(first, key)))
+    train, test = gain(first, name), gain(second, name)
+    wins = sum(x > 1 for x in test)
+    stable = (min(median(train), median(test), *(median(r["ms"]["default"]) /
+              median(r["ms"][name]) for r in rounds)) >= 1.05 and 5*wins >= 4*len(test))
+    return dict(candidate=name, selected=name if stable else "default",
+                calibration_gain=median(train), holdout_gain=median(test), holdout_wins=wins)
+
+
+def q5_geometry_header(routes):
+    """Emit only validated integer literals and exact pool/shape matches."""
+    if not routes:
+        raise ValueError("no Q5_K routes")
+    lines = ["#define CK_Q5_GEOMETRY_V1 1",
+             "static inline void ck_q5_geometry_v1(int m, int n, int k, int workers, "
+             "int *columns, int *parallel) {"]
+    seen = set()
+    for m, n, k, workers, width, parallel in routes:
+        key = m, n, k, workers
+        if (any(type(i) is not int or not 0 < i <= 2147483647 for i in key)
+                or not 64 <= m <= 256 or workers < 2 or k % 256 or key in seen
+                or type(width) is not int or width not in (16, 32, 64, 128)
+                or type(parallel) is not int or parallel not in (0, 1)):
+            raise ValueError("invalid or duplicate Q5_K schedule")
+        seen.add(key)
+        lines.append(f"    if (m == {m} && n == {n} && k == {k} && workers == {workers}) "
+                     f"{{ *columns = {width}; *parallel = {parallel}; return; }}")
+    return "\n".join(lines + ["}", ""])
+
+
 def q4_segment_header(routes):
     """One opt-in x16 layout per measured segment sequence. M=0 defers x8 packing."""
     lines = ["#define CK_Q4_SEGMENTS_V1 1",
@@ -471,3 +678,189 @@ def cpu_occupancy(wall_ns, cpu_ns, workers, dispatch_ns, completion_wait_ns):
                 dispatch_ms=dispatch_ns / 1e6,
                 outside_dispatch_ms=(wall_ns - dispatch_ns) / 1e6,
                 completion_wait_ms=completion_wait_ns / 1e6)
+
+
+def vision_geometry_header(routes):
+    """Emit only verified, exact (token rows, outputs, inputs, active workers) keys."""
+    lines = []
+    seen = set()
+    for kind, m, n, k, workers in routes:
+        if (kind not in ("q8", "f16")
+                or any(type(v) is not int or not 0 < v <= 2147483647 for v in (m, n, k, workers))
+                or workers > m // 4 or n < 4 or k % 16
+                or (kind == "q8" and (n % 4 or k % 32 or k > 8192))
+                or (kind, m, n, k, workers) in seen):
+            raise ValueError("invalid or duplicate vision geometry")
+        seen.add((kind, m, n, k, workers))
+    for kind in ("f16", "q8"):
+        keys = [f"((m)=={m} && (n)=={n} && (k)=={k} && (t)=={w})"
+                for name, m, n, k, w in sorted(seen) if name == kind]
+        if keys:
+            lines.append(f"#define CK_{kind.upper()}_TILE_4X4(m,n,k,t) (" + " || ".join(keys) + ")")
+    return "\n".join(lines) + "\n"
+
+
+def runtime_gate(samples, verified, references):
+    """Evaluate one paired workload without pooling builds, inputs or CPUs."""
+    if not references or len(set(references)) != len(references) or 'cke' in references:
+        raise ValueError('distinct references required')
+    if verified is not True:
+        return dict(status='unverified')
+    required = ('cke', *references)
+    if any(name not in samples for name in required):
+        return dict(status='missing_reference')
+    if any(type(v) not in (int, float) or not isfinite(v) or v <= 0
+           for name in required for v in samples[name]):
+        raise ValueError('invalid time')
+    count = len(samples['cke'])
+    if count < 10 or count % 2 or any(len(samples[k]) != count for k in required):
+        return dict(status='insufficient_pairs')
+    ratios = {}
+    for name in references:
+        pairs = [a / b for a, b in zip(samples['cke'], samples[name])]
+        if not all(isfinite(v) and v > 0 for v in pairs):
+            raise ValueError('invalid ratio')
+        holdout = pairs[1::2]
+        ratios[name] = dict(calibration=median(pairs[::2]), holdout=median(holdout),
+                            overall=median(samples['cke']) / median(samples[name]),
+                            holdout_passes=sum(v <= 1.05 for v in holdout))
+    if any(r['overall'] > 1.05 for r in ratios.values()):
+        status = 'gap'
+    elif any(max(r['calibration'], r['holdout']) > 1.05 or
+             r['holdout_passes'] * 5 < (count // 2) * 4 for r in ratios.values()):
+        status = 'unstable'
+    else:
+        status = 'within_5pct'
+    return dict(status=status, pairs=count, ratios=ratios)
+
+
+def q8_work(m, n, k, workers, tile):
+    """FP32 input contract, logical bytes and dense-equivalent work."""
+    if (any(type(v) is not int or not 0 < v <= 2147483647 for v in (m, n, k, workers))
+            or k % 32 or k > 8192 or type(tile) is not int or tile not in (2, 4)):
+        raise ValueError('unsupported Q8 panel')
+    row_bytes = 34 * (k // 32)
+    # Bound the concurrency by the number of complete row panels.
+    panels = (m + tile - 1) // tile
+    active = min(workers, panels)
+    return dict(shape=[m, n, k], workers=workers, tile=tile, panels=panels, active=active,
+                input_bytes=4*m*k, output_bytes=4*m*n, weight_bytes=n*row_bytes,
+                panel_weight_bytes=panels*n*row_bytes, quantized_bytes=m*row_bytes,
+                equivalent_ops=2*m*n*k)
+
+
+def q8_estimate(work, rates):
+    """Effective rates describe one CPU, thread placement, binary and route."""
+    if any(type(rates[k]) not in (float, int) or not isfinite(rates[k]) or rates[k] <= 0
+           for k in ('gops', 'gbs')):
+        raise ValueError('invalid calibrated rate')
+    payload = work['weight_bytes'] + work['input_bytes'] + work['output_bytes']
+    memory = payload / (rates['gbs'] * 1e9)
+    compute = work['equivalent_ops'] / (rates['gops'] * 1e9)
+    return dict(seconds=max(memory, compute), memory_s=memory, compute_s=compute,
+                limit='payload' if memory > compute else 'compute')
+
+
+def q8_fit(rows):
+    """Minimize median absolute relative error over observed roofline breakpoints."""
+    if len(rows) < 3 or len({tuple(w['shape']) for w, _ in rows}) != len(rows):
+        raise ValueError('need at least three distinct calibration shapes')
+    if len({(w['workers'], w['tile']) for w, _ in rows}) != 1:
+        raise ValueError('mixed route or thread calibration')
+    if any(type(t) not in (int, float) or not isfinite(t) or t <= 0 for _, t in rows):
+        raise ValueError('invalid calibration time')
+    compute = [w['equivalent_ops'] / (t*1e9) for w, t in rows]
+    bandwidth = [(w['weight_bytes'] + w['input_bytes'] + w['output_bytes']) / (t*1e9)
+                 for w, t in rows]
+    def loss(pair):
+        rates = dict(gops=pair[0], gbs=pair[1])
+        errors = [abs(q8_estimate(w, rates)['seconds']/t - 1) for w, t in rows]
+        return median(errors), max(errors), pair
+    selected = min(((c, b) for c in compute for b in bandwidth), key=loss)
+    return dict(gops=selected[0], gbs=selected[1], calibration_mape_median=loss(selected)[0])
+
+
+def q8_decision(prediction, timings, exact):
+    """Require correct ranking, <=15% error on both routes and paired evidence."""
+    if set(prediction) != {'pair', 'wide'} or set(timings) != set(prediction):
+        raise ValueError('incomplete route comparison')
+    if any(type(t) not in (int, float) or not isfinite(t) or t <= 0
+           for t in prediction.values()):
+        raise ValueError('invalid prediction')
+    if any(type(t) not in (int, float) for values in timings.values() for t in values):
+        raise ValueError('invalid timing')
+    comparison = paired_route_evidence(timings['pair'], timings['wide'], exact=exact)
+    errors = {k: median(timings[k])/prediction[k] - 1 for k in prediction}
+    predicted_gain = prediction['pair']/prediction['wide']
+    allow = (comparison['promote'] and predicted_gain >= 1.05
+             and max(map(abs, errors.values())) <= .15)
+    return dict(selected='wide' if allow else 'pair', residual=errors,
+                predicted_gain=predicted_gain, observed_gain=comparison['median_gain'],
+                holdout_gain=comparison['holdout_gain'], exact=exact)
+
+
+def q8_header(routes):
+    """Compile a closed list of qualified shapes. Missing cells use the pair path."""
+    lines = ['#define CK_Q8_PLAN_V1 1',
+             'static inline int ck_q8_wide_v1(int m, int n, int k, int workers) {']
+    seen = set()
+    for m, n, k, workers in sorted(routes):
+        q8_work(m, n, k, workers, 4)
+        if (m, n, k, workers) in seen or m < 4 or n < 4 or workers < 2:
+            raise ValueError('duplicate or unsupported Q8 route')
+        seen.add((m, n, k, workers))
+        lines.append(f'    if (m == {m} && n == {n} && k == {k} && workers == {workers}) return 1;')
+    return '\n'.join(lines + ['    return 0;', '}', ''])
+
+
+def q8_cache_band(work, llc_bytes):
+    """Provisional residency bands for contiguous Q8 weight streams."""
+    if type(llc_bytes) is not int or llc_bytes <= 0:
+        raise ValueError('positive shared cache capacity required')
+    weight = work['weight_bytes']
+    if 10 * weight <= 9 * llc_bytes:
+        return 'resident'
+    if 20 * weight <= 23 * llc_bytes:
+        return 'boundary'
+    return 'streaming'
+
+
+def q8_cache_fit(rows, llc_bytes):
+    groups = {}
+    for work, t in rows:
+        groups.setdefault(q8_cache_band(work, llc_bytes), []).append((work, t))
+    return {band: q8_fit(group) for band, group in sorted(groups.items()) if len(group) >= 3}
+
+
+def q8_column_forecast(shape, workers, llc_bytes, calibration):
+    """Interpolate two neighboring widths at fixed row count, depth and cache band."""
+    m, n, k = shape
+    work = q8_work(m, n, k, workers, 4)
+    if workers < 2 or m % (4 * workers) or n % 8:
+        raise ValueError('incomplete Q8 panel')
+    band = q8_cache_band(work, llc_bytes)
+    lo, hi = sorted(calibration)
+    if not lo < n < hi:
+        raise ValueError('require disjoint bracketing widths')
+    for width in (lo, hi):
+        other = q8_work(m, width, k, workers, 4)
+        if width % 8 or q8_cache_band(other, llc_bytes) != band:
+            raise ValueError('incompatible calibration geometry')
+        times = calibration[width]
+        if set(times) != {'four', 'eight'} or any(
+                type(t) not in (float, int) or not isfinite(t) or t <= 0 for t in times.values()):
+            raise ValueError('invalid calibration latency')
+    # Within this interval the quantization and dispatch costs are fixed.
+    # Projection operations, streamed weight bytes and stores scale with N.
+    return {name: ((hi-n)*calibration[lo][name] + (n-lo)*calibration[hi][name]) / (hi-lo)
+            for name in ('four', 'eight')}
+
+
+def q8_column_header(routes):
+    routes = list(routes)
+    for m, n, k, workers in routes:
+        q8_work(m, n, k, workers, 4)
+        if n % 8 or m % (4 * workers):
+            raise ValueError('incomplete Q8 panel')
+    return q8_header(routes).replace('CK_Q8_PLAN_V1', 'CK_Q8_COLUMNS_V1').replace(
+        'ck_q8_wide_v1', 'ck_q8_octets_v1')

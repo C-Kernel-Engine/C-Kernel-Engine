@@ -2,12 +2,14 @@
 
 import argparse
 import hashlib
+import math
 import os
 import signal
 import json
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 from functools import lru_cache
 
 V8 = Path(__file__).resolve().parents[1]
@@ -124,11 +126,21 @@ def trace(doc, bundle, *, profile=False):
             memory="fail" if str(exc).startswith(("memory:", "state:", "argument:")) else "blocked",
             reason=str(exc),
         )
+    from version.v8.scripts.native_execution_v8 import verify
+    try:
+        if not profile:
+            build_id = verify_profile(doc, bundle)
+        native = verify(bundle, report["calls"])
+    except FileNotFoundError as exc:
+        native = dict(status="blocked", reason=str(exc))
+    except (OSError, KeyError, TypeError, AttributeError, ValueError, subprocess.SubprocessError) as exc:
+        native = dict(status="fail", reason=str(exc))
     if not profile:
         (bundle / "verification.html").write_text(memory_html(report))
     return dict(
         structure="pass",
         memory="pass",
+        native=native,
         calls=len(report["calls"]),
         regions=len(report["regions"]),
         sha256=report["source_sha256"],
@@ -435,10 +447,142 @@ def nano_profile(checks, xray, context, worker):
                 status='fail' if 'fail' in states else 'pass' if states == {'pass'} else 'blocked')
 
 
+# Keep workload certification separate from X-Ray context lengths. A raw
+# Responses API replay measures service behaviour, not numerical accuracy.
+WORKLOADS = ((256, 1024), (10000, 128), (16384, 128), (32768, 128), (100000, 128))
+
+
+def workflow_scope(names):
+    from version.v8.scripts.build_serving_coverage_inventory_v8 import inventory
+
+    components = {Path(row["circuit_path"]).stem for row in inventory()["rows"]
+                  if row["chat_scope"] == "component"}
+    return set(names) - components
+
+
+def validate_workflow(rows, target, budget, capacity):
+    from benchmarks.replay_repo_workflow import summarize
+
+    result = summarize(rows)
+    for row in rows:
+        if (row["target"], row["budget"], row["capacity"]) != (target, budget, capacity):
+            raise ValueError("workload identity mismatch")
+        state = row["state"]
+        if (not 0 < row["output_tokens"] <= budget
+                or row["input_tokens"] + budget > capacity
+                or state["suffix_tokens"] + state["reused_tokens"] != row["input_tokens"]
+                or not 0 <= state["decode_prompt_rows"] <= state["suffix_tokens"]
+                or not 0 <= state["committed_generated_tokens"] <= row["output_tokens"]
+                or state["committed_tokens"] != row["input_tokens"] + state["committed_generated_tokens"]
+                or any(not math.isfinite(row[key]) or row[key] <= 0 for key in ("prefill_ms", "wall_ms"))
+                or not math.isfinite(row["decode_ms"]) or row["decode_ms"] < 0):
+            raise ValueError("invalid execution receipt or timing")
+    if not target - 8 <= rows[0]["input_tokens"] <= target:
+        raise ValueError("shortened scan")
+    if rows[0]["state"]["reused_tokens"] or not rows[1]["state"]["reused_tokens"]:
+        raise ValueError("expected cold scan and resident tool continuation")
+    if not result["equal_outputs"]:
+        raise ValueError("resident output differs from cold control")
+    if target >= 10000 and result["resident"]["wall_ms"] > 1.05 * result["cold"]["wall_ms"]:
+        return dict(status="fail", reason="resident workflow over 5% slower than cold", **result)
+    return dict(status="pass", **result)
+
+
+def workflow_digest(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def archive_workflow(database, name, report, folder):
+    """Keep historical runs, including failures, outside the runtime."""
+    from contextlib import closing
+    import sqlite3
+    import platform
+
+    hardware = dict(machine=platform.machine(), processor=platform.processor(),
+                    affinity=sorted(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else None)
+    if Path("/proc/cpuinfo").is_file():
+        hardware["processor"] = next((line.partition(":")[2].strip() for line in
+                                      Path("/proc/cpuinfo").read_text().splitlines()
+                                      if line.startswith("model name")), hardware["processor"])
+    traces = {}
+    for target, case in report["cases"].items():
+        if "trace_sha256" in case:
+            data = (folder / f"{target}.jsonl").read_bytes()
+            if hashlib.sha256(data).hexdigest() != case["trace_sha256"]:
+                raise ValueError("workflow trace changed before archival")
+            traces[target] = [json.loads(line) for line in data.splitlines()]
+    database.parent.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(database, timeout=15)) as db, db:
+        db.execute("""CREATE TABLE IF NOT EXISTS repo_workflows_v1 (
+            id INTEGER PRIMARY KEY, recorded_utc TEXT DEFAULT CURRENT_TIMESTAMP,
+            model TEXT, hardware TEXT, report TEXT, traces TEXT)""")
+        return db.execute("""INSERT INTO repo_workflows_v1 (model, hardware, report, traces)
+                           VALUES (?, ?, ?, ?)""", (name, json.dumps(hardware), json.dumps(report),
+                                                     json.dumps(traces))).lastrowid
+
+
+def run_workflow(name, bundle, folder, threads, database=None):
+    """Execute one trusted model per subprocess. Do not accept stale reports."""
+    if bundle is None or not bundle.is_dir():
+        return dict(status="blocked", reason="supply a trusted --workflow-bundle for this model")
+    if load(bundle / "weights_manifest.json")["model"] != name:
+        raise ValueError("workflow bundle model mismatch")
+    capacity = load(bundle / "layout_decode.json")["config"]["context_length"]
+    if type(capacity) is not int or capacity < 1:
+        raise ValueError("invalid compiled capacity")
+    folder.mkdir(parents=True, exist_ok=True)
+    cases = {}
+    for target, budget in WORKLOADS:
+        if target + budget > capacity:
+            cases[str(target)] = dict(status="outside_capacity")
+            continue
+        with tempfile.TemporaryDirectory(dir=folder) as work:
+            path = Path(work) / "requests.jsonl"
+            process = subprocess.run(
+                [sys.executable, "-m", "benchmarks.replay_repo_workflow", str(bundle.resolve()),
+                 "--prompt", str(target), "--output-tokens", str(budget), "--threads", str(threads),
+                 "--out", str(path)], cwd=ROOT)
+            if process.returncode:
+                cases[str(target)] = dict(status="fail", reason=f"workflow exit {process.returncode}")
+            else:
+                path = path.replace(folder / f"{target}.jsonl")
+                rows = [json.loads(line) for line in path.read_text().splitlines()]
+                cases[str(target)] = attempt(validate_workflow, rows, target, budget, capacity)
+                cases[str(target)]["trace_sha256"] = workflow_digest(path)
+    status = "pass"
+    if any(v["status"] == "fail" for v in cases.values()):
+        status = "fail"
+    elif cases["10000"]["status"] != "pass":
+        status = "blocked"
+    report = dict(status=status, capacity=capacity, threads=threads, cases=cases,
+                weights_sha256=workflow_digest(bundle / "weights.bump"),
+                model_sha256=workflow_digest(bundle / "libmodel.so"),
+                engine_sha256=workflow_digest(bundle / "libckernel_engine.so"))
+    if database:
+        report["ledger_id"] = archive_workflow(database, name, report, folder)
+    return report
+
+
+def check_native_stage(bundle):
+    """Admit a trusted generated stage directly, independent of the model catalog."""
+    if not (bundle / "circuit.json").is_file():
+        return dict(status="blocked", reason="missing generated bundle circuit.json")
+    doc = load(bundle / "circuit.json")
+    result = trace(doc, bundle, profile=True)
+    result["status"] = result.get("native", {}).get("status", "blocked")
+    if "fail" in (result["structure"], result["memory"]):
+        result["status"] = "fail"
+    return result
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("action", choices=["verify", "inventory", "preflight"])
-    p.add_argument("--model", required=True)
+    p.add_argument("action", choices=["verify", "inventory", "preflight", "workflow", "native"])
+    p.add_argument("--model")
     p.add_argument(
         "--capture-pytorch", action="store_true", help="execute trusted local decoder capture.json plans"
     )
@@ -452,11 +596,28 @@ def main():
     p.add_argument("--output", type=Path, default=ROOT / "build/bringup-report.json")
     p.add_argument("--native-tool-port", type=int, help="check both tool turns on a disposable raw resident worker")
     p.add_argument("--native-tool-bundle", type=Path, help="bundle with its pinned publisher template")
+    bundles = p.add_mutually_exclusive_group()
+    bundles.add_argument("--workflow-root", type=Path, help="trusted bundles by circuit name")
+    bundles.add_argument("--workflow-bundle", type=Path, help="trusted generated text bundle for one model")
+    p.add_argument("--workflow-ledger", type=Path, default=os.environ.get("CK_PERFORMANCE_LEDGER"),
+                   help="append report and request metrics to this SQLite performance ledger")
+    p.add_argument("--workflow-threads", type=int, default=8)
     args = p.parse_args()
     if args.native_tool_port is not None or args.native_tool_bundle is not None:
         if (args.action != "verify" or args.native_tool_bundle is None or
                 not 1 <= (args.native_tool_port or 0) <= 65535 or args.model in ("all", "gemma")):
             p.error("tool verification requires one circuit, verify, --native-tool-bundle and --native-tool-port")
+    if args.action == "native":
+        if (not args.nano_bundle or args.model or args.generate or args.capture_pytorch or
+                args.nano_worker or args.nano_worker_timeout is not None or args.workflow_bundle or args.workflow_root):
+            p.error("native requires a trusted --checked-bundle DIR and no model or generation options")
+        result = attempt(check_native_stage, args.nano_bundle)
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(result, indent=2) + "\n")
+        print(result.get("reason") or result.get("native", {}).get("reason") or result["status"], args.output)
+        return int(result["status"] != "pass")
+    if not args.model:
+        p.error("--model is required for this action")
     if args.nano_worker_timeout is not None and (not args.nano_worker or not 1 <= args.nano_worker_timeout <= MAX_WORKER_TIMEOUT):
         p.error(f'--nano-worker-timeout requires --nano-worker and 1..{MAX_WORKER_TIMEOUT} seconds')
     if args.nano_worker and (not args.nano_bundle or args.action != 'verify' or args.model != NANO):
@@ -471,6 +632,26 @@ def main():
     ]
     if not requested:
         p.error("unknown model. Choose all, gemma or " + ", ".join(names))
+    if args.workflow_threads < 1 or (args.workflow_bundle and
+            (len(requested) != 1 or args.action not in ("verify", "workflow"))):
+        p.error("use a positive worker count and one model per trusted workflow bundle")
+    if args.workflow_root and args.action not in ("workflow", "verify"):
+        p.error("workflow root requires workflow or verify")
+
+    def bundle_for(name):
+        return args.workflow_root / name if args.workflow_root else args.workflow_bundle
+
+    scope = workflow_scope(requested) if args.action in ("verify", "workflow") else set()
+    if args.action == "workflow":
+        if not scope or args.generate or args.capture_pytorch or args.nano_bundle:
+            p.error("workflow requires a text decoder and a prebuilt bundle")
+        gate = {name: attempt(run_workflow, name, bundle_for(name),
+                              args.artifacts / name / "workflow", args.workflow_threads, args.workflow_ledger)
+                for name in sorted(scope)}
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(gate, indent=2) + "\n")
+        print(args.output)
+        return int(any(v["status"] != "pass" for v in gate.values()))
     providers = load(V8 / "kernel_maps/KERNEL_REGISTRY.json")["kernels"]
     if args.action == "preflight" and (args.generate or args.capture_pytorch or args.nano_bundle):
         p.error("preflight only inspects declarations and maps")
@@ -505,6 +686,10 @@ def main():
         row = {"checks": checks}
         if args.action == "verify":
             folder = args.artifacts / name
+            if name in scope:
+                row["workflow"] = attempt(run_workflow, name, bundle_for(name),
+                                          folder / "workflow", args.workflow_threads, args.workflow_ledger)
+                print(name, "workflow:", row["workflow"]["status"])
             run_capture = args.capture_pytorch and (folder / "capture.json").is_file()
             row["xray"] = {}
             for backend in ORACLES:
@@ -544,7 +729,7 @@ def main():
             name,
             checks.get("reason")
             or ", ".join(
-                f"{k} circuit={v['circuit']['status']} arithmetic={v['arithmetic']['status']} C={v['generated']['structure']} memory={v['generated']['memory']}"
+                f"{k} circuit={v['circuit']['status']} arithmetic={v['arithmetic']['status']} C={v['generated']['structure']} memory={v['generated']['memory']} native={v['generated'].get('native', {}).get('status', 'blocked')}"
                 for k, v in checks.items()
             ),
         )
@@ -555,6 +740,8 @@ def main():
         return 0
     for row in report["models"].values():
         if args.native_tool_bundle and row["native_tools"]["status"] != "pass":
+            return 1
+        if "workflow" in row and row["workflow"]["status"] != "pass":
             return 1
         if args.nano_worker and row['profile']['status'] != 'pass':
             return 1
@@ -568,6 +755,7 @@ def main():
                     entry["arithmetic"]["status"],
                     entry["generated"]["structure"],
                     entry["generated"]["memory"],
+                    entry["generated"].get("native", {}).get("status"),
                 ]
             ):
                 return 1

@@ -45,6 +45,7 @@ def test_worker_profile_does_not_pass_without_oracle_or_worker():
 def test_missing_evidence(tmp_path):
     assert checklist.xray(tmp_path, "gemma4", "pytorch", 1024)["status"] == "blocked"
     assert checklist.trace({}, tmp_path)["memory"] == "blocked"
+    assert checklist.check_native_stage(tmp_path)["status"] == "blocked"
     assert checklist.CONTEXTS == (1024, 2048, 4096, 8192, 10240, 32768, 65536)
 
 
@@ -303,3 +304,67 @@ def test_native_tool_probe_requires_one_explicit_worker(monkeypatch, options):
     with pytest.raises(SystemExit) as exc:
         checklist.main()
     assert exc.value.code == 2
+
+
+@pytest.mark.parametrize("family", ["lfm2", "gpt_oss", "glm4v"])
+def test_isolated_native_execution(tmp_path, family):
+    """Use existing generated fixtures and the same gate for every checked ABI."""
+    from tests import test_v8_lfm2, test_v8_gpt_oss, test_v8_glm4v
+    from tests.test_v8_wide_decoder import fill_miniature
+    from version.v8.scripts.checked_sequence_v8 import compile_sequence
+
+    builders = {
+        "lfm2": test_v8_lfm2.miniature,
+        "gpt_oss": test_v8_gpt_oss.miniature,
+        "glm4v": lambda: test_v8_glm4v.decoder(4, template=test_v8_glm4v.miniature()),
+    }
+    seq = builders[family]()
+    layout, *_ = compile_sequence(tmp_path, seq)
+    memory = layout["memory"]
+    arena = bytearray(memory["arena"]["total_size"])
+    fill_miniature(memory, arena)
+    bound = tmp_path / "arena.bin"
+    bound.write_bytes(arena)
+    report = checklist.check_native_stage(tmp_path)
+    assert report["status"] == "pass", report
+    assert report["native"]["status"] == "pass", report
+    assert report["native"]["isolated"] is True
+    assert report["native"]["generated_c_sha256"] == report["sha256"]
+    assert bound.read_bytes() == arena
+    if family == "lfm2":
+        bound.unlink()
+        assert checklist.check_native_stage(tmp_path)["status"] == "blocked"
+        bound.write_bytes(b"x")
+        assert checklist.check_native_stage(tmp_path)["status"] == "fail"
+
+
+def test_native_ownership_and_selected_reduction():
+    from version.v8.scripts.resolve_serving_bundle_v8 import plan_dependencies
+
+    provider = dict(id="proj", _source_file="proj.json", impl={"function": "ck_proj"})
+    op = dict(function="ck_proj", call_abi=dict(owner="kernel_map", kernel_id="proj",
+                                               source_file="proj.json"))
+
+    def resolve():
+        return plan_dependencies([{"operations": [op]}], {"kernels": [provider]}, strict=True)
+
+    assert resolve() == []
+    provider["constraints"] = {"external_runtime": "vendor"}
+    assert resolve() == ["vendor"]
+    del provider["constraints"]
+    provider["supported_reductions"] = {
+        "fast": dict(selector="vendor", runtime_dependencies=["blas"]),
+        "exact": dict(selector="serial"),
+    }
+    with pytest.raises(ValueError, match="selector"):
+        resolve()
+    op["resolved_contract"] = dict(contract_id="exact", selector="serial")
+    assert resolve() == []
+    op["resolved_contract"] = dict(contract_id="fast", selector="vendor")
+    assert resolve() == ["blas"]
+    op["function"] = "other"
+    with pytest.raises(ValueError, match="changed"):
+        resolve()
+    del op["call_abi"]
+    with pytest.raises(ValueError, match="unowned"):
+        resolve()

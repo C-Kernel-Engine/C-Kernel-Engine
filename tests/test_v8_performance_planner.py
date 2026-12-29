@@ -9,6 +9,86 @@ from version.v8.scripts.performance_planner_v8 import (
 )
 
 
+def test_engine_pair_sibling_activity(tmp_path):
+    from benchmarks.replay_engine_pair import busy_fraction, sibling_cpus
+
+    assert sibling_cpus({0}, tmp_path) is None
+    for cpu in (0, 1):
+        d = tmp_path / f"cpu{cpu}" / "topology"
+        d.mkdir(parents=True)
+        (d / "thread_siblings_list").write_text("0-1,8,9")
+    assert sibling_cpus({0, 1}, tmp_path) == {8, 9}
+    assert busy_fraction(None, None) is None
+    assert busy_fraction((4, 10), (4, 10)) is None
+    assert busy_fraction((4, 10), (10, 20)) == .6
+
+
+def test_provisioned_engine_pair(tmp_path):
+    """Optional dedicated-runner gate. Never time a shared CI host by default."""
+    import json
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    names = ("CK_REPLAY_BUNDLE", "CK_REPLAY_BASELINE", "CK_REPLAY_CANDIDATE")
+    if not any(os.getenv(name) for name in names):
+        pytest.skip("paired CPU bundles not provisioned")
+    if not all(os.getenv(name) for name in names):
+        pytest.fail("set all three CK_REPLAY paths")
+    driver = Path(__file__).resolve().parents[1] / "benchmarks" / "replay_engine_pair.py"
+    for prompt, decode in ((100, 32), (1000, 0)):
+        output = tmp_path / f"pair-{prompt}.json"
+        subprocess.run([sys.executable, str(driver), *(os.environ[name] for name in names),
+                        "--prompt", str(prompt), "--decode", str(decode),
+                        "--output", str(output)], check=True, timeout=1800)
+        report = json.loads(output.read_text())
+        assert report["decode_steps"] == decode
+        assert ("decode" in report) == bool(decode)
+
+
+def test_engine_pair_rejects_transient_divergence_and_phase_regression():
+    from benchmarks.replay_engine_pair import compare
+
+    base = dict(logits=["abc", "def", "ghi"], samples_ns=[[10, 20]] * 3, sibling_cpus=[])
+    fast = dict(base, samples_ns=[[5, 19]] * 3)
+    assert compare(base, fast, 100, 2, 0)["passed"]
+    quiet = dict(base, sibling_cpus=[8], sibling_busy_fraction=[.01] * 3)
+    busy = dict(fast, sibling_cpus=[8], sibling_busy_fraction=[.01, .87, .01])
+    assert compare(quiet, quiet, 100, 2, .05)["passed"]
+    assert not compare(quiet, busy, 100, 2, .05)["passed"]
+    assert not compare(quiet, dict(busy, sibling_busy_fraction=[]), 100, 2, .05)["passed"]
+    different = dict(fast, logits=["abc", "xyz", "ghi"])
+    row = compare(base, different, 100, 2, 0)
+    assert not row["passed"] and row["first_different_committed_length"] == 101
+    slow = dict(base, samples_ns=[[4, 22]] * 3)
+    assert not compare(base, slow, 100, 2, .05)["passed"]
+    with pytest.raises(ValueError):
+        compare(base, dict(fast, logits=[]), 100, 2, .05)
+    with pytest.raises(ValueError):
+        compare(base, fast, 100, 2, math.nan)
+
+
+def test_lookahead_needs_a_confirmed_direct_reader_and_spare_capacity():
+    from version.v8.scripts.performance_planner_v8 import weight_lookahead
+
+    entries = [dict(name=x, offset=1024*i, size=1024) for i, x in enumerate("abc")]
+    ops = [dict(idx=0, function="first", args=[dict(name="W", weight_ref="a")]),
+           dict(idx=1, function="direct", args=[dict(name="W", weight_ref=x) for x in "abc"]),
+           dict(idx=2, function="repack", args=[dict(name="W", weight_ref="c")])]
+    ir = dict(memory=dict(weights=dict(entries=entries, size=3072)), operations=ops)
+    config = dict(direct={("direct", "W")}, free_bytes=2048, spare_gbs=8, lead_ns=160, line_bytes=64)
+    assert weight_lookahead(ir, **config) == [
+        dict(after_idx=0, consumer_idx=1, weight_ref="b", probe_bytes=1024),
+        dict(after_idx=0, consumer_idx=1, weight_ref="c", probe_bytes=128)]
+    for key in ("free_bytes", "lead_ns", "spare_gbs"):
+        assert not weight_lookahead(ir, **dict(config, **{key: 0}))
+    assert not weight_lookahead(ir, **dict(config, direct=set()))
+    entries[2]["size"] += 1
+    with pytest.raises(ValueError):
+        weight_lookahead(ir, **config)
+
+
 def test_packed_bytes_include_metadata_and_output():
     four = q6_prefill(4, 10240, 5120)
     assert four["payload_bytes"] == dict(q6_k=43_008_000, q8_k=23_360, fp32=163_840)
@@ -338,6 +418,156 @@ def test_placement_requires_same_output_and_shape_across_masks():
             summarize_masks([a, b])
 
 
+def test_mixed_compiler_shapes_use_live_rows_and_validate_scratch():
+    from version.v8.scripts.performance_planner_v8 import MIXED_PREFILL, mixed_shapes
+    fn, contract, _ = MIXED_PREFILL["q5_k"]
+    args = dict(M="512", N="6144", K="1024", bias="NULL", scratch="buffer",
+                scratch_bytes=str(128*4*292))
+    op = dict(idx=3, function=fn, resolved_execution=dict(
+        kernel_id="gemm_nt_q5_k", numerical_contract=contract),
+        args=[dict(name=k, expr=v) for k, v in args.items()])
+    ir = dict(mode="prefill", operations=[op, dict(op, idx=8)])
+    assert mixed_shapes(ir, 128) == {("q5_k", 128, 6144, 1024): [3, 8]}
+    for rows in (129, 513, 0, True):
+        with pytest.raises(ValueError):
+            mixed_shapes(ir, rows)
+    for change in (dict(prefill_row_reduction="other"), dict(resolved_execution={}),
+                   dict(function="other")):
+        with pytest.raises(ValueError):
+            mixed_shapes(dict(ir, operations=[dict(op, **change)]), 128)
+    with pytest.raises(ValueError, match="index"):
+        mixed_shapes(dict(ir, operations=[op, op]), 128)
+    op["args"][-1]["expr"] = str(128*4*292-1)
+    with pytest.raises(ValueError, match="scratch"):
+        mixed_shapes(ir, 128)
+
+
+def test_mixed_panel_geometry_matches_map_and_does_not_round_up_tail():
+    import json
+    from pathlib import Path
+    from version.v8.scripts.performance_planner_v8 import mixed_geometry
+    path = Path(__file__).resolve().parents[1] / "version/v8/kernel_maps/gemm_nt_q5_k.json"
+    variant = next(v for v in json.loads(path.read_text())["impl"]["variants"]
+                   if v["name"] == "avx2_prepared_nsplit_m4")
+    q5 = mixed_geometry("q5_k", 128, 1025, 2048, 16, 128*1024)
+    assert q5["scratch_bytes"] == 128*8*292
+    assert q5["prepared_bytes"] == 1025*8*276
+    assert sorted(c["columns"] for c in q5["ranked"]) == variant["local_geometry"]["tile_n_candidates"]
+    assert q5["ranked"][0]["fits_l2"] and not q5["ranked"][-1]["fits_l2"]
+    assert all(c["waves"] == (c["jobs"]+15)//16 and 0 < c["utilization"] <= 1 for c in q5["ranked"])
+    q4 = mixed_geometry("q4_k", 127, 513, 1024, 8, 1 << 20)
+    assert (q4["packed_rows"], q4["residual_rows"]) == (124, 3)
+    assert q4["vnni_panels"][0]["prepared_bytes"] == 65*4*1192
+    assert q4["vnni_panels"][1]["final_lanes"] == 1
+    assert q4["scratch_bytes"] == 0
+    for m in (63, 257):
+        with pytest.raises(ValueError):
+            mixed_geometry("q5_k", m, 1024, 1024, 8, 1 << 20)
+
+
+def test_mixed_schedule_needs_paired_wins_and_fresh_exact_inputs():
+    from version.v8.scripts.performance_planner_v8 import verified_mixed_schedule
+    def run(seed, values):
+        return dict(seed=seed, exact=True, route="prepared_q5_m4",
+                    ms=dict(default=[10]*10, candidate=values))
+    a = run(1, [8]*10)
+    b = run(2, [8]*8 + [12]*2)
+    assert verified_mixed_schedule([a, b])["selected"] == "candidate"
+    for values in ([9.9]*10, [8]*7+[12]*3):
+        assert verified_mixed_schedule([a, run(2, values)])["selected"] == "default"
+    for bad in (a, dict(b, exact=False), dict(b, route="fallback"), run(2, [1]*9),
+                run(2, [math.nan]*10), run(2, [True]*10)):
+        with pytest.raises(ValueError):
+            verified_mixed_schedule([a, bad])
+
+
+def test_local_q5_header_is_exact_shape_and_pool_only(tmp_path):
+    import subprocess
+    from version.v8.scripts.performance_planner_v8 import q4_geometry_header, q5_geometry_header
+    route = (128, 1024, 2048, 16, 16, 1)
+    for bad in ([], [route, route], [route[:-1]+(True,)], [route[:4]+(17, 0)],
+                [(128, "1);", 2048, 16, 16, 1)]):
+        with pytest.raises(ValueError):
+            q5_geometry_header(bad)
+    source = q4_geometry_header([route[:4]]) + q5_geometry_header([route]) + """
+    int main(void) {
+        int cols = 64, parallel = 0;
+        if (!ck_q4_geometry_v1(128,1024,2048,16) || ck_q4_geometry_v1(129,1024,2048,16))
+            return 2;
+        ck_q5_geometry_v1(128,1024,2048,12,&cols,&parallel);
+        ck_q5_geometry_v1(127,1024,2048,16,&cols,&parallel);
+        ck_q5_geometry_v1(128,2048,1024,16,&cols,&parallel);
+        if (cols != 64 || parallel) return 1;
+        ck_q5_geometry_v1(128,1024,2048,16,&cols,&parallel);
+        return cols != 16 || !parallel;
+    }"""
+    binary = tmp_path / "schedule"
+    subprocess.run(["cc", "-x", "c", "-", "-o", binary], input=source, text=True, check=True)
+    subprocess.run([binary], check=True)
+
+
+def test_native_q5_compiled_tail_strict_cap_and_short_scratch(tmp_path):
+    import os
+    from pathlib import Path
+    import subprocess
+    import sys
+    from version.v8.scripts.performance_planner_v8 import q5_geometry_header
+
+    if not sys.platform.startswith("linux") or len(os.sched_getaffinity(0)) < 2:
+        pytest.skip("needs two Linux workers")
+    flags = Path("/proc/cpuinfo").read_text().split("\n\n")[0].split()
+    if not {"avx2", "fma"}.issubset(flags):
+        pytest.skip("prepared Q5_K needs AVX2/FMA")
+    source, binary = tmp_path / "probe.c", tmp_path / "probe"
+    source.write_text(q5_geometry_header([(65, 67, 256, 2, 16, 1)]) + r"""
+#include "ck_parallel_prefill_v8.c"
+#include <assert.h>
+int main(void) {
+    ck_set_num_threads(2);
+    enum { M=65, N=67, K=256 };
+    static block_q5_K weights[N];
+    static block_q8_K scratch[M];
+    static float input[M*K], out[M*N], reference[M*N];
+    for (int i=0; i<M*K; i++) input[i] = (i%37 - 17)*0.125f;
+    for (int i=0; i<N; i++) {
+        memset(&weights[i], i+1, sizeof(weights[i]));
+        weights[i].d = 0x3000;
+        weights[i].dmin = 0x2800;
+    }
+    assert(ck_q5_k_prepare_expanded_weight(weights,N,K));
+    for (int pass=0; pass<4; pass++) {
+        ck_set_strict_parity(pass==0);
+        ck_mixed_probe_reset(0,0);
+        if (pass==3) setenv("CK_GEMM_THREAD_CAP","2",1);
+        memset(out, 0, sizeof(out));
+        gemm_nt_q5_k_parallel_dispatch_with_scratch(input,weights,NULL,out,M,N,K,
+            scratch,sizeof(scratch)-(pass==2));
+        if (pass==0) {
+            assert(out[0]!=0);
+            memcpy(reference,out,sizeof(out));
+        }
+        assert(!memcmp(reference,out,sizeof(out)));
+        if (pass==2) assert(!ck_mixed_probe_path());
+        else {
+            assert(ck_mixed_probe_columns()==(pass==1 ? 16 : 64));
+            assert(ck_mixed_probe_parallel()==(pass==1));
+        }
+    }
+    ck_parallel_prefill_shutdown();
+    ck_threadpool_global_destroy();
+}
+""")
+    subprocess.run(["cc", "-O2", "-mavx2", "-mfma", "-DCK_MIXED_PREFILL_PROBE",
+                    "-ffunction-sections", "-fdata-sections", "-Iinclude", "-Iversion/v8/src",
+                    source, "src/ck_threadpool.c", "src/ckernel_strict.c",
+                    "src/kernels/gemm_kernels_q5_k.c", "src/kernels/gemm_kernels_q4k_q8k.c",
+                    "src/kernels/gemm_kernels_q8_0.c", "src/kernels/quantize_row_q8_k_avx2.c",
+                    "-Wl,--gc-sections", "-lm", "-pthread", "-o", binary],
+                   cwd=Path(__file__).resolve().parents[1], check=True)
+    subprocess.run([binary], check=True, timeout=30,
+                   env={k: v for k, v in os.environ.items() if not k.startswith("CK_")})
+
+
 def test_arm_gemv_filters_arithmetic_before_measured_gain():
     import json
     from pathlib import Path
@@ -416,3 +646,48 @@ def test_q4_segment_keys_and_cpu_accounting():
                     (1, 1, 1, 2, 0), (1, 1, 1, 0, 1)):
         with pytest.raises(ValueError):
             cpu_occupancy(*invalid)
+
+
+def test_direct_k_panel_accounts_for_local_width_and_tails():
+    from version.v8.scripts.performance_planner_v8 import direct_k_panel
+
+    tile = direct_k_panel("q5_k", 32, 64, 6656)
+    assert tile["geometry_eligible"] and tile["temporary_panel_bytes"] == 0
+    assert tile["retained_weight_bytes"] == 0 and tile["advisory_only"]
+    assert not direct_k_panel("q5_k", 3, 64, 256)["geometry_eligible"]
+    assert direct_k_panel("q5_k", 7, 65, 512)["row_tail"] == 3
+    with pytest.raises(ValueError):
+        direct_k_panel("q5_k", 4, 16, 257)
+
+
+@pytest.mark.parametrize("kind,block_bytes", [("q4_k", 144), ("q5_k", 176)])
+def test_direct_k_prefill_matches_single_rows(kind, block_bytes):
+    """Exercise non-dyadic scales, real strides, bias, remainder rows and output guards."""
+    import ctypes as ct
+    from pathlib import Path
+    import numpy as np
+
+    engine = Path(__file__).resolve().parents[1] / "build/libckernel_engine.so"
+    if not engine.exists():
+        pytest.skip("build CKE to exercise direct projections")
+    fn = getattr(ct.CDLL(str(engine)), f"gemm_nt_{kind}_q8_k")
+    fn.argtypes = [ct.c_void_p] * 4 + [ct.c_int] * 3
+    fn.restype = None
+    rng = np.random.default_rng(81)
+    for m, n, k in [(16, 16, 256), (32, 64, 1024), (19, 17, 512), (20, 512, 768)]:
+        w = rng.integers(0, 256, (n, k//256, block_bytes), dtype="u1")
+        w[:, :, :4] = rng.uniform(-.1, .1, (n, k//256, 2)).astype("<f2").view("u1")
+        a = rng.integers(0, 256, (m, k//256, 292), dtype="u1")
+        a[:, :, :4] = rng.uniform(-.01, .01, (m, k//256, 1)).astype("<f4").view("u1")
+        groups = a[:, :, 4:260].view("i1").reshape(m, k//256, 16, 16)
+        a[:, :, 260:] = groups.sum(-1, dtype="<i2").view("u1")
+        bias = rng.normal(size=n).astype("f4")
+        for b in (None, bias.ctypes.data):
+            guarded = np.full(m*n + 2, np.nan, "f4")
+            y = guarded[1:-1].reshape(m, n)
+            reference = np.full_like(y, np.nan)
+            for x, row in zip(a, reference):
+                fn(x.ctypes.data, w.ctypes.data, b, row.ctypes.data, 1, n, k)
+            fn(a.ctypes.data, w.ctypes.data, b, y.ctypes.data, m, n, k)
+            assert np.isnan(guarded[[0, -1]]).all() and np.isfinite(y).all()
+            np.testing.assert_array_equal(y.view("u4"), reference.view("u4"))

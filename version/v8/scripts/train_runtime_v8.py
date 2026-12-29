@@ -192,6 +192,14 @@ def _resolve_training_provider_sources(summary: dict, registry: dict, lib_ck: Pa
     declarations = summary.get("declared_kernel_providers")
     if not isinstance(declarations, dict):
         raise ValueError("training codegen did not declare provider dependencies")
+    # Standalone provider maps can list the engine's process-wide state owners.
+    # Compiling them again into train.so splits strict parity and pool state
+    # when a host already loaded the engine. Fresh processes then bind a
+    # different copy on reload. Keep one owner for each exported singleton.
+    state_owners = {
+        (PROJECT_ROOT / "src/ckernel_strict.c").resolve(): "ck_set_strict_parity",
+        (PROJECT_ROOT / "src/ck_threadpool.c").resolve(): "ck_threadpool_global",
+    }
     sources = set()
     for kid, function in declarations.items():
         if function in available:
@@ -203,7 +211,8 @@ def _resolve_training_provider_sources(summary: dict, registry: dict, lib_ck: Pa
             path = (PROJECT_ROOT / name).resolve()
             if not path.is_relative_to(PROJECT_ROOT.resolve()) or path.suffix != ".c" or not path.is_file():
                 raise ValueError(f"invalid source contract for training provider {kid}: {name}")
-            sources.add(path)
+            if state_owners.get(path) not in available:
+                sources.add(path)
     return sorted(sources)
 
 

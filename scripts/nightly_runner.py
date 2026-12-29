@@ -1523,7 +1523,7 @@ TEST_SUITES = {
     ),
     "generated_composition_training": TestSuite(
         "Generated Composition Claims and Shared Circuit Training Lowering", "training",
-        ROOT / "tests" / "test_v8_generated_composition_contract.py",
+        ROOT / "tests" / "test_v8_circuit_training_lowering.py",
         unittest_targets=("tests.test_v8_generated_composition_contract", "tests.test_v8_map_training_binding", "tests.test_v8_circuit_training_lowering", "tests.test_v8_training_float_inputs", "tests.test_v8_portable_training_runtime", "tests.test_v8_frozen_component_training"),
     ),
     "decision_native_frontend": TestSuite(
@@ -1861,6 +1861,10 @@ TEST_SUITES = {
     "intellect4_streams": TestSuite(
         "INTELLECT-4 Sinkhorn and residual transport parity", "inference",
         ROOT / "tests" / "test_v8_intellect4_streams.py", pytest=True, timeout_sec=180,
+    ),
+    "intellect4_native": TestSuite(
+        "INTELLECT-4 native packed decoder and stream parity", "inference",
+        ROOT / "tests" / "test_v8_intellect4_native.py", pytest=True, timeout_sec=300,
     ),
     "intellect4_precision": TestSuite(
         "INTELLECT-4 mixed packed banks, cache precision and tokenizer", "inference",
@@ -3211,6 +3215,10 @@ TEST_SUITES = {
     ),
 }
 
+# Hosted run 52140703194 spent 782s on one passing pytest group alone.
+# The dashboard also builds the full map gate without a prior same-run pass.
+KERNEL_MAP_TIMEOUT_SEC = 1500
+
 # Make targets to run (non-Python tests)
 MAKE_TARGETS = {
     "provider_matrix": {
@@ -3513,8 +3521,7 @@ MAKE_TARGETS = {
         "name": "v8 Kernel Map Contracts",
         "category": "inference",
         "target": "v8-kernel-map-contracts",
-        # The same gate completed inside the dashboard in 636s on hosted EPYC.
-        "timeout_sec": 900,
+        "timeout_sec": KERNEL_MAP_TIMEOUT_SEC,
         "env": {"PYTEST_ADDOPTS": "--durations=10 -vv"},
     },
     "v8_model_memory_plans": {
@@ -3657,7 +3664,7 @@ MAKE_TARGETS = {
         "category": "inference",
         "target": "test-architecture-contracts",
         "reuse_passed": ("v8-kernel-map-contracts",),
-        "timeout_sec": 900,
+        "timeout_sec": KERNEL_MAP_TIMEOUT_SEC,
     },
     "v8_regression_fast": {
         "name": "v8 Inference Regression (fast)",
