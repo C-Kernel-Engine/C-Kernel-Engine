@@ -41,7 +41,9 @@ class TrainingCapabilityLedgerTests(unittest.TestCase):
     def test_packed_formats_match_training_and_direct_providers(self):
         from version.v8.training.packed_projection import FORMATS
         ledger = self.ledger.inventory()
-        formats = ledger["quantized_backward_formats"]
+        formats = ledger["frozen_backward_formats"]
+        self.assertEqual(set(ledger["quantized_backward_formats"]), set(FORMATS) - {"bf16"})
+        self.assertIn("nf4", ledger["quantized_backward_formats"])
         self.assertEqual(set(formats), set(FORMATS))
         self.assertEqual(set(ledger["integer_activation_backward"]), {"int4", "int8"})
         for name, providers in formats.items():
@@ -61,6 +63,10 @@ class TrainingCapabilityLedgerTests(unittest.TestCase):
             self.assertFalse(paired & unpaired)
             self.assertEqual(paired | unpaired, ids)
         self.assertIn("silu_flat_f32_checked", ledger["inference_bindings"]["fp32-tagged"]["paired"])
+        for name in ("add_rows_checked_f32", "add_weight_vector_checked_f32", "broadcast_add_rows_checked_f32"):
+            self.assertIn(name, ledger["inference_bindings"]["fp32-tagged"]["paired"])
+        for name in ("broadcast_add_rows_bf16_checked", "linear_rows_bf16_checked", "linear_rows_bias_bf16_checked"):
+            self.assertIn(name, ledger["inference_bindings"]["bf16-tagged"]["paired"])
         self.assertIn("silu_bf16_checked", ledger["inference_bindings"]["bf16-tagged"]["paired"])
 
     def test_missing_provider_mode_and_test_path_are_rejected(self):
