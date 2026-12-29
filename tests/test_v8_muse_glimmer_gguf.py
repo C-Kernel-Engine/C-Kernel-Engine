@@ -303,3 +303,244 @@ def test_real_muse15_retrieval_across_window():
     # Match the live benchmark up to and including the first special token.
     expected = [8233, 2995, 1273, 220, 32415, 30, 26, 200007]
     assert muse.generate(decoder, list(map(int, ids)), len(expected), set()) == expected
+
+
+def test_muse_quality_requires_each_step_and_greedy_agreement():
+    from benchmarks.bench_muse_glimmer_gguf import quality
+
+    ref = np.tile([1., .999], (9, 1))
+    assert quality(ref, ref)["passed"]
+    changed = ref.copy()
+    changed[-1] *= 1.02
+    result = quality(changed, ref)
+    assert result["top1"] == 9 and not result["passed"]
+    changed[-1] = ref[-1, ::-1]
+    result = quality(changed, ref)
+    assert result["top1"] == 8 and not result["passed"]
+    for invalid in (ref[:-1], np.zeros_like(ref), np.full_like(ref, np.nan)):
+        with pytest.raises(ValueError):
+            quality(ref, invalid)
+
+
+def test_muse_benchmark_rejects_drift_after_warmup(tmp_path, monkeypatch, capsys):
+    import json
+    import sys
+    from benchmarks import bench_muse_glimmer_gguf as bench
+
+    monkeypatch.setitem(sys.modules, "gguf", SimpleNamespace(GGUFReader=lambda path: None))
+    monkeypatch.setattr(bench, "bind_engine", lambda path: None)
+    scores = np.tile(np.array([1., 2.], np.float32), (9, 1))
+    ref = tmp_path / "ref"
+    ref.write_text(("1 " * 9 + "pp 32 tg 8\n") * 2)
+    path = tmp_path / "logits"
+    scores.tofile(path)
+    monkeypatch.setattr(sys, "argv", ["benchmark", str(ref), "--trials", "1",
+                                      "--database", str(tmp_path / "test.sqlite"), "--library", str(ref),
+                                      "--reference", str(ref), "--reference-logits", str(path),
+                                      "--reference-engine", "ik", "--require-quality"])
+    steps = iter([*scores, *(scores * 2)])
+    monkeypatch.setattr(bench, "Decoder", lambda *args, **kwargs: SimpleNamespace(step=lambda ids: next(steps)))
+    with pytest.raises(SystemExit, match="repeatability"):
+        bench.main()
+    report = json.loads(capsys.readouterr().out)
+    assert report["ik_warm_median"]["request_seconds"] == 2
+    assert report["warmup_quality"]["passed"] and not report["repeatable"]
+
+
+def test_muse_planner_archive_keeps_failed_gates_and_all_requests():
+    import json
+    import statistics
+
+    evidence = json.loads((muse.ROOT / "docs/notes/artifacts/muse15_planner_ryzen.json").read_text())
+    for run in evidence["runs"].values():
+        rows = run["samples"]
+        assert len(rows) == 12
+        seconds = [32 / row["pp"] + 8 / row["tg"] for row in rows]
+        assert run["summary"]["total"] == pytest.approx(statistics.median(seconds))
+        if "scheduler" in run:
+            counters = [r["scheduler"] for r in rows]
+            delays = sum(r["wait_ns"] > .05 * (r["cpu_ns"] + r["wait_ns"]) for r in counters)
+            assert run["scheduler"]["delayed"] == delays
+    quality = evidence["quality"]
+    assert quality["budget"] == .01
+    checks = [quality[key] for key in ("cke_vs_llama", "cke_vs_ik")]
+    assert all(len(c["relative_l2"]) == 9 and c["top1"] == 9 for c in checks)
+    assert any(max(c["relative_l2"]) > quality["budget"] for c in checks)
+    assert quality["qualified"] is False
+
+
+def test_short_q4_attention_rounds_kv_and_preserves_causal_prefix(decoder):
+    decoder._bind_replay_q4(decoder.lib)
+    rng = np.random.default_rng(923)
+    q, k, v, gate = [rng.standard_normal((5, width)).astype(np.float32)
+                     for width in (4096, 256, 256, 4096)]
+    decoder.cache = [np.full((2, 2, 9, 128), np.nan, np.float32)]
+    for start, stop in [(0, 4), (4, 5)]:
+        decoder.pos = start
+        got = decoder._replay_attention(0, *(x[start:stop] for x in (q, k, v, gate)))
+        for i in range(start, stop):
+            keys, values = [x[:i+1].reshape(-1, 2, 128).astype(np.float16).astype(np.float32)
+                            for x in (k, v)]
+            scores = np.einsum("hgd,thd->hgt", q[i].reshape(2, 16, 128), keys) / np.sqrt(128)
+            weights = np.exp(scores - scores.max(axis=-1, keepdims=True))
+            weights /= weights.sum(axis=-1, keepdims=True)
+            expected = np.einsum("hgt,thd->hgd", weights, values).ravel()
+            expected *= 1 / (1 + np.exp(-gate[i]))
+            np.testing.assert_allclose(got[i-start], expected, atol=3e-6, rtol=3e-6)
+    np.testing.assert_array_equal(decoder.cache[0][1, :, :5], v.reshape(5, 2, 128).transpose(1, 0, 2))
+    assert np.isnan(decoder.cache[0][:, :, 5:]).all()
+
+
+def test_q4_rejects_unverified_geometry(monkeypatch):
+    monkeypatch.setattr(muse, "check_weights", lambda _: ({"context_length": 131072}, {"output": "Q4_K"}, {}, {}))
+    with pytest.raises(ValueError, match="11008"):
+        muse.Decoder(None, None, 11009, match_q4=True)
+    monkeypatch.setattr(muse, "check_weights", lambda _: ({"context_length": 1024}, {"output": "Q5_K"}, {}, {}))
+    with pytest.raises(ValueError, match="Q4_K"):
+        muse.Decoder(None, None, 512, match_q4=True)
+
+
+def test_muse_pair_alternates_order_and_separates_hashes(monkeypatch, capsys, tmp_path):
+    import json
+    import sys
+    from benchmarks import bench_muse_glimmer_gguf as bench
+
+    order = []
+
+    def decoder(*args, match_q4):
+        order.append(match_q4)
+        return SimpleNamespace(step=lambda ids: np.array([0., 1. + match_q4], np.float32))
+
+    monkeypatch.setitem(sys.modules, "gguf", SimpleNamespace(GGUFReader=lambda path: None))
+    monkeypatch.setattr(bench, "bind_engine", lambda path: None)
+    monkeypatch.setattr(bench, "Decoder", decoder)
+    counters = iter({1: (i * 90, i * 10)} for i in range(12))
+    monkeypatch.setattr(bench, "scheduler_counts", lambda: next(counters))
+    monkeypatch.setattr(sys, "argv", ["benchmark", __file__, "--trials", "2",
+                                      "--database", str(tmp_path / "test.sqlite"), "--library", __file__,
+                                      "--match-q4", "--pair-default"])
+    bench.main()
+    report = json.loads(capsys.readouterr().out)
+    assert order == [True, False, False, True, True, False]
+    assert report["repeatable"] and report["default_repeatable"] and report["paired_ids_match"]
+    assert report["cke"][1]["sha256"] != report["default"][1]["sha256"]
+    assert report["cke"][2]["wait_share"] == pytest.approx(.1)
+
+
+def test_short_q4_archived_replay_separates_reference_verdicts():
+    import json
+    import statistics
+
+    data = json.loads((muse.ROOT / "docs/notes/artifacts/muse15_short_q4.json").read_text())
+    summary = data["summary"]
+    errors = summary["new"]["relative_l2"]
+    assert len(errors["llama"]) == 9 and max(errors["llama"]) < .01
+    assert max(errors["ik"]) > .01
+    assert len(data["extra_prompts"]) == 2
+    for example in data["extra_prompts"]:
+        assert len(example["prompt"]) == 32
+        assert example["ids"] == example["reference_ids"]
+        assert len(example["l2"]) == 9 and max(example["l2"]) < .01
+    for key in ("base", "new"):
+        rows = [x for x in data["samples"] if x["mode"] == key]
+        assert [x["pair"] for x in rows] == list(range(12))
+        total = statistics.median(32 / x["pp"] + 8 / x["tg"] for x in rows)
+        assert total == pytest.approx(summary[key]["medians"]["total"])
+
+
+@pytest.mark.parametrize("total", [63, 64, 65, 255, 256, 257, 2047, 2048, 2049, 2304, 10585, 10586])
+def test_q4_window_and_global_append(decoder, total):
+    decoder._bind_replay_q4(decoder.lib)
+    rng = np.random.default_rng(total)
+    past = 10585 if total == 10586 else (total - 1) // 256 * 256
+    rows = total - past
+    q = rng.standard_normal((rows, 4096), dtype=np.float32)
+    kv = rng.standard_normal((2, total, 2, 128), dtype=np.float32)
+    decoder.pos = past
+    for capacity in {min(total + 1, 2048), total + 1}:
+        cache = np.full((2, 2, capacity, 128), np.nan, np.float32)
+        cache[:, :, :min(past, capacity)] = kv[:, max(0, past-capacity):past].swapaxes(1, 2)
+        decoder.cache = [cache]
+        got = decoder._replay_attention(0, q, *kv[:, past:], np.zeros_like(q))
+        assert np.isfinite(got).all()
+        np.testing.assert_array_equal(cache[:, :, :min(total, capacity)],
+                                      kv[:, max(0, total-capacity):].swapaxes(1, 2))
+        for i in {0, rows // 2, rows - 1}:
+            end = past + i + 1
+            k, v = kv[:, max(0, end-capacity):end].astype(np.float16).astype(np.float64)
+            for h in (0, 17, 31):
+                scores = k[:, h//16] @ q[i].reshape(32, 128)[h] / np.sqrt(128.)
+                probs = np.exp(scores - scores.max())
+                expected = (probs / probs.sum()) @ v[:, h//16]
+                np.testing.assert_allclose(got[i].reshape(32, 128)[h] * 2, expected,
+                                           atol=4e-6, rtol=5e-6)
+
+
+def test_q4_x8_gemv_order_matches_metadata(decoder):
+    import ctypes as ct
+    lib = decoder.lib
+    if not lib.ck_q4k_packed_vnni_x8_available():
+        pytest.skip("requires VNNI x8")
+    ptr, integer = ct.c_void_p, ct.c_int
+
+    def invoke(name, args, ints):
+        fn = getattr(lib, name)
+        fn.argtypes = [ptr]*len(args) + [integer]*len(ints)
+        fn.restype = None
+        fn(*(a.ctypes.data if a is not None else None for a in args), *ints)
+
+    rng = np.random.default_rng(1944)
+    for n, k in [(17, 1024), (512, 6656)]:
+        w = rng.integers(256, size=(n, k//256, 144), dtype=np.uint8)
+        w[:, :, :4] = [0, 44, 0, 42]
+        x = rng.standard_normal(k, dtype=np.float32)
+        packed = np.empty(k//256 * 292, np.uint8)
+        invoke("quantize_batch_q8_k", [x, packed], [1, k])
+        results = []
+        for layout in ("meta", "vnni"):
+            size = getattr(lib, f"q4_k_packed_{layout}_x8_block_size")
+            size.restype = ct.c_size_t
+            panel = np.empty(((n+7)//8)*(k//256)*size(), np.uint8)
+            invoke(f"pack_q4_k_to_packed_{layout}_x8", [w, panel], [n, k])
+            y = np.full(n+1, np.nan, np.float32)
+            if layout == "meta":
+                invoke("gemm_nt_q4_k_packed_meta_x8_q8_k_gemv_order",
+                       [packed, panel, None, y], [1, n, k])
+            else:
+                invoke("ck_q4_vnni_x8_decode", [packed, panel, y], [n, k])
+            assert np.isfinite(y[:n]).all() and np.isnan(y[n])
+            results.append(y[:n])
+        np.testing.assert_array_equal(*results)
+
+def test_fixed_history_reports_independent_reference_failures(tmp_path, monkeypatch, capsys):
+    import json
+    import sys
+    from benchmarks import bench_muse_glimmer_gguf as bench
+    ids = tmp_path / "ids"
+    ids.write_text(" ".join(map(str, range(265))))
+    ref = tmp_path / "ref"
+    ref.write_text(("1 " * 9 + "pp 32 tg 8\n") * 2)
+    scores = np.tile(np.array([1., 2.], np.float32), (9, 1))
+    scores.tofile(tmp_path / "llama")
+    (scores * 2).tofile(tmp_path / "ik")
+    calls = []
+
+    def step(batch, logits=True):
+        calls.append((len(batch), batch[0], logits))
+        return scores[0]
+
+    monkeypatch.setitem(sys.modules, "gguf", SimpleNamespace(GGUFReader=lambda path: None))
+    monkeypatch.setattr(bench, "bind_engine", lambda path: None)
+    monkeypatch.setattr(bench, "Decoder", lambda *a, **kw: SimpleNamespace(step=step))
+    monkeypatch.setattr(sys, "argv", ["bench", __file__, "--library", __file__,
+        "--prompt-ids", str(ids), "--fixed-history", "--match-q4", "--trials", "1",
+        "--reference", str(ref), "--ik-reference", str(ref), "--require-quality",
+        "--database", str(tmp_path / "ledger"), "--reference-logits", str(tmp_path / "llama"),
+        "--ik-logits", str(tmp_path / "ik")])
+    with pytest.raises(SystemExit, match="quality"):
+        bench.main()
+    report = json.loads(capsys.readouterr().out)
+    assert calls == ([(256, 0, False)] + [(1, i, True) for i in range(256, 265)]) * 2
+    assert report["quality_by_engine"]["llama"]["passed"]
+    assert not report["quality_by_engine"]["ik"]["passed"]
+    assert report["top1_match"] and not report["joint_quality"] and not report["greedy_history"]

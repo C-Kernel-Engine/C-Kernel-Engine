@@ -41,9 +41,9 @@ def checked_prompt(path):
     return data.decode()
 
 
-def panel_plan(decoder, tokens, budget):
+def panel_plan(decoder, tokens, budget, *, replay=False):
     """Geometry for large threaded Muse Q4 matrices on the AVX-VNNI x8 route."""
-    from version.v8.scripts.performance_planner_v8 import q4_tail_schedule
+    from version.v8.scripts.performance_planner_v8 import q4_replay_schedule, q4_tail_schedule
     weights = {}
     for name, kind in decoder.kinds.items():
         if not name.startswith('blk.') or kind != 'Q4_K':
@@ -57,16 +57,34 @@ def panel_plan(decoder, tokens, budget):
             # requires a separate panel even if its base address is shared.
             shape = (n, packed_width//144*256)
             weights[(w.ctypes.data, *shape)] = shape
-    return q4_tail_schedule(tokens, weights.values(), panel_budget=budget)
+    schedule = q4_replay_schedule if replay else q4_tail_schedule
+    return schedule(tokens, weights.values(), panel_budget=budget)
 
 
 def memory_forecast(decoder, plan, private, tokens):
     """End-of-prefill footprint proxy including live KV and final panel high water."""
-    from version.v8.scripts.performance_planner_v8 import mixed_ring_work
+    from version.v8.scripts.performance_planner_v8 import mixed_ring_work, packed_q4_plan
     kv = mixed_ring_work(tokens, 0, tokens, 2048, decoder.sliding, 32, 2, 128)
     panels = plan['transient_peak'] if plan['transient_tail'] else plan['cached_peak']
+    # The block budget intentionally excludes small matrices and the final
+    # projection. They still occupy private memory at the end of prefill.
+    metadata = {}
+    for name, kind in getattr(decoder, 'kinds', {}).items():
+        if kind != 'Q4_K':
+            continue
+        replay = getattr(decoder, 'match_q4', False)
+        last_projection = name == 'output' and replay
+        small_block = (name.startswith('blk.') and (tokens > 1 or replay)
+                       and decoder.w[name].shape[0] < 512)
+        if not (last_projection or small_block):
+            continue
+        w = decoder.w[name]
+        n, k = w.shape[0], w.shape[1] // 144 * 256
+        metadata[(w.ctypes.data, n, k)] = packed_q4_plan(1, n, k, 8)['payload_bytes']['q4_k_interleaved']
+    extra = sum(metadata.values())
     return dict(initial_anon=private, live_cache=kv['cache_bytes'], panels=panels,
-                estimated_anon=private+kv['cache_bytes']+panels)
+                other_metadata_bytes=extra,
+                estimated_anon=private+kv['cache_bytes']+panels+extra)
 
 
 def resident_anon():

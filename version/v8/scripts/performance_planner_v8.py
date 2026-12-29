@@ -431,7 +431,7 @@ def verified_tile_route(baseline, candidate, *, exact, minimum_gain=1.05, tile="
     return dict(selected=tile if result.pop("promote") else "default", **result)
 
 
-def q4_geometry_header(routes):
+def q4_geometry_header(routes, *, probe_decode=False):
     """Emit numeric keys only. A different shape or thread count falls through."""
     lines = ["#define CK_Q4_GEOMETRY_V1 1",
              "static inline int ck_q4_geometry_v1(int m, int n, int k, int workers) {"]
@@ -444,6 +444,14 @@ def q4_geometry_header(routes):
         seen.add(key)
         lines.append(f"    if (m == {m} && n == {n} && k == {k} && workers == {workers}) return 1;")
     lines.extend(["    (void)m; (void)n; (void)k; (void)workers;", "    return 0;", "}"])
+    if probe_decode:
+        # Prefill qualification does not promote decode. This opt-in trial
+        # only considers matrices from the profile and needs a cache hit.
+        lines += ["#define CK_Q4_DECODE_PROBE_V1 1",
+                  "static inline int ck_q4_decode_probe_v1(int n, int k, int workers) {"]
+        for n, k, workers in sorted({key[1:] for key in seen if key[1] % 16 == 0}):
+            lines.append(f"    if (n == {n} && k == {k} && workers == {workers}) return 1;")
+        lines += ["    (void)n; (void)k; (void)workers;", "    return 0;", "}"]
     return "\n".join(lines) + "\n"
 
 
@@ -958,6 +966,32 @@ def q4_tail_schedule(tokens, projections, *, chunk=256, panel_budget):
     return dict(batches=batches, residual_rows=tokens % 4, panel_budget=panel_budget,
                 cached_peak=cached, transient_peak=bounded, transient_tail=transient,
                 deficit=max(0, (bounded if transient else cached)-panel_budget))
+
+
+def q4_replay_schedule(tokens, projections, *, panel_budget):
+    """Fixed 256-row numerical replay with borrowed VNNI x8 decode panels.
+
+    Budget covers the supplied block projections only. A short final append
+    cannot be rebalanced because changing the attention tile changes logits.
+    """
+    projections = list(projections)
+    plan = q4_tail_schedule(tokens, projections, panel_budget=panel_budget)
+    full, tail = divmod(tokens, 256)
+    plan["batches"] = [256]*full + ([tail] if tail else [])
+    if full and 1 < tail < 16:
+        # The small GEMM fallback requires metadata for every projection.
+        # Unlike a residual attached to a VNNI body, it retains the layout.
+        peak = 2 * sum(packed_q4_plan(1, n, k, 8)["payload_bytes"]["q4_k_interleaved"]
+                       for n, k in projections)
+        plan.update(cached_peak=peak, transient_peak=peak, transient_tail=False,
+                    deficit=max(0, peak-panel_budget))
+    elif full and tail == 1:
+        # The final row goes directly through GEMV with the existing panel.
+        peak = plan["cached_peak"] // 2
+        plan.update(cached_peak=peak, transient_peak=peak, transient_tail=False,
+                    deficit=max(0, peak-panel_budget))
+    plan["probe_x8_decode"] = tokens >= 16
+    return plan
 
 
 def arena_admission(arena_bytes, budget_bytes, reserve_bytes):

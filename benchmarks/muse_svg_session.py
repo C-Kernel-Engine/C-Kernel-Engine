@@ -61,6 +61,7 @@ def main():
         p.add_argument('--'+arg, required=True, type=Path)
     task = p.add_mutually_exclusive_group()
     task.add_argument('--source-review', type=Path, help='pinned lifetime_review.py dossier')
+    p.add_argument('--match-q4', action='store_true', help='experimental fixed-chunk Q4_K replay')
     p.add_argument('--save-probe', action='store_true', help='store first nine raw logit vectors')
     p.add_argument('--x8-panel-mib', type=int, help='experimental AVX-VNNI x8 panel budget')
     task.add_argument('--review', choices=['blind', 'trace'])
@@ -103,7 +104,8 @@ def main():
     if (not ids or ids[0] != bos or tok.get_vocab_size() != 202048
             or tok.token_to_id('<|eot|>') != eot or tok.token_to_id('<|end_of_text|>') != eos):
         raise ValueError('expected Muse Glimmer 1.5 tokenizer')
-    decoder = muse.Decoder(r, muse.bind_engine(a.engine.resolve()), len(ids)+a.limit-1)
+    decoder = muse.Decoder(r, muse.bind_engine(a.engine.resolve()), len(ids)+a.limit-1, match_q4=a.match_q4)
+    ctx["match_q4"] = a.match_q4
     generated, steps, chunks = [], [], []
     batches = [min(256, len(ids)-i) for i in range(0, len(ids), 256)]
     counter = getattr(decoder.lib, 'ck_q4k_transient_tail_releases', None)
@@ -120,14 +122,19 @@ def main():
                 or decoder.lib.ck_q4k_packed_vnni_x16_available()
                 or os.getenv('CK_DISABLE_Q4K_VNNI_X8_PREFILL')):
             p.error('expected threaded VNNI x8, no x16 and a positive panel budget')
-        plan = panel_plan(decoder, len(ids), a.x8_panel_mib << 20)
+        plan = panel_plan(decoder, len(ids), a.x8_panel_mib << 20, replay=a.match_q4)
         ctx['q4_plan'] = plan
         if plan['deficit']:
             ledger.save('muse-glimmer-1.5', 'panel_budget_rejected', ctx, {},
                         dict(deficit_bytes=plan['deficit']))
             p.error('Q4 panel payload exceeds requested budget even with temporary tails')
+        if a.match_q4:
+            if os.getenv('CK_EXPERIMENTAL_TRANSIENT_Q4_X8') or a.decode_budget_mib:
+                p.error('x8 replay requires retained panels through decode')
+            os.environ['CK_EXPERIMENTAL_Q4_X8_DECODE_REUSE'] = str(int(plan['probe_x8_decode']))
         batches = plan['batches']
         os.environ['CK_EXPERIMENTAL_TRANSIENT_Q4_TAIL'] = str(int(plan['transient_tail']))
+    ctx['x8_decode'] = os.getenv('CK_EXPERIMENTAL_Q4_X8_DECODE_REUSE')
     ctx['tail_override'] = os.getenv('CK_EXPERIMENTAL_TRANSIENT_Q4_TAIL')
     ctx['runner'] = ledger.fingerprint(__file__)
     if a.source_review:
@@ -139,7 +146,7 @@ def main():
                 and not decoder.lib.ck_q4k_packed_vnni_x16_available()
                 and not os.getenv('CK_DISABLE_Q4K_VNNI_X8_PREFILL')
                 and not ctx['tail_override'])):
-            geometry = ctx.get('q4_plan') or panel_plan(decoder, len(ids), 1 << 60)
+            geometry = ctx.get('q4_plan') or panel_plan(decoder, len(ids), 1 << 60, replay=a.match_q4)
             if geometry['batches'] == batches:
                 estimate = memory_forecast(decoder, geometry, resident_anon(), len(ids))
                 ctx['memory_prediction'] = ledger.save(

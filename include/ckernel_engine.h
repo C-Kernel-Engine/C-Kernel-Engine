@@ -2397,6 +2397,10 @@ void attention_forward_chunk_head_major_gqa_flash_gemma4(const float *q_chunk,
                                                          int aligned_head_dim);
 
 // Llama-parity decode flash attention variant that rounds K/V through FP16 before use.
+int ck_attention_decode_f16kv_fp32_partitioned(
+    const float *query, const float *keys, const float *values, float *out,
+    int heads, int kv_heads, int live, int stride, int dim, int total);
+
 void attention_forward_decode_head_major_gqa_flash_f16kv_fp32(const float *q_token,
                                                          const float *k_cache,
                                                          const float *v_cache,
@@ -2628,6 +2632,20 @@ ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_append_f16
 
 // Isolated scheduling research entry point for the qtile64 numerical contract.
 // Production circuits continue to use the contract entry point above.
+ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_append_f16cache_qtile64_window(
+    const float *q,
+    const uint16_t *k_cache,
+    const uint16_t *v_cache,
+    float *output,
+    int num_heads,
+    int num_kv_heads,
+    int q_tokens,
+    int past_tokens,
+    int cache_capacity,
+    int head_dim,
+    int aligned_head_dim,
+    int window);
+
 ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_append_f16cache_qtile64_schedule(
     const float *q,
     const uint16_t *k_cache,

@@ -234,6 +234,7 @@ extern void pack_q4_k_to_packed_vnni_x8(
 extern void gemm_nt_q4_k_packed_vnni_x8_q8_k_split_min_threaded_4m(
     const void *A_q8, const void *B_packed_vnni_x8, const float *bias,
     float *C, int M, int N, int K, int threads);
+extern void ck_q4_vnni_x8_decode(const void *, const void *, float *, int, int);
 extern size_t q4_k_packed_vnni_x16_block_size(void);
 extern int ck_q4k_packed_vnni_x16_available(void);
 extern void pack_q4_k_to_packed_vnni_x16(
@@ -4342,14 +4343,23 @@ void gemv_q4_k_q8_k_repacked_parallel_dispatch(
 {
     if (!y || !W || !x_q8 || N <= 0 || K <= 0 || (K % QK_K) != 0) return;
 
-    /* Reuse x16 weights only for a map-owned decode route and when model
-     * initialization prepared the exact view. */
+    /* A map route or explicit planner trial may reuse an existing view.
+     * Never allocate x16 weights on the decode path. */
     const ck_gemm_route_v8 *decode_route = ck_find_gemm_route_v8(
         ck_policy_gemm_nt_q4_k_q8_k_avx512_vnni_x16_decode_prepared,
         CK_POLICY_GEMM_NT_Q4_K_Q8_K_AVX512_VNNI_X16_DECODE_PREPARED_COUNT,
         1, N, K);
-    if (decode_route &&
-        ck_q4k_packed_vnni_x16_available()) {
+    int reuse = decode_route != NULL;
+    int probe_x8 = 0;
+#ifdef CK_Q4_DECODE_PROBE_V1
+    ck_threadpool_t *probe_pool = ck_threadpool_global();
+    if (!reuse && probe_pool && !ck_strict_parity_enabled() &&
+            !ck_env_enabled("CK_DISABLE_Q4K_X16_DECODE_PROBE")) {
+        reuse = ck_q4_decode_probe_v1(N, K, ck_threadpool_n_threads(probe_pool));
+        probe_x8 = reuse;
+    }
+#endif
+    if (reuse && ck_q4k_packed_vnni_x16_available()) {
         void *packed_x16 =
                 ck_find_prepared_q4k_packed_vnni_x16(W, N, K);
         if (packed_x16) {
@@ -4375,6 +4385,14 @@ void gemv_q4_k_q8_k_repacked_parallel_dispatch(
     }
 #endif
 
+    if (!ck_strict_parity_enabled() && (probe_x8 || ck_env_enabled("CK_EXPERIMENTAL_Q4_X8_DECODE_REUSE")) &&
+            ck_q4k_packed_vnni_x8_available()) {
+        const void *panel = ck_find_prepared_q4k_packed_vnni_x8(W, N, K);
+        if (panel) {
+            ck_q4_vnni_x8_decode(x_q8, panel, y, N, K);
+            return;
+        }
+    }
     void *packed_x8 = ck_get_q4k_packed_meta_x8_cached(W, N, K);
     if (!packed_x8) {
         fprintf(stderr, "Q4_K repacked decode contract: weight packing failed\n");
