@@ -10,6 +10,7 @@ inventing a cross-runtime layer mapping.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib.util
 import json
 import math
@@ -281,7 +282,8 @@ def main() -> int:
     rows = _rows(args.ck_profile, args.mode)
     ir = None
     if args.call_ir:
-        ir = json.loads(args.call_ir.read_text())
+        call_bytes = args.call_ir.read_bytes()
+        ir = json.loads(call_bytes)
         check_call_coverage(rows, ir, args.mode)
     report = build_report(
         rows,
@@ -294,6 +296,7 @@ def main() -> int:
             from .performance_planner_v8 import rank_providers
         else:
             from performance_planner_v8 import rank_providers
+        report["call_ir_sha256"] = hashlib.sha256(call_bytes).hexdigest()
         report["performance_plan"] = rank_providers(
             ir["operations"], rows, args.ck_wall_ms, args.plan_speedup, target_ms=args.llama_wall_ms,
             workers=args.ck_workers)
