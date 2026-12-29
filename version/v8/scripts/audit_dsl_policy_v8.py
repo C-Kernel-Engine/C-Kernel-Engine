@@ -368,6 +368,30 @@ _NATIVE_RULES = {
 _KEYS = ["arch", "family", "model_type", "model_name"]
 
 
+# Catch host-side greedy selection even after the candidate state copy has
+# moved into the graph. A standalone argmax kernel has no request feedback.
+_NATIVE_SELECTION = re.compile(
+    r"\bif\s*\(\s*(\w+)\s*\[\s*(\w+)\s*\]\s*>=?\s*"
+    r"\1\s*\[\s*(\w+)\s*\]\s*\)\s*\{?\s*\3\s*=\s*\2\s*;"
+    r"|\b(?:next(?:_id|_token)?|token|prediction|best)\s*=\s*(?:\w+_)?argmax\s*\(",
+    re.I,
+)
+
+
+def _selects_token(expr):
+    if expr is None:
+        return False
+    for call in ast.walk(expr):
+        if not isinstance(call, ast.Call):
+            continue
+        fn = getattr(call.func, "attr", getattr(call.func, "id", ""))
+        if fn == "argmax" or (
+            fn == "max" and any(k.arg == "key" for k in call.keywords)
+        ):
+            return True
+    return False
+
+
 def execution_findings(source: str, *, path: str) -> list[dict[str, Any]]:
     """Find ownership violations in a source blob without importing the candidate."""
     ext = Path(path).suffix.lower()
@@ -391,6 +415,11 @@ def execution_findings(source: str, *, path: str) -> list[dict[str, Any]]:
         code = _NATIVE_TOKEN.sub(
             lambda m: " " + "\n" * m[0].count("\n"), source.replace("\\\n", " ")
         )
+        if re.search(
+            r"\b(?:steps|tokens?|prompt|next_id|next_token|\w+_decode)\b", code, re.I
+        ):
+            for match in _NATIVE_SELECTION.finditer(code):
+                report("host_token_selection", code.count("\n", 0, match.start()) + 1)
         for kind, pattern in _NATIVE_RULES.items():
             for m in re.finditer(pattern, code, re.I):
                 report(kind, code.count("\n", 0, m.start()) + 1)
@@ -406,6 +435,20 @@ def execution_findings(source: str, *, path: str) -> list[dict[str, Any]]:
     tree = ast.parse(source, filename=path)
     nodes = list(ast.walk(tree))
     for n in nodes:
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and re.search(
+            r"(?:^|_)(?:step|decode|sample|generate|next_token)$", n.name
+        ):
+            for ret in ast.walk(n):
+                if isinstance(ret, ast.Return) and _selects_token(ret.value):
+                    report("host_token_selection", ret.lineno)
+        if isinstance(n, (ast.Assign, ast.AnnAssign)):
+            targets = n.targets if isinstance(n, ast.Assign) else [n.target]
+            if any(
+                getattr(t, "attr", getattr(t, "id", ""))
+                in {"next_id", "next_token", "token", "prediction", "token_id"}
+                for t in targets
+            ) and _selects_token(n.value):
+                report("host_token_selection", n.lineno)
         if isinstance(n, ast.Call) and getattr(
             n.func, "attr", getattr(n.func, "id", "")
         ) in {"__import__", "import_module", "insert", "append", "join", "joinpath"}:

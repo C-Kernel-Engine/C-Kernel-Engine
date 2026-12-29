@@ -334,6 +334,20 @@ class ExecutionOwnershipTests(unittest.TestCase):
                 ".sh",
                 "cc -shared reference/private.c -o runner.so",
             ),
+            (
+                "host_token_selection",
+                ".c",
+                "for(int t=0;t<steps;t++){step(arena);for(int j=1;j<vocab;j++) "
+                "if (scores[j] > scores[best]) best = j;}",
+            ),
+            ("host_token_selection", ".cpp", "for(int t=0;t<steps;t++){auto next_id=argmax(logits, n);}"),
+            ("host_token_selection", ".py", "def step(scores): return int(scores.argmax())"),
+            (
+                "host_token_selection",
+                ".py",
+                "def sample(values): return max(range(len(values)), key=values.__getitem__)",
+            ),
+            ("host_token_selection", ".py", "def run(x): next_token = np.argmax(x)"),
             ("layer_schedule", ".c", "if ((layer + 1) % 9 == 0) call_stage(a);"),
             (
                 "layer_schedule",
@@ -398,6 +412,12 @@ class ExecutionOwnershipTests(unittest.TestCase):
     def test_accept_data_and_shared_interfaces(self):
         for path, source in [
             ("benchmarks/unknown/app.py", "def run(plan): return engine.run(plan)"),
+            ("benchmarks/x/a.py", "def report(a): return a.argmax() == 1"),
+            (
+                "src/new.c",
+                "int argmax(float *scores, int n){int best=0;"
+                "for(int j=1;j<n;j++) if(scores[j]>scores[best]) best=j;return best;}",
+            ),
             ("src/new.c", "int run(int op){return op == ADD ? a() : b();}"),
             (
                 "tools/adapter.py",
