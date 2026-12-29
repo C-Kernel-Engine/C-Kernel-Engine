@@ -124,7 +124,8 @@ int policy(float *scores, int *history, int n) {
         circuit = json.loads((V8 / "circuits" / (profile["circuit"] + ".json")).read_text())
         service = circuit["contract"]["serving"]
         original = service["post"]
-        service.update(post="/fixture/speech", max_bytes=32, max_text_bytes=12)
+        service.update(post="/fixture/speech", max_bytes=32, max_text_bytes=12, stream_bytes=24,
+                       family="fixture", schema="cke.fixture.capabilities.v1")
         for folder in ("circuits", "contracts"):
             (self.root / folder).mkdir()
         (self.root / "contracts/worker_profiles.json").write_text(json.dumps([profile]))
@@ -250,6 +251,8 @@ int main(int argc, char **argv) {
             else:
                 self.fail("worker did not start")
             self.assertTrue(health["ready"])
+            self.assertEqual(health["model_family"], health["http"]["family"])
+            self.assertEqual(health["capabilities"]["schema"], health["http"]["schema"])
             self.assertEqual(health["http"], json.loads(self.invoke("--capabilities"))["http"])
             self.assertEqual(health["manifest_sha256"], sha(self.worker.parent / "manifest.json"))
             yield url, health

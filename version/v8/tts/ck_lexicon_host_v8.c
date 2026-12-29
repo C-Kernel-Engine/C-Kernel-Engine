@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <errno.h>
 #include "../src/ck_worker_v8.h"
+#include "../src/ck_service_defaults_v8.h"
 #include <signal.h>
 #include <spawn.h>
 #include <stdio.h>
@@ -18,6 +19,7 @@ extern char **environ;
 
 typedef struct {
     char frontend[4096], lexicon[4096], bundle[4096];
+    unsigned max_text_bytes;
 } LexiconPackage;
 
 #ifdef CK_NATIVE_HTTP
@@ -26,7 +28,7 @@ typedef struct {
 
 static int synthesize(void *context, const char *text, const char *output, uint64_t seed, const atomic_int *cancel) {
     LexiconPackage *pkg = context;
-    if (!text || !*text || strlen(text) > 1024) return 2;
+    if (!text || !*text || strlen(text) > pkg->max_text_bytes) return 2;
     char number[32];
     snprintf(number, sizeof number, "%llu", (unsigned long long)seed);
     char *argv[] = {pkg->frontend, pkg->bundle, pkg->lexicon, (char *)output, number, (char *)text, NULL};
@@ -56,7 +58,7 @@ static int synthesize(void *context, const char *text, const char *output, uint6
 }
 
 int ck_worker_lexicon(const CKWorkerPlanV8 *plan, const char *root, int port, int argc, char **argv) {
-    LexiconPackage pkg;
+    LexiconPackage pkg = { .max_text_bytes = plan->route.max_text_bytes };
     if (!*root ||
         snprintf(pkg.frontend, sizeof(pkg.frontend), "%s/%s", root, plan->frontend) >= (int)sizeof(pkg.frontend) ||
         snprintf(pkg.lexicon, sizeof(pkg.lexicon), "%s/%s", root, plan->lexicon) >= (int)sizeof(pkg.lexicon) ||
@@ -66,8 +68,7 @@ int ck_worker_lexicon(const CKWorkerPlanV8 *plan, const char *root, int port, in
         return 1;
     }
 #ifdef CK_NATIVE_HTTP
-    if (port) return plan->route.path ? ck_http_tts_route_v8(&pkg, synthesize, port, &plan->route)
-                                      : ck_http_tts_v8(&pkg, synthesize, port);
+    if (port) return ck_http_tts_route_v8(&pkg, synthesize, port, &plan->route);
 #else
     if (port) {
         fprintf(stderr, "Build make ck-host-v8 for native HTTP.\n");
@@ -110,8 +111,6 @@ int ck_worker_lexicon(const CKWorkerPlanV8 *plan, const char *root, int port, in
 
 
 int ck_lexicon_host_v8(const char *root, int port, int argc, char **argv) {
-    static const CKWorkerPlanV8 legacy = {
-        .frontend = "frontend/native-kokoro-text", .lexicon = "frontend/us-gold.cklex", .bundle = "bundle"
-    };
+    static const CKWorkerPlanV8 legacy = { .route = CK_DEFAULT_LEXICON, CK_DEFAULT_LEXICON_FILES };
     return ck_worker_lexicon(&legacy, root, port, argc, argv);
 }

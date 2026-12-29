@@ -202,7 +202,7 @@ static enum MHD_Result stream_speech(Host *h, struct MHD_Connection *c,
     }
     const char *text = string_field(obj, "text");
     const char *id = MHD_lookup_connection_value(c, MHD_HEADER_KIND, "X-CKE-Request-ID");
-    if (!text || strlen(text) > 8192 || (id && (!*id || strlen(id) > 64 ||
+    if (!text || strlen(text) > h->route->stream_bytes || (id && (!*id || strlen(id) > 64 ||
         id[strspn(id, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-")]))) goto invalid;
     unsigned chunks = 0;
     for (size_t i = 0; text[i];) {

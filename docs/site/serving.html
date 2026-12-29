@@ -1072,6 +1072,12 @@ Circuit contract.serving ────► registered adapter ──────�
                                        generated model runtime</code></pre>
 <p>In <code>version/v8/circuits/whisper_audio_frontend.json</code>, the component declares the following service.</p>
 <pre><code>"serving": {
+  "family": "whisper",
+  "schema": "cke.whisper.capabilities.v1",
+  "hint_bytes": 1024,
+  "hint_tokens": 64,
+  "file_tokens": 224,
+  "file_windows": 16,
   "provider": "audio_pair",
   "post": "/v1/audio/transcriptions",
   "media": "audio/wav",
@@ -1104,6 +1110,13 @@ Circuit contract.serving ────► registered adapter ──────�
 <tr><td>Shared C host</td><td>Verify runtime assets, enforce the compiled route and limits, manage connections and reuse protocol handlers</td><td><code>ck_worker_v8.c</code> and <code>ck_http_v8.c</code></td></tr>
 </tbody></table>
 <p>The generated binding is compiled into the executable. Changing the manifest cannot redirect execution. Recompile to change a route or limit. The worker omits the generic CLI main and retains reusable C functions from the CLI source. A matching CLI or HTTP result establishes transport agreement. Numerical certification still requires model-specific oracle evidence.</p>
+<h3 id="server-architecture-gate">Checking the server boundary</h3>
+<p>Run the architecture check before building a new worker. The second target also injects invalid declarations, model dispatch and a branch hidden in an included helper. Neither target requires weights.</p>
+<pre><code>make check-server-architecture-v8
+make test-server-architecture-v8</code></pre>
+<p>Declare a generated endpoint under <code>contract.serving</code> and register its package in <code>version/v8/contracts/worker_profiles.json</code>. The compiler checks the family, capability schema and limits against the adapter ABI. The live worker publishes the compiled identity and advertises vocabulary hints only when the loaded decoder supports them. Keep model decisions out of shared HTTP handlers. Physical buffer capacities, transport framing and runtime capability probes remain native safety checks.</p>
+<p>For a change to the default unbound CLI host, regenerate and commit <code>version/v8/src/ck_service_defaults_v8.h</code> with <code>make generate-service-defaults-v8</code>. The gate requires a byte-for-byte match. The default host omits file and streaming routes that require additional verified bindings.</p>
+<p>Top-level <code>serving</code> selects a text template profile. Its default variant and protocol are checked by the existing resolver. That declaration alone does not produce a standalone worker. The source check covers shared HTTP and worker files, local quoted includes and the speech adapters. It detects common patterns and needs review for indirect dispatch. The live fixture changes identity, schema, path and bounds. Run <code>make test-native-responses-v8</code> with <code>CK_WORKER_ASR_PAIR</code> and <code>CK_WORKER_TTS_PACKAGE</code> to exercise actual relocated releases.</p>
 <h3>Adding another model</h3>
 <ol>
 <li>Choose an existing adapter and declare the service in the component circuit. Add package matching and asset bindings only where needed. Keep family names and filenames out of the HTTP request loop.</li>

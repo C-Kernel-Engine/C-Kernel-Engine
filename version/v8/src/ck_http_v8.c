@@ -873,7 +873,6 @@ typedef struct {
     void *provider;
     ck_transcribe_v8 transcribe;
     ck_synthesize_v8 synthesize;
-    const CKASRProfile *profile;
     const CKASREntry *asr;
     size_t asr_count;
     char instance[30];
@@ -940,9 +939,11 @@ static void speech_identity(Host *h, json_object *obj) {
 static enum MHD_Result speech_health(Host *h, struct MHD_Connection *c) {
     json_object *body = json_tokener_parse(
         "{\"status\":\"ok\",\"mode\":\"live\",\"inference\":true,\"ready\":true,"
-        "\"model\":\"local\",\"capabilities\":{\"schema\":\"cke.tts.capabilities.v1\","
+        "\"model\":\"local\",\"capabilities\":{"
         "\"active_capacity\":1,\"queue_capacity\":0,\"training\":false,\"checkpoint\":false,\"resume\":false}}");
     json_object *caps = json_object_object_get(body, "capabilities");
+    json_object_object_add(caps, "schema", json_object_new_string(h->route->schema));
+    json_object_object_add(body, "model_family", json_object_new_string(h->route->family));
     int stream = h->speech_identity && h->route->stream;
     json_object_object_add(caps, "streaming", json_object_new_boolean(stream));
     json_object_object_add(caps, "cancellation", json_object_new_boolean(stream));
@@ -965,7 +966,7 @@ static enum MHD_Result audio_status(Host *h, struct MHD_Connection *c, int disco
                 "\"word_alignment\":false,\"segment_timestamps\":false}");
             json_object_object_add(item, "path", json_object_new_string(h->route->path));
             if (h->route->alias) json_object_object_add(item, "alias", json_object_new_string(h->route->alias));
-            json_object_object_add(item, "model_family", json_object_new_string(h->profile->family));
+            json_object_object_add(item, "model_family", json_object_new_string(h->route->family));
             json_object_object_add(item, "model", json_object_new_string(h->asr[i].name));
             json_object_object_add(item, "default", json_object_new_boolean(i == 0));
             json_object_object_add(item, "vocabulary_hint", json_object_new_boolean(h->asr[i].hints));
@@ -982,17 +983,17 @@ static enum MHD_Result audio_status(Host *h, struct MHD_Connection *c, int disco
             "\"word_alignment\":false,\"segment_timestamps\":false,\"request_deadlines\":false,"
             "\"cancellation\":false}}");
         json_object *caps = json_object_object_get(body, "capabilities");
-        json_object_object_add(caps, "schema", json_object_new_string(h->profile->schema));
+        json_object_object_add(caps, "schema", json_object_new_string(h->route->schema));
         json_object_object_add(caps, "active_capacity", json_object_new_int(1));
         json_object_object_add(caps, "queue_capacity", json_object_new_int(0));
         json_object_object_add(caps, "timestamp_seek", json_object_new_boolean(h->route->full_file != NULL));
-        json_object_object_add(body, "model_family", json_object_new_string(h->profile->family));
+        json_object_object_add(body, "model_family", json_object_new_string(h->route->family));
         json_object *audio = json_object_object_get(caps, "audio");
         json_object *hint = json_object_object_get(caps, "vocabulary_hint");
-        json_object_object_add(audio, "sample_rate_hz", json_object_new_int(h->profile->sample_rate_hz));
-        json_object_object_add(audio, "max_seconds", json_object_new_int(h->profile->max_seconds));
-        json_object_object_add(hint, "max_utf8_bytes", json_object_new_int(h->profile->hint_bytes));
-        json_object_object_add(hint, "max_tokens", json_object_new_int(h->profile->hint_tokens));
+        json_object_object_add(audio, "sample_rate_hz", json_object_new_int(h->route->sample_rate));
+        json_object_object_add(audio, "max_seconds", json_object_new_int(h->route->max_frames / h->route->sample_rate));
+        json_object_object_add(hint, "max_utf8_bytes", json_object_new_int(h->asr[0].hints ? h->route->hint_bytes : 0));
+        json_object_object_add(hint, "max_tokens", json_object_new_int(h->asr[0].hints ? h->route->hint_tokens : 0));
         json_object_object_add(json_object_object_get(caps, "audio"), "max_upload_bytes",
                                json_object_new_uint64(h->route->max_bytes));
         json_object_object_add(json_object_object_get(caps, "vocabulary_hint"), "supported",
@@ -1026,7 +1027,7 @@ static enum MHD_Result transcribe(Host *host, struct MHD_Connection *c, const Up
         return reply(c, 400, "{\"error\":\"invalid request ID\"}");
     if (query.hint && *query.hint && !entry->hints)
         return reply(c, 501, "{\"error\":\"vocabulary prompting unavailable\"}");
-    if (query.hint && strlen(query.hint) > host->profile->hint_bytes)
+    if (query.hint && strlen(query.hint) > host->route->hint_bytes)
         return reply(c, 400, "{\"error\":\"vocabulary hint exceeds provider byte limit\"}");
     int hint_count = 0;
     Output *out = calloc(1, sizeof(*out));
@@ -1870,18 +1871,18 @@ bad_config:
     return 1;
 }
 
-int ck_http_asr_route_v8(const CKASRProfile *profile, void *pair, int hints, ck_transcribe_v8 callback, int port, const CKWorkerRouteV8 *route) {
+int ck_http_asr_route_v8(void *pair, int hints, ck_transcribe_v8 callback, int port, const CKWorkerRouteV8 *route) {
     if (!route || !route->path || !route->media || !callback || !route->max_bytes ||
         route->max_bytes > 1024 * 1024) return 1;
     CKASREntry local = {"local", pair, hints};
-    Host host = { .route = route, .asr = &local, .asr_count = 1, .profile = profile, .transcribe = callback };
-    if (!profile || !profile->family || !profile->schema || new_id(host.instance, "inst_")) return 1;
+    Host host = { .route = route, .asr = &local, .asr_count = 1, .transcribe = callback };
+    if (!route->sample_rate || !route->family || !route->schema || new_id(host.instance, "inst_")) return 1;
     return run_server(&host, port);
 }
 
 int ck_http_tts_route_v8(void *package, ck_synthesize_v8 callback, int port, const CKWorkerRouteV8 *route) {
     if (!route || !route->path || !route->media || !callback || !route->max_bytes ||
-        route->max_bytes > BODY_LIMIT || !route->max_text_bytes || route->max_text_bytes > 1024) return 1;
+        !route->family || !route->schema || route->max_bytes > BODY_LIMIT || !route->max_text_bytes || route->max_text_bytes > 1024) return 1;
     Host host = { .route = route, .provider = package, .synthesize = callback,
                   .speech_lock = PTHREAD_MUTEX_INITIALIZER, .rate = route->output_rate,
                   .speech_identity = route->bundle_identity };
@@ -1890,19 +1891,6 @@ int ck_http_tts_route_v8(void *package, ck_synthesize_v8 callback, int port, con
     int rc = run_server(&host, port);
     pthread_mutex_destroy(&host.speech_lock);
     return rc;
-}
-
-/* Unbound host compatibility. Compiled workers pass their own immutable route. */
-int ck_http_asr_v8(const CKASRProfile *profile, void *pair, int hints, ck_transcribe_v8 callback, int port) {
-    static const CKWorkerRouteV8 route = {
-        "/v1/audio/transcriptions", "/audio/transcriptions", "audio/wav", 1024 * 1024, 16000, 448000, 0
-    };
-    return ck_http_asr_route_v8(profile, pair, hints, callback, port, &route);
-}
-
-int ck_http_tts_v8(void *package, ck_synthesize_v8 callback, int port) {
-    static const CKWorkerRouteV8 route = {"/v1/audio/speech", NULL, "application/json", BODY_LIMIT, 0, 0, 1024};
-    return ck_http_tts_route_v8(package, callback, port, &route);
 }
 
 int ck_http_decision_v8(void *package, ck_score_v8 score, int port) {

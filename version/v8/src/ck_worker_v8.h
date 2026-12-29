@@ -9,6 +9,8 @@ typedef struct {
     size_t max_bytes;
     unsigned sample_rate, max_frames, max_text_bytes;
     const char *stream, *bundle_identity, *release;
+    const char *family, *schema;
+    unsigned hint_bytes, hint_tokens, file_tokens, file_windows, stream_bytes;
     unsigned output_rate;
     const char *full_file, *http;
     unsigned file_bytes, file_frames, window_frames, timestamp_frames;

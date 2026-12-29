@@ -52,6 +52,7 @@
 #include "ck_worker_v8.h"
 #if defined(CK_NATIVE_HTTP) || defined(CK_NATIVE_DECISION)
 #include "ck_http_v8.h"
+#include "ck_service_defaults_v8.h"
 #include "tokenizer/utf8.h"
 #endif
 #include "ck_session_batch_ticket_v8.h"
@@ -3128,14 +3129,6 @@ static int run_audio_path(AudioPair *pair, const char *path) {
 }
 
 #ifdef CK_NATIVE_HTTP
-/* Whisper previous-context prompting. Only ordinary IDs from this decoder
- * can precede its generated language/task sequence. Never truncate a hint. */
-static const CKASRProfile whisper_profile = {
-    .family = "whisper", .schema = "cke.whisper.capabilities.v1",
-    .sample_rate_hz = 16000, .max_seconds = 28, .max_upload_bytes = 1024 * 1024,
-    .hint_bytes = PREVIOUS_HINT_BYTES, .hint_tokens = PREVIOUS_HINT_TOKENS
-};
-
 static int audio_supports_hints(ModelAPI *decoder) {
     if (!decoder->lookup_token || !decoder->get_eos_token_id || !decoder->encode_text ||
         !decoder->get_token_buffer || !decoder->get_context || decoder->get_context() <= PREVIOUS_HINT_TOKENS)
@@ -3222,12 +3215,12 @@ static int transcribe_file(AudioPair *source, const CLIOptions *initial, const u
     AudioSeek seek = { .emit = options->token_callback, .data = options->token_callback_user_data,
                        .first = pair->timestamp_begin };
     options->timestamps = frames > r->window_frames;
-    options->max_tokens = 224;
+    options->max_tokens = (int)r->file_tokens;
     options->token_callback = audio_seek_token;
     options->token_callback_user_data = &seek;
     int total = 0;
     unsigned start = 0;
-    for (int window = 0; window < 16; ++window) {
+    for (unsigned window = 0; window < r->file_windows; ++window) {
         seek.previous_timestamp = seek.last_pair = -1;
         seek.count = seek.single_end = 0;
         if (run_audio_window(pair, options, (int)start, bytes, size)) return CK_SESSION_V8_ERROR_RUNTIME;
@@ -3253,12 +3246,12 @@ static int transcribe_upload(void *ctx, const uint8_t *bytes, size_t size, const
     if (full && (!pair->route || !pair->run_window || *hint)) return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
     if (pair->parse_wav(bytes, size, &info) || info.channels != 1 ||
         info.format_tag != 1 || info.bits_per_sample != 16 ||
-        info.sample_rate != (pair->route ? pair->route->sample_rate : whisper_profile.sample_rate_hz) ||
-        info.frames <= 0 || info.frames > (full ? pair->route->file_frames : pair->route ? pair->route->max_frames :
-        whisper_profile.max_seconds * whisper_profile.sample_rate_hz))
+        info.sample_rate != pair->route->sample_rate || info.frames <= 0 ||
+        info.frames > (full ? pair->route->file_frames : pair->route->max_frames))
         return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
     CLIOptions options = *pair->options;
-    if (!audio_hint(pair->decoder, hint, &options, used)) return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
+    if (!audio_hint(pair->decoder, hint, &options, used) || (unsigned)*used > pair->route->hint_tokens)
+        return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
     if (*used) {
         int32_t prefix[16];
         int n = pair->decoder->build_generation_prefix(options.language, options.task, 0, prefix, 16);
@@ -3350,20 +3343,12 @@ static int run_audio(ModelAPI *decoder, CLIOptions *opt, int port, const CKWorke
         if (!resolve_symbol(encoder.handle, "audio_wav_parse_memory", (void **)&pair.parse_wav, true))
             goto cleanup;
         int hints = audio_supports_hints(decoder);
-        CKASRProfile profile = whisper_profile;
-        if (!hints) {
-            profile.family = "audio_encoder_decoder";
-            profile.schema = "cke.asr.capabilities.v1";
-            profile.hint_bytes = profile.hint_tokens = 0;
-        }
-        if (route) {
-            profile.sample_rate_hz = route->sample_rate;
-            profile.max_seconds = route->max_frames / route->sample_rate;
-            profile.max_upload_bytes = route->max_bytes;
-            result = ck_http_asr_route_v8(&profile, &pair, hints, transcribe_upload, port, route);
-        } else {
-            result = ck_http_asr_v8(&profile, &pair, hints, transcribe_upload, port);
-        }
+#ifndef CK_BOUND_WORKER
+        static const CKWorkerRouteV8 legacy = CK_DEFAULT_AUDIO_PAIR;
+        static const CKWorkerRouteV8 generic = CK_DEFAULT_NO_PROMPT;
+        if (!route) pair.route = hints ? &legacy : &generic;
+#endif
+        result = ck_http_asr_route_v8(&pair, hints, transcribe_upload, port, pair.route);
 #else
         fprintf(stderr, "Build make ck-host-v8 for native HTTP.\n");
 #endif

@@ -190,9 +190,8 @@ def plan_dependencies(plans, registry, *, strict=False):
     return sorted(dependencies)
 
 
-def resolve_serving_bundle(run_dir: Path, circuit_path: Path, *, variant: str | None = None, v8_root: Path = V8_ROOT, allow_serving_update: bool = False) -> dict:
-    run_dir, circuit_path, v8_root = Path(run_dir), Path(circuit_path), Path(v8_root)
-    circuit = _json(circuit_path)
+def resolve_serving_profile(circuit: dict, variant: str | None = None, v8_root: Path = V8_ROOT):
+    """Validate serving metadata before a model package or publisher assets exist."""
     declaration = circuit.get("serving")
     if not isinstance(declaration, dict) or declaration.get("schema") != "cke.circuit_serving.v1":
         raise ValueError("circuit has no supported serving declaration")
@@ -215,6 +214,15 @@ def resolve_serving_bundle(run_dir: Path, circuit_path: Path, *, variant: str | 
         for source, target in message_role_map.items()
     ):
         raise ValueError(f"invalid serving message_role_map for variant: {selected}")
+    return profile_ref, profile_path, profile, selected, spec
+
+
+def resolve_serving_bundle(run_dir: Path, circuit_path: Path, *, variant: str | None = None, v8_root: Path = V8_ROOT, allow_serving_update: bool = False) -> dict:
+    run_dir, circuit_path, v8_root = Path(run_dir), Path(circuit_path), Path(v8_root)
+    circuit = _json(circuit_path)
+    profile_ref, profile_path, profile, selected, spec = resolve_serving_profile(circuit, variant, v8_root)
+    stop_text = spec.get("stop_text", [])
+    message_role_map = spec.get("message_role_map", {})
     config = _json(run_dir / "config.json")
     # GGUF conversion uses model_type/model_name; only some runtime configs
     # declare a canonical model key. The retained compiled manifest and its
