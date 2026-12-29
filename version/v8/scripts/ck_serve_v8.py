@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# DECOMMISSIONING: Frozen compatibility server. All serving changes belong in native C.
 """v8 inference serving entrypoint.
 
 Owns the model lifecycle for a ``cks-v8-run serve`` invocation:

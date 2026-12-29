@@ -1,5 +1,29 @@
 # V8 Local Inference Server
 
+## Python serving is frozen for decommissioning
+
+All new server work, including bug fixes, security hardening, HTTP routes,
+tool parsing, caching, scheduling and multimodal support, belongs in the
+[native C worker](../version/v8/src/ck_http_v8.c) and its native dependencies.
+Keep Python for compilation, packaging, control, test clients and parity
+verification. Never move request handling into those directories.
+
+Run `make server-discover` for contributor commands and
+`make test-python-server-freeze` before submitting. PR and nightly checks
+compare Python serving files with `server/python-serving-freeze.json`.
+Do not refresh hashes. When native parity is certified for a path, retire its
+Python files and remove only the corresponding entries in the same PR.
+Keep the compatibility server available for outstanding parity checks.
+Starting a legacy app prints a migration warning on stderr. Existing clients can continue during migration. Use the indicated native command with a compatible generated package.
+The same gate scans Python source across the repository, including clients
+and tests, for server framework imports and listener calls. Existing uses
+in fixtures, visualizers, launchers and ZIP workers are counted by path and
+symbol in `server/python-listener-sites.json`. Remove retired uses from the
+inventory. Adding new allowances is prohibited. Client connections and
+TestClient imports remain supported. Static analysis cannot detect every
+dynamic import or a change in behavior behind an unchanged listener.
+This policy does not certify full parity or switch existing launch defaults.
+
 The v8 server loads one generated CKE runtime and exposes the supported subset
 of the OpenAI Responses API. A Chat Completions compatibility route serves
 clients such as Qwen Code through the same Responses implementation.
