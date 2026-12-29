@@ -102,6 +102,43 @@ Run the same check locally against committed files.
 python3 scripts/check_execution_boundary.py origin/main HEAD --body-file /path/to/pr-body.md
 ```
 
+### Compiler graph and request ownership
+
+For new families, declare topology in circuits and bindings in model maps.
+When a primitive is missing, extend the shared lowering or register a provider
+with a numerical contract and an independent oracle. Keep checkpoint import,
+benchmark timing and reference comparisons separate from execution. Route
+cache publication, token selection and feedback through the shared request
+runtime. A generated single-step entry alone does not establish ownership of
+the request.
+
+Every added or edited execution record, including partial work, must include
+a `"circuit"` string. Use the stem of a tracked v8 declaration (for example
+`llama` or `vision/deit_tiny`) or a pinned builder name in
+`version/v8/reports/diagnostic_circuit_exports.json`. Follow the existing
+[`--output` export convention](version/v8/circuits/README.md). CI replays
+each generator, compares the JSON hash, resolves explicit kernel IDs and
+runs DSL reduction preflight. Generators may author graphs. They may not
+take over execution. For genuinely new stitching, extend the shared
+`version/v8/dsl_compiler` with positive and negative lowering tests.
+
+The ownership job checks changed source files on every PR base, including
+stacked branches. It reads committed blobs and checks whole files, so editing
+a legacy private runner can require migrating it. Deleting one is allowed.
+Neither `partial` nor `infrastructure` waives the check. Run locally with
+
+```sh
+python3 scripts/check_graph_ownership.py origin/main HEAD
+python3 scripts/replay_circuit_exports.py
+python3 -m unittest discover -s tests -p test_graph_ownership.py
+```
+
+The check recognizes common graph writes, private host builds, cache copies
+and token loops. Unit tests named `test_*.py` in the test trees may construct
+graph fixtures. Static checks cannot establish complete execution provenance.
+Review changes to the policy and workflow independently and require generated
+execution evidence before making a completion claim.
+
 ### Reduction contracts for v8 callers
 
 Run `make xray-discover XRAY_QUERY=geometry` before changing arithmetic.
