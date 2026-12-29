@@ -4860,6 +4860,31 @@ numerical evidence.</p>
     <p style="margin-bottom: 0;">A healthy prompt shell uses the GGUF chat template in <code>auto</code> mode and preserves the vision markers around <code>&lt;image_embeds&gt;</code>.</p>
 </div>
 
+<h2 id="ir-operator">Inspect a compiled circuit offline</h2>
+<p>Open the generated <code>ir_report.html</code> and select Kernel Flow. Choose decode or prefill.
+Expand the model, circuit section and layer. Use Explain on a call to follow it through the recorded
+provider selection. Graph View groups calls by declared operation and kernel map, falling back to operation
+and function names. Other means the viewer cannot classify a node. It does not establish a missing kernel.</p>
+<p>Sequence state lists the planned regions and their call arguments. On hybrid circuits inspect the
+convolution history and recurrent matrix alongside KV. A shared KV source identifies a dependency on another
+layer. These declarations do not certify checkpoint or server behavior. Execution contracts show available
+geometry, threading and reductions. Runtime dispatch needs a matching trace.</p>
+<p>To include an advisory performance plan, record a single complete CK_PROFILE phase and its elapsed
+milliseconds. Supply the measured worker count when the profile has CPU timers. Omit the worker option
+otherwise. Save the plan beside the exact call IR before regenerating the report.</p>
+<pre><code>python version/v8/scripts/xray_performance_attribution_v8.py \
+  --mode prefill --ck-profile "$TRACE" --call-ir "$RUN/lowered_prefill_call.json" \
+  --ck-wall-ms "$WALL_MS" --ck-workers "$WORKERS" --plan-speedup 2 \
+  --json-out "$RUN/performance_plan_prefill.json"
+python version/v8/tools/open_ir_visualizer_v8.py --generate --run "$RUN" --html-only --strict-run-artifacts</code></pre>
+<p>For decode replace prefill in the command and both filenames. The viewer rejects a mismatched mode or
+call-file SHA-256. Keep profiles with their original run. An identical call file alone cannot identify a
+machine or weights. Timed CPU occupancy can include spinning. Projected wall times assume one provider
+improves at a time. They are estimates.</p>
+<p>Run <code>make test-v8-ir-browser</code> with Chrome and <code>playwright-core</code> installed.
+Set <code>CHROME</code> to the browser executable. The test uses an offline synthetic fixture.
+Add <code>RUN=/path/to/text-run</code> to check a generated two-mode text report as well.</p>
+
 <h2 id="ir-hub-quick-launch">IR Hub Quick Launch</h2>
 
 <div class="card card-accent">

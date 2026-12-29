@@ -34,6 +34,13 @@ void ck_model_free(void) {}
 int ck_model_get_context_window(void) { return CONTEXT; }
 int ck_model_get_vocab_size(void) { return 128; }
 int ck_model_get_active_tokens(void) { return active; }
+#ifdef APPEND_ONLY_KV
+int ck_model_rewind_kv_prefix(int expected, int keep) {
+    if (expected != active || keep <= 0 || keep >= expected) return -1;
+    active = keep;
+    return 0;
+}
+#endif
 int ck_model_get_logits_stride(void) { return 0; }
 float *ck_model_get_logits(void) { return logits; }
 #ifdef SCRIPTED_CALL

@@ -4438,6 +4438,10 @@ performance-plan-gemv: $(BUILD_DIR)/libckernel_engine.so
 performance-plan-q6-slab: $(BUILD_DIR)/libckernel_engine.so
 	@$(PYTHON) benchmarks/plan_q6_slab.py $(PLAN_ARGS)
 
+.PHONY: performance-plan-precision
+performance-plan-precision:
+	@$(PYTHON) benchmarks/plan_precision_sensitivity.py $(PLAN_ARGS)
+
 .PHONY: performance-plan-vision-tiles
 performance-plan-vision-tiles: $(BUILD_DIR)/libckernel_engine.so
 	@$(PYTHON) benchmarks/plan_vision_tiles.py $(PLAN_ARGS)
@@ -8464,6 +8468,10 @@ v7-visualizer-generated-e2e:
 	@$(PYTHON) version/v7/scripts/test_visualizer_generated_e2e_v7.py \
 		$(if $(RUN),--run $(RUN),) \
 		--json-out $(V7_REPORT_DIR)/visualizer_generated_e2e_latest.json
+
+.PHONY: test-v8-ir-browser
+test-v8-ir-browser:
+	@PYTHON="$(PYTHON)" node tests/test_v8_ir_operator.cjs $(if $(RUN),"$(RUN)/ir_report.html",)
 
 v8-visualizer-health:
 	@$(PYTHON) -m pytest -q tests/test_v8_ir_visualizer_discovery.py
