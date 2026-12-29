@@ -30,6 +30,8 @@ echo -e "${YELLOW}║           CK-Engine Pre-Commit Validation                 
 echo -e "${YELLOW}╚════════════════════════════════════════════════════════════╝${NC}"
 echo ""
 
+python3 "$ROOT_DIR/version/v8/scripts/audit_dsl_policy_v8.py" --staged
+
 if [ -n "${CK_SKIP_PRECOMMIT:-}" ]; then
     echo -e "${YELLOW}⚠️  Skipping pre-commit checks (CK_SKIP_PRECOMMIT=1)${NC}"
     exit 0
@@ -144,6 +146,7 @@ run_precommit_make() {
     OMP_NUM_THREADS=1 \
         timeout --signal=TERM --kill-after=30s "$PRECOMMIT_TIMEOUT_SECONDS" \
         nice -n 10 ionice -c 2 -n 7 \
+        env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_COMMON_DIR \
         make "$@" >"$log_path" 2>&1
 }
 
@@ -285,6 +288,13 @@ build_staged_snapshot() {
         git clone --shared --quiet --no-hardlinks "$ROOT_DIR" "$SNAPSHOT_DIR" >/dev/null 2>&1
     env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE \
         git -C "$SNAPSHOT_DIR" checkout --detach HEAD >/dev/null 2>&1
+    # A local clone points origin/main at the developer's local main. Compare
+    # staged changes to the same upstream revision as the original checkout.
+    local upstream
+    if upstream="$(git -C "$ROOT_DIR" rev-parse --verify refs/remotes/origin/main 2>/dev/null)"; then
+        env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_COMMON_DIR \
+            git -C "$SNAPSHOT_DIR" update-ref refs/remotes/origin/main "$upstream"
+    fi
     local python_env_root="${CK_PRECOMMIT_PYTHON_ENV_ROOT:-}"
     if [ -z "$python_env_root" ] || [ ! -x "$python_env_root/.venv/bin/python" ]; then
         while IFS= read -r worktree_path; do

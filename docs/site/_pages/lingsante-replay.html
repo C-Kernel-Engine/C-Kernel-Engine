@@ -5,13 +5,15 @@
 <h1>LingSanté 3.1 Flash CPU decoder experiment</h1>
 <p>This is a Linux research benchmark for the <a href="https://huggingface.co/inclusionAI/LingSante-3.1-flash/tree/7a6274439e29a425e62f0189dee2b4068ced0301">pinned publisher checkpoint</a>. It evaluates a single short sequence across all 72 autoregressive layers and 157,184 vocabulary logits. The auxiliary multi-token prediction layer is excluded. Do not use private prompts. The cache and logs can reveal the tokens and routes.</p>
 <h2>Native text replay with mapped weights</h2>
+<p><code>version/v8/circuits/requests/lingsante.json</code> declares the checked stage graphs, layer selectors, ordered reductions, state updates and output bindings. The shared request compiler resolves them against pinned metadata and verified stage layouts. It emits <code>request.c</code>, a resolved schedule in <code>request.json</code> and the compiled identity in <code>request-identity.json</code>. A local C11 compiler is required. The hand-written scheduler lives under <code>reference/</code> for offline comparison only.</p>
 <p>CKE ByteBPE encodes and decodes text. The host verifies the generated libraries and passes the prompt to one C request. The C loop opens only the selected experts, maps each arena privately, advances attention state after a successful step and feeds back the greedy prediction. The Linux page cache controls physical residency. A repeated mapping can still incur disk reads. Use an immutable, private directory for the duration of each run.</p>
 <p>Start at the checkout root. Set CACHE to an absolute, private directory containing the pinned headers, metadata and ranges for the desired prompt. The mixed FP8 reference below can populate it. Alternatively use <code>stream.py</code> with <code>--fetch-missing</code> to download touched ranges without PyTorch. This can transfer tens of GiB and exposes the selected ranges to the weight host. The diagnostic streaming path schedules calls in Python. The mapped runner has no download or framework fallback.</p>
 <pre><code class="language-sh">set -eu
 root=$PWD
-probe=$root/benchmarks/lingsante
+runner=$root/benchmarks/lingsante
+probe=$runner/reference
 work=$(mktemp -d)
-sh "$probe/build_session.sh"
+sh "$runner/build_session.sh"
 python -m version.v8.scripts.lingsante_native_v8 "$work/stages" --capacity 8
 (
   cd "$CACHE"
@@ -19,15 +21,15 @@ python -m version.v8.scripts.lingsante_native_v8 "$work/stages" --capacity 8
     --output "$work/stream" --capture &gt; "$work/stream.log"
   python "$probe/banks.py" "$work/stages" "$work/banks"
 )
-python -I -S "$probe/run.py" "$work/stages" "$work/banks" \
+python -I -S "$runner/run.py" "$work/stages" "$work/banks" \
     --prompt Hello --steps 2 --output "$work/out" &gt; "$work/run.log"
 for stage in "$work"/stages/*; do
   python version/v8/scripts/bringup_checklist_v8.py native \
     --checked-bundle "$stage" --output "$work/$(basename "$stage").json"
 done
-python scripts/audit_model_runtime_dependencies.py --candidate "$probe/run.py"
+python scripts/audit_model_runtime_dependencies.py --candidate "$runner/run.py"
 python "$probe/check_replay.py" "$CACHE" "$work/out" "$work/run.log"
-LING_TOKENIZER="$CACHE/tokenizer.json" python -m pytest -q "$probe/test_tokenizer.py"
+LING_TOKENIZER="$CACHE/tokenizer.json" python -m pytest -q "$runner/test_tokenizer.py"
 </code></pre>
 <p>Use <code>banks.py --extend</code> after adding expert or embedding ranges for the same build. Rebuild the banks when changing the layout or context capacity. Prepare enough disk space for both the range cache and the banks. Headers bind the file key and compiled layout. They cannot authenticate individual weight slices. A missing or misidentified bank fails the request. Captures contain weights and input state. Keep the work directory off report servers.</p>
 <p>The baseline check covers all layers on both steps and the first step’s ordered route IDs. The separate session check requires every supplied position, ordered route IDs, finite logits, matching predictions, maximum absolute error at most 0.0001 and relative L2 error at most 0.00001. Add <code>--ledger "$work/performance.sqlite3"</code> to the session check on the measurement host to archive passing evidence. Kernel time includes demand faults. Mapping time measures the open and mapping work. Use fault counts alongside wall time when comparing machines.</p>
@@ -42,7 +44,7 @@ LING_TOKENIZER="$CACHE/tokenizer.json" python -m pytest -q "$probe/test_tokenize
   python "$probe/publisher_cpu.py" "$SOURCE" "$work/publisher.f32" &gt; "$work/publisher.log"
   python "$probe/banks.py" "$work/stages" "$work/banks" --extend
 )
-python -I -S "$probe/run.py" "$work/stages" "$work/banks" --mlp-policy publisher \
+python -I -S "$runner/run.py" "$work/stages" "$work/banks" --mlp-policy publisher \
   --prompt "Hello is" --steps 1 --output "$work/unclamped" &gt; "$work/unclamped.log"
 python "$probe/check_session.py" "$work/unclamped.log" "$work/unclamped" \
   "$work/publisher.log" "$work/publisher.f32" --fmt fp8 --policy publisher --prompt 14455 341
@@ -57,7 +59,7 @@ python -m version.v8.scripts.lingsante_native_v8 "$work/long" --capacity 128 --s
     --packed "$fmt" --stage expert --stage expert_clamped
   (cd "$CACHE" &amp;&amp; python "$probe/pack_experts.py" "$work/$fmt" \
     "$work/banks/$fmt" "$GGML" --routes "$CACHE/$fmt.log")
-  CK_NUM_THREADS=4 python -I -S "$probe/run.py" "$work/stages" "$work/banks" \
+  CK_NUM_THREADS=4 python -I -S "$runner/run.py" "$work/stages" "$work/banks" \
     --format "$fmt" --packed-stages "$work/$fmt" --output "$work/out-$fmt" &gt; "$work/run-$fmt.log"
   python "$probe/check_session.py" "$work/run-$fmt.log" "$work/out-$fmt" \
     "$CACHE/$fmt.log" "$CACHE/$fmt-0.f32" --prompt 14455 --fmt "$fmt" --policy config
@@ -72,8 +74,8 @@ done
   python "$probe/prepare_trace.py" "$work/mixed" "$work/mixed-banks" "$GGML" \
     "$work/reference" --steps 2 --capture &gt; "$work/trace.log"
 )
-python -I -S "$probe/run.py" "$work/mixed" "$work/mixed-banks" --steps 2 --plan-only
-python -I -S "$probe/run.py" "$work/mixed" "$work/mixed-banks" --steps 2 \
+python -I -S "$runner/run.py" "$work/mixed" "$work/mixed-banks" --steps 2 --plan-only
+python -I -S "$runner/run.py" "$work/mixed" "$work/mixed-banks" --steps 2 \
   --mapping-budget-mib 19000 --output "$work/mapped" &gt; "$work/mapped.log"
 python "$probe/check_session.py" "$work/mapped.log" "$work/mapped" "$work/trace.log" \
   "$work/reference" --prompt 14455 --fmt fp8 --policy config --ledger "$work/performance.sqlite3"
@@ -92,13 +94,23 @@ python "$probe/check_context.py" "$work/mixed/mla" "$work/wide/mla"
   "$fp8_log" "$fp8_output" "$combined_log" "$combined_output" --top-k 10
 </code></pre>
 <p>On the two positions above, the combined model retained 429 and 464 of 544 FP8 expert selections respectively. The native request matched the combined streaming replay exactly at both positions with both 8-slot and 128-slot MLA arenas. These are two input positions on a single prompt. They do not establish sustained generation or accuracy across tasks.</p>
+<h3>Generated request parity</h3>
+<p>On the prompt <code>Hello</code> with the config clamp policy, the generated request matched the saved CKE streaming trace across 128 greedy steps. All 20,119,552 FP32 logits matched byte for byte, as did 69,632 expert choices. The concatenated step files in numerical order have SHA-256 <code>31516c9b8b972646e40d8c1478e9b39ad5c5fbeec85f6426da9fdda2301c1d08</code>. This checks the scheduling migration. Independent publisher parity remains open.</p>
+<p>For this replay use the combined formats above with a capacity of 128 and matching prepared banks. Set <code>TRACE</code> and <code>REF</code> to the independent streaming log and the directory of per-step FP32 outputs from the same configuration.</p>
+<pre><code class="language-sh">CK_NUM_THREADS=6 python -I -S "$runner/run.py" "$work/combined" "$work/combined-banks" \
+  --format iq3_xxs --mapping-budget-mib 13400 --steps 128 --prompt Hello \
+  --output "$work/generated" &gt; "$work/generated.log"
+python "$probe/check_session.py" "$work/generated.log" "$work/generated" "$TRACE" "$REF" \
+  --prompt 14455 --fmt iq3_xxs --policy config --ledger "$work/perf.sqlite3"
+</code></pre>
+
 <h2>Mixed reference and low-bit experiments</h2>
 <p>The probe stages only requested BF16 rows at their original offsets. CKE <code>embedding_forward_bf16_fp32</code> writes the selected embeddings directly into the FP32 output tensor.</p>
 <p>The baseline restores E4M3FN weights with 128 by 128 FP32 inverse scales and converts BF16 tensors to FP32. The CKE grouped sigmoid router selects eight of 512 experts at each of 68 MoE layers. Each selection and route weight is compared with PyTorch. Files are fetched in exact ranges only for requested rows, shared weights and selected experts. The loader checks header, configuration and tokenizer hashes, range responses and lengths. It cannot authenticate an individual slice against a whole-shard hash. Use a fresh private cache.</p>
 <p>The low-bit runs use GGML unit importance on each selected routed gate, up and down projection. Checked CKE kernels consume the packed rows. Packing is repeated per step. The first projection of each shape is compared with a float64 product of GGML-decoded weights. The shared experts, dense FFNs, attention, cache, normalization, activation, residuals and output head use PyTorch. Python schedules the layers. This path does not establish native DSL support or parity with publisher logits.</p>
 <p>The <a href="https://huggingface.co/inclusionAI/LingSante-3.1-flash/blob/7a6274439e29a425e62f0189dee2b4068ced0301/config.json">config</a> supplies independent SwiGLU limits of 10 starting at zero-based layer 64 for shared experts and 65 for routed experts. The <a href="https://huggingface.co/inclusionAI/LingSante-3.1-flash/blob/7a6274439e29a425e62f0189dee2b4068ced0301/modeling_bailing_moe_v3.py">publisher Python MLP</a> omits those clamps. This experiment follows the config. Use short prompts because MLA uses an expanded KV cache and full causal prefill. Do not infer task or clinical accuracy from a one-token comparison.</p>
 <h3>Reproduce the reference</h3>
-<p>Use the current checkout and llama.cpp submodule c0c90515, a CPU PyTorch with float8_e4m3fn, tokenizers, NumPy and pytest. Set PROBE to the absolute path of benchmarks/lingsante and run from the CKE root. Building these checked providers requires a GNU-compatible linker. Set GGML to the corresponding absolute libggml-base.so path. Allocate tens of GiB of disk space for the default runs. Additional prompts and generated tokens can grow the cache toward the full checkpoint size.</p>
+<p>Use the current checkout and llama.cpp submodule c0c90515, a CPU PyTorch with float8_e4m3fn, tokenizers, NumPy and pytest. Set PROBE to the absolute path of benchmarks/lingsante/reference and run from the CKE root. Building these checked providers requires a GNU-compatible linker. Set GGML to the corresponding absolute libggml-base.so path. Allocate tens of GiB of disk space for the default runs. Additional prompts and generated tokens can grow the cache toward the full checkpoint size.</p>
 <pre><code class="language-sh">set -eu
 cache=$(mktemp -d)
 sh &quot;$PROBE/build.sh&quot; &quot;$cache/providers.so&quot;

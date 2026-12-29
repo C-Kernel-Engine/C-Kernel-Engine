@@ -268,3 +268,122 @@ def test_mixed_stitching_keeps_sensitive_weights():
         assert all(dtype in ("F32", "BF16") for _, dtype in model[name].values())
     for name in ("expert", "expert_clamped"):
         assert {dtype for _, dtype in model[name].values()} == {"IQ2_XXS"}
+
+
+def test_generated_request_composition(tmp_path):
+    """Resolve the real DSL with synthetic offsets. No checkpoint or model inference."""
+    from math import prod
+    from types import SimpleNamespace
+    from version.v8.scripts.mapped_graph_v8 import stages, stored_bytes
+    from version.v8.scripts.codegen_mapped_request_v8 import lower
+    from version.v8.scripts.generated_composition_contract_v8 import (
+        audit_generated_composition,
+    )
+
+    spec = json.loads(
+        (ROOT / "version/v8/circuits/requests/lingsante.json").read_bytes()
+    )
+    cfg = dict(
+        num_hidden_layers=5,
+        num_experts=16,
+        num_experts_per_tok=8,
+        layer_group_size=2,
+        first_k_dense_replace=2,
+        share_expert_swiglu_limit_list=[0, 0, 0, 1, 0],
+        expert_swiglu_limit_list=[0, 0, 1, 0, 0],
+    )
+    loaded = {}
+    for decl in stages(spec, 3, "iq3_xxs", True):
+        slots, weights = {}, {}
+        offset = 64
+        for name, buf in decl.g.buffers.items():
+            size = prod(buf["shape"]) * 4
+            slots[name] = dict(size=size, abs_offset=offset, dtype=decl.types[name])
+            offset += size
+        for name, (shape, dtype) in decl.g.weights.items():
+            size = stored_bytes(shape, dtype)
+            weights[name] = dict(size=size, abs_offset=offset, dtype=dtype)
+            offset += size
+        outputs = {
+            k for op in decl.g.ops for k in op["graph_slots"]["outputs"].values()
+        }
+        loaded[decl.name] = SimpleNamespace(
+            name=decl.name,
+            graph=decl.g.finish().circuit,
+            slots=slots,
+            weights=weights,
+            size=offset,
+            outputs=outputs,
+            external=set(slots) - outputs,
+        )
+
+    def generate(n=3, fmt="iq3_xxs"):
+        return lower(spec, cfg, loaded, "config", fmt, n, None)
+
+    src, info, plan = generate()
+    assert info["groups"] == [2, 3, 4]
+    assert [n["stage"] for n in info["nodes"] if n.get("id") == "a"] == [
+        "kda",
+        "mla",
+        "kda",
+        "mla",
+        "kda",
+    ]
+    assert [n["stage"] for n in info["nodes"] if n["bank"] == "*"] == [
+        "expert_clamped",
+        "expert",
+        "expert",
+    ]
+    assert len(plan["layer_bytes"]) == 3
+    assert audit_generated_composition(**info["composition"])["structural"] == "PASS"
+    source = tmp_path / "request.c"
+    source.write_text(src)
+    subprocess.run(
+        [
+            "cc",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-std=c11",
+            "-fsyntax-only",
+            "-I",
+            str(ROOT / "version/v8/src"),
+            str(source),
+        ],
+        check=True,
+    )
+    with pytest.raises(ValueError, match="context"):
+        generate(4)
+    with pytest.raises(ValueError, match="requested format"):
+        generate(fmt="iq1_s")
+    loaded["head"].slots["hidden"]["dtype"] = "i32"
+    with pytest.raises(ValueError, match="port mismatch"):
+        generate()
+
+
+@pytest.mark.parametrize("name", ["kda", "mla", "expert"])
+def test_generated_mapped_provider(tmp_path, name):
+    """Replay real checked entries with nonzero residuals and a failed projection."""
+    from version.v8.scripts.lingsante_native_v8 import stages
+    from version.v8.scripts.mapped_stage_v8 import Stage
+
+    decl = next(stage for stage in stages(2) if stage.name == name)
+    decl.compile(tmp_path)
+    stage = Stage(tmp_path / name)
+    arena = stage.allocate()
+
+    def view(slot):
+        return (ct.c_float * (slot["size"] // 4)).from_address(arena + slot["abs_offset"])
+
+    scales = [view(w) for key, w in stage.weights.items() if key.endswith("weight_scale_inv")]
+    for values in scales:
+        values[:] = [1.0] * len(values)
+    residual, output = ("running", "accum") if name == "expert" else ("hidden", "skip_sum")
+    source = view(stage.slots[residual])
+    source[:] = [float(i % 13 - 6) for i in range(len(source))]
+    if name == "expert":
+        view(stage.slots["route"])[0] = 0.5
+    assert stage.fn(arena, stage.size) == 0
+    assert view(stage.slots[output])[:] == source[:]
+    scales[0][0] = 0.0
+    assert stage.fn(arena, stage.size) != 0

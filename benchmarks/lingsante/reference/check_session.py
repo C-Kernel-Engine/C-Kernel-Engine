@@ -85,7 +85,7 @@ def compare(log, out, oracle_log, reference, prompt, fmt, policy):
     )
     if "mapping_plan" not in summary:
         raise ValueError("missing mapping plan")
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
     from version.v8.scripts.performance_planner_v8 import verify_routed_mappings
 
     plan = summary["mapping_plan"]
@@ -113,7 +113,7 @@ if __name__ == "__main__":
     ledger = args.pop("ledger")
     result = compare(**args)
     if ledger:
-        sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+        sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
         from version.v8.scripts.bringup_checklist_v8 import archive_workflow
 
         case = dict(status="pass", **result)

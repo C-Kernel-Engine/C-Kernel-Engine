@@ -102,7 +102,7 @@ def test_native_embedding(tmp_path, monkeypatch):
     subprocess.run(
         ["cc", "-shared", "-fPIC", "-Iinclude", "src/kernels/embedding_kernels_bf16.c",
          "-o", str(library)],
-        cwd=Path(__file__).resolve().parents[2],
+        cwd=Path(__file__).resolve().parents[3],
         check=True,
     )
     lib = ctypes.CDLL(str(library))

@@ -8,7 +8,7 @@ from pathlib import Path
 import sys
 import time
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(ROOT / "version/v8/scripts"))
 from checked_bundle_evidence_v8 import load_verified_checked_bundle

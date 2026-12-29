@@ -12,7 +12,7 @@ from check_replay import compare
 
 
 def test_isolated_runner():
-    root = Path(__file__).resolve().parents[2]
+    root = Path(__file__).resolve().parents[3]
     runner = "benchmarks/lingsante/run.py"
     subprocess.run([sys.executable, "-I", "-S", runner, "--help"], cwd=root, check=True)
     subprocess.run(
@@ -60,11 +60,11 @@ def test_replay_rejects_drift(tmp_path):
         run()
 
 
-def test_streaming_candidate():
-    root = Path(__file__).resolve().parents[2]
-    runner = "benchmarks/lingsante/stream.py"
+def test_streaming_reference_is_not_a_candidate():
+    root = Path(__file__).resolve().parents[3]
+    runner = "benchmarks/lingsante/reference/stream.py"
     subprocess.run([sys.executable, "-I", "-S", runner, "--help"], cwd=root, check=True)
-    subprocess.run(
+    rejected = subprocess.run(
         [
             sys.executable,
             "scripts/audit_model_runtime_dependencies.py",
@@ -72,11 +72,14 @@ def test_streaming_candidate():
             runner,
         ],
         cwd=root,
-        check=True,
+        capture_output=True, text=True,
     )
+    assert rejected.returncode != 0
+    assert "oracle cannot be a candidate" in rejected.stderr
 
 
-def test_bank_validation_and_private_mapping(tmp_path):
+@pytest.mark.parametrize("shared", [False, True])
+def test_bank_validation_and_private_mapping(tmp_path, shared):
     folder = Path(__file__).resolve().parent
     test = tmp_path / "probe.c"
     test.write_text(r"""
@@ -116,6 +119,20 @@ int main(void) {
     close(dir);
 }
 """)
+    if shared:
+        folder = Path(__file__).resolve().parents[3] / "version/v8/src"
+        test.write_text(test.read_text().replace('#include "session.c"', """
+enum { DEPTH=1, EXPERTS=32, TOP=5, K=TOP, E=EXPERTS };
+#include "ck_mapped_bank.h"
+""").replace("    int dir=open", """
+    (void)invoke;
+    (void)gather_row;
+    int order[K], valid[K]={4,3,0,1,2}, duplicate[K]={1,2,1,3,4}, invalid[K]={0,1,2,3,E};
+    assert(!order_group(valid,order));
+    for(int j=0;j<K;j++) assert(valid[order[j]]==j);
+    assert(order_group(duplicate,order));
+    assert(order_group(invalid,order));
+    int dir=open"""))
     (tmp_path / "short.bin").write_bytes(bytes(127))
     (tmp_path / "wrong.bin").write_bytes(bytes(128))
     raw = (bytes([3]) + bytes(15) + b"good").ljust(128, b"\0")
