@@ -1,0 +1,162 @@
+{
+  "id": "embedding_backward_bf16",
+  "op": "embedding_backward_bf16",
+  "operation_interface": "embedding_backward_bf16.v1",
+  "variant": "bf16",
+  "quant": {
+    "weight": "none",
+    "activation": "bf16",
+    "output": "bf16"
+  },
+  "inputs": [
+    {
+      "name": "token_ids",
+      "dtype": "i32",
+      "shape": [
+        "token_count"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_output",
+      "dtype": "bf16",
+      "shape": [
+        "token_count",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "d_token_embeddings",
+      "dtype": "bf16",
+      "shape": [
+        "vocab_size",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "state",
+      "consumption": "required"
+    },
+    {
+      "name": "d_pos_embeddings",
+      "dtype": "bf16",
+      "shape": [
+        "context_window",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "state",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "token_count",
+    "vocab_size",
+    "embed_dim",
+    "aligned_embed_dim",
+    "context_window",
+    "add_pos"
+  ],
+  "modes": {
+    "training": true,
+    "backward": true,
+    "inference": false
+  },
+  "impl": {
+    "function": "embedding_backward_bf16",
+    "c_declaration": "void embedding_backward_bf16(const int32_t *token_ids, int token_count, const uint16_t *d_output, uint16_t *d_token_embeddings, uint16_t *d_pos_embeddings, int vocab_size, int embed_dim, int aligned_embed_dim, int context_window, int add_pos);",
+    "sources": [
+      "src/kernels/embedding_kernels_bf16.c"
+    ],
+    "variants": [
+      {
+        "name": "default",
+        "requires": [],
+        "compile_flags": []
+      }
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "token_ids",
+        "source": "activation:token_ids",
+        "cast": "const int32_t *",
+        "ports": [
+          "input:token_ids"
+        ]
+      },
+      {
+        "name": "token_count",
+        "source": "runtime:token_count"
+      },
+      {
+        "name": "d_output",
+        "source": "activation:d_output",
+        "cast": "const uint16_t *",
+        "ports": [
+          "input:d_output"
+        ]
+      },
+      {
+        "name": "d_token_embeddings",
+        "source": "output:d_token_embeddings",
+        "cast": "uint16_t *",
+        "ports": [
+          "output:d_token_embeddings"
+        ]
+      },
+      {
+        "name": "d_pos_embeddings",
+        "source": "output:d_pos_embeddings",
+        "cast": "uint16_t *",
+        "ports": [
+          "output:d_pos_embeddings"
+        ]
+      },
+      {
+        "name": "vocab_size",
+        "source": "runtime:vocab_size"
+      },
+      {
+        "name": "embed_dim",
+        "source": "runtime:embed_dim"
+      },
+      {
+        "name": "aligned_embed_dim",
+        "source": "runtime:aligned_embed_dim"
+      },
+      {
+        "name": "context_window",
+        "source": "runtime:context_window"
+      },
+      {
+        "name": "add_pos",
+        "source": "runtime:add_pos"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_provider_gradients.py"
+    ]
+  },
+  "notes": "Accumulate token and position gradients in token order. Requires valid token IDs, token_count <= context_window and aligned_embed_dim >= embed_dim."
+}

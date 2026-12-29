@@ -8,6 +8,7 @@ import httpx
 from fastapi.testclient import TestClient
 
 from server.live import create_app
+from server.serving_bundle import runtime_auto_bos_token, runtime_renderer_tokens
 from server.session_v8 import CK_SESSION_REQUEST_RAW_PROMPT, SessionV8
 from version.v8.scripts.ck_chat_completions_v8 import add_chat_completions_route
 from version.v8.scripts.test_serve_localhost_e2e import _parse_sse, _validate_stream
@@ -96,6 +97,8 @@ def main():
     session = SessionV8.open(bundle, context_length=capacity, num_threads=args.threads)
     try:
         app = create_app(session, model="local", context_length=capacity, temperature=0,
+                         renderer_tokens=runtime_renderer_tokens(bundle),
+                         auto_bos_token_text=runtime_auto_bos_token(bundle),
                          chat_template=(bundle / "chat_template.jinja").read_text(),
                          flags=CK_SESSION_REQUEST_RAW_PROMPT, stats=False,
                          extra_route_registrar=add_chat_completions_route)

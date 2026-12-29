@@ -1,0 +1,108 @@
+{
+  "id": "backward_causal_softmax_head_major",
+  "op": "backward_causal_softmax_head_major",
+  "operation_interface": "backward_causal_softmax_head_major.v1",
+  "variant": "fp32",
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "weights",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "aligned_context_window",
+        "aligned_context_window"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "d_scores",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "aligned_context_window",
+        "aligned_context_window"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "state",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "num_heads",
+    "num_tokens",
+    "aligned_context_window"
+  ],
+  "modes": {
+    "training": true,
+    "backward": true,
+    "inference": false
+  },
+  "impl": {
+    "function": "backward_causal_softmax_head_major",
+    "c_declaration": "void backward_causal_softmax_head_major(float *d_scores, const float *weights, int num_heads, int num_tokens, int aligned_context_window);",
+    "sources": [
+      "src/kernels/softmax_kernels.c"
+    ],
+    "variants": [
+      {
+        "name": "default",
+        "requires": [],
+        "compile_flags": []
+      }
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "d_scores",
+        "source": "output:d_scores",
+        "cast": "float *",
+        "ports": [
+          "output:d_scores"
+        ]
+      },
+      {
+        "name": "weights",
+        "source": "activation:weights",
+        "cast": "const float *",
+        "ports": [
+          "input:weights"
+        ]
+      },
+      {
+        "name": "num_heads",
+        "source": "runtime:num_heads"
+      },
+      {
+        "name": "num_tokens",
+        "source": "runtime:num_tokens"
+      },
+      {
+        "name": "aligned_context_window",
+        "source": "runtime:aligned_context_window"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_provider_gradients.py"
+    ]
+  },
+  "notes": "Overwrites upstream scores in place. Each head has a square context stride. Requires num_tokens <= aligned_context_window and int-sized element counts."
+}

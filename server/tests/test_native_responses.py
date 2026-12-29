@@ -18,7 +18,7 @@ HOST = ROOT / "build/ck-host-v8"
 
 @unittest.skipUnless(HOST.exists(), "build make ck-host-v8 first")
 class NativeHTTP(unittest.TestCase):
-    def start(self, raw, generated=False):
+    def start(self, raw, generated=False, **options):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         folder = Path(tmp.name)
@@ -44,7 +44,7 @@ class NativeHTTP(unittest.TestCase):
             port = s.getsockname()[1]
         self.url = f"http://127.0.0.1:{port}"
         proc = subprocess.Popen([HOST, "--server", folder, "--port", str(port)], cwd=folder,
-                                env={"PATH": "/no-python", "CK_NATIVE_RAW_RESPONSES": str(int(raw)),
+                                env={**options, "PATH": "/no-python", "CK_NATIVE_RAW_RESPONSES": str(int(raw)),
                                      "LD_LIBRARY_PATH": os.getenv("LD_LIBRARY_PATH", "")})
         self.addCleanup(proc.wait, 5)
         self.addCleanup(proc.terminate)
@@ -132,9 +132,10 @@ class NativeHTTP(unittest.TestCase):
 
     def test_cancel_busy_and_recovery(self):
         self.start(True)
-        with self.stream(input="slow", max_output_tokens=54) as f:
+        with self.stream(input="slow", max_output_tokens=54, store=True) as f:
             event = json.loads(next(line[6:] for line in f if line.startswith(b"data: ")))
             rid = event["response"]["id"]
+            self.assertRegex(rid, r"^resp_[0-9a-f]{24}$")
             with urlopen(self.url + "/v1/cke/native-progress", timeout=5) as progress:
                 self.assertEqual(json.load(progress)["schema"], "cke.native_progress.v1")
             with self.assertRaises(HTTPError) as error:
@@ -144,6 +145,12 @@ class NativeHTTP(unittest.TestCase):
             self.assertEqual(self.post(f"/v1/responses/{rid}/cancel")["status"], "cancelling")
             terminal = [json.loads(line[6:]) for line in f if line.startswith(b"data: ")][-1]
             self.assertEqual(terminal["type"], "response.cancelled")
+        with urlopen(self.url + "/v1/responses/" + rid, timeout=5) as stored:
+            self.assertEqual(json.load(stored)["status"], "cancelled")
+        with self.assertRaises(HTTPError) as error:
+            self.post("/v1/responses/" + rid + "/cancel")
+        self.assertEqual(error.exception.code, 409)
+        error.exception.close()
         self.assertEqual(self.post(input="after", max_output_tokens=2)["output_text"], "xx")
 
     def test_generated_dialogue(self):
@@ -174,3 +181,87 @@ class NativeHTTP(unittest.TestCase):
                 self.post(**body)
             self.assertEqual(error.exception.code, status)
             error.exception.close()
+
+    def test_automatic_templated_reuse(self):
+        self.start(False, generated=True, CK_NATIVE_RESIDENT_SLOTS="2", CK_NATIVE_STATE_BYTES="4096")
+        first = self.post(input="Hello", max_output_tokens=3, store=True)
+        self.post(input="Other", user="other", max_output_tokens=2)
+        follow = self.post(input="Next", previous_response_id=first["id"], max_output_tokens=3)
+        state = follow["performance"]["prefix_cache"]
+        self.assertEqual(state["previous_request_id"], first["id"])
+        self.assertEqual(state["reused_tokens"], first["usage"]["input_tokens"] + 2)
+        changed = self.post(input="Next", instructions="Changed", previous_response_id=first["id"],
+                            max_output_tokens=3)
+        self.assertEqual(changed["performance"]["prefix_cache"]["reused_tokens"], 0)
+
+    def test_continuous_refill(self):
+        self.start(False, CK_NATIVE_BATCH2="phase", CK_NATIVE_STATE_BYTES="4096")
+        def observe(key):
+            with urlopen(self.url + "/v1/cke/batch-observation/" + key, timeout=5) as f:
+                return json.load(f)
+        with self.stream(input="A", max_output_tokens=55) as f:
+            for line in f:
+                if line.startswith(b"data: "):
+                    event = json.loads(line[6:])
+                    if event["type"] == "response.created":
+                        rid = event["response"]["id"]
+                    if event["type"] == "response.output_text.delta":
+                        break
+            for text in ("B", "CC"):
+                second = self.post(input=text, max_output_tokens=3, store=True)
+                self.assertEqual(second["output_text"], "xxx")
+                peer = second["id"]
+                self.assertEqual(observe(peer)["mixed_with"][rid], len(text))
+                self.assertEqual(observe(peer)["shared_with"][rid], len(text)+2)
+                self.assertEqual(observe(rid)["shared_with"][peer], len(text)+2)
+                with urlopen(self.url + "/v1/responses/" + peer, timeout=5) as stored:
+                    self.assertEqual(json.load(stored), second)
+            self.post(f"/v1/responses/{rid}/cancel")
+            terminal = [json.loads(line[6:]) for line in f if line.startswith(b"data: ")][-1]
+            self.assertEqual(terminal["type"], "response.cancelled")
+        self.assertTrue(observe(rid)["native_done"])
+        self.assertEqual(self.post(input="D", max_output_tokens=1)["output_text"], "x")
+
+    def test_conversations_and_cache_identity(self):
+        self.start(False, CK_NATIVE_RESIDENT_SLOTS="1")
+        root = "/v1/conversations"
+        created = self.post(root, items=[{"role":"user","content":"A"}])
+        path = root + "/" + created["id"]
+        self.assertEqual(created["object"], "conversation")
+        updated = self.post(path + "/items", items=["new item"])
+        self.assertEqual(updated["items"], created["items"] + ["new item"])
+        with self.assertRaises(HTTPError) as error:
+            self.post(path + "/items", items=[None] * 1024)
+        self.assertEqual(error.exception.code, 413)
+        error.exception.close()
+        with urlopen(self.url + path, timeout=5) as f:
+            self.assertEqual(json.load(f), updated)
+        key = dict(conversation=created["id"], user="tenant", prompt_cache_key="key",
+                   safety_identifier="id", max_output_tokens=2)
+        first = self.post(input="A", **key)
+        self.assertEqual(first["conversation"], {"id": created["id"]})
+        self.assertEqual(first["usage"]["input_tokens"], 1)
+        key["conversation"] = first["conversation"]
+        second = self.post(input="Axx next", **key)
+        self.assertEqual(second["usage"]["input_tokens_details"]["cached_tokens"], 2)
+        for name in ("user", "conversation", "prompt_cache_key", "safety_identifier"):
+            self.post(input="A", **key)
+            changed = self.post(input="Axx next", **{**key, name: "other"})
+            self.assertEqual(changed["usage"]["input_tokens_details"]["cached_tokens"], 0)
+        for _ in range(16):
+            self.post(root)
+        with self.assertRaises(HTTPError) as error:
+            urlopen(self.url + path, timeout=5)
+        self.assertEqual(error.exception.code, 404)
+        error.exception.close()
+
+    def test_sampling_controls(self):
+        self.start(False, CK_NATIVE_BATCH2="1", CK_NATIVE_STATE_BYTES="4096")
+        for data in (dict(temperature=-1), dict(top_p=0), dict(top_p=1.1), dict(temperature=True)):
+            with self.assertRaises(HTTPError) as error:
+                self.post(input="A", **data)
+            self.assertEqual(error.exception.code, 400)
+            error.exception.close()
+        sampled = self.post(input="A", temperature=0.001, top_p=0.75, max_output_tokens=2)
+        self.assertEqual(sampled["output_text"], "xx")
+        self.assertEqual(sampled["top_p"], 0.75)

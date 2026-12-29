@@ -6248,6 +6248,18 @@ int ck_session_v8_encode_prompt_ids(
     return count;
 }
 
+int ck_session_v8_encode_counted(CKSessionV8 *session, const char *text,
+                                  int32_t *output, int32_t capacity) {
+    if (!session || !text || !output || capacity < 1 || capacity > session->context_length)
+        return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
+    if (!session->api.count_text_tokens) return CK_SESSION_V8_ERROR_CAPABILITY;
+    int expected = ck_session_v8_encode(session, text, NULL, 0);
+    if (expected <= 0) return expected;
+    if (expected > capacity) return CK_SESSION_V8_ERROR_BUFFER_TOO_SMALL;
+    int actual = ck_session_v8_encode(session, text, output, capacity);
+    return actual == expected ? actual : CK_SESSION_V8_ERROR_RUNTIME;
+}
+
 int ck_session_v8_decode(
     CKSessionV8 *session,
     const int32_t *tokens,

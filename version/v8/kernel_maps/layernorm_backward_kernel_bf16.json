@@ -1,0 +1,292 @@
+{
+  "id": "layernorm_backward_kernel_bf16",
+  "op": "layernorm_backward_kernel_bf16",
+  "operation_interface": "layernorm_backward_kernel_bf16.v1",
+  "variant": "bf16",
+  "quant": {
+    "weight": "none",
+    "activation": "bf16",
+    "output": "bf16"
+  },
+  "inputs": [
+    {
+      "name": "d_output",
+      "dtype": "bf16",
+      "shape": [
+        "tokens",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "input",
+      "dtype": "bf16",
+      "shape": [
+        "tokens",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "gamma",
+      "dtype": "fp32",
+      "shape": [
+        "d_model"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "mean",
+      "dtype": "fp32",
+      "shape": [
+        "tokens"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "rstd",
+      "dtype": "fp32",
+      "shape": [
+        "tokens"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "d_input",
+      "dtype": "bf16",
+      "shape": [
+        "tokens",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_gamma",
+      "dtype": "fp32",
+      "shape": [
+        "d_model"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "state",
+      "consumption": "required"
+    },
+    {
+      "name": "d_beta",
+      "dtype": "fp32",
+      "shape": [
+        "d_model"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "state",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [
+    {
+      "name": "scratch_d_output",
+      "dtype": "fp32",
+      "shape": [
+        "tokens",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "size_bytes": "4 * tokens * aligned_embed_dim",
+      "lifetime": "kernel_call",
+      "alignment": 4
+    },
+    {
+      "name": "scratch_input",
+      "dtype": "fp32",
+      "shape": [
+        "tokens",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "size_bytes": "4 * tokens * aligned_embed_dim",
+      "lifetime": "kernel_call",
+      "alignment": 4
+    },
+    {
+      "name": "scratch_d_input",
+      "dtype": "fp32",
+      "shape": [
+        "tokens",
+        "aligned_embed_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "size_bytes": "4 * tokens * aligned_embed_dim",
+      "lifetime": "kernel_call",
+      "alignment": 4
+    }
+  ],
+  "dims": [
+    "tokens",
+    "d_model",
+    "aligned_embed_dim"
+  ],
+  "modes": {
+    "training": true,
+    "backward": true,
+    "inference": false
+  },
+  "impl": {
+    "function": "layernorm_backward_kernel_bf16",
+    "c_declaration": "void layernorm_backward_kernel_bf16(const uint16_t *d_output, const uint16_t *input, const float *gamma, const float *mean, const float *rstd, uint16_t *d_input, float *d_gamma, float *d_beta, int tokens, int d_model, int aligned_embed_dim, float *scratch_d_output, float *scratch_input, float *scratch_d_input);",
+    "sources": [
+      "src/kernels/layernorm_kernels_bf16.c",
+      "src/kernels/layernorm_kernels.c"
+    ],
+    "variants": [
+      {
+        "name": "default",
+        "requires": [],
+        "compile_flags": []
+      }
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "d_output",
+        "source": "activation:d_output",
+        "cast": "const uint16_t *",
+        "ports": [
+          "input:d_output"
+        ]
+      },
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const uint16_t *",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "gamma",
+        "source": "activation:gamma",
+        "cast": "const float *",
+        "ports": [
+          "input:gamma"
+        ]
+      },
+      {
+        "name": "mean",
+        "source": "activation:mean",
+        "cast": "const float *",
+        "ports": [
+          "input:mean"
+        ]
+      },
+      {
+        "name": "rstd",
+        "source": "activation:rstd",
+        "cast": "const float *",
+        "ports": [
+          "input:rstd"
+        ]
+      },
+      {
+        "name": "d_input",
+        "source": "output:d_input",
+        "cast": "uint16_t *",
+        "ports": [
+          "output:d_input"
+        ]
+      },
+      {
+        "name": "d_gamma",
+        "source": "output:d_gamma",
+        "cast": "float *",
+        "ports": [
+          "output:d_gamma"
+        ]
+      },
+      {
+        "name": "d_beta",
+        "source": "output:d_beta",
+        "cast": "float *",
+        "ports": [
+          "output:d_beta"
+        ]
+      },
+      {
+        "name": "tokens",
+        "source": "runtime:tokens"
+      },
+      {
+        "name": "d_model",
+        "source": "runtime:d_model"
+      },
+      {
+        "name": "aligned_embed_dim",
+        "source": "runtime:aligned_embed_dim"
+      },
+      {
+        "name": "scratch_d_output",
+        "source": "scratch:scratch_d_output",
+        "cast": "float *"
+      },
+      {
+        "name": "scratch_input",
+        "source": "scratch:scratch_input",
+        "cast": "float *"
+      },
+      {
+        "name": "scratch_d_input",
+        "source": "scratch:scratch_d_input",
+        "cast": "float *"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_provider_gradients.py"
+    ]
+  },
+  "notes": "Unit-stride rows with aligned_embed_dim >= d_model. Gamma and beta gradients accumulate."
+}

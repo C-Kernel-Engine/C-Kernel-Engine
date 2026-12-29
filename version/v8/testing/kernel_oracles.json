@@ -4568,5 +4568,180 @@
     ],
     "oracle": "pytorch",
     "python": "v8_provider_gradients"
+  },
+  "activation_train_f32_forward": {
+    "cases": [
+      "tests/test_v8_provider_gradients.py::test_checked_training_activations[f32]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_provider_gradients"
+  },
+  "activation_train_f32_backward": {
+    "cases": [
+      "tests/test_v8_provider_gradients.py::test_checked_training_activations[f32]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_provider_gradients"
+  },
+  "activation_train_bf16_forward": {
+    "cases": [
+      "tests/test_v8_provider_gradients.py::test_checked_training_activations[bf16]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_provider_gradients"
+  },
+  "activation_train_bf16_backward": {
+    "cases": [
+      "tests/test_v8_provider_gradients.py::test_checked_training_activations[bf16]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_provider_gradients"
+  },
+  "rope_backward": {
+    "cases": [
+      "tests/test_v8_provider_gradients.py::test_native_rope[rope_backward]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_provider_gradients"
+  },
+  "backward_causal_softmax_head_major": {
+    "cases": [
+      "tests/test_v8_provider_gradients.py::test_native_softmax[backward_causal_softmax_head_major]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_provider_gradients"
+  },
+  "layernorm_backward_kernel_bf16": {
+    "cases": [
+      "tests/test_v8_provider_gradients.py::test_native_norm[layernorm_backward_kernel_bf16]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_provider_gradients"
+  },
+  "rope_backward_bf16": {
+    "cases": [
+      "tests/test_v8_provider_gradients.py::test_native_rope[rope_backward_bf16]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_provider_gradients"
+  },
+  "backward_causal_softmax_head_major_bf16": {
+    "cases": [
+      "tests/test_v8_provider_gradients.py::test_native_softmax[backward_causal_softmax_head_major_bf16]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_provider_gradients"
+  },
+  "rmsnorm_backward_bf16": {
+    "cases": [
+      "tests/test_v8_provider_gradients.py::test_native_norm[rmsnorm_backward_bf16]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_provider_gradients"
+  },
+  "embedding_backward_bf16": {
+    "cases": [
+      "tests/test_v8_provider_gradients.py::test_native_embedding[embedding_backward_bf16]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_provider_gradients"
+  },
+  "embedding_backward_bf16_mixed": {
+    "cases": [
+      "tests/test_v8_provider_gradients.py::test_native_embedding[embedding_backward_bf16_mixed]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_provider_gradients"
+  },
+  "gemm_backward_bf16_mixed": {
+    "cases": [
+      "tests/test_v8_provider_gradients.py::test_native_mixed[gemm_backward_bf16_mixed]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_provider_gradients"
+  },
+  "geglu_backward_bf16_mixed": {
+    "cases": [
+      "tests/test_v8_provider_gradients.py::test_native_mixed[geglu_backward_bf16_mixed]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_provider_gradients"
+  },
+  "rope_backward_qk_bf16": {
+    "cases": [
+      "tests/test_v8_provider_gradients.py::test_native_rope[rope_backward_qk_bf16]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_provider_gradients"
+  },
+  "attention_backward_causal_head_major_gqa_bf16": {
+    "cases": [
+      "tests/test_v8_provider_gradients.py::test_native_attention[attention_backward_causal_head_major_gqa_bf16]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_provider_gradients"
+  },
+  "rmsnorm_backward_int4": {
+    "cases": [
+      "tests/test_v8_provider_gradients.py::test_native_integer_norm[rmsnorm_backward_int4]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_provider_gradients"
+  },
+  "rmsnorm_backward_int8": {
+    "cases": [
+      "tests/test_v8_provider_gradients.py::test_native_integer_norm[rmsnorm_backward_int8]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_provider_gradients"
+  },
+  "gelu_backward_fast": {
+    "cases": [
+      "tests/test_v8_provider_gradients.py::test_activation_vjp[gelu_backward_fast]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_provider_gradients"
+  },
+  "gelu_backward_fast_bf16": {
+    "cases": [
+      "tests/test_v8_provider_gradients.py::test_activation_vjp[gelu_backward_fast_bf16]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_provider_gradients"
+  },
+  "mlp_token_parallel_bf16_backward_mixed": {
+    "cases": [
+      "tests/test_v8_provider_gradients.py::test_native_mlp[mlp_token_parallel_bf16_backward_mixed]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_provider_gradients"
+  },
+  "unary_bf16_train_forward": {
+    "cases": [
+      "tests/test_v8_provider_gradients.py::test_storage_training[unary]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_provider_gradients"
+  },
+  "unary_bf16_train_backward": {
+    "cases": [
+      "tests/test_v8_provider_gradients.py::test_storage_training[unary]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_provider_gradients"
+  },
+  "binary_bf16_train_forward": {
+    "cases": [
+      "tests/test_v8_provider_gradients.py::test_storage_training[binary]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_provider_gradients"
+  },
+  "binary_bf16_train_backward": {
+    "cases": [
+      "tests/test_v8_provider_gradients.py::test_storage_training[binary]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_provider_gradients"
   }
 }
