@@ -7827,6 +7827,58 @@ static inline float ck_attention_u16_cache_to_f32(uint16_t value, int cache_is_b
     return cache_is_bf16 ? bf16_to_float(value) : CK_FP16_TO_FP32(value);
 }
 
+#if defined(__AVX2__) && defined(__F16C__)
+/* Widen eight adjacent half keys per load and transpose in registers.
+ * No dot products or reduction steps are reordered. */
+static inline void ck_attention_pack_f16_keys(float *dst, const uint16_t *src,
+                                             int stride, int width)
+{
+    for (int t = 0; t < CK_GGML_FA_TILE_KV; t += 8) {
+        for (int d = 0; d < width; d += 8) {
+            __m256 rows[8], pairs[8], quad[8];
+            for (int r = 0; r < 8; ++r) {
+                const uint16_t *p = src + (size_t)(t + r) * stride + d;
+                rows[r] = _mm256_cvtph_ps(_mm_loadu_si128((const __m128i *)p));
+            }
+            for (int r = 0; r < 8; r += 2) {
+                pairs[r] = _mm256_unpacklo_ps(rows[r], rows[r+1]);
+                pairs[r+1] = _mm256_unpackhi_ps(rows[r], rows[r+1]);
+            }
+            for (int r = 0; r < 8; r += 4) {
+                quad[r] = _mm256_shuffle_ps(pairs[r], pairs[r+2], 0x44);
+                quad[r+1] = _mm256_shuffle_ps(pairs[r], pairs[r+2], 0xee);
+                quad[r+2] = _mm256_shuffle_ps(pairs[r+1], pairs[r+3], 0x44);
+                quad[r+3] = _mm256_shuffle_ps(pairs[r+1], pairs[r+3], 0xee);
+            }
+            for (int r = 0; r < 4; ++r) {
+                float *row = dst + (size_t)(d+r) * CK_GGML_FA_TILE_KV + t;
+                _mm256_storeu_ps(row, _mm256_permute2f128_ps(quad[r], quad[r+4], 0x20));
+                _mm256_storeu_ps(row + 4 * CK_GGML_FA_TILE_KV,
+                                 _mm256_permute2f128_ps(quad[r], quad[r+4], 0x31));
+            }
+        }
+    }
+}
+#endif
+
+/* For finite nonzero maxima the winning value is independent of lane
+ * order. Keep the original first-zero tie rule and scalar exceptional path. */
+static inline float ck_attention_tile_max(const float *row)
+{
+#if defined(__AVX2__)
+    __m256 best = _mm256_set1_ps(-INFINITY);
+    for (int i = 0; i < CK_GGML_FA_TILE_KV; i += 8) {
+        /* An unordered lane retains the old maximum, like the scalar > test. */
+        best = _mm256_max_ps(_mm256_loadu_ps(row + i), best);
+    }
+    __m128 m = _mm_max_ps(_mm256_castps256_ps128(best), _mm256_extractf128_ps(best, 1));
+    m = _mm_max_ps(m, _mm_movehl_ps(m, m));
+    const float value = _mm_cvtss_f32(_mm_max_ss(m, _mm_shuffle_ps(m, m, 0x55)));
+    if (value != 0.0f) return value;
+#endif
+    return ck_vec_max_f32_contig(row, CK_GGML_FA_TILE_KV);
+}
+
 static void ck_attention_f16_prefill_qtile64_work(int ith, int nth, void *opaque)
 {
     const ck_attention_f16_prefill_qtile64_args_t *args =
@@ -7933,23 +7985,36 @@ static void ck_attention_f16_prefill_qtile64_work(int ith, int nth, void *opaque
                     (kv_tokens - ik) < CK_GGML_FA_TILE_KV
                         ? (kv_tokens - ik)
                         : CK_GGML_FA_TILE_KV;
-                memset(k_tile, 0,
-                       (size_t) args->head_dim * (size_t) CK_GGML_FA_TILE_KV * sizeof(float));
-                memset(v_tile, 0,
-                       (size_t) CK_GGML_FA_TILE_KV * (size_t) args->head_dim * sizeof(float));
                 memset(kq, 0,
                        (size_t) CK_GGML_FA_TILE_Q * (size_t) CK_GGML_FA_TILE_KV * sizeof(float));
 
-                for (int tk = 0; tk < kv_tile; ++tk) {
-                    const uint16_t *k_vec = k_head +
-                        (size_t) (ik + tk) * (size_t) args->aligned_head_dim;
-                    const uint16_t *v_vec = v_head +
-                        (size_t) (ik + tk) * (size_t) args->aligned_head_dim;
-                    for (int d = 0; d < args->head_dim; ++d) {
-                        k_tile[(size_t) d * (size_t) CK_GGML_FA_TILE_KV + (size_t) tk] =
-                            ck_attention_u16_cache_to_f32(k_vec[d], args->cache_is_bf16);
-                        v_tile[(size_t) tk * (size_t) args->head_dim + (size_t) d] =
-                            ck_attention_u16_cache_to_f32(v_vec[d], args->cache_is_bf16);
+#if defined(__AVX2__) && defined(__F16C__)
+                if (!args->cache_is_bf16 && kv_tile == CK_GGML_FA_TILE_KV &&
+                    args->head_dim % 8 == 0) {
+                    const size_t offset = (size_t)ik * args->aligned_head_dim;
+                    ck_attention_pack_f16_keys(k_tile, k_head + offset,
+                                               args->aligned_head_dim, args->head_dim);
+                    ck_local_fp16_to_fp32_2d(v_head + offset, v_tile, kv_tile,
+                                             args->head_dim, args->aligned_head_dim,
+                                             args->head_dim);
+                } else
+#endif
+                {
+                    memset(k_tile, 0,
+                           (size_t) args->head_dim * (size_t) CK_GGML_FA_TILE_KV * sizeof(float));
+                    memset(v_tile, 0,
+                           (size_t) CK_GGML_FA_TILE_KV * (size_t) args->head_dim * sizeof(float));
+                    for (int tk = 0; tk < kv_tile; ++tk) {
+                        const uint16_t *k_vec = k_head +
+                            (size_t) (ik + tk) * (size_t) args->aligned_head_dim;
+                        const uint16_t *v_vec = v_head +
+                            (size_t) (ik + tk) * (size_t) args->aligned_head_dim;
+                        for (int d = 0; d < args->head_dim; ++d) {
+                            k_tile[(size_t) d * (size_t) CK_GGML_FA_TILE_KV + (size_t) tk] =
+                                ck_attention_u16_cache_to_f32(k_vec[d], args->cache_is_bf16);
+                            v_tile[(size_t) tk * (size_t) args->head_dim + (size_t) d] =
+                                ck_attention_u16_cache_to_f32(v_vec[d], args->cache_is_bf16);
+                        }
                     }
                 }
 
@@ -7962,17 +8027,17 @@ static void ck_attention_f16_prefill_qtile64_work(int ith, int nth, void *opaque
                 for (int tq = 0; tq < CK_GGML_FA_TILE_Q; ++tq) {
                     float *kq_row = kq +
                         (size_t) tq * (size_t) CK_GGML_FA_TILE_KV;
-                    const int last_valid_key = args->block_bidirectional
-                        ? kv_tokens - 1 : args->past_tokens + iq + tq;
-                    for (int tk = 0; tk < CK_GGML_FA_TILE_KV; ++tk) {
-                        const int key = ik + tk;
-                        if (tk >= kv_tile || tq >= tile_rows || key > last_valid_key) {
-                            kq_row[tk] = -INFINITY;
-                        }
+                    int visible = kv_tile;
+                    if (tq >= tile_rows) {
+                        visible = 0;
+                    } else if (!args->block_bidirectional) {
+                        const int causal = args->past_tokens + iq + tq + 1 - ik;
+                        if (causal < visible) visible = causal > 0 ? causal : 0;
                     }
+                    for (int tk = visible; tk < CK_GGML_FA_TILE_KV; ++tk)
+                        kq_row[tk] = -INFINITY;
 
-                    const float tile_max =
-                        ck_vec_max_f32_contig(kq_row, CK_GGML_FA_TILE_KV);
+                    const float tile_max = ck_attention_tile_max(kq_row);
                     if (tile_max == -INFINITY) {
                         memset(kq_row, 0,
                                (size_t) CK_GGML_FA_TILE_KV * sizeof(float));

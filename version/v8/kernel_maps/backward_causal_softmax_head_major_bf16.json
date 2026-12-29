@@ -1,0 +1,154 @@
+{
+  "id": "backward_causal_softmax_head_major_bf16",
+  "op": "backward_causal_softmax_head_major_bf16",
+  "operation_interface": "backward_causal_softmax_head_major_bf16.v1",
+  "variant": "bf16",
+  "quant": {
+    "weight": "none",
+    "activation": "bf16",
+    "output": "bf16"
+  },
+  "inputs": [
+    {
+      "name": "weights",
+      "dtype": "bf16",
+      "shape": [
+        "num_heads",
+        "aligned_context_window",
+        "aligned_context_window"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "d_scores",
+      "dtype": "bf16",
+      "shape": [
+        "num_heads",
+        "aligned_context_window",
+        "aligned_context_window"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "state",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [
+    {
+      "name": "scratch_d_scores",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "aligned_context_window",
+        "aligned_context_window"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "size_bytes": "4 * num_heads * aligned_context_window * aligned_context_window",
+      "lifetime": "kernel_call",
+      "alignment": 4
+    },
+    {
+      "name": "scratch_weights",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "aligned_context_window",
+        "aligned_context_window"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "size_bytes": "4 * num_heads * aligned_context_window * aligned_context_window",
+      "lifetime": "kernel_call",
+      "alignment": 4
+    }
+  ],
+  "dims": [
+    "num_heads",
+    "num_tokens",
+    "aligned_context_window"
+  ],
+  "modes": {
+    "training": true,
+    "backward": true,
+    "inference": false
+  },
+  "impl": {
+    "function": "backward_causal_softmax_head_major_bf16",
+    "c_declaration": "void backward_causal_softmax_head_major_bf16(uint16_t *d_scores, const uint16_t *weights, int num_heads, int num_tokens, int aligned_context_window, float *scratch_d_scores, float *scratch_weights);",
+    "sources": [
+      "src/kernels/softmax_kernels_bf16.c",
+      "src/kernels/softmax_kernels.c"
+    ],
+    "variants": [
+      {
+        "name": "default",
+        "requires": [],
+        "compile_flags": []
+      }
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "d_scores",
+        "source": "output:d_scores",
+        "cast": "uint16_t *",
+        "ports": [
+          "output:d_scores"
+        ]
+      },
+      {
+        "name": "weights",
+        "source": "activation:weights",
+        "cast": "const uint16_t *",
+        "ports": [
+          "input:weights"
+        ]
+      },
+      {
+        "name": "num_heads",
+        "source": "runtime:num_heads"
+      },
+      {
+        "name": "num_tokens",
+        "source": "runtime:num_tokens"
+      },
+      {
+        "name": "aligned_context_window",
+        "source": "runtime:aligned_context_window"
+      },
+      {
+        "name": "scratch_d_scores",
+        "source": "scratch:scratch_d_scores",
+        "cast": "float *"
+      },
+      {
+        "name": "scratch_weights",
+        "source": "scratch:scratch_weights",
+        "cast": "float *"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_provider_gradients.py"
+    ]
+  },
+  "notes": "Overwrites upstream scores in place. Each head has a square context stride. Requires num_tokens <= aligned_context_window and int-sized element counts."
+}

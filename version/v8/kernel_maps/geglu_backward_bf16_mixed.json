@@ -1,0 +1,122 @@
+{
+  "id": "geglu_backward_bf16_mixed",
+  "op": "geglu_backward_bf16_mixed",
+  "operation_interface": "geglu_backward_bf16_mixed.v1",
+  "variant": "bf16",
+  "quant": {
+    "weight": "none",
+    "activation": "bf16",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "x",
+      "dtype": "bf16",
+      "shape": [
+        "tokens",
+        "2 * dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_out",
+      "dtype": "bf16",
+      "shape": [
+        "tokens",
+        "dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "d_x",
+      "dtype": "fp32",
+      "shape": [
+        "tokens",
+        "2 * dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "tokens",
+    "dim"
+  ],
+  "modes": {
+    "training": true,
+    "backward": true,
+    "inference": false
+  },
+  "impl": {
+    "function": "geglu_backward_bf16_mixed",
+    "c_declaration": "void geglu_backward_bf16_mixed(const uint16_t *x, const uint16_t *d_out, float *d_x, int tokens, int dim);",
+    "sources": [
+      "src/kernels/geglu_kernels.c"
+    ],
+    "variants": [
+      {
+        "name": "default",
+        "requires": [],
+        "compile_flags": []
+      }
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "x",
+        "source": "activation:x",
+        "cast": "const uint16_t *",
+        "ports": [
+          "input:x"
+        ]
+      },
+      {
+        "name": "d_out",
+        "source": "activation:d_out",
+        "cast": "const uint16_t *",
+        "ports": [
+          "input:d_out"
+        ]
+      },
+      {
+        "name": "d_x",
+        "source": "output:d_x",
+        "cast": "float *",
+        "ports": [
+          "output:d_x"
+        ]
+      },
+      {
+        "name": "tokens",
+        "source": "runtime:tokens"
+      },
+      {
+        "name": "dim",
+        "source": "runtime:dim"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_provider_gradients.py"
+    ]
+  },
+  "notes": "Tanh GELU on the first half, multiplied by the second half."
+}

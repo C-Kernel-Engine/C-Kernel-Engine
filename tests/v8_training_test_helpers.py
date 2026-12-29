@@ -24,7 +24,7 @@ def order_fixture_providers(registry, names):
     registry["kernels"] = [*maps.values(), *selected]
 
 
-def certify_training(self, ir, registry, values, trainable, forward, *, integer_inputs=None, loss_function=None, finite_difference=True, precision_label="FP32", fresh_process=False, checked_runtime=False, check_evaluation=False, extra_sources=(), probe_parameter="up", gradient_check=None, token_ids=None, target_ids=None, output_tensor="act.score", loss_ratio=.2, learning_rate=.03, updates=40, gradient_floor=1e-5, initialization_evidence=None, optimizer_factory=None, verify_build=False, replay_adamw=False):
+def certify_training(self, ir, registry, values, trainable, forward, *, integer_inputs=None, loss_function=None, finite_difference=True, precision_label="FP32", fresh_process=False, checked_runtime=False, check_evaluation=False, extra_sources=(), probe_parameter="up", gradient_check=None, token_ids=None, target_ids=None, output_tensor="act.score", loss_ratio=.2, learning_rate=.03, updates=40, gradient_floor=1e-5, initialization_evidence=None, optimizer_factory=None, verify_build=False, replay_adamw=False, match_step_inputs=False):
     try:
         import numpy as np
         import torch
@@ -242,6 +242,17 @@ def certify_training(self, ir, registry, values, trainable, forward, *, integer_
                                                err_msg=f"step={step} matched-gradient AdamW")
                 else:
                     np.testing.assert_allclose(actual, expected, atol=3e-5, rtol=3e-4, err_msg=f'step={step} weights')
+                if match_step_inputs:
+                    # Compare the next VJP at the same FP32 master values. A one-ULP
+                    # optimizer difference can put two BF16 casts on opposite sides
+                    # of a midpoint. Only synchronize after checking this step's
+                    # weights, gradients and moments. Native state is never changed.
+                    with torch.no_grad():
+                        for name in trainable:
+                            param = params[name]
+                            start = offsets[name]
+                            chunk = actual[start:start + param.numel()]
+                            param.copy_(torch.from_numpy(chunk).view_as(param))
                 losses.append(native_loss.value)
                 if step + 1 == resume_at:
                     checkpoint = workflow._checkpoint_write(path, f'step{resume_at}', lib, metadata)

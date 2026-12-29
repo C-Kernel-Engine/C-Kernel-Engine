@@ -1069,21 +1069,30 @@ void gemm_nt_q5_k_q8_k(const void *A_q8,
                        float *C,
                        int M, int N, int K)
 {
-#if defined(__AVX512F__)
-    /* TODO: AVX-512 implementation */
-    gemm_nt_q5_k_q8_k_ref(A_q8, B, bias, C, M, N, K);
-#elif defined(__AVX2__)
-    /* TODO: AVX-2 implementation */
-    gemm_nt_q5_k_q8_k_ref(A_q8, B, bias, C, M, N, K);
-#elif defined(__AVX__)
-    /* TODO: AVX implementation */
-    gemm_nt_q5_k_q8_k_ref(A_q8, B, bias, C, M, N, K);
-#elif defined(__SSE4_1__)
-    /* TODO: SSE4.1 implementation */
-    gemm_nt_q5_k_q8_k_ref(A_q8, B, bias, C, M, N, K);
-#else
-    gemm_nt_q5_k_q8_k_ref(A_q8, B, bias, C, M, N, K);
+#if defined(__AVX2__)
+    if (A_q8 && B && C && M >= 4 && N > 0 && K > 0 && K % QK_K == 0 &&
+        !ck_q5k_debug_generic_dot()) {
+        const size_t blocks = K / QK_K;
+        const block_q8_K *a = A_q8;
+        const block_q5_K *w = B;
+        int m = 0;
+        for (; m <= M - 4; m += 4) {
+            const block_q8_K *r = a + (size_t)m * blocks;
+            const block_q8_K *rows[4] = {r, r + blocks, r + 2 * blocks, r + 3 * blocks};
+            for (int n = 0; n < N; ++n) {
+                float values[4];
+                dot_q5_k_q8_k_rows4_avx2(w + (size_t)n * blocks, rows, 4, (int)blocks, values);
+                for (int i = 0; i < 4; ++i)
+                    C[(size_t)(m + i) * N + n] = values[i] + (bias ? bias[n] : 0.0f);
+            }
+        }
+        if (m < M)
+            gemm_nt_q5_k_q8_k_ref(a + (size_t)m * blocks, w, bias,
+                                  C + (size_t)m * N, M - m, N, K);
+        return;
+    }
 #endif
+    gemm_nt_q5_k_q8_k_ref(A_q8, B, bias, C, M, N, K);
 }
 
 void gemm_q5_k_q8_k_compact_rows4(float *output,

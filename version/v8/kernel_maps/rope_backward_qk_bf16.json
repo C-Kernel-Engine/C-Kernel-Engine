@@ -1,0 +1,299 @@
+{
+  "id": "rope_backward_qk_bf16",
+  "op": "rope_backward_qk_bf16",
+  "operation_interface": "rope_backward_qk_bf16.v1",
+  "variant": "bf16",
+  "quant": {
+    "weight": "none",
+    "activation": "bf16",
+    "output": "bf16"
+  },
+  "inputs": [
+    {
+      "name": "d_q_out",
+      "dtype": "bf16",
+      "shape": [
+        "num_heads",
+        "num_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_k_out",
+      "dtype": "bf16",
+      "shape": [
+        "num_kv_heads",
+        "num_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "cos_cache",
+      "dtype": "fp32",
+      "shape": [
+        "pos_offset + num_tokens",
+        "head_dim / 2"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "sin_cache",
+      "dtype": "fp32",
+      "shape": [
+        "pos_offset + num_tokens",
+        "head_dim / 2"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "d_q",
+      "dtype": "bf16",
+      "shape": [
+        "num_heads",
+        "num_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_k",
+      "dtype": "bf16",
+      "shape": [
+        "num_kv_heads",
+        "num_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [
+    {
+      "name": "scratch_dq_out",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "num_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "size_bytes": "4 * num_heads * num_tokens * aligned_head_dim",
+      "lifetime": "kernel_call",
+      "alignment": 4
+    },
+    {
+      "name": "scratch_dq",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "num_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "size_bytes": "4 * num_heads * num_tokens * aligned_head_dim",
+      "lifetime": "kernel_call",
+      "alignment": 4
+    },
+    {
+      "name": "scratch_dk_out",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "num_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "size_bytes": "4 * num_kv_heads * num_tokens * aligned_head_dim",
+      "lifetime": "kernel_call",
+      "alignment": 4
+    },
+    {
+      "name": "scratch_dk",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "num_tokens",
+        "aligned_head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "size_bytes": "4 * num_kv_heads * num_tokens * aligned_head_dim",
+      "lifetime": "kernel_call",
+      "alignment": 4
+    }
+  ],
+  "dims": [
+    "num_heads",
+    "num_kv_heads",
+    "num_tokens",
+    "head_dim",
+    "aligned_head_dim",
+    "pos_offset"
+  ],
+  "modes": {
+    "training": true,
+    "backward": true,
+    "inference": false
+  },
+  "impl": {
+    "function": "rope_backward_qk_bf16",
+    "c_declaration": "void rope_backward_qk_bf16(const uint16_t *d_q_out, const uint16_t *d_k_out, uint16_t *d_q, uint16_t *d_k, const float *cos_cache, const float *sin_cache, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int pos_offset, float *scratch_dq_out, float *scratch_dq, float *scratch_dk_out, float *scratch_dk);",
+    "sources": [
+      "src/kernels/rope_kernels_bf16.c",
+      "src/kernels/rope_kernels.c"
+    ],
+    "variants": [
+      {
+        "name": "default",
+        "requires": [],
+        "compile_flags": []
+      }
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "d_q_out",
+        "source": "activation:d_q_out",
+        "cast": "const uint16_t *",
+        "ports": [
+          "input:d_q_out"
+        ]
+      },
+      {
+        "name": "d_k_out",
+        "source": "activation:d_k_out",
+        "cast": "const uint16_t *",
+        "ports": [
+          "input:d_k_out"
+        ]
+      },
+      {
+        "name": "d_q",
+        "source": "output:d_q",
+        "cast": "uint16_t *",
+        "ports": [
+          "output:d_q"
+        ]
+      },
+      {
+        "name": "d_k",
+        "source": "output:d_k",
+        "cast": "uint16_t *",
+        "ports": [
+          "output:d_k"
+        ]
+      },
+      {
+        "name": "cos_cache",
+        "source": "activation:cos_cache",
+        "cast": "const float *",
+        "ports": [
+          "input:cos_cache"
+        ]
+      },
+      {
+        "name": "sin_cache",
+        "source": "activation:sin_cache",
+        "cast": "const float *",
+        "ports": [
+          "input:sin_cache"
+        ]
+      },
+      {
+        "name": "num_heads",
+        "source": "runtime:num_heads"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "runtime:num_kv_heads"
+      },
+      {
+        "name": "num_tokens",
+        "source": "runtime:num_tokens"
+      },
+      {
+        "name": "head_dim",
+        "source": "runtime:head_dim"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "runtime:aligned_head_dim"
+      },
+      {
+        "name": "pos_offset",
+        "source": "runtime:pos_offset"
+      },
+      {
+        "name": "scratch_dq_out",
+        "source": "scratch:scratch_dq_out",
+        "cast": "float *"
+      },
+      {
+        "name": "scratch_dq",
+        "source": "scratch:scratch_dq",
+        "cast": "float *"
+      },
+      {
+        "name": "scratch_dk_out",
+        "source": "scratch:scratch_dk_out",
+        "cast": "float *"
+      },
+      {
+        "name": "scratch_dk",
+        "source": "scratch:scratch_dk",
+        "cast": "float *"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_provider_gradients.py"
+    ]
+  },
+  "notes": "Split-half Q/K RoPE with separate head counts. Requires even head_dim and nonnegative offset."
+}

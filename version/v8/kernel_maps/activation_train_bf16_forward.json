@@ -1,0 +1,151 @@
+{
+  "id": "activation_train_bf16_forward",
+  "op": "activation_train_bf16_forward",
+  "operation_interface": "activation_train_bf16_forward.v1",
+  "variant": "saved_bf16",
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "fp32",
+      "shape": [
+        "n"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "n"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "saved_input",
+      "dtype": "bf16",
+      "shape": [
+        "n"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "n"
+  ],
+  "modes": {
+    "inference": false,
+    "training": true,
+    "backward": false
+  },
+  "impl": {
+    "function": "ck_activation_train_bf16_forward",
+    "c_declaration": "int ck_activation_train_bf16_forward(const float *input, float *output, uint16_t *saved_input, size_t n, int kind);",
+    "sources": [
+      "src/kernels/activation_train.c"
+    ],
+    "variants": [
+      {
+        "name": "default",
+        "requires": [],
+        "compile_flags": []
+      }
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const float *",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float *",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "saved_input",
+        "source": "output:saved_input",
+        "cast": "uint16_t *",
+        "ports": [
+          "output:saved_input"
+        ]
+      },
+      {
+        "name": "n",
+        "source": "runtime:n",
+        "value_type": "size_t"
+      },
+      {
+        "name": "kind",
+        "source": "runtime:kind"
+      }
+    ]
+  },
+  "training_contract": {
+    "version": 1,
+    "layout": "contiguous",
+    "batch_policy": "fixed",
+    "return_status": "zero_success",
+    "buffer_spans": [
+      {
+        "pointer": "input",
+        "rows": 1,
+        "width": "n",
+        "flatten": true
+      },
+      {
+        "pointer": "output",
+        "rows": 1,
+        "width": "n",
+        "flatten": true
+      },
+      {
+        "pointer": "saved_input",
+        "rows": 1,
+        "width": "n",
+        "flatten": true
+      }
+    ],
+    "scalar_bounds": {
+      "kind": {
+        "min": 1,
+        "max": 5
+      }
+    }
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_provider_gradients.py"
+    ]
+  },
+  "notes": "Kinds 1..5: squared ReLU, SiLU, tanh, tanh GELU, erf GELU. FP32 output and gradients. BF16 mode saves a rounded operand with straight-through rounding derivative."
+}

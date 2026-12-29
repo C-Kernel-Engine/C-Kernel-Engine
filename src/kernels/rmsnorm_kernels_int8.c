@@ -33,13 +33,9 @@ static void convert_int8_to_float(const int8_t *src,
 
 static int8_t clamp_int8(float value)
 {
-    int32_t q = (int32_t)lrintf(value);
-    if (q > INT8_MAX) {
-        q = INT8_MAX;
-    } else if (q < INT8_MIN) {
-        q = INT8_MIN;
-    }
-    return (int8_t)q;
+    if (value > INT8_MAX) return INT8_MAX;
+    if (value < INT8_MIN) return INT8_MIN;
+    return (int8_t)lrintf(value);
 }
 
 static void convert_float_to_int8(const float *src,

@@ -15,6 +15,50 @@ sys.path.insert(0, str(ROOT / "benchmarks"))
 from run_muse_glimmer_gguf_v8 import Decoder, bind_engine
 sys.path.insert(0, str(ROOT / "version/v8/scripts"))
 from performance_planner_v8 import gqa_ring_plan
+import runtime_ledger as ledger
+
+
+def record(results, references, model, prompt, database, *,
+           library=None, baseline=None, match_q4=False, quality_result=None, primary="llama.cpp"):
+    report = {"cke": results}
+    engines = {"cke": results}
+    if baseline:
+        report["default"] = baseline
+        engines["default"] = baseline
+    files = {}
+    for name, path in references.items():
+        if path is None:
+            continue
+        rows = []
+        for line in path.read_text().splitlines():
+            fields = line.split()
+            if len(fields) != 13 or fields[9::2] != ["pp", "tg"]:
+                raise ValueError("invalid reference result")
+            rows.append(dict(ids=list(map(int, fields[:9])), pp=float(fields[10]), tg=float(fields[12])))
+        if len(rows) != len(results):
+            raise ValueError(f"expected {len(results)} reference runs")
+        if any(not np.isfinite(r[k]) or r[k] <= 0 for r in rows for k in ("pp", "tg")):
+            raise ValueError("invalid reference throughput")
+        files[name] = ledger.fingerprint(path)
+        engines[name] = rows
+        label = "llama" if name == "llama.cpp" else ("ik" if primary == "ik_llama.cpp" else name)
+        report[label] = rows
+    match = all(row["ids"] == results[0]["ids"] for engine, runs in engines.items()
+                if engine != "default" for row in runs)
+    ctx = dict(ledger.host(), model=ledger.fingerprint(model), prompt=prompt,
+               engine=ledger.fingerprint(library or ROOT / "build/libckernel_engine.so"),
+               references=files, protocol="separate process series, greedy top one")
+    ctx.update(cache_type={"cke": "f32", "llama.cpp": "f32", "ik_llama.cpp": "f16"},
+               greedy_match=match)
+    ctx.update(match_q4=match_q4, paired=bool(baseline))
+    if quality_result is not None:
+        ctx.update(logit_reference=primary, warmup_quality=quality_result)
+    identifiers = {}
+    for phase, tokens in (("pp", len(prompt)), ("tg", 8)):
+        times = {name: [tokens/r[phase] for r in runs[1:]] for name, runs in engines.items()}
+        identifiers[phase] = ledger.save("muse-glimmer-1.5", phase, ctx, times, engines,
+                                        verified=False, path=database)
+    return report, identifiers, match
 
 
 def quality(scores, reference):
@@ -47,6 +91,8 @@ def main():
     parser.add_argument("model")
     parser.add_argument("--reference", type=Path, help="stdout of bench_muse_glimmer_llama")
     parser.add_argument("--reference-engine", choices=("llama", "ik"), default="llama")
+    parser.add_argument("--ik-reference", type=Path, help="stdout from the CK_MUSE_IK build")
+    parser.add_argument("--database", type=Path, default=ledger.database())
     parser.add_argument("--rollover-ids", type=Path, help="2304 whitespace-separated token IDs")
     parser.add_argument("--match-q4", action="store_true", help="short Q4_K flash numerical replay")
     parser.add_argument("--pair-default", action="store_true",
@@ -57,6 +103,8 @@ def main():
     parser.add_argument("--require-quality", action="store_true",
                         help="require repeatable logits, identical tokens and <=1%% relative L2")
     args = parser.parse_args()
+    if args.ik_reference and args.reference_engine == "ik":
+        parser.error("use either --ik-reference or --reference-engine ik")
     if args.pair_default and not args.match_q4:
         parser.error("--pair-default requires --match-q4")
     if args.match_q4 and args.rollover_ids:
@@ -115,23 +163,15 @@ def main():
                 if len(data) != scores.size * 4:
                     raise ValueError("expected nine FP32 reference vectors")
                 comparison = quality(scores, np.frombuffer(data, dtype=np.float32).reshape(scores.shape))
-    report = {"cke": results}
-    if baseline:
-        report["default"] = baseline
-    if args.reference:
-        ref = []
-        for line in args.reference.read_text().splitlines():
-            fields = line.split()
-            if len(fields) != 13 or fields[9::2] != ["pp", "tg"]:
-                raise ValueError("invalid reference result")
-            ref.append(
-                {"ids": list(map(int, fields[:9])), "pp": float(fields[10]), "tg": float(fields[12])}
-            )
-        if len(ref) != len(results):
-            raise ValueError(f"expected {len(results)} reference runs")
-        if any(not np.isfinite(r[k]) or r[k] <= 0 for r in ref for k in ("pp", "tg")):
-            raise ValueError("invalid reference throughput")
-        report[args.reference_engine] = ref
+    primary = "llama.cpp" if args.reference_engine == "llama" else "ik_llama.cpp"
+    references = {primary: args.reference}
+    if args.ik_reference:
+        references["ik_llama.cpp"] = args.ik_reference
+    report, keys, greedy_match = record(
+        results, references, args.model, prompt, args.database, library=args.library,
+        baseline=baseline, match_q4=args.match_q4, primary=primary,
+        quality_result=comparison if args.reference_logits else None,
+    )
     for name, runs in list(report.items()):
         report[name + "_warm_median"] = {
             key: statistics.median(r[key] for r in runs[1:]) for key in ("pp", "tg")
@@ -152,12 +192,13 @@ def main():
                    for pos in range(0, len(prompt), 256)]
             for name, capacity in (("sliding", 2048), ("global", 2560))
         }
+    report.update(trials=keys, greedy_match=greedy_match)
     print(json.dumps(report, indent=2))
     if args.require_quality and baseline and not (report["paired_ids_match"] and report["default_repeatable"]):
         raise SystemExit("paired baseline mismatch")
     if args.require_quality and not (comparison["passed"] and report["repeatable"]):
         raise SystemExit("logit quality or repeatability gate failed")
-    if args.reference and any(a["ids"] != b["ids"] for a, b in zip(results, ref)):
+    if not greedy_match:
         raise SystemExit("greedy token mismatch")
 
 

@@ -5,8 +5,12 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 890,
+      "total": 917,
       "by_op": {
+        "activation_train_bf16_backward": 1,
+        "activation_train_bf16_forward": 1,
+        "activation_train_f32_backward": 1,
+        "activation_train_f32_forward": 1,
         "adaptive_residual_rows_f32_checked": 1,
         "adaptive_rmsnorm_rows_bf16_checked": 1,
         "adaptive_scale_rows_f32_checked": 1,
@@ -30,6 +34,7 @@
         "assistant_layer_scale": 1,
         "attention": 47,
         "attention_additive_bias_f32_checked": 1,
+        "attention_backward_causal_head_major_gqa_bf16": 1,
         "attention_causal_bounded": 1,
         "attention_cross": 1,
         "attention_cross_pytorch_eager_bf16_storage": 1,
@@ -105,6 +110,8 @@
         "audio_upsample_nearest_checked": 1,
         "audio_wav_decode": 1,
         "audio_zero_pad1d_left_checked": 1,
+        "backward_causal_softmax_head_major": 1,
+        "backward_causal_softmax_head_major_bf16": 1,
         "bf16_affine_checked": 1,
         "bf16_logits_checked": 1,
         "bf16_matvec_checked": 1,
@@ -112,6 +119,8 @@
         "bf16_token_lookup_checked": 1,
         "bias_add": 1,
         "bias_rows_bf16_checked": 1,
+        "binary_bf16_train_backward": 1,
+        "binary_bf16_train_forward": 1,
         "broadcast_add_rows_bf16_checked": 1,
         "broadcast_add_rows_checked": 1,
         "calibrated_prefix_softmax_rows_checked": 1,
@@ -155,6 +164,8 @@
         "elu_strided_checked": 1,
         "embedding": 7,
         "embedding_backward": 1,
+        "embedding_backward_bf16": 1,
+        "embedding_backward_bf16_mixed": 1,
         "embedding_lookup_checked": 1,
         "embedding_lookup_q4_k_checked": 1,
         "embedding_lookup_q5_k_checked": 1,
@@ -185,14 +196,18 @@
         "gated_shared_swiglu_expert_mlp": 6,
         "gather_rows_bf16_checked": 2,
         "geglu": 7,
+        "geglu_backward_bf16_mixed": 1,
         "geglu_tanh_bf16_checked": 1,
         "gelu": 13,
         "gelu_backward_exact": 1,
         "gelu_backward_exact_bf16": 1,
+        "gelu_backward_fast": 1,
+        "gelu_backward_fast_bf16": 1,
         "gelu_erf_backward_checked": 2,
         "gelu_tanh_mul_f32_checked": 1,
         "gemm": 27,
         "gemm_backward": 1,
+        "gemm_backward_bf16_mixed": 1,
         "gemm_backward_input_accum64_f32": 1,
         "gemm_q4_0_backward": 1,
         "gemm_q4_1_backward": 1,
@@ -244,12 +259,15 @@
         "last_valid_row_checked": 1,
         "latent_mxfp4_checked": 1,
         "layernorm": 9,
+        "layernorm_backward_kernel_bf16": 1,
         "layernorm_rows_step_bf16_checked": 1,
         "layout_convert": 2,
         "layout_transform": 3,
         "leaky_relu_strided_checked": 1,
         "linear_rows_backward_train_f32": 1,
         "linear_rows_bf16_checked": 6,
+        "linear_rows_bf16_train_bias_forward": 1,
+        "linear_rows_bf16_train_forward": 1,
         "linear_rows_bias_bf16_checked": 3,
         "linear_rows_checked": 4,
         "linear_rows_checked_no_bias": 9,
@@ -289,6 +307,7 @@
         "mla_kv_cache_batch_store": 1,
         "mla_kv_cache_store": 1,
         "mla_yarn_step_checked": 1,
+        "mlp_token_parallel_bf16_backward_mixed": 1,
         "moe_relu2_expert_mlp": 4,
         "moe_swiglu_expert_mlp": 15,
         "moe_swiglu_packed_expert_mlp": 1,
@@ -351,11 +370,16 @@
         "rms_prefix_checked": 1,
         "rms_then_scale_checked": 1,
         "rmsnorm": 12,
+        "rmsnorm_backward_bf16": 1,
+        "rmsnorm_backward_int4": 1,
+        "rmsnorm_backward_int8": 1,
         "rmsnorm_f32_square_f64_sum_rows_checked": 1,
         "rmsnorm_rows_bf16_checked": 3,
         "rmsnorm_rows_checked": 1,
         "rope": 19,
-        "rope_backward": 2,
+        "rope_backward": 3,
+        "rope_backward_bf16": 1,
+        "rope_backward_qk_bf16": 1,
         "rope_init": 5,
         "rope_interleaved_partial_bf16_checked": 1,
         "rope_pairwise_rows_checked": 1,
@@ -466,6 +490,8 @@
         "token_span_mean_checked": 1,
         "tokenizer": 1,
         "transpose_strided_checked": 1,
+        "unary_bf16_train_backward": 1,
+        "unary_bf16_train_forward": 1,
         "unweighted_rmsnorm": 1,
         "v_norm": 1,
         "video_block_mean_bf16_checked": 1,
@@ -488,6 +514,592 @@
     }
   },
   "kernels": [
+    {
+      "id": "activation_train_bf16_backward",
+      "op": "activation_train_bf16_backward",
+      "operation_interface": "activation_train_bf16_backward.v1",
+      "variant": "saved_bf16",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "saved_input",
+          "dtype": "bf16",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_output",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "d_input",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "n"
+      ],
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "impl": {
+        "function": "ck_activation_train_bf16_backward",
+        "c_declaration": "int ck_activation_train_bf16_backward(const uint16_t *saved_input, const float *d_output, float *d_input, size_t n, int kind);",
+        "sources": [
+          "src/kernels/activation_train.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "saved_input",
+            "source": "activation:saved_input",
+            "cast": "const uint16_t *",
+            "ports": [
+              "input:saved_input"
+            ]
+          },
+          {
+            "name": "d_output",
+            "source": "activation:d_output",
+            "cast": "const float *",
+            "ports": [
+              "input:d_output"
+            ]
+          },
+          {
+            "name": "d_input",
+            "source": "output:d_input",
+            "cast": "float *",
+            "ports": [
+              "output:d_input"
+            ]
+          },
+          {
+            "name": "n",
+            "source": "runtime:n",
+            "value_type": "size_t"
+          },
+          {
+            "name": "kind",
+            "source": "runtime:kind"
+          }
+        ]
+      },
+      "training_contract": {
+        "version": 1,
+        "layout": "contiguous",
+        "batch_policy": "fixed",
+        "return_status": "zero_success",
+        "buffer_spans": [
+          {
+            "pointer": "saved_input",
+            "rows": 1,
+            "width": "n",
+            "flatten": true
+          },
+          {
+            "pointer": "d_output",
+            "rows": 1,
+            "width": "n",
+            "flatten": true
+          },
+          {
+            "pointer": "d_input",
+            "rows": 1,
+            "width": "n",
+            "flatten": true
+          }
+        ],
+        "scalar_bounds": {
+          "kind": {
+            "min": 1,
+            "max": 5
+          }
+        }
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "notes": "Kinds 1..5: squared ReLU, SiLU, tanh, tanh GELU, erf GELU. FP32 output and gradients. BF16 mode saves a rounded operand with straight-through rounding derivative.",
+      "name": "activation_train_bf16_backward",
+      "_source_file": "activation_train_bf16_backward.json"
+    },
+    {
+      "id": "activation_train_bf16_forward",
+      "op": "activation_train_bf16_forward",
+      "operation_interface": "activation_train_bf16_forward.v1",
+      "variant": "saved_bf16",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "saved_input",
+          "dtype": "bf16",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "n"
+      ],
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": false
+      },
+      "impl": {
+        "function": "ck_activation_train_bf16_forward",
+        "c_declaration": "int ck_activation_train_bf16_forward(const float *input, float *output, uint16_t *saved_input, size_t n, int kind);",
+        "sources": [
+          "src/kernels/activation_train.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float *",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float *",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "saved_input",
+            "source": "output:saved_input",
+            "cast": "uint16_t *",
+            "ports": [
+              "output:saved_input"
+            ]
+          },
+          {
+            "name": "n",
+            "source": "runtime:n",
+            "value_type": "size_t"
+          },
+          {
+            "name": "kind",
+            "source": "runtime:kind"
+          }
+        ]
+      },
+      "training_contract": {
+        "version": 1,
+        "layout": "contiguous",
+        "batch_policy": "fixed",
+        "return_status": "zero_success",
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "rows": 1,
+            "width": "n",
+            "flatten": true
+          },
+          {
+            "pointer": "output",
+            "rows": 1,
+            "width": "n",
+            "flatten": true
+          },
+          {
+            "pointer": "saved_input",
+            "rows": 1,
+            "width": "n",
+            "flatten": true
+          }
+        ],
+        "scalar_bounds": {
+          "kind": {
+            "min": 1,
+            "max": 5
+          }
+        }
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "notes": "Kinds 1..5: squared ReLU, SiLU, tanh, tanh GELU, erf GELU. FP32 output and gradients. BF16 mode saves a rounded operand with straight-through rounding derivative.",
+      "name": "activation_train_bf16_forward",
+      "_source_file": "activation_train_bf16_forward.json"
+    },
+    {
+      "id": "activation_train_f32_backward",
+      "op": "activation_train_f32_backward",
+      "operation_interface": "activation_train_f32_backward.v1",
+      "variant": "saved_f32",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_output",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "d_input",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "n"
+      ],
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "impl": {
+        "function": "ck_activation_train_f32_backward",
+        "c_declaration": "int ck_activation_train_f32_backward(const float *input, const float *d_output, float *d_input, size_t n, int kind);",
+        "sources": [
+          "src/kernels/activation_train.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float *",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "d_output",
+            "source": "activation:d_output",
+            "cast": "const float *",
+            "ports": [
+              "input:d_output"
+            ]
+          },
+          {
+            "name": "d_input",
+            "source": "output:d_input",
+            "cast": "float *",
+            "ports": [
+              "output:d_input"
+            ]
+          },
+          {
+            "name": "n",
+            "source": "runtime:n",
+            "value_type": "size_t"
+          },
+          {
+            "name": "kind",
+            "source": "runtime:kind"
+          }
+        ]
+      },
+      "training_contract": {
+        "version": 1,
+        "layout": "contiguous",
+        "batch_policy": "fixed",
+        "return_status": "zero_success",
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "rows": 1,
+            "width": "n",
+            "flatten": true
+          },
+          {
+            "pointer": "d_output",
+            "rows": 1,
+            "width": "n",
+            "flatten": true
+          },
+          {
+            "pointer": "d_input",
+            "rows": 1,
+            "width": "n",
+            "flatten": true
+          }
+        ],
+        "scalar_bounds": {
+          "kind": {
+            "min": 1,
+            "max": 5
+          }
+        }
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "notes": "Kinds 1..5: squared ReLU, SiLU, tanh, tanh GELU, erf GELU. FP32 output and gradients. BF16 mode saves a rounded operand with straight-through rounding derivative.",
+      "name": "activation_train_f32_backward",
+      "_source_file": "activation_train_f32_backward.json"
+    },
+    {
+      "id": "activation_train_f32_forward",
+      "op": "activation_train_f32_forward",
+      "operation_interface": "activation_train_f32_forward.v1",
+      "variant": "saved_f32",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "n"
+      ],
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": false
+      },
+      "impl": {
+        "function": "ck_activation_train_f32_forward",
+        "c_declaration": "int ck_activation_train_f32_forward(const float *input, float *output, size_t n, int kind);",
+        "sources": [
+          "src/kernels/activation_train.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float *",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float *",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "n",
+            "source": "runtime:n",
+            "value_type": "size_t"
+          },
+          {
+            "name": "kind",
+            "source": "runtime:kind"
+          }
+        ]
+      },
+      "training_contract": {
+        "version": 1,
+        "layout": "contiguous",
+        "batch_policy": "fixed",
+        "return_status": "zero_success",
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "rows": 1,
+            "width": "n",
+            "flatten": true
+          },
+          {
+            "pointer": "output",
+            "rows": 1,
+            "width": "n",
+            "flatten": true
+          }
+        ],
+        "scalar_bounds": {
+          "kind": {
+            "min": 1,
+            "max": 5
+          }
+        }
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "notes": "Kinds 1..5: squared ReLU, SiLU, tanh, tanh GELU, erf GELU. FP32 output and gradients. BF16 mode saves a rounded operand with straight-through rounding derivative.",
+      "name": "activation_train_f32_forward",
+      "_source_file": "activation_train_f32_forward.json"
+    },
     {
       "id": "adamw_update_f32",
       "op": "optimizer",
@@ -5177,6 +5789,379 @@
       "notes": "GQA-aware causal attention backward reference kernel.",
       "name": "attention_backward_causal_head_major_gqa",
       "_source_file": "attention_backward_causal_head_major_gqa.json"
+    },
+    {
+      "id": "attention_backward_causal_head_major_gqa_bf16",
+      "op": "attention_backward_causal_head_major_gqa_bf16",
+      "operation_interface": "attention_backward_causal_head_major_gqa_bf16.v1",
+      "variant": "bf16",
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "d_output",
+          "dtype": "bf16",
+          "shape": [
+            "num_heads",
+            "num_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "q",
+          "dtype": "bf16",
+          "shape": [
+            "num_heads",
+            "num_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "k",
+          "dtype": "bf16",
+          "shape": [
+            "num_kv_heads",
+            "num_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "v",
+          "dtype": "bf16",
+          "shape": [
+            "num_kv_heads",
+            "num_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "attn_weights",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "aligned_context_window",
+            "aligned_context_window"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "d_q",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "num_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_k",
+          "dtype": "fp32",
+          "shape": [
+            "num_kv_heads",
+            "num_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_v",
+          "dtype": "fp32",
+          "shape": [
+            "num_kv_heads",
+            "num_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [
+        {
+          "name": "d_scores",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "aligned_context_window",
+            "aligned_context_window"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * num_heads * aligned_context_window * aligned_context_window",
+          "lifetime": "kernel_call",
+          "alignment": 4
+        },
+        {
+          "name": "scratch_d_output",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "num_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * num_heads * num_tokens * aligned_head_dim",
+          "lifetime": "kernel_call",
+          "alignment": 4
+        },
+        {
+          "name": "scratch_q",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "num_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * num_heads * num_tokens * aligned_head_dim",
+          "lifetime": "kernel_call",
+          "alignment": 4
+        },
+        {
+          "name": "scratch_k",
+          "dtype": "fp32",
+          "shape": [
+            "num_kv_heads",
+            "num_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * num_kv_heads * num_tokens * aligned_head_dim",
+          "lifetime": "kernel_call",
+          "alignment": 4
+        },
+        {
+          "name": "scratch_v",
+          "dtype": "fp32",
+          "shape": [
+            "num_kv_heads",
+            "num_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * num_kv_heads * num_tokens * aligned_head_dim",
+          "lifetime": "kernel_call",
+          "alignment": 4
+        }
+      ],
+      "dims": [
+        "num_heads",
+        "num_kv_heads",
+        "num_tokens",
+        "head_dim",
+        "aligned_head_dim",
+        "aligned_context_window"
+      ],
+      "modes": {
+        "training": true,
+        "backward": true,
+        "inference": false
+      },
+      "impl": {
+        "function": "attention_backward_causal_head_major_gqa_bf16",
+        "c_declaration": "void attention_backward_causal_head_major_gqa_bf16(const uint16_t *d_output, float *d_x, const uint16_t *q, const uint16_t *k, const uint16_t *v, const float *attn_weights, float *d_q, float *d_k, float *d_v, float *d_scores, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int aligned_context_window, float *scratch_d_output, float *scratch_q, float *scratch_k, float *scratch_v);",
+        "sources": [
+          "src/kernels/attention_kernels.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "d_output",
+            "source": "activation:d_output",
+            "cast": "const uint16_t *",
+            "ports": [
+              "input:d_output"
+            ]
+          },
+          {
+            "name": "d_x",
+            "source": "null",
+            "cast": "float *"
+          },
+          {
+            "name": "q",
+            "source": "activation:q",
+            "cast": "const uint16_t *",
+            "ports": [
+              "input:q"
+            ]
+          },
+          {
+            "name": "k",
+            "source": "activation:k",
+            "cast": "const uint16_t *",
+            "ports": [
+              "input:k"
+            ]
+          },
+          {
+            "name": "v",
+            "source": "activation:v",
+            "cast": "const uint16_t *",
+            "ports": [
+              "input:v"
+            ]
+          },
+          {
+            "name": "attn_weights",
+            "source": "activation:attn_weights",
+            "cast": "const float *",
+            "ports": [
+              "input:attn_weights"
+            ]
+          },
+          {
+            "name": "d_q",
+            "source": "output:d_q",
+            "cast": "float *",
+            "ports": [
+              "output:d_q"
+            ]
+          },
+          {
+            "name": "d_k",
+            "source": "output:d_k",
+            "cast": "float *",
+            "ports": [
+              "output:d_k"
+            ]
+          },
+          {
+            "name": "d_v",
+            "source": "output:d_v",
+            "cast": "float *",
+            "ports": [
+              "output:d_v"
+            ]
+          },
+          {
+            "name": "d_scores",
+            "source": "scratch:d_scores",
+            "cast": "float *"
+          },
+          {
+            "name": "num_heads",
+            "source": "runtime:num_heads"
+          },
+          {
+            "name": "num_kv_heads",
+            "source": "runtime:num_kv_heads"
+          },
+          {
+            "name": "num_tokens",
+            "source": "runtime:num_tokens"
+          },
+          {
+            "name": "head_dim",
+            "source": "runtime:head_dim"
+          },
+          {
+            "name": "aligned_head_dim",
+            "source": "runtime:aligned_head_dim"
+          },
+          {
+            "name": "aligned_context_window",
+            "source": "runtime:aligned_context_window"
+          },
+          {
+            "name": "scratch_d_output",
+            "source": "scratch:scratch_d_output",
+            "cast": "float *"
+          },
+          {
+            "name": "scratch_q",
+            "source": "scratch:scratch_q",
+            "cast": "float *"
+          },
+          {
+            "name": "scratch_k",
+            "source": "scratch:scratch_k",
+            "cast": "float *"
+          },
+          {
+            "name": "scratch_v",
+            "source": "scratch:scratch_v",
+            "cast": "float *"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "notes": "BF16 Q, K, V and upstream gradient. FP32 probabilities and returned gradients. Legacy d_x is unused. Requires whole head groups and square context capacity.",
+      "name": "attention_backward_causal_head_major_gqa_bf16",
+      "_source_file": "attention_backward_causal_head_major_gqa_bf16.json"
     },
     {
       "id": "attention_causal_head_major_bounded_f32",
@@ -49325,6 +50310,272 @@
       "_source_file": "audio_zero_pad1d_left_channel_major_f32_checked.json"
     },
     {
+      "id": "backward_causal_softmax_head_major",
+      "op": "backward_causal_softmax_head_major",
+      "operation_interface": "backward_causal_softmax_head_major.v1",
+      "variant": "fp32",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "weights",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "aligned_context_window",
+            "aligned_context_window"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "d_scores",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "aligned_context_window",
+            "aligned_context_window"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "state",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "num_heads",
+        "num_tokens",
+        "aligned_context_window"
+      ],
+      "modes": {
+        "training": true,
+        "backward": true,
+        "inference": false
+      },
+      "impl": {
+        "function": "backward_causal_softmax_head_major",
+        "c_declaration": "void backward_causal_softmax_head_major(float *d_scores, const float *weights, int num_heads, int num_tokens, int aligned_context_window);",
+        "sources": [
+          "src/kernels/softmax_kernels.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "d_scores",
+            "source": "output:d_scores",
+            "cast": "float *",
+            "ports": [
+              "output:d_scores"
+            ]
+          },
+          {
+            "name": "weights",
+            "source": "activation:weights",
+            "cast": "const float *",
+            "ports": [
+              "input:weights"
+            ]
+          },
+          {
+            "name": "num_heads",
+            "source": "runtime:num_heads"
+          },
+          {
+            "name": "num_tokens",
+            "source": "runtime:num_tokens"
+          },
+          {
+            "name": "aligned_context_window",
+            "source": "runtime:aligned_context_window"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "notes": "Overwrites upstream scores in place. Each head has a square context stride. Requires num_tokens <= aligned_context_window and int-sized element counts.",
+      "name": "backward_causal_softmax_head_major",
+      "_source_file": "backward_causal_softmax_head_major.json"
+    },
+    {
+      "id": "backward_causal_softmax_head_major_bf16",
+      "op": "backward_causal_softmax_head_major_bf16",
+      "operation_interface": "backward_causal_softmax_head_major_bf16.v1",
+      "variant": "bf16",
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "weights",
+          "dtype": "bf16",
+          "shape": [
+            "num_heads",
+            "aligned_context_window",
+            "aligned_context_window"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "d_scores",
+          "dtype": "bf16",
+          "shape": [
+            "num_heads",
+            "aligned_context_window",
+            "aligned_context_window"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "state",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [
+        {
+          "name": "scratch_d_scores",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "aligned_context_window",
+            "aligned_context_window"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * num_heads * aligned_context_window * aligned_context_window",
+          "lifetime": "kernel_call",
+          "alignment": 4
+        },
+        {
+          "name": "scratch_weights",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "aligned_context_window",
+            "aligned_context_window"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * num_heads * aligned_context_window * aligned_context_window",
+          "lifetime": "kernel_call",
+          "alignment": 4
+        }
+      ],
+      "dims": [
+        "num_heads",
+        "num_tokens",
+        "aligned_context_window"
+      ],
+      "modes": {
+        "training": true,
+        "backward": true,
+        "inference": false
+      },
+      "impl": {
+        "function": "backward_causal_softmax_head_major_bf16",
+        "c_declaration": "void backward_causal_softmax_head_major_bf16(uint16_t *d_scores, const uint16_t *weights, int num_heads, int num_tokens, int aligned_context_window, float *scratch_d_scores, float *scratch_weights);",
+        "sources": [
+          "src/kernels/softmax_kernels_bf16.c",
+          "src/kernels/softmax_kernels.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "d_scores",
+            "source": "output:d_scores",
+            "cast": "uint16_t *",
+            "ports": [
+              "output:d_scores"
+            ]
+          },
+          {
+            "name": "weights",
+            "source": "activation:weights",
+            "cast": "const uint16_t *",
+            "ports": [
+              "input:weights"
+            ]
+          },
+          {
+            "name": "num_heads",
+            "source": "runtime:num_heads"
+          },
+          {
+            "name": "num_tokens",
+            "source": "runtime:num_tokens"
+          },
+          {
+            "name": "aligned_context_window",
+            "source": "runtime:aligned_context_window"
+          },
+          {
+            "name": "scratch_d_scores",
+            "source": "scratch:scratch_d_scores",
+            "cast": "float *"
+          },
+          {
+            "name": "scratch_weights",
+            "source": "scratch:scratch_weights",
+            "cast": "float *"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "notes": "Overwrites upstream scores in place. Each head has a square context stride. Requires num_tokens <= aligned_context_window and int-sized element counts.",
+      "name": "backward_causal_softmax_head_major_bf16",
+      "_source_file": "backward_causal_softmax_head_major_bf16.json"
+    },
+    {
       "id": "bf16_affine_checked",
       "op": "bf16_affine_checked",
       "operation_interface": "bf16.affine.checked.v1",
@@ -50642,6 +51893,470 @@
       "notes": "Broadcast a BF16 bias vector over contiguous rows. Round once to BF16. Validate finite values and disjoint staging before publishing.",
       "name": "bias_rows_bf16_checked",
       "_source_file": "bias_rows_bf16_checked.json"
+    },
+    {
+      "id": "binary_bf16_train_backward",
+      "op": "binary_bf16_train_backward",
+      "operation_interface": "binary_bf16_train_backward.v1",
+      "variant": "saved_bf16",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "saved_left",
+          "dtype": "bf16",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "saved_right",
+          "dtype": "bf16",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_output",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "d_left",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_right",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "n"
+      ],
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "impl": {
+        "function": "ck_binary_bf16_train_backward",
+        "c_declaration": "int ck_binary_bf16_train_backward(const uint16_t *saved_left, const uint16_t *saved_right, const float *d_output, float *d_left, float *d_right, size_t n, int kind);",
+        "sources": [
+          "src/kernels/bf16_pointwise_train.c",
+          "src/kernels/bf16_checked_tensor_ops.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "saved_left",
+            "source": "activation:saved_left",
+            "cast": "const uint16_t *",
+            "ports": [
+              "input:saved_left"
+            ]
+          },
+          {
+            "name": "saved_right",
+            "source": "activation:saved_right",
+            "cast": "const uint16_t *",
+            "ports": [
+              "input:saved_right"
+            ]
+          },
+          {
+            "name": "d_output",
+            "source": "activation:d_output",
+            "cast": "const float *",
+            "ports": [
+              "input:d_output"
+            ]
+          },
+          {
+            "name": "d_left",
+            "source": "output:d_left",
+            "cast": "float *",
+            "ports": [
+              "output:d_left"
+            ]
+          },
+          {
+            "name": "d_right",
+            "source": "output:d_right",
+            "cast": "float *",
+            "ports": [
+              "output:d_right"
+            ]
+          },
+          {
+            "name": "n",
+            "source": "runtime:n",
+            "value_type": "size_t"
+          },
+          {
+            "name": "kind",
+            "source": "runtime:kind"
+          }
+        ]
+      },
+      "training_contract": {
+        "version": 1,
+        "layout": "contiguous",
+        "batch_policy": "fixed",
+        "return_status": "zero_success",
+        "buffer_spans": [
+          {
+            "pointer": "saved_left",
+            "rows": 1,
+            "width": "n",
+            "flatten": true
+          },
+          {
+            "pointer": "saved_right",
+            "rows": 1,
+            "width": "n",
+            "flatten": true
+          },
+          {
+            "pointer": "d_output",
+            "rows": 1,
+            "width": "n",
+            "flatten": true
+          },
+          {
+            "pointer": "d_left",
+            "rows": 1,
+            "width": "n",
+            "flatten": true
+          },
+          {
+            "pointer": "d_right",
+            "rows": 1,
+            "width": "n",
+            "flatten": true
+          }
+        ],
+        "scalar_bounds": {
+          "kind": {
+            "min": 1,
+            "max": 5
+          }
+        }
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "notes": "Checked BF16 inference arithmetic with FP32 master edges and straight-through rounding. Kinds in order from 1: add, mul, sigmoid_mul, swiglu, geglu_tanh.",
+      "name": "binary_bf16_train_backward",
+      "_source_file": "binary_bf16_train_backward.json"
+    },
+    {
+      "id": "binary_bf16_train_forward",
+      "op": "binary_bf16_train_forward",
+      "operation_interface": "binary_bf16_train_forward.v1",
+      "variant": "saved_bf16",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "left",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "right",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "saved_left",
+          "dtype": "bf16",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "saved_right",
+          "dtype": "bf16",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "packed",
+          "dtype": "bf16",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "stage",
+          "dtype": "bf16",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "n"
+      ],
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": false
+      },
+      "impl": {
+        "function": "ck_binary_bf16_train_forward",
+        "c_declaration": "int ck_binary_bf16_train_forward(const float *left, const float *right, float *output, uint16_t *saved_left, uint16_t *saved_right, uint16_t *packed, uint16_t *stage, size_t n, int kind);",
+        "sources": [
+          "src/kernels/bf16_pointwise_train.c",
+          "src/kernels/bf16_checked_tensor_ops.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "left",
+            "source": "activation:left",
+            "cast": "const float *",
+            "ports": [
+              "input:left"
+            ]
+          },
+          {
+            "name": "right",
+            "source": "activation:right",
+            "cast": "const float *",
+            "ports": [
+              "input:right"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float *",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "saved_left",
+            "source": "output:saved_left",
+            "cast": "uint16_t *",
+            "ports": [
+              "output:saved_left"
+            ]
+          },
+          {
+            "name": "saved_right",
+            "source": "output:saved_right",
+            "cast": "uint16_t *",
+            "ports": [
+              "output:saved_right"
+            ]
+          },
+          {
+            "name": "packed",
+            "source": "output:packed",
+            "cast": "uint16_t *",
+            "ports": [
+              "output:packed"
+            ]
+          },
+          {
+            "name": "stage",
+            "source": "output:stage",
+            "cast": "uint16_t *",
+            "ports": [
+              "output:stage"
+            ]
+          },
+          {
+            "name": "n",
+            "source": "runtime:n",
+            "value_type": "size_t"
+          },
+          {
+            "name": "kind",
+            "source": "runtime:kind"
+          }
+        ]
+      },
+      "training_contract": {
+        "version": 1,
+        "layout": "contiguous",
+        "batch_policy": "fixed",
+        "return_status": "zero_success",
+        "buffer_spans": [
+          {
+            "pointer": "left",
+            "rows": 1,
+            "width": "n",
+            "flatten": true
+          },
+          {
+            "pointer": "right",
+            "rows": 1,
+            "width": "n",
+            "flatten": true
+          },
+          {
+            "pointer": "output",
+            "rows": 1,
+            "width": "n",
+            "flatten": true
+          },
+          {
+            "pointer": "saved_left",
+            "rows": 1,
+            "width": "n",
+            "flatten": true
+          },
+          {
+            "pointer": "saved_right",
+            "rows": 1,
+            "width": "n",
+            "flatten": true
+          },
+          {
+            "pointer": "packed",
+            "rows": 1,
+            "width": "n",
+            "flatten": true
+          },
+          {
+            "pointer": "stage",
+            "rows": 1,
+            "width": "n",
+            "flatten": true
+          }
+        ],
+        "scalar_bounds": {
+          "kind": {
+            "min": 1,
+            "max": 5
+          }
+        }
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "notes": "Checked BF16 inference arithmetic with FP32 master edges and straight-through rounding. Kinds in order from 1: add, mul, sigmoid_mul, swiglu, geglu_tanh.",
+      "name": "binary_bf16_train_forward",
+      "_source_file": "binary_bf16_train_forward.json"
     },
     {
       "id": "broadcast_add_rows_bf16_checked",
@@ -63228,6 +64943,334 @@
       "_source_file": "elu_strided_f32_checked.json"
     },
     {
+      "id": "embedding_backward_bf16",
+      "op": "embedding_backward_bf16",
+      "operation_interface": "embedding_backward_bf16.v1",
+      "variant": "bf16",
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "token_ids",
+          "dtype": "i32",
+          "shape": [
+            "token_count"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_output",
+          "dtype": "bf16",
+          "shape": [
+            "token_count",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "d_token_embeddings",
+          "dtype": "bf16",
+          "shape": [
+            "vocab_size",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "state",
+          "consumption": "required"
+        },
+        {
+          "name": "d_pos_embeddings",
+          "dtype": "bf16",
+          "shape": [
+            "context_window",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "state",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "token_count",
+        "vocab_size",
+        "embed_dim",
+        "aligned_embed_dim",
+        "context_window",
+        "add_pos"
+      ],
+      "modes": {
+        "training": true,
+        "backward": true,
+        "inference": false
+      },
+      "impl": {
+        "function": "embedding_backward_bf16",
+        "c_declaration": "void embedding_backward_bf16(const int32_t *token_ids, int token_count, const uint16_t *d_output, uint16_t *d_token_embeddings, uint16_t *d_pos_embeddings, int vocab_size, int embed_dim, int aligned_embed_dim, int context_window, int add_pos);",
+        "sources": [
+          "src/kernels/embedding_kernels_bf16.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "token_ids",
+            "source": "activation:token_ids",
+            "cast": "const int32_t *",
+            "ports": [
+              "input:token_ids"
+            ]
+          },
+          {
+            "name": "token_count",
+            "source": "runtime:token_count"
+          },
+          {
+            "name": "d_output",
+            "source": "activation:d_output",
+            "cast": "const uint16_t *",
+            "ports": [
+              "input:d_output"
+            ]
+          },
+          {
+            "name": "d_token_embeddings",
+            "source": "output:d_token_embeddings",
+            "cast": "uint16_t *",
+            "ports": [
+              "output:d_token_embeddings"
+            ]
+          },
+          {
+            "name": "d_pos_embeddings",
+            "source": "output:d_pos_embeddings",
+            "cast": "uint16_t *",
+            "ports": [
+              "output:d_pos_embeddings"
+            ]
+          },
+          {
+            "name": "vocab_size",
+            "source": "runtime:vocab_size"
+          },
+          {
+            "name": "embed_dim",
+            "source": "runtime:embed_dim"
+          },
+          {
+            "name": "aligned_embed_dim",
+            "source": "runtime:aligned_embed_dim"
+          },
+          {
+            "name": "context_window",
+            "source": "runtime:context_window"
+          },
+          {
+            "name": "add_pos",
+            "source": "runtime:add_pos"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "notes": "Accumulate token and position gradients in token order. Requires valid token IDs, token_count <= context_window and aligned_embed_dim >= embed_dim.",
+      "name": "embedding_backward_bf16",
+      "_source_file": "embedding_backward_bf16.json"
+    },
+    {
+      "id": "embedding_backward_bf16_mixed",
+      "op": "embedding_backward_bf16_mixed",
+      "operation_interface": "embedding_backward_bf16_mixed.v1",
+      "variant": "bf16",
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "token_ids",
+          "dtype": "i32",
+          "shape": [
+            "token_count"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_output",
+          "dtype": "bf16",
+          "shape": [
+            "token_count",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "d_token_embeddings",
+          "dtype": "fp32",
+          "shape": [
+            "vocab_size",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "state",
+          "consumption": "required"
+        },
+        {
+          "name": "d_pos_embeddings",
+          "dtype": "fp32",
+          "shape": [
+            "context_window",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "state",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "token_count",
+        "vocab_size",
+        "embed_dim",
+        "aligned_embed_dim",
+        "context_window",
+        "add_pos"
+      ],
+      "modes": {
+        "training": true,
+        "backward": true,
+        "inference": false
+      },
+      "impl": {
+        "function": "embedding_backward_bf16_mixed",
+        "c_declaration": "void embedding_backward_bf16_mixed(const int32_t *token_ids, int token_count, const uint16_t *d_output, float *d_token_embeddings, float *d_pos_embeddings, int vocab_size, int embed_dim, int aligned_embed_dim, int context_window, int add_pos);",
+        "sources": [
+          "src/kernels/embedding_kernels_bf16.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "token_ids",
+            "source": "activation:token_ids",
+            "cast": "const int32_t *",
+            "ports": [
+              "input:token_ids"
+            ]
+          },
+          {
+            "name": "token_count",
+            "source": "runtime:token_count"
+          },
+          {
+            "name": "d_output",
+            "source": "activation:d_output",
+            "cast": "const uint16_t *",
+            "ports": [
+              "input:d_output"
+            ]
+          },
+          {
+            "name": "d_token_embeddings",
+            "source": "output:d_token_embeddings",
+            "cast": "float *",
+            "ports": [
+              "output:d_token_embeddings"
+            ]
+          },
+          {
+            "name": "d_pos_embeddings",
+            "source": "output:d_pos_embeddings",
+            "cast": "float *",
+            "ports": [
+              "output:d_pos_embeddings"
+            ]
+          },
+          {
+            "name": "vocab_size",
+            "source": "runtime:vocab_size"
+          },
+          {
+            "name": "embed_dim",
+            "source": "runtime:embed_dim"
+          },
+          {
+            "name": "aligned_embed_dim",
+            "source": "runtime:aligned_embed_dim"
+          },
+          {
+            "name": "context_window",
+            "source": "runtime:context_window"
+          },
+          {
+            "name": "add_pos",
+            "source": "runtime:add_pos"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "notes": "Accumulate token and position gradients in token order. Requires valid token IDs, token_count <= context_window and aligned_embed_dim >= embed_dim.",
+      "name": "embedding_backward_bf16_mixed",
+      "_source_file": "embedding_backward_bf16_mixed.json"
+    },
+    {
       "id": "embedding_backward_f32",
       "op": "embedding_backward",
       "variant": "fp32",
@@ -72510,6 +74553,130 @@
       "_source_file": "gather_weight_rows_bf16_checked.json"
     },
     {
+      "id": "geglu_backward_bf16_mixed",
+      "op": "geglu_backward_bf16_mixed",
+      "operation_interface": "geglu_backward_bf16_mixed.v1",
+      "variant": "bf16",
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "bf16",
+          "shape": [
+            "tokens",
+            "2 * dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_out",
+          "dtype": "bf16",
+          "shape": [
+            "tokens",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "d_x",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "2 * dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "tokens",
+        "dim"
+      ],
+      "modes": {
+        "training": true,
+        "backward": true,
+        "inference": false
+      },
+      "impl": {
+        "function": "geglu_backward_bf16_mixed",
+        "c_declaration": "void geglu_backward_bf16_mixed(const uint16_t *x, const uint16_t *d_out, float *d_x, int tokens, int dim);",
+        "sources": [
+          "src/kernels/geglu_kernels.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "x",
+            "source": "activation:x",
+            "cast": "const uint16_t *",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "d_out",
+            "source": "activation:d_out",
+            "cast": "const uint16_t *",
+            "ports": [
+              "input:d_out"
+            ]
+          },
+          {
+            "name": "d_x",
+            "source": "output:d_x",
+            "cast": "float *",
+            "ports": [
+              "output:d_x"
+            ]
+          },
+          {
+            "name": "tokens",
+            "source": "runtime:tokens"
+          },
+          {
+            "name": "dim",
+            "source": "runtime:dim"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "notes": "Tanh GELU on the first half, multiplied by the second half.",
+      "name": "geglu_backward_bf16_mixed",
+      "_source_file": "geglu_backward_bf16_mixed.json"
+    },
+    {
       "id": "geglu_backward_exact",
       "op": "geglu",
       "variant": "fp32_backward_exact",
@@ -73701,6 +75868,302 @@
       },
       "name": "gelu_backward_exact_bf16",
       "_source_file": "gelu_backward_exact_bf16.json"
+    },
+    {
+      "id": "gelu_backward_fast",
+      "op": "gelu_backward_fast",
+      "operation_interface": "gelu_backward_fast.v1",
+      "variant": "quick_fp32",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_output",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "d_input",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "n"
+      ],
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "notes": "QuickGELU derivative for x * sigmoid(1.702 * x).",
+      "impl": {
+        "function": "gelu_backward_fast",
+        "c_declaration": "void gelu_backward_fast(const float *input, const float *d_output, float *d_input, size_t n);",
+        "sources": [
+          "src/kernels/gelu_kernels.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float *",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "d_output",
+            "source": "activation:d_output",
+            "cast": "const float *",
+            "ports": [
+              "input:d_output"
+            ]
+          },
+          {
+            "name": "d_input",
+            "source": "output:d_input",
+            "cast": "float *",
+            "ports": [
+              "output:d_input"
+            ]
+          },
+          {
+            "name": "n",
+            "source": "runtime:n",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "name": "gelu_backward_fast",
+      "_source_file": "gelu_backward_fast.json"
+    },
+    {
+      "id": "gelu_backward_fast_bf16",
+      "op": "gelu_backward_fast_bf16",
+      "operation_interface": "gelu_backward_fast_bf16.v1",
+      "variant": "quick_bf16",
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "bf16",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_output",
+          "dtype": "bf16",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "d_input",
+          "dtype": "bf16",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "scratch_input",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * n",
+          "lifetime": "kernel_call",
+          "alignment": 4
+        },
+        {
+          "name": "scratch_d_output",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * n",
+          "lifetime": "kernel_call",
+          "alignment": 4
+        },
+        {
+          "name": "scratch_d_input",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * n",
+          "lifetime": "kernel_call",
+          "alignment": 4
+        }
+      ],
+      "dims": [
+        "n"
+      ],
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "notes": "QuickGELU derivative for x * sigmoid(1.702 * x).",
+      "impl": {
+        "function": "gelu_backward_fast_bf16",
+        "c_declaration": "void gelu_backward_fast_bf16(const uint16_t *input, const uint16_t *d_output, uint16_t *d_input, size_t n, float *scratch_input, float *scratch_d_output, float *scratch_d_input);",
+        "sources": [
+          "src/kernels/gelu_kernels_bf16.c",
+          "src/kernels/gelu_kernels.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const uint16_t *",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "d_output",
+            "source": "activation:d_output",
+            "cast": "const uint16_t *",
+            "ports": [
+              "input:d_output"
+            ]
+          },
+          {
+            "name": "d_input",
+            "source": "output:d_input",
+            "cast": "uint16_t *",
+            "ports": [
+              "output:d_input"
+            ]
+          },
+          {
+            "name": "n",
+            "source": "runtime:n",
+            "value_type": "size_t"
+          },
+          {
+            "name": "scratch_input",
+            "source": "scratch:scratch_input",
+            "cast": "float *"
+          },
+          {
+            "name": "scratch_d_output",
+            "source": "scratch:scratch_d_output",
+            "cast": "float *"
+          },
+          {
+            "name": "scratch_d_input",
+            "source": "scratch:scratch_d_input",
+            "cast": "float *"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "name": "gelu_backward_fast_bf16",
+      "_source_file": "gelu_backward_fast_bf16.json"
     },
     {
       "id": "gelu_erf_backward_checked_bf16",
@@ -76318,6 +78781,197 @@
       },
       "name": "gelu_tanh_mul_f32_checked",
       "_source_file": "gelu_tanh_mul_f32_checked.json"
+    },
+    {
+      "id": "gemm_backward_bf16_mixed",
+      "op": "gemm_backward_bf16_mixed",
+      "operation_interface": "gemm_backward_bf16_mixed.v1",
+      "variant": "bf16",
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "d_output",
+          "dtype": "bf16",
+          "shape": [
+            "tokens",
+            "out_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "input",
+          "dtype": "bf16",
+          "shape": [
+            "tokens",
+            "in_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "weight",
+          "dtype": "bf16",
+          "shape": [
+            "out_dim",
+            "in_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "d_input",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "in_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_weight",
+          "dtype": "fp32",
+          "shape": [
+            "out_dim",
+            "in_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_bias",
+          "dtype": "fp32",
+          "shape": [
+            "out_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "tokens",
+        "in_dim",
+        "out_dim"
+      ],
+      "modes": {
+        "training": true,
+        "backward": true,
+        "inference": false
+      },
+      "impl": {
+        "function": "gemm_backward_bf16_mixed",
+        "c_declaration": "void gemm_backward_bf16_mixed(const uint16_t *d_output, const uint16_t *input, const uint16_t *weight, float *d_input, float *d_weight, float *d_bias, int tokens, int in_dim, int out_dim);",
+        "sources": [
+          "src/kernels/gemm_kernels_bf16.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "d_output",
+            "source": "activation:d_output",
+            "cast": "const uint16_t *",
+            "ports": [
+              "input:d_output"
+            ]
+          },
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const uint16_t *",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "weight",
+            "source": "activation:weight",
+            "cast": "const uint16_t *",
+            "ports": [
+              "input:weight"
+            ]
+          },
+          {
+            "name": "d_input",
+            "source": "output:d_input",
+            "cast": "float *",
+            "ports": [
+              "output:d_input"
+            ]
+          },
+          {
+            "name": "d_weight",
+            "source": "output:d_weight",
+            "cast": "float *",
+            "ports": [
+              "output:d_weight"
+            ]
+          },
+          {
+            "name": "d_bias",
+            "source": "output:d_bias",
+            "cast": "float *",
+            "ports": [
+              "output:d_bias"
+            ]
+          },
+          {
+            "name": "tokens",
+            "source": "runtime:tokens"
+          },
+          {
+            "name": "in_dim",
+            "source": "runtime:in_dim"
+          },
+          {
+            "name": "out_dim",
+            "source": "runtime:out_dim"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "notes": "BF16 operands. Returns FP32 input, weight and bias gradients.",
+      "name": "gemm_backward_bf16_mixed",
+      "_source_file": "gemm_backward_bf16_mixed.json"
     },
     {
       "id": "gemm_backward_f32",
@@ -79685,6 +82339,28 @@
                 }
               ],
               "notes": "Candidate shape regions measured for the x16 AVX-512/VNNI provider. Promotion remains opt-in until the complete hybrid graph retains its certified trajectory."
+            },
+            "avx512_vnni_direct_decode": {
+              "status": "candidate",
+              "requires": [
+                "avx512_vnni",
+                "avx512_bw",
+                "avx512_vl",
+                "fma"
+              ],
+              "routes": [
+                {
+                  "m": 1,
+                  "n": 17408,
+                  "k": 5120
+                },
+                {
+                  "m": 1,
+                  "n": 5120,
+                  "k": 17408
+                }
+              ],
+              "notes": "Opt-in raw Q4_K weights with separate x8-order value and minimum accumulators. Prepared x16 takes precedence."
             },
             "avx512_vnni_x16_decode_prepared": {
               "status": "production_when_prepared",
@@ -101918,6 +104594,300 @@
       "_source_file": "latent_mxfp4_checked.json"
     },
     {
+      "id": "layernorm_backward_kernel_bf16",
+      "op": "layernorm_backward_kernel_bf16",
+      "operation_interface": "layernorm_backward_kernel_bf16.v1",
+      "variant": "bf16",
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "d_output",
+          "dtype": "bf16",
+          "shape": [
+            "tokens",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "input",
+          "dtype": "bf16",
+          "shape": [
+            "tokens",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "gamma",
+          "dtype": "fp32",
+          "shape": [
+            "d_model"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "mean",
+          "dtype": "fp32",
+          "shape": [
+            "tokens"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "rstd",
+          "dtype": "fp32",
+          "shape": [
+            "tokens"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "d_input",
+          "dtype": "bf16",
+          "shape": [
+            "tokens",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_gamma",
+          "dtype": "fp32",
+          "shape": [
+            "d_model"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "state",
+          "consumption": "required"
+        },
+        {
+          "name": "d_beta",
+          "dtype": "fp32",
+          "shape": [
+            "d_model"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "state",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [
+        {
+          "name": "scratch_d_output",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * tokens * aligned_embed_dim",
+          "lifetime": "kernel_call",
+          "alignment": 4
+        },
+        {
+          "name": "scratch_input",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * tokens * aligned_embed_dim",
+          "lifetime": "kernel_call",
+          "alignment": 4
+        },
+        {
+          "name": "scratch_d_input",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * tokens * aligned_embed_dim",
+          "lifetime": "kernel_call",
+          "alignment": 4
+        }
+      ],
+      "dims": [
+        "tokens",
+        "d_model",
+        "aligned_embed_dim"
+      ],
+      "modes": {
+        "training": true,
+        "backward": true,
+        "inference": false
+      },
+      "impl": {
+        "function": "layernorm_backward_kernel_bf16",
+        "c_declaration": "void layernorm_backward_kernel_bf16(const uint16_t *d_output, const uint16_t *input, const float *gamma, const float *mean, const float *rstd, uint16_t *d_input, float *d_gamma, float *d_beta, int tokens, int d_model, int aligned_embed_dim, float *scratch_d_output, float *scratch_input, float *scratch_d_input);",
+        "sources": [
+          "src/kernels/layernorm_kernels_bf16.c",
+          "src/kernels/layernorm_kernels.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "d_output",
+            "source": "activation:d_output",
+            "cast": "const uint16_t *",
+            "ports": [
+              "input:d_output"
+            ]
+          },
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const uint16_t *",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "gamma",
+            "source": "activation:gamma",
+            "cast": "const float *",
+            "ports": [
+              "input:gamma"
+            ]
+          },
+          {
+            "name": "mean",
+            "source": "activation:mean",
+            "cast": "const float *",
+            "ports": [
+              "input:mean"
+            ]
+          },
+          {
+            "name": "rstd",
+            "source": "activation:rstd",
+            "cast": "const float *",
+            "ports": [
+              "input:rstd"
+            ]
+          },
+          {
+            "name": "d_input",
+            "source": "output:d_input",
+            "cast": "uint16_t *",
+            "ports": [
+              "output:d_input"
+            ]
+          },
+          {
+            "name": "d_gamma",
+            "source": "output:d_gamma",
+            "cast": "float *",
+            "ports": [
+              "output:d_gamma"
+            ]
+          },
+          {
+            "name": "d_beta",
+            "source": "output:d_beta",
+            "cast": "float *",
+            "ports": [
+              "output:d_beta"
+            ]
+          },
+          {
+            "name": "tokens",
+            "source": "runtime:tokens"
+          },
+          {
+            "name": "d_model",
+            "source": "runtime:d_model"
+          },
+          {
+            "name": "aligned_embed_dim",
+            "source": "runtime:aligned_embed_dim"
+          },
+          {
+            "name": "scratch_d_output",
+            "source": "scratch:scratch_d_output",
+            "cast": "float *"
+          },
+          {
+            "name": "scratch_input",
+            "source": "scratch:scratch_input",
+            "cast": "float *"
+          },
+          {
+            "name": "scratch_d_input",
+            "source": "scratch:scratch_d_input",
+            "cast": "float *"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "notes": "Unit-stride rows with aligned_embed_dim >= d_model. Gamma and beta gradients accumulate.",
+      "name": "layernorm_backward_kernel_bf16",
+      "_source_file": "layernorm_backward_kernel_bf16.json"
+    },
+    {
       "id": "layernorm_bf16_pytorch_welford",
       "op": "layernorm",
       "variant": "float_buffer_bf16_storage_aten_avx2_welford",
@@ -106792,6 +109762,599 @@
       "notes": "Reuse the ordered FP32 projection with BF16 RNE activations and BF16 weights, staging finite FP32 results in planned scratch.",
       "name": "linear_rows_bf16_rne_checked_f32",
       "_source_file": "linear_rows_bf16_rne_checked_f32.json"
+    },
+    {
+      "id": "linear_rows_bf16_train_bias_forward",
+      "op": "linear_rows_bf16_train_bias_forward",
+      "operation_interface": "linear_rows_bf16_train_bias_forward.v1",
+      "variant": "checked_bf16_projection_fp32_masters",
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "rows",
+            "inputs"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "weight",
+          "dtype": "fp32",
+          "shape": [
+            "outputs",
+            "inputs"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "outputs"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "rows",
+            "outputs"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "saved_input",
+          "dtype": "bf16",
+          "shape": [
+            "rows",
+            "inputs"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "saved_weight",
+          "dtype": "bf16",
+          "shape": [
+            "outputs",
+            "inputs"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "scratch",
+          "dtype": "bf16",
+          "shape": [
+            1,
+            "scratch_elements"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "dims": [
+        "input_elements",
+        "weight_elements",
+        "output_elements",
+        "saved_input_elements",
+        "saved_weight_elements",
+        "scratch_elements",
+        "rows",
+        "inputs",
+        "outputs",
+        "bias_elements"
+      ],
+      "impl": {
+        "function": "ck_linear_rows_bf16_train_bias_forward",
+        "c_declaration": "int ck_linear_rows_bf16_train_bias_forward(const float *input, size_t input_elements, const float *weight, size_t weight_elements, const float *bias, size_t bias_elements, float *output, size_t output_elements, uint16_t *saved_input, size_t saved_input_elements, uint16_t *saved_weight, size_t saved_weight_elements, uint16_t *scratch, size_t scratch_elements, size_t rows, size_t inputs, size_t outputs);",
+        "sources": [
+          "src/kernels/linear_rows_bf16_train.c",
+          "src/kernels/linear_rows_bf16_checked.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "ports": [
+              "input:input"
+            ],
+            "cast": "const float *"
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "weight",
+            "source": "weight:weight",
+            "ports": [
+              "weight:weight"
+            ],
+            "cast": "const float *"
+          },
+          {
+            "name": "weight_elements",
+            "source": "runtime:weight_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "bias",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ],
+            "cast": "const float *"
+          },
+          {
+            "name": "bias_elements",
+            "source": "runtime:bias_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ],
+            "cast": "float *"
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "saved_input",
+            "source": "output:saved_input",
+            "ports": [
+              "output:saved_input"
+            ],
+            "cast": "uint16_t *"
+          },
+          {
+            "name": "saved_input_elements",
+            "source": "runtime:saved_input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "saved_weight",
+            "source": "output:saved_weight",
+            "ports": [
+              "output:saved_weight"
+            ],
+            "cast": "uint16_t *"
+          },
+          {
+            "name": "saved_weight_elements",
+            "source": "runtime:saved_weight_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "scratch",
+            "source": "scratch:scratch",
+            "cast": "uint16_t *"
+          },
+          {
+            "name": "scratch_elements",
+            "source": "runtime:scratch_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:rows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "inputs",
+            "source": "runtime:inputs",
+            "value_type": "size_t"
+          },
+          {
+            "name": "outputs",
+            "source": "runtime:outputs",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "training_contract": {
+        "version": 1,
+        "layout": "contiguous",
+        "batch_policy": "fixed",
+        "return_status": "zero_success",
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "input_elements",
+            "rows": "rows",
+            "width": "inputs",
+            "flatten": true
+          },
+          {
+            "pointer": "weight",
+            "elements": "weight_elements",
+            "rows": "outputs",
+            "width": "inputs",
+            "flatten": true
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": "rows",
+            "width": "outputs",
+            "flatten": true
+          },
+          {
+            "pointer": "saved_input",
+            "elements": "saved_input_elements",
+            "rows": "rows",
+            "width": "inputs",
+            "flatten": true
+          },
+          {
+            "pointer": "saved_weight",
+            "elements": "saved_weight_elements",
+            "rows": "outputs",
+            "width": "inputs",
+            "flatten": true
+          },
+          {
+            "pointer": "scratch",
+            "elements": "scratch_elements",
+            "rows": 1,
+            "width": "scratch_elements",
+            "flatten": true
+          },
+          {
+            "pointer": "bias",
+            "elements": "bias_elements",
+            "rows": 1,
+            "width": "outputs",
+            "flatten": true
+          }
+        ]
+      },
+      "constraints": {
+        "notes": "Exact contiguous spans. Scratch in BF16 elements covers two output matrices and optional rounded bias. Reject invalid operands before publishing output. Saved buffers are undefined on failure."
+      },
+      "notes": "Reuse the checked BF16 projection on rounded FP32 master operands. Save BF16 input and weight for the mixed projection adjoint. Straight-through casts.",
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_training_lowering.py"
+        ],
+        "oracle": "PyTorch explicit BF16 operands and output, FP32 gradients and AdamW."
+      },
+      "name": "linear_rows_bf16_train_bias_forward",
+      "_source_file": "linear_rows_bf16_train_bias_forward.json"
+    },
+    {
+      "id": "linear_rows_bf16_train_forward",
+      "op": "linear_rows_bf16_train_forward",
+      "operation_interface": "linear_rows_bf16_train_forward.v1",
+      "variant": "checked_bf16_projection_fp32_masters",
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "rows",
+            "inputs"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "weight",
+          "dtype": "fp32",
+          "shape": [
+            "outputs",
+            "inputs"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "rows",
+            "outputs"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "saved_input",
+          "dtype": "bf16",
+          "shape": [
+            "rows",
+            "inputs"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "saved_weight",
+          "dtype": "bf16",
+          "shape": [
+            "outputs",
+            "inputs"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "scratch",
+          "dtype": "bf16",
+          "shape": [
+            1,
+            "scratch_elements"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "dims": [
+        "input_elements",
+        "weight_elements",
+        "output_elements",
+        "saved_input_elements",
+        "saved_weight_elements",
+        "scratch_elements",
+        "rows",
+        "inputs",
+        "outputs"
+      ],
+      "impl": {
+        "function": "ck_linear_rows_bf16_train_forward",
+        "c_declaration": "int ck_linear_rows_bf16_train_forward(const float *input, size_t input_elements, const float *weight, size_t weight_elements, float *output, size_t output_elements, uint16_t *saved_input, size_t saved_input_elements, uint16_t *saved_weight, size_t saved_weight_elements, uint16_t *scratch, size_t scratch_elements, size_t rows, size_t inputs, size_t outputs);",
+        "sources": [
+          "src/kernels/linear_rows_bf16_train.c",
+          "src/kernels/linear_rows_bf16_checked.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "ports": [
+              "input:input"
+            ],
+            "cast": "const float *"
+          },
+          {
+            "name": "input_elements",
+            "source": "runtime:input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "weight",
+            "source": "weight:weight",
+            "ports": [
+              "weight:weight"
+            ],
+            "cast": "const float *"
+          },
+          {
+            "name": "weight_elements",
+            "source": "runtime:weight_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ],
+            "cast": "float *"
+          },
+          {
+            "name": "output_elements",
+            "source": "runtime:output_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "saved_input",
+            "source": "output:saved_input",
+            "ports": [
+              "output:saved_input"
+            ],
+            "cast": "uint16_t *"
+          },
+          {
+            "name": "saved_input_elements",
+            "source": "runtime:saved_input_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "saved_weight",
+            "source": "output:saved_weight",
+            "ports": [
+              "output:saved_weight"
+            ],
+            "cast": "uint16_t *"
+          },
+          {
+            "name": "saved_weight_elements",
+            "source": "runtime:saved_weight_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "scratch",
+            "source": "scratch:scratch",
+            "cast": "uint16_t *"
+          },
+          {
+            "name": "scratch_elements",
+            "source": "runtime:scratch_elements",
+            "value_type": "size_t"
+          },
+          {
+            "name": "rows",
+            "source": "runtime:rows",
+            "value_type": "size_t"
+          },
+          {
+            "name": "inputs",
+            "source": "runtime:inputs",
+            "value_type": "size_t"
+          },
+          {
+            "name": "outputs",
+            "source": "runtime:outputs",
+            "value_type": "size_t"
+          }
+        ]
+      },
+      "training_contract": {
+        "version": 1,
+        "layout": "contiguous",
+        "batch_policy": "fixed",
+        "return_status": "zero_success",
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "elements": "input_elements",
+            "rows": "rows",
+            "width": "inputs",
+            "flatten": true
+          },
+          {
+            "pointer": "weight",
+            "elements": "weight_elements",
+            "rows": "outputs",
+            "width": "inputs",
+            "flatten": true
+          },
+          {
+            "pointer": "output",
+            "elements": "output_elements",
+            "rows": "rows",
+            "width": "outputs",
+            "flatten": true
+          },
+          {
+            "pointer": "saved_input",
+            "elements": "saved_input_elements",
+            "rows": "rows",
+            "width": "inputs",
+            "flatten": true
+          },
+          {
+            "pointer": "saved_weight",
+            "elements": "saved_weight_elements",
+            "rows": "outputs",
+            "width": "inputs",
+            "flatten": true
+          },
+          {
+            "pointer": "scratch",
+            "elements": "scratch_elements",
+            "rows": 1,
+            "width": "scratch_elements",
+            "flatten": true
+          }
+        ]
+      },
+      "constraints": {
+        "notes": "Exact contiguous spans. Scratch in BF16 elements covers two output matrices and optional rounded bias. Reject invalid operands before publishing output. Saved buffers are undefined on failure."
+      },
+      "notes": "Reuse the checked BF16 projection on rounded FP32 master operands. Save BF16 input and weight for the mixed projection adjoint. Straight-through casts.",
+      "tests": {
+        "unit": [
+          "tests/test_v8_circuit_training_lowering.py"
+        ],
+        "oracle": "PyTorch explicit BF16 operands and output, FP32 gradients and AdamW."
+      },
+      "name": "linear_rows_bf16_train_forward",
+      "_source_file": "linear_rows_bf16_train_forward.json"
     },
     {
       "id": "linear_rows_bf16_tree64_checked",
@@ -118528,6 +122091,343 @@
       ],
       "name": "mla_yarn_step_checked",
       "_source_file": "mla_yarn_step_checked.json"
+    },
+    {
+      "id": "mlp_token_parallel_bf16_backward_mixed",
+      "op": "mlp_token_parallel_bf16_backward_mixed",
+      "operation_interface": "mlp_token_parallel_bf16_backward_mixed.v1",
+      "variant": "bf16",
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "bf16",
+          "shape": [
+            "T",
+            "aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "W_fc1",
+          "dtype": "bf16",
+          "shape": [
+            "4 * aligned_dim",
+            "aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "b_fc1",
+          "dtype": "bf16",
+          "shape": [
+            "4 * aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "W_fc2",
+          "dtype": "bf16",
+          "shape": [
+            "aligned_dim",
+            "4 * aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_output",
+          "dtype": "bf16",
+          "shape": [
+            "T",
+            "aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "d_input",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_W_fc1",
+          "dtype": "fp32",
+          "shape": [
+            "4 * aligned_dim",
+            "aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_b_fc1",
+          "dtype": "fp32",
+          "shape": [
+            "4 * aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_W_fc2",
+          "dtype": "fp32",
+          "shape": [
+            "aligned_dim",
+            "4 * aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_b_fc2",
+          "dtype": "fp32",
+          "shape": [
+            "aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [
+        {
+          "name": "scratch_fc1_pre",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "4 * aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * T * 4 * aligned_dim",
+          "lifetime": "kernel_call",
+          "alignment": 4
+        },
+        {
+          "name": "scratch_fc1_act_bf16",
+          "dtype": "bf16",
+          "shape": [
+            "T",
+            "4 * aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "2 * T * 4 * aligned_dim",
+          "lifetime": "kernel_call",
+          "alignment": 2
+        },
+        {
+          "name": "scratch_d_fc1",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "4 * aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * T * 4 * aligned_dim",
+          "lifetime": "kernel_call",
+          "alignment": 4
+        }
+      ],
+      "dims": [
+        "T",
+        "aligned_dim",
+        "num_threads"
+      ],
+      "modes": {
+        "training": true,
+        "backward": true,
+        "inference": false
+      },
+      "impl": {
+        "function": "mlp_token_parallel_bf16_backward_mixed",
+        "c_declaration": "void mlp_token_parallel_bf16_backward_mixed(const uint16_t *input, const uint16_t *W_fc1, const uint16_t *b_fc1, const uint16_t *W_fc2, const uint16_t *d_output, float *d_input, float *d_W_fc1, float *d_b_fc1, float *d_W_fc2, float *d_b_fc2, int T, int aligned_dim, int num_threads, float *scratch_fc1_pre, uint16_t *scratch_fc1_act_bf16, float *scratch_d_fc1);",
+        "sources": [
+          "src/kernels/mlp_kernels_bf16.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const uint16_t *",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "W_fc1",
+            "source": "activation:W_fc1",
+            "cast": "const uint16_t *",
+            "ports": [
+              "input:W_fc1"
+            ]
+          },
+          {
+            "name": "b_fc1",
+            "source": "activation:b_fc1",
+            "cast": "const uint16_t *",
+            "ports": [
+              "input:b_fc1"
+            ]
+          },
+          {
+            "name": "W_fc2",
+            "source": "activation:W_fc2",
+            "cast": "const uint16_t *",
+            "ports": [
+              "input:W_fc2"
+            ]
+          },
+          {
+            "name": "d_output",
+            "source": "activation:d_output",
+            "cast": "const uint16_t *",
+            "ports": [
+              "input:d_output"
+            ]
+          },
+          {
+            "name": "d_input",
+            "source": "output:d_input",
+            "cast": "float *",
+            "ports": [
+              "output:d_input"
+            ]
+          },
+          {
+            "name": "d_W_fc1",
+            "source": "output:d_W_fc1",
+            "cast": "float *",
+            "ports": [
+              "output:d_W_fc1"
+            ]
+          },
+          {
+            "name": "d_b_fc1",
+            "source": "output:d_b_fc1",
+            "cast": "float *",
+            "ports": [
+              "output:d_b_fc1"
+            ]
+          },
+          {
+            "name": "d_W_fc2",
+            "source": "output:d_W_fc2",
+            "cast": "float *",
+            "ports": [
+              "output:d_W_fc2"
+            ]
+          },
+          {
+            "name": "d_b_fc2",
+            "source": "output:d_b_fc2",
+            "cast": "float *",
+            "ports": [
+              "output:d_b_fc2"
+            ]
+          },
+          {
+            "name": "T",
+            "source": "runtime:T"
+          },
+          {
+            "name": "aligned_dim",
+            "source": "runtime:aligned_dim"
+          },
+          {
+            "name": "num_threads",
+            "source": "runtime:num_threads"
+          },
+          {
+            "name": "scratch_fc1_pre",
+            "source": "scratch:scratch_fc1_pre",
+            "cast": "float *"
+          },
+          {
+            "name": "scratch_fc1_act_bf16",
+            "source": "scratch:scratch_fc1_act_bf16",
+            "cast": "uint16_t *"
+          },
+          {
+            "name": "scratch_d_fc1",
+            "source": "scratch:scratch_d_fc1",
+            "cast": "float *"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "notes": "Recompute tanh GELU with BF16 hidden storage, return FP32 gradients. Requires 4 * aligned_dim to fit int. Thread count is a compatibility argument.",
+      "name": "mlp_token_parallel_bf16_backward_mixed",
+      "_source_file": "mlp_token_parallel_bf16_backward_mixed.json"
     },
     {
       "id": "moe_relu2_expert_backward_f32",
@@ -131408,7 +135308,7 @@
       "operation_interface": "packed_projection_backward.v1",
       "variant": "frozen_ggml_fp32",
       "quant": {
-        "weight": "q4_0|q4_1|q5_0|q5_1|q8_0|q4_k|q5_k|q6_k",
+        "weight": "q4_0|q4_1|q5_0|q5_1|q8_0|q4_k|q5_k|q6_k|mxfp4|nvfp4|bf16|nf4",
         "activation": "fp32",
         "output": "fp32"
       },
@@ -131554,7 +135454,7 @@
           "tests/test_v8_packed_lora_training.py"
         ]
       },
-      "notes": "Immutable GGML words. Frozen input VJP only. No quantized activation or parameter derivative.",
+      "notes": "Immutable packed words. GGML tag 30 stores BF16. Private tag 0x4e4634 stores FP32 absmax and 32 high-first NF4 bytes per 64 weights. Tag 40 includes an FP32 tensor multiplier before the NVFP4 blocks. Frozen input VJP only. No quantized activation or parameter derivative.",
       "name": "packed_projection_backward",
       "_source_file": "packed_projection_backward.json"
     },
@@ -131564,7 +135464,7 @@
       "operation_interface": "packed_projection_forward.v1",
       "variant": "frozen_ggml_fp32",
       "quant": {
-        "weight": "q4_0|q4_1|q5_0|q5_1|q8_0|q4_k|q5_k|q6_k",
+        "weight": "q4_0|q4_1|q5_0|q5_1|q8_0|q4_k|q5_k|q6_k|mxfp4|nvfp4|bf16|nf4",
         "activation": "fp32",
         "output": "fp32"
       },
@@ -131710,7 +135610,7 @@
           "tests/test_v8_packed_lora_training.py"
         ]
       },
-      "notes": "Immutable GGML words. Frozen input VJP only. No quantized activation or parameter derivative.",
+      "notes": "Immutable packed words. GGML tag 30 stores BF16. Private tag 0x4e4634 stores FP32 absmax and 32 high-first NF4 bytes per 64 weights. Tag 40 includes an FP32 tensor multiplier before the NVFP4 blocks. Frozen input VJP only. No quantized activation or parameter derivative.",
       "name": "packed_projection_forward",
       "_source_file": "packed_projection_forward.json"
     },
@@ -148363,6 +152263,702 @@
       "_source_file": "rmsnorm_backward.json"
     },
     {
+      "id": "rmsnorm_backward_bf16",
+      "op": "rmsnorm_backward_bf16",
+      "operation_interface": "rmsnorm_backward_bf16.v1",
+      "variant": "bf16",
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "d_output",
+          "dtype": "bf16",
+          "shape": [
+            "tokens",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "input",
+          "dtype": "bf16",
+          "shape": [
+            "tokens",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "gamma",
+          "dtype": "fp32",
+          "shape": [
+            "d_model"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "rstd_cache",
+          "dtype": "fp32",
+          "shape": [
+            "tokens"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "d_input",
+          "dtype": "bf16",
+          "shape": [
+            "tokens",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_gamma",
+          "dtype": "fp32",
+          "shape": [
+            "d_model"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "tokens",
+        "d_model",
+        "aligned_embed_dim"
+      ],
+      "modes": {
+        "training": true,
+        "backward": true,
+        "inference": false
+      },
+      "impl": {
+        "function": "rmsnorm_backward_bf16",
+        "c_declaration": "void rmsnorm_backward_bf16(const uint16_t *d_output, const uint16_t *input, const float *gamma, const float *rstd_cache, uint16_t *d_input, float *d_gamma, int tokens, int d_model, int aligned_embed_dim);",
+        "sources": [
+          "src/kernels/rmsnorm_kernels_bf16.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "d_output",
+            "source": "activation:d_output",
+            "cast": "const uint16_t *",
+            "ports": [
+              "input:d_output"
+            ]
+          },
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const uint16_t *",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "gamma",
+            "source": "activation:gamma",
+            "cast": "const float *",
+            "ports": [
+              "input:gamma"
+            ]
+          },
+          {
+            "name": "rstd_cache",
+            "source": "activation:rstd_cache",
+            "cast": "const float *",
+            "ports": [
+              "input:rstd_cache"
+            ]
+          },
+          {
+            "name": "d_input",
+            "source": "output:d_input",
+            "cast": "uint16_t *",
+            "ports": [
+              "output:d_input"
+            ]
+          },
+          {
+            "name": "d_gamma",
+            "source": "output:d_gamma",
+            "cast": "float *",
+            "ports": [
+              "output:d_gamma"
+            ]
+          },
+          {
+            "name": "tokens",
+            "source": "runtime:tokens"
+          },
+          {
+            "name": "d_model",
+            "source": "runtime:d_model"
+          },
+          {
+            "name": "aligned_embed_dim",
+            "source": "runtime:aligned_embed_dim"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "notes": "RMS normalization with FP32 scale, reciprocal RMS and scale gradient. Requires aligned_embed_dim >= d_model.",
+      "name": "rmsnorm_backward_bf16",
+      "_source_file": "rmsnorm_backward_bf16.json"
+    },
+    {
+      "id": "rmsnorm_backward_int4",
+      "op": "rmsnorm_backward_int4",
+      "operation_interface": "rmsnorm_backward_int4.v1",
+      "variant": "int4",
+      "quant": {
+        "weight": "fp32",
+        "activation": "int4",
+        "output": "int4"
+      },
+      "inputs": [
+        {
+          "name": "d_output",
+          "dtype": "u8",
+          "shape": [
+            "(tokens * aligned_embed_dim + 1) / 2"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "input",
+          "dtype": "u8",
+          "shape": [
+            "(tokens * aligned_embed_dim + 1) / 2"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "gamma",
+          "dtype": "fp32",
+          "shape": [
+            "d_model"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "rstd_cache",
+          "dtype": "fp32",
+          "shape": [
+            "tokens"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "d_input",
+          "dtype": "u8",
+          "shape": [
+            "(tokens * aligned_embed_dim + 1) / 2"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_gamma",
+          "dtype": "fp32",
+          "shape": [
+            "d_model"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [
+        {
+          "name": "scratch_d_output",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * tokens * aligned_embed_dim",
+          "lifetime": "kernel_call",
+          "alignment": 4
+        },
+        {
+          "name": "scratch_input",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * tokens * aligned_embed_dim",
+          "lifetime": "kernel_call",
+          "alignment": 4
+        },
+        {
+          "name": "scratch_d_input",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * tokens * aligned_embed_dim",
+          "lifetime": "kernel_call",
+          "alignment": 4
+        }
+      ],
+      "dims": [
+        "tokens",
+        "d_model",
+        "aligned_embed_dim"
+      ],
+      "modes": {
+        "training": true,
+        "backward": true,
+        "inference": false
+      },
+      "impl": {
+        "function": "rmsnorm_backward_int4",
+        "c_declaration": "void rmsnorm_backward_int4(const uint8_t *d_output, const uint8_t *input, const float *gamma, const float *rstd_cache, uint8_t *d_input, float *d_gamma, int tokens, int d_model, int aligned_embed_dim, float *scratch_d_output, float *scratch_input, float *scratch_d_input);",
+        "sources": [
+          "src/ckernel_strict.c",
+          "src/kernels/rmsnorm_kernels_int4.c",
+          "src/kernels/rmsnorm_kernels.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "d_output",
+            "source": "activation:d_output",
+            "cast": "const uint8_t *",
+            "ports": [
+              "input:d_output"
+            ]
+          },
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const uint8_t *",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "gamma",
+            "source": "activation:gamma",
+            "cast": "const float *",
+            "ports": [
+              "input:gamma"
+            ]
+          },
+          {
+            "name": "rstd_cache",
+            "source": "activation:rstd_cache",
+            "cast": "const float *",
+            "ports": [
+              "input:rstd_cache"
+            ]
+          },
+          {
+            "name": "d_input",
+            "source": "output:d_input",
+            "cast": "uint8_t *",
+            "ports": [
+              "output:d_input"
+            ]
+          },
+          {
+            "name": "d_gamma",
+            "source": "output:d_gamma",
+            "cast": "float *",
+            "ports": [
+              "output:d_gamma"
+            ]
+          },
+          {
+            "name": "tokens",
+            "source": "runtime:tokens"
+          },
+          {
+            "name": "d_model",
+            "source": "runtime:d_model"
+          },
+          {
+            "name": "aligned_embed_dim",
+            "source": "runtime:aligned_embed_dim"
+          },
+          {
+            "name": "scratch_d_output",
+            "source": "scratch:scratch_d_output",
+            "cast": "float *"
+          },
+          {
+            "name": "scratch_input",
+            "source": "scratch:scratch_input",
+            "cast": "float *"
+          },
+          {
+            "name": "scratch_d_input",
+            "source": "scratch:scratch_d_input",
+            "cast": "float *"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "notes": "Signed unit-scale int4 activations and upstream gradient. FP32 gamma gradient. Saturating rounded d_input. INT4 packs low nibble first across rows. Caller supplies contiguous rows and valid RMS cache.",
+      "name": "rmsnorm_backward_int4",
+      "_source_file": "rmsnorm_backward_int4.json"
+    },
+    {
+      "id": "rmsnorm_backward_int8",
+      "op": "rmsnorm_backward_int8",
+      "operation_interface": "rmsnorm_backward_int8.v1",
+      "variant": "int8",
+      "quant": {
+        "weight": "fp32",
+        "activation": "int8",
+        "output": "int8"
+      },
+      "inputs": [
+        {
+          "name": "d_output",
+          "dtype": "i8",
+          "shape": [
+            "tokens",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "input",
+          "dtype": "i8",
+          "shape": [
+            "tokens",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "gamma",
+          "dtype": "fp32",
+          "shape": [
+            "d_model"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "rstd_cache",
+          "dtype": "fp32",
+          "shape": [
+            "tokens"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "d_input",
+          "dtype": "i8",
+          "shape": [
+            "tokens",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_gamma",
+          "dtype": "fp32",
+          "shape": [
+            "d_model"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [
+        {
+          "name": "scratch_d_output",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * tokens * aligned_embed_dim",
+          "lifetime": "kernel_call",
+          "alignment": 4
+        },
+        {
+          "name": "scratch_input",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * tokens * aligned_embed_dim",
+          "lifetime": "kernel_call",
+          "alignment": 4
+        },
+        {
+          "name": "scratch_d_input",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * tokens * aligned_embed_dim",
+          "lifetime": "kernel_call",
+          "alignment": 4
+        }
+      ],
+      "dims": [
+        "tokens",
+        "d_model",
+        "aligned_embed_dim"
+      ],
+      "modes": {
+        "training": true,
+        "backward": true,
+        "inference": false
+      },
+      "impl": {
+        "function": "rmsnorm_backward_int8",
+        "c_declaration": "void rmsnorm_backward_int8(const int8_t *d_output, const int8_t *input, const float *gamma, const float *rstd_cache, int8_t *d_input, float *d_gamma, int tokens, int d_model, int aligned_embed_dim, float *scratch_d_output, float *scratch_input, float *scratch_d_input);",
+        "sources": [
+          "src/ckernel_strict.c",
+          "src/kernels/rmsnorm_kernels_int8.c",
+          "src/kernels/rmsnorm_kernels.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "d_output",
+            "source": "activation:d_output",
+            "cast": "const int8_t *",
+            "ports": [
+              "input:d_output"
+            ]
+          },
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const int8_t *",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "gamma",
+            "source": "activation:gamma",
+            "cast": "const float *",
+            "ports": [
+              "input:gamma"
+            ]
+          },
+          {
+            "name": "rstd_cache",
+            "source": "activation:rstd_cache",
+            "cast": "const float *",
+            "ports": [
+              "input:rstd_cache"
+            ]
+          },
+          {
+            "name": "d_input",
+            "source": "output:d_input",
+            "cast": "int8_t *",
+            "ports": [
+              "output:d_input"
+            ]
+          },
+          {
+            "name": "d_gamma",
+            "source": "output:d_gamma",
+            "cast": "float *",
+            "ports": [
+              "output:d_gamma"
+            ]
+          },
+          {
+            "name": "tokens",
+            "source": "runtime:tokens"
+          },
+          {
+            "name": "d_model",
+            "source": "runtime:d_model"
+          },
+          {
+            "name": "aligned_embed_dim",
+            "source": "runtime:aligned_embed_dim"
+          },
+          {
+            "name": "scratch_d_output",
+            "source": "scratch:scratch_d_output",
+            "cast": "float *"
+          },
+          {
+            "name": "scratch_input",
+            "source": "scratch:scratch_input",
+            "cast": "float *"
+          },
+          {
+            "name": "scratch_d_input",
+            "source": "scratch:scratch_d_input",
+            "cast": "float *"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "notes": "Signed unit-scale int8 activations and upstream gradient. FP32 gamma gradient. Saturating rounded d_input. INT4 packs low nibble first across rows. Caller supplies contiguous rows and valid RMS cache.",
+      "name": "rmsnorm_backward_int8",
+      "_source_file": "rmsnorm_backward_int8.json"
+    },
+    {
       "id": "rmsnorm_f32_square_f64_sum_rows_checked",
       "op": "rmsnorm_f32_square_f64_sum_rows_checked",
       "operation_interface": "rmsnorm.checked_rows.f32_square_f64_sum.v1",
@@ -151766,6 +156362,677 @@
       "notes": "Row-major compact BF16 RMSNorm. Compute (x * (1/sqrt(mean(x*x) + epsilon))) * gamma in FP32 before BF16 storage. FP32 sum order depends on compiled ISA. Output is unchanged on failure.",
       "name": "rmsnorm_rows_weighted_single_round_bf16_checked",
       "_source_file": "rmsnorm_rows_weighted_single_round_bf16_checked.json"
+    },
+    {
+      "id": "rope_backward",
+      "op": "rope_backward",
+      "operation_interface": "rope_backward.v1",
+      "variant": "fp32",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "d_out",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "num_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "cos_cache",
+          "dtype": "fp32",
+          "shape": [
+            "pos_offset + num_tokens",
+            "head_dim / 2"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "sin_cache",
+          "dtype": "fp32",
+          "shape": [
+            "pos_offset + num_tokens",
+            "head_dim / 2"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "d_x",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "num_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "num_heads",
+        "num_tokens",
+        "head_dim",
+        "aligned_head_dim",
+        "pos_offset"
+      ],
+      "modes": {
+        "training": true,
+        "backward": true,
+        "inference": false
+      },
+      "impl": {
+        "function": "rope_backward",
+        "c_declaration": "void rope_backward(const float *d_out, float *d_x, const float *cos_cache, const float *sin_cache, int num_heads, int num_tokens, int head_dim, int aligned_head_dim, int pos_offset);",
+        "sources": [
+          "src/kernels/rope_kernels.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "d_out",
+            "source": "activation:d_out",
+            "cast": "const float *",
+            "ports": [
+              "input:d_out"
+            ]
+          },
+          {
+            "name": "d_x",
+            "source": "output:d_x",
+            "cast": "float *",
+            "ports": [
+              "output:d_x"
+            ]
+          },
+          {
+            "name": "cos_cache",
+            "source": "activation:cos_cache",
+            "cast": "const float *",
+            "ports": [
+              "input:cos_cache"
+            ]
+          },
+          {
+            "name": "sin_cache",
+            "source": "activation:sin_cache",
+            "cast": "const float *",
+            "ports": [
+              "input:sin_cache"
+            ]
+          },
+          {
+            "name": "num_heads",
+            "source": "runtime:num_heads"
+          },
+          {
+            "name": "num_tokens",
+            "source": "runtime:num_tokens"
+          },
+          {
+            "name": "head_dim",
+            "source": "runtime:head_dim"
+          },
+          {
+            "name": "aligned_head_dim",
+            "source": "runtime:aligned_head_dim"
+          },
+          {
+            "name": "pos_offset",
+            "source": "runtime:pos_offset"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "notes": "Split-half RoPE. Requires even head_dim, nonnegative position offset and aligned_head_dim >= head_dim.",
+      "name": "rope_backward",
+      "_source_file": "rope_backward.json"
+    },
+    {
+      "id": "rope_backward_bf16",
+      "op": "rope_backward_bf16",
+      "operation_interface": "rope_backward_bf16.v1",
+      "variant": "bf16",
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "d_out",
+          "dtype": "bf16",
+          "shape": [
+            "num_heads",
+            "num_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "cos_cache",
+          "dtype": "fp32",
+          "shape": [
+            "pos_offset + num_tokens",
+            "head_dim / 2"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "sin_cache",
+          "dtype": "fp32",
+          "shape": [
+            "pos_offset + num_tokens",
+            "head_dim / 2"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "d_x",
+          "dtype": "bf16",
+          "shape": [
+            "num_heads",
+            "num_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [
+        {
+          "name": "scratch_d_out",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "num_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * num_heads * num_tokens * aligned_head_dim",
+          "lifetime": "kernel_call",
+          "alignment": 4
+        },
+        {
+          "name": "scratch_d_x",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "num_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * num_heads * num_tokens * aligned_head_dim",
+          "lifetime": "kernel_call",
+          "alignment": 4
+        }
+      ],
+      "dims": [
+        "num_heads",
+        "num_tokens",
+        "head_dim",
+        "aligned_head_dim",
+        "pos_offset"
+      ],
+      "modes": {
+        "training": true,
+        "backward": true,
+        "inference": false
+      },
+      "impl": {
+        "function": "rope_backward_bf16",
+        "c_declaration": "void rope_backward_bf16(const uint16_t *d_out, uint16_t *d_x, const float *cos_cache, const float *sin_cache, int num_heads, int num_tokens, int head_dim, int aligned_head_dim, int pos_offset, float *scratch_d_out, float *scratch_d_x);",
+        "sources": [
+          "src/kernels/rope_kernels_bf16.c",
+          "src/kernels/rope_kernels.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "d_out",
+            "source": "activation:d_out",
+            "cast": "const uint16_t *",
+            "ports": [
+              "input:d_out"
+            ]
+          },
+          {
+            "name": "d_x",
+            "source": "output:d_x",
+            "cast": "uint16_t *",
+            "ports": [
+              "output:d_x"
+            ]
+          },
+          {
+            "name": "cos_cache",
+            "source": "activation:cos_cache",
+            "cast": "const float *",
+            "ports": [
+              "input:cos_cache"
+            ]
+          },
+          {
+            "name": "sin_cache",
+            "source": "activation:sin_cache",
+            "cast": "const float *",
+            "ports": [
+              "input:sin_cache"
+            ]
+          },
+          {
+            "name": "num_heads",
+            "source": "runtime:num_heads"
+          },
+          {
+            "name": "num_tokens",
+            "source": "runtime:num_tokens"
+          },
+          {
+            "name": "head_dim",
+            "source": "runtime:head_dim"
+          },
+          {
+            "name": "aligned_head_dim",
+            "source": "runtime:aligned_head_dim"
+          },
+          {
+            "name": "pos_offset",
+            "source": "runtime:pos_offset"
+          },
+          {
+            "name": "scratch_d_out",
+            "source": "scratch:scratch_d_out",
+            "cast": "float *"
+          },
+          {
+            "name": "scratch_d_x",
+            "source": "scratch:scratch_d_x",
+            "cast": "float *"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "notes": "Split-half RoPE. Requires even head_dim, nonnegative position offset and aligned_head_dim >= head_dim.",
+      "name": "rope_backward_bf16",
+      "_source_file": "rope_backward_bf16.json"
+    },
+    {
+      "id": "rope_backward_qk_bf16",
+      "op": "rope_backward_qk_bf16",
+      "operation_interface": "rope_backward_qk_bf16.v1",
+      "variant": "bf16",
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "d_q_out",
+          "dtype": "bf16",
+          "shape": [
+            "num_heads",
+            "num_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_k_out",
+          "dtype": "bf16",
+          "shape": [
+            "num_kv_heads",
+            "num_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "cos_cache",
+          "dtype": "fp32",
+          "shape": [
+            "pos_offset + num_tokens",
+            "head_dim / 2"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "sin_cache",
+          "dtype": "fp32",
+          "shape": [
+            "pos_offset + num_tokens",
+            "head_dim / 2"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "d_q",
+          "dtype": "bf16",
+          "shape": [
+            "num_heads",
+            "num_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_k",
+          "dtype": "bf16",
+          "shape": [
+            "num_kv_heads",
+            "num_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [
+        {
+          "name": "scratch_dq_out",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "num_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * num_heads * num_tokens * aligned_head_dim",
+          "lifetime": "kernel_call",
+          "alignment": 4
+        },
+        {
+          "name": "scratch_dq",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "num_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * num_heads * num_tokens * aligned_head_dim",
+          "lifetime": "kernel_call",
+          "alignment": 4
+        },
+        {
+          "name": "scratch_dk_out",
+          "dtype": "fp32",
+          "shape": [
+            "num_kv_heads",
+            "num_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * num_kv_heads * num_tokens * aligned_head_dim",
+          "lifetime": "kernel_call",
+          "alignment": 4
+        },
+        {
+          "name": "scratch_dk",
+          "dtype": "fp32",
+          "shape": [
+            "num_kv_heads",
+            "num_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * num_kv_heads * num_tokens * aligned_head_dim",
+          "lifetime": "kernel_call",
+          "alignment": 4
+        }
+      ],
+      "dims": [
+        "num_heads",
+        "num_kv_heads",
+        "num_tokens",
+        "head_dim",
+        "aligned_head_dim",
+        "pos_offset"
+      ],
+      "modes": {
+        "training": true,
+        "backward": true,
+        "inference": false
+      },
+      "impl": {
+        "function": "rope_backward_qk_bf16",
+        "c_declaration": "void rope_backward_qk_bf16(const uint16_t *d_q_out, const uint16_t *d_k_out, uint16_t *d_q, uint16_t *d_k, const float *cos_cache, const float *sin_cache, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int pos_offset, float *scratch_dq_out, float *scratch_dq, float *scratch_dk_out, float *scratch_dk);",
+        "sources": [
+          "src/kernels/rope_kernels_bf16.c",
+          "src/kernels/rope_kernels.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "d_q_out",
+            "source": "activation:d_q_out",
+            "cast": "const uint16_t *",
+            "ports": [
+              "input:d_q_out"
+            ]
+          },
+          {
+            "name": "d_k_out",
+            "source": "activation:d_k_out",
+            "cast": "const uint16_t *",
+            "ports": [
+              "input:d_k_out"
+            ]
+          },
+          {
+            "name": "d_q",
+            "source": "output:d_q",
+            "cast": "uint16_t *",
+            "ports": [
+              "output:d_q"
+            ]
+          },
+          {
+            "name": "d_k",
+            "source": "output:d_k",
+            "cast": "uint16_t *",
+            "ports": [
+              "output:d_k"
+            ]
+          },
+          {
+            "name": "cos_cache",
+            "source": "activation:cos_cache",
+            "cast": "const float *",
+            "ports": [
+              "input:cos_cache"
+            ]
+          },
+          {
+            "name": "sin_cache",
+            "source": "activation:sin_cache",
+            "cast": "const float *",
+            "ports": [
+              "input:sin_cache"
+            ]
+          },
+          {
+            "name": "num_heads",
+            "source": "runtime:num_heads"
+          },
+          {
+            "name": "num_kv_heads",
+            "source": "runtime:num_kv_heads"
+          },
+          {
+            "name": "num_tokens",
+            "source": "runtime:num_tokens"
+          },
+          {
+            "name": "head_dim",
+            "source": "runtime:head_dim"
+          },
+          {
+            "name": "aligned_head_dim",
+            "source": "runtime:aligned_head_dim"
+          },
+          {
+            "name": "pos_offset",
+            "source": "runtime:pos_offset"
+          },
+          {
+            "name": "scratch_dq_out",
+            "source": "scratch:scratch_dq_out",
+            "cast": "float *"
+          },
+          {
+            "name": "scratch_dq",
+            "source": "scratch:scratch_dq",
+            "cast": "float *"
+          },
+          {
+            "name": "scratch_dk_out",
+            "source": "scratch:scratch_dk_out",
+            "cast": "float *"
+          },
+          {
+            "name": "scratch_dk",
+            "source": "scratch:scratch_dk",
+            "cast": "float *"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "notes": "Split-half Q/K RoPE with separate head counts. Requires even head_dim and nonnegative offset.",
+      "name": "rope_backward_qk_bf16",
+      "_source_file": "rope_backward_qk_bf16.json"
     },
     {
       "id": "rope_backward_qk_f32",
@@ -194068,6 +199335,366 @@
       },
       "name": "transpose_strided_f32_checked",
       "_source_file": "transpose_strided_f32_checked.json"
+    },
+    {
+      "id": "unary_bf16_train_backward",
+      "op": "unary_bf16_train_backward",
+      "operation_interface": "unary_bf16_train_backward.v1",
+      "variant": "saved_bf16",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "saved_input",
+          "dtype": "bf16",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_output",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "d_input",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "n"
+      ],
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "impl": {
+        "function": "ck_unary_bf16_train_backward",
+        "c_declaration": "int ck_unary_bf16_train_backward(const uint16_t *saved_input, const float *d_output, float *d_input, size_t n, int kind);",
+        "sources": [
+          "src/kernels/bf16_pointwise_train.c",
+          "src/kernels/bf16_checked_tensor_ops.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "saved_input",
+            "source": "activation:saved_input",
+            "cast": "const uint16_t *",
+            "ports": [
+              "input:saved_input"
+            ]
+          },
+          {
+            "name": "d_output",
+            "source": "activation:d_output",
+            "cast": "const float *",
+            "ports": [
+              "input:d_output"
+            ]
+          },
+          {
+            "name": "d_input",
+            "source": "output:d_input",
+            "cast": "float *",
+            "ports": [
+              "output:d_input"
+            ]
+          },
+          {
+            "name": "n",
+            "source": "runtime:n",
+            "value_type": "size_t"
+          },
+          {
+            "name": "kind",
+            "source": "runtime:kind"
+          }
+        ]
+      },
+      "training_contract": {
+        "version": 1,
+        "layout": "contiguous",
+        "batch_policy": "fixed",
+        "return_status": "zero_success",
+        "buffer_spans": [
+          {
+            "pointer": "saved_input",
+            "rows": 1,
+            "width": "n",
+            "flatten": true
+          },
+          {
+            "pointer": "d_output",
+            "rows": 1,
+            "width": "n",
+            "flatten": true
+          },
+          {
+            "pointer": "d_input",
+            "rows": 1,
+            "width": "n",
+            "flatten": true
+          }
+        ],
+        "scalar_bounds": {
+          "kind": {
+            "min": 1,
+            "max": 2
+          }
+        }
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "notes": "Checked BF16 inference arithmetic with FP32 master edges and straight-through rounding. Kinds in order from 1: relu2, silu.",
+      "name": "unary_bf16_train_backward",
+      "_source_file": "unary_bf16_train_backward.json"
+    },
+    {
+      "id": "unary_bf16_train_forward",
+      "op": "unary_bf16_train_forward",
+      "operation_interface": "unary_bf16_train_forward.v1",
+      "variant": "saved_bf16",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "saved_input",
+          "dtype": "bf16",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "packed",
+          "dtype": "bf16",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "stage",
+          "dtype": "bf16",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "n"
+      ],
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": false
+      },
+      "impl": {
+        "function": "ck_unary_bf16_train_forward",
+        "c_declaration": "int ck_unary_bf16_train_forward(const float *input, float *output, uint16_t *saved_input, uint16_t *packed, uint16_t *stage, size_t n, int kind);",
+        "sources": [
+          "src/kernels/bf16_pointwise_train.c",
+          "src/kernels/bf16_checked_tensor_ops.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "source": "activation:input",
+            "cast": "const float *",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float *",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "saved_input",
+            "source": "output:saved_input",
+            "cast": "uint16_t *",
+            "ports": [
+              "output:saved_input"
+            ]
+          },
+          {
+            "name": "packed",
+            "source": "output:packed",
+            "cast": "uint16_t *",
+            "ports": [
+              "output:packed"
+            ]
+          },
+          {
+            "name": "stage",
+            "source": "output:stage",
+            "cast": "uint16_t *",
+            "ports": [
+              "output:stage"
+            ]
+          },
+          {
+            "name": "n",
+            "source": "runtime:n",
+            "value_type": "size_t"
+          },
+          {
+            "name": "kind",
+            "source": "runtime:kind"
+          }
+        ]
+      },
+      "training_contract": {
+        "version": 1,
+        "layout": "contiguous",
+        "batch_policy": "fixed",
+        "return_status": "zero_success",
+        "buffer_spans": [
+          {
+            "pointer": "input",
+            "rows": 1,
+            "width": "n",
+            "flatten": true
+          },
+          {
+            "pointer": "output",
+            "rows": 1,
+            "width": "n",
+            "flatten": true
+          },
+          {
+            "pointer": "saved_input",
+            "rows": 1,
+            "width": "n",
+            "flatten": true
+          },
+          {
+            "pointer": "packed",
+            "rows": 1,
+            "width": "n",
+            "flatten": true
+          },
+          {
+            "pointer": "stage",
+            "rows": 1,
+            "width": "n",
+            "flatten": true
+          }
+        ],
+        "scalar_bounds": {
+          "kind": {
+            "min": 1,
+            "max": 2
+          }
+        }
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "notes": "Checked BF16 inference arithmetic with FP32 master edges and straight-through rounding. Kinds in order from 1: relu2, silu.",
+      "name": "unary_bf16_train_forward",
+      "_source_file": "unary_bf16_train_forward.json"
     },
     {
       "id": "video_block_mean_bf16_checked",

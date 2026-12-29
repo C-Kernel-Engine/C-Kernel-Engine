@@ -329,12 +329,18 @@ def test_muse_benchmark_rejects_drift_after_warmup(tmp_path, monkeypatch, capsys
 
     monkeypatch.setitem(sys.modules, "gguf", SimpleNamespace(GGUFReader=lambda path: None))
     monkeypatch.setattr(bench, "bind_engine", lambda path: None)
+    model = tmp_path / "model"
+    model.write_bytes(b"model")
+    library = tmp_path / "lib.so"
+    library.write_bytes(b"library")
+    database = tmp_path / "measurements.sqlite3"
     scores = np.tile(np.array([1., 2.], np.float32), (9, 1))
     ref = tmp_path / "ref"
     ref.write_text(("1 " * 9 + "pp 32 tg 8\n") * 2)
     path = tmp_path / "logits"
     scores.tofile(path)
-    monkeypatch.setattr(sys, "argv", ["benchmark", "unused", "--trials", "1",
+    monkeypatch.setattr(sys, "argv", ["benchmark", str(model), "--library", str(library),
+                                      "--database", str(database), "--trials", "1",
                                       "--reference", str(ref), "--reference-logits", str(path),
                                       "--reference-engine", "ik", "--require-quality"])
     steps = iter([*scores, *(scores * 2)])
@@ -399,7 +405,7 @@ def test_short_q4_rejects_unverified_geometry(monkeypatch):
         muse.Decoder(None, None, 512, match_q4=True)
 
 
-def test_muse_pair_alternates_order_and_separates_hashes(monkeypatch, capsys):
+def test_muse_pair_alternates_order_and_separates_hashes(tmp_path, monkeypatch, capsys):
     import json
     import sys
     from benchmarks import bench_muse_glimmer_gguf as bench
@@ -412,10 +418,16 @@ def test_muse_pair_alternates_order_and_separates_hashes(monkeypatch, capsys):
 
     monkeypatch.setitem(sys.modules, "gguf", SimpleNamespace(GGUFReader=lambda path: None))
     monkeypatch.setattr(bench, "bind_engine", lambda path: None)
+    model = tmp_path / "model"
+    model.write_bytes(b"model")
+    library = tmp_path / "lib.so"
+    library.write_bytes(b"library")
+    database = tmp_path / "measurements.sqlite3"
     monkeypatch.setattr(bench, "Decoder", decoder)
     counters = iter({1: (i * 90, i * 10)} for i in range(12))
     monkeypatch.setattr(bench, "scheduler_counts", lambda: next(counters))
-    monkeypatch.setattr(sys, "argv", ["benchmark", "unused", "--trials", "2",
+    monkeypatch.setattr(sys, "argv", ["benchmark", str(model), "--library", str(library),
+                                      "--database", str(database), "--trials", "2",
                                       "--match-q4", "--pair-default"])
     bench.main()
     report = json.loads(capsys.readouterr().out)
@@ -423,6 +435,32 @@ def test_muse_pair_alternates_order_and_separates_hashes(monkeypatch, capsys):
     assert report["repeatable"] and report["default_repeatable"] and report["paired_ids_match"]
     assert report["cke"][1]["sha256"] != report["default"][1]["sha256"]
     assert report["cke"][2]["wait_share"] == pytest.approx(.1)
+    import sqlite3
+    from contextlib import closing
+
+    with closing(sqlite3.connect(database)) as conn:
+        for key in report["trials"].values():
+            payload, = conn.execute("SELECT payload FROM runtime_trials_v1 WHERE id=?", (key,)).fetchone()
+            trial = json.loads(payload)
+            assert trial["context"]["engine"] == bench.ledger.fingerprint(library)
+            assert trial["context"]["match_q4"] and trial["context"]["paired"]
+            assert trial["evidence"]["default"] == report["default"]
+            assert len(trial["samples_seconds"]["cke"]) == 2
+            assert not trial["verified"]
+
+
+def test_muse_dual_references_preserve_ik_disagreement(tmp_path):
+    from benchmarks import bench_muse_glimmer_gguf as bench
+
+    llama, ik = tmp_path / "llama", tmp_path / "ik"
+    llama.write_text(("1 " * 9 + "pp 32 tg 8\n") * 2)
+    ik.write_text(("2 " * 9 + "pp 64 tg 16\n") * 2)
+    rows = [dict(ids=[1] * 9, pp=32, tg=8)] * 2
+    report, keys, match = bench.record(
+        rows, {"llama.cpp": llama, "ik_llama.cpp": ik}, llama, [1] * 32,
+        tmp_path / "measurements.sqlite3", library=ik)
+    assert not match and set(keys) == {"pp", "tg"}
+    assert report["llama"] == rows and report["ik_llama.cpp"][0]["ids"] == [2] * 9
 
 
 def test_short_q4_archived_replay_separates_reference_verdicts():
