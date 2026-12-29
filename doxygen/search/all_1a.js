@@ -10,7 +10,7 @@ var searchData=
   ['weight_7',['weight',['../structck__audio__conv1d__job.html#ae84102da8677850a8a77db8bc78e58d2',1,'ck_audio_conv1d_job']]],
   ['weight_5fbytes_8',['weight_bytes',['../structCKModelConfig.html#ab9893d601d7e6c7b03e255fe83b4dab7',1,'CKModelConfig::weight_bytes'],['../structCKModel.html#ad6fd0c1ac4e7a733759b86b3ff1ae0fa',1,'CKModel::weight_bytes']]],
   ['weighted_5fsum_5ff32_9',['weighted_sum_f32',['../ckernel__engine_8h.html#a6923864d9edb216c4938436cd74a4823',1,'weighted_sum_f32(float *y, const float **vectors, const float *weights, int k, int n):&#160;axpy_kernels.c'],['../axpy__kernels_8c.html#a6923864d9edb216c4938436cd74a4823',1,'weighted_sum_f32(float *y, const float **vectors, const float *weights, int k, int n):&#160;axpy_kernels.c']]],
-  ['weights_10',['weights',['../structck__bf16__projection.html#aafff9b14496c568b6eed714f48981368',1,'ck_bf16_projection']]],
+  ['weights_10',['weights',['../structck__bf16__projection.html#aafff9b14496c568b6eed714f48981368',1,'ck_bf16_projection::weights'],['../structck__direct__q4__job.html#ac2cb38480ef9cf3421cdb1e1520ee3af',1,'ck_direct_q4_job::weights']]],
   ['weights_5fbase_11',['weights_base',['../structck__bump__alloc__t.html#a02f56f6e9492c422502b8d69a9d266cc',1,'ck_bump_alloc_t']]],
   ['weights_5ffile_5fsize_12',['weights_file_size',['../structck__bump__alloc__t.html#ab1f7de12a27705ebfc6390028d494a4b',1,'ck_bump_alloc_t']]],
   ['weights_5fpath_13',['weights_path',['../structCKSessionConfigV8.html#a385dc71704e389d3c4fcc54a04951e91',1,'CKSessionConfigV8']]],

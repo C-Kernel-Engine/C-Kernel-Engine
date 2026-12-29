@@ -37,6 +37,7 @@ var annotated_dup =
     [ "ck_diffusion_seeded_request", "structck__diffusion__seeded__request.html", "structck__diffusion__seeded__request" ],
     [ "ck_diffusion_session", "structck__diffusion__session.html", "structck__diffusion__session" ],
     [ "ck_diffusion_step_bindings", "structck__diffusion__step__bindings.html", "structck__diffusion__step__bindings" ],
+    [ "ck_direct_q4_job", "structck__direct__q4__job.html", "structck__direct__q4__job" ],
     [ "ck_flow_model", "structck__flow__model.html", "structck__flow__model" ],
     [ "ck_flow_update", "structck__flow__update.html", "structck__flow__update" ],
     [ "ck_guided_flow_request", "structck__guided__flow__request.html", "structck__guided__flow__request" ],

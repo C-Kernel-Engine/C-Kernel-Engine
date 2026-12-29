@@ -1960,13 +1960,13 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno"> 2691</span>                }</div>
 <div class="line"><span class="lineno"> 2692</span><span class="preprocessor">#endif</span></div>
 <div class="line"><span class="lineno"> 2693</span>                <span class="keywordflow">for</span> (<span class="keywordtype">int</span> batch_row = 0; batch_row &lt; batch_rows; ++batch_row) {</div>
-<div class="line"><span class="lineno"> 2694</span>                    <span class="keywordtype">void</span> *activation = (uint8_t *)act_q8 +</div>
+<div class="line"><span class="lineno"> 2694</span>                    <span class="keywordtype">void</span> *<a class="code hl_enumeration" href="activation__train_8c.html#afb48c77b940e72202e88467ffd2e33ae">activation</a> = (uint8_t *)act_q8 +</div>
 <div class="line"><span class="lineno"> 2695</span>                        (<span class="keywordtype">size_t</span>)batch_row * act_q8_row_bytes;</div>
 <div class="line"><span class="lineno"> 2696</span>                    <a class="code hl_function" href="ckernel__engine_8h.html#a8a2064dd87b86a56f41b163bef7bdd9d">quantize_row_q8_k</a>(</div>
 <div class="line"><span class="lineno"> 2697</span>                        gate_up + (<span class="keywordtype">size_t</span>)batch_row *</div>
 <div class="line"><span class="lineno"> 2698</span>                            (<span class="keywordtype">size_t</span>)args-&gt;intermediate_dim,</div>
-<div class="line"><span class="lineno"> 2699</span>                        activation, args-&gt;intermediate_dim);</div>
-<div class="line"><span class="lineno"> 2700</span>                    activation_rows[batch_row] = activation;</div>
+<div class="line"><span class="lineno"> 2699</span>                        <a class="code hl_enumeration" href="activation__train_8c.html#afb48c77b940e72202e88467ffd2e33ae">activation</a>, args-&gt;intermediate_dim);</div>
+<div class="line"><span class="lineno"> 2700</span>                    activation_rows[batch_row] = <a class="code hl_enumeration" href="activation__train_8c.html#afb48c77b940e72202e88467ffd2e33ae">activation</a>;</div>
 <div class="line"><span class="lineno"> 2701</span>                }</div>
 <div class="line"><span class="lineno"> 2702</span>                <span class="keywordflow">for</span> (<span class="keywordtype">int</span> batch_row = batch_rows; batch_row &lt; 4; ++batch_row) {</div>
 <div class="line"><span class="lineno"> 2703</span>                    activation_rows[batch_row] = activation_rows[0];</div>
@@ -1992,6 +1992,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno"> 2723</span>        }</div>
 <div class="line"><span class="lineno"> 2724</span>    }</div>
 <div class="line"><span class="lineno"> 2725</span>}</div>
+<div class="ttc" id="aactivation__train_8c_html_afb48c77b940e72202e88467ffd2e33ae"><div class="ttname"><a href="activation__train_8c.html#afb48c77b940e72202e88467ffd2e33ae">activation</a></div><div class="ttdeci">activation</div><div class="ttdef"><b>Definition</b> <a href="activation__train_8c_source.html#l00009">activation_train.c:9</a></div></div>
 <div class="ttc" id="aaxpy__kernels_8c_html_a303448aab08b1fbc5ede119c7afc67bf"><div class="ttname"><a href="#a303448aab08b1fbc5ede119c7afc67bf">gemm_q5_k_q8_k_compact_rows4</a></div><div class="ttdeci">void gemm_q5_k_q8_k_compact_rows4(float *output, int output_stride, const void *weights, const void *const input_rows[4], int rows, int output_dim, int input_dim)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q5__k_8c_source.html#l01089">gemm_kernels_q5_k.c:1089</a></div></div>
 <div class="ttc" id="aaxpy__kernels_8c_html_a64251c6521b989ba693a28da1c174857"><div class="ttname"><a href="#a64251c6521b989ba693a28da1c174857">gemm_q4_k_q8_k_packed_vnni_x8_compact_order_rows4</a></div><div class="ttdeci">void gemm_q4_k_q8_k_packed_vnni_x8_compact_order_rows4(float *output, const void *weights_packed, const void *input_q8, int rows, int output_dim, int input_dim)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__q4k__q8k__vnni_8c_source.html#l01179">gemm_kernels_q4k_q8k_vnni.c:1179</a></div></div>
 <div class="ttc" id="aaxpy__kernels_8c_html_a8156ade9e48b2eb2aef905e184f026fc"><div class="ttname"><a href="#a8156ade9e48b2eb2aef905e184f026fc">ck_moe_bucket_expert_for_position</a></div><div class="ttdeci">static int ck_moe_bucket_expert_for_position(const int *offsets, int n_experts, int position)</div><div class="ttdef"><b>Definition</b> <a href="axpy__kernels_8c_source.html#l02558">axpy_kernels.c:2558</a></div></div>
@@ -3165,12 +3166,12 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno"> 3425</span>            <span class="keywordtype">float</span> *shared_output_row = shared_output +</div>
 <div class="line"><span class="lineno"> 3426</span>                (size_t)local_row * (<span class="keywordtype">size_t</span>)hidden_dim;</div>
 <div class="line"><span class="lineno"> 3427</span> </div>
-<div class="line"><span class="lineno"> 3428</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> *activation = gate_values +</div>
+<div class="line"><span class="lineno"> 3428</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> *<a class="code hl_enumeration" href="activation__train_8c.html#afb48c77b940e72202e88467ffd2e33ae">activation</a> = gate_values +</div>
 <div class="line"><span class="lineno"> 3429</span>                (size_t)local_row * (<span class="keywordtype">size_t</span>)intermediate_dim;</div>
 <div class="line"><span class="lineno"> 3430</span>            <span class="keywordflow">if</span> (activation_dtype == <a class="code hl_enumvalue" href="ckernel__dtype_8h.html#a9d2373b6c685cf9421a6fb638964aa65a56e5feef9706cd28009bf513a9448c0a">CK_DT_Q8_K</a>) {</div>
-<div class="line"><span class="lineno"> 3431</span>                <a class="code hl_function" href="ckernel__engine_8h.html#a8a2064dd87b86a56f41b163bef7bdd9d">quantize_row_q8_k</a>(activation, activation_q8_row, intermediate_dim);</div>
+<div class="line"><span class="lineno"> 3431</span>                <a class="code hl_function" href="ckernel__engine_8h.html#a8a2064dd87b86a56f41b163bef7bdd9d">quantize_row_q8_k</a>(<a class="code hl_enumeration" href="activation__train_8c.html#afb48c77b940e72202e88467ffd2e33ae">activation</a>, activation_q8_row, intermediate_dim);</div>
 <div class="line"><span class="lineno"> 3432</span>            } <span class="keywordflow">else</span> {</div>
-<div class="line"><span class="lineno"> 3433</span>                <a class="code hl_function" href="ckernel__engine_8h.html#aaed08819c4a21e49ca43bc3094022eaa">quantize_row_q8_0</a>(activation, activation_q8_row, intermediate_dim);</div>
+<div class="line"><span class="lineno"> 3433</span>                <a class="code hl_function" href="ckernel__engine_8h.html#aaed08819c4a21e49ca43bc3094022eaa">quantize_row_q8_0</a>(<a class="code hl_enumeration" href="activation__train_8c.html#afb48c77b940e72202e88467ffd2e33ae">activation</a>, activation_q8_row, intermediate_dim);</div>
 <div class="line"><span class="lineno"> 3434</span>            }</div>
 <div class="line"><span class="lineno"> 3435</span>            down_projection(</div>
 <div class="line"><span class="lineno"> 3436</span>                shared_output_row, shared_down, activation_q8_row,</div>
@@ -3761,7 +3762,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  597</span>    }</div>
 <div class="line"><span class="lineno">  598</span> </div>
 <div class="line"><span class="lineno">  599</span>    <span class="keywordtype">float</span> projection[2 * intermediate_dim];</div>
-<div class="line"><span class="lineno">  600</span>    <span class="keywordtype">float</span> activation[intermediate_dim];</div>
+<div class="line"><span class="lineno">  600</span>    <span class="keywordtype">float</span> <a class="code hl_enumeration" href="activation__train_8c.html#afb48c77b940e72202e88467ffd2e33ae">activation</a>[intermediate_dim];</div>
 <div class="line"><span class="lineno">  601</span>    <span class="keywordtype">float</span> x_stored[hidden_dim];</div>
 <div class="line"><span class="lineno">  602</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> r = 0; r &lt; rows; ++r) {</div>
 <div class="line"><span class="lineno">  603</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *x = hidden + (size_t)r * (<span class="keywordtype">size_t</span>)hidden_dim;</div>
@@ -3791,14 +3792,14 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  627</span>                    projection[intermediate_dim + i] = <a class="code hl_function" href="#a1c30e36b4ad231ae8958f26cb73eb395">ck_moe_bf16_round</a>(uv);</div>
 <div class="line"><span class="lineno">  628</span>                }</div>
 <div class="line"><span class="lineno">  629</span>                <a class="code hl_function" href="ckernel__engine_8h.html#a18063a61725eeeeb371d7c9f1e0d410d">swiglu_forward_pytorch_bf16_storage</a>(</div>
-<div class="line"><span class="lineno">  630</span>                    projection, activation, 1, intermediate_dim);</div>
+<div class="line"><span class="lineno">  630</span>                    projection, <a class="code hl_enumeration" href="activation__train_8c.html#afb48c77b940e72202e88467ffd2e33ae">activation</a>, 1, intermediate_dim);</div>
 <div class="line"><span class="lineno">  631</span> </div>
 <div class="line"><span class="lineno">  632</span>                <span class="keywordflow">for</span> (<span class="keywordtype">int</span> h = 0; h &lt; hidden_dim; ++h) {</div>
 <div class="line"><span class="lineno">  633</span>                    <span class="keywordtype">float</span> v = 0.0f;</div>
 <div class="line"><span class="lineno">  634</span>                    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; intermediate_dim; ++i) {</div>
 <div class="line"><span class="lineno">  635</span>                        v += <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(expert_down[</div>
 <div class="line"><span class="lineno">  636</span>                            <a class="code hl_function" href="#a288eaa3afb8eca1b77bf90ecbf5fed80">ck_moe_down_idx</a>(e, h, i, hidden_dim, intermediate_dim)]) *</div>
-<div class="line"><span class="lineno">  637</span>                             activation[i];</div>
+<div class="line"><span class="lineno">  637</span>                             <a class="code hl_enumeration" href="activation__train_8c.html#afb48c77b940e72202e88467ffd2e33ae">activation</a>[i];</div>
 <div class="line"><span class="lineno">  638</span>                    }</div>
 <div class="line"><span class="lineno">  639</span>                    <span class="keyword">const</span> <span class="keywordtype">float</span> down_stored = <a class="code hl_function" href="#a1c30e36b4ad231ae8958f26cb73eb395">ck_moe_bf16_round</a>(v);</div>
 <div class="line"><span class="lineno">  640</span>                    <span class="keyword">const</span> <span class="keywordtype">float</span> weighted = down_stored * route_w;</div>
@@ -4462,7 +4463,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno"> 4088</span>    }</div>
 <div class="line"><span class="lineno"> 4089</span> </div>
 <div class="line"><span class="lineno"> 4090</span>    <span class="keywordtype">float</span> x_stored[hidden_dim];</div>
-<div class="line"><span class="lineno"> 4091</span>    <span class="keywordtype">float</span> activation[intermediate_dim];</div>
+<div class="line"><span class="lineno"> 4091</span>    <span class="keywordtype">float</span> <a class="code hl_enumeration" href="activation__train_8c.html#afb48c77b940e72202e88467ffd2e33ae">activation</a>[intermediate_dim];</div>
 <div class="line"><span class="lineno"> 4092</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = row_begin; row &lt; row_end; ++row) {</div>
 <div class="line"><span class="lineno"> 4093</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *x = hidden + (size_t)row * (<span class="keywordtype">size_t</span>)hidden_dim;</div>
 <div class="line"><span class="lineno"> 4094</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *route = routed + (size_t)row * (<span class="keywordtype">size_t</span>)hidden_dim;</div>
@@ -4488,14 +4489,14 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno"> 4114</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> gate = <a class="code hl_function" href="#a1c30e36b4ad231ae8958f26cb73eb395">ck_moe_bf16_round</a>(gate_sum);</div>
 <div class="line"><span class="lineno"> 4115</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> up = <a class="code hl_function" href="#a1c30e36b4ad231ae8958f26cb73eb395">ck_moe_bf16_round</a>(up_sum);</div>
 <div class="line"><span class="lineno"> 4116</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> <a class="code hl_function" href="v6_85__simple_8c.html#a49cac1d218fc2817ed1f679a37f25f41">silu</a> = <a class="code hl_function" href="#a1c30e36b4ad231ae8958f26cb73eb395">ck_moe_bf16_round</a>(<a class="code hl_function" href="#a016bad88c138cb1af2b1bf0b5ec3d39b">ck_moe_silu_f32</a>(gate));</div>
-<div class="line"><span class="lineno"> 4117</span>            activation[i] = <a class="code hl_function" href="#a1c30e36b4ad231ae8958f26cb73eb395">ck_moe_bf16_round</a>(<a class="code hl_function" href="v6_85__simple_8c.html#a49cac1d218fc2817ed1f679a37f25f41">silu</a> * up);</div>
+<div class="line"><span class="lineno"> 4117</span>            <a class="code hl_enumeration" href="activation__train_8c.html#afb48c77b940e72202e88467ffd2e33ae">activation</a>[i] = <a class="code hl_function" href="#a1c30e36b4ad231ae8958f26cb73eb395">ck_moe_bf16_round</a>(<a class="code hl_function" href="v6_85__simple_8c.html#a49cac1d218fc2817ed1f679a37f25f41">silu</a> * up);</div>
 <div class="line"><span class="lineno"> 4118</span>        }</div>
 <div class="line"><span class="lineno"> 4119</span>        <span class="keywordflow">for</span> (<span class="keywordtype">int</span> h = 0; h &lt; hidden_dim; ++h) {</div>
 <div class="line"><span class="lineno"> 4120</span>            <span class="keywordtype">float</span> down_sum = 0.0f;</div>
 <div class="line"><span class="lineno"> 4121</span>            <span class="keyword">const</span> <span class="keywordtype">size_t</span> base = (size_t)h * (<span class="keywordtype">size_t</span>)intermediate_dim;</div>
 <div class="line"><span class="lineno"> 4122</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> i = 0; i &lt; intermediate_dim; ++i) {</div>
 <div class="line"><span class="lineno"> 4123</span>                down_sum += <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(shared_down[base + (<span class="keywordtype">size_t</span>)i]) *</div>
-<div class="line"><span class="lineno"> 4124</span>                    activation[i];</div>
+<div class="line"><span class="lineno"> 4124</span>                    <a class="code hl_enumeration" href="activation__train_8c.html#afb48c77b940e72202e88467ffd2e33ae">activation</a>[i];</div>
 <div class="line"><span class="lineno"> 4125</span>            }</div>
 <div class="line"><span class="lineno"> 4126</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> shared = <a class="code hl_function" href="#a1c30e36b4ad231ae8958f26cb73eb395">ck_moe_bf16_round</a>(down_sum);</div>
 <div class="line"><span class="lineno"> 4127</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> routed_value = <a class="code hl_function" href="#a1c30e36b4ad231ae8958f26cb73eb395">ck_moe_bf16_round</a>(route[h]);</div>
@@ -4708,7 +4709,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno"> 4183</span>    uint8_t *cursor = (uint8_t *)workspace;</div>
 <div class="line"><span class="lineno"> 4184</span>    <span class="keywordtype">float</span> *gate_output = (<span class="keywordtype">float</span> *)cursor; cursor += 4u * r * i;</div>
 <div class="line"><span class="lineno"> 4185</span>    <span class="keywordtype">float</span> *up_output = (<span class="keywordtype">float</span> *)cursor; cursor += 4u * r * i;</div>
-<div class="line"><span class="lineno"> 4186</span>    <span class="keywordtype">float</span> *activation = (<span class="keywordtype">float</span> *)cursor; cursor += 4u * r * i;</div>
+<div class="line"><span class="lineno"> 4186</span>    <span class="keywordtype">float</span> *<a class="code hl_enumeration" href="activation__train_8c.html#afb48c77b940e72202e88467ffd2e33ae">activation</a> = (<span class="keywordtype">float</span> *)cursor; cursor += 4u * r * i;</div>
 <div class="line"><span class="lineno"> 4187</span>    <span class="keywordtype">float</span> *shared_output = (<span class="keywordtype">float</span> *)cursor; cursor += 4u * r * h;</div>
 <div class="line"><span class="lineno"> 4188</span>    uint16_t *stage_input = (uint16_t *)cursor;</div>
 <div class="line"><span class="lineno"> 4189</span>    cursor += 2u * r * stage_width;</div>
@@ -4728,10 +4729,10 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno"> 4203</span>        memcpy(projection, gate_output + (<span class="keywordtype">size_t</span>)row * i, 4u * i);</div>
 <div class="line"><span class="lineno"> 4204</span>        memcpy(projection + i, up_output + (<span class="keywordtype">size_t</span>)row * i, 4u * i);</div>
 <div class="line"><span class="lineno"> 4205</span>        <a class="code hl_function" href="ckernel__engine_8h.html#a18063a61725eeeeb371d7c9f1e0d410d">swiglu_forward_pytorch_bf16_storage</a>(</div>
-<div class="line"><span class="lineno"> 4206</span>            projection, activation + (<span class="keywordtype">size_t</span>)row * i, 1, intermediate_dim);</div>
+<div class="line"><span class="lineno"> 4206</span>            projection, <a class="code hl_enumeration" href="activation__train_8c.html#afb48c77b940e72202e88467ffd2e33ae">activation</a> + (<span class="keywordtype">size_t</span>)row * i, 1, intermediate_dim);</div>
 <div class="line"><span class="lineno"> 4207</span>    }</div>
 <div class="line"><span class="lineno"> 4208</span>    <a class="code hl_function" href="ckernel__engine_8h.html#a3074211a5332a2d3ba8cee995695163d">gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage_workspace</a>(</div>
-<div class="line"><span class="lineno"> 4209</span>        activation, shared_down, NULL, shared_output, rows, hidden_dim,</div>
+<div class="line"><span class="lineno"> 4209</span>        <a class="code hl_enumeration" href="activation__train_8c.html#afb48c77b940e72202e88467ffd2e33ae">activation</a>, shared_down, NULL, shared_output, rows, hidden_dim,</div>
 <div class="line"><span class="lineno"> 4210</span>        intermediate_dim, stage_input, 2u * r * i,</div>
 <div class="line"><span class="lineno"> 4211</span>        stage_output, 2u * r * h, NULL, 0);</div>
 <div class="line"><span class="lineno"> 4212</span> </div>
@@ -4745,9 +4746,9 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno"> 4220</span>    }</div>
 <div class="line"><span class="lineno"> 4221</span>    <span class="keywordflow">return</span> 0;</div>
 <div class="line"><span class="lineno"> 4222</span>}</div>
-<div class="ttc" id="ackernel__engine_8h_html_a3074211a5332a2d3ba8cee995695163d"><div class="ttname"><a href="ckernel__engine_8h.html#a3074211a5332a2d3ba8cee995695163d">gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage_workspace</a></div><div class="ttdeci">void gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage_workspace(const float *A, const void *B, const float *bias, float *C, int M, int N, int K, uint16_t *input_bf16, size_t input_bf16_bytes, uint16_t *output_bf16, size_t output_bf16_bytes, uint16_t *bias_bf16, size_t bias_bf16_bytes)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__bf16_8c_source.html#l01704">gemm_kernels_bf16.c:1704</a></div></div>
+<div class="ttc" id="ackernel__engine_8h_html_a3074211a5332a2d3ba8cee995695163d"><div class="ttname"><a href="ckernel__engine_8h.html#a3074211a5332a2d3ba8cee995695163d">gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage_workspace</a></div><div class="ttdeci">void gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage_workspace(const float *A, const void *B, const float *bias, float *C, int M, int N, int K, uint16_t *input_bf16, size_t input_bf16_bytes, uint16_t *output_bf16, size_t output_bf16_bytes, uint16_t *bias_bf16, size_t bias_bf16_bytes)</div><div class="ttdef"><b>Definition</b> <a href="gemm__kernels__bf16_8c_source.html#l01777">gemm_kernels_bf16.c:1777</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="axpy__kernels_8c_source.html#l00440">ck_moe_bf16_round()</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l01704">gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage_workspace()</a>, and <a class="el" href="swiglu__kernels_8c_source.html#l00861">swiglu_forward_pytorch_bf16_storage()</a>.</p>
+<p class="reference">References <a class="el" href="axpy__kernels_8c_source.html#l00440">ck_moe_bf16_round()</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l01777">gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage_workspace()</a>, and <a class="el" href="swiglu__kernels_8c_source.html#l00861">swiglu_forward_pytorch_bf16_storage()</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="axpy__kernels_8c_source.html#l04224">farskip_swiglu_shared_combine_pytorch_onednn_3_12_bf16_storage_checked()</a>.</p>
 
@@ -6780,7 +6781,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  724</span>    <span class="keywordtype">float</span> *gate_output = (<span class="keywordtype">float</span> *)cursor; cursor += 4u * r * i;</div>
 <div class="line"><span class="lineno">  725</span>    <span class="keywordtype">float</span> *up_output = (<span class="keywordtype">float</span> *)cursor; cursor += 4u * r * i;</div>
 <div class="line"><span class="lineno">  726</span>    <span class="keywordtype">float</span> *projection = (<span class="keywordtype">float</span> *)cursor; cursor += 8u * i;</div>
-<div class="line"><span class="lineno">  727</span>    <span class="keywordtype">float</span> *activation = (<span class="keywordtype">float</span> *)cursor; cursor += 4u * r * i;</div>
+<div class="line"><span class="lineno">  727</span>    <span class="keywordtype">float</span> *<a class="code hl_enumeration" href="activation__train_8c.html#afb48c77b940e72202e88467ffd2e33ae">activation</a> = (<span class="keywordtype">float</span> *)cursor; cursor += 4u * r * i;</div>
 <div class="line"><span class="lineno">  728</span>    <span class="keywordtype">float</span> *expert_output = (<span class="keywordtype">float</span> *)cursor; cursor += 4u * r * h;</div>
 <div class="line"><span class="lineno">  729</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> stage_width = h &gt; i ? h : i;</div>
 <div class="line"><span class="lineno">  730</span>    uint16_t *stage_input = (uint16_t *)cursor;</div>
@@ -6824,10 +6825,10 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  768</span>            memcpy(projection + i, up_output + (<span class="keywordtype">size_t</span>)row * i,</div>
 <div class="line"><span class="lineno">  769</span>                   i * <span class="keyword">sizeof</span>(<span class="keywordtype">float</span>));</div>
 <div class="line"><span class="lineno">  770</span>            <a class="code hl_function" href="ckernel__engine_8h.html#a18063a61725eeeeb371d7c9f1e0d410d">swiglu_forward_pytorch_bf16_storage</a>(</div>
-<div class="line"><span class="lineno">  771</span>                projection, activation + (<span class="keywordtype">size_t</span>)row * i, 1, intermediate_dim);</div>
+<div class="line"><span class="lineno">  771</span>                projection, <a class="code hl_enumeration" href="activation__train_8c.html#afb48c77b940e72202e88467ffd2e33ae">activation</a> + (<span class="keywordtype">size_t</span>)row * i, 1, intermediate_dim);</div>
 <div class="line"><span class="lineno">  772</span>        }</div>
 <div class="line"><span class="lineno">  773</span>        <a class="code hl_function" href="ckernel__engine_8h.html#a3074211a5332a2d3ba8cee995695163d">gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage_workspace</a>(</div>
-<div class="line"><span class="lineno">  774</span>            activation, expert_down + (<span class="keywordtype">size_t</span>)e * down_stride, NULL,</div>
+<div class="line"><span class="lineno">  774</span>            <a class="code hl_enumeration" href="activation__train_8c.html#afb48c77b940e72202e88467ffd2e33ae">activation</a>, expert_down + (<span class="keywordtype">size_t</span>)e * down_stride, NULL,</div>
 <div class="line"><span class="lineno">  775</span>            expert_output, <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>, hidden_dim, intermediate_dim,</div>
 <div class="line"><span class="lineno">  776</span>            stage_input, 2u * grouped * i,</div>
 <div class="line"><span class="lineno">  777</span>            stage_output, 2u * grouped * h, NULL, 0);</div>
@@ -6848,7 +6849,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  792</span>}</div>
 <div class="ttc" id="atrue__bpe_8h_html_a285d5f1034d0ed4a1f78c79ebaecee31"><div class="ttname"><a href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00221">true_bpe.h:221</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="axpy__kernels_8c_source.html#l00440">ck_moe_bf16_round()</a>, <a class="el" href="true__bpe_8h_source.html#l00221">count</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l01704">gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage_workspace()</a>, <a class="el" href="checked__diffusion__session_8c_source.html#l00034">slot()</a>, and <a class="el" href="swiglu__kernels_8c_source.html#l00861">swiglu_forward_pytorch_bf16_storage()</a>.</p>
+<p class="reference">References <a class="el" href="axpy__kernels_8c_source.html#l00440">ck_moe_bf16_round()</a>, <a class="el" href="true__bpe_8h_source.html#l00221">count</a>, <a class="el" href="gemm__kernels__bf16_8c_source.html#l01777">gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage_workspace()</a>, <a class="el" href="checked__diffusion__session_8c_source.html#l00034">slot()</a>, and <a class="el" href="swiglu__kernels_8c_source.html#l00861">swiglu_forward_pytorch_bf16_storage()</a>.</p>
 
 <p class="reference">Referenced by <a class="el" href="axpy__kernels_8c_source.html#l00794">moe_swiglu_expert_forward_pytorch_onednn_3_12_bf16_storage_checked()</a>.</p>
 
@@ -8866,7 +8867,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  830</span>    }</div>
 <div class="line"><span class="lineno">  831</span> </div>
 <div class="line"><span class="lineno">  832</span>    <span class="keywordtype">float</span> projection[2 * intermediate_dim];</div>
-<div class="line"><span class="lineno">  833</span>    <span class="keywordtype">float</span> activation[intermediate_dim];</div>
+<div class="line"><span class="lineno">  833</span>    <span class="keywordtype">float</span> <a class="code hl_enumeration" href="activation__train_8c.html#afb48c77b940e72202e88467ffd2e33ae">activation</a>[intermediate_dim];</div>
 <div class="line"><span class="lineno">  834</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> packed_expert_stride =</div>
 <div class="line"><span class="lineno">  835</span>        (size_t)2 * (<span class="keywordtype">size_t</span>)intermediate_dim * (size_t)hidden_dim;</div>
 <div class="line"><span class="lineno">  836</span>    <span class="keyword">const</span> <span class="keywordtype">size_t</span> packed_up_offset =</div>
@@ -8910,7 +8911,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  874</span>                        <a class="code hl_function" href="#a1c30e36b4ad231ae8958f26cb73eb395">ck_moe_bf16_round</a>(up_value);</div>
 <div class="line"><span class="lineno">  875</span>                }</div>
 <div class="line"><span class="lineno">  876</span>                <a class="code hl_function" href="ckernel__engine_8h.html#a18063a61725eeeeb371d7c9f1e0d410d">swiglu_forward_pytorch_bf16_storage</a>(</div>
-<div class="line"><span class="lineno">  877</span>                    projection, activation, 1, intermediate_dim);</div>
+<div class="line"><span class="lineno">  877</span>                    projection, <a class="code hl_enumeration" href="activation__train_8c.html#afb48c77b940e72202e88467ffd2e33ae">activation</a>, 1, intermediate_dim);</div>
 <div class="line"><span class="lineno">  878</span> </div>
 <div class="line"><span class="lineno">  879</span>                <span class="keyword">const</span> <span class="keywordtype">float</span> route_weight =</div>
 <div class="line"><span class="lineno">  880</span>                    <a class="code hl_function" href="#a1c30e36b4ad231ae8958f26cb73eb395">ck_moe_bf16_round</a>(routing_weights[route_index]);</div>
@@ -8922,7 +8923,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno">  886</span>                        value += <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(expert_down[</div>
 <div class="line"><span class="lineno">  887</span>                            <a class="code hl_function" href="#a288eaa3afb8eca1b77bf90ecbf5fed80">ck_moe_down_idx</a>(expert, hidden_col, intermediate,</div>
 <div class="line"><span class="lineno">  888</span>                                            hidden_dim, intermediate_dim)]) *</div>
-<div class="line"><span class="lineno">  889</span>                                 activation[intermediate];</div>
+<div class="line"><span class="lineno">  889</span>                                 <a class="code hl_enumeration" href="activation__train_8c.html#afb48c77b940e72202e88467ffd2e33ae">activation</a>[intermediate];</div>
 <div class="line"><span class="lineno">  890</span>                    }</div>
 <div class="line"><span class="lineno">  891</span>                    <span class="keyword">const</span> <span class="keywordtype">float</span> down_stored = <a class="code hl_function" href="#a1c30e36b4ad231ae8958f26cb73eb395">ck_moe_bf16_round</a>(value);</div>
 <div class="line"><span class="lineno">  892</span>                    <span class="keyword">const</span> <span class="keywordtype">float</span> weighted = <a class="code hl_function" href="#a1c30e36b4ad231ae8958f26cb73eb395">ck_moe_bf16_round</a>(</div>
@@ -9298,7 +9299,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno"> 3904</span>        <span class="keywordflow">return</span>;</div>
 <div class="line"><span class="lineno"> 3905</span>    }</div>
 <div class="line"><span class="lineno"> 3906</span> </div>
-<div class="line"><span class="lineno"> 3907</span>    <span class="keywordtype">float</span> activation[intermediate_dim];</div>
+<div class="line"><span class="lineno"> 3907</span>    <span class="keywordtype">float</span> <a class="code hl_enumeration" href="activation__train_8c.html#afb48c77b940e72202e88467ffd2e33ae">activation</a>[intermediate_dim];</div>
 <div class="line"><span class="lineno"> 3908</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = row_begin; row &lt; row_end; ++row) {</div>
 <div class="line"><span class="lineno"> 3909</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *x = hidden + (size_t)row * (<span class="keywordtype">size_t</span>)hidden_dim;</div>
 <div class="line"><span class="lineno"> 3910</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> *route = routed</div>
@@ -9323,7 +9324,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno"> 3929</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> up_value = <a class="code hl_function" href="#a1c30e36b4ad231ae8958f26cb73eb395">ck_moe_bf16_round</a>(up_sum);</div>
 <div class="line"><span class="lineno"> 3930</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> <a class="code hl_function" href="v6_85__simple_8c.html#a49cac1d218fc2817ed1f679a37f25f41">silu</a> = <a class="code hl_function" href="#a1c30e36b4ad231ae8958f26cb73eb395">ck_moe_bf16_round</a>(</div>
 <div class="line"><span class="lineno"> 3931</span>                <a class="code hl_function" href="#a016bad88c138cb1af2b1bf0b5ec3d39b">ck_moe_silu_f32</a>(gate_value));</div>
-<div class="line"><span class="lineno"> 3932</span>            activation[intermediate] = <a class="code hl_function" href="#a1c30e36b4ad231ae8958f26cb73eb395">ck_moe_bf16_round</a>(<a class="code hl_function" href="v6_85__simple_8c.html#a49cac1d218fc2817ed1f679a37f25f41">silu</a> * up_value);</div>
+<div class="line"><span class="lineno"> 3932</span>            <a class="code hl_enumeration" href="activation__train_8c.html#afb48c77b940e72202e88467ffd2e33ae">activation</a>[intermediate] = <a class="code hl_function" href="#a1c30e36b4ad231ae8958f26cb73eb395">ck_moe_bf16_round</a>(<a class="code hl_function" href="v6_85__simple_8c.html#a49cac1d218fc2817ed1f679a37f25f41">silu</a> * up_value);</div>
 <div class="line"><span class="lineno"> 3933</span>        }</div>
 <div class="line"><span class="lineno"> 3934</span> </div>
 <div class="line"><span class="lineno"> 3935</span>        <span class="keywordtype">float</span> router_sum = 0.0f;</div>
@@ -9342,7 +9343,7 @@ CK-ENGINE KERNEL RULES:</h1>
 <div class="line"><span class="lineno"> 3948</span>                 ++intermediate) {</div>
 <div class="line"><span class="lineno"> 3949</span>                down_sum += <a class="code hl_function" href="bf16__utils_8h.html#a314c3970fd5e2770d19b1bb49aefcf94">bf16_to_float</a>(</div>
 <div class="line"><span class="lineno"> 3950</span>                    shared_down[weight_base + (<span class="keywordtype">size_t</span>)intermediate]) *</div>
-<div class="line"><span class="lineno"> 3951</span>                    activation[intermediate];</div>
+<div class="line"><span class="lineno"> 3951</span>                    <a class="code hl_enumeration" href="activation__train_8c.html#afb48c77b940e72202e88467ffd2e33ae">activation</a>[intermediate];</div>
 <div class="line"><span class="lineno"> 3952</span>            }</div>
 <div class="line"><span class="lineno"> 3953</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> shared = <a class="code hl_function" href="#a1c30e36b4ad231ae8958f26cb73eb395">ck_moe_bf16_round</a>(down_sum);</div>
 <div class="line"><span class="lineno"> 3954</span>            <span class="keyword">const</span> <span class="keywordtype">float</span> gated_shared = <a class="code hl_function" href="#a1c30e36b4ad231ae8958f26cb73eb395">ck_moe_bf16_round</a>(shared * shared_scale);</div>

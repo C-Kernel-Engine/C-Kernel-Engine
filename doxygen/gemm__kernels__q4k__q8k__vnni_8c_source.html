@@ -594,7 +594,7 @@ $(function(){initNavTree('gemm__kernels__q4k__q8k__vnni_8c_source.html','',''); 
 <div class="line"><a id="l00452" name="l00452"></a><span class="lineno">  452</span>        <span class="keyword">const</span> block_q4_K_packed_meta_x16 *weights,</div>
 <div class="line"><a id="l00453" name="l00453"></a><span class="lineno">  453</span>        <span class="keywordtype">int</span> blocks_per_row,</div>
 <div class="line"><a id="l00454" name="l00454"></a><span class="lineno">  454</span>        <span class="keywordtype">int</span> lane,</div>
-<div class="line"><a id="l00455" name="l00455"></a><span class="lineno">  455</span>        <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q8__K.html">block_q8_K</a> *activation)</div>
+<div class="line"><a id="l00455" name="l00455"></a><span class="lineno">  455</span>        <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q8__K.html">block_q8_K</a> *<a class="code hl_enumeration" href="activation__train_8c.html#afb48c77b940e72202e88467ffd2e33ae">activation</a>)</div>
 <div class="line"><a id="l00456" name="l00456"></a><span class="lineno">  456</span>{</div>
 <div class="line"><a id="l00457" name="l00457"></a><span class="lineno">  457</span>    __m256 acc = _mm256_setzero_ps();</div>
 <div class="line"><a id="l00458" name="l00458"></a><span class="lineno">  458</span>    __m128 acc_min = _mm_setzero_ps();</div>
@@ -602,7 +602,7 @@ $(function(){initNavTree('gemm__kernels__q4k__q8k__vnni_8c_source.html','',''); 
 <div class="line"><a id="l00460" name="l00460"></a><span class="lineno">  460</span> </div>
 <div class="line"><a id="l00461" name="l00461"></a><span class="lineno">  461</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> block = 0; block &lt; blocks_per_row; ++block) {</div>
 <div class="line"><a id="l00462" name="l00462"></a><span class="lineno">  462</span>        <span class="keyword">const</span> block_q4_K_packed_meta_x16 *w = &amp;weights[block];</div>
-<div class="line"><a id="l00463" name="l00463"></a><span class="lineno">  463</span>        <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q8__K.html">block_q8_K</a> *x = &amp;activation[block];</div>
+<div class="line"><a id="l00463" name="l00463"></a><span class="lineno">  463</span>        <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q8__K.html">block_q8_K</a> *x = &amp;<a class="code hl_enumeration" href="activation__train_8c.html#afb48c77b940e72202e88467ffd2e33ae">activation</a>[block];</div>
 <div class="line"><a id="l00464" name="l00464"></a><span class="lineno">  464</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> d = <a class="code hl_define" href="ckernel__quant_8h.html#a7edd411b02255eed928c775b91396c2a">CK_FP16_TO_FP32</a>(w-&gt;d[lane]) * x-&gt;<a class="code hl_variable" href="structblock__q8__K.html#abb47e300e16fb14224979b2538edb966">d</a>;</div>
 <div class="line"><a id="l00465" name="l00465"></a><span class="lineno">  465</span>        <span class="keyword">const</span> <span class="keywordtype">float</span> dmin = -<a class="code hl_define" href="ckernel__quant_8h.html#a7edd411b02255eed928c775b91396c2a">CK_FP16_TO_FP32</a>(w-&gt;dmin[lane]) * x-&gt;<a class="code hl_variable" href="structblock__q8__K.html#abb47e300e16fb14224979b2538edb966">d</a>;</div>
 <div class="line"><a id="l00466" name="l00466"></a><span class="lineno">  466</span> </div>
@@ -1473,12 +1473,12 @@ $(function(){initNavTree('gemm__kernels__q4k__q8k__vnni_8c_source.html','',''); 
 <div class="line"><a id="l01290" name="l01290"></a><span class="lineno"> 1290</span>                <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; row_count; ++row) {</div>
 <div class="line"><a id="l01291" name="l01291"></a><span class="lineno"> 1291</span>                    int32_t q8_lo_word;</div>
 <div class="line"><a id="l01292" name="l01292"></a><span class="lineno"> 1292</span>                    int32_t q8_hi_word;</div>
-<div class="line"><a id="l01293" name="l01293"></a><span class="lineno"> 1293</span>                    <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q8__K.html">block_q8_K</a> *activation = x[row_base + row];</div>
+<div class="line"><a id="l01293" name="l01293"></a><span class="lineno"> 1293</span>                    <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q8__K.html">block_q8_K</a> *<a class="code hl_enumeration" href="activation__train_8c.html#afb48c77b940e72202e88467ffd2e33ae">activation</a> = x[row_base + row];</div>
 <div class="line"><a id="l01294" name="l01294"></a><span class="lineno"> 1294</span>                    memcpy(&amp;q8_lo_word,</div>
-<div class="line"><a id="l01295" name="l01295"></a><span class="lineno"> 1295</span>                           activation-&gt;<a class="code hl_variable" href="structblock__q8__K.html#ac7219c4dba2b1f4192beca610a3999fc">qs</a> + j + segment * 4,</div>
+<div class="line"><a id="l01295" name="l01295"></a><span class="lineno"> 1295</span>                           <a class="code hl_enumeration" href="activation__train_8c.html#afb48c77b940e72202e88467ffd2e33ae">activation</a>-&gt;qs + j + segment * 4,</div>
 <div class="line"><a id="l01296" name="l01296"></a><span class="lineno"> 1296</span>                           <span class="keyword">sizeof</span>(q8_lo_word));</div>
 <div class="line"><a id="l01297" name="l01297"></a><span class="lineno"> 1297</span>                    memcpy(&amp;q8_hi_word,</div>
-<div class="line"><a id="l01298" name="l01298"></a><span class="lineno"> 1298</span>                           activation-&gt;<a class="code hl_variable" href="structblock__q8__K.html#ac7219c4dba2b1f4192beca610a3999fc">qs</a> + j + 32 + segment * 4,</div>
+<div class="line"><a id="l01298" name="l01298"></a><span class="lineno"> 1298</span>                           <a class="code hl_enumeration" href="activation__train_8c.html#afb48c77b940e72202e88467ffd2e33ae">activation</a>-&gt;qs + j + 32 + segment * 4,</div>
 <div class="line"><a id="l01299" name="l01299"></a><span class="lineno"> 1299</span>                           <span class="keyword">sizeof</span>(q8_hi_word));</div>
 <div class="line"><a id="l01300" name="l01300"></a><span class="lineno"> 1300</span>                    sum_lo[row] = _mm512_dpbusd_epi32(</div>
 <div class="line"><a id="l01301" name="l01301"></a><span class="lineno"> 1301</span>                            sum_lo[row], q4_lo,</div>
@@ -1490,23 +1490,23 @@ $(function(){initNavTree('gemm__kernels__q4k__q8k__vnni_8c_source.html','',''); 
 <div class="line"><a id="l01307" name="l01307"></a><span class="lineno"> 1307</span>            }</div>
 <div class="line"><a id="l01308" name="l01308"></a><span class="lineno"> 1308</span> </div>
 <div class="line"><a id="l01309" name="l01309"></a><span class="lineno"> 1309</span>            <span class="keywordflow">for</span> (<span class="keywordtype">int</span> row = 0; row &lt; row_count; ++row) {</div>
-<div class="line"><a id="l01310" name="l01310"></a><span class="lineno"> 1310</span>                <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q8__K.html">block_q8_K</a> *activation = x[row_base + row];</div>
+<div class="line"><a id="l01310" name="l01310"></a><span class="lineno"> 1310</span>                <span class="keyword">const</span> <a class="code hl_struct" href="structblock__q8__K.html">block_q8_K</a> *<a class="code hl_enumeration" href="activation__train_8c.html#afb48c77b940e72202e88467ffd2e33ae">activation</a> = x[row_base + row];</div>
 <div class="line"><a id="l01311" name="l01311"></a><span class="lineno"> 1311</span>                <span class="keyword">const</span> __m512i weighted = _mm512_add_epi32(</div>
 <div class="line"><a id="l01312" name="l01312"></a><span class="lineno"> 1312</span>                        _mm512_mullo_epi32(sum_lo[row], scale_lo),</div>
 <div class="line"><a id="l01313" name="l01313"></a><span class="lineno"> 1313</span>                        _mm512_mullo_epi32(sum_hi[row], scale_hi));</div>
 <div class="line"><a id="l01314" name="l01314"></a><span class="lineno"> 1314</span>                <span class="keyword">const</span> int32_t bsum_lo =</div>
-<div class="line"><a id="l01315" name="l01315"></a><span class="lineno"> 1315</span>                        (int32_t)activation-&gt;<a class="code hl_variable" href="structblock__q8__K.html#ad3e3b87f42780053e576d03c01ac4176">bsums</a>[j / 16] +</div>
-<div class="line"><a id="l01316" name="l01316"></a><span class="lineno"> 1316</span>                        (int32_t)activation-&gt;<a class="code hl_variable" href="structblock__q8__K.html#ad3e3b87f42780053e576d03c01ac4176">bsums</a>[j / 16 + 1];</div>
+<div class="line"><a id="l01315" name="l01315"></a><span class="lineno"> 1315</span>                        (int32_t)<a class="code hl_enumeration" href="activation__train_8c.html#afb48c77b940e72202e88467ffd2e33ae">activation</a>-&gt;bsums[j / 16] +</div>
+<div class="line"><a id="l01316" name="l01316"></a><span class="lineno"> 1316</span>                        (int32_t)<a class="code hl_enumeration" href="activation__train_8c.html#afb48c77b940e72202e88467ffd2e33ae">activation</a>-&gt;bsums[j / 16 + 1];</div>
 <div class="line"><a id="l01317" name="l01317"></a><span class="lineno"> 1317</span>                <span class="keyword">const</span> int32_t bsum_hi =</div>
-<div class="line"><a id="l01318" name="l01318"></a><span class="lineno"> 1318</span>                        (int32_t)activation-&gt;<a class="code hl_variable" href="structblock__q8__K.html#ad3e3b87f42780053e576d03c01ac4176">bsums</a>[(j + 32) / 16] +</div>
-<div class="line"><a id="l01319" name="l01319"></a><span class="lineno"> 1319</span>                        (int32_t)activation-&gt;<a class="code hl_variable" href="structblock__q8__K.html#ad3e3b87f42780053e576d03c01ac4176">bsums</a>[(j + 32) / 16 + 1];</div>
+<div class="line"><a id="l01318" name="l01318"></a><span class="lineno"> 1318</span>                        (int32_t)<a class="code hl_enumeration" href="activation__train_8c.html#afb48c77b940e72202e88467ffd2e33ae">activation</a>-&gt;bsums[(j + 32) / 16] +</div>
+<div class="line"><a id="l01319" name="l01319"></a><span class="lineno"> 1319</span>                        (int32_t)<a class="code hl_enumeration" href="activation__train_8c.html#afb48c77b940e72202e88467ffd2e33ae">activation</a>-&gt;bsums[(j + 32) / 16 + 1];</div>
 <div class="line"><a id="l01320" name="l01320"></a><span class="lineno"> 1320</span>                <span class="keyword">const</span> __m512i weighted_min = _mm512_add_epi32(</div>
 <div class="line"><a id="l01321" name="l01321"></a><span class="lineno"> 1321</span>                        _mm512_mullo_epi32(</div>
 <div class="line"><a id="l01322" name="l01322"></a><span class="lineno"> 1322</span>                                min_lo, _mm512_set1_epi32(bsum_lo)),</div>
 <div class="line"><a id="l01323" name="l01323"></a><span class="lineno"> 1323</span>                        _mm512_mullo_epi32(</div>
 <div class="line"><a id="l01324" name="l01324"></a><span class="lineno"> 1324</span>                                min_hi, _mm512_set1_epi32(bsum_hi)));</div>
 <div class="line"><a id="l01325" name="l01325"></a><span class="lineno"> 1325</span>                <span class="keyword">const</span> __m512 row_scale =</div>
-<div class="line"><a id="l01326" name="l01326"></a><span class="lineno"> 1326</span>                        _mm512_set1_ps(activation-&gt;<a class="code hl_variable" href="structblock__q8__K.html#abb47e300e16fb14224979b2538edb966">d</a>);</div>
+<div class="line"><a id="l01326" name="l01326"></a><span class="lineno"> 1326</span>                        _mm512_set1_ps(<a class="code hl_enumeration" href="activation__train_8c.html#afb48c77b940e72202e88467ffd2e33ae">activation</a>-&gt;d);</div>
 <div class="line"><a id="l01327" name="l01327"></a><span class="lineno"> 1327</span>                <span class="keyword">const</span> <span class="keywordtype">int</span> output_row = row_base + row;</div>
 <div class="line"><a id="l01328" name="l01328"></a><span class="lineno"> 1328</span>                <span class="keyword">const</span> __m512 value = _mm512_fmadd_ps(</div>
 <div class="line"><a id="l01329" name="l01329"></a><span class="lineno"> 1329</span>                        _mm512_cvtepi32_ps(weighted),</div>
@@ -4388,6 +4388,7 @@ $(function(){initNavTree('gemm__kernels__q4k__q8k__vnni_8c_source.html','',''); 
 <div class="line"><a id="l04083" name="l04083"></a><span class="lineno"> 4083</span><span class="preprocessor">#endif</span></div>
 <div class="line"><a id="l04084" name="l04084"></a><span class="lineno"> 4084</span>}</div>
 </div>
+<div class="ttc" id="aactivation__train_8c_html_afb48c77b940e72202e88467ffd2e33ae"><div class="ttname"><a href="activation__train_8c.html#afb48c77b940e72202e88467ffd2e33ae">activation</a></div><div class="ttdeci">activation</div><div class="ttdef"><b>Definition</b> <a href="activation__train_8c_source.html#l00009">activation_train.c:9</a></div></div>
 <div class="ttc" id="achecked__mtp__cli_8c_html_acaa91cb6ac137be6d75e9d0d35a5832c"><div class="ttname"><a href="checked__mtp__cli_8c.html#acaa91cb6ac137be6d75e9d0d35a5832c">step</a></div><div class="ttdeci">static int step(void *opaque, size_t position, int32_t token, const float *previous, int32_t *next, const float **hidden)</div><div class="ttdef"><b>Definition</b> <a href="checked__mtp__cli_8c_source.html#l00072">checked_mtp_cli.c:72</a></div></div>
 <div class="ttc" id="achecked__text__session_8c_html_a73924e8af3f05f1b23c0ea9c95bd7179"><div class="ttname"><a href="checked__text__session_8c.html#a73924e8af3f05f1b23c0ea9c95bd7179">worker</a></div><div class="ttdeci">static void worker(void)</div><div class="ttdef"><b>Definition</b> <a href="checked__text__session_8c_source.html#l00217">checked_text_session.c:217</a></div></div>
 <div class="ttc" id="ack__speed__profiles_8h_html"><div class="ttname"><a href="ck__speed__profiles_8h.html">ck_speed_profiles.h</a></div></div>

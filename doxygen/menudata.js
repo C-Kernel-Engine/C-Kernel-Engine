@@ -168,12 +168,15 @@ var menudata={children:[
 {text:"s",url:"globals_type.html#index_s"},
 {text:"v",url:"globals_type.html#index_v"}]},
 {text:"Enumerations",url:"globals_enum.html",children:[
+{text:"a",url:"globals_enum.html#index_a"},
+{text:"b",url:"globals_enum.html#index_b"},
 {text:"c",url:"globals_enum.html#index_c"},
 {text:"e",url:"globals_enum.html#index_e"},
 {text:"g",url:"globals_enum.html#index_g"},
 {text:"l",url:"globals_enum.html#index_l"},
 {text:"q",url:"globals_enum.html#index_q"},
-{text:"r",url:"globals_enum.html#index_r"}]},
+{text:"r",url:"globals_enum.html#index_r"},
+{text:"u",url:"globals_enum.html#index_u"}]},
 {text:"Enumerator",url:"globals_eval.html",children:[
 {text:"a",url:"globals_eval.html#index_a"},
 {text:"b",url:"globals_eval_b.html#index_b"},

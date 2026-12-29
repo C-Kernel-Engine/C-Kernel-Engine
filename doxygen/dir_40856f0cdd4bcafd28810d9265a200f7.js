@@ -1,6 +1,7 @@
 var dir_40856f0cdd4bcafd28810d9265a200f7 =
 [
     [ "fused", "dir_1c853a5a8ed8516d7bf3abd0fdf6143b.html", "dir_1c853a5a8ed8516d7bf3abd0fdf6143b" ],
+    [ "activation_train.c", "activation__train_8c.html", "activation__train_8c" ],
     [ "add_kernels_bf16.c", "add__kernels__bf16_8c.html", "add__kernels__bf16_8c" ],
     [ "affine_pointwise_checked.c", "affine__pointwise__checked_8c.html", "affine__pointwise__checked_8c" ],
     [ "affine_residual_bf16_f32_checked.c", "affine__residual__bf16__f32__checked_8c.html", "affine__residual__bf16__f32__checked_8c" ],
@@ -49,6 +50,7 @@ var dir_40856f0cdd4bcafd28810d9265a200f7 =
     [ "audio_zero_pad_checked.c", "audio__zero__pad__checked_8c.html", "audio__zero__pad__checked_8c" ],
     [ "axpy_kernels.c", "axpy__kernels_8c.html", "axpy__kernels_8c" ],
     [ "bf16_checked_tensor_ops.c", "bf16__checked__tensor__ops_8c.html", "bf16__checked__tensor__ops_8c" ],
+    [ "bf16_pointwise_train.c", "bf16__pointwise__train_8c.html", "bf16__pointwise__train_8c" ],
     [ "cast_bf16_checked.c", "cast__bf16__checked_8c.html", "cast__bf16__checked_8c" ],
     [ "causal_depthwise_residual_checked.c", "causal__depthwise__residual__checked_8c.html", "causal__depthwise__residual__checked_8c" ],
     [ "checked_float_buffer.h", "checked__float__buffer_8h.html", "checked__float__buffer_8h" ],

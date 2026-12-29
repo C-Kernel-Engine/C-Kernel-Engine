@@ -9,7 +9,7 @@ var searchData=
   ['ways_5fof_5fassociativity_6',['ways_of_associativity',['../structCacheInfo.html#a9ad45f782f3a898bbd3848b8a5f52d83',1,'CacheInfo']]],
   ['weight_7',['weight',['../structck__audio__conv1d__job.html#ae84102da8677850a8a77db8bc78e58d2',1,'ck_audio_conv1d_job']]],
   ['weight_5fbytes_8',['weight_bytes',['../structCKModelConfig.html#ab9893d601d7e6c7b03e255fe83b4dab7',1,'CKModelConfig::weight_bytes'],['../structCKModel.html#ad6fd0c1ac4e7a733759b86b3ff1ae0fa',1,'CKModel::weight_bytes']]],
-  ['weights_9',['weights',['../structck__bf16__projection.html#aafff9b14496c568b6eed714f48981368',1,'ck_bf16_projection']]],
+  ['weights_9',['weights',['../structck__bf16__projection.html#aafff9b14496c568b6eed714f48981368',1,'ck_bf16_projection::weights'],['../structck__direct__q4__job.html#ac2cb38480ef9cf3421cdb1e1520ee3af',1,'ck_direct_q4_job::weights']]],
   ['weights_5fbase_10',['weights_base',['../structck__bump__alloc__t.html#a02f56f6e9492c422502b8d69a9d266cc',1,'ck_bump_alloc_t']]],
   ['weights_5ffile_5fsize_11',['weights_file_size',['../structck__bump__alloc__t.html#ab1f7de12a27705ebfc6390028d494a4b',1,'ck_bump_alloc_t']]],
   ['weights_5fpath_12',['weights_path',['../structCKSessionConfigV8.html#a385dc71704e389d3c4fcc54a04951e91',1,'CKSessionConfigV8']]],

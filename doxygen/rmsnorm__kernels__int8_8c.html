@@ -183,16 +183,12 @@ CK-ENGINE KERNEL RULES:</h1>
 
 <p class="definition">Definition at line <a class="el" href="rmsnorm__kernels__int8_8c_source.html#l00034">34</a> of file <a class="el" href="rmsnorm__kernels__int8_8c_source.html">rmsnorm_kernels_int8.c</a>.</p>
 <div class="fragment"><div class="line"><span class="lineno">   35</span>{</div>
-<div class="line"><span class="lineno">   36</span>    int32_t q = (int32_t)lrintf(value);</div>
-<div class="line"><span class="lineno">   37</span>    <span class="keywordflow">if</span> (q &gt; INT8_MAX) {</div>
-<div class="line"><span class="lineno">   38</span>        q = INT8_MAX;</div>
-<div class="line"><span class="lineno">   39</span>    } <span class="keywordflow">else</span> <span class="keywordflow">if</span> (q &lt; INT8_MIN) {</div>
-<div class="line"><span class="lineno">   40</span>        q = INT8_MIN;</div>
-<div class="line"><span class="lineno">   41</span>    }</div>
-<div class="line"><span class="lineno">   42</span>    <span class="keywordflow">return</span> (int8_t)q;</div>
-<div class="line"><span class="lineno">   43</span>}</div>
+<div class="line"><span class="lineno">   36</span>    <span class="keywordflow">if</span> (value &gt; INT8_MAX) <span class="keywordflow">return</span> INT8_MAX;</div>
+<div class="line"><span class="lineno">   37</span>    <span class="keywordflow">if</span> (value &lt; INT8_MIN) <span class="keywordflow">return</span> INT8_MIN;</div>
+<div class="line"><span class="lineno">   38</span>    <span class="keywordflow">return</span> (int8_t)lrintf(value);</div>
+<div class="line"><span class="lineno">   39</span>}</div>
 </div><!-- fragment -->
-<p class="reference">Referenced by <a class="el" href="rmsnorm__kernels__int8_8c_source.html#l00045">convert_float_to_int8()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="rmsnorm__kernels__int8_8c_source.html#l00041">convert_float_to_int8()</a>.</p>
 
 </div>
 </div>
@@ -228,18 +224,18 @@ CK-ENGINE KERNEL RULES:</h1>
 </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="rmsnorm__kernels__int8_8c_source.html#l00045">45</a> of file <a class="el" href="rmsnorm__kernels__int8_8c_source.html">rmsnorm_kernels_int8.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   48</span>{</div>
-<div class="line"><span class="lineno">   49</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++i) {</div>
-<div class="line"><span class="lineno">   50</span>        dst[i] = <a class="code hl_function" href="#a0296ca33e8e3ca947f0b2368c526aacd">clamp_int8</a>(src[i]);</div>
-<div class="line"><span class="lineno">   51</span>    }</div>
-<div class="line"><span class="lineno">   52</span>}</div>
+<p class="definition">Definition at line <a class="el" href="rmsnorm__kernels__int8_8c_source.html#l00041">41</a> of file <a class="el" href="rmsnorm__kernels__int8_8c_source.html">rmsnorm_kernels_int8.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   44</span>{</div>
+<div class="line"><span class="lineno">   45</span>    <span class="keywordflow">for</span> (<span class="keywordtype">size_t</span> i = 0; i &lt; <a class="code hl_variable" href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a>; ++i) {</div>
+<div class="line"><span class="lineno">   46</span>        dst[i] = <a class="code hl_function" href="#a0296ca33e8e3ca947f0b2368c526aacd">clamp_int8</a>(src[i]);</div>
+<div class="line"><span class="lineno">   47</span>    }</div>
+<div class="line"><span class="lineno">   48</span>}</div>
 <div class="ttc" id="armsnorm__kernels__int8_8c_html_a0296ca33e8e3ca947f0b2368c526aacd"><div class="ttname"><a href="#a0296ca33e8e3ca947f0b2368c526aacd">clamp_int8</a></div><div class="ttdeci">static int8_t clamp_int8(float value)</div><div class="ttdef"><b>Definition</b> <a href="rmsnorm__kernels__int8_8c_source.html#l00034">rmsnorm_kernels_int8.c:34</a></div></div>
 <div class="ttc" id="atrue__bpe_8h_html_a285d5f1034d0ed4a1f78c79ebaecee31"><div class="ttname"><a href="true__bpe_8h.html#a285d5f1034d0ed4a1f78c79ebaecee31">count</a></div><div class="ttdeci">const uint8_t size_t count</div><div class="ttdef"><b>Definition</b> <a href="true__bpe_8h_source.html#l00221">true_bpe.h:221</a></div></div>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="rmsnorm__kernels__int8_8c_source.html#l00034">clamp_int8()</a>, and <a class="el" href="true__bpe_8h_source.html#l00221">count</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="rmsnorm__kernels__int8_8c_source.html#l00084">rmsnorm_backward_int8()</a>, and <a class="el" href="rmsnorm__kernels__int8_8c_source.html#l00058">rmsnorm_forward_int8()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="rmsnorm__kernels__int8_8c_source.html#l00080">rmsnorm_backward_int8()</a>, and <a class="el" href="rmsnorm__kernels__int8_8c_source.html#l00054">rmsnorm_forward_int8()</a>.</p>
 
 </div>
 </div>
@@ -284,7 +280,7 @@ CK-ENGINE KERNEL RULES:</h1>
 </div><!-- fragment -->
 <p class="reference">References <a class="el" href="true__bpe_8h_source.html#l00221">count</a>.</p>
 
-<p class="reference">Referenced by <a class="el" href="rmsnorm__kernels__int8_8c_source.html#l00084">rmsnorm_backward_int8()</a>, and <a class="el" href="rmsnorm__kernels__int8_8c_source.html#l00058">rmsnorm_forward_int8()</a>.</p>
+<p class="reference">Referenced by <a class="el" href="rmsnorm__kernels__int8_8c_source.html#l00080">rmsnorm_backward_int8()</a>, and <a class="el" href="rmsnorm__kernels__int8_8c_source.html#l00054">rmsnorm_forward_int8()</a>.</p>
 
 </div>
 </div>
@@ -357,38 +353,38 @@ CK-ENGINE KERNEL RULES:</h1>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="rmsnorm__kernels__int8_8c_source.html#l00084">84</a> of file <a class="el" href="rmsnorm__kernels__int8_8c_source.html">rmsnorm_kernels_int8.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   96</span>{</div>
-<div class="line"><span class="lineno">   97</span>    <span class="keywordflow">if</span> (!d_output || !input || !gamma || !rstd_cache || !d_input || !d_gamma) <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno">   98</span>    <span class="keywordflow">if</span> (!scratch_d_output || !scratch_input || !scratch_d_input) <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno">   99</span> </div>
-<div class="line"><span class="lineno">  100</span>    <span class="keywordtype">size_t</span> total = (size_t)tokens * (<span class="keywordtype">size_t</span>)aligned_embed_dim;</div>
-<div class="line"><span class="lineno">  101</span> </div>
-<div class="line"><span class="lineno">  102</span>    <a class="code hl_function" href="#a45fe3ed3025a14b8ff912b887963cf4b">convert_int8_to_float</a>(d_output, scratch_d_output, total);</div>
-<div class="line"><span class="lineno">  103</span>    <a class="code hl_function" href="#a45fe3ed3025a14b8ff912b887963cf4b">convert_int8_to_float</a>(input, scratch_input, total);</div>
-<div class="line"><span class="lineno">  104</span> </div>
-<div class="line"><span class="lineno">  105</span>    <span class="comment">// Zero gamma gradient before accumulation.</span></div>
-<div class="line"><span class="lineno">  106</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> d = 0; d &lt; d_model; ++d) {</div>
-<div class="line"><span class="lineno">  107</span>        d_gamma[d] = 0.0f;</div>
-<div class="line"><span class="lineno">  108</span>    }</div>
-<div class="line"><span class="lineno">  109</span> </div>
-<div class="line"><span class="lineno">  110</span>    <a class="code hl_function" href="ckernel__engine_8h.html#aca68d7dda1a7de9ff926920804751db0">rmsnorm_backward</a>(scratch_d_output,</div>
-<div class="line"><span class="lineno">  111</span>                     scratch_input,</div>
-<div class="line"><span class="lineno">  112</span>                     gamma,</div>
-<div class="line"><span class="lineno">  113</span>                     rstd_cache,</div>
-<div class="line"><span class="lineno">  114</span>                     scratch_d_input,</div>
-<div class="line"><span class="lineno">  115</span>                     d_gamma,</div>
-<div class="line"><span class="lineno">  116</span>                     tokens,</div>
-<div class="line"><span class="lineno">  117</span>                     d_model,</div>
-<div class="line"><span class="lineno">  118</span>                     aligned_embed_dim);</div>
-<div class="line"><span class="lineno">  119</span> </div>
-<div class="line"><span class="lineno">  120</span>    <a class="code hl_function" href="#aa0f94daa3cbcf5611313ea3211874b55">convert_float_to_int8</a>(scratch_d_input, d_input, total);</div>
-<div class="line"><span class="lineno">  121</span>}</div>
+<p class="definition">Definition at line <a class="el" href="rmsnorm__kernels__int8_8c_source.html#l00080">80</a> of file <a class="el" href="rmsnorm__kernels__int8_8c_source.html">rmsnorm_kernels_int8.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   92</span>{</div>
+<div class="line"><span class="lineno">   93</span>    <span class="keywordflow">if</span> (!d_output || !input || !gamma || !rstd_cache || !d_input || !d_gamma) <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">   94</span>    <span class="keywordflow">if</span> (!scratch_d_output || !scratch_input || !scratch_d_input) <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">   95</span> </div>
+<div class="line"><span class="lineno">   96</span>    <span class="keywordtype">size_t</span> total = (size_t)tokens * (<span class="keywordtype">size_t</span>)aligned_embed_dim;</div>
+<div class="line"><span class="lineno">   97</span> </div>
+<div class="line"><span class="lineno">   98</span>    <a class="code hl_function" href="#a45fe3ed3025a14b8ff912b887963cf4b">convert_int8_to_float</a>(d_output, scratch_d_output, total);</div>
+<div class="line"><span class="lineno">   99</span>    <a class="code hl_function" href="#a45fe3ed3025a14b8ff912b887963cf4b">convert_int8_to_float</a>(input, scratch_input, total);</div>
+<div class="line"><span class="lineno">  100</span> </div>
+<div class="line"><span class="lineno">  101</span>    <span class="comment">// Zero gamma gradient before accumulation.</span></div>
+<div class="line"><span class="lineno">  102</span>    <span class="keywordflow">for</span> (<span class="keywordtype">int</span> d = 0; d &lt; d_model; ++d) {</div>
+<div class="line"><span class="lineno">  103</span>        d_gamma[d] = 0.0f;</div>
+<div class="line"><span class="lineno">  104</span>    }</div>
+<div class="line"><span class="lineno">  105</span> </div>
+<div class="line"><span class="lineno">  106</span>    <a class="code hl_function" href="ckernel__engine_8h.html#aca68d7dda1a7de9ff926920804751db0">rmsnorm_backward</a>(scratch_d_output,</div>
+<div class="line"><span class="lineno">  107</span>                     scratch_input,</div>
+<div class="line"><span class="lineno">  108</span>                     gamma,</div>
+<div class="line"><span class="lineno">  109</span>                     rstd_cache,</div>
+<div class="line"><span class="lineno">  110</span>                     scratch_d_input,</div>
+<div class="line"><span class="lineno">  111</span>                     d_gamma,</div>
+<div class="line"><span class="lineno">  112</span>                     tokens,</div>
+<div class="line"><span class="lineno">  113</span>                     d_model,</div>
+<div class="line"><span class="lineno">  114</span>                     aligned_embed_dim);</div>
+<div class="line"><span class="lineno">  115</span> </div>
+<div class="line"><span class="lineno">  116</span>    <a class="code hl_function" href="#aa0f94daa3cbcf5611313ea3211874b55">convert_float_to_int8</a>(scratch_d_input, d_input, total);</div>
+<div class="line"><span class="lineno">  117</span>}</div>
 <div class="ttc" id="ackernel__engine_8h_html_aca68d7dda1a7de9ff926920804751db0"><div class="ttname"><a href="ckernel__engine_8h.html#aca68d7dda1a7de9ff926920804751db0">rmsnorm_backward</a></div><div class="ttdeci">void rmsnorm_backward(const float *d_output, const float *input, const float *gamma, const float *rstd_cache, float *d_input, float *d_gamma, int tokens, int d_model, int aligned_embed_dim)</div><div class="ttdef"><b>Definition</b> <a href="rmsnorm__kernels_8c_source.html#l00936">rmsnorm_kernels.c:936</a></div></div>
 <div class="ttc" id="armsnorm__kernels__int8_8c_html_a45fe3ed3025a14b8ff912b887963cf4b"><div class="ttname"><a href="#a45fe3ed3025a14b8ff912b887963cf4b">convert_int8_to_float</a></div><div class="ttdeci">static void convert_int8_to_float(const int8_t *src, float *dst, size_t count)</div><div class="ttdef"><b>Definition</b> <a href="rmsnorm__kernels__int8_8c_source.html#l00025">rmsnorm_kernels_int8.c:25</a></div></div>
-<div class="ttc" id="armsnorm__kernels__int8_8c_html_aa0f94daa3cbcf5611313ea3211874b55"><div class="ttname"><a href="#aa0f94daa3cbcf5611313ea3211874b55">convert_float_to_int8</a></div><div class="ttdeci">static void convert_float_to_int8(const float *src, int8_t *dst, size_t count)</div><div class="ttdef"><b>Definition</b> <a href="rmsnorm__kernels__int8_8c_source.html#l00045">rmsnorm_kernels_int8.c:45</a></div></div>
+<div class="ttc" id="armsnorm__kernels__int8_8c_html_aa0f94daa3cbcf5611313ea3211874b55"><div class="ttname"><a href="#aa0f94daa3cbcf5611313ea3211874b55">convert_float_to_int8</a></div><div class="ttdeci">static void convert_float_to_int8(const float *src, int8_t *dst, size_t count)</div><div class="ttdef"><b>Definition</b> <a href="rmsnorm__kernels__int8_8c_source.html#l00041">rmsnorm_kernels_int8.c:41</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="rmsnorm__kernels__int8_8c_source.html#l00045">convert_float_to_int8()</a>, <a class="el" href="rmsnorm__kernels__int8_8c_source.html#l00025">convert_int8_to_float()</a>, and <a class="el" href="rmsnorm__kernels_8c_source.html#l00936">rmsnorm_backward()</a>.</p>
+<p class="reference">References <a class="el" href="rmsnorm__kernels__int8_8c_source.html#l00041">convert_float_to_int8()</a>, <a class="el" href="rmsnorm__kernels__int8_8c_source.html#l00025">convert_int8_to_float()</a>, and <a class="el" href="rmsnorm__kernels_8c_source.html#l00936">rmsnorm_backward()</a>.</p>
 
 </div>
 </div>
@@ -451,21 +447,21 @@ CK-ENGINE KERNEL RULES:</h1>
       </table>
 </div><div class="memdoc">
 
-<p class="definition">Definition at line <a class="el" href="rmsnorm__kernels__int8_8c_source.html#l00058">58</a> of file <a class="el" href="rmsnorm__kernels__int8_8c_source.html">rmsnorm_kernels_int8.c</a>.</p>
-<div class="fragment"><div class="line"><span class="lineno">   68</span>{</div>
-<div class="line"><span class="lineno">   69</span>    <span class="keywordflow">if</span> (!input || !gamma || !output) <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno">   70</span>    <span class="keywordflow">if</span> (!scratch_input || !scratch_output) <span class="keywordflow">return</span>;</div>
-<div class="line"><span class="lineno">   71</span> </div>
-<div class="line"><span class="lineno">   72</span>    <span class="keywordtype">size_t</span> total = (size_t)tokens * (<span class="keywordtype">size_t</span>)aligned_embed_dim;</div>
-<div class="line"><span class="lineno">   73</span> </div>
-<div class="line"><span class="lineno">   74</span>    <a class="code hl_function" href="#a45fe3ed3025a14b8ff912b887963cf4b">convert_int8_to_float</a>(input, scratch_input, total);</div>
-<div class="line"><span class="lineno">   75</span>    <a class="code hl_function" href="ckernel__engine_8h.html#a9a068ed02d809a81a23f09e61b820baf">rmsnorm_forward</a>(scratch_input, gamma, scratch_output, rstd_cache,</div>
-<div class="line"><span class="lineno">   76</span>                    tokens, d_model, aligned_embed_dim, eps);</div>
-<div class="line"><span class="lineno">   77</span>    <a class="code hl_function" href="#aa0f94daa3cbcf5611313ea3211874b55">convert_float_to_int8</a>(scratch_output, output, total);</div>
-<div class="line"><span class="lineno">   78</span>}</div>
+<p class="definition">Definition at line <a class="el" href="rmsnorm__kernels__int8_8c_source.html#l00054">54</a> of file <a class="el" href="rmsnorm__kernels__int8_8c_source.html">rmsnorm_kernels_int8.c</a>.</p>
+<div class="fragment"><div class="line"><span class="lineno">   64</span>{</div>
+<div class="line"><span class="lineno">   65</span>    <span class="keywordflow">if</span> (!input || !gamma || !output) <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">   66</span>    <span class="keywordflow">if</span> (!scratch_input || !scratch_output) <span class="keywordflow">return</span>;</div>
+<div class="line"><span class="lineno">   67</span> </div>
+<div class="line"><span class="lineno">   68</span>    <span class="keywordtype">size_t</span> total = (size_t)tokens * (<span class="keywordtype">size_t</span>)aligned_embed_dim;</div>
+<div class="line"><span class="lineno">   69</span> </div>
+<div class="line"><span class="lineno">   70</span>    <a class="code hl_function" href="#a45fe3ed3025a14b8ff912b887963cf4b">convert_int8_to_float</a>(input, scratch_input, total);</div>
+<div class="line"><span class="lineno">   71</span>    <a class="code hl_function" href="ckernel__engine_8h.html#a9a068ed02d809a81a23f09e61b820baf">rmsnorm_forward</a>(scratch_input, gamma, scratch_output, rstd_cache,</div>
+<div class="line"><span class="lineno">   72</span>                    tokens, d_model, aligned_embed_dim, eps);</div>
+<div class="line"><span class="lineno">   73</span>    <a class="code hl_function" href="#aa0f94daa3cbcf5611313ea3211874b55">convert_float_to_int8</a>(scratch_output, output, total);</div>
+<div class="line"><span class="lineno">   74</span>}</div>
 <div class="ttc" id="ackernel__engine_8h_html_a9a068ed02d809a81a23f09e61b820baf"><div class="ttname"><a href="ckernel__engine_8h.html#a9a068ed02d809a81a23f09e61b820baf">rmsnorm_forward</a></div><div class="ttdeci">void rmsnorm_forward(const float *input, const float *gamma, float *output, float *rstd_cache, int tokens, int d_model, int aligned_embed_dim, float eps)</div><div class="ttdef"><b>Definition</b> <a href="rmsnorm__kernels_8c_source.html#l00783">rmsnorm_kernels.c:783</a></div></div>
 </div><!-- fragment -->
-<p class="reference">References <a class="el" href="rmsnorm__kernels__int8_8c_source.html#l00045">convert_float_to_int8()</a>, <a class="el" href="rmsnorm__kernels__int8_8c_source.html#l00025">convert_int8_to_float()</a>, and <a class="el" href="rmsnorm__kernels_8c_source.html#l00783">rmsnorm_forward()</a>.</p>
+<p class="reference">References <a class="el" href="rmsnorm__kernels__int8_8c_source.html#l00041">convert_float_to_int8()</a>, <a class="el" href="rmsnorm__kernels__int8_8c_source.html#l00025">convert_int8_to_float()</a>, and <a class="el" href="rmsnorm__kernels_8c_source.html#l00783">rmsnorm_forward()</a>.</p>
 
 </div>
 </div>

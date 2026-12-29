@@ -1,5 +1,4 @@
 var searchData=
 [
-  ['recommendationcategory_0',['RecommendationCategory',['../system__topology_8h.html#abc3893de9bbd40dc5a7191b3dedcf446',1,'system_topology.h']]],
-  ['recommendationpriority_1',['RecommendationPriority',['../system__topology_8h.html#aabe7a1b1ca3c4e61061d2fbc43762a69',1,'system_topology.h']]]
+  ['low_5fformat_0',['low_format',['../packed__low__bit__ordered_8h.html#aecd8cb0093a004825e22a89d631a520b',1,'packed_low_bit_ordered.h']]]
 ];
