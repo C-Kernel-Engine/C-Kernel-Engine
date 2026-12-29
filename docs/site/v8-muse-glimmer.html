@@ -1193,6 +1193,15 @@ lets decode borrow an existing prefill panel with GEMV reduction order.
 A cache miss still needs a metadata panel. The source-review planner keeps
 the original chunks, including short tails that may require two layouts.
 The block panel budget excludes KV, scratch and the vocabulary projection.</p>
+<p>On the pinned 10,585-token source review, CKE fed its own greedy tokens
+back for eight steps. They matched the continuation used by both references.
+Worst relative L2 across all nine predictions was 0.0000063% against llama.cpp
+and 21.34% against IK. Those references disagree enough at prefill that the
+triangle inequality puts the best possible joint error above 11.8%.</p>
+<p>Two fresh processes produced identical hashes for the nine vectors. CKE prefill measured 12.67 and 13.44 tokens/s and decode measured 1.76 and 1.68 tokens/s. Anonymous memory at the end of prefill measured 15.68 and 15.68 GiB. Each run released 312 temporary tail panels. The archived second llama.cpp run measured 13.06 and 2.38 tokens/s respectively. IK measured 11.24 and 2.91. These are sequential diagnostics on a shared host. No speed win is qualified.</p>
+<p>The revised footprint estimate includes 104 small K/V panels and the
+last vocabulary projection in addition to the budgeted block weights.
+See the <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/docs/notes/artifacts/muse15_long_q4.json">per-step errors, timings and forecasts</a>.</p>
 <h3 id="short-q4">Short Q4_K replay with llama.cpp arithmetic</h3>
 <p>The following measurements cover the 32-token prompt on 1.5 UD-Q4_K_XL
 with singleton decode and a 512-position capacity.</p>
