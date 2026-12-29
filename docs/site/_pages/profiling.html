@@ -745,6 +745,8 @@ the largest panel. Allocator overhead, scratch, the GGUF and KV are separate.</p
 <p>Use a dedicated process. The optional <code>--x8-panel-mib</code> budget
 selects transient tails when retaining both layouts exceeds the budget.
 A positive deficit means even the estimated bounded payload cannot fit.
+The runner records that rejection before prefill. Two views of the same
+address only share a native pack if their dimensions also match.
 If the final chunk has fewer than 16 rows, the experimental schedule moves
 16 rows from the preceding full chunk into the last chunk. This preserves
 the positions of the residual rows. The new chunk boundaries still require
@@ -773,6 +775,35 @@ control. Compare the saved logit vectors only up to the first divergence
 in token history. Record the first decode, steady decode, re-packing time
 and source-review correctness separately. Directly compare throughput only
 within a matched model, host and execution protocol.</p>
+<h3 id="svg-feedback">Compare direct generation with a validator-assisted retry</h3>
+<p>Run a direct SVG attempt first. Repeat the same command with a fresh output
+directory and <code>--feedback-trial "$(cat direct/trial.id)"</code>.
+Both Muse and native SVG runners read the original record from the same
+SQLite database. The retry appends a fixed checklist and Boolean validation
+results to the original task. No generated XML, free-form errors or hidden
+reasoning are inserted into the retry. The shared Muse runner accepts
+<code>--feedback-from series</code> with a fresh <code>--out</code> directory.
+It verifies each direct branch against its recorded digest before scoring.</p>
+<p>Compare raw and assisted render success, strict structure and human
+technical review separately. Include both attempts and validation overhead
+in total harness cost. A retry is a second model call. An XML repair applied
+outside the model is a separate artifact. Do not count an archived example
+as a matched direct trial.</p>
+<h3 id="compiler-panel-admission">Budget generated weight preparation</h3>
+<p>At model load, generated C takes a shared headroom snapshot with the largest
+reserve required by the selected maps. Each mapped provider still checks its
+own budget. A successful preparation consumes shared headroom, including
+opportunistic x16 preparation. A declined preparation consumes none.
+On Linux the runtime checks the process cgroup and its ancestors at the
+standard cgroup v2 mount. A sibling can reduce available memory at a parent.
+These checks bound optional eager preparation. Lazy packs, scratch and
+concurrent allocations can still increase process memory.</p>
+<p>To isolate the final batch, use the same mapped weights and synthetic
+activation seed in alternating order. The following probe warms matrix
+panels, then times the 89-row calls including residual packing and release.
+Compare within each geometry. Keep raw output hashes and host pressure.</p>
+<pre><code>CK_NUM_THREADS=16 OPENBLAS_NUM_THREADS=1 python benchmarks/muse_tail_pairs.py \
+  "$MUSE_GGUF" build/libckernel_engine.so --rows 89 --pairs 10</code></pre>
 <h3 id="muse-repository-review">Can the model improve CKE?</h3>
 <p>Use <code>--review blind</code> with the single-session runner in place of
 <code>--task rope_simd</code>, then repeat with <code>--review trace</code>

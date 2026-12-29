@@ -68,6 +68,7 @@ def main():
     p.add_argument('--corpus', type=Path, default=Path('.'))
     p.add_argument('--decode-budget-mib', type=int, help='Linux isolated decoder memory budget')
     p.add_argument('--reserve-mib', type=int, default=0, help='additional decode workspace')
+    p.add_argument('--feedback-trial', help='retry from a matching direct SQLite trial ID')
     p.add_argument('--limit', type=int, default=32768)
     p.add_argument('--effort', choices=['low', 'medium', 'high', 'xhigh'], default='low')
     p.add_argument('--date', default='2026-12-28')
@@ -88,6 +89,11 @@ def main():
     ctx.update(engine=ledger.fingerprint(a.engine), tokenizer=ledger.fingerprint(a.tokenizer),
                model=ledger.fingerprint(a.model), task=a.review or a.task, prompt=hashlib.sha256(text.encode()).hexdigest(), limit=a.limit,
                effort=a.effort, date=a.date, workers=os.environ.get('CK_NUM_THREADS'))
+    if a.feedback_trial:
+        if a.review:
+            p.error('feedback applies to SVG tasks only')
+        from benchmarks.svg_feedback import feedback
+        text = feedback(text, ctx, a.feedback_trial)
     r = gguf.GGUFReader(str(a.model))
     tok = Tokenizer.from_file(str(a.tokenizer))
     fields = r.fields
@@ -116,6 +122,10 @@ def main():
             p.error('expected threaded VNNI x8, no x16 and a positive panel budget')
         plan = panel_plan(decoder, len(ids), a.x8_panel_mib << 20)
         ctx['q4_plan'] = plan
+        if plan['deficit']:
+            ledger.save('muse-glimmer-1.5', 'panel_budget_rejected', ctx, {},
+                        dict(deficit_bytes=plan['deficit']))
+            p.error('Q4 panel payload exceeds requested budget even with temporary tails')
         batches = plan['batches']
         os.environ['CK_EXPERIMENTAL_TRANSIENT_Q4_TAIL'] = str(int(plan['transient_tail']))
     ctx['tail_override'] = os.getenv('CK_EXPERIMENTAL_TRANSIENT_Q4_TAIL')
@@ -191,7 +201,7 @@ def main():
     if not a.review:
         from benchmarks.score_svg_workload import score
         evidence['assessment'] = score(text, a.task, a.out/'preview.png')
-    phase = 'repository_review' if a.review else 'svg_generation'
+    phase = 'repository_review' if a.review else ('svg_feedback' if a.feedback_trial else 'svg_generation')
     key = ledger.save('muse-glimmer-1.5', phase, ctx, samples, evidence)
     (a.out/'trial.id').write_text(key+'\n')
     (a.out/'trial.json').write_text(json.dumps(dict(id=key, context=ctx, evidence=evidence,
