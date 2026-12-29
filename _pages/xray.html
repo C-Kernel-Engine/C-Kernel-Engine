@@ -24,6 +24,56 @@ make xray-discover XRAY_QUERY=performance XRAY_FORMAT=json
 python version/v8/scripts/discover_xray_v8.py --query attention --json</pre>
 <p>The inventory reads this checkout without importing the tools or loading weights. It lists CLIs, Python library symbols, Make targets and guides. Command examples use placeholders. Run the listed help command for current requirements. JSON includes literal flags declared in source. A listing alone cannot establish dependency availability, checkpoint compatibility or parity. Unmatched searches return a nonzero status.</p>
 <p>For decoder drift, start with <code>decoder_pytorch</code> and the same CKE token IDs. Check that your architecture exposes the expected hooks. Compare aligned captures with <code>numerical_parity</code>. For a slow call, use <code>performance_attribution</code> with the same call IR and numerical report. For compiler inspection search for <code>aot</code>. A guide explains the procedure, while a benchmark appears only where its script exists. Never use a matching top token as evidence of identical logits.</p>
+<h3 id="precision-sensitivity">Which activations benefit from higher precision?</h3>
+<p>Use <code>make xray-discover XRAY_QUERY=deit</code> for the checked DeiT-Tiny example.
+The experiment measures two different effects. Activation mean squared error compares
+the original and perturbed tensors, including propagated upstream error. To measure
+sensitivity, remove one quantize/dequantize operation, run the entire generated graph
+again and measure the change in final logit error. Then check the chosen policy on
+fresh labeled images. Never change a production reduction based on a local error alone.</p>
+
+<p>This pilot uses the <a href="https://huggingface.co/timm/deit_tiny_patch16_224.fb_in1k/tree/80e968688553f219e4a86f940ed945a23709c16f">pinned timm checkpoint</a>
+and the validation directory from <a href="https://github.com/fastai/imagenette">Imagenette2-160</a>.
+The model reads an RGB crop as FP32 values in [0, 255] and produces 1,000 logits.
+The checked circuit handles normalization, patch projection, the class token, learned
+positions, twelve encoder blocks and classification. Python prepares inputs and
+orchestrates compilation and measurement. Only the optional oracle uses timm and PyTorch.</p>
+
+<pre><code>python benchmarks/deit_sensitivity_inputs.py --val imagenette2-160/val --dataset pilot.npz
+CK_NUM_THREADS=5 python benchmarks/xray_precision_sensitivity_v8.py \
+  --dataset pilot.npz --weights model.safetensors --out pilot-report
+python benchmarks/deit_sensitivity_inputs.py --dataset pilot.npz \
+  --weights model.safetensors --results pilot-report</code></pre>
+<p>Use a new output directory. Preparation needs Pillow and NumPy. The sweep needs
+the v8 compiler dependencies, NumPy and safetensors. The reference check also needs
+timm, torch and torchvision. It checks the exact inputs and weights by digest, compares
+all held-out FP32 logits at an absolute tolerance of 0.0001 and requires identical
+top predictions. Inspect <code>report.json</code> for calibration scales, ranking
+and paired predictions. <code>logits.npz</code> preserves the held-out classifier outputs.</p>
+
+<p>Take the first twelve JPEGs by filename per class. Use one image per class for
+calibration, another for ranking and the remaining ten per class for evaluation.
+Keep full FP32 weights and arithmetic. Insert the registered affine unsigned 8-bit
+round trip after 73 projections and 25 LayerNorm outputs. Freeze the calibration
+ranges. Remove each LayerNorm round trip separately and rank by the resulting
+logit error. Also evaluate the entire LayerNorm group independently.</p>
+
+<table>
+<thead><tr><th>DGX Arm CPU pilot</th><th>Correct out of 100</th><th>Top predictions matching FP32</th></tr></thead>
+<tbody>
+<tr><td>FP32 reference</td><td>70</td><td>100</td></tr>
+<tr><td>All 98 round trips</td><td>67</td><td>94</td></tr>
+<tr><td>Restore largest local error, layer8_norm</td><td>67</td><td>94</td></tr>
+<tr><td>Restore lowest trial logit error, layer0_attn_norm</td><td>71</td><td>96</td></tr>
+<tr><td>Restore all LayerNorm outputs</td><td>70</td><td>97</td></tr>
+</tbody></table>
+<p>The selected single site gained four correct predictions over the simulated
+baseline. The paired 95% bootstrap interval was +1 to +8 percentage points
+with 10,000 resamples. This small, ordered sample covers ten classes. The result
+does not establish a population advantage over FP32 or any integer execution speedup.
+The method draws on <a href="https://developer.arm.com/community/arm-community-blogs/b/ai-blog/posts/find-and-address-quantization-sensitive-layers-with-executorch-and-arm-vgf-1005645123">Arm's sensitivity study</a>.
+The backend, quantization boundaries and evaluation data differ.</p>
+
 <h3 id="reduction-policy">Preserve valid reductions across machines</h3>
 <p>Run <code>make xray-discover XRAY_QUERY=geometry</code>. Keep every numerically valid reduction as a named kernel-map option. Never remove or silently replace one to match a particular PyTorch build. Keep the circuit contract and tolerances intact. A failed ranking or parity gate stays visible.</p>
 <p>For a thread-sensitive result, start with one thread and repeat with 2, 4 and 6 where available. Hold the outer pool fixed while varying the inner library limit, then reverse the experiment. Record the actual settings. A change in output shows sensitivity to the setting. Identifying a different kernel requires dispatch evidence.</p>
