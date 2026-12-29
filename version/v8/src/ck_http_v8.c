@@ -867,7 +867,10 @@ typedef struct {
     ck_transcribe_v8 transcribe;
     ck_synthesize_v8 synthesize;
     ck_score_v8 score;
+    char identity[2048];
 } Host;
+
+#include "ck_http_identity_v8.h"
 
 static enum MHD_Result transcribe(Host *host, struct MHD_Connection *c, const Upload *u) {
     Output *out = calloc(1, sizeof(*out));
@@ -1367,6 +1370,9 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
     if (!strcmp(method, "GET") && !strcmp(path, "/v1/models"))
         return reply(c, 200, "{\"object\":\"list\",\"data\":[{\"id\":\"local\",\"object\":\"model\"}]}");
     Host *host = cls;
+    if (!strcmp(method, "GET") && !strcmp(path, "/v1/cke/loaded-identity"))
+        return host->identity[0] ? reply(c, 200, host->identity) :
+            reply(c, 404, "{\"error\":\"identity unavailable\"}");
     if (!strcmp(method, "GET") && (!strcmp(path, "/health") || !strcmp(path, "/v1/health")))
         return reply(c, 200, "{\"status\":\"ok\",\"mode\":\"live\",\"inference\":true}");
     if (!strcmp(method, "GET") && !strcmp(path, "/v1/models/local"))
@@ -1538,6 +1544,13 @@ static int run_server(Host *host, int port) {
 }
 
 int ck_http_v8(const CKSessionConfigV8 *config, int port) {
+    NativeFiles files;
+    const char *verify = getenv("CK_NATIVE_MEASURE_IDENTITY");
+    int measure = verify && strcmp(verify, "0");
+    if (measure && (strcmp(verify, "1") || !snapshot_files(&files, config))) {
+        fprintf(stderr, "Native identity requires a complete Linux bundle and libcrypto\n");
+        return 1;
+    }
     CKSessionV8 *session = NULL;
     if (ck_session_v8_open(config, &session)) {
         fprintf(stderr, "Cannot open generated v8 session\n");
@@ -1609,6 +1622,10 @@ int ck_http_v8(const CKSessionConfigV8 *config, int port) {
             fprintf(stderr, "Multi-turn formatting unavailable. Regenerate IR and model library.\n");
             goto bad_config;
         }
+    }
+    if (measure && !measure_native(&files, &host, config)) {
+        fprintf(stderr, "Native loaded asset verification failed\n");
+        goto bad_config;
     }
     int rc = run_server(&host, port);
     for (int i = 0; i < host.text.slots; ++i) forget(&host.text.history[i]);
