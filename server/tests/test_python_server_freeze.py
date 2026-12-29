@@ -12,9 +12,28 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 LEDGER = "server/python-serving-freeze.json"
+LISTENERS = "server/python-listener-sites.json"
+# The first freeze lands on a branch without either inventory. Pin both
+# snapshots from 773b65e4f so this comparison cannot accept a new allowance.
+INITIAL_DIGESTS = {
+    LEDGER: "39fd49948eff80ec4db821da7b5a0e89caad9e8696cc38a25cb950ea1ca9e40c",
+    LISTENERS: "de6679cc2beb1e50446b21e68ba7f6591deeeb6f69d3f2855830edf737ea35de",
+}
 # These are development tools and tests. Never put request handling in them.
 TOOLS = {"examples", "native", "control", "training"}
 CLIENTS = {"harness_repeatability.py", "session_image_audit.py"}
+
+
+def previous_inventory(base, ledger):
+    paths = subprocess.check_output(
+        ["git", "ls-tree", "--name-only", base, "--", LEDGER, LISTENERS], cwd=ROOT)
+    if paths:
+        # A partial inventory or an invalid base must fail closed.
+        return json.loads(subprocess.check_output(["git", "show", f"{base}:{ledger}"], cwd=ROOT))
+    data = (ROOT / ledger).read_bytes()
+    if hashlib.sha256(data).hexdigest() != INITIAL_DIGESTS[ledger]:
+        raise AssertionError(f"Unexpected initial serving inventory: {ledger}")
+    return json.loads(data)
 
 
 def inventory(root):
@@ -50,11 +69,18 @@ class PythonServingFreeze(unittest.TestCase):
                          "and their entries together.")
         base = os.environ.get("CK_SERVING_BASE_SHA")
         if base:
-            previous = subprocess.check_output(
-                ["git", "show", f"{base}:{LEDGER}"], cwd=ROOT)
-            baseline = json.loads(previous)
+            baseline = previous_inventory(base, LEDGER)
             self.assertEqual(changes(baseline, baseline | expected), [],
                              "Only deletion of retired entries is allowed")
+
+    def test_initial_freeze_rejects_edited_inventories(self):
+        from unittest.mock import patch
+
+        with patch.object(subprocess, "check_output", return_value=b""), \
+                patch.object(Path, "read_bytes", return_value=b"{}"):
+            for ledger in INITIAL_DIGESTS:
+                with self.subTest(ledger=ledger), self.assertRaises(AssertionError):
+                    previous_inventory("base", ledger)
 
     def test_inventory_detects_drift(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -81,7 +107,7 @@ class PythonServingFreeze(unittest.TestCase):
     def test_repository_listener_policy(self):
         from server.tests.python_listener_policy import additions, scan
 
-        ledger = "server/python-listener-sites.json"
+        ledger = LISTENERS
         allowed = json.loads((ROOT / ledger).read_text())
         actual, locations = scan(ROOT, json.loads((ROOT / LEDGER).read_text()))
         violations = [
@@ -93,8 +119,8 @@ class PythonServingFreeze(unittest.TestCase):
         self.assertEqual(actual, allowed, "Remove retired Python listener entries")
         base = os.environ.get("CK_SERVING_BASE_SHA")
         if base:
-            previous = subprocess.check_output(["git", "show", f"{base}:{ledger}"], cwd=ROOT)
-            self.assertEqual(list(additions(json.loads(previous), allowed)), [],
+            previous = previous_inventory(base, ledger)
+            self.assertEqual(list(additions(previous, allowed)), [],
                              "New listener allowances are prohibited")
 
     def test_arbitrary_locations_and_aliases(self):
