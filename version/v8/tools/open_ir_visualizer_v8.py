@@ -24,6 +24,7 @@ import os
 import sys
 import json
 import base64
+import struct
 import re
 import html as html_mod
 import shutil
@@ -1557,6 +1558,65 @@ def _parse_merge_row(row) -> tuple[str, str]:
     return "", ""
 
 
+def _packed_vocabulary(root: Path, manifest: dict) -> str | None:
+    """Copy only a validated, contiguous BUMP vocabulary in token ID order."""
+    weights = root / "weights.bump"
+    size = manifest.get("vocab_size")
+    entries = manifest.get("entries")
+    if type(size) is not int or not 0 < size <= 1_000_000 or not isinstance(entries, list):
+        return None
+    if weights.is_symlink() or not weights.is_file():
+        return None
+    blocks = []
+    for name, dtype, limit in (("vocab_offsets", "i32", size * 4),
+                               ("vocab_strings", "u8", 32 << 20)):
+        matches = [e for e in entries if isinstance(e, dict) and e.get("name") == name]
+        if len(matches) != 1 or matches[0].get("dtype") != dtype:
+            return None
+        start, length = matches[0].get("file_offset"), matches[0].get("size")
+        if type(start) is not int or type(length) is not int or start < 0 or not 0 < length <= limit:
+            return None
+        blocks.append((start, length))
+    (index, index_size), (start, length) = blocks
+    if index_size != size * 4 or start < index + index_size or length < size:
+        return None
+    try:
+        with weights.open("rb") as src:
+            if start + length > os.fstat(src.fileno()).st_size:
+                return None
+            src.seek(index)
+            offsets = src.read(index_size)
+            src.seek(start)
+            strings = src.read(length)
+    except OSError:
+        return None
+    if len(offsets) != index_size or len(strings) != length:
+        return None
+    cursor = 0
+    for (offset,) in struct.iter_unpack("<I", offsets):
+        if offset != cursor:
+            return None
+        cursor = strings.find(b"\0", offset) + 1
+        if not cursor:
+            return None
+    if cursor != length:
+        return None
+    return base64.b64encode(strings).decode("ascii")
+
+
+def _generated_tokenizer_path(source: str) -> str | None:
+    """Identify unambiguous generated C call sites, without inferring from a family name."""
+    paths = []
+    if "ck_true_bpe_encode(" in source and "ck_true_bpe_decode(" in source:
+        paths.append("true_bpe")
+    if ("ck_tokenizer_create(CK_TOKENIZER_SPM)" in source and
+            "ck_tokenizer_encode(" in source and "ck_tokenizer_decode(" in source):
+        for mode in ("LLAMA", "UNIGRAM"):
+            if f"config.spm_mode = CK_SPM_MODE_{mode};" in source:
+                paths.append("spm_" + mode.lower())
+    return paths[0] if len(paths) == 1 else None
+
+
 def _bundle_tokenizer(root: Path, manifest: dict) -> dict:
     """Read run-local data only. Report generation never loads a model library."""
     def read(name, limit=512 * 1024):
@@ -1580,8 +1640,14 @@ def _bundle_tokenizer(root: Path, manifest: dict) -> dict:
 
     contract = manifest.get("tokenizer_contract")
     result = {}
-    if isinstance(contract, dict) and contract:
-        result["contract"] = contract
+    packed = _packed_vocabulary(root, manifest)
+    if packed:
+        result["vocab_base64"] = packed
+    if packed or (isinstance(contract, dict) and contract):
+        result["contract"] = contract if isinstance(contract, dict) else {}
+        path = _generated_tokenizer_path(read("model_v8.c", 16 << 20) or "")
+        if path:
+            result["generated_path"] = path
         for key in ("vocab_size", "num_merges", "special_tokens"):
             if key in manifest:
                 result[key] = manifest[key]
@@ -1789,7 +1855,7 @@ def _build_tokenizer_preview(
         }
         for idx, piece in vocab_items[:48]
     ]
-    token_lookup_row_limit = min(len(vocab_items), 50000)
+    token_lookup_row_limit = len(vocab_items)
     token_lookup_rows = [
         {
             "id": int(idx),
@@ -2025,7 +2091,7 @@ def _build_tokenizer_preview(
             "row_limit": int(token_lookup_row_limit),
             "total_vocab_size": int(len(vocab_items)),
             "truncated": bool(len(vocab_items) > token_lookup_row_limit),
-            "sample_policy": "head_by_token_id_capped",
+            "sample_policy": "all_by_token_id",
         },
         "token_index_path": str(token_index_path),
         "token_index_status": "ok" if token_index_error is None else "error",
@@ -5263,7 +5329,7 @@ def generate_html_report(
     # Embed data safely for inline <script> context.
     # Prevent accidental </script> termination from embedded payloads (e.g., inline SVG/JS).
     data_json = json.dumps(data)
-    data_json = data_json.replace("</", "<\\/")
+    data_json = data_json.replace("<", "\\u003c")
     data_json = data_json.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
 
     # Embed data

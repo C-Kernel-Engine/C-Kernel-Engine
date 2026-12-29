@@ -110,3 +110,22 @@ def test_run_tokenizer_uses_local_source_and_rejects_stale_captures(tmp_path):
     template.unlink()
     template.symlink_to(tmp_path / "weights_manifest.json")
     assert "template" not in _bundle_tokenizer(tmp_path, manifest)
+
+
+def test_vocabulary_requires_complete_aligned_id_sequence(tmp_path):
+    import base64
+    import struct
+    from version.v8.tools.open_ir_visualizer_v8 import _packed_vocabulary, _generated_tokenizer_path
+
+    weights = tmp_path / "weights.bump"
+    pieces = b"a\0\xff\0\0"
+    manifest = {"vocab_size": 3, "entries": [
+        dict(name="vocab_offsets", dtype="i32", file_offset=0, size=12),
+        dict(name="vocab_strings", dtype="u8", file_offset=12, size=len(pieces))]}
+    weights.write_bytes(struct.pack("<III", 0, 2, 4) + pieces + b"other")
+    assert base64.b64decode(_packed_vocabulary(tmp_path, manifest)) == pieces
+    for offsets, raw in [((0, 2, 3), pieces), ((0, 2, 4), pieces[:-1]), ((0, 2, 4), pieces[:-1]+b"x")]:
+        weights.write_bytes(struct.pack("<III", *offsets) + raw)
+        assert _packed_vocabulary(tmp_path, manifest) is None
+    assert _generated_tokenizer_path("ck_true_bpe_encode(") is None
+    assert _generated_tokenizer_path("ck_true_bpe_encode(); ck_true_bpe_decode();") == "true_bpe"

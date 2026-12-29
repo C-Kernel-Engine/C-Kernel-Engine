@@ -22,9 +22,21 @@ function fixture(dir) {
         fs.writeFileSync(file, JSON.stringify(obj));
         return file;
     };
+    const size = 65537;
+    const pieces = Array.from({length:size}, (_,id)=>Buffer.from((['<bos>', '東京'][id] || 'piece'+id)+'\0'));
+    const offsets = Buffer.alloc(size*4);
+    let cursor = 0;
+    pieces.forEach((piece,id)=>{ offsets.writeUInt32LE(cursor,4*id); cursor+=piece.length; });
+    fs.writeFileSync(path.join(dir,'weights.bump'), Buffer.concat([offsets,...pieces]));
+    fs.writeFileSync(path.join(dir,'model_v8.c'), [
+        'ck_tokenizer_create(CK_TOKENIZER_SPM);', 'tok->config.spm_mode = CK_SPM_MODE_LLAMA;',
+        'ck_tokenizer_encode();', 'ck_tokenizer_decode();'
+    ].join('\n'));
     const manifest = write('weights_manifest', {
+        entries:[{name:'vocab_offsets',dtype:'i32',file_offset:0,size:offsets.length},
+                 {name:'vocab_strings',dtype:'u8',file_offset:offsets.length,size:cursor}],
         tokenizer_contract:{tokenizer_type:'sentencepiece', source:'fixture'},
-        vocab_size:262144, num_merges:0, special_tokens:{bos_token_id:0, add_bos_token:true}
+        vocab_size:size, num_merges:0, special_tokens:{bos_token_id:0, add_bos_token:true}
     });
     fs.writeFileSync(path.join(dir,'chat_template.jinja'), jinja);
     write('tokenizer_examples', {
@@ -75,6 +87,15 @@ async function check(browser, file, synthetic) {
     if (synthetic) {
         await page.locator('.tabs [data-tab=data-pipeline]').click();
         assert.match(await page.locator('#dpBundle').innerText(), /SentencePiece/);
+        assert.match(await page.locator('#dpBundle').innerText(), /score-based merging/);
+        assert.equal(await page.locator('#dpBundle details a').count(), 3);
+        await page.locator('#tokenLineageLast').click();
+        assert.equal(await page.locator('#tokenLineageTableBody tr:last-child td:first-child').innerText(), '65536');
+        await page.locator('#tokenLineageSearch').fill('#1');
+        assert.deepEqual(await page.locator('#tokenLineageTableBody td').allTextContents(),
+            ['1','東京','6','e6 9d b1 e4 ba ac']);
+        await page.locator('#tokenLineageSearch').fill('piece60001');
+        assert.equal(await page.locator('#tokenLineageTableBody td:first-child').innerText(), '60001');
         assert.equal(await page.locator('#dpJinja').textContent(), jinja);
         assert.equal(await page.locator('#dpJinja b').count(), 0);
         assert.equal(await page.locator('#dpModelTokenizerBanner:visible').count(), 0);
@@ -111,7 +132,7 @@ async function check(browser, file, synthetic) {
     const counts = await page.locator('#graphTypeFilters button').evaluateAll(buttons =>
         Object.fromEntries(buttons.map(b=>[b.dataset.type,Number(b.textContent.split(' ').pop())])));
     console.log(file, counts);
-    if (synthetic) assert.deepEqual(counts,{residual:1,gemv:1,recurrent:1,convolution:1,other:1});
+    if (synthetic) assert.deepEqual(counts,{tokenizer:1,residual:1,gemv:1,recurrent:1,convolution:1,other:1});
     await page.locator('#modeSelect').selectOption('prefill');
     if (synthetic) assert.match(await inspect.textContent(), /no matching trace/);
     await page.locator('#flowLinear').click();

@@ -16747,7 +16747,7 @@ function renderProfileHowTo() {
                                 ${pieceRows.map((row) => `
                                     <tr>
                                         <td>${htmlEscape(String(row.id ?? '-'))}</td>
-                                        <td><code>${htmlEscape(String(row.piece ?? '-'))}</code></td>
+                                        <td><code style="white-space:pre-wrap;overflow-wrap:anywhere">${htmlEscape(String(row.piece ?? '-'))}</code></td>
                                         <td><code>${htmlEscape(String(row.bytes_hex ?? '-'))}</code></td>
                                     </tr>
                                 `).join('')}
@@ -16846,6 +16846,73 @@ function renderProfileHowTo() {
         }
 
         /* ── Master render for the Data & Tokenizer tab ── */
+        function renderTokenizerGuide(host, path) {
+            const guides = {
+                true_bpe: [
+                    'Byte pair encoding (BPE)',
+                    'Separate registered special tokens. Split ordinary text using the configured rules, then merge adjacent pieces in priority order. Look up each resulting ID.',
+                    'Read the pieces for each ID, apply the decoder’s special-token rules and undo byte mapping. Join the resulting bytes to recover text.',
+                    ['true_bpe.c',1549,'ck_true_bpe_encode'], ['true_bpe.c',1244,'Merge priority'], ['true_bpe.c',1649,'ck_true_bpe_decode']
+                ],
+                spm_llama: [
+                    'SentencePiece · score-based merging',
+                    'Mark spaces with ▁. Start with character units and repeatedly combine the adjacent pair with the highest vocabulary score. Leftmost wins ties. The scores supply the ordering even with zero stored BPE merges.',
+                    'Look up each ID, convert ▁ back to spaces, restore byte fallback pieces such as <0x41> and join the text. Special pieces such as <bos> can remain visible.',
+                    ['tokenizer_spm.c',807,'ck_tokenizer_encode_spm_dispatch'], ['tokenizer_spm.c',291,'Pair scoring'], ['tokenizer.c',671,'ck_tokenizer_decode']
+                ],
+                spm_unigram: [
+                    'SentencePiece · Unigram',
+                    'Mark spaces with ▁. Dynamic programming tracks the highest total score for every reachable boundary. Trace back the winning sequence of pieces to get the IDs.',
+                    'Look up each ID, restore space markers and byte fallback pieces, then join the text.',
+                    ['tokenizer_spm.c',489,'Unigram scoring'], ['tokenizer.c',671,'ck_tokenizer_decode']
+                ]
+            };
+            const detail = document.createElement('details');
+            detail.className = 'dpRunCard';
+            host.append(detail);
+            if (!Object.hasOwn(guides, path)) {
+                detail.outerHTML = '<p class="dpRunCard">The generated encoding and decoding path could not be identified from this run.</p>';
+                return;
+            }
+            const [title, encode, decode, ...refs] = guides[path];
+            const base = 'https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/a655af7b7c3cf993b84aca79b86d07777106036c/src/tokenizer/';
+            detail.innerHTML = `<summary>How it works · ${escapeHtml(title)}</summary>
+                <div class="dpRunGrid" style="line-height:1.6;margin:1rem 0">
+                <div><strong style="color:var(--orange)">Encode · text → IDs</strong><br>${escapeHtml(encode)}</div>
+                <div><strong style="color:#47b475">Decode · IDs → text</strong><br>${escapeHtml(decode)}</div></div>
+                <p>Path identified in model_v8.c. Reference C source on GitHub</p>
+                ${refs.map(([file,line,label])=>`<a style="color:#07adf8" target="_blank" rel="noopener" href="${base}${file}#L${line}">${label} ↗</a>`).join(' · ')}`;
+        }
+
+        // Decode only when this tab is opened. Preserve the stored bytes even for
+        // pieces that are not individually valid UTF-8.
+        const vocabTables = new WeakMap();
+        function bundleVocabulary(bundle) {
+            if (!bundle?.vocab_base64) return bundle?.rows;
+            if (vocabTables.has(bundle)) return vocabTables.get(bundle);
+            const bytes = atob(bundle.vocab_base64);
+            const hex = Array.from({length:256}, (_,i)=>i.toString(16).padStart(2,'0'));
+            const decoder = new TextDecoder('utf-8', {ignoreBOM:true});
+            const rows = [];
+            let start = 0;
+            for (let id=0; id<bundle.vocab_size; id++) {
+                const end = bytes.indexOf('\0', start);
+                if (end < 0) return bundle.rows;
+                const raw = new Uint8Array(end-start);
+                let bytes_hex = '';
+                for (let i=start; i<end; i++) {
+                    const b = bytes.charCodeAt(i);
+                    raw[i-start] = b;
+                    bytes_hex += (i === start ? '' : ' ') + hex[b];
+                }
+                rows.push({id, piece:decoder.decode(raw), byte_len:raw.length, bytes_hex});
+                start = end+1;
+            }
+            if (start !== bytes.length) return bundle.rows;
+            vocabTables.set(bundle, rows);
+            return rows;
+        }
+
         function renderBundleTokenizer(bundle) {
             const host = document.getElementById('dpBundle');
             host.replaceChildren();
@@ -16878,7 +16945,8 @@ function renderProfileHowTo() {
                     <div style="display:flex;flex-wrap:wrap;gap:1rem">${stats.filter(([v])=>v!=null).map(([v,label]) =>
                         `<div><strong style="color:#07adf8;font-size:1rem">${escapeHtml(String(v.toLocaleString()))}</strong><br>${escapeHtml(label)}</div>`).join('')}</div>
                     <div class="dpChips">${tags.map(([k,v],i)=>chip(v,i,k.slice(0,-9).toUpperCase())).join('')}</div>
-                    ${escapeHtml(flags.join(' · '))}</div></div>`;
+                    ${escapeHtml(flags.join(' · '))}
+                    ${bundle.vocab_base64 ? '<p><button style="cursor:pointer;background:transparent;color:#07adf8;border:none;padding:0" onclick="document.getElementById(&quot;tokenLineageSearch&quot;).focus()">Browse all token IDs ↓</button></p>' : ''}</div></div>`;
                 const examples = host.querySelector('#dpExamples');
                 if (!samples.length) {
                     examples.textContent = 'No native examples recorded for this run. The demonstration below uses illustrative rules.';
@@ -16902,6 +16970,7 @@ function renderProfileHowTo() {
                     show();
                 }
             }
+            if (contract) renderTokenizerGuide(host, bundle.generated_path);
             const detail = document.createElement('details');
             detail.className = 'dpRunCard';
             host.append(detail);
@@ -17480,17 +17549,16 @@ json.dump({'tokens':tokens,'dim':emb.shape[1],'source':'pytorch'}, open('embeddi
                 TOKENIZER_LINEAGE_TABLE.page = 1;
                 return;
             }
-            TOKENIZER_LINEAGE_TABLE.filteredIdx = rows
-                .map((row, idx) => ({ row, idx }))
-                .filter(({ row }) => {
-                    if (!row || typeof row !== 'object') return false;
-                    const id = String(row.id ?? '');
-                    const piece = String(row.piece ?? '').toLowerCase();
-                    const bytes = String(row.bytes_hex ?? '').toLowerCase();
-                    const byteLen = String(tokenizerLineageByteCount(row));
-                    return id.includes(q) || piece.includes(q) || bytes.includes(q) || byteLen.includes(q);
-                })
-                .map(({ idx }) => idx);
+            const matches = [];
+            const exact = /^#\d+$/.test(q) ? Number(q.slice(1)) : null;
+            rows.forEach((row, idx) => {
+                if (exact !== null ? row.id === exact :
+                    String(row.id).includes(q) || String(row.piece).toLowerCase().includes(q) ||
+                    String(row.bytes_hex).toLowerCase().includes(q) || String(tokenizerLineageByteCount(row)).includes(q)) {
+                    matches.push(idx);
+                }
+            });
+            TOKENIZER_LINEAGE_TABLE.filteredIdx = matches;
             tokenizerLineageApplySort();
             TOKENIZER_LINEAGE_TABLE.page = 1;
         }
@@ -17537,7 +17605,7 @@ json.dump({'tokens':tokens,'dim':emb.shape[1],'source':'pytorch'}, open('embeddi
                 ? slice.map((row) => `
                     <tr style="border-bottom:1px solid var(--grey);">
                         <td style="padding:4px 6px;">${htmlEscape(String(row.id ?? '-'))}</td>
-                        <td style="padding:4px 6px;"><code>${htmlEscape(String(row.piece ?? '-'))}</code></td>
+                        <td style="padding:4px 6px;"><code style="white-space:pre-wrap;overflow-wrap:anywhere">${htmlEscape(String(row.piece ?? '-'))}</code></td>
                         <td style="padding:4px 6px; text-align:right;"><code>${htmlEscape(String(tokenizerLineageByteCount(row)))}</code></td>
                         <td style="padding:4px 6px;"><code>${htmlEscape(String(row.bytes_hex ?? '-'))}</code></td>
                     </tr>
@@ -17604,9 +17672,10 @@ json.dump({'tokens':tokens,'dim':emb.shape[1],'source':'pytorch'}, open('embeddi
                 ? window.EMBEDDED_IR_DATA.files
                 : {};
             const captured = files.bundle_tokenizer;
-            const tokenizerPreview = captured?.rows ? {
-                token_lookup_rows: captured.rows,
-                token_lookup_meta: {total_vocab_size: captured.vocab_size, truncated: captured.rows.length < captured.vocab_size}
+            const storedRows = bundleVocabulary(captured);
+            const tokenizerPreview = storedRows ? {
+                token_lookup_rows: storedRows,
+                token_lookup_meta: {total_vocab_size: captured.vocab_size, truncated: storedRows.length < captured.vocab_size}
             } : (files.tokenizer_preview && typeof files.tokenizer_preview === 'object')
                 ? files.tokenizer_preview
                 : {};
@@ -17642,16 +17711,16 @@ json.dump({'tokens':tokens,'dim':emb.shape[1],'source':'pytorch'}, open('embeddi
                 ? `
                 <div style="margin-top:0.75rem; background:var(--bg-dark); border:1px solid var(--grey); border-radius:8px; padding:0.65rem 0.75rem;">
                     <div style="display:flex; justify-content:space-between; gap:0.75rem; flex-wrap:wrap; align-items:baseline; margin-bottom:0.45rem;">
-                        <strong style="font-size:0.78rem; color:${modeColor};">Actual Token ID Map (${captured?.rows ? 'weights.bump' : 'tokenizer.json'})</strong>
+                        <strong style="font-size:0.78rem; color:${modeColor};">Actual Token ID Map (${storedRows ? 'weights.bump' : 'tokenizer.json'})</strong>
                         <span style="font-size:0.66rem; color:var(--text-muted);">
-                            loaded ${tokenPreviewRows.toLocaleString()}${tokenIndexRows !== null ? ` of ${tokenIndexRows.toLocaleString()}` : ''} rows${tokenPreviewTruncated ? ' (preview cap)' : ''}
+                            loaded ${tokenPreviewRows.toLocaleString()}${tokenIndexRows !== null ? ` of ${tokenIndexRows.toLocaleString()}` : ''} rows${tokenPreviewTruncated ? ' (preview)' : ' (complete)'}
                         </span>
                     </div>
                     <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center; margin-bottom:0.45rem;">
                         <input
                             id="tokenLineageSearch"
                             type="text"
-                            placeholder="Search token id / piece / bytes..."
+                            placeholder="Search piece, bytes or #123 for exact ID"
                             oninput="tokLineageSearch(this.value)"
                             style="flex:1; min-width:220px; padding:0.38rem 0.55rem; background:var(--dark-card); color:var(--text-primary); border:1px solid var(--grey); border-radius:6px; font-size:0.7rem;"
                         />
