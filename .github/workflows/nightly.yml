@@ -28,6 +28,25 @@ permissions:
   pages: write
 
 jobs:
+  ir-operator-browser:
+    name: Offline IR operator views
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test generated reports with the runner's Chrome
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ir-browser" --ignore-scripts --no-audit --no-fund playwright-core@1.66.1
+          export NODE_PATH="$RUNNER_TEMP/ir-browser/node_modules"
+          CHROME="$(command -v google-chrome)" make PYTHON=python test-v8-ir-browser
+
   declaration-standards:
     name: v8 kernel map and circuit standards
     runs-on: ubuntu-22.04
@@ -39,6 +58,10 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install -c .github/requirements-nightly-constraints.txt numpy pytest 'jsonschema>=4.18'
+      - name: Check native execution records against the current registry
+        run: |
+          python -m unittest tests.test_execution_boundary
+          python scripts/check_execution_boundary.py --audit-records HEAD
       - run: make PYTHON=python coverage-standards
       - if: always()
         run: cat build/coverage/standards/summary.md >> "$GITHUB_STEP_SUMMARY"
@@ -60,8 +83,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: sudo apt-get update -qq && sudo apt-get install -y clang bubblewrap strace
+      - run: sudo apt-get update -qq && sudo apt-get install -y clang bubblewrap strace libmicrohttpd-dev libjson-c-dev libssl-dev pkg-config
       - run: python -m pip install -c .github/requirements-nightly-constraints.txt numpy pytest 'jsonschema>=4.18'
+      - name: Exercise the standalone C HTTP worker
+        run: make PYTHON=python test-native-responses-v8
       - name: Verify independent static deployment
         run: make PYTHON=python test-v8-independent-deployment
       - name: Run isolated reverse DSL replay
@@ -287,6 +312,9 @@ jobs:
           # tiktoken in particular — and refuses to auto-bootstrap inside CI.
           pip install -c .github/requirements-nightly-constraints.txt -r version/v8/requirements.txt
           pip install -c .github/requirements-nightly-constraints.txt huggingface_hub torch Pillow
+
+      - name: Exercise native admission on generated fixtures
+        run: python -m pytest -q tests/test_v8_bringup_checklist.py -k 'isolated_native_execution or native_ownership'
 
       - name: Verify GGUF test dependencies
         run: python -c "import gguf, jinja2"

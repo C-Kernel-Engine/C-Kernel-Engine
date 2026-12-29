@@ -483,6 +483,7 @@ SRCS    := src/backend_native.c \
 	           src/kernels/gelu_rows_tanh_checked.c \
 	           src/kernels/gelu_rows_erf_checked.c \
 	           src/kernels/head_backward.c \
+	           src/kernels/activation_train.c \
 	           src/kernels/projection_bf16_train.c \
 	           src/kernels/packed_projection_train.c \
 	           src/kernels/grouped_cross_entropy.c \
@@ -5897,6 +5898,19 @@ ck-host-bundle-v8: ck-host-v8
 	cd "$(CK_HOST_DIR)" && sha256sum ck-host-v8 libmodel.so libckernel_engine.so libckernel_tokenizer.so weights.bump weights_manifest.map ir_report.html > SHA256SUMS
 
 ck-host-v8: $(BUILD_DIR)/ck-host-v8
+.PHONY: test-native-responses-v8
+test-native-responses-v8: ck-host-v8
+	@test -x build/ck-host-v8
+	$(PYTHON) -m unittest server.tests.test_native_responses
+
+# Live acceptance on a disposable, already-running loopback worker.
+.PHONY: test-native-agent-clients-v8
+test-native-agent-clients-v8:
+	@test -n "$(NATIVE_AGENT_PORT)" -a -n "$(NATIVE_AGENT_RUN)" || { echo "set NATIVE_AGENT_PORT and a fresh NATIVE_AGENT_RUN"; exit 2; }
+	@result=0; \
+	$(PYTHON) -m server.opencode_acceptance --port "$(NATIVE_AGENT_PORT)" --model local --context $(or $(NATIVE_AGENT_CONTEXT),8192) || result=1; \
+	$(PYTHON) -m server.qwen_harness_acceptance --endpoint "http://127.0.0.1:$(NATIVE_AGENT_PORT)/v1" --model local --expected-qwen-version "$(or $(NATIVE_QWEN_VERSION),0.25.1)" --run-dir "$(NATIVE_AGENT_RUN)" $(if $(NATIVE_AGENT_IDENTITY),--expected-serving-identity "$(NATIVE_AGENT_IDENTITY)") $(if $(NATIVE_SESSION_SHA256),--expected-session-library-sha256 "$(NATIVE_SESSION_SHA256)") || result=1; \
+	exit $$result
 
 # Keep libcrypto optional for ordinary text/speech builds. Decision readers
 # need a positive capability check before downloading weights or packing an arena.
@@ -5920,7 +5934,7 @@ CK_HOST_LIBS ?= $(shell pkg-config --libs libmicrohttpd json-c)
 # The decision package verifier is optional for audio and text-only installations.
 ifneq ($(shell pkg-config --exists libcrypto && echo yes),)
 CK_DECISION_SRC := version/v8/src/ck_decision_host_v8.c version/v8/src/ck_text_input_v8.c
-CK_DECISION_FLAGS := -DCK_NATIVE_DECISION=1 $(shell pkg-config --cflags libcrypto)
+CK_DECISION_FLAGS := -DCK_NATIVE_DECISION=1 -DCK_NATIVE_AUTH=1 $(shell pkg-config --cflags libcrypto)
 CK_DECISION_LIBS := $(shell pkg-config --libs libcrypto)
 endif
 .PHONY: ck-reader-v8
@@ -5930,9 +5944,9 @@ $(BUILD_DIR)/reader.so: version/v8/vision/reader.c Makefile
 	@mkdir -p $(BUILD_DIR)
 	$(CC) -std=c11 -O3 -shared -fPIC -Wall -Wextra -Werror -ffp-contract=off $(CK_HOST_CFLAGS) -o $@ $< $(CK_HOST_LIBS) -ldl -lm
 
-$(BUILD_DIR)/ck-host-v8: $(CK_CLI_V8) include/ck_features.h version/v8/tts/ck_lexicon_host_v8.c version/v8/src/ck_http_v8.c $(CK_DECISION_SRC) version/v8/src/ck_text_input_v8.h version/v8/src/ck_http_v8.h $(CK_SAMPLER_V8) include/ck_model_abi_v8.h include/ck_token_decoder_v8.h include/ck_sampler_v8.h include/ck_session_v8.h version/v8/src/ck_session_batch_ticket_v8.h include/ckernel_audio.h $(LIB_TOKENIZER) Makefile
+$(BUILD_DIR)/ck-host-v8: $(CK_CLI_V8) include/ck_features.h version/v8/tts/ck_lexicon_host_v8.c version/v8/src/ck_http_v8.c version/v8/src/ck_http_auth_v8.h version/v8/src/ck_http_tools_v8.h version/v8/src/ck_http_batch_v8.c version/v8/src/ck_http_batch_v8.h $(CK_DECISION_SRC) version/v8/src/ck_text_input_v8.h version/v8/src/ck_http_v8.h $(CK_SAMPLER_V8) include/ck_model_abi_v8.h include/ck_token_decoder_v8.h include/ck_sampler_v8.h include/ck_session_v8.h version/v8/src/ck_session_batch_ticket_v8.h include/ckernel_audio.h $(LIB_TOKENIZER) Makefile
 	@mkdir -p $(BUILD_DIR)
-	$(CC) $(CFLAGS) $(CK_HOST_CFLAGS) $(CK_DECISION_FLAGS) -DCK_NATIVE_HTTP=1 -DCK_NATIVE_SPEECH=1 -o $@ version/v8/tts/ck_lexicon_host_v8.c $(CK_CLI_V8) version/v8/src/ck_http_v8.c $(CK_DECISION_SRC) $(CK_SAMPLER_V8) \
+	$(CC) $(CFLAGS) $(CK_HOST_CFLAGS) $(CK_DECISION_FLAGS) -DCK_NATIVE_HTTP=1 -DCK_NATIVE_SPEECH=1 -o $@ version/v8/tts/ck_lexicon_host_v8.c $(CK_CLI_V8) version/v8/src/ck_http_v8.c version/v8/src/ck_http_batch_v8.c $(CK_DECISION_SRC) $(CK_SAMPLER_V8) \
 		-L$(BUILD_DIR) -Wl,--no-as-needed -lckernel_tokenizer -Wl,--as-needed \
 		$(CK_HOST_LIBS) $(CK_DECISION_LIBS) -ldl -lpthread -lm -Wl,-rpath,'$$ORIGIN'
 
@@ -8429,6 +8443,10 @@ v7-visualizer-generated-e2e:
 	@$(PYTHON) version/v7/scripts/test_visualizer_generated_e2e_v7.py \
 		$(if $(RUN),--run $(RUN),) \
 		--json-out $(V7_REPORT_DIR)/visualizer_generated_e2e_latest.json
+
+.PHONY: test-v8-ir-browser
+test-v8-ir-browser:
+	@PYTHON="$(PYTHON)" node tests/test_v8_ir_operator.cjs $(if $(RUN),"$(RUN)/ir_report.html",)
 
 v8-visualizer-health:
 	@$(PYTHON) -m pytest -q tests/test_v8_ir_visualizer_discovery.py

@@ -4403,6 +4403,29 @@ def load_model_data(
             }
             loaded.append("inference_llama_parity(split_alias)")
 
+    # Only a sibling X-Ray plan bound to the exact selected call file is eligible.
+    # Do not search parent directories or alias prefill evidence into decode.
+    for mode in ("prefill", "decode"):
+        call_key = f"lowered_{mode}_call"
+        digest = loaded_hashes.get(call_key)
+        if not digest:
+            continue
+        path = Path(loaded_paths[call_key]).with_name(f"performance_plan_{mode}.json")
+        if not path.is_file():
+            continue
+        try:
+            report = json.loads(path.read_bytes())
+            plan = report["performance_plan"]
+            if (report.get("mode") != mode or report.get("call_ir_sha256") != digest
+                    or not isinstance(plan, dict) or plan.get("scenario") != "one_provider_at_a_time"
+                    or not isinstance(plan.get("providers"), list)
+                    or not all(isinstance(row, dict) for row in plan["providers"])):
+                raise ValueError("unmatched call IR or invalid planner report")
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            print(f"  ! Ignoring {path.name}: {exc}")
+            continue
+        data["files"][f"planner_{mode}"] = plan
+
     # Training-only run directories often lack decode/prefill filenames.
     # Add decode/prefill aliases so shared viewer tabs (Memory/Kernel/Stats)
     # still render from training IR/layout/exec-plan artifacts.

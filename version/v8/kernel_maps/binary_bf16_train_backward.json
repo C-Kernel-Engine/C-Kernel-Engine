@@ -1,0 +1,204 @@
+{
+  "id": "binary_bf16_train_backward",
+  "op": "binary_bf16_train_backward",
+  "operation_interface": "binary_bf16_train_backward.v1",
+  "variant": "saved_bf16",
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "saved_left",
+      "dtype": "bf16",
+      "shape": [
+        "n"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "saved_right",
+      "dtype": "bf16",
+      "shape": [
+        "n"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_output",
+      "dtype": "fp32",
+      "shape": [
+        "n"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "outputs": [
+    {
+      "name": "d_left",
+      "dtype": "fp32",
+      "shape": [
+        "n"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_right",
+      "dtype": "fp32",
+      "shape": [
+        "n"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "n"
+  ],
+  "modes": {
+    "inference": false,
+    "training": true,
+    "backward": true
+  },
+  "impl": {
+    "function": "ck_binary_bf16_train_backward",
+    "c_declaration": "int ck_binary_bf16_train_backward(const uint16_t *saved_left, const uint16_t *saved_right, const float *d_output, float *d_left, float *d_right, size_t n, int kind);",
+    "sources": [
+      "src/kernels/bf16_pointwise_train.c",
+      "src/kernels/bf16_checked_tensor_ops.c"
+    ],
+    "variants": [
+      {
+        "name": "default",
+        "requires": [],
+        "compile_flags": []
+      }
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "saved_left",
+        "source": "activation:saved_left",
+        "cast": "const uint16_t *",
+        "ports": [
+          "input:saved_left"
+        ]
+      },
+      {
+        "name": "saved_right",
+        "source": "activation:saved_right",
+        "cast": "const uint16_t *",
+        "ports": [
+          "input:saved_right"
+        ]
+      },
+      {
+        "name": "d_output",
+        "source": "activation:d_output",
+        "cast": "const float *",
+        "ports": [
+          "input:d_output"
+        ]
+      },
+      {
+        "name": "d_left",
+        "source": "output:d_left",
+        "cast": "float *",
+        "ports": [
+          "output:d_left"
+        ]
+      },
+      {
+        "name": "d_right",
+        "source": "output:d_right",
+        "cast": "float *",
+        "ports": [
+          "output:d_right"
+        ]
+      },
+      {
+        "name": "n",
+        "source": "runtime:n",
+        "value_type": "size_t"
+      },
+      {
+        "name": "kind",
+        "source": "runtime:kind"
+      }
+    ]
+  },
+  "training_contract": {
+    "version": 1,
+    "layout": "contiguous",
+    "batch_policy": "fixed",
+    "return_status": "zero_success",
+    "buffer_spans": [
+      {
+        "pointer": "saved_left",
+        "rows": 1,
+        "width": "n",
+        "flatten": true
+      },
+      {
+        "pointer": "saved_right",
+        "rows": 1,
+        "width": "n",
+        "flatten": true
+      },
+      {
+        "pointer": "d_output",
+        "rows": 1,
+        "width": "n",
+        "flatten": true
+      },
+      {
+        "pointer": "d_left",
+        "rows": 1,
+        "width": "n",
+        "flatten": true
+      },
+      {
+        "pointer": "d_right",
+        "rows": 1,
+        "width": "n",
+        "flatten": true
+      }
+    ],
+    "scalar_bounds": {
+      "kind": {
+        "min": 1,
+        "max": 5
+      }
+    }
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_provider_gradients.py"
+    ]
+  },
+  "notes": "Checked BF16 inference arithmetic with FP32 master edges and straight-through rounding. Kinds in order from 1: add, mul, sigmoid_mul, swiglu, geglu_tanh."
+}

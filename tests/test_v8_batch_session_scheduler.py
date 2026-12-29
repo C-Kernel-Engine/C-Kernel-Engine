@@ -323,6 +323,33 @@ class BatchSessionSchedulerTests(unittest.TestCase):
                         ctypes.byref(consumed))
                     return rc, consumed.value
 
+                suspend = session.ck_session_v8_batch2_suspend
+                resume = session.ck_session_v8_batch2_resume
+                suspend.argtypes = [ctypes.c_void_p, ctypes.c_uint32,
+                                    ctypes.c_uint64, ctypes.c_int32]
+                resume.argtypes = suspend.argtypes + [
+                    ctypes.c_int32, ctypes.POINTER(ctypes.c_uint64)]
+                old = prefill(0, [1, 2])
+                self.assertEqual(suspend(handle, 0, old, 1), -1)
+                self.assertEqual(suspend(handle, 0, old, 2), 0)
+                prefill(1, [4])
+                self.assertEqual(step(1, 1), (0, 2))
+                fresh_ticket = ctypes.c_uint64()
+                for key, position, end in ((old+1, 2, 3), (old, 1, 3), (old, 2, 2)):
+                    self.assertEqual(resume(handle, 0, key, position, end,
+                                            ctypes.byref(fresh_ticket)), -1)
+                self.assertEqual(resume(handle, 0, old, 2, 3, ctypes.byref(fresh_ticket)), 0)
+                self.assertNotEqual(fresh_ticket.value, old)
+                session.ck_session_v8_batch2_request_cancel(handle, old)
+                self.assertEqual(append(0, fresh_ticket.value, [3]), (0, 3))
+                self.assertEqual(outputs[0][0], 6)
+                self.assertEqual(step(1, 2), (0, 3))
+                self.assertEqual(outputs[0][0], 7)
+                self.assertEqual(outputs[1][0], 7)
+                for slot in range(2):
+                    self.assertEqual(session.ck_session_v8_batch2_reset_slot(handle, slot), 0)
+                self.assertEqual(resume(handle, 0, old, 2, 3, ctypes.byref(fresh_ticket)), -1)
+
                 # A staged prompt is invisible to decode until its final
                 # chunk. B can decode between A's prompt chunks.
                 staged_a = begin(0, 3)

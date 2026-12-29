@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts import check_execution_boundary as gate
+from scripts.audit_model_runtime_dependencies import local_candidate_imports
 
 
 def partial():
@@ -25,6 +26,7 @@ def complete():
     del row["remaining"]
     row["status"] = "generated-e2e"
     row["evidence"] = {
+        "candidate_sources": ["model.c"],
         "source_commit": "a" * 40,
         "artifact_kind": "real_model",
         "artifact_sha256": "b" * 64,
@@ -44,6 +46,9 @@ def complete():
                 "generated_c_sha256": "c" * 64,
                 "calls": 1,
                 "failure_propagated": True,
+                "native": dict(status="pass", providers=["linear"], isolated=True, entry="ck_" + k,
+                               generated_c_sha256="c" * 64, library_sha256="d" * 64,
+                               failure_propagated=True),
                 "planned": {"linear": 2},
                 "observed": {"linear": 2},
             }
@@ -71,6 +76,7 @@ class ExecutionTest(unittest.TestCase):
             with self.subTest(field=field), self.assertRaises(ValueError):
                 gate.check_record(row, partial(), {"linear"})
         for key, value in [
+            ("native", {}),
             ("planned", {"unknown": 2}),
             ("calls", 0),
             ("observed", {"linear": 1}),
@@ -82,6 +88,38 @@ class ExecutionTest(unittest.TestCase):
             row["evidence"]["execution"]["decode"][key] = value
             with self.subTest(key=key), self.assertRaises(ValueError):
                 gate.check_record(row, partial(), {"linear"})
+
+    def test_registry_external_ownership(self):
+        providers = gate.native_providers({"kernels": [
+            {"id": "linear", "runtime_dependencies": ["blas"]},
+            {"id": "attention", "constraints": {"external_runtime": "vendor"}},
+            {"id": "fft", "operation_interface": "fft.external_lp64.v1"},
+            {"id": "native_pytorch_rounding"},
+        ]})
+        self.assertEqual(providers, {"native_pytorch_rounding"})
+        with self.assertRaisesRegex(ValueError, "provider counts"):
+            gate.check_record(complete(), partial(), providers)
+
+    def test_local_untracked_runner(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            runner = root / "anything.py"
+            runner.write_text("from projection import apply")
+            (root / "projection.py").write_text("from torch import matmul")
+            self.assertEqual(local_candidate_imports(root, [runner]), {"projection.py": ["torch"]})
+
+    def test_separate_oracle_and_transitive_dependencies(self):
+        sources = {
+            "runner.py": "from engine import forward",
+            "engine/__init__.py": "from .stage import forward",
+            "engine/stage.py": "from .. import helpers",
+            "helpers.py": "import importlib; importlib.import_module('jax.numpy')",
+            "oracle.py": "import torch",
+        }
+        self.assertEqual(gate.candidate_imports(["runner.py"], sources, sources.get),
+                         {"helpers.py": ["jax"]})
+        sources["helpers.py"] = "import ctypes"
+        self.assertEqual(gate.candidate_imports(["runner.py"], sources, sources.get), {})
 
     def test_no_switch_or_scope_reduction(self):
         gate.check_record(dict(partial(), model="second"), complete(), set())
@@ -133,6 +171,16 @@ class ExecutionTest(unittest.TestCase):
                         gate.check(body, base, revision)
                 gate.check("Execution: partial caption", base, revision)
                 gate.check("Execution: infrastructure shared helper maintenance", base, revision)
+                runner = root / "benchmarks" / "arbitrary" / "run.py"
+                runner.parent.mkdir(parents=True)
+                runner.write_text("from torch import stack")
+                mixed = commit()
+                with self.assertRaisesRegex(ValueError, "torch"):
+                    gate.check("Execution: infrastructure shared helper maintenance", base, mixed)
+                gate.check("Execution: partial caption", base, mixed)
+                with self.assertRaisesRegex(ValueError, "torch"):
+                    gate.verify_candidates(mixed, ["benchmarks/arbitrary/run.py"])
+                runner.unlink()
                 duplicate = path.with_name("other.json")
                 duplicate.write_text(json.dumps(dict(partial(), model="second")))
                 with self.assertRaisesRegex(ValueError, "continue unfinished"):

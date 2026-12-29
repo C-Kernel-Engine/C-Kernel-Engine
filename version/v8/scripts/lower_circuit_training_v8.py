@@ -14,8 +14,39 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 
 
+# The training kernels use contiguous geometry and FP32 external edges.
+# Accept only the checked source layouts whose entire span can be verified.
+def _pointwise_extent(kind, x, out, constants):
+    shape = x["shape"]
+    if (not shape or any(type(d) is not int or d <= 0 for d in shape)
+            or out["shape"] != shape or x["dtype"] != "fp32" or out["dtype"] != "fp32"):
+        raise ValueError("expected matching FP32 activation shapes")
+    n, width = math.prod(shape), shape[-1]
+    rows = n // width
+    if kind <= 2:
+        expected = dict(input_elements=n, output_elements=n)
+        if kind == 1:
+            expected.update(rows=rows, width=width)
+        else:
+            expected.update(n=n)
+    else:
+        prefix = "tanh_" if kind == 3 else "gelu_"
+        expected = dict(input_elements=n, output_elements=n, input_stride=width,
+                        output_stride=width, rows=rows)
+        if kind == 3:
+            expected.update(columns=width)
+        else:
+            expected.update(channels=width, scratch_elements=n)
+        expected = {prefix + key: val for key, val in expected.items()}
+    if n > 2147483647 or any(type(constants.get(k)) is not int or constants[k] != v
+                             for k, v in expected.items()):
+        raise ValueError("training activation requires a complete contiguous span")
+    return n
+
+
 def lower_circuit_training(
-    graph, weights, *, inputs, bindings, frozen, config, loss, activation_dtypes=None
+    graph, weights, *, inputs, bindings, frozen, config, loss, activation_dtypes=None,
+    bf16_saved_activations=(),
 ):
     """Lower declared buffers/edges and explicit input/parameter ownership to IR1.
 
@@ -25,11 +56,16 @@ def lower_circuit_training(
     from version.v8.scripts.map_training_binding_v8 import resolve_training_binding
 
     provider_maps = {m["id"]: m for m in training_registry()["kernels"]}
-    gradient_rules = json.loads(
+    gradient_document = json.loads(
         (ROOT / "version/v8/scripts/grad_rules_v8.json").read_text()
-    )["rules"]
+    )
+    gradient_rules = gradient_document["rules"]
+    pointwise = gradient_document["pointwise_training_rewrites"]
     from version.v8.scripts.native_entry_binding_v8 import resolve_entry_argument
 
+    if isinstance(bf16_saved_activations, str):
+        raise ValueError("provide a collection of BF16 activation operation IDs")
+    mixed = set(bf16_saved_activations)
     native_contexts = []
     activation_dtypes = activation_dtypes or {}
     frozen = set(frozen)
@@ -259,6 +295,133 @@ def lower_circuit_training(
                 continue
             if kernel not in provider_maps:
                 raise ValueError("unsupported circuit training provider: " + kernel)
+            broadcast = gradient_document["broadcast_training_rewrites"].get(kernel)
+            if broadcast:
+                # Gather row zero once per output row. Its adjoint reduces the
+                # repeated indices into the shared parameter or input gradient.
+                is_bf16 = broadcast == "add_bf16_checked"
+                left, right = ("input", "bias") if is_bf16 else ("left", "right")
+                if (set(inputs) != {left, right} or ws or len(out["shape"]) != 2
+                        or set(outnames) != ({"out"} if is_bf16 else {"output"})):
+                    raise ValueError("invalid broadcast ports")
+                rows, cols = out["shape"]
+                bias = inputs[right]
+                if (any(type(n) is not int or n <= 0 for n in (rows, cols))
+                        or rows*cols > 2147483647 or inputs[left]["shape"] != [rows, cols]
+                        or bias["shape"] not in ([1, cols], [cols])
+                        or any(t["dtype"] != "fp32" for t in [out, *inputs.values()])):
+                    raise ValueError("invalid broadcast geometry")
+                if is_bf16 and (p or c != dict(elements=rows*cols, bias_elements=cols)
+                                or any(type(n) is not int for n in c.values())):
+                    raise ValueError("invalid BF16 broadcast spans")
+                constant_id = "const." + name + ".broadcast_rows"
+                if constant_id in tensors:
+                    raise ValueError("duplicate compiler-owned broadcast constant")
+                indices = ref(constant_id, [rows], kind="aux", dtype="i32", grad=False)
+                tensors[constant_id]["persistent"] = True
+                indices["persistent"] = True
+                integer_constants[constant_id] = [0] * rows
+                g = ref("act." + name + ".broadcast", [rows, cols])
+                gather(name + ".broadcast", bias, indices, g, rows, 1, cols,
+                       as_weight=bias.get("kind") == "weight")
+                inputs = dict(left=inputs[left], right=g)
+                if not is_bf16:
+                    emit(name, broadcast, inputs, out,
+                         dict(left_elements=rows*cols, right_elements=rows*cols,
+                              output_elements=rows*cols, elements=rows*cols),
+                         "add_rows_checked_backward")
+                    continue
+                kernel = broadcast
+                c = dict(elements=rows*cols)
+            projection = gradient_document["bf16_projection_rewrites"].get(kernel)
+            if projection:
+                biased = projection == "linear_rows_bf16_train_bias_forward"
+                if (p or set(inputs) != {"input"} or set(outnames) != {"output"}
+                        or set(ws) != ({"weight", "bias"} if biased else {"weight"})
+                        or any(t["dtype"] != "fp32" for t in [*inputs.values(), *ws.values(), out])):
+                    raise ValueError("invalid BF16 projection ports")
+                rows, width, channels = (c.get(k) for k in ("rows", "input_width", "output_width"))
+                if any(type(n) is not int or n <= 0 for n in (rows, width, channels)):
+                    raise ValueError("invalid BF16 projection dimensions")
+                x, w, y = rows * width, channels * width, rows * channels
+                expected = dict(rows=rows, input_width=width, output_width=channels,
+                                input_elements=x, weight_elements=w, output_elements=y,
+                                staged_elements=y)
+                if biased:
+                    expected["bias_elements"] = channels
+                scratch = 2*y + (channels if biased else 0)
+                if (c != expected or any(type(n) is not int for n in c.values())
+                        or max(x+w+channels, scratch) > 2147483647
+                        or inputs["input"]["shape"] != [rows, width]
+                        or ws["weight"]["shape"] != [channels, width]
+                        or out["shape"] != [rows, channels]
+                        or (biased and ws["bias"]["shape"] != [channels])):
+                    raise ValueError("invalid BF16 projection geometry")
+                constants = dict(rows=rows, inputs=width, outputs=channels,
+                                 input_elements=x, weight_elements=w, output_elements=y,
+                                 saved_input_elements=x, saved_weight_elements=w,
+                                 d_output_elements=y, d_input_elements=x, d_weight_elements=w,
+                                 scratch_elements=scratch,
+                                 backward_scratch_elements=x+w+(channels if biased else 0))
+                if biased:
+                    constants.update(bias_elements=channels, d_bias_elements=channels)
+                aux = {}
+                for key, shape in (("saved_input", [rows, width]), ("saved_weight", [channels, width]),
+                                   ("scratch", [scratch])):
+                    tid = f"aux.projection.{name}.{key}"
+                    if tid in tensors:
+                        raise ValueError("BF16 projection auxiliary collision")
+                    aux[key] = ref(tid, shape, "aux", dtype="bf16", grad=False)
+                rule = gradient_document["training_provider_rules"][projection]
+                op = emit(name, projection, inputs, out, constants, rule, ws=ws,
+                          saved={k: aux[k] for k in ("saved_input", "saved_weight")})
+                op["dataflow"]["outputs"].update(aux)
+                continue
+            storage = gradient_document["bf16_training_rewrites"].get(kernel)
+            if storage:
+                # Reuse the exact BF16 checked forward on FP32 master edges.
+                # The typed saved operands are local to this training operation.
+                ports = storage["ports"]
+                if (set(inputs) != set(ports) or set(outnames) != {"out"} or ws or p
+                        or any(t["dtype"] != "fp32" or t["shape"] != out["shape"]
+                               for t in [*inputs.values(), out])):
+                    raise ValueError("BF16 training requires matching FP32 master edges")
+                n = c.get("elements")
+                if (type(n) is not int or not 0 < n <= 2147483647 or n != out["numel"]
+                        or any(type(d) is not int or d <= 0 for d in out["shape"])):
+                    raise ValueError("invalid BF16 training extent")
+                names = ["input"] if len(ports) == 1 else ["left", "right"]
+                prefix = "unary_bf16_train_" if len(ports) == 1 else "binary_bf16_train_"
+                values = {key: inputs[port] for key, port in zip(names, ports, strict=True)}
+                aux = {}
+                for key in ["saved_" + k for k in names] + ["packed", "stage"]:
+                    tid = f"aux.activation.{name}.{key}"
+                    if tid in tensors:
+                        raise ValueError("saved activation identity collision")
+                    aux[key] = ref(tid, [n], "aux", dtype="bf16", grad=False)
+                op = emit(name, prefix + "forward", values, out, dict(n=n, kind=storage["kind"]),
+                          prefix + "backward", saved={k: v for k, v in aux.items() if k.startswith("saved_")})
+                op["dataflow"]["outputs"].update(aux)
+                continue
+            if kernel in pointwise and (name in mixed or kernel != "gelu_rows_erf_checked_f32"):
+                if set(inputs) != {"input"} or set(outnames) != {"output"} or ws or p:
+                    raise ValueError("unexpected training activation ports")
+                kind = pointwise[kernel]
+                n = _pointwise_extent(kind, inputs["input"], out, c)
+                prefix = "activation_train_f32_"
+                saved = inputs
+                if name in mixed:
+                    mixed.remove(name)
+                    prefix = "activation_train_bf16_"
+                    tid = "aux.activation." + name
+                    if tid in tensors:
+                        raise ValueError("saved activation identity collision")
+                    saved = dict(saved_input=ref(tid, [n], "aux", dtype="bf16", grad=False))
+                op = emit(name, prefix + "forward", inputs, out, dict(n=n, kind=kind),
+                          prefix + "backward", saved=saved)
+                if "saved_input" in saved:
+                    op["dataflow"]["outputs"].update(saved)
+                continue
             binding = resolve_training_binding(
                 provider_maps[kernel],
                 gradient_rules,
@@ -333,40 +496,6 @@ def lower_circuit_training(
                     name,
                     "add_rows_checked_f32",
                     dict(left=gathers[0], right=gathers[1]),
-                    out,
-                    dict(
-                        left_elements=rows * cols,
-                        right_elements=rows * cols,
-                        output_elements=rows * cols,
-                        elements=rows * cols,
-                    ),
-                    "add_rows_checked_backward",
-                )
-                continue
-            if kernel == "broadcast_add_rows_checked_f32":
-                rows, cols = out["shape"]
-                constant_id = "const." + name + ".broadcast_rows"
-                if constant_id in tensors:
-                    raise ValueError("duplicate compiler-owned broadcast constant")
-                indices = ref(constant_id, [rows], kind="aux", dtype="i32", grad=False)
-                tensors[constant_id]["persistent"] = True
-                indices["persistent"] = True
-                integer_constants[constant_id] = [0] * rows
-                g = ref("act." + name + ".broadcast", [rows, cols])
-                gather(
-                    name + ".broadcast",
-                    inputs["right"],
-                    indices,
-                    g,
-                    rows,
-                    1,
-                    cols,
-                    as_weight=inputs["right"].get("kind") == "weight",
-                )
-                emit(
-                    name,
-                    "add_rows_checked_f32",
-                    dict(left=inputs["left"], right=g),
                     out,
                     dict(
                         left_elements=rows * cols,
@@ -540,6 +669,8 @@ def lower_circuit_training(
                 )
                 continue
             raise ValueError("unsupported circuit training provider: " + kernel)
+    if mixed:
+        raise ValueError(f"unsupported BF16 saved activations: {sorted(mixed)}")
     return dict(
         format="ir1-train-v7",
         version=1,

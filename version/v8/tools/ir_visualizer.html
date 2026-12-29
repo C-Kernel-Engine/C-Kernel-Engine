@@ -192,12 +192,14 @@
         /* Tabs */
         .tabs {
             display: flex;
+            flex-wrap: wrap;
             background: var(--dark);
             border-bottom: 1px solid var(--grey);
         }
 
         .tab {
-            padding: 0.75rem 1.5rem;
+            padding: 0.55rem 0.8rem;
+            white-space: nowrap;
             cursor: pointer;
             color: var(--text-secondary);
             font-weight: 500;
@@ -205,6 +207,28 @@
             border-bottom: 3px solid transparent;
             transition: var(--transition);
         }
+
+        @media (min-width: 1180px) and (max-width: 1599px) {
+            .tabs { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+            .tabs .tab { padding-inline: .35rem; white-space: normal; text-align: center; }
+        }
+        #kernelFlow .layer-header:focus-visible,
+        .tabs .tab:focus-visible { outline: 2px solid var(--orange); outline-offset: -3px; }
+        #kernels:not(.graph-mode) :is(#graphContainer, .graph-only) { display: none; }
+        #kernels button[aria-pressed="true"] { background: var(--orange); color: var(--dark); }
+        #kernels button[aria-pressed="false"] { background: var(--grey); color: var(--text-primary); }
+        #flowInspector, #kernelFlow details { overflow-wrap: anywhere; }
+        #flowInspector { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.8rem; }
+        #flowInspector details { border: 1px solid var(--grey); border-radius: 6px; padding: .45rem .75rem; }
+        #flowInspector details[open] { flex-basis: 100%; max-height: 23rem; overflow: auto; }
+        #flowInspector summary, #kernelFlow summary { cursor: pointer; color: var(--orange); }
+        #flowInspector details > div, #flowInspector details > details { margin-top: .4rem; }
+        #flowInspector .flow-heading { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; flex-basis: 100%; }
+        #flowInspector .flow-heading span { color: var(--text-secondary); }
+        #kernelFlow summary { padding: .6rem; }
+        #kernelFlow .kernel-node { flex-wrap: wrap; }
+        #kernelFlow .kernel-function { min-width: 0; overflow-wrap: anywhere; }
+        #graphTypeFilters button { border-left: 4px solid var(--family); }
 
         button.tab {
             appearance: none;
@@ -2596,27 +2620,22 @@ python3 version/v8/tools/open_ir_visualizer_v8.py --generate --run "$RUN" --html
         </div>
 
         <div id="kernels" class="panel">
+            <div id="flowInspector"></div>
             <div style="display: flex; gap: 0.75rem; margin-bottom: 0.75rem; align-items: center; flex-wrap: wrap;">
-                <button onclick="renderGraphView()" class="btn-primary" style="padding: 0.5rem 1rem; background: var(--orange); color: var(--dark); border: none; border-radius: 4px; cursor: pointer;">Graph View</button>
-                <button onclick="renderLinearView()" style="padding: 0.5rem 1rem; background: var(--grey); color: var(--text-primary); border: none; border-radius: 4px; cursor: pointer;">Linear View</button>
-                <button onclick="toggleZoom()" style="padding: 0.5rem 1rem; background: var(--grey); color: var(--text-primary); border: none; border-radius: 4px; cursor: pointer;">Fit All</button>
-                <button onclick="centerGraph()" style="padding: 0.5rem 1rem; background: var(--grey); color: var(--text-primary); border: none; border-radius: 4px; cursor: pointer;">Center</button>
-                <button onclick="exportGraph()" style="padding: 0.5rem 1rem; background: var(--grey); color: var(--text-primary); border: none; border-radius: 4px; cursor: pointer;">Export PNG</button>
-                <select id="layerFilter" onchange="filterGraphByLayer(this.value)" style="padding: 0.5rem; background: var(--dark-card); color: var(--text-primary); border: 1px solid var(--grey); border-radius: 4px;">
+                <button id="flowGraph" aria-pressed="false" onclick="renderGraphView()" style="padding: 0.5rem 1rem; border: none; border-radius: 4px; cursor: pointer;">Graph View</button>
+                <button id="flowLinear" aria-pressed="true" onclick="renderLinearView()" style="padding: 0.5rem 1rem; border: none; border-radius: 4px; cursor: pointer;">Linear View</button>
+                <button class="graph-only" onclick="toggleZoom()" style="padding: 0.5rem 1rem; background: var(--grey); color: var(--text-primary); border: none; border-radius: 4px; cursor: pointer;">Fit All</button>
+                <button class="graph-only" onclick="centerGraph()" style="padding: 0.5rem 1rem; background: var(--grey); color: var(--text-primary); border: none; border-radius: 4px; cursor: pointer;">Center</button>
+                <button class="graph-only" onclick="exportGraph()" style="padding: 0.5rem 1rem; background: var(--grey); color: var(--text-primary); border: none; border-radius: 4px; cursor: pointer;">Export PNG</button>
+                <select class="graph-only" id="layerFilter" onchange="filterGraphByLayer(this.value)" style="padding: 0.5rem; background: var(--dark-card); color: var(--text-primary); border: 1px solid var(--grey); border-radius: 4px;">
                     <option value="">All Layers</option>
                 </select>
-                <input type="text" class="search-box" placeholder="Search..." oninput="filterGraph(this.value)" id="graphSearch">
-                <span style="color: var(--text-muted); font-size: 0.8rem;" id="graphNodeCount"></span>
+                <input type="text" class="search-box graph-only" placeholder="Search..." oninput="filterGraph(this.value)" id="graphSearch">
+                <span class="graph-only" style="color: var(--text-muted); font-size: 0.8rem;" id="graphNodeCount"></span>
             </div>
 
             <!-- Legend -->
             <div class="legend" id="graphLegend" style="display: none;">
-                <div class="legend-item"><div class="legend-color" style="background: #ffb400;"></div>Tokenizer</div>
-                <div class="legend-item"><div class="legend-color" style="background: #e74c3c;"></div>Quantize</div>
-                <div class="legend-item"><div class="legend-color" style="background: #47b475;"></div>GEMV</div>
-                <div class="legend-item"><div class="legend-color" style="background: #f39c12;"></div>Attention</div>
-                <div class="legend-item"><div class="legend-color" style="background: #9b59b6;"></div>Norm</div>
-                <div class="legend-item"><div class="legend-color" style="background: #3498db;"></div>Embedding</div>
                 <div class="legend-item"><div class="legend-line" style="background: #666;"></div>Sequential</div>
                 <div class="legend-item"><div class="legend-line" style="background: #f39c12;"></div>Data Flow</div>
                 <div class="legend-item"><div class="legend-line" style="background: #ffb400;"></div>Tokenizer Edge</div>
@@ -4607,9 +4626,7 @@ python3 trace_divergence.py --model "$MODEL_DIR" --token 25 --threads 1 --contex
                 ? 'failed'
                 : (requiredPresent === required.length ? 'ready' : 'partial');
 
-            const modelName = (embeddedMeta && embeddedMeta.model) ||
-                (manifestData && manifestData.model_name) ||
-                (cfg && cfg.model_name) || '-';
+            const modelName = cfg.model_name || manifestData?.model_name || embeddedMeta?.model || '-';
             const generatedAt = formatGeneratedAt(embeddedMeta && embeddedMeta.generated_at);
             const layerCount = cfg.num_layers || cfg.n_layers || '-';
 
@@ -5496,7 +5513,9 @@ python3 trace_divergence.py --model "$MODEL_DIR" --token 25 --threads 1 --contex
                     renderMemorySignoffPanel();
                     break;
                 case 'kernels':
-                    renderKernelFlow();
+                    renderFlowInspector(callData || loweredData);
+                    if (currentGraphMode === 'graph' && (callData || loweredData)) renderGraphView();
+                    else renderLinearView();
                     break;
                 case 'stats':
                     renderStats();
@@ -7228,13 +7247,31 @@ python3 trace_divergence.py --model "$MODEL_DIR" --token 25 --threads 1 --contex
             return items;
         }
 
+        function bindLayerToggle(header, body) {
+            header.tabIndex = 0;
+            header.setAttribute('role', 'button');
+            header.setAttribute('aria-expanded', 'true');
+            header.onclick = () => {
+                header.classList.toggle('collapsed');
+                header.setAttribute('aria-expanded', String(body.classList.toggle('visible')));
+            };
+            header.onkeydown = event => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    header.click();
+                }
+            };
+        }
+
         function renderKernelFlow() {
             const data = callData || loweredData;
-            if (!data) return;
-
-            const ops = data.operations || data.ops || [];
             const container = document.getElementById('kernelFlow');
-            container.innerHTML = '';
+            container.replaceChildren();
+            if (!data) {
+                container.textContent = 'Load call IR to inspect the operation sequence.';
+                return;
+            }
+            const ops = data.operations || data.ops || [];
 
             const tokenizerInfo = inferTokenizerStageInfo();
             const firstEmbeddingOp = ops.find(op => {
@@ -7254,10 +7291,7 @@ python3 trace_divergence.py --model "$MODEL_DIR" --token 25 --threads 1 --contex
                 const body = document.createElement('div');
                 body.className = 'layer-body visible';
 
-                header.onclick = () => {
-                    header.classList.toggle('collapsed');
-                    body.classList.toggle('visible');
-                };
+                bindLayerToggle(header, body);
 
                 const tokNode = document.createElement('div');
                 tokNode.className = 'kernel-node tokenizer';
@@ -7312,27 +7346,35 @@ python3 trace_divergence.py --model "$MODEL_DIR" --token 25 --threads 1 --contex
                 }
             });
 
+            const model = flowDetails(container, data.config?.model_name || data.config?.model || 'Model');
+            model.open = true;
+            let circuit, section;
             groups.forEach(({ label: layerName, ops: layerOps }) => {
+                const first = layerOps[0];
+                const next = [first.network_stage_label || first.network_stage, first.section || 'body'].filter(Boolean).join(' / ');
+                if (next !== section) {
+                    section = next;
+                    circuit = flowDetails(model, (data.config?.model || 'Circuit') + ' / ' + section);
+                    circuit.open = true;
+                }
                 const layerDiv = document.createElement('div');
                 layerDiv.className = 'layer-container';
 
                 const header = document.createElement('div');
                 header.className = 'layer-header';
                 header.innerHTML = `<span>${layerName} <span class="badge badge-orange">${layerOps.length} ops</span></span><span class="arrow">▼</span>`;
-                header.onclick = () => {
-                    header.classList.toggle('collapsed');
-                    body.classList.toggle('visible');
-                };
-
                 const body = document.createElement('div');
                 body.className = 'layer-body visible';
+                bindLayerToggle(header, body);
 
                 layerOps.forEach((op, i) => {
                     const node = document.createElement('div');
                     const opMeta = resolveTrainingOpMeta(op);
                     const kernelFn = op.function || op.kernel_id || opMeta?.kernel_id || '-';
-                    const kernelType = getKernelType(`${kernelFn} ${op.op || ''}`);
+                    const kernelType = getKernelType(op);
                     node.className = `kernel-node ${kernelType}`;
+                    node.style.borderLeftColor = getKernelColor(kernelType);
+                    node.title = getKernelTypeLabel(kernelType);
 
                     const dims = [];
                     if (op.params) {
@@ -7381,6 +7423,17 @@ python3 trace_divergence.py --model "$MODEL_DIR" --token 25 --threads 1 --contex
                         node.appendChild(errors);
                     }
 
+                    if (op.idx != null && data === window.EMBEDDED_IR_DATA?.files?.['lowered_' + normalizeMode(currentMode) + '_call']) {
+                        const explain = flowElement(node, 'button', 'Explain');
+                        explain.className = 'graph-chip';
+                        explain.onclick = () => {
+                            showTab('explain');
+                            const select = document.getElementById('explainOpSelect');
+                            select.value = 'call:' + op.idx;
+                            renderExplainChain();
+                            select.focus();
+                        };
+                    }
                     body.appendChild(node);
 
                     if (i < layerOps.length - 1) {
@@ -7392,19 +7445,197 @@ python3 trace_divergence.py --model "$MODEL_DIR" --token 25 --threads 1 --contex
 
                 layerDiv.appendChild(header);
                 layerDiv.appendChild(body);
-                container.appendChild(layerDiv);
+                circuit.appendChild(layerDiv);
             });
         }
 
-        function getKernelType(name) {
-            const lower = String(name || '').toLowerCase();
-            if (lower.includes('embed')) return 'embedding';
-            if (lower.includes('tokenizer') || lower.includes('tokenize')) return 'tokenizer';
-            if (lower.includes('quantize')) return 'quantize';
-            if (lower.includes('gemv') || lower.includes('gemm')) return 'gemv';
-            if (lower.includes('attention')) return 'attention';
-            if (lower.includes('rmsnorm') || lower.includes('layernorm') || lower.includes('qk_norm')) return 'rmsnorm';
+        // Prefer the selected map's operation over incidental substrings in a C symbol.
+        const flowFamilies = [
+            ['tokenizer', 'Tokenizer', '#ffb400', /tokeniz/],
+            ['embedding', 'Embedding', '#3498db', /embed/],
+            ['quantize', 'Quantization', '#e74c3c', /quantiz|dequant/],
+            ['rmsnorm', 'Normalization', '#ba91ed', /norm/],
+            ['position', 'Position', '#49ced0', /rope|rotary|positional/],
+            ['layout', 'Tensor layout', '#bcc8d6', /(^|_)(split|concat|transpose|permute|reshape)(_|$)/],
+            ['convolution', 'Convolution', '#ce996b', /(^|_)conv([123]d|olution|_|$)/],
+            ['recurrent', 'Recurrence', '#e68aba', /deltanet|delta_rule|gated_delta|ssm|mamba|recurrent|lstm|rwkv/],
+            ['attention', 'Attention', '#f39c12', /attn|attention/],
+            ['cache', 'KV cache', '#73c2fb', /kv_cache|cache_kv|kv_store/],
+            ['residual', 'Residual', '#a3d673', /residual|skip_add/],
+            ['bias', 'Bias', '#ed91a0', /bias_add|add_bias/],
+            ['activation', 'Activation', '#b599ff', /silu|gelu|geglu|swiglu|relu|tanh|sigmoid|softcap|softmax/],
+            ['experts', 'MoE routing', '#fee08b', /router|routing|topk|top_k/],
+            ['gemv', 'GEMV/GEMM', '#47b475', /gemv|gemm|matmul|linear_rows/],
+            ['other', 'Other', '#9aa5b4', null],
+        ];
+        let flowRegistry;
+        const flowProviders = new Map();
+        function flowProvider(op) {
+            if (flowRegistry !== kernelRegistryData) {
+                flowRegistry = kernelRegistryData;
+                flowProviders.clear();
+                const kernels = flowRegistry?.kernels;
+                if (Array.isArray(kernels)) {
+                    for (const k of kernels) if (k?.id) flowProviders.set(k.id, k);
+                }
+            }
+            return flowProviders.get(op.call_abi?.kernel_id || op.resolved_execution?.kernel_id || op.kernel_id || op.kernel);
+        }
+
+        function getKernelType(op) {
+            const names = typeof op === 'string' ? [op] : [
+                op.resolved_execution?.op, flowProvider(op)?.op, op.op, op.kernel_id, op.kernel, op.function,
+            ];
+            for (const name of names) {
+                if (!name) continue;
+                const family = flowFamilies.find(row => row[3]?.test(String(name).toLowerCase()));
+                if (family) return family[0];
+            }
             return 'other';
+        }
+
+        function getKernelColor(type) {
+            return flowFamilies.find(row => row[0] === type)?.[2] || '#9aa5b4';
+        }
+
+        function getKernelTypeLabel(type) {
+            return flowFamilies.find(row => row[0] === type)?.[1] || type;
+        }
+
+        function flowElement(parent, tag, text) {
+            const element = document.createElement(tag);
+            if (text != null) element.textContent = text;
+            parent.appendChild(element);
+            return element;
+        }
+
+        function flowDetails(parent, title) {
+            const details = flowElement(parent, 'details');
+            flowElement(details, 'summary', title);
+            return details;
+        }
+
+        function flowField(parent, label, value) {
+            if (value == null || value === '') return;
+            const row = flowElement(parent, 'div');
+            flowElement(row, 'strong', label + '  ');
+            flowElement(row, 'code', typeof value === 'object' ? JSON.stringify(value) : value);
+        }
+
+        function flowStateRefs(op) {
+            return (Array.isArray(op.args) ? op.args : []).filter(arg =>
+                /^runtime:kv_cache_[kv]_layer/.test(arg.source) ||
+                /\bA_RECURRENT_(CONV|SSM)_STATE\b/.test(arg.expr) ||
+                /^recurrent_(conv|ssm)_state$/.test(arg.buffer_ref));
+        }
+
+        function renderFlowInspector(data) {
+            const panel = document.getElementById('flowInspector');
+            panel.replaceChildren();
+            const ops = data?.operations || data?.ops || [];
+            if (!ops.length) return;
+            const config = data.config || {};
+            const mode = normalizeMode(currentMode);
+            const layers = new Set(ops.filter(op => op.layer >= 0).map(op => op.layer));
+            const state = (layoutData?.memory?.activations?.buffers || []).filter(b => b.lifetime === 'sequence');
+            const refs = ops.filter(op => flowStateRefs(op).length);
+            const contracts = ops.filter(op => op.resolved_execution || op.resolved_contract ||
+                op.prefill_row_reduction || op.numerical_reduction_order || flowProvider(op)?.execution_geometry);
+            const heading = flowElement(panel, 'div');
+            heading.className = 'flow-heading';
+            flowElement(heading, 'strong', config.model_name || config.model || 'Loaded circuit');
+            flowElement(heading, 'span', [config.model, mode, layers.size + ' layers', ops.length + ' calls'].filter(Boolean).join(' · '));
+            const memory = flowDetails(panel, 'Sequence state · ' + refs.length + ' calls with state references');
+            for (const b of state) {
+                const region = flowDetails(memory, b.name + ' · ' + formatBytes(b.size));
+                flowField(region, 'Arena offset (bytes)', b.abs_offset);
+                flowField(region, 'Capacity (bytes)', b.size);
+                flowField(region, 'Shape', b.shape);
+                flowField(region, 'Precision', b.dtype);
+                flowField(region, 'Mutable', b.mutable);
+                const accesses = refs.filter(op => flowStateRefs(op).some(arg =>
+                    arg.buffer_ref === b.name || (b.name === 'kv_cache' && /^runtime:kv_cache_/.test(arg.source))));
+                for (const op of accesses) {
+                    const roles = flowStateRefs(op).filter(arg => arg.buffer_ref === b.name)
+                        .map(arg => arg.source?.split(':')[0]);
+                    const direction = roles.includes('activation') && roles.includes('output')
+                        ? b.name + ' → ' + op.op + ' → ' + b.name : op.op;
+                    flowField(region, 'L' + op.layer + ' · #' + op.idx, direction);
+                }
+            }
+            const plan = Array.isArray(config.layer_attention_plan) ? config.layer_attention_plan : [];
+            for (const row of plan) {
+                if (row.kv_source_layer != null) flowField(memory, 'Layer ' + row.layer,
+                    'KV source L' + row.kv_source_layer + ' → L' + row.layer + ' · ' + row.kv_policy + ' · ' + row.attention_kind);
+            }
+            if (!state.length && !refs.length && !plan.length) flowElement(memory, 'p', 'No sequence state metadata in this mode.');
+            for (const op of refs) {
+                const entry = flowDetails(memory, 'L' + op.layer + ' · #' + op.idx + ' ' + op.op);
+                for (const arg of flowStateRefs(op))
+                    flowField(entry, [arg.name, arg.source].filter(Boolean).join(' · '), arg.expr || arg.buffer_ref || arg.source);
+            }
+            const execution = flowDetails(panel, 'Execution contracts · ' + contracts.length + ' of ' + ops.length + ' calls');
+            flowElement(execution, 'p', 'Declared implementation options and reductions. Runtime selection requires a trace.');
+            const groups = new Map();
+            for (const op of contracts) {
+                const key = JSON.stringify([op.function, op.call_abi?.kernel_id, op.kernel_id, op.resolved_execution, op.resolved_contract, op.prefill_row_reduction, op.numerical_reduction_order]);
+                if (!groups.has(key)) groups.set(key, []);
+                groups.get(key).push(op);
+            }
+            for (const group of groups.values()) {
+                const first = group[0];
+                const item = flowDetails(execution, (first.function || first.op) + ' · ' + group.length + ' calls');
+                flowField(item, 'Call indices', group.map(o => o.idx).join(', '));
+                flowField(item, 'Registry map', flowProvider(first)?.id);
+                flowField(item, 'Map geometry options', flowProvider(first)?.execution_geometry);
+                flowField(item, 'Row reduction', first.prefill_row_reduction);
+                flowField(item, 'Reduction order', first.numerical_reduction_order);
+                for (const contract of [first.resolved_execution, first.resolved_contract]) {
+                    for (const [key, value] of Object.entries(contract || {})) {
+                        if (key === 'implementation') {
+                            for (const [field, info] of Object.entries(value || {})) flowField(item, field, info);
+                        } else flowField(item, key, value);
+                    }
+                }
+            }
+            renderFlowPlan(panel, data, mode);
+        }
+
+        function renderFlowPlan(panel, data, mode) {
+            const files = window.EMBEDDED_IR_DATA?.files;
+            const plan = files?.['planner_' + mode];
+            const group = flowDetails(panel, 'Performance planner · ' +
+                (plan && data === files['lowered_' + mode + '_call'] ? 'matched trace' : 'no matching trace'));
+            if (!plan || data !== files['lowered_' + mode + '_call']) {
+                flowElement(group, 'p', 'Generate performance_plan_' + mode + '.json from this call IR with X-Ray --plan-speedup. Missing timings are unknown.');
+                return;
+            }
+            const occ = plan.profiled_occupancy;
+            flowField(group, 'Wall time (ms)', plan.wall_ms);
+            flowField(group, 'Outside timers (ms)', plan.unprofiled_ms);
+            if (occ) {
+                flowField(group, 'Workers', occ.workers);
+                flowField(group, 'Average CPU cores', occ.average_cpu_cores);
+                if (Number.isFinite(occ.worker_capacity_fraction))
+                    flowField(group, 'CPU occupancy', (100 * occ.worker_capacity_fraction).toFixed(1) + '%');
+            }
+            flowElement(group, 'p', 'Occupancy covers timed intervals and can include spinning. Projections assume one provider improves by ' + plan.assumed_speedup + '×.');
+            for (const row of plan.providers) {
+                const item = flowDetails(group, row.kernel + ' · ' + (row.time_us / 1000).toFixed(3) + ' ms');
+                flowField(item, 'Selected map', row.selected_map);
+                flowField(item, 'Contract', row.contract);
+                flowField(item, 'Reduction', row.row_reduction);
+                flowField(item, 'Call indices', row.call_indices);
+                flowField(item, 'Projected wall time (ms)', row.projected_ms);
+            }
+        }
+
+        function setFlowMode(mode) {
+            currentGraphMode = mode;
+            const graph = mode === 'graph';
+            document.getElementById('kernels').classList.toggle('graph-mode', graph);
+            document.getElementById('flowGraph').setAttribute('aria-pressed', String(graph));
+            document.getElementById('flowLinear').setAttribute('aria-pressed', String(!graph));
         }
 
         function renderStats() {
@@ -9377,8 +9608,15 @@ function renderTraining() {
         function filterKernels(query) {
             const nodes = document.querySelectorAll('.kernel-node');
             nodes.forEach(node => {
-                const text = node.textContent.toLowerCase();
-                node.style.display = text.includes(query.toLowerCase()) ? 'flex' : 'none';
+                const match = node.textContent.toLowerCase().includes(query.toLowerCase());
+                node.style.display = match ? 'flex' : 'none';
+                if (match && query) {
+                    for (let p = node.parentElement; p; p = p.parentElement) {
+                        if (p.tagName === 'DETAILS') p.open = true;
+                        if (p.classList.contains('layer-body') && !p.classList.contains('visible'))
+                            p.previousElementSibling?.click();
+                    }
+                }
             });
         }
 
@@ -9460,35 +9698,6 @@ function renderTraining() {
             },
             labelMode: 'auto',
         };
-
-        function getKernelColor(kernelType) {
-            const colors = {
-                'tokenizer': '#ffb400',
-                'quantize': '#e74c3c',
-                'gemv': '#47b475',
-                'gemm': '#47b475',
-                'attention': '#f39c12',
-                'rmsnorm': '#9b59b6',
-                'layernorm': '#9b59b6',
-                'embedding': '#3498db',
-                'other': '#07adf8',
-                'default': '#07adf8'
-            };
-            return colors[kernelType] || colors['default'];
-        }
-
-        function getKernelTypeLabel(type) {
-            const labels = {
-                tokenizer: 'Tokenizer',
-                quantize: 'Quantize',
-                gemv: 'GEMV/GEMM',
-                attention: 'Attention',
-                rmsnorm: 'Norm',
-                embedding: 'Embedding',
-                other: 'Other',
-            };
-            return labels[type] || type;
-        }
 
         function resetGraphFilterState() {
             graphFilterState.layer = '';
@@ -9629,7 +9838,7 @@ function renderTraining() {
                 const t = n.kernelType || 'other';
                 counts[t] = (counts[t] || 0) + 1;
             });
-            const ordered = ['tokenizer', 'embedding', 'attention', 'gemv', 'quantize', 'rmsnorm', 'other']
+            const ordered = flowFamilies.map(row => row[0])
                 .filter(t => counts[t]);
 
             container.innerHTML = '';
@@ -9637,6 +9846,7 @@ function renderTraining() {
                 const btn = document.createElement('button');
                 btn.className = 'graph-chip active';
                 btn.dataset.type = type;
+                btn.style.setProperty('--family', getKernelColor(type));
                 btn.textContent = `${getKernelTypeLabel(type)} ${counts[type]}`;
                 btn.onclick = () => {
                     if (graphFilterState.visibleTypes.has(type)) {
@@ -9666,7 +9876,8 @@ function renderTraining() {
         }
 
         function renderLinearView() {
-            currentGraphMode = 'linear';
+            setFlowMode('linear');
+            graphSimulation?.stop();
             const container = document.getElementById('graphContainer');
             container.innerHTML = '';
             graphSvg = null;
@@ -9685,7 +9896,8 @@ function renderTraining() {
         }
 
         function renderGraphView() {
-            currentGraphMode = 'graph';
+            if (typeof d3 === 'undefined') return renderLinearView();
+            setFlowMode('graph');
             const data = callData || loweredData;
             if (!data) {
                 alert('Load an IR file first to view the graph.');
@@ -9703,7 +9915,7 @@ function renderTraining() {
             const nodeMap = new Map();
 
             ops.forEach((op, idx) => {
-                const kernelType = getKernelType(`${op.function || op.kernel_id || ''} ${op.op || ''}`);
+                const kernelType = getKernelType(op);
                 const node = {
                     id: idx,
                     op: op.op || op.kernel_id || `op_${idx}`,
@@ -11422,7 +11634,7 @@ function renderTraining() {
 
                 // Get kernel type for border color
                 const kernelFn = op.kernel || op.kernel_id || op.function || '-';
-                const kernelType = getKernelType(`${kernelFn} ${op.op || ''}`);
+                const kernelType = getKernelType(op);
                 const borderColor = getKernelColor(kernelType);
                 const phaseText = String(op.phase || (phase === 'backward' ? 'backward' : 'forward'));
                 const accumNoteCompact = gradAccumulateExplanation(op, true);
@@ -11602,7 +11814,7 @@ function renderTraining() {
 
             filteredOps.forEach((op, idx) => {
                 const kernelFn = op.kernel || op.kernel_id || op.function || '';
-                const kernelType = getKernelType(`${kernelFn} ${op.op || ''}`);
+                const kernelType = getKernelType(op);
                 const node = {
                     id: op.op_id,
                     op: op.op,
@@ -25999,6 +26211,16 @@ function applyReportMode(mode) {
     document.querySelectorAll('.tabs .tab').forEach((tab) => {
         const allow = (tab.dataset.mode || 'inference').split(',').map((s) => s.trim());
         tab.style.display = allow.includes(normalized) ? '' : 'none';
+        if (tab.tagName !== 'BUTTON') {
+            tab.tabIndex = 0;
+            tab.setAttribute('role', 'button');
+            tab.onkeydown = event => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    tab.click();
+                }
+            };
+        }
     });
 
     const activeTab = document.querySelector('.tabs .tab.active');
