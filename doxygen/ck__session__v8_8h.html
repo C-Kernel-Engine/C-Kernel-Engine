@@ -207,7 +207,9 @@ Functions</h2></td></tr>
 <tr class="memitem:a50d2214d4bef25f8745da186c014061b" id="r_a50d2214d4bef25f8745da186c014061b"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a50d2214d4bef25f8745da186c014061b">ck_session_v8_batch2_prefill_begin</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session, uint32_t <a class="el" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a>, int32_t total_tokens, uint64_t *ticket_out)</td></tr>
 <tr class="memitem:a5e8ba280e02e3bbbefc9e476ec60c62c" id="r_a5e8ba280e02e3bbbefc9e476ec60c62c"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a5e8ba280e02e3bbbefc9e476ec60c62c">ck_session_v8_batch2_request_cancel</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session, uint64_t ticket)</td></tr>
 <tr class="memitem:a2bef83704381df6dd48ef00c404b0e1a" id="r_a2bef83704381df6dd48ef00c404b0e1a"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a2bef83704381df6dd48ef00c404b0e1a">ck_session_v8_batch2_reset_slot</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session, uint32_t <a class="el" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a>)</td></tr>
+<tr class="memitem:a8f848567fcc235b5e27d0244cf21197a" id="r_a8f848567fcc235b5e27d0244cf21197a"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8f848567fcc235b5e27d0244cf21197a">ck_session_v8_batch2_resume</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session, uint32_t <a class="el" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a>, uint64_t previous_ticket, int32_t position, int32_t new_total, uint64_t *ticket_out)</td></tr>
 <tr class="memitem:acb9a36b7e815e71d85c9aa1ce705f45c" id="r_acb9a36b7e815e71d85c9aa1ce705f45c"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#acb9a36b7e815e71d85c9aa1ce705f45c">ck_session_v8_batch2_step</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session, const int32_t tokens[2], float *const logits[2], uint32_t *advanced_mask)</td></tr>
+<tr class="memitem:a678b4d8180379619e27d59c05403e3e0" id="r_a678b4d8180379619e27d59c05403e3e0"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a678b4d8180379619e27d59c05403e3e0">ck_session_v8_batch2_suspend</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session, uint32_t <a class="el" href="checked__diffusion__session_8c.html#a4310a963c396fc8bf9937910594646cc">slot</a>, uint64_t ticket, int32_t position)</td></tr>
 <tr class="memitem:a736aca1c8f8b56040646ae69087c8f70" id="r_a736aca1c8f8b56040646ae69087c8f70"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a736aca1c8f8b56040646ae69087c8f70">ck_session_v8_cancel</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session)</td></tr>
 <tr class="memitem:a8e72180b94a52b8272d8568b44264a69" id="r_a8e72180b94a52b8272d8568b44264a69"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#a8e72180b94a52b8272d8568b44264a69">ck_session_v8_checkpoint_requirements</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session, size_t *bytes, size_t *alignment)</td></tr>
 <tr class="memitem:ae75d7df4055901d423aca1bcd5313f7e" id="r_ae75d7df4055901d423aca1bcd5313f7e"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="#ae75d7df4055901d423aca1bcd5313f7e">ck_session_v8_checkpoint_restore</a> (<a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *session, const void *snapshot, size_t snapshot_bytes)</td></tr>
@@ -854,6 +856,49 @@ Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="a8f848567fcc235b5e27d0244cf21197a" name="a8f848567fcc235b5e27d0244cf21197a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8f848567fcc235b5e27d0244cf21197a">&#9670;&#160;</a></span>ck_session_v8_batch2_resume()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int ck_session_v8_batch2_resume </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *</td>          <td class="paramname"><span class="paramname"><em>session</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint32_t</td>          <td class="paramname"><span class="paramname"><em>slot</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint64_t</td>          <td class="paramname"><span class="paramname"><em>previous_ticket</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int32_t</td>          <td class="paramname"><span class="paramname"><em>position</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int32_t</td>          <td class="paramname"><span class="paramname"><em>new_total</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint64_t *</td>          <td class="paramname"><span class="paramname"><em>ticket_out</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="reference">References <a class="el" href="checked__diffusion__session_8c_source.html#l00034">slot()</a>.</p>
+
+</div>
+</div>
 <a id="acb9a36b7e815e71d85c9aa1ce705f45c" name="acb9a36b7e815e71d85c9aa1ce705f45c"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#acb9a36b7e815e71d85c9aa1ce705f45c">&#9670;&#160;</a></span>ck_session_v8_batch2_step()</h2>
 
@@ -882,6 +927,39 @@ Functions</h2></td></tr>
         </tr>
       </table>
 </div><div class="memdoc">
+
+</div>
+</div>
+<a id="a678b4d8180379619e27d59c05403e3e0" name="a678b4d8180379619e27d59c05403e3e0"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a678b4d8180379619e27d59c05403e3e0">&#9670;&#160;</a></span>ck_session_v8_batch2_suspend()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int ck_session_v8_batch2_suspend </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="#a662ce370d189b1138dd8d10af00872c2">CKSessionV8</a> *</td>          <td class="paramname"><span class="paramname"><em>session</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint32_t</td>          <td class="paramname"><span class="paramname"><em>slot</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint64_t</td>          <td class="paramname"><span class="paramname"><em>ticket</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int32_t</td>          <td class="paramname"><span class="paramname"><em>position</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p class="reference">References <a class="el" href="checked__diffusion__session_8c_source.html#l00034">slot()</a>.</p>
 
 </div>
 </div>
