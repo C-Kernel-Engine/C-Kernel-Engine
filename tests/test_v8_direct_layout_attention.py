@@ -948,8 +948,16 @@ class DirectLayoutAttentionTests(unittest.TestCase):
         def half_pointer(values):
             return (ctypes.c_uint16 * len(values)).from_buffer(values)
 
-        old_threads = os.environ.get("CK_NUM_THREADS")
-        os.environ["CK_NUM_THREADS"] = "4"
+        # Pool creation caches the thread setting independently of the
+        # environment. Earlier attention cases may have used a larger pool.
+        destroy = self._lib.ck_threadpool_global_destroy
+        destroy.argtypes = []
+        destroy.restype = None
+        configure = self._lib.ck_set_num_threads
+        configure.argtypes = [ctypes.c_int]
+        configure.restype = None
+        destroy()
+        configure(4)
         try:
             status = self._lib.attention_forward_causal_head_major_gqa_prefill_append_f16cache_qtile64_schedule(
                 float_pointer(q), half_pointer(k), half_pointer(v),
@@ -996,10 +1004,8 @@ class DirectLayoutAttentionTests(unittest.TestCase):
             self.assertEqual(status, 0)
             self.assertEqual(fallback.tobytes(), baseline.tobytes())
         finally:
-            if old_threads is None:
-                os.environ.pop("CK_NUM_THREADS", None)
-            else:
-                os.environ["CK_NUM_THREADS"] = old_threads
+            destroy()
+            configure(0)
 
     def test_segmented_prefill_matches_independent_segment_calls_bit_exactly(self):
         heads, kv_heads, tokens, dim = 4, 2, 75, 16
@@ -1066,6 +1072,58 @@ class DirectLayoutAttentionTests(unittest.TestCase):
         )
         self.assertEqual(status, 0)
         self.assertEqual(expected.tobytes(), actual.tobytes())
+
+    def test_causal_tiles_include_history_and_stop_at_each_query(self):
+        # With zero scores and V[t] = t, each row must return the mean
+        # of positions 0 through past + row. This oracle does not use
+        # any of the schedules under test.
+        dim = 16
+        for past, rows in ((0, 193), (63, 130), (64, 129), (65, 191)):
+            capacity = past + rows
+            q = np.zeros((rows, dim), dtype=np.float32)
+            k = np.zeros((capacity, dim), dtype=np.float16)
+            v = np.repeat(np.arange(capacity, dtype=np.float16)[:, None], dim, axis=1)
+            output = np.full_like(q, np.nan)
+            status = self._lib.attention_forward_causal_head_major_gqa_prefill_append_f16cache_qtile64_schedule(
+                q.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
+                k.ctypes.data_as(ctypes.POINTER(ctypes.c_uint16)),
+                v.ctypes.data_as(ctypes.POINTER(ctypes.c_uint16)),
+                output.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
+                1, 1, rows, past, capacity, dim, dim, 2,
+            )
+            self.assertEqual(status, 0)
+            means = np.arange(past, capacity, dtype=np.float32) / 2
+            np.testing.assert_allclose(output, np.broadcast_to(means[:, None], q.shape),
+                                       rtol=2e-7)
+
+    def test_fp16_key_transpose_with_head_padding_and_key_tail(self):
+        # Keys contain nonuniform rows and columns. Poison the padded stride so
+        # that crossing a row boundary cannot silently pass the numerical check.
+        rng = np.random.default_rng(901)
+        rows, past = 67, 65
+        total = rows + past
+        for width in (8, 16, 24, 64, 128, 256):
+            stride = width + 5
+            q = np.full((rows, stride), np.nan, dtype=np.float32)
+            k = np.full((total, stride), np.nan, dtype=np.float16)
+            v = np.full_like(k, np.nan)
+            for tensor in (q, k, v):
+                tensor[:, :width] = rng.normal(size=(len(tensor), width))
+            output = np.full_like(q, np.nan)
+            status = self._lib.attention_forward_causal_head_major_gqa_prefill_append_f16cache_qtile64_schedule(
+                q.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
+                k.ctypes.data_as(ctypes.POINTER(ctypes.c_uint16)),
+                v.ctypes.data_as(ctypes.POINTER(ctypes.c_uint16)),
+                output.ctypes.data_as(ctypes.POINTER(ctypes.c_float)),
+                1, 1, rows, past, total, width, stride, 2,
+            )
+            self.assertEqual(status, 0)
+            scores = q[:, :width].astype(np.float64) @ k[:, :width].T / math.sqrt(width)
+            scores[np.triu_indices(rows, past + 1, total)] = -np.inf
+            probability = np.exp(scores - scores.max(axis=1, keepdims=True))
+            expected = (probability / probability.sum(axis=1, keepdims=True)) @ v[:, :width]
+            np.testing.assert_allclose(output[:, :width], expected, atol=2e-6, rtol=1e-5)
+            self.assertTrue((output[:, width:] == 0).all())
 
     def test_qtile64_parallel_schedules_are_bit_exact(self):
         heads, kv_heads, query_tokens, past_tokens, dim = 24, 4, 130, 17, 16

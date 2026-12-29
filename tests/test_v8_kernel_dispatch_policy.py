@@ -52,6 +52,63 @@ def test_q6_runtime_policy_owns_shape_scheduling() -> None:
     assert routes[-1] == {"min_m": 1, "tile_m": 16, "tile_n": 256}
 
 
+def test_q6_slab_interleave_matches_single_columns(tmp_path):
+    """Use one-column tiles as the original reduction, including output guards."""
+    import subprocess
+
+    src = tmp_path / "slab.c"
+    src.write_text(r'''
+#include <assert.h>
+#include <string.h>
+#include "ckernel_engine.h"
+#include "ckernel_quant.h"
+void gemm_nt_q6_k_q8_k_tiled_parity_tile(const void *, const void *, const float *,
+                                         float *, int, int, int, int, int, int, int);
+static unsigned seed = 73;
+static unsigned byte(void) {
+    seed = 1664525u * seed + 1013904223u;
+    return seed >> 24;
+}
+int main(void) {
+    enum { M=21, N=24, B=5 };
+    block_q6_K w[N*B];
+    block_q8_K a[M*B];
+    float bias[N], result[M*N], ref[M*N];
+    for (int i=0; i<N; ++i) bias[i] = (int)byte() - 123.125f;
+    for (int i=0; i<N*B; ++i) {
+        for (int j=0; j<sizeof(w[i]); ++j) ((unsigned char *)&w[i])[j] = byte();
+        w[i].d = 0x2400 + byte();
+    }
+    for (int i=0; i<M*B; ++i) {
+        a[i].d = (byte()+1) * 0.00031f;
+        for (int g=0; g<16; ++g) {
+            a[i].bsums[g] = 0;
+            for (int j=0; j<16; ++j) {
+                a[i].qs[16*g+j] = (int)byte()-128;
+                a[i].bsums[g] += a[i].qs[16*g+j];
+            }
+        }
+    }
+    for (int rows=7; rows<=18; ++rows)
+    for (int cols=7; cols<=21; ++cols)
+    for (int blocks=1; blocks<=B; blocks+=2) {
+        const float *b = (rows+cols)%2 ? bias : NULL;
+        memset(result, 0xa5, sizeof(result));
+        memcpy(ref, result, sizeof(ref));
+        for (int n=2; n<2+cols; ++n)
+            gemm_nt_q6_k_q8_k_tiled_parity_tile(a,w,b,ref,M,N,blocks*256,1,1+rows,n,n+1);
+        gemm_nt_q6_k_q8_k_tiled_parity_tile(a,w,b,result,M,N,blocks*256,1,1+rows,2,2+cols);
+        assert(!memcmp(result,ref,sizeof(result)));
+    }
+}
+''')
+    exe = tmp_path / "slab"
+    subprocess.run(["cc", "-O3", "-march=native", "-ffunction-sections", "-fdata-sections",
+                    "-Iinclude", str(src), "src/kernels/gemm_kernels_q6k_q8k.c",
+                    "-Wl,--gc-sections", "-lm", "-o", str(exe)], cwd=ROOT, check=True)
+    subprocess.run([str(exe)], check=True, timeout=30)
+
+
 def test_shared_prefill_runtime_has_no_qwen36_shape_dispatch() -> None:
     source = PREFILL_SOURCE.read_text(encoding="utf-8").lower()
     assert "qwen36_recurrent_qkv" not in source
@@ -158,7 +215,7 @@ def test_q80_parallel_pairs_preserve_single_row_results():
     mv.argtypes, mv.restype = [ptr, ptr, ptr, dim, dim], None
     mm.argtypes, mm.restype = [ptr] * 4 + [dim] * 3, None
     rng = np.random.default_rng(138)
-    for m, n, k in ((35, 513, 1024), (11, 129, 8192), (11, 129, 8224)):
+    for m, n, k in ((67, 517, 5120), (35, 513, 1024), (11, 129, 8192), (11, 129, 8224)):
         a = rng.standard_normal((m, k), dtype=np.float32)
         w = rng.integers(0, 256, (n, k // 32, 34), dtype=np.uint8)
         w[:, :, :2] = rng.uniform(.001, .03, (n, k // 32, 1)).astype("<f2").view(np.uint8)
@@ -172,3 +229,16 @@ def test_q80_parallel_pairs_preserve_single_row_results():
             expected = ref if bias is None else ref + bias
             assert np.isfinite(y).all()
             assert y.tobytes() == expected.tobytes()
+
+
+def test_direct_q4_is_opt_in_and_follows_prepared_weights():
+    policies = json.loads(Q4_MAP.read_text())['implementation']['runtime_dispatch']['policies']
+    policy = policies['avx512_vnni_direct_decode']
+    assert policy['status'] == 'candidate'
+    assert {(r['m'], r['n'], r['k']) for r in policy['routes']} == {
+        (1, 17408, 5120), (1, 5120, 17408)}
+    source = (ROOT / 'version/v8/src/ck_parallel_prefill_v8.c').read_text()
+    body = source.split('void gemv_q4_k_q8_k_repacked_parallel_dispatch(', 1)[1].split('\n}', 1)[0]
+    assert body.index('ck_find_prepared_q4k_packed_vnni_x16') < body.index(
+        'CK_EXPERIMENTAL_DIRECT_Q4_DECODE') < body.index('ck_get_q4k_packed_meta_x8_cached')
+    assert '!ck_strict_parity_enabled()' in body

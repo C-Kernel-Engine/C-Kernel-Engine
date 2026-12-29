@@ -107,6 +107,17 @@ def main():
                for name in names}
     args.out.write_text(json.dumps(dict(commands=cmds, sha256=hashes, affinity=sorted(os.sched_getaffinity(0)),
                                         samples=rows, median_seconds=medians), indent=2, allow_nan=False)+"\n")
+    if __package__:
+        from . import runtime_ledger as ledger
+    else:
+        import runtime_ledger as ledger
+    labels = {"llama": "llama.cpp", "ik": "ik_llama.cpp"}
+    samples = {labels.get(name, name): [row["seconds"] for row in rows
+               if row["engine"] == name and row["round"]] for name in names}
+    key = ledger.save("qwen3-vl", "receipt_cli", ledger.host(), samples,
+                      dict(sha256=hashes, samples=rows, answer="17",
+                           runner=ledger.fingerprint(__file__)), verified=True)
+    print(f"SQLite trial {key}")
     print(medians)
 
 

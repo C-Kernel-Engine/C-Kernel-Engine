@@ -5893,6 +5893,10 @@ ck-host-bundle-v8: ck-host-v8
 	cd "$(CK_HOST_DIR)" && sha256sum ck-host-v8 libmodel.so libckernel_engine.so libckernel_tokenizer.so weights.bump weights_manifest.map ir_report.html > SHA256SUMS
 
 ck-host-v8: $(BUILD_DIR)/ck-host-v8
+.PHONY: test-native-responses-v8
+test-native-responses-v8: ck-host-v8
+	@test -x build/ck-host-v8
+	$(PYTHON) -m unittest server.tests.test_native_responses
 
 # Keep libcrypto optional for ordinary text/speech builds. Decision readers
 # need a positive capability check before downloading weights or packing an arena.
@@ -5916,7 +5920,7 @@ CK_HOST_LIBS ?= $(shell pkg-config --libs libmicrohttpd json-c)
 # The decision package verifier is optional for audio and text-only installations.
 ifneq ($(shell pkg-config --exists libcrypto && echo yes),)
 CK_DECISION_SRC := version/v8/src/ck_decision_host_v8.c version/v8/src/ck_text_input_v8.c
-CK_DECISION_FLAGS := -DCK_NATIVE_DECISION=1 $(shell pkg-config --cflags libcrypto)
+CK_DECISION_FLAGS := -DCK_NATIVE_DECISION=1 -DCK_NATIVE_AUTH=1 $(shell pkg-config --cflags libcrypto)
 CK_DECISION_LIBS := $(shell pkg-config --libs libcrypto)
 endif
 .PHONY: ck-reader-v8
@@ -5926,9 +5930,9 @@ $(BUILD_DIR)/reader.so: version/v8/vision/reader.c Makefile
 	@mkdir -p $(BUILD_DIR)
 	$(CC) -std=c11 -O3 -shared -fPIC -Wall -Wextra -Werror -ffp-contract=off $(CK_HOST_CFLAGS) -o $@ $< $(CK_HOST_LIBS) -ldl -lm
 
-$(BUILD_DIR)/ck-host-v8: $(CK_CLI_V8) include/ck_features.h version/v8/tts/ck_lexicon_host_v8.c version/v8/src/ck_http_v8.c $(CK_DECISION_SRC) version/v8/src/ck_text_input_v8.h version/v8/src/ck_http_v8.h $(CK_SAMPLER_V8) include/ck_model_abi_v8.h include/ck_token_decoder_v8.h include/ck_sampler_v8.h include/ck_session_v8.h version/v8/src/ck_session_batch_ticket_v8.h include/ckernel_audio.h $(LIB_TOKENIZER) Makefile
+$(BUILD_DIR)/ck-host-v8: $(CK_CLI_V8) include/ck_features.h version/v8/tts/ck_lexicon_host_v8.c version/v8/src/ck_http_v8.c version/v8/src/ck_http_auth_v8.h version/v8/src/ck_http_batch_v8.c version/v8/src/ck_http_batch_v8.h $(CK_DECISION_SRC) version/v8/src/ck_text_input_v8.h version/v8/src/ck_http_v8.h $(CK_SAMPLER_V8) include/ck_model_abi_v8.h include/ck_token_decoder_v8.h include/ck_sampler_v8.h include/ck_session_v8.h version/v8/src/ck_session_batch_ticket_v8.h include/ckernel_audio.h $(LIB_TOKENIZER) Makefile
 	@mkdir -p $(BUILD_DIR)
-	$(CC) $(CFLAGS) $(CK_HOST_CFLAGS) $(CK_DECISION_FLAGS) -DCK_NATIVE_HTTP=1 -DCK_NATIVE_SPEECH=1 -o $@ version/v8/tts/ck_lexicon_host_v8.c $(CK_CLI_V8) version/v8/src/ck_http_v8.c $(CK_DECISION_SRC) $(CK_SAMPLER_V8) \
+	$(CC) $(CFLAGS) $(CK_HOST_CFLAGS) $(CK_DECISION_FLAGS) -DCK_NATIVE_HTTP=1 -DCK_NATIVE_SPEECH=1 -o $@ version/v8/tts/ck_lexicon_host_v8.c $(CK_CLI_V8) version/v8/src/ck_http_v8.c version/v8/src/ck_http_batch_v8.c $(CK_DECISION_SRC) $(CK_SAMPLER_V8) \
 		-L$(BUILD_DIR) -Wl,--no-as-needed -lckernel_tokenizer -Wl,--as-needed \
 		$(CK_HOST_LIBS) $(CK_DECISION_LIBS) -ldl -lpthread -lm -Wl,-rpath,'$$ORIGIN'
 
@@ -7448,6 +7452,7 @@ test-kernel-maps:
 		tests/test_v8_kernel_dispatch_policy.py \
 		tests/test_v8_performance_planner.py \
 		tests/test_v8_performance_discovery.py \
+		tests/test_v8_repo_workflow.py \
 		tests/test_v8_kernel_allocation_audit.py \
 		tests/test_v8_quantized_write_bounds.py \
 		tests/test_v8_provider_selection.py \

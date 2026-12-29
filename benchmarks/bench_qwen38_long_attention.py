@@ -26,6 +26,8 @@ SCHEDULES = {
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     parser.add_argument("--library", type=Path, default=Path("build/libckernel_engine.so"))
+    parser.add_argument("--reference-library", type=Path,
+                        help="Pair the two production auto routes on identical nonuniform inputs.")
     parser.add_argument("--contexts", type=int, nargs="+", default=[150_000, 250_000])
     parser.add_argument("--query-tokens", type=int, default=4096)
     parser.add_argument("--num-heads", type=int, default=24)
@@ -147,12 +149,22 @@ def run_context(
     schedules: list[str],
     reuse_configs: list[tuple[int, int]],
     include_auto: bool,
+    reference_auto=None,
 ):
     if context < query_tokens:
         raise ValueError(f"context {context} is smaller than query extent {query_tokens}")
     q, k, v, output, baseline = allocate_inputs(
         context, query_tokens, num_heads, num_kv_heads, head_dim
     )
+    if reference_auto is not None:
+        # Identical V rows mask incorrect causal bounds. Vary every row and
+        # head, with bounded temporary storage even for long contexts.
+        rng = np.random.default_rng(42)
+        for tensor in (q, k.view(np.float16), v.view(np.float16)):
+            for head in tensor:
+                for start in range(0, len(head), 1024):
+                    block = head[start:start + 1024]
+                    block[:] = rng.standard_normal(block.shape, dtype=np.float32)
     workers = int(os.environ.get("CK_NUM_THREADS", "0") or 0)
     if workers <= 0:
         workers = os.cpu_count() or 1
@@ -191,18 +203,24 @@ def run_context(
     if include_auto:
         all_candidates.append("auto")
     all_candidates.extend(candidate_names)
+    if reference_auto is not None:
+        all_candidates = ["reference", "auto"]
     samples = {name: [] for name in all_candidates}
     baseline_ready = False
     baseline_hash = None
 
-    for repeat in range(repeats):
-        order = all_candidates if repeat % 2 == 0 else list(reversed(all_candidates))
+    baseline_name = all_candidates[0]
+    # Warm both production routes before comparing paired samples.
+    for repeat in range(-int(reference_auto is not None), repeats):
+        order = all_candidates if repeat < 0 or repeat % 2 == 0 else list(reversed(all_candidates))
         for name in order:
+            output.fill(np.nan)
             started = time.perf_counter()
             if name in SCHEDULES:
                 status = function(*arguments, SCHEDULES[name])
-            elif name == "auto":
-                status = auto(
+            elif name in ("auto", "reference"):
+                run_auto = reference_auto if name == "reference" else auto
+                status = run_auto(
                     *arguments,
                     3,
                     ptr(token_workspace, ctypes.c_float),
@@ -230,23 +248,25 @@ def run_context(
             elapsed = time.perf_counter() - started
             if status != 0:
                 raise RuntimeError(f"{name} failed with status {status}")
-            samples[name].append(elapsed)
-
-            if name == "kv4" and not baseline_ready:
+            if repeat >= 0:
+                samples[name].append(elapsed)
+            if not np.isfinite(output).all():
+                raise RuntimeError(f"{name} returned incomplete or nonfinite output")
+            if not baseline_ready:
                 baseline[...] = output
                 baseline_hash = hashlib.sha256(memoryview(baseline)).hexdigest()
                 baseline_ready = True
-            elif baseline_ready and not np.array_equal(output, baseline):
+            elif not np.array_equal(output.view(np.uint32), baseline.view(np.uint32)):
                 actual_bits = output.ravel().view(np.uint32)
                 expected_bits = baseline.ravel().view(np.uint32)
                 mismatch = int(np.flatnonzero(actual_bits != expected_bits)[0])
-                raise RuntimeError(f"{name} differs from kv4 at float index {mismatch}")
+                raise RuntimeError(f"{name} differs from {baseline_name} at float index {mismatch}")
 
     if not baseline_ready:
         raise RuntimeError("kv4 must be included to certify candidate exactness")
 
     medians = {name: statistics.median(values) for name, values in samples.items()}
-    baseline_seconds = medians["kv4"]
+    baseline_seconds = medians[baseline_name]
     return {
         "context_tokens": context,
         "query_tokens": query_tokens,
@@ -261,7 +281,7 @@ def run_context(
             name: {
                 "samples_seconds": values,
                 "median_seconds": medians[name],
-                "speedup_vs_kv4": baseline_seconds / medians[name],
+                f"speedup_vs_{baseline_name}": baseline_seconds / medians[name],
             }
             for name, values in samples.items()
         },
@@ -270,6 +290,13 @@ def run_context(
 
 def main() -> int:
     args = parse_args()
+    if args.repeats < 1:
+        raise SystemExit("--repeats must be positive")
+    reference_auto = None
+    if args.reference_library:
+        if args.reference_library.samefile(args.library):
+            raise SystemExit("reference and candidate must be separate libraries")
+        reference_auto = load_functions(args.reference_library)[3]
     if args.num_heads <= 0 or args.num_kv_heads <= 0:
         raise SystemExit("head counts must be positive")
     if args.num_heads % args.num_kv_heads:
@@ -286,6 +313,7 @@ def main() -> int:
     report = {
         "benchmark": "qwen38_long_attention_schedule",
         "library": str(args.library.resolve()),
+        "reference_library": str(args.reference_library.resolve()) if reference_auto else None,
         "results": [
             run_context(
                 function,
@@ -301,10 +329,24 @@ def main() -> int:
                 schedules,
                 reuse_configs,
                 args.include_auto,
+                reference_auto,
             )
             for context in args.contexts
         ],
     }
+    if reference_auto is not None:
+        if __package__:
+            from . import runtime_ledger as ledger
+        else:
+            import runtime_ledger as ledger
+        context = dict(ledger.host(), library=ledger.fingerprint(args.library),
+                       reference=ledger.fingerprint(args.reference_library), seed=42,
+                       runner=ledger.fingerprint(__file__))
+        for result in report["results"]:
+            samples = {k: v["samples_seconds"] for k, v in result["schedules"].items()}
+            result["ledger_id"] = ledger.save("qwen3.8" if (
+                args.num_heads, args.num_kv_heads, args.head_dim) == (24, 4, 256)
+                else "generic", "attention", context, samples, result)
     encoded = json.dumps(report, indent=2) + "\n"
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)

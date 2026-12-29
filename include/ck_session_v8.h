@@ -174,6 +174,11 @@ int ck_session_v8_encode_prompt_ids(
     int32_t *output,
     int32_t capacity);
 
+/* Compatibility path for generated tokenizers with an independent full
+ * count entry. Reject truncated results and models without that entry. */
+int ck_session_v8_encode_counted(CKSessionV8 *session, const char *text,
+                                  int32_t *output, int32_t capacity);
+
 int ck_session_v8_decode(
     CKSessionV8 *session,
     const int32_t *tokens,
@@ -185,6 +190,11 @@ int ck_session_v8_decode(
  * count; a caller buffer smaller than that count is rejected. */
 int ck_session_v8_get_stop_token_ids(
     CKSessionV8 *session, int32_t *output, int32_t capacity);
+
+/* Optional generated formatter. Turns alternate user/assistant and end
+ * on a user. Size query excludes the trailing NUL. */
+int ck_session_v8_format_turns(CKSessionV8 *session, const char *system,
+                               const char *const *turns, int count, char *output, int capacity);
 
 int ck_session_v8_format_chat(
     CKSessionV8 *session,
@@ -348,6 +358,15 @@ int ck_session_v8_batch2_prefill(CKSessionV8 *session, uint32_t slot,
  * Decode replay can differ numerically from the generated batched prefill
  * path; callers must certify their selected artifact before using this mode.
  * This ABI does not perform mixed prefill/decode projection batching. */
+/* Suspend removes a completed lane from scheduling without copying or
+ * resetting its arena. Resume requires its original ticket, actual evaluated
+ * position and a strict extension. The caller verifies prompt identity.
+ * Resume issues a new cancellation ticket. Reset discards a suspended lane. */
+int ck_session_v8_batch2_suspend(CKSessionV8 *session, uint32_t slot,
+                                 uint64_t ticket, int32_t position);
+int ck_session_v8_batch2_resume(CKSessionV8 *session, uint32_t slot,
+                                uint64_t previous_ticket, int32_t position,
+                                int32_t new_total, uint64_t *ticket_out);
 int ck_session_v8_batch2_prefill_begin(CKSessionV8 *session, uint32_t slot,
                                       int32_t total_tokens,
                                       uint64_t *ticket_out);

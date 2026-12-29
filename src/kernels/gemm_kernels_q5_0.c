@@ -1950,6 +1950,17 @@ void gemm_nt_q5_0_q8_0(
     int N,
     int K)
 {
+#if defined(__AVX2__) && defined(__FMA__)
+    /* Share each unpack across four activations. Restrict this entry to full
+     * tiles so the tile provider never needs to call back for a tail. */
+    if (M >= 4 && M % 4 == 0 && N >= 2 && N % 2 == 0 &&
+        K > 0 && K % QK5_0 == 0 && !ck_q5_0_q8_0_force_ref()) {
+        extern void gemm_nt_q5_0_q8_0_m4n2(const void *, const void *,
+                                             const float *, float *, int, int, int);
+        gemm_nt_q5_0_q8_0_m4n2(A_q8, B_q5, bias, C, M, N, K);
+        return;
+    }
+#endif
     const block_q5_0 *weights = (const block_q5_0 *)B_q5;
     const block_q8_0 *inputs = (const block_q8_0 *)A_q8;
     const int blocks_per_row = K / QK5_0;

@@ -13,7 +13,17 @@ The HTTP layer remains a development server. Current boundaries are:
 - the Chat Completions route intentionally rejects options it cannot preserve.
 
 FastAPI owns the current HTTP/session lifecycle. Native model execution remains
-behind the C session ABI so a future C or Rust host can reuse the same boundary.
+behind the C session ABI shared with the native C worker.
+
+## Native C worker
+
+Build with `make ck-host-v8` and run `make test-native-responses-v8` with
+libmicrohttpd, json-c and libcrypto development headers installed. Run
+`build/ck-host-v8 --server BUNDLE --port 8080` for a trusted local client.
+CLI and REPL use the same binary with `--bundle BUNDLE` and an optional
+`--prompt TEXT`. See [streaming and resident replay](../docs/site/serving.html#native-streams)
+for API limits, cancellation, storage and deployment boundaries. Keep the
+Python worker for structured tool dialogs or experimental batching.
 
 ## Native runtime boundary
 
@@ -219,3 +229,73 @@ python -m server.gemma_antigravity_acceptance --endpoint http://127.0.0.1:8000/v
 A tool task outcome measures the combined agent, model and server. Check
 the identity, actual calls and result handling before attributing a failure.
 Neither check establishes numerical parity.
+
+### Native versus Python text replay
+
+Run the C worker with a freshly generated bundle in default templated mode.
+In another process on the builder with the Python server dependencies and
+httpx installed, use the same bundle, CPU placement, and worker count.
+
+```sh
+make ck-session-v8
+python -m server.native.parity "$BUNDLE" --port 8080 --threads 8
+```
+
+This loads another copy of the model for the Python reference. The twelve
+checks compare greedy output hashes, completion status and token counts for
+single-turn, bounded generation and a follow-up across Responses and Chat Completions. Responses streams pass through
+the existing localhost SSE schema validator. Chat streams require a consistent ID,
+a final usage chunk and the completion marker. The command exits nonzero on
+a difference. These are functional checks. Measure latency separately.
+
+### Native scheduler acceptance
+
+Use the [native scheduler guide](../docs/site/serving.html#native-scheduling)
+to choose a resident or two-row worker. Rebuild the model's init, prefill
+and decode IR before generating C. Updating the host alone cannot add a
+missing model entry. Test with `make test-native-responses-v8` and the
+twelve live checks above for every selected schedule.
+
+For a resident worker, send A, unrelated B, then an extension of A. Verify
+the previous request ID and evaluated token count. Change system instructions
+and require a miss. For two-row execution, overlap a long response with two
+successive shorter responses. Verify output against isolated requests and
+positive symmetric per-peer step counts. A mixed step must be observed to
+certify prompt/decode overlap. Repeat after cancellation. A 200 response
+alone provides no evidence of sharing.
+
+The Python server remains supported. Deprecation requires equivalent
+tool and harness workflows, conversation APIs, supported sampling controls,
+modality coverage, admission and cancellation behavior, and verified deployment.
+For optional bearer authentication on loopback build with pkg-config and
+libcrypto development files. Configure `CK_NATIVE_KEYS_FILE` according to
+[local principals](../docs/site/serving.html#native-principals). Without it
+use one trusted client. Shared capacity, timing, rate limits and transport
+security still require deployment controls.
+
+See [native conversation items](../docs/site/serving.html#native-conversation-api)
+for item storage limits and sampling controls. Cache tests should vary one of
+user, conversation ID, safety identifier and prompt cache key at a time.
+Reusing an exact prefix under a changed identity is a regression. This rule
+does not secure the process-local history against other clients.
+
+### Combine prefix reuse and two-slot execution
+
+Set all three environment variables on the worker. Reuse requires a strict
+extension with exact token IDs and matching identity fields. A busy state
+cannot serve a second request. A miss takes the least recently used idle
+arena. The HTTP lane number is independent of the chosen physical slot.
+
+```sh
+CK_NATIVE_BATCH2=replay CK_NATIVE_RESIDENT_SLOTS=2 CK_NATIVE_STATE_BYTES=1073741824 \
+  build/ck-host-v8 --server "$BUNDLE" --port 8080
+python -m server.native.parity "$BUNDLE" --batch-replay-bytes 1073741824
+```
+
+Run the Python command on the builder. Also compare without the replay
+flag to check the original prefill schedule. Replay uses generated decode
+arithmetic for every prompt row. It can make a cold request slower. On
+Gemma 3, switching from cached decode to prefill-phase history changed
+a trailing newline versus cold prefill. That combination is rejected.
+A successful replay comparison says nothing about task quality or
+equivalence across all possible prompts.

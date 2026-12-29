@@ -1046,6 +1046,49 @@
   </p>
   <p>See <a href="#performance-plan">how the compiler uses a performance plan</a> to choose work for each CPU
     and how we measure the distance to a modeled hardware limit.</p>
+  <section>
+    <h2 id="causal-tiles">Skipping fully masked key tiles · 28 December 2026</h2>
+    <p>At 1,024 prompt tokens, causal attention visited 136 of 256 key tiles per query head. The change cut median latency by 35% on Intel and 45% on Ryzen. Both providers produced identical output bits in all ten pairs. The 27B model replay showed too much variation to establish a whole-model speedup.</p>
+    <h3 id="causal-replay">How to reproduce the comparison</h3>
+    <p>Baseline commit <code>408219e862</code>. The common tiled worker used to visit every KV tile, including tiles entirely beyond the last causal query in a job. Bound both passes by the visible extent and skip future local work within cooperative groups. Keep the boundary tile, all bidirectional keys and the team barriers. No model-specific code generation is needed for callers already using these providers.</p>
+    <p>To compare, save a clean baseline engine before rebuilding the candidate. Use an absolute path outside the build directory for the baseline. For the i7 P cores used here the paired invocation is</p>
+    <pre><code>CK_NUM_THREADS=8 OPENBLAS_NUM_THREADS=1 taskset -c 0-14:2 \
+  python benchmarks/bench_qwen38_long_attention.py \
+  --reference-library "$BASELINE" --library build/libckernel_engine.so \
+  --query-tokens 1024 --contexts 1024 --repeats 10</code></pre>
+    <p>Use CPUs 0-7 on the measured Ryzen. For suffixes repeat with 129 queries at 4226 total tokens and 471 at 4568. The paired mode uses the Qwen3.8 production auto ABI, seed 42, one untimed warmup per library and alternating order. It checks every output bit against the baseline and rejects unwritten rows. The 24 query heads, four KV heads and head width 256 match the generated model. This measures one provider with synthetic activations. It excludes projections, recurrence, application overhead and model initialization.</p>
+    <h3 id="causal-measurements">Paired attention measurements</h3>
+    <p>Ten timed pairs per row, eight physical cores on each host. All output rows matched the original library bit for bit. Times are medians in milliseconds.</p>
+    <div style="overflow-x:auto">
+      <table class="measure">
+        <caption>Qwen3.8 causal attention on eight physical cores</caption>
+        <thead><tr><th scope="col">CPU</th><th scope="col">Query rows</th><th scope="col">Past tokens</th><th scope="col">Baseline (ms)</th><th scope="col">Candidate (ms)</th><th scope="col">Wins out of 10</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">i7-14700T</th><td>512</td><td>0</td><td>35.24</td><td>22.81</td><td>10</td></tr>
+          <tr><th scope="row">i7-14700T</th><td>1024</td><td>0</td><td>121.47</td><td>79.53</td><td>10</td></tr>
+          <tr><th scope="row">Ryzen 9950X3D</th><td>1024</td><td>0</td><td>21.27</td><td>11.77</td><td>10</td></tr>
+          <tr><th scope="row">i7-14700T</th><td>129</td><td>4097</td><td>100.96</td><td>101.34</td><td>6</td></tr>
+          <tr><th scope="row">Ryzen 9950X3D</th><td>129</td><td>4097</td><td>17.60</td><td>16.68</td><td>8</td></tr>
+          <tr><th scope="row">i7-14700T</th><td>471</td><td>4097</td><td>287.72</td><td>223.88</td><td>10</td></tr>
+          <tr><th scope="row">Ryzen 9950X3D</th><td>471</td><td>4097</td><td>47.53</td><td>46.32</td><td>10</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Fresh 1024-row prefill visits 136 of 256 key tiles per query head. Most historical keys remain necessary for short suffixes. A separate i7 experiment with different inputs and reversed starting order saw the 471-row case move from 217.53 to 220.51 ms. Do not extrapolate a reliable append gain from this table. The actual tool workflow also requires historical append eligibility.</p>
+    <p>VTune software sampling on the i7 across 512, 1024 and 129 appended rows showed the tiled worker consuming 7.61 versus 5.57 CPU seconds and the 6x2 microkernel 4.06 versus 2.59. Sampling and uninstrumented trials are separate.</p>
+    <p>On Ryzen, Linux perf sampled 35,148 user-cycle events in the October 13 Qwen3.8 27B 16K-capacity artifact across loading, two prompts (128 and 512 tokens) and four forced decode calls per prompt. Q8 x4 GEMV accounted for 37.52% and packed Q4 x8 jobs for 33.55%. These are combined shares. The recorded model source contains its own parallel dispatch integration. Recompile that source with current headers as a separate comparison.</p>
+    <p>On the original model library with rebuilt engines, single PP512 measurements were 19.68 and 20.10 seconds. With the recompiled model source, baseline PP512 took 49.41 and 16.76 seconds versus 16.23 and 16.25 seconds on the candidate. The large baseline spread prevents a speedup claim. All configurations produced identical concatenated full-vocabulary FP32 hashes at the prefill endpoint and four subsequent forced positions for each prompt. Inputs were token IDs 100 + (i modulo 97), then 202 through 205. This replay does not compare llama.cpp, intermediate KV state or natural language quality.</p>
+    <h3 id="runtime-plan">Parametric AI runtime performance plan</h3>
+    <p>CKE compiles forward and backward programs. Measure each execution phase and use the same evidence to choose portable kernel and compiler improvements. The first experiment focuses on causal attention in forward execution.</p>
+    <ol>
+      <li><strong>Qwen3.8 27B on Ryzen and the i7-14700T (P3).</strong> Start with the generated C, retain the lowered call IR and inspect the loaded libraries. Record CPU affinity, sibling load, compiler and flags, weight digest, cache layout, executable hashes and actual provider. Compare one change per rebuild. Split samples into load, prefill, forced decode, append and cache commit. Attribute samples through the generated operation, tensor dimensions and worker dispatch. Start the next projection experiment with the 10240 by 5120 Q8 recurrent QKV projection and 6144 by 5120 gate seen in the 27B artifact. Compare Q8 row dispatch with paired rows, then measure Q4 packing and reuse. Check whether the current dispatcher has already removed a cost seen in older artifacts.</li>
+      <li><strong>Qwen3.8 and Qwen4 long conversations.</strong> Test actual consumed context of 2K, 8K, 16K, 32K and 128K where supported. Append 1, 63, 64, 65, 128, 471 and 512 rows to aligned and unaligned prefixes. Record committed positions, rows executed by decode, rows processed in batches, logits and all mutable state. Compare historical attention with full causal replay. A current-chunk provider needs a prior-cache implementation before advertising batched continuation. Check recurrent state and cancellation before changing compiler eligibility.</li>
+      <li><strong>Muse Glimmer and INTELLECT-4.</strong> Replay the same expert routes, check top-k and cache state and record active weight traffic, page faults, packing lifetime and storage reads. Separate graph, cache publication, sampling and export. Confirm each checkpoint's numerical reference independently.</li>
+      <li><strong>Interactive execution.</strong> Feed identical token traces to the raw ABI and llama.cpp, then compare cold CLI, loaded REPL, growing conversation, resident server and a repository scan, tool result and compaction. Record load, first token, suffix processing, decode, streaming and completed task latency. Compare matching owner and cache policies. Withhold workflow speed ratios on different generated results. Use actual transport for the server measurement.</li>
+      <li><strong>Backpropagation.</strong> For supported training graphs measure forward, saved activations, backward, optimizer and peak memory separately. Compare outputs, input and parameter gradients and a multi-step parameter trajectory to the appropriate training reference. Count recomputation and persistent memory when comparing schedules. Never infer backward parity from a forward gate.</li>
+      <li><strong>Promotion.</strong> Profile generic and selected providers with Linux perf and flamegraphs, then use Intel VTune software hotspots on Intel. Time without instrumentation. Use alternating paired runs with warmup, held-out prompts, tail shapes and cold controls. Report distributions, RSS and regressions. Express a winning schedule in provider capabilities and map geometry shared across families. Inspect regenerated C and verify actual dispatch. Retain the fallback for unsupported shapes, CPUs and numerical modes. Replicate on the smaller Core i3 and additional hosts after inventorying their capabilities.</li>
+    </ol>
+  </section>
   <section id="pp128">
     <h2>128-token prefill on two CPUs · 26 December 2026</h2>
     <p>Prefill processes the prompt and produces the scores for the first token.
@@ -1963,7 +2006,7 @@ make profile-v8-prefill-perf-stat</code></pre>
             </div>
             <div style="text-align: right;">
                 <p style="color: #606060; font-size: 0.75rem; margin: 0;">Static docs · C-first execution</p>
-                <p style="color: #606060; font-size: 0.75rem; margin: 0.5rem 0 0 0;">2026-12-26</p>
+                <p style="color: #606060; font-size: 0.75rem; margin: 0.5rem 0 0 0;">2026-12-28</p>
             </div>
         </div>
     </footer>
