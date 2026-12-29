@@ -19,7 +19,7 @@ HOST = ROOT / "build/ck-host-v8"
 
 @unittest.skipUnless(HOST.exists(), "build make ck-host-v8 first")
 class NativeHTTP(unittest.TestCase):
-    def start(self, raw, generated=False, health_key=None, rewind=False, **options):
+    def start(self, raw, generated=False, health_key=None, rewind=False, measured=False, **options):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         folder = Path(tmp.name)
@@ -42,6 +42,14 @@ class NativeHTTP(unittest.TestCase):
             formatter = ["-DGENERATED_CHAT", source]
             if generated == "tools":
                 formatter.append("-DSCRIPTED_CALL")
+        if measured:
+            lib = "libckernel_engine.so"
+            (folder / "libckernel_tokenizer.so").symlink_to(HOST.parent / "libckernel_tokenizer.so")
+            subprocess.run(["cc", "-shared", "-fPIC", "-x", "c", "-", "-o", folder / lib],
+                           input=b"int fixture(void) {return 1;}", check=True)
+            formatter.extend(["-Wl,--no-as-needed", "-Wl,-rpath,$ORIGIN", "-L" + str(folder),
+                              "-lckernel_engine", "-lckernel_tokenizer"])
+            (folder / "tokenizer.json").write_text("{}")
         if rewind:
             formatter.append("-DAPPEND_ONLY_KV")
         subprocess.run(["cc", "-shared", "-fPIC", *formatter, "-I", ROOT / "include",
@@ -277,6 +285,46 @@ class NativeHTTP(unittest.TestCase):
         self.assertEqual(tail["usage"]["completion_tokens"], 2)
         self.assertEqual(tail["id"], json.loads(parts[0])["id"])
         self.assertEqual(json.loads(parts[-1])["choices"][0]["finish_reason"], "length")
+
+    @unittest.skipUnless(sys.platform == "linux", "requires /proc/self/maps")
+    def test_native_loaded_identity(self):
+        from server.native.identity import expected_identity
+        from server.qwen_harness_acceptance import _read_loaded_identity, _identity_expectation_failure
+        folder = self.start(False, measured=True, CK_NATIVE_MEASURE_IDENTITY="1")
+        doc = _read_loaded_identity(self.url + "/v1")
+        pins = expected_identity(folder, HOST)
+        self.assertEqual({key: doc[key] for key in pins}, pins)
+        self.assertIsNone(_identity_expectation_failure(
+            doc, expected=pins["serving_identity"], expected_session=pins["session_library_sha256"],
+            model="local"))
+        (folder / "weights.bump").write_bytes(b"changed after load")
+        self.assertIsNotNone(_identity_expectation_failure(
+            doc, expected=expected_identity(folder, HOST)["serving_identity"],
+            expected_session=pins["session_library_sha256"], model="local"))
+        self.post(input="hello", max_output_tokens=2)
+        self.assertEqual(_read_loaded_identity(self.url + "/v1"), doc)
+
+        # A same-name library in the loader search path is a different inode.
+        alt = folder / "other"
+        alt.mkdir()
+        name = "libckernel_engine.so"
+        (alt / name).write_bytes((folder / name).read_bytes())
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = str(sock.getsockname()[1])
+        result = subprocess.run([HOST, "--server", folder, "--port", port], cwd=folder,
+            env={"PATH": "/no-python", "CK_NATIVE_MEASURE_IDENTITY": "1",
+                 "LD_LIBRARY_PATH": str(alt) + ":" + os.getenv("LD_LIBRARY_PATH", "")},
+            capture_output=True, timeout=5)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b"Native loaded asset verification failed", result.stderr)
+
+    def test_identity_disabled_is_unassessed(self):
+        self.start(False)
+        with self.assertRaises(HTTPError) as err:
+            urlopen(self.url + "/v1/cke/loaded-identity", timeout=2)
+        self.assertEqual(err.exception.code, 404)
+        err.exception.close()
 
     def wait_depth(self, depth):
         for _ in range(100):
