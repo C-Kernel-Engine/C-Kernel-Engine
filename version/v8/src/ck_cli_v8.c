@@ -51,6 +51,7 @@
 #include "ck_session_v8.h"
 #if defined(CK_NATIVE_HTTP) || defined(CK_NATIVE_DECISION)
 #include "ck_http_v8.h"
+#include "tokenizer/utf8.h"
 #endif
 #include "ck_session_batch_ticket_v8.h"
 #include "ckernel_audio.h"
@@ -389,6 +390,8 @@ typedef struct {
     const char *encoder_weights_path;
     const char *encoder_manifest_path;
     const char *decoder_prefix_tokens_csv;
+    int32_t previous_context[65];
+    int previous_count;
     const char *language;
     const char *task;
     bool timestamps;
@@ -3082,10 +3085,11 @@ static int run_audio_bytes(AudioPair *pair, CLIOptions *opt,
                     opt->language, opt->task, opt->timestamps ? 1 : 0);
             goto cleanup;
         }
-        prefix = (int32_t *)malloc((size_t)count * sizeof(int32_t));
+        prefix_count = count + opt->previous_count;
+        prefix = malloc((size_t)prefix_count * sizeof(*prefix));
         if (!prefix) goto cleanup;
-        memcpy(prefix, prefix_buffer, (size_t)count * sizeof(int32_t));
-        prefix_count = count;
+        memcpy(prefix, opt->previous_context, opt->previous_count * sizeof(*prefix));
+        memcpy(prefix + opt->previous_count, prefix_buffer, count * sizeof(*prefix));
     }
 
     if (opt->verbose) {
@@ -3118,7 +3122,54 @@ static int run_audio_path(AudioPair *pair, const char *path) {
 }
 
 #ifdef CK_NATIVE_HTTP
-static int transcribe_upload(void *ctx, const uint8_t *bytes, size_t size,
+/* Whisper previous-context prompting. Only ordinary IDs from this decoder
+ * can precede its generated language/task sequence. Never truncate a hint. */
+static int audio_hint(ModelAPI *decoder, const char *hint, CLIOptions *options, int *used) {
+    const char *p = hint, *first = NULL, *end = NULL;
+    while (*p) {
+        const char *at = p;
+        int width = 0;
+        int32_t cp = ck_utf8_next_char(&p, &width);
+        if (cp < 0 || width <= 0) return 0;
+        if (!ck_utf8_is_whitespace(cp)) {
+            if (!first) first = at;
+            end = p;
+        }
+    }
+    if (!first) return 1;
+    if (end-first > 1024 || !decoder->lookup_token || !decoder->get_eos_token_id ||
+        !decoder->encode_text || !decoder->get_token_buffer || !decoder->get_context) return 0;
+    int previous = decoder->lookup_token("<|startofprev|>");
+    int eos = decoder->get_eos_token_id();
+    int capacity = decoder->get_context();
+    if (previous < eos || eos < 1 || capacity <= 64) return 0;
+    char input[1026] = " ";
+    memcpy(input+1, first, end-first);
+    /* Some legacy tokenizers split literal control strings into ordinary
+     * pieces. Reject registered control spellings before that split. */
+    for (char *a = strstr(input, "<|"); a; a = strstr(a+2, "<|")) {
+        char *b = strstr(a+2, "|>");
+        if (!b) break;
+        char saved = b[2];
+        b[2] = 0;
+        int id = decoder->lookup_token(a);
+        b[2] = saved;
+        if (id >= eos) return 0;
+    }
+    int count = decoder->encode_text(input, 1+(int)(end-first));
+    const int32_t *ids = decoder->get_token_buffer();
+    if (!ids || count < 1 || count > 64 || count >= capacity/2) return 0;
+    options->previous_context[0] = previous;
+    for (int i = 0; i < count; ++i) {
+        if (ids[i] < 0 || ids[i] >= eos) return 0;
+        options->previous_context[i+1] = ids[i];
+    }
+    options->previous_count = count+1;
+    *used = count;
+    return 1;
+}
+
+static int transcribe_upload(void *ctx, const uint8_t *bytes, size_t size, const char *hint, int *used,
                              ck_session_token_callback_v8 callback, void *data,
                              CKSessionGenerateResultV8 *result) {
     AudioPair *pair = ctx;
@@ -3128,6 +3179,13 @@ static int transcribe_upload(void *ctx, const uint8_t *bytes, size_t size,
         info.sample_rate != 16000 || info.frames <= 0 || info.frames > 28 * 16000)
         return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
     CLIOptions options = *pair->options;
+    if (!audio_hint(pair->decoder, hint, &options, used)) return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
+    if (*used) {
+        int32_t prefix[16];
+        int n = pair->decoder->build_generation_prefix(options.language, options.task, 0, prefix, 16);
+        if (n <= 0 || options.previous_count + n + options.max_tokens > pair->decoder->get_context())
+            return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
+    }
     options.quiet_output = true;
     options.stream = false;
     options.timing = false;
@@ -7588,6 +7646,9 @@ const char *ck_session_v8_last_error(const CKSessionV8 *session) {
 }
 
 #ifndef CK_CLI_V8_NO_MAIN
+#ifdef CK_NATIVE_HTTP
+#include "ck_asr_catalog_v8.h"
+#endif
 
 /* Packages are trusted native code. Both entry points use one resident provider. */
 static int reader_package(const char *dir, const char *file, int port) {
@@ -7784,7 +7845,7 @@ int main(int argc, char **argv) {
     if (argc == 2 && !strcmp(argv[1], "--reader")) return 1;
     const bool reader = argc >= 3 && !strcmp(argv[1], "--reader");
     const bool media_server = argc >= 4 && !strcmp(argv[3], "--server") &&
-        (reader || speech || !strcmp(argv[1], "--asr"));
+        (reader || speech || !strcmp(argv[1], "--asr") || !strcmp(argv[1], "--asr-catalog"));
     int port = 0;
     if (media_server || (argc >= 2 && !strcmp(argv[1], "--server"))) {
         int start = media_server ? 4 : 3;
@@ -7797,6 +7858,9 @@ int main(int argc, char **argv) {
         } else if (argc != start) return 1;
         if (media_server) argc = 3;
     }
+#ifdef CK_NATIVE_HTTP
+    if (media_server && !strcmp(argv[1], "--asr-catalog")) return catalog_server(argv[2], port);
+#endif
     if (reader) {
         if (argc != 3 && (argc != 5 || strcmp(argv[3], "--image"))) return 1;
         return reader_package(argv[2], argc == 5 ? argv[4] : NULL, port);

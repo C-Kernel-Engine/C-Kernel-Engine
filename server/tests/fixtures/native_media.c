@@ -5,8 +5,9 @@
 #include <string.h>
 
 static int audio(void *p, const uint8_t *bytes, size_t n,
-                 ck_session_token_callback_v8 emit, void *out, CKSessionGenerateResultV8 *result) {
+                 const char *hint, int *count, ck_session_token_callback_v8 emit, void *out, CKSessionGenerateResultV8 *result) {
     (void)p;
+    *count = *hint ? 1 : 0;
     if (n != 4 || memcmp(bytes, "w\0av", 4)) return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
     result->generated_tokens = 1;
     result->stop_reason = CK_SESSION_STOP_EOS;

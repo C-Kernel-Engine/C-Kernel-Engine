@@ -54,6 +54,7 @@ def resident(mode, root, host=HOST):
         media = model["cke_media"]
         assert (media["endpoint"], media["content_type"], media["response_type"]) == {
             "--asr": ("/v1/audio/transcriptions", "audio/wav", "application/json"),
+            "--asr-catalog": ("/v1/audio/transcriptions", "audio/wav", "application/json"),
             "--tts": ("/v1/audio/speech", "application/json", "audio/wav"),
             "--reader": ("/v1/images/read", "image/x-portable-pixmap", "application/json"),
         }[mode]
@@ -186,3 +187,40 @@ def test_media_contract(mode, tmp_path):
             post(endpoint, b'{"model":"other","input":"hello"}', status=404)
             body = b'{"model":"local","voice":"default","response_format":"wav","input":"hello"}'
             assert post(endpoint, body, "application/json; charset=utf-8").startswith(b"RIFF")
+
+
+def test_native_whisper_catalog(tmp_path):
+    """Compare hinted HTTP output to explicit previous-context decoder IDs."""
+    root = package("CK_ASR_PAIR")
+    from tokenizers import Tokenizer  # independent oracle in the test process
+    decoder = root / "decoder"
+    tokenizer = Tokenizer.from_file(str(decoder / "tokenizer.json"))
+    prefix = [tokenizer.token_to_id("<|startofprev|>")]
+    hint_ids = tokenizer.encode(" C kernel", add_special_tokens=False).ids
+    prefix.extend(hint_ids)
+    prefix.extend(tokenizer.token_to_id(f"<|{name}|>") for name in
+                  ("startoftranscript", "en", "transcribe", "notimestamps"))
+    original = run(CLI, "--asr", root, "--audio", WAV,
+                   "--decoder-prefix-tokens", ",".join(map(str, prefix)))
+    catalog = tmp_path / "catalog.json"
+    entries = {"local": dict(family="whisper", encoder=str(root/"encoder"), decoder=str(decoder))}
+    if os.getenv("CK_ASR_SECOND_PAIR"):
+        other = package("CK_ASR_SECOND_PAIR")
+        entries["second"] = dict(family="whisper", encoder=str(other/"encoder"), decoder=str(other/"decoder"))
+    catalog.write_text(json.dumps(dict(default="local", models=entries)))
+    with resident("--asr-catalog", catalog) as url:
+        endpoint = url + "/v1/audio/transcriptions"
+        data = WAV.read_bytes()
+        for query in ("vocabulary_hint=a&vocabulary_hint=b", "vocabulary_hint=%00",
+                      "vocabulary_hint=" + "abc+" * 80, "vocabulary_hint=%3C%7Cstartofprev%7C%3E"):
+            post(endpoint + "?" + query, data, "audio/wav", 400)
+        first = json.loads(post(endpoint, data, "audio/wav"))
+        assert not first["vocabulary_hint_applied"]
+        result = json.loads(post(endpoint + "?model=local&vocabulary_hint=C%20kernel", data, "audio/wav"))
+        assert result["vocabulary_hint_applied"]
+        assert result["vocabulary_hint_token_count"] == len(hint_ids)
+        assert result["text"].strip() and result["text"] in original
+        if "second" in entries:
+            second = json.loads(post(endpoint + "?model=second", data, "audio/wav"))
+            assert second["model"] == "second" and second["text"]
+        assert json.loads(post(endpoint, data, "audio/wav")) == first

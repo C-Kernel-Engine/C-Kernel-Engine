@@ -934,6 +934,8 @@ typedef struct {
     ck_read_image_v8 read_image;
     void *provider;
     ck_transcribe_v8 transcribe;
+    const CKASREntry *asr;
+    size_t asr_count;
     ck_synthesize_v8 synthesize;
     ck_score_v8 score;
     char identity[2048];
@@ -962,9 +964,9 @@ static const MediaRoute *media_route(const Host *host) {
     return NULL;
 }
 
-static enum MHD_Result media_model(struct MHD_Connection *c, const MediaRoute *route, int list) {
+static json_object *media_info(const MediaRoute *route, const char *name) {
     json_object *model = json_object_new_object(), *media = json_object_new_object();
-    json_object_object_add(model, "id", json_object_new_string("local"));
+    json_object_object_add(model, "id", json_object_new_string(name));
     json_object_object_add(model, "object", json_object_new_string("model"));
     json_object_object_add(model, "cke_media", media);
     json_object_object_add(media, "endpoint", json_object_new_string(route->path));
@@ -977,12 +979,33 @@ static enum MHD_Result media_model(struct MHD_Connection *c, const MediaRoute *r
         json_object_object_add(media, "input_types", json_tokener_parse(
             "[\"image/x-portable-pixmap\",\"image/png\",\"image/jpeg\"]"));
 #endif
-    if (list) {
+    if (!strcmp(route->input, "audio/wav"))
+        json_object_object_add(media, "query", json_tokener_parse("[\"model\",\"vocabulary_hint\"]"));
+    return model;
+}
+
+static const CKASREntry *find_asr(Host *host, const char *name) {
+    if (!name) return host->asr;
+    for (size_t i = 0; i < host->asr_count; ++i)
+        if (!strcmp(host->asr[i].name, name)) return host->asr + i;
+    return NULL;
+}
+
+static enum MHD_Result media_model(struct MHD_Connection *c, Host *host, const MediaRoute *route, const char *name) {
+    json_object *model;
+    if (!name) {
         json_object *array = json_object_new_array();
-        json_object_array_add(array, model);
+        if (host->asr) {
+            for (size_t i = 0; i < host->asr_count; ++i)
+                json_object_array_add(array, media_info(route, host->asr[i].name));
+        } else json_object_array_add(array, media_info(route, "local"));
         model = json_object_new_object();
         json_object_object_add(model, "object", json_object_new_string("list"));
         json_object_object_add(model, "data", array);
+    } else {
+        if (host->asr ? !find_asr(host, name) : strcmp(name, "local"))
+            return reply(c, 404, "{\"error\":\"unknown model\"}");
+        model = media_info(route, name);
     }
     enum MHD_Result rc = reply(c, 200, json_object_to_json_string(model));
     json_object_put(model);
@@ -1002,21 +1025,45 @@ static int media_type_matches(const char *type, const MediaRoute *media) {
     return !strcasecmp(type, "charset=utf-8") || !strcasecmp(type, "charset=\"utf-8\"");
 }
 
+typedef struct { const char *model, *hint; int invalid; } ASRQuery;
+
+static enum MHD_Result asr_option(void *ctx, enum MHD_ValueKind kind, const char *key,
+                                  size_t k, const char *value, size_t n) {
+    (void)kind;
+    ASRQuery *q = ctx;
+    if (!key || !value || strlen(key) != k || strlen(value) != n || n > 1024 ||
+        !ck_utf8_is_valid(value, n)) q->invalid = 1;
+    else if (!strcmp(key, "model") && !q->model) q->model = value;
+    else if (!strcmp(key, "vocabulary_hint") && !q->hint) q->hint = value;
+    else q->invalid = 1;
+    return q->invalid ? MHD_NO : MHD_YES;
+}
+
 static enum MHD_Result transcribe(Host *host, struct MHD_Connection *c, const Upload *u) {
+    ASRQuery query = {0};
+    MHD_get_connection_values_n(c, MHD_GET_ARGUMENT_KIND, asr_option, &query);
+    if (query.invalid) return reply(c, 400, "{\"error\":\"unsupported or duplicate ASR option\"}");
+    const CKASREntry *entry = find_asr(host, query.model);
+    if (!entry) return reply(c, 404, "{\"error\":\"unknown ASR model\"}");
+    int hint_count = 0;
     Output *out = calloc(1, sizeof(*out));
     if (!out) return MHD_NO;
     CKSessionGenerateResultV8 result = {
         .struct_size = sizeof(result), .abi_version = CK_SESSION_ABI_V8_VERSION
     };
-    int rc = host->transcribe(host->provider, (const uint8_t *)u->body, u->size, collect, out, &result);
+    int rc = host->transcribe(entry->pair, (const uint8_t *)u->body, u->size,
+                              query.hint ? query.hint : "", &hint_count, collect, out, &result);
     if (rc || out->overflow || (result.stop_reason != CK_SESSION_STOP_EOS &&
                                 result.stop_reason != CK_SESSION_STOP_TOKEN_LIMIT)) {
         free(out);
         if (rc == CK_SESSION_V8_ERROR_INVALID_ARGUMENT)
-            return reply(c, 400, "{\"error\":\"expected up to 28 seconds of mono 16 kHz PCM16 WAV\"}");
+            return reply(c, 400, "{\"error\":\"invalid vocabulary hint or PCM16 WAV (mono, 16 kHz, up to 28 seconds)\"}");
         return reply(c, 500, "{\"error\":\"transcription failed\"}");
     }
     json_object *response = json_object_new_object();
+    json_object_object_add(response, "model", json_object_new_string(entry->name));
+    json_object_object_add(response, "vocabulary_hint_applied", json_object_new_boolean(hint_count > 0));
+    json_object_object_add(response, "vocabulary_hint_token_count", json_object_new_int(hint_count));
     json_object_object_add(response, "text", json_object_new_string_len(out->text, (int)out->size));
     json_object_object_add(response, "generated_tokens", json_object_new_int(result.generated_tokens));
     json_object_object_add(response, "finish_reason", json_object_new_string(
@@ -1522,8 +1569,8 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
         return reply(c, 404, "{\"error\":\"unsupported endpoint\"}");
     Host *host = cls;
     const MediaRoute *media = media_route(host);
-    if (media && !strcmp(method, "GET") && (!strcmp(path, "/v1/models") || !strcmp(path, "/v1/models/local")))
-        return media_model(c, media, !strcmp(path, "/v1/models"));
+    if (media && !strcmp(method, "GET") && (!strcmp(path, "/v1/models") || !strncmp(path, "/v1/models/", 11)))
+        return media_model(c, host, media, path[10] ? path + 11 : NULL);
     if (!strcmp(method, "GET") && !strcmp(path, "/v1/models"))
         return reply(c, 200, "{\"object\":\"list\",\"data\":[{\"id\":\"local\",\"object\":\"model\"}]}");
     if (!strcmp(method, "GET") && !strcmp(path, "/v1/cke/loaded-identity"))
@@ -1612,11 +1659,7 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
             const char *encoding = MHD_lookup_connection_value(c, MHD_HEADER_KIND, "Content-Encoding");
             if (media && encoding && strcasecmp(encoding, "identity"))
                 return reply(c, 415, "{\"error\":\"compressed uploads are unsupported\"}");
-            int options = MHD_get_connection_values(c, MHD_GET_ARGUMENT_KIND, NULL, NULL);
-            const char *model = MHD_lookup_connection_value(c, MHD_GET_ARGUMENT_KIND, "model");
-            if (host->transcribe && options == 1 && model) {
-                if (strcmp(model, "local")) return reply(c, 404, "{\"error\":\"unknown ASR model\"}");
-            } else if (options)
+            if (!host->transcribe && MHD_get_connection_values(c, MHD_GET_ARGUMENT_KIND, NULL, NULL))
                 return reply(c, 400, "{\"error\":\"unsupported request options\"}");
         }
         *state = calloc(1, sizeof(Upload) + limit + 1);
@@ -1835,7 +1878,13 @@ bad_config:
 }
 
 int ck_http_asr_v8(void *pair, ck_transcribe_v8 callback, int port) {
-    Host host = { .provider = pair, .transcribe = callback };
+    const CKASREntry local = {"local", pair};
+    return ck_http_catalog_v8(&local, 1, callback, port);
+}
+
+int ck_http_catalog_v8(const CKASREntry *models, size_t count, ck_transcribe_v8 callback, int port) {
+    if (!models || !count || !callback) return 1;
+    Host host = { .asr = models, .asr_count = count, .transcribe = callback };
     return run_server(&host, port);
 }
 
