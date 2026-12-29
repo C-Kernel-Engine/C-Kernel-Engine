@@ -1,0 +1,439 @@
+{
+  "schema": "cke.worker_profile.v1",
+  "measured_at": "2026-12-29T20:35:46.799122+00:00",
+  "cpu": "Intel(R) Core(TM) i7-14700T",
+  "isa": "x86_64",
+  "affinity": [
+    0,
+    2,
+    4,
+    6
+  ],
+  "threads": 4,
+  "model": "Gemma-3-270M-It",
+  "dtypes": [
+    "f32",
+    "fp32",
+    "i32",
+    "q5_1",
+    "q5_k",
+    "q6_k",
+    "q8_0",
+    "u8"
+  ],
+  "sha256": {
+    "ck-host-v8": "1ccc89ce92b1a63ced1d0f3798e0f334b0cc107133e04f37328199d955d41c21",
+    "libmodel.so": "63dbe7f2804c24de7725fa02ba490853554ffc951b118405e4b77701a8570c96",
+    "libckernel_engine.so": "c8c2b025f02100594097a09c69d451ca74924ee53fbbfb21b0d9541218b7ed27",
+    "libckernel_tokenizer.so": "e54f148199f7722e92ba25c587d8f8444e8f41ca26fbb8b0ef45036d2746122c",
+    "weights_manifest.map": "65733ddcd0f2a25e7119da44fe249dd30fe0b929590c5013e2f69a265cd3732f",
+    "weights.bump": "deae638823b9f751e469fcbbba210d8b41d322d3ec43cf888494e2bc526aef42",
+    "layout_decode.json": "aaaaf118f0a8f1ba24c957e8e3cb84c813e391d5a53bc74d6dd44257e5def404",
+    "config.json": "e45e1e4ca49a9f63afc6cdffa61fe5bdcb84538bc857fd202cba70d7272491f2"
+  },
+  "context": 1024,
+  "state_budget": 1073741824,
+  "decode_arena": 299876864,
+  "peak_rss": 1769914368,
+  "sequence_buffers": {
+    "kv_cache": 37748736
+  },
+  "request_sha256": "0983c2d145424ad4be63f08f91f3cbdbeddc2bfedc1458ce392a5cc71d7bf87d",
+  "output_limit": 64,
+  "schedule": "phase",
+  "warmup": {
+    "streams": [
+      {
+        "start": 249580.881459308,
+        "end": 249614.989652724,
+        "first": 249612.094880376,
+        "last": 249614.988297754,
+        "events": 64,
+        "usage": {
+          "input_tokens_details": {
+            "cached_tokens": 0
+          },
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "input_tokens": 921,
+          "output_tokens": 64,
+          "total_tokens": 985
+        },
+        "performance": {
+          "prefill_ms": 29252.680491000414,
+          "decode_ms": 2893.8736419975758,
+          "stop_reason": "token_limit",
+          "batch_slot": 0,
+          "shared_decode_steps": 63
+        }
+      },
+      {
+        "start": 249580.881520102,
+        "end": 249615.016399347,
+        "first": 249612.137354713,
+        "last": 249615.01514584,
+        "events": 64,
+        "usage": {
+          "input_tokens_details": {
+            "cached_tokens": 0
+          },
+          "output_tokens_details": {
+            "reasoning_tokens": 0
+          },
+          "input_tokens": 921,
+          "output_tokens": 64,
+          "total_tokens": 985
+        },
+        "performance": {
+          "prefill_ms": 29270.679538995028,
+          "decode_ms": 2878.046574026346,
+          "stop_reason": "token_limit",
+          "batch_slot": 1,
+          "shared_decode_steps": 63
+        }
+      }
+    ],
+    "users": [
+      {
+        "prefill_tps": 31.484294243850428,
+        "decode_tps": 22.115685726976746,
+        "ttft_ms": 31213.421068008756
+      },
+      {
+        "prefill_tps": 31.464934005820535,
+        "decode_tps": 22.237305183864663,
+        "ttft_ms": 31255.834610987222
+      }
+    ],
+    "prompt_delivery_tps": 58.93288213736395,
+    "streaming_tps": 43.146762358924875,
+    "end_to_end_tps": 3.7498234903533265
+  },
+  "runs": [
+    {
+      "streams": [
+        {
+          "start": 249615.020392216,
+          "end": 249631.369701565,
+          "first": 249630.259435587,
+          "last": 249631.368594966,
+          "events": 64,
+          "usage": {
+            "input_tokens_details": {
+              "cached_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 921,
+            "output_tokens": 64,
+            "total_tokens": 985
+          },
+          "performance": {
+            "prefill_ms": 14191.799962997437,
+            "decode_ms": 1109.5420539975166,
+            "stop_reason": "token_limit",
+            "batch_slot": 0,
+            "shared_decode_steps": 0
+          }
+        }
+      ],
+      "users": [
+        {
+          "prefill_tps": 64.89663061777517,
+          "decode_tps": 57.68145494748705,
+          "ttft_ms": 15239.043370995205
+        }
+      ],
+      "prompt_delivery_tps": 60.43686454446077,
+      "streaming_tps": 56.799772145061205,
+      "end_to_end_tps": 3.914538445254269
+    },
+    {
+      "streams": [
+        {
+          "start": 249631.373738471,
+          "end": 249661.134619793,
+          "first": 249658.540669639,
+          "last": 249661.133536303,
+          "events": 64,
+          "usage": {
+            "input_tokens_details": {
+              "cached_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 921,
+            "output_tokens": 64,
+            "total_tokens": 985
+          },
+          "performance": {
+            "prefill_ms": 25042.209179013968,
+            "decode_ms": 2593.293709009886,
+            "stop_reason": "token_limit",
+            "batch_slot": 1,
+            "shared_decode_steps": 63
+          }
+        },
+        {
+          "start": 249631.373675579,
+          "end": 249661.098502704,
+          "first": 249658.457452709,
+          "last": 249661.09731176,
+          "events": 64,
+          "usage": {
+            "input_tokens_details": {
+              "cached_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 921,
+            "output_tokens": 64,
+            "total_tokens": 985
+          },
+          "performance": {
+            "prefill_ms": 25987.845160007477,
+            "decode_ms": 2640.0808719992638,
+            "stop_reason": "token_limit",
+            "batch_slot": 0,
+            "shared_decode_steps": 63
+          }
+        }
+      ],
+      "users": [
+        {
+          "prefill_tps": 36.777905392301506,
+          "decode_tps": 24.679040317587116,
+          "ttft_ms": 27166.93116800161
+        },
+        {
+          "prefill_tps": 35.43964473889204,
+          "decode_tps": 24.2416816389168,
+          "ttft_ms": 27083.777129999362
+        }
+      ],
+      "prompt_delivery_tps": 67.80286386970376,
+      "streaming_tps": 47.08373097243381,
+      "end_to_end_tps": 4.300938810259495
+    },
+    {
+      "streams": [
+        {
+          "start": 249661.138522302,
+          "end": 249674.627915993,
+          "first": 249673.541561584,
+          "last": 249674.626834372,
+          "events": 64,
+          "usage": {
+            "input_tokens_details": {
+              "cached_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 921,
+            "output_tokens": 64,
+            "total_tokens": 985
+          },
+          "performance": {
+            "prefill_ms": 11421.688019007444,
+            "decode_ms": 1085.5948439836502,
+            "stop_reason": "token_limit",
+            "batch_slot": 0,
+            "shared_decode_steps": 0
+          }
+        }
+      ],
+      "users": [
+        {
+          "prefill_tps": 80.63606696902546,
+          "decode_tps": 58.953854059538884,
+          "ttft_ms": 12403.039281984093
+        }
+      ],
+      "prompt_delivery_tps": 74.25599315304831,
+      "streaming_tps": 58.04992136162102,
+      "end_to_end_tps": 4.744468244162831
+    },
+    {
+      "streams": [
+        {
+          "start": 249674.631967289,
+          "end": 249704.010442166,
+          "first": 249701.37438385,
+          "last": 249704.009449226,
+          "events": 64,
+          "usage": {
+            "input_tokens_details": {
+              "cached_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 921,
+            "output_tokens": 64,
+            "total_tokens": 985
+          },
+          "performance": {
+            "prefill_ms": 24672.839339017868,
+            "decode_ms": 2635.396089017391,
+            "stop_reason": "token_limit",
+            "batch_slot": 1,
+            "shared_decode_steps": 63
+          }
+        },
+        {
+          "start": 249674.631896684,
+          "end": 249703.991074282,
+          "first": 249701.333876138,
+          "last": 249703.98995849,
+          "events": 64,
+          "usage": {
+            "input_tokens_details": {
+              "cached_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 921,
+            "output_tokens": 64,
+            "total_tokens": 985
+          },
+          "performance": {
+            "prefill_ms": 24643.079989999533,
+            "decode_ms": 2656.2396889925003,
+            "stop_reason": "token_limit",
+            "batch_slot": 0,
+            "shared_decode_steps": 63
+          }
+        }
+      ],
+      "users": [
+        {
+          "prefill_tps": 37.32849662517445,
+          "decode_tps": 24.284774598668555,
+          "ttft_ms": 26742.416560999118
+        },
+        {
+          "prefill_tps": 37.37357507153137,
+          "decode_tps": 24.09421117575233,
+          "ttft_ms": 26701.97945399559
+        }
+      ],
+      "prompt_delivery_tps": 68.87915804415562,
+      "streaming_tps": 47.09271466561948,
+      "end_to_end_tps": 4.356920940092591
+    },
+    {
+      "streams": [
+        {
+          "start": 249704.014248499,
+          "end": 249717.793711016,
+          "first": 249716.770885941,
+          "last": 249717.792688697,
+          "events": 64,
+          "usage": {
+            "input_tokens_details": {
+              "cached_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 921,
+            "output_tokens": 64,
+            "total_tokens": 985
+          },
+          "performance": {
+            "prefill_ms": 11722.907237023115,
+            "decode_ms": 1022.1735629737377,
+            "stop_reason": "token_limit",
+            "batch_slot": 0,
+            "shared_decode_steps": 0
+          }
+        }
+      ],
+      "users": [
+        {
+          "prefill_tps": 78.56412930499964,
+          "decode_tps": 62.611676058035876,
+          "ttft_ms": 12756.637441983912
+        }
+      ],
+      "prompt_delivery_tps": 72.19770916815882,
+      "streaming_tps": 61.655735052403,
+      "end_to_end_tps": 4.644593351954951
+    },
+    {
+      "streams": [
+        {
+          "start": 249717.797705344,
+          "end": 249750.494675207,
+          "first": 249747.719192174,
+          "last": 249750.49362085,
+          "events": 64,
+          "usage": {
+            "input_tokens_details": {
+              "cached_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 921,
+            "output_tokens": 64,
+            "total_tokens": 985
+          },
+          "performance": {
+            "prefill_ms": 27871.965149998665,
+            "decode_ms": 2774.756064027548,
+            "stop_reason": "token_limit",
+            "batch_slot": 1,
+            "shared_decode_steps": 63
+          }
+        },
+        {
+          "start": 249717.797645345,
+          "end": 249750.475851443,
+          "first": 249747.675158265,
+          "last": 249750.474798974,
+          "events": 64,
+          "usage": {
+            "input_tokens_details": {
+              "cached_tokens": 0
+            },
+            "output_tokens_details": {
+              "reasoning_tokens": 0
+            },
+            "input_tokens": 921,
+            "output_tokens": 64,
+            "total_tokens": 985
+          },
+          "performance": {
+            "prefill_ms": 27839.68590900302,
+            "decode_ms": 2799.8188699781895,
+            "stop_reason": "token_limit",
+            "batch_slot": 0,
+            "shared_decode_steps": 63
+          }
+        }
+      ],
+      "users": [
+        {
+          "prefill_tps": 33.043956356986335,
+          "decode_tps": 23.065090596506074,
+          "ttft_ms": 29921.48682998959
+        },
+        {
+          "prefill_tps": 33.08226978603087,
+          "decode_tps": 22.858621565222382,
+          "ttft_ms": 29877.51291997847
+        }
+      ],
+      "prompt_delivery_tps": 61.560988491920774,
+      "streaming_tps": 44.70522357474389,
+      "end_to_end_tps": 3.914728663130349
+    }
+  ]
+}
