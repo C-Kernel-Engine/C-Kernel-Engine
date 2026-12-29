@@ -22,7 +22,24 @@ symbol in `server/python-listener-sites.json`. Remove retired uses from the
 inventory. Adding new allowances is prohibited. Client connections and
 TestClient imports remain supported. Static analysis cannot detect every
 dynamic import or a change in behavior behind an unchanged listener.
-This policy does not certify full parity or switch existing launch defaults.
+The Native serving workflow runs the freeze and launcher checks on every
+PR base and merge group. It builds the C host and checks the running
+executable, HTTP responses and streaming with a deterministic fixture.
+
+## Native launch policy
+
+Build `make ck-host-v8` with libmicrohttpd and json-c development packages.
+Run `version/v8/scripts/cks-v8-run serve BUNDLE --port 8080` for a trusted
+local text bundle. The command executes `build/ck-host-v8 --server` directly
+after source integrity checks. A GGUF source goes through the existing build
+pipeline first. Python exits before the worker accepts any connections.
+The worker listens on loopback and reports model ID `local`. It rejects
+unsupported launch flags and incompatible packages without a Python fallback.
+
+The Sigma and ZAYA first-run `--serve` aliases require a prepared native
+text bundle via `--checkpoint`. Raw resident checkpoints retain offline chat.
+For a prepared decision package use `build/ck-host-v8 --decision DIR --server`.
+The frozen compatibility code remains available for parity testing.
 
 The v8 server loads one generated CKE runtime and exposes the supported subset
 of the OpenAI Responses API. A Chat Completions compatibility route serves
@@ -130,16 +147,12 @@ version/v8/scripts/cks-v8-run serve \
   --run /path/to/qwen38-agent-runtime \
   --context-len 16384 \
   --force-compile \
-  --model-name qwen38-27b-q4km
+  --port 8080
 ```
 
-The server reuses cached model bytes and regenerates the candidate runtime. On
-later `--no-build` starts it reads the compiled capacity from
-`layout_decode.json`; an explicit context larger than that plan is rejected.
-Normal serving requires the converted `chat_template.jinja` before opening the
-native session. Intentional untemplated serving requires both
-`--no-chat-template` and `--allow-raw-prompt`; explicit serving overrides use
-`--chat-template-file` or `--chat-template-inline`.
+For subsequent launches pass the compiled directory as the model argument
+with `--no-build`. Recompile from source to change the context or template.
+The native host requires compiled chat and stop-token capabilities.
 The native template's `qwen_xml` protocol recognizes
 `<tool_call><function=...><parameter=...>` output. The Qwen Code compatibility
 variant declares `qwen_code_xml` for the two XML envelopes observed in actual
