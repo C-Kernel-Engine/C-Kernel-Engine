@@ -9,6 +9,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from benchmarks import runtime_ledger as ledger
 from benchmarks.plan_generated_session import PHASES
+from version.v8.scripts import scheduler_cost_v8 as scheduler
 from benchmarks.rebuild_q8_plan import read
 from version.v8.scripts import projection_cost_v8 as model
 
@@ -26,6 +27,10 @@ def replay(path, key):
                 or ctx['family'] != trial['family']):
             raise ValueError('forecast scope mismatch')
 
+        pressure = {}
+        if ctx.get('scheduler', scheduler.POLICY) != scheduler.POLICY:
+            raise ValueError('unsupported scheduler policy')
+
         def sample(trial_id, prompt, forecast):
             record = read(db, trial_id, 'generated_session', excluded)
             evidence = record['evidence']
@@ -42,6 +47,8 @@ def replay(path, key):
                            total=[sum(v) for v in times])
             if samples != record['samples_seconds']:
                 raise ValueError('session totals changed')
+            if 'scheduler' in ctx:
+                pressure[str(prompt)] = scheduler.assess(evidence['scheduler'])
             return samples
 
         n, step = ctx['target'], ctx['step']
@@ -50,7 +57,13 @@ def replay(path, key):
                        zip(anchors, frozen['evidence']['anchors'], strict=True)}
         prediction = (model.session_forecast(n, step, calibration, PHASES, ctx['alignment'])
                       if 'alignment' in ctx else model.forecast(n, step, calibration, PHASES))
+        if 'scheduler' in ctx:
+            if frozen['evidence']['scheduler'] != pressure:
+                raise ValueError('scheduler evidence changed')
+            baseline = scheduler.guard(pressure.values())
         validation = model.session_errors(prediction, sample(result['target'], n, result['frozen']))
+        if 'scheduler' in ctx:
+            validation = scheduler.apply(validation, baseline, pressure[str(n)]['status'], session=True)
         if (prediction != frozen['evidence']['prediction'] or result['prediction'] != prediction
                 or result['validation'] != validation):
             raise ValueError('generated forecast changed')

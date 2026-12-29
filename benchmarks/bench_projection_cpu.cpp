@@ -1,6 +1,10 @@
 // Single-thread FP32 input projection. One byte on stdin requests one execution.
 // Return elapsed nanoseconds and the full FP32 output, outside the timed region.
 #include <chrono>
+#include <fcntl.h>
+#include <sys/resource.h>
+#include <time.h>
+#include <unistd.h>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -14,6 +18,26 @@
 #endif
 #include "ggml.h"
 #endif
+
+// The 's' protocol samples only the single compute thread. Keep pipe
+// transfers outside the scheduler window as well as the latency timer.
+static bool counters(int fd, uint64_t out[4]) {
+    char buf[128];
+    timespec ts;
+    rusage usage;
+    if (fd < 0 || clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts) ||
+        getrusage(RUSAGE_THREAD, &usage)) return false;
+    ssize_t count = pread(fd, buf, sizeof(buf)-1, 0);
+    if (count <= 0) return false;
+    buf[count] = 0;
+    unsigned long long cpu, wait;
+    if (sscanf(buf, "%llu %llu", &cpu, &wait) != 2) return false;
+    out[0] = uint64_t(ts.tv_sec)*1000000000 + ts.tv_nsec;
+    out[1] = wait;
+    out[2] = usage.ru_nvcsw;
+    out[3] = usage.ru_nivcsw;
+    return true;
+}
 
 static bool load(const char *path, void *dst, size_t size) {
     FILE *fp = fopen(path, "rb");
@@ -73,8 +97,12 @@ int main(int argc, char **argv) {
     std::vector<uint8_t> work(plan.work_size);
     plan.work_data = work.data();
 #endif
-    while (getchar() == 'r') {
+    int fd = open("/proc/thread-self/schedstat", O_RDONLY | O_CLOEXEC);
+    int op;
+    while ((op = getchar()) == 'r' || op == 's') {
         memset(out, 0xff, outputs*4);
+        uint64_t before[4], delta[4] = {};
+        bool valid = op == 's' && counters(fd, before);
         auto start = std::chrono::steady_clock::now();
 #ifdef CK_BENCH_CKE
         const void *a = input.data();
@@ -88,9 +116,19 @@ int main(int argc, char **argv) {
 #endif
         auto elapsed = std::chrono::steady_clock::now() - start;
         uint64_t ns = std::chrono::duration_cast<std::chrono::nanoseconds>(elapsed).count();
+        if (op == 's') {
+            valid = valid && counters(fd, delta);
+            for (int i = 0; valid && i < 4; ++i) {
+                valid = delta[i] >= before[i];
+                delta[i] -= before[i];
+            }
+            if (!valid) memset(delta, 0, sizeof(delta));
+            if (fwrite(delta, sizeof(delta), 1, stdout) != 1) return 7;
+        }
         if (fwrite(&ns, sizeof(ns), 1, stdout) != 1 ||
             fwrite(out, sizeof(float), outputs, stdout) != outputs || fflush(stdout)) return 7;
     }
+    if (fd >= 0) close(fd);
 #ifndef CK_BENCH_CKE
     ggml_free(ctx);
 #endif

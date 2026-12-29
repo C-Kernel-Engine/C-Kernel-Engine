@@ -12,7 +12,8 @@ from tempfile import TemporaryDirectory
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from benchmarks import runtime_ledger as ledger
+from benchmarks import runtime_ledger as ledger, scheduler_probe as probe
+from version.v8.scripts import scheduler_cost_v8 as scheduler
 from benchmarks.compare_runtime_gqa import adapter_identity
 from benchmarks.sweep_projection_contracts import blocks
 from version.v8.scripts.performance_planner_v8 import runtime_gate
@@ -57,6 +58,8 @@ def compare(args, adapters, identity, kind, m, directory, *, record=None):
     checks = {name: [] for name in adapters}
     verified = True
     diagnostic = {}
+    observed = {name: [] for name in adapters}
+    ctx['scheduler'] = scheduler.POLICY
     with ExitStack() as stack:
         processes = {}
         for name, binary in adapters.items():
@@ -65,14 +68,21 @@ def compare(args, adapters, identity, kind, m, directory, *, record=None):
             processes[name] = stack.enter_context(subprocess.Popen(
                 cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE))
         for i in range(13):
+            if i == 1:
+                host_start = probe.host(ctx['affinity'])
             names = list(processes)
             for name in names[i%3:]+names[:i%3]:
                 p = processes[name]
-                p.stdin.write(b'r')
+                p.stdin.write(b's')
                 p.stdin.flush()
-                data = p.stdout.read(8 + m*n*4)
-                if len(data) != 8 + m*n*4:
-                    raise RuntimeError(f'{name} failed on {kind} with status {p.poll()}')
+                data = p.stdout.read(40 + m*n*4)
+                if len(data) != 40 + m*n*4:
+                    raise RuntimeError(f'{name} failed on {kind}. Rebuild the scheduler-aware adapters.')
+                cpu, wait, voluntary, involuntary = np.frombuffer(data, np.uint64, count=4).tolist()
+                if i:
+                    observed[name].append(dict(cpu_ns=cpu, wait_ns=wait, voluntary=voluntary,
+                                               involuntary=involuntary, threads=1) if cpu else None)
+                data = memoryview(data)[32:]
                 elapsed = int.from_bytes(data[:8], sys.byteorder)
                 output = np.frombuffer(data, np.float32, offset=8).reshape(m, n)
                 exact = np.array_equal(expected, output)
@@ -85,19 +95,25 @@ def compare(args, adapters, identity, kind, m, directory, *, record=None):
                                          if np.isfinite(output).all() else None))
                 if i:
                     samples[name].append(elapsed*1e-9)
+        host = probe.host_delta(host_start, probe.host(ctx['affinity']))
         for p in processes.values():
             p.stdin.close()
             if p.wait(timeout=10):
                 raise RuntimeError('adapter exit failure')
     if record is not None:
         ctx.update(record)
-    key = ledger.save(args.family, 'cpu_projection_'+kind, ctx, samples,
-                      dict(checks, diagnostic=diagnostic) if diagnostic else checks, verified=verified)
+    checks.update(scheduler=observed, host=host, diagnostic=diagnostic)
+    pressure = scheduler.projection(observed, ledger.RIVALS)
+    key = ledger.save(args.family, 'cpu_projection_'+kind, ctx, samples, checks, verified=verified)
     if record is not None:
-        return key, samples, verified
+        return key, samples, verified, pressure
     gate = runtime_gate(samples, verified, ledger.RIVALS[1:])
+    status = scheduler.guard(pressure.values())
+    if status != 'clear' and verified:
+        gate.update(raw_status=gate['status'], status='scheduler_'+status)
     print(json.dumps(dict(id=key, shape=[m,n,k], kind=kind, diagnostic=diagnostic, qualification=gate,
-                          exact={name: all(r['exact'] for r in rows) for name, rows in checks.items()},
+                          scheduler=pressure,
+                          exact={name: all(r['exact'] for r in checks[name]) for name in adapters},
                           **ledger.summarize(samples, verified))), flush=True)
     return gate['status'] == 'within_5pct'
 

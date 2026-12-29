@@ -77,8 +77,9 @@ def test_projection_replay_excludes_superseded_anchor(tmp_path, monkeypatch):
                    workers=1, activation='fp32', runner='fake', seed=73, x='input', **record)
         samples = times(opts.width)
         checks = {name: [dict(exact=True)]*13 for name in ledger.RIVALS}
+        checks['scheduler'] = {name: [None]*12 for name in ledger.RIVALS}
         key = ledger.save('test', 'cpu_projection_'+kind, ctx, samples, checks, verified=True)
-        return key, samples, True
+        return key, samples, True, projections.scheduler.projection(checks['scheduler'], ledger.RIVALS)
 
     monkeypatch.setattr(projections, 'compare', compare)
     result, = projections.run(args, tmp_path)
