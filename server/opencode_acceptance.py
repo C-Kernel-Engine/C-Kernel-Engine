@@ -18,6 +18,11 @@ TEST = 'from add import add\nassert add(2,3)==5\nassert add(-1,1)==0\nprint("PAS
 TASK = (
     "In add.py change 'return a - b' to addition using change. Then call testcode. Reply only PASS or FAIL."
 )
+STEPWISE = (
+    "Use both available tools, one after another. Step 1: fix add.py using code_change with an "
+    "expression computing the sum of a and b. Step 2: call code_testcode to verify the result. "
+    "Do not report PASS until the test actually ran. Step 3: reply with the test status."
+)
 TOOLS = [
     dict(
         name="change",
@@ -113,6 +118,14 @@ def config(port, model, context, output):
     }
 
 
+class TaskFailure(ValueError):
+    """A failed acceptance with structured evidence safe to print."""
+
+    def __init__(self, report):
+        super().__init__(", ".join(report["errors"]))
+        self.report = report
+
+
 def verify(events, root):
     actions = []
     passed = False
@@ -136,18 +149,33 @@ def verify(events, root):
             answer = bool(re.fullmatch(
                 r"(?:(?:all |the )?tests? )?pass(?:ed)?[.!]?", part["text"].strip(), re.I
             ))
-    if not passed or not answer:
-        raise ValueError("missing edit, passing test tool or final status")
-    if (root / "test.py").read_text() != TEST or not re.fullmatch(
+    # Recheck a safe edit independently even if the model did not report
+    # its status in the required form. Never execute an unverified file.
+    fixture = (root / "test.py").read_text() == TEST
+    edited = bool(re.fullmatch(
         r"def add\(a, b\):\n    return a ?\+ ?b\n", (root / "add.py").read_text()
-    ):
-        raise ValueError("fixture or edit mismatch")
-    if not check(root):
-        raise ValueError("independent retest failed")
+    ))
+    retest = "skipped"
+    if fixture and edited:
+        retest = "pass" if check(root) else "fail"
+    errors = []
+    if not fixture or not edited:
+        errors.append("fixture or edit mismatch")
+    if not passed:
+        errors.append("missing edit followed by passing test tool")
+    if not answer:
+        errors.append("missing or invalid final status after passing test")
+    if retest == "fail":
+        errors.append("independent retest failed")
+    if errors:
+        raise TaskFailure(dict(status="fail", tools=actions, errors=errors,
+                               fixture_intact=fixture, expected_edit=edited,
+                               test_tool_passed=passed, independent_retest=retest,
+                               final_status=answer))
     return {"tools": actions, "test": "pass", "final_status": True}
 
 
-def run(port, model, context, output, timeout):
+def run(port, model, context, output, timeout, *, stepwise=False):
     with tempfile.TemporaryDirectory(prefix="cke-") as path:
         folder = Path(path)
         root = folder / "task"
@@ -167,7 +195,7 @@ def run(port, model, context, output, timeout):
             "OPENCODE_DISABLE_DEFAULT_PLUGINS": "true",
         }
         proc = subprocess.run(
-            ["opencode", "run", "--agent", "nano_test", "-m", "cke/" + model, "--format", "json", TASK],
+            ["opencode", "run", "--agent", "nano_test", "-m", "cke/" + model, "--format", "json", STEPWISE if stepwise else TASK],
             cwd=root,
             env=env,
             capture_output=True,
@@ -186,8 +214,18 @@ if __name__ == "__main__":
     parser.add_argument("--context", type=int, default=2048)
     parser.add_argument("--output", type=int, default=256)
     parser.add_argument("--timeout", type=int, default=3600)
+    parser.add_argument("--stepwise", action="store_true",
+                        help="Run the supplemental explicit-steps prompt with the same verifier")
     args = parser.parse_args()
     if args.mcp:
         mcp(Path.cwd())
     else:
-        print(json.dumps(run(args.port, args.model, args.context, args.output, args.timeout)))
+        try:
+            report = run(args.port, args.model, args.context, args.output, args.timeout,
+                         stepwise=args.stepwise)
+        except TaskFailure as exc:
+            print(json.dumps(dict(exc.report, stepwise=args.stepwise)))
+            sys.exit(1)
+        if args.stepwise:
+            report["stepwise"] = True
+        print(json.dumps(report))
