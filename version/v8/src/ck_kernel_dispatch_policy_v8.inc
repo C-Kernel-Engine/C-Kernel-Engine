@@ -1,6 +1,12 @@
 /* Generated from version/v8/kernel_maps. Do not edit manually. */
 /* Generator: version/v8/scripts/generate_kernel_dispatch_policy_v8.py */
 
+static const ck_gemm_route_v8 ck_policy_gemm_nt_q4_k_q8_k_avx512_vnni_direct_decode[] = {
+    {1, 1, 17408, 17408, 5120, 5120, 0, 0, 0, 0},
+    {1, 1, 5120, 5120, 17408, 17408, 0, 0, 0, 0},
+};
+#define CK_POLICY_GEMM_NT_Q4_K_Q8_K_AVX512_VNNI_DIRECT_DECODE_COUNT (sizeof(ck_policy_gemm_nt_q4_k_q8_k_avx512_vnni_direct_decode) / sizeof(ck_policy_gemm_nt_q4_k_q8_k_avx512_vnni_direct_decode[0]))
+
 static const ck_gemm_route_v8 ck_policy_gemm_nt_q4_k_q8_k_avx512_vnni_x16_decode_prepared[] = {
     {1, 1, 6144, 6144, 5120, 5120, 0, 0, 0, 0},
     {1, 1, 12288, 12288, 5120, 5120, 0, 0, 0, 0},

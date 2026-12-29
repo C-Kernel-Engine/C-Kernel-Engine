@@ -373,6 +373,255 @@ at all ten positions. Prefill took 6.053 and 19.518 seconds and remains far
 outside target. This is a single diagnostic per length. Do not award a pass
 or infer a prefill improvement from a decode-only change.</p>
 
+<h2 id="cpu-1894">Qualifying CPU runtime changes</h2>
+<p>Use the same model weights, fixture, affinity, thread count and numerical
+contract for each comparison. Pin physical cores and reserve the host for
+promotion measurements. Preserve the original timestamps and library hashes.
+A trial describes one workload. The circuit inventory lists declarations
+only. It does not project measurements to other models, CPUs or modes.</p>
+<h3>Reproduce a gate</h3>
+<pre><code class="language-sh">python benchmarks/runtime_qualification.py &gt; build/qualification.json
+python benchmarks/runtime_qualification.py --require &quot;$ID1&quot; &quot;$ID2&quot;
+taskset -c 0-14:2 benchmarks/check_runtime_gqa.sh --library build/libckernel_engine.so \
+    --llama build/llama-gqa --ik build/ik-gqa &gt;build/qualified.jsonl
+CK_NUM_THREADS=1 taskset -c 6 python benchmarks/bench_training_phases.py \
+    --library build/libckernel_engine.so --rows 128 --width 5120
+taskset -c 6 python benchmarks/bench_q8_strided.py build/before.so build/libckernel_engine.so
+</code></pre>
+<p>See <a href="#runtime-comparisons">the profiling guide</a> for reference builds. Historical verdicts
+remain median-only observations. Qualification recomputes from a consistent
+read-only SQLite snapshot, rejects damaged payloads and excludes corrected
+imports. Specify a nonempty set of unique required IDs for CI. Missing or
+superseded IDs fail. No rows are pooled. Each verified cell needs an even
+number of paired samples, at least ten. Median latency divided by each
+reference median must be at most 1.05. Both alternating subsets must have
+median paired ratios at most 1.05 and at least 80% of the holdout pairs
+must meet that bound. Twelve rotations balance all three positions in each
+subset. Determinism covers inputs, scheduling order and verdicts given the
+same records. CPU clocks, contention and operating system scheduling vary.</p>
+<p>Training checks use PyTorch CPU FP32 for RMSNorm, its two gradients and
+thirteen consecutive AdamW updates including both moments. The first step
+warms each API. Timings include Python API overhead. This tests primitives,
+not a full training graph. Keep separate gates for model-level training.</p>
+<h3>Process-level workloads</h3>
+<p>Run <code>python benchmarks/check_runtime_workflow.py build/workloads.json</code>
+only on a trusted manifest. The file is a nonempty JSON array. Each item
+has a family, a mode (raw, cli, repl or harness), stdin and expected file
+paths and an engines object keyed by cke, llama.cpp and ik_llama.cpp.
+Each engine supplies an argv string array and an artifacts array of file
+paths covering model weights, adapter dependencies and generated code.
+Paths are relative to the manifest. Use distinct commands and binaries
+built for the same model. The driver never invokes a shell on its own.
+For example, one engine entry can be
+<code>{&quot;argv&quot;:[&quot;./run-cke&quot;,&quot;--seed&quot;,&quot;73&quot;],&quot;artifacts&quot;:[&quot;weights.bump&quot;,&quot;libmodel.so&quot;]}</code>.
+Use a trusted independent, deterministic stdout fixture. Keep logs on stderr.
+For REPL workloads pass the complete multi-turn transcript to one process,
+including the exit command. For long context use token fixtures with the
+intended history already present. Measure the entire process including load,
+I/O and exit. Use separate manifests for startup and resident workloads.</p>
+<p>The driver fingerprints dependencies before timing and checks every stdout
+byte including warmup. It continues after a failed workload and returns
+nonzero if any workload fails. Process errors have no complete timing series
+and appear on stdout. Never interpret partial output as a successful matrix.</p>
+<h3>Native execution</h3>
+<p>The Q8 path uses four-row panels and pairs columns on AVX512 VNNI+BW+VL
+with FMA. The existing strict path, two-row tail, odd rows and wide input
+fallback remain. The Q4 direct route is opt-in with
+<code>CK_EXPERIMENTAL_DIRECT_Q4_DECODE=1</code>. It only applies to the two FFN
+geometries in the generated dispatch table after prepared x16 lookup.
+Do not preload the probe for an integrated run. The default remains packed.
+Use <code>make v8-regenerate-kernel-registry</code> after editing the map.</p>
+<p>In five shared Ryzen requests per prompt length, Qwen3.8 27B median
+prefill moved from 6.312 to 5.056 seconds at 128 and 19.481 to 15.403
+seconds at 512 when the FP32-input dispatcher began feeding four-row
+panels to the same Q8 kernel. Both runs used the isolated Q4 probe. With
+the map-selected direct Q4 route instead, medians were 5.334 and 15.510
+seconds. The 512 first decode took 0.484 seconds. Full-vocabulary hashes
+matched at the prefill endpoint and four forced steps on every request.
+These sequential runs do not establish cross-engine qualification.</p>
+<h3>Predict before measuring a dispatch</h3>
+<pre><code class="language-sh">OPENBLAS_NUM_THREADS=1 taskset -c 8-15 python benchmarks/plan_q8_contract.py \
+  --pair build/pair.so --wide build/wide.so --header build/q8.h
+</code></pre>
+<p>Use matching AVX512 VNNI builds with identical weights, toolchain and
+runtime options. For the pair build, preinclude a header produced by
+<code>q8_header([])</code> when compiling ck_parallel_prefill_v8.c. For the wide
+build omit that header. Use one shared L3 domain and verify thread affinity.
+The tool fingerprints each library, its own source and the planner. Do not
+reuse the generated header on another CPU, build or scheduling policy.</p>
+<p>For an M by K input and N by K Q8_0 weights, equivalent work is 2MNK.
+The single-pass payload is 4MK + 34NK/32 + 4MN bytes. Logical repeated
+weight reads scale with row panels. They need not reach DRAM. Calibrate
+effective operation and payload rates per tile and cache band. Estimate the
+larger of compute and payload times. The provisional weight-size bands are
+up to 90%, through 115%, and above 115% of shared L3. These thresholds
+are hypotheses from Ryzen measurements. They are not hardware guarantees.</p>
+<p>The tool writes calibration IDs, fitted rates and all predictions to SQLite
+before measuring validation shapes. Bands with fewer than three calibration
+geometries have no fitted route. Each validation row links the frozen
+prediction and stores actual/predicted minus one. A wider route requires
+exact output, predicted and measured gain of at least 1.05, at most 15%
+absolute residual on both routes and consistent held-out wins. These are
+experimental admission criteria. The two-engine route gate is separate
+from the three-runtime comparison.</p>
+<p>Pass <code>-include build/q8.h</code> to the C compiler for the prefill dispatcher.
+With a plan, unmatched dimensions or worker counts use the pair fallback.
+Without a plan, supported CPUs use the native four-row implementation.
+Target-specific headers are local artifacts. Compiler selection is static.
+Runtime timings, cache residency and the global optimum are not guaranteed.</p>
+
+<h2 id="cpu-1894-replay">Replaying CPU planner evidence</h2>
+<p>See <a href="#cpu-1894">the profiling guide</a> for the two builds and calibration commands.
+All commands below share the same performance ledger. Set
+<code>CK_PERFORMANCE_LEDGER</code> to a writable SQLite path for experiments or
+use <code>--database</code> for a snapshot. Measurement inserts happen outside timers.</p>
+<h3>From a Q8 calibration to model calls</h3>
+<pre><code class="language-sh">python benchmarks/rebuild_q8_plan.py &quot;$PREDICTION_ID&quot; &gt; build/replayed.h
+taskset -c 8-15 python benchmarks/plan_lowered_q8.py \
+    --prediction &quot;$PREDICTION_ID&quot; --family qwen3.8-27b --rows 512 --refit-rows \
+    --lowered &quot;$BUNDLE/lowered_prefill_call.json&quot; \
+    --pair build/pair.so --wide build/wide.so --header build/trial512.h
+python benchmarks/rebuild_q8_plan.py --lowered &quot;$PLAN_128&quot; &quot;$PLAN_512&quot; &gt; build/diagnostic.h
+python benchmarks/rebuild_q8_plan.py --lowered --check-native &quot;$PLAN_128&quot; &quot;$PLAN_512&quot;
+</code></pre>
+<p>Use the prediction_id from plan_q8_contract and the id from plan_lowered_q8
+for each prompt length. Keep distinct output paths. The first command
+recalculates the calibration, predictions and header from stored samples
+with matching source fingerprints. The lowered replay checks the frozen
+forecast against the referenced validation records and regenerates decisions.
+It rejects mixed graph and build identities, missing samples, duplicate
+route keys and header drift.</p>
+<p>The lowered driver counts the concrete Q8 FP32-input contract operations
+in the graph body. Last-logit footers, other providers and other operations
+are excluded. It times generated shapes with seeded weights and activations
+outside the full model. With --refit-rows it uses disjoint widths at the
+requested prompt length to calibrate three L3 bands. The timing model
+projects each geometry's cost and multiplies it by the number of calls.
+The resulting total excludes packing elsewhere in the graph, unrelated
+operators, inter-kernel cache interactions and the host application.</p>
+<p>Use --check-native before considering deployment. This compares the sum
+of each selected route's measured median times its call count to the same
+sum for the native four-row implementation. A higher cost for <strong>any</strong> plan
+fails the check. In that case keep native execution and use the generated
+header for diagnosis only. Even a passing check requires paired full-model
+validation before release. No measurement changes global dispatch at runtime.</p>
+<h3>Why the 512-token plan stayed experimental</h3>
+<p>On December 28 the Ryzen eight-worker test shared a 32 MiB L3. Fitting
+one rate pair per route admitted only one of five validation shapes.
+Weights on the four misses were near or above L3 capacity. Two new runs
+using size bands yielded identical four-entry headers out of eight shapes.
+Both headers reproduced from SQLite without timing a kernel.</p>
+<p>The Qwen3.8 27B prefill body had 288 calls of this type across six shapes.
+At 512 rows the original calibration admitted none. Recalibrating with the
+same row count accepted three shapes covering 112 calls. The weighted
+estimate was 7.753 seconds for those six geometries under the proposed
+schedule. The weighted measured cost was 6.585 seconds, versus 5.768
+seconds for native wide execution. The native check rejected that schedule.</p>
+<table class="table">
+<thead>
+<tr>
+<th>Ryzen build</th>
+<th style="text-align:right">Median PP128 seconds</th>
+<th style="text-align:right">Median PP512 seconds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Two-row dispatcher and direct Q4 probe</td>
+<td style="text-align:right">6.312</td>
+<td style="text-align:right">19.481</td>
+</tr>
+<tr>
+<td>Four-row dispatcher and direct Q4 probe</td>
+<td style="text-align:right">5.056</td>
+<td style="text-align:right">15.403</td>
+</tr>
+<tr>
+<td>Four-row dispatcher with integrated direct Q4</td>
+<td style="text-align:right">5.334</td>
+<td style="text-align:right">15.510</td>
+</tr>
+<tr>
+<td>Restricted dispatch from initial eight-shape sweep</td>
+<td style="text-align:right">6.040</td>
+<td style="text-align:right">22.515</td>
+</tr>
+<tr>
+<td>Restricted dispatch recalibrated by prompt length</td>
+<td style="text-align:right">5.423</td>
+<td style="text-align:right">16.970</td>
+</tr>
+</tbody>
+</table>
+<p>Five requests per length used the same deterministic prompt and forced
+continuations, on a shared host in separate sessions. The last two rows
+used integrated direct Q4. Full-vocabulary endpoint and four subsequent
+logit hashes matched the baseline. The separate experiment retaining
+load-admitted x8 packs from #1875 gave 4.912 and 16.771 seconds. That
+experiment is outside this change. None of these sequential observations
+allows a three-engine gate pass.</p>
+<h3>Full model, smoke and Muse</h3>
+<pre><code class="language-sh">taskset -c 16-19 python benchmarks/record_model_replay.py &quot;$BUNDLE&quot; \
+    --family qwen3 --rows 128 --steps 4 --repeats 5
+python benchmarks/import_runtime_smoke.py &quot;$REPORT_ROOT&quot; --cpu &quot;$CPU_NAME&quot;
+</code></pre>
+<p>The resident driver requires a trusted last-logit v8 bundle. It fingerprints
+the mapped engine, checkpoint, manifest and model, resets history and
+checks active positions and output bytes after each replay. It stores one
+warmup and every measured step. Equal hashes establish repeatability only.
+The smoke importer reads actual phase durations printed by each successful
+or failed command, preserves status and leaves affinity unknown.</p>
+<p>For Muse Glimmer build bench_muse_glimmer_llama.cpp once against the
+pinned llama.cpp and once with -DCK_MUSE_IK against the ik pin documented
+in <a href="#runtime-comparisons">the profiling guide</a>. Run each adapter with the same GGUF and
+thread count, then supply their captured stdout to the CKE driver.</p>
+<pre><code class="language-sh">CK_NUM_THREADS=8 taskset -c 16-23 python benchmarks/bench_muse_glimmer_gguf.py \
+  &quot;$GGUF&quot; --reference build/llama.out --ik-reference build/ik.out
+</code></pre>
+<p>The ik pin failed with a float32 V cache in both flash and nonflash
+configurations. Its adapter uses FP16 flash attention. The other two
+use FP32 cache. The six requests matched all nine greedy tokens, including
+warmup. The last five gave CKE 5.16 prompt and 1.45 generated tokens/s,
+llama.cpp 5.09 and 1.30, and ik_llama.cpp 7.75 and 2.08. Keep these
+unscored because cache precision and run order differ.</p>
+
+<h2 id="cpu-1897">CPU projection cost and qualification</h2>
+<h3>Measurement boundaries</h3>
+<p>The projection gate times one CPU core, FP32 input and native weight bytes. CK calls the public serial entry points and packs activations inside the timer. Each GGML process reuses a one-node graph, including its normal activation conversion in graph execution. Graph construction, process creation, file I/O and comparison stay outside the timer. The three persistent processes rotate first position across twelve rounds after warmup. Use a reserved physical core with an idle SMT sibling.</p>
+<p>The test uses synthetic dyadic values. For K quants, one activation per 32 values is set to -127/16. This aligns the maxima for the tested ik Q8_2_X4 and Q8_K conversions. Check every output including warmup against an independent FP64 matrix product. A single mismatch leaves the comparison unverified. This fixture isolates execution cost and cannot establish application quality on natural activations.</p>
+<p>Use the pinned GGML trees and shared builds from <a href="#runtime-comparisons">the comparison guide</a>. Run from the repository root.</p>
+<pre><code class="language-bash">src=benchmarks/bench_projection_cpu.cpp
+g++ -O3 -DCK_BENCH_CKE &quot;$src&quot; -ldl -o build/cke-projection
+g++ -O3 &quot;$src&quot; -I&quot;$LLAMA/ggml/include&quot; -Lbuild/upstream/bin \
+    -Wl,-rpath,&quot;$PWD/build/upstream/bin&quot; -lggml -lggml-cpu -lggml-base -o build/llama-projection
+g++ -O3 -DCK_BENCH_IK &quot;$src&quot; -I&quot;$IK/ggml/include&quot; -Lbuild/ik-build/ggml/src \
+    -Wl,-rpath,&quot;$PWD/build/ik-build/ggml/src&quot; -lggml -o build/ik-projection
+OPENBLAS_NUM_THREADS=1 taskset -c 2 python benchmarks/compare_projection_cpu.py \
+    --cke build/cke-projection --llama build/llama-projection --ik build/ik-projection \
+    --library build/libckernel_engine.so --family cpu-1024 --width 1024 --depth 1024 \
+    --rows 1 32 128 --require-qualified
+</code></pre>
+<p>The command appends samples, checks and binary identities to the runtime SQLite ledger. It finishes the matrix before returning failure on any gap, instability or mismatch. Check the paired gate in the JSON output, since the ledger's historical median verdict alone does not enforce holdout stability. For a fixed geometry the latency budget is 1.05 times the smaller reference median. The paired calibration and holdout medians must also pass independently, with at least five of six holdout passes per reference.</p>
+<h3>Planning VNNI Q8 columns</h3>
+<p>Build two identical native engine configurations on an AVX512 VNNI host. Compile the first normally. For the second, force-include the following probe header when compiling ck_parallel_prefill_v8.c. Leave CK_Q8_PLAN_V1 undefined in both builds. The probe is for measuring candidate shapes only.</p>
+<pre><code class="language-c">#define CK_Q8_COLUMNS_V1 1
+#define ck_q8_octets_v1(m,n,k,workers) 1
+</code></pre>
+<pre><code class="language-bash">OPENBLAS_NUM_THREADS=1 taskset -c 0-7 python benchmarks/plan_q8_columns.py \
+    --four four/libckernel_engine.so --eight octets/libckernel_engine.so \
+    --lowered &quot;$RUN/lowered_prefill_call.json&quot; --family qwen38 --rows 128 512 \
+    --header build/columns.h &gt;build/columns.json
+plan=$(python -c 'import json; print(json.load(open(&quot;build/columns.json&quot;))[&quot;id&quot;])')
+python benchmarks/rebuild_q8_columns.py &quot;$plan&quot; &gt;build/replayed.h
+cmp build/columns.h build/replayed.h
+</code></pre>
+<p>Each measured point contains twelve alternating pairs. Two disjoint neighboring widths estimate cost at fixed M, K, worker count and L3 residency band. The linear interpolation assumes fixed activation packing and dispatch overhead with weight traffic and multiply work proportional to width. The runner records the predictions before timing any target shape. It skips boundary crossings, incomplete tiles and calibration collisions. Replay checks the linked trial hashes, corrections, contexts, samples and decisions. The report uses the shared decision vocabulary. Pair means four columns here and wide means eight. Both process four rows.</p>
+<p>Force-include the resulting numeric header in the same prefill translation unit for a candidate build. Bind the build to the recorded CPU, affinity and cache domain externally. The generated C checks dimensions and worker count only. An unmatched call retains native dispatch. The default build enables no new column policy. The runner trusts the supplied build configurations. Compare the generated workload against native and both rivals before deploying any schedule.</p>
+<h3>Observations on shared CPUs</h3>
+<p>At 1024 by 1024 and 128 input rows, the Intel BF16 projection fell from 49.66 ms to about 5.8 ms in separate runs. It retained sequential FP32 accumulation with BF16-rounded inputs. The Intel Q5_0 ratio against the faster rival fell from 5.51 to 2.63 after sharing weight reconstruction over four rows. Ryzen Q5_0 moved from 10.90 to 5.81. The Q6_K 128-row ik output failed exact verification on both machines. Preserve that failure when evaluating follow-up work.</p>
+<p>On Ryzen, eight of twelve Qwen3.8 Q8 shapes passed the column selection checks. Gemma admitted one of two. Qwen3.5 admitted neither. At 512 tokens the selected Qwen Q8 calls summed to 3.238 s predicted and 3.232 s measured after weighting by lowered counts. At 128 tokens the corresponding totals were 0.908 and 1.128 s. These sums omit all other operations and interactions.</p>
+<p>Two 27B model replays per build gave 14.62 and 12.39 s with the header and 13.82 and 13.59 s without it at 512 tokens. The saved prefill endpoint and four decode logits matched in every replay. The two reference sessions were separate and one llama.cpp run overlapped a microbenchmark. All full-model observations remain unscored. No universal deployment or speed claim follows from this calibration.</p>
+
 <h2 id="memory-profiling">Memory Profiling with Valgrind</h2>
 
 <p>Valgrind's <code>memcheck</code> tool detects memory errors: leaks, use-after-free, uninitialized reads, and buffer overflows.</p>

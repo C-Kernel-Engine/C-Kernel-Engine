@@ -110,11 +110,18 @@ def run(args, directory):
                    for name, rows in checks.items() for row in rows)
     key = ledger.save(args.family, "causal_gqa_f16", identity, samples, checks,
                       verified=verified, path=args.database)
-    print(json.dumps(dict(id=key, family=args.family, rows=n, past=past, capacity=capacity,
+    if __package__:
+        from .runtime_qualification import runtime_gate
+    else:
+        from runtime_qualification import runtime_gate
+    gate = runtime_gate(samples, verified, ledger.RIVALS[1:])
+    print(json.dumps(dict(id=key, qualification=gate, family=args.family, rows=n, past=past, capacity=capacity,
                           errors={k: v[0] for k, v in checks.items()},
                           **ledger.summarize(samples, verified)), allow_nan=False))
     if not verified:
         raise SystemExit("numerical mismatch recorded without a performance verdict")
+    if args.require_qualified and gate['status'] != 'within_5pct':
+        raise SystemExit("paired runtime gate failed")
     if args.require_target and ledger.summarize(samples, verified)["verdict"] != "within_5pct":
         raise SystemExit("performance target not met")
 
@@ -125,6 +132,8 @@ def main():
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--database", type=Path, default=ledger.database())
     parser.add_argument("--kv-alignment", type=int, choices=(1, 64, 128, 256), default=1)
+    parser.add_argument("--require-qualified", action="store_true",
+                        help="Require calibration and holdout against both references.")
     parser.add_argument("--require-target", action="store_true",
                         help="Fail if either verified rival is over 5 percent faster by latency ratio.")
     parser.add_argument("--family", required=True, help="Geometry label only, no model weights loaded")

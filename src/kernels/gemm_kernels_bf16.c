@@ -48,7 +48,7 @@ static void ck_pytorch_brgemm_fault(const char *message, int M, int N, int K)
 #include <pthread.h>
 #endif
 
-#if defined(__AVX512F__)
+#if defined(__AVX512F__) || defined(__AVX2__)
 #include <immintrin.h>
 #endif
 
@@ -786,6 +786,73 @@ static void gemm_nt_bf16_exact_avx512(const float *A, const uint16_t *B,
 }
 #endif
 
+#if defined(__AVX2__) && !defined(__AVX512F__) && defined(__GNUC__) && !defined(__clang__)
+/* Convert eight contiguous BF16 row fragments into K-major columns. */
+static inline void ck_bf16_transpose8(const uint16_t *w, int stride, __m128i cols[8])
+{
+    __m128i pairs[8], quads[8];
+    for (int p = 0; p < 4; ++p) {
+        const uint16_t *row = w + (size_t)(2*p)*stride;
+        __m128i a = _mm_loadu_si128((const __m128i *)row);
+        __m128i b = _mm_loadu_si128((const __m128i *)(row + stride));
+        pairs[2*p] = _mm_unpacklo_epi16(a, b);
+        pairs[2*p+1] = _mm_unpackhi_epi16(a, b);
+    }
+    for (int p = 0; p < 2; ++p) {
+        for (int h = 0; h < 2; ++h) {
+            __m128i a = pairs[4*p+h], b = pairs[4*p+h+2];
+            quads[4*p+2*h] = _mm_unpacklo_epi32(a, b);
+            quads[4*p+2*h+1] = _mm_unpackhi_epi32(a, b);
+        }
+    }
+    for (int p = 0; p < 4; ++p) {
+        cols[2*p] = _mm_unpacklo_epi64(quads[p], quads[p+4]);
+        cols[2*p+1] = _mm_unpackhi_epi64(quads[p], quads[p+4]);
+    }
+}
+
+/* Independent lanes preserve the scalar bias-first K reduction. Keep
+ * incomplete panels in the generic loop. No padding or over-reads. */
+__attribute__((optimize("O3", "fp-contract=off")))
+static void gemm_nt_bf16_exact_avx2(const float *A, const uint16_t *B,
+                                    const float *bias, float *C,
+                                    int N, int K, int begin, int end)
+{
+    for (int i = begin; i < end; i += 8) {
+        for (int k0 = 0; k0 < K; ) {
+            const int depth = K-k0 < 128 ? K-k0 : 128;
+            float rounded[8][128];
+            for (int r = 0; r < 8; ++r) {
+                const float *x = A + (size_t)(i+r)*K + k0;
+                for (int t = 0; t < depth; ++t)
+                    rounded[r][t] = bf16_to_float(float_to_bf16(x[t]));
+            }
+            for (int j = 0; j < N; j += 8) {
+                __m256 sums[8];
+                const __m256 initial = bias ? _mm256_loadu_ps(bias+j) : _mm256_setzero_ps();
+                for (int r = 0; r < 8; ++r)
+                    sums[r] = k0 ? _mm256_loadu_ps(C + (size_t)(i+r)*N + j) : initial;
+                for (int k = 0; k < depth; k += 8) {
+                    __m128i cols[8];
+                    ck_bf16_transpose8(B + (size_t)j*K + k0 + k, K, cols);
+                    for (int t = 0; t < 8; ++t) {
+                        const __m256 w = _mm256_castsi256_ps(
+                            _mm256_slli_epi32(_mm256_cvtepu16_epi32(cols[t]), 16));
+                        for (int r = 0; r < 8; ++r) {
+                            __m256 product = _mm256_mul_ps(w, _mm256_set1_ps(rounded[r][k+t]));
+                            sums[r] = _mm256_add_ps(sums[r], product);
+                        }
+                    }
+                }
+                for (int r = 0; r < 8; ++r)
+                    _mm256_storeu_ps(C + (size_t)(i+r)*N + j, sums[r]);
+            }
+            k0 += depth;
+        }
+    }
+}
+#endif
+
 void gemm_nt_bf16_row_range(const float *A,
                             const void *B,
                             const float *bias,
@@ -802,6 +869,12 @@ void gemm_nt_bf16_row_range(const float *A,
 #if defined(__AVX512F__) && defined(__GNUC__) && !defined(__clang__)
     gemm_nt_bf16_exact_avx512(A, w, bias, C, N, K, row_begin, row_end);
     return;
+#elif defined(__AVX2__) && defined(__GNUC__) && !defined(__clang__)
+    if (N % 8 == 0 && K % 8 == 0) {
+        const int limit = row_begin + (row_end - row_begin) / 8 * 8;
+        gemm_nt_bf16_exact_avx2(A, w, bias, C, N, K, row_begin, limit);
+        row_begin = limit;
+    }
 #endif
 
     for (int i = row_begin; i < row_end; ++i) {

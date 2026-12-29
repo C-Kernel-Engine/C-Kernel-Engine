@@ -3006,6 +3006,11 @@ static void work_gemm_nt_q8_0_q8_0_m2n4_output_tiles(
     }
 }
 
+#ifdef CK_Q8_COLUMNS_V1
+extern int ck_q8_try_m4n8(const block_q8_0 *, const block_q8_0 *, const float *,
+                          float *, int, int);
+#endif
+
 static inline void work_gemm_nt_q8_0_q8_0_contract_rows(
         const gemm_args_t *a, int begin, int end)
 {
@@ -3018,6 +3023,31 @@ static inline void work_gemm_nt_q8_0_q8_0_contract_rows(
             for (; m + 3 < end; m += 4)
                 ck_q80_contract_four_rows((const float *)a->A + (size_t)m*a->K,
                     a->B, a->bias, a->C + (size_t)m*a->N, a->N, a->K);
+        }
+#elif defined(__AVX512VNNI__) && defined(__AVX512BW__) && defined(__AVX512VL__) && defined(__FMA__) && !defined(__AVXVNNIINT8__)
+        /* Strict parity exits before worker selection. Quantize four rows
+         * into less stack space than the existing two-row contract uses. */
+#ifdef CK_Q8_PLAN_V1
+        const int wide = ck_q8_wide_v1(a->M, a->N, a->K,
+                                       ck_threadpool_n_threads(ck_threadpool_global()));
+#else
+        const int wide = 1;
+#endif
+#ifdef CK_Q8_COLUMNS_V1
+        const int octets = ck_q8_octets_v1(a->M, a->N, a->K,
+                                            ck_threadpool_n_threads(ck_threadpool_global()));
+#endif
+        for (; wide && m + 3 < end; m += 4) {
+            block_q8_0 panel[4 * (8192 / QK8_0)];
+            for (int r = 0; r < 4; ++r)
+                quantize_row_q8_0((const float *)a->A + (size_t)(m + r) * a->K,
+                                  panel + r * (a->K / QK8_0), a->K);
+#ifdef CK_Q8_COLUMNS_V1
+            if (octets && ck_q8_try_m4n8(panel, a->B, a->bias,
+                    a->C + (size_t)m * a->N, a->N, a->K)) continue;
+#endif
+            gemm_nt_q8_0_q8_0_m2n4_tile(panel, a->B, a->bias,
+                    a->C + (size_t)m * a->N, 4, a->N, a->K, a->N);
         }
 #endif
         for (; m + 1 < end; m += 2) {
@@ -4228,6 +4258,10 @@ void gemm_nt_q4_k_q8_k_segmented_pairwise_split_min_parallel_dispatch(
     }
 }
 
+#if defined(__AVX512VNNI__) && defined(__AVX512VL__) && defined(__AVX512BW__) && defined(__FMA__)
+#include "ck_direct_q4_gemv.h"
+#endif
+
 void gemv_q4_k_q8_k_repacked_parallel_dispatch(
     float *y, const void *W, const void *x_q8, int N, int K)
 {
@@ -4250,6 +4284,21 @@ void gemv_q4_k_q8_k_repacked_parallel_dispatch(
             return;
         }
     }
+
+#ifdef CK_DIRECT_Q4_GEMV_H
+    if (ck_env_enabled("CK_EXPERIMENTAL_DIRECT_Q4_DECODE") &&
+        !ck_strict_parity_enabled() &&
+        ck_find_gemm_route_v8(ck_policy_gemm_nt_q4_k_q8_k_avx512_vnni_direct_decode,
+            CK_POLICY_GEMM_NT_Q4_K_Q8_K_AVX512_VNNI_DIRECT_DECODE_COUNT, 1, N, K)) {
+        ck_direct_q4_job job = {y, W, x_q8, N, K / QK_K};
+        ck_threadpool_t *pool = ck_threadpool_global();
+        if (!pool || ck_threadpool_in_dispatch(pool))
+            ck_direct_q4_rows(0, 1, &job);
+        else
+            ck_threadpool_dispatch(pool, ck_direct_q4_rows, &job);
+        return;
+    }
+#endif
 
     void *packed_x8 = ck_get_q4k_packed_meta_x8_cached(W, N, K);
     if (!packed_x8) {

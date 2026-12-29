@@ -91,8 +91,11 @@ def main():
                 parser.error("missing or corrupt trial")
             print(row[0])
             return
-        for row in db.execute("""SELECT id,family,phase,cpu,verdict,ratio FROM runtime_trials_v1
-                                WHERE (? IS NULL OR family=?) ORDER BY recorded_utc DESC,id""",
+        excluded = ""
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name='runtime_trial_corrections_v1'").fetchone():
+            excluded = "AND id NOT IN (SELECT invalid_id FROM runtime_trial_corrections_v1 WHERE invalid_id IS NOT NULL)"
+        for row in db.execute(f"""SELECT id,family,phase,cpu,verdict,ratio FROM runtime_trials_v1
+                                WHERE (? IS NULL OR family=?) {excluded} ORDER BY recorded_utc DESC,id""",
                               (args.family, args.family)):
             print(*row, sep="\t")
 
