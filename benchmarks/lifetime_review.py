@@ -51,7 +51,12 @@ def panel_plan(decoder, tokens, budget):
         w = decoder.w[name]
         n, packed_width = w.shape
         if n >= 512:
-            weights[w.ctypes.data] = (n, packed_width//144*256)
+            if not w.flags.c_contiguous or w.itemsize != 1 or packed_width%144:
+                raise ValueError('invalid Q4 panel storage')
+            # Match the native cache key. An alias with a different shape
+            # requires a separate panel even if its base address is shared.
+            shape = (n, packed_width//144*256)
+            weights[(w.ctypes.data, *shape)] = shape
     return q4_tail_schedule(tokens, weights.values(), panel_budget=budget)
 
 

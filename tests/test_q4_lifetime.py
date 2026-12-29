@@ -82,3 +82,14 @@ def test_live_cache_prediction():
     assert estimate['panels'] == 1035075584
     assert estimate['live_cache'] == (39*2048+13*8194)*2048
     assert estimate['estimated_anon'] == 4096+estimate['live_cache']+estimate['panels']
+
+
+def test_alias_with_different_geometry_requires_two_packs():
+    from benchmarks.lifetime_review import panel_plan
+    weights = np.empty((512, 8*144), dtype=np.uint8)
+    d = SimpleNamespace(w={'blk.a':weights, 'blk.b':weights.reshape(1024,4*144)},
+                        kinds={'blk.a':'Q4_K','blk.b':'Q4_K'})
+    assert panel_plan(d, 16, 1<<30)['cached_peak'] == 2*512*8*149
+    d.w['blk.b'] = weights[:, ::2]
+    with pytest.raises(ValueError, match='storage'):
+        panel_plan(d, 16, 1<<30)

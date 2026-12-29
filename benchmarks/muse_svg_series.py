@@ -57,6 +57,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     for arg in ('model', 'engine', 'tokenizer', 'corpus', 'out'):
         p.add_argument('--'+arg, required=True, type=Path)
+    p.add_argument('--feedback-from', type=Path, help='completed direct series directory')
     p.add_argument('--limit', type=int, default=32768)
     p.add_argument('--date', default='2026-12-28')
     a = p.parse_args()
@@ -79,13 +80,20 @@ def main():
     template = fields['tokenizer.chat_template'].contents()
     catalog = json.loads(Path(__file__).with_name('svg_tasks').joinpath('catalog.json').read_text())
     streams = {}
+    feedback = {}
     for name, task in catalog.items():
         if name == 'rope_simd':
             continue
         data = (a.corpus/task['prompt']).read_bytes()
         if hashlib.sha256(data).hexdigest() != task['sha256']:
             raise ValueError('wrong dossier: '+name)
-        ids = tok.encode(muse.chat_prompt(template, data.decode(), 'low', a.date)).ids
+        text = data.decode()
+        feedback[name] = {}
+        if a.feedback_from:
+            from benchmarks.svg_feedback import shared_feedback
+            direct = json.loads((a.feedback_from/(name+'.json')).read_text())
+            text = shared_feedback(text, name, direct, ctx, feedback[name], out/(name+'.direct.png'))
+        ids = tok.encode(muse.chat_prompt(template, text, 'low', a.date)).ids
         if not ids or ids[0] != bos:
             raise ValueError('expected BOS')
         streams[name] = ids
@@ -153,6 +161,7 @@ def main():
         visible = visible.removesuffix('<|eot|>').removesuffix('<|end_of_text|>').strip()
         task_ctx = dict(ctx, task=name, prompt=catalog[name]['sha256'], shared_trial=shared_id,
                         prompt_tokens=len(ids), prompt_ids_sha256=digest(ids))
+        task_ctx.update(feedback[name])
         samples = {'suffix':times, 'restore_probe':[check_seconds]}
         if name == next(iter(streams)):
             samples['initial_probe'] = [initial_seconds]
@@ -160,7 +169,8 @@ def main():
             samples['decode_steps'] = steps
         evidence = dict(stopped=token in (eot,eos), generated_ids=generated,
                         probe_sha256=actual, output=hashlib.sha256(visible.encode()).hexdigest())
-        key = ledger.save(family, 'svg_shared_session', task_ctx, samples, evidence)
+        phase = 'svg_shared_feedback' if a.feedback_from else 'svg_shared_session'
+        key = ledger.save(family, phase, task_ctx, samples, evidence)
         dump(out/(name+'.json'), dict(id=key, task=name, visible=visible, stopped=evidence['stopped'],
              prompt_tokens=len(ids), output_tokens=len(generated), shared_seconds=sum(chunks),
              suffix_seconds=sum(times), decode_seconds=sum(steps)))
