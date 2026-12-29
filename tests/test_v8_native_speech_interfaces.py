@@ -172,7 +172,10 @@ def test_media_contract(mode, tmp_path):
             assert json.loads(post(endpoint + "?model=local", b"w\0av", "Audio/WAV"))["text"] == "voice"
         elif mode == "--reader":
             endpoint = url + "/v1/images/read"
-            post(endpoint, b"bad", "image/png", 415)
+            with urlopen(url + "/v1/models/local") as res:
+                formats = json.load(res)["cke_media"].get("input_types", [])
+            for kind in ("image/png", "image/jpeg"):
+                post(endpoint, b"bad", kind, 400 if kind in formats else 415)
             post(endpoint, b"bad", "image/x-portable-pixmap", 400)
             assert json.loads(post(endpoint, b"p\0m", "image/x-portable-pixmap")) == {"text": "page"}
         else:

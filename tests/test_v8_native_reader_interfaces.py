@@ -155,3 +155,29 @@ def test_native_ocr_ordered_pages(tmp_path):
                 actual = json.load(res)
             print(f"HTTP page {index + 1} took {perf_counter() - start:.3f}s")
             assert actual == expected
+
+
+def test_native_reader_codecs():
+    """Compare each HTTP decoder with the identical pixels delivered as PPM."""
+    import io
+    from PIL import Image
+
+    with resident("--reader", package("CK_NATIVE_OCR_DIR")) as url:
+        with urlopen(url + "/v1/models/local") as res:
+            media = json.load(res)["cke_media"]
+        assert {"image/png", "image/jpeg"} <= set(media["input_types"])
+        endpoint = url + media["endpoint"]
+        answers = []
+        for number, fmt in (("0142", "png"), ("8927", "jpeg")):
+            with Image.open(ROOT / "tests/fixtures/v8" / f"invoice-{number}.png") as source:
+                encoded = io.BytesIO()
+                source.convert("RGB").save(encoded, fmt, quality=95)
+            with Image.open(io.BytesIO(encoded.getvalue())) as decoded:
+                ppm = io.BytesIO()
+                decoded.convert("RGB").save(ppm, "PPM")
+            expected = json.loads(post(endpoint, ppm.getvalue(), media["content_type"]))
+            post(endpoint, encoded.getvalue()[:16], "image/" + fmt, 400)
+            actual = json.loads(post(endpoint, encoded.getvalue(), "image/" + fmt))
+            assert actual == expected
+            answers.append(actual["text"])
+        check_invoice_order(answers)

@@ -940,6 +940,7 @@ typedef struct {
 } Host;
 
 #include "ck_http_identity_v8.h"
+#include "ck_http_image_v8.h"
 
 /* Use the same descriptor for discovery, routing and upload limits. Each
  * package supplies one callback. Image readers can also serve document/SVG. */
@@ -971,6 +972,11 @@ static enum MHD_Result media_model(struct MHD_Connection *c, const MediaRoute *r
     json_object_object_add(media, "response_type", json_object_new_string(route->output));
     json_object_object_add(media, "format", json_object_new_string(route->format));
     json_object_object_add(media, "max_body_bytes", json_object_new_int64(route->limit));
+#ifdef CK_HTTP_CODECS
+    if (!strcmp(route->input, "image/x-portable-pixmap"))
+        json_object_object_add(media, "input_types", json_tokener_parse(
+            "[\"image/x-portable-pixmap\",\"image/png\",\"image/jpeg\"]"));
+#endif
     if (list) {
         json_object *array = json_object_new_array();
         json_object_array_add(array, model);
@@ -986,6 +992,10 @@ static enum MHD_Result media_model(struct MHD_Connection *c, const MediaRoute *r
 static int media_type_matches(const char *type, const MediaRoute *media) {
     if (!type) return 0;
     if (!strcasecmp(type, media->input)) return 1;
+#ifdef CK_HTTP_CODECS
+    if (!strcmp(media->input, "image/x-portable-pixmap") &&
+        (!strcasecmp(type, "image/png") || !strcasecmp(type, "image/jpeg"))) return 1;
+#endif
     if (strcmp(media->input, "application/json") || strncasecmp(type, "application/json;", 17)) return 0;
     type += 17;
     type += strspn(type, " \t");
@@ -1627,10 +1637,11 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
     if (media && !u->size) return reply(c, 400, "{\"error\":\"empty request\"}");
     if (host->read_image) {
         char *json = NULL;
-        int status = host->read_image(host->provider, (const uint8_t *)u->body, u->size, &json);
+        const char *type = MHD_lookup_connection_value(c, MHD_HEADER_KIND, "Content-Type");
+        int status = read_upload(host, type, (const uint8_t *)u->body, u->size, &json);
         enum MHD_Result result;
         if (status == 200 && json) result = reply(c, 200, json);
-        else if (status == 400) result = reply(c, 400, "{\"error\":\"invalid PPM\"}");
+        else if (status == 400) result = reply(c, 400, "{\"error\":\"invalid or oversized image\"}");
         else result = reply(c, 500, "{\"error\":\"image reader failed\"}");
         free(json);
         return result;
