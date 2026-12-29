@@ -31,6 +31,15 @@ def quality(scores, reference):
             "passed": matches == 9 and bool(np.all(errors <= .01))}
 
 
+def scheduler_counts():
+    """Read Linux thread CPU time and runnable delay outside the timed region."""
+    try:
+        return {p.name: tuple(map(int, (p / "schedstat").read_text().split()[:2]))
+                for p in Path("/proc/self/task").iterdir()}
+    except (OSError, ValueError):
+        return None
+
+
 def main():
     import gguf
 
@@ -39,12 +48,19 @@ def main():
     parser.add_argument("--reference", type=Path, help="stdout of bench_muse_glimmer_llama")
     parser.add_argument("--reference-engine", choices=("llama", "ik"), default="llama")
     parser.add_argument("--rollover-ids", type=Path, help="2304 whitespace-separated token IDs")
+    parser.add_argument("--match-q4", action="store_true", help="short Q4_K flash numerical replay")
+    parser.add_argument("--pair-default", action="store_true",
+                        help="alternate --match-q4 and the default decoder in one resident process")
     parser.add_argument("--library", type=Path, default=ROOT / "build/libckernel_engine.so")
     parser.add_argument("--trials", type=int, help="measured requests after one warmup")
     parser.add_argument("--reference-logits", type=Path, help="CK_MUSE_LOGITS warmup dump")
     parser.add_argument("--require-quality", action="store_true",
                         help="require repeatable logits, identical tokens and <=1%% relative L2")
     args = parser.parse_args()
+    if args.pair_default and not args.match_q4:
+        parser.error("--pair-default requires --match-q4")
+    if args.match_q4 and args.rollover_ids:
+        parser.error("--match-q4 is limited to short prompts")
     if args.require_quality and not (args.reference and args.reference_logits):
         parser.error("--require-quality needs --reference and --reference-logits")
     trials = args.trials if args.trials is not None else (1 if args.rollover_ids else 5)
@@ -58,9 +74,11 @@ def main():
         prompt = list(map(int, args.rollover_ids.read_text().split()))
         if len(prompt) != 2304 or any(not 0 <= token < 202048 for token in prompt):
             parser.error("expected exactly 2304 valid token IDs")
-    for rep in range(trials + 1):
+
+    def request(match_q4):
         outputs = []
-        decoder = Decoder(reader, lib, 2560 if args.rollover_ids else 512)
+        decoder = Decoder(reader, lib, 2560 if args.rollover_ids else 512, match_q4=match_q4)
+        before = scheduler_counts() if args.pair_default else None
         start = time.perf_counter()
         offset = 0
         while offset + 256 < len(prompt):
@@ -73,15 +91,33 @@ def main():
             outputs.append(decoder.step(ids[-1:]))
             ids.append(int(np.argmax(outputs[-1])))
         end = time.perf_counter()
-        results.append({"ids": ids, "pp": len(prompt) / (mid - start), "tg": 8 / (end - mid)})
+        after = scheduler_counts() if args.pair_default else None
         scores = np.stack(outputs)
-        results[-1]["sha256"] = hashlib.sha256(scores).hexdigest()
-        if args.reference_logits and rep == 0:
-            data = args.reference_logits.read_bytes()
-            if len(data) != scores.size * 4:
-                raise ValueError("expected nine FP32 reference vectors")
-            comparison = quality(scores, np.frombuffer(data, dtype=np.float32).reshape(scores.shape))
+        row = {"ids": ids, "pp": len(prompt) / (mid - start), "tg": 8 / (end - mid),
+               "sha256": hashlib.sha256(scores).hexdigest()}
+        if before and after and before.keys() == after.keys():
+            cpu, wait = (sum(after[t][i] - before[t][i] for t in before) for i in (0, 1))
+            if cpu > 0 and wait >= 0:
+                row["wait_share"] = wait / (cpu + wait)
+        return row, scores
+
+    baseline = []
+    for rep in range(trials + 1):
+        order = (True, False) if rep % 2 == 0 else (False, True)
+        for match in (order if args.pair_default else (args.match_q4,)):
+            row, scores = request(match)
+            if match != args.match_q4:
+                baseline.append(row)
+                continue
+            results.append(row)
+            if args.reference_logits and rep == 0:
+                data = args.reference_logits.read_bytes()
+                if len(data) != scores.size * 4:
+                    raise ValueError("expected nine FP32 reference vectors")
+                comparison = quality(scores, np.frombuffer(data, dtype=np.float32).reshape(scores.shape))
     report = {"cke": results}
+    if baseline:
+        report["default"] = baseline
     if args.reference:
         ref = []
         for line in args.reference.read_text().splitlines():
@@ -103,6 +139,10 @@ def main():
         report[name + "_warm_median"]["request_seconds"] = statistics.median(
             len(prompt) / r["pp"] + 8 / r["tg"] for r in runs[1:]
         )
+    if baseline:
+        report["default_repeatable"] = len({r["sha256"] for r in baseline}) == 1
+        report["paired_ids_match"] = all(a["ids"] == b["ids"] for a, b in zip(results, baseline))
+    report["match_q4"] = args.match_q4
     report["repeatable"] = len({r["sha256"] for r in results}) == 1
     if args.reference_logits:
         report["warmup_quality"] = comparison
@@ -113,6 +153,8 @@ def main():
             for name, capacity in (("sliding", 2048), ("global", 2560))
         }
     print(json.dumps(report, indent=2))
+    if args.require_quality and baseline and not (report["paired_ids_match"] and report["default_repeatable"]):
+        raise SystemExit("paired baseline mismatch")
     if args.require_quality and not (comparison["passed"] and report["repeatable"]):
         raise SystemExit("logit quality or repeatability gate failed")
     if args.reference and any(a["ids"] != b["ids"] for a, b in zip(results, ref)):

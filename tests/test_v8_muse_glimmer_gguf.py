@@ -338,7 +338,7 @@ def test_muse_benchmark_rejects_drift_after_warmup(tmp_path, monkeypatch, capsys
                                       "--reference", str(ref), "--reference-logits", str(path),
                                       "--reference-engine", "ik", "--require-quality"])
     steps = iter([*scores, *(scores * 2)])
-    monkeypatch.setattr(bench, "Decoder", lambda *args: SimpleNamespace(step=lambda ids: next(steps)))
+    monkeypatch.setattr(bench, "Decoder", lambda *args, **kwargs: SimpleNamespace(step=lambda ids: next(steps)))
     with pytest.raises(SystemExit, match="repeatability"):
         bench.main()
     report = json.loads(capsys.readouterr().out)
@@ -366,3 +366,81 @@ def test_muse_planner_archive_keeps_failed_gates_and_all_requests():
     assert all(len(c["relative_l2"]) == 9 and c["top1"] == 9 for c in checks)
     assert any(max(c["relative_l2"]) > quality["budget"] for c in checks)
     assert quality["qualified"] is False
+
+
+def test_short_q4_attention_rounds_kv_and_preserves_causal_prefix(decoder):
+    decoder._bind_short_q4(decoder.lib)
+    rng = np.random.default_rng(923)
+    q, k, v, gate = [rng.standard_normal((5, width)).astype(np.float32)
+                     for width in (4096, 256, 256, 4096)]
+    decoder.cache = [np.full((2, 2, 9, 128), np.nan, np.float32)]
+    for start, stop in [(0, 4), (4, 5)]:
+        decoder.pos = start
+        got = decoder._short_attention(0, *(x[start:stop] for x in (q, k, v, gate)))
+        for i in range(start, stop):
+            keys, values = [x[:i+1].reshape(-1, 2, 128).astype(np.float16).astype(np.float32)
+                            for x in (k, v)]
+            scores = np.einsum("hgd,thd->hgt", q[i].reshape(2, 16, 128), keys) / np.sqrt(128)
+            weights = np.exp(scores - scores.max(axis=-1, keepdims=True))
+            weights /= weights.sum(axis=-1, keepdims=True)
+            expected = np.einsum("hgt,thd->hgd", weights, values).ravel()
+            expected *= 1 / (1 + np.exp(-gate[i]))
+            np.testing.assert_allclose(got[i-start], expected, atol=3e-6, rtol=3e-6)
+    np.testing.assert_array_equal(decoder.cache[0][1, :, :5], v.reshape(5, 2, 128).transpose(1, 0, 2))
+    assert np.isnan(decoder.cache[0][:, :, 5:]).all()
+
+
+def test_short_q4_rejects_unverified_geometry(monkeypatch):
+    monkeypatch.setattr(muse, "check_weights", lambda _: ({"context_length": 1024}, {"output": "Q4_K"}, {}, {}))
+    with pytest.raises(ValueError, match="512"):
+        muse.Decoder(None, None, 513, match_q4=True)
+    monkeypatch.setattr(muse, "check_weights", lambda _: ({"context_length": 1024}, {"output": "Q5_K"}, {}, {}))
+    with pytest.raises(ValueError, match="Q4_K"):
+        muse.Decoder(None, None, 512, match_q4=True)
+
+
+def test_muse_pair_alternates_order_and_separates_hashes(monkeypatch, capsys):
+    import json
+    import sys
+    from benchmarks import bench_muse_glimmer_gguf as bench
+
+    order = []
+
+    def decoder(*args, match_q4):
+        order.append(match_q4)
+        return SimpleNamespace(step=lambda ids: np.array([0., 1. + match_q4], np.float32))
+
+    monkeypatch.setitem(sys.modules, "gguf", SimpleNamespace(GGUFReader=lambda path: None))
+    monkeypatch.setattr(bench, "bind_engine", lambda path: None)
+    monkeypatch.setattr(bench, "Decoder", decoder)
+    counters = iter({1: (i * 90, i * 10)} for i in range(12))
+    monkeypatch.setattr(bench, "scheduler_counts", lambda: next(counters))
+    monkeypatch.setattr(sys, "argv", ["benchmark", "unused", "--trials", "2",
+                                      "--match-q4", "--pair-default"])
+    bench.main()
+    report = json.loads(capsys.readouterr().out)
+    assert order == [True, False, False, True, True, False]
+    assert report["repeatable"] and report["default_repeatable"] and report["paired_ids_match"]
+    assert report["cke"][1]["sha256"] != report["default"][1]["sha256"]
+    assert report["cke"][2]["wait_share"] == pytest.approx(.1)
+
+
+def test_short_q4_archived_replay_separates_reference_verdicts():
+    import json
+    import statistics
+
+    data = json.loads((muse.ROOT / "docs/notes/artifacts/muse15_short_q4.json").read_text())
+    summary = data["summary"]
+    errors = summary["new"]["relative_l2"]
+    assert len(errors["llama"]) == 9 and max(errors["llama"]) < .01
+    assert max(errors["ik"]) > .01
+    assert len(data["extra_prompts"]) == 2
+    for example in data["extra_prompts"]:
+        assert len(example["prompt"]) == 32
+        assert example["ids"] == example["reference_ids"]
+        assert len(example["l2"]) == 9 and max(example["l2"]) < .01
+    for key in ("base", "new"):
+        rows = [x for x in data["samples"] if x["mode"] == key]
+        assert [x["pair"] for x in rows] == list(range(12))
+        total = statistics.median(32 / x["pp"] + 8 / x["tg"] for x in rows)
+        assert total == pytest.approx(summary[key]["medians"]["total"])
