@@ -5,6 +5,8 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import io
+from contextlib import redirect_stderr, redirect_stdout
 import tempfile
 import unittest
 
@@ -125,3 +127,17 @@ class PythonServingFreeze(unittest.TestCase):
             self.assertEqual(list(additions(before, after)), [("server/native/socket.py", "s.listen()")])
             self.assertEqual(list(additions(after, before)), [])
             self.assertEqual(list(additions(after, {})), [])
+
+
+class StartupNotice(unittest.TestCase):
+    def test_compatibility_launch_warns_on_stderr_only(self):
+        from server import warn_legacy_http
+
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stderr(err), redirect_stdout(out):
+            for mode in ("text", "asr", "tts", "reader", "decision"):
+                warn_legacy_http(mode)
+        self.assertEqual(out.getvalue(), "")
+        self.assertEqual(err.getvalue().count("scheduled for decommissioning"), 5)
+        for route in ("audio/speech", "audio/transcriptions", "images/read", "responses", "decisions"):
+            self.assertIn("/v1/" + route, err.getvalue())

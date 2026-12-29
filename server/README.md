@@ -14,6 +14,7 @@ compare Python serving files with `server/python-serving-freeze.json`.
 Do not refresh hashes. When native parity is certified for a path, retire its
 Python files and remove only the corresponding entries in the same PR.
 Keep the compatibility server available for outstanding parity checks.
+Starting a legacy app prints a migration warning on stderr. Existing clients can continue during migration. Use the indicated native command with a compatible generated package.
 The same gate scans Python source across the repository, including clients
 and tests, for server framework imports and listener calls. Existing uses
 in fixtures, visualizers, launchers and ZIP workers are counted by path and

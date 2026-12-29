@@ -11,6 +11,8 @@ class State(BaseModel):
 
 
 def create_app(score):
+    from server import warn_legacy_http
+    warn_legacy_http("decision")
     app = FastAPI()
     busy = Lock()
 

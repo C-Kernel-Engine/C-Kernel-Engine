@@ -3787,6 +3787,8 @@ def create_app(
     if extra_route_registrar is not None:
         extra_route_registrar(router, create_response)
 
+    from server import warn_legacy_http
+    warn_legacy_http("text")
     app = FastAPI(title="CKE v8 live Responses server", version="0.2.0")
     app.include_router(router, prefix="/v1")
     app.include_router(conversations_router, prefix="/v1")
