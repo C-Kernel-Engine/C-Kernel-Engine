@@ -73,6 +73,29 @@ git config core.hooksPath
 
 It should print `.githooks`. If not, pushes will **not** run the pre-checks/e2e.
 
+### Kernel source and map coverage
+
+The **Kernel sources, maps and circuit declarations** check runs on PRs and
+merge groups independently of nightly. Register each new public kernel in a
+v8 map with the exact `impl.function` and defining file in `impl.sources`.
+Keep file-local helpers static. Regenerate the registry and provider inventories
+with `make v8-regenerate-provider-inventories`. Declare modes, ABI, interface,
+numerical contract and reviewed comparison. A PR cannot add its own exceptions
+to `declaration_gaps.tsv`.
+
+Run against a local merge result with the target commit as the first argument.
+For a topic branch, compare against its merge base.
+
+```sh
+python3 scripts/check_kernel_representation.py "$(git merge-base origin/main HEAD)" HEAD --out build/coverage/standards
+make coverage-standards
+```
+
+The artifact lists new, resolved and existing gaps. Source scanning covers
+ordinary functions in kernel translation units before preprocessing. Macro
+expansions, inline implementations and platform-specific symbols still need
+compiled provider and ABI checks. A source match alone cannot prove parity.
+
 ### Generated C execution boundary
 
 Finish the current model before starting another in the same workstream.
@@ -104,6 +127,43 @@ Run the same check locally against committed files.
 ```sh
 python3 scripts/check_execution_boundary.py origin/main HEAD --body-file /path/to/pr-body.md
 ```
+
+### Compiler graph and request ownership
+
+For new families, declare topology in circuits and bindings in model maps.
+When a primitive is missing, extend the shared lowering or register a provider
+with a numerical contract and an independent oracle. Keep checkpoint import,
+benchmark timing and reference comparisons separate from execution. Route
+cache publication, token selection and feedback through the shared request
+runtime. A generated single-step entry alone does not establish ownership of
+the request.
+
+Every added, edited or PR-claimed execution record, including partial work, must include
+a `"circuit"` string. Use the stem of a tracked v8 declaration (for example
+`llama` or `vision/deit_tiny`) or a pinned builder name in
+`version/v8/reports/diagnostic_circuit_exports.json`. Follow the existing
+[`--output` export convention](version/v8/circuits/README.md). CI replays
+each generator, compares the JSON hash, resolves explicit kernel IDs and
+runs DSL reduction preflight. Generators may author graphs. They may not
+take over execution. For genuinely new stitching, extend the shared
+`version/v8/dsl_compiler` with positive and negative lowering tests.
+
+The ownership job checks changed source files on every PR base, including
+stacked branches. It reads committed blobs and checks whole files, so editing
+a legacy private runner can require migrating it. Deleting one is allowed.
+Neither `partial` nor `infrastructure` waives the check. Run locally with
+
+```sh
+python3 scripts/check_graph_ownership.py origin/main HEAD --body-file /path/to/pr-body.md
+python3 scripts/replay_circuit_exports.py
+python3 -m unittest discover -s tests -p test_graph_ownership.py
+```
+
+The check recognizes common graph writes, private host builds, cache copies
+and token loops. Unit tests named `test_*.py` in the test trees may construct
+graph fixtures. Static checks cannot establish complete execution provenance.
+Review changes to the policy and workflow independently and require generated
+execution evidence before making a completion claim.
 
 ### Reduction contracts for v8 callers
 
