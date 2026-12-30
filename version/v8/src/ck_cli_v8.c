@@ -5550,7 +5550,7 @@ static void print_help(const char *prog) {
     fprintf(stderr, "  --prefix-f32 PATH       Float32 prefix embeddings file for ck_model_forward_mixed\n");
     fprintf(stderr, "  --bridge-report PATH    Replay multimodal bridge_report.json through native C CLI\n");
     fprintf(stderr, "  --audio PATH            Run a WAV encoder and this decoder through the generated ABI\n");
-    fprintf(stderr, "  --reader DIR [--image FILE.ppm | --server [--port PORT]]  Trusted package, default PPM REPL\n");
+    fprintf(stderr, "  --reader DIR [--image FILE | --server [--port PORT]]  P6 PPM, plus PNG/JPEG with codecs\n");
     fprintf(stderr, "  --image-tensor-f32 PATH Run a normalized planar FP32 image tensor through the generated ABI\n");
     fprintf(stderr, "  --encoder-lib PATH      Generated audio/vision encoder shared object\n");
     fprintf(stderr, "  --encoder-weights PATH  Encoder weights.bump\n");
@@ -7674,6 +7674,8 @@ const char *ck_session_v8_last_error(const CKSessionV8 *session) {
 #include "ck_asr_catalog_v8.h"
 #endif
 
+#include "ck_image_input_v8.h"
+
 /* Packages are trusted native code. Both entry points use one resident provider. */
 static int reader_package(const char *dir, const char *file, int port) {
     char path[4096];
@@ -7706,7 +7708,7 @@ static int reader_package(const char *dir, const char *file, int port) {
         rc=0;
         do {
             if (!file) {
-                fprintf(stderr,"ppm> ");
+                fprintf(stderr,"image> ");
                 if (!fgets(path,sizeof(path),stdin)) break;
                 if (!strchr(path,'\n') && !feof(stdin)) {
                     int ch;
@@ -7723,7 +7725,7 @@ static int reader_package(const char *dir, const char *file, int port) {
             int status=400;
             if (f) {
                 size_t n=fread(buf,1,max+1,f);
-                if (!ferror(f) && n && n<=max) status=read_image(reader,buf,n,&json);
+                if (!ferror(f) && n && n<=max) status=ck_reader_submit_image_v8(reader,read_image,NULL,buf,n,&json);
                 fclose(f);
             }
             if (status==200 && json) { puts(json); fflush(stdout); }

@@ -46,7 +46,7 @@ static int document_turn(Host *host, json_object *body) {
     if (!bytes) return 500;
     int size = EVP_DecodeBlock(bytes, (const unsigned char *)url, len);
     char *json = NULL;
-    int status = size <= (int)pad ? 400 : read_upload(host, mime, bytes, size-pad, &json);
+    int status = size <= (int)pad ? 400 : ck_reader_submit_image_v8(host->provider, host->read_image, mime, bytes, size-pad, &json);
     free(bytes);
     if (status != 200 || !json) {
         free(json);
