@@ -9,7 +9,7 @@ import subprocess
 import sys
 import struct
 
-from .compile_checked_bundle_v8 import ROOT, build_ir_v8
+from version.v8.scripts.compile_checked_bundle_v8 import ROOT, build_ir_v8
 from codegen_checked_calls_v8 import emit_checked_calls
 from checked_bundle_evidence_v8 import check_provider_warnings, digest_json
 
@@ -18,10 +18,48 @@ def replay_aarch64(directory, entry, operation, values):
     return replay_cross(directory, entry, operation, values, "armv8.2-dotprod")
 
 
-def replay_cross(directory, entry, operation, values, target):
+def replay_vnni(directory, entry, operation, args, buffers, *, mode="prefill", reject_short_workspace=False):
+    """Keep the native check on capable hosts and use the same generated call under SDE elsewhere."""
+    from checked_bundle_evidence_v8 import checked_target_flags
+    from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_provider_replay
+    if not os.environ.get("CK_TEST_EMULATE_VNNI"):
+        try:
+            checked_target_flags("avx_vnni")
+        except ValueError as exc:
+            if "unavailable on this host" not in str(exc):
+                raise
+        else:
+            *_, run = compile_checked_provider_replay(
+                directory, entry, [operation], target_isa="avx_vnni", provider_warnings="report")
+            if reject_short_workspace:
+                before = buffers["output"].tobytes()
+                assert run(*args[:-1], 1) != 0
+                assert buffers["output"].tobytes() == before
+            assert run(*args) == 0
+            return
+    values, outputs = {}, []
+    for param, arg in zip(entry["params"], args, strict=True):
+        name, typ = param["name"], param["c_type"]
+        if "*" not in typ:
+            values[name] = arg
+            continue
+        array = buffers[name.split("_", 1)[1]]
+        values[name] = array.tobytes()
+        if not typ.startswith("const"):
+            outputs.append(array)
+    data = replay_cross(directory, entry, operation, values, "avx_vnni",
+                        reject_short_workspace=reject_short_workspace)
+    for array in outputs:
+        view = memoryview(array).cast("B")
+        view[:] = data[:len(view)]
+        data = data[len(view):]
+    assert not data
+
+
+def replay_cross(directory, entry, operation, values, target, *, mode="prefill", reject_short_workspace=False):
     """Pass fixed-width arguments via stdin and return every writable buffer."""
     directory = Path(directory)
-    plan = dict(entry=entry, mode="prefill", operations=[operation],
+    plan = dict(entry=entry, mode=mode, operations=[operation],
                 runtime_extent_contract=dict(version=1, runtime_lengths={}))
     key = operation["call_abi"]["kernel_id"]
     providers = {row["id"]: row for row in build_ir_v8.load_kernel_registry()["kernels"]}
@@ -40,6 +78,7 @@ def replay_cross(directory, entry, operation, values, target):
     text = [generated, "#include <stdio.h>", "int main(void) {"]
     payload = bytearray()
     args, outputs = [], {}
+    guards = []
     for param in entry["params"]:
         name, typ = param["name"], param["c_type"]
         value = values[name]
@@ -68,10 +107,17 @@ def replay_cross(directory, entry, operation, values, target):
             base = typ.removeprefix("const ").removesuffix(" *")
             width = {"float": 4, "uint16_t": 2, "int32_t": 4, "int": 4}.get(base, 1)
             size = len(value)
-            if not 0 < size <= 1048576 or size % width:
+            if not 0 < size <= 2**21 or size % width:
                 raise ValueError("invalid diagnostic buffer extent")
             base, count = ("unsigned char" if base == "void" else base), size // width
-            text.append(f"_Alignas(64) static {base} {name}[{count}];")
+            if reject_short_workspace and name.endswith("_workspace"):
+                assert base == "unsigned char"
+                text += [f"_Alignas(64) static unsigned char guarded[{count}+128];",
+                         "__builtin_memset(guarded, 0xca, sizeof guarded);",
+                         f"#define {name} (*(unsigned char (*)[{count}])(guarded+64))"]
+                guards.append(f"for (int i=0;i<64;i++) if (guarded[i]!=0xca || guarded[{count}+64+i]!=0xca) return 7;")
+            else:
+                text.append(f"_Alignas(64) static {base} {name}[{count}];")
             payload += value
             if not typ.startswith("const"):
                 outputs[name] = size
@@ -80,7 +126,15 @@ def replay_cross(directory, entry, operation, values, target):
         text.append(f"if (fread(&{name}, sizeof {name}, 1, stdin) != 1) return 2;")
     if not outputs:
         raise ValueError("cross replay requires a writable buffer")
+    if reject_short_workspace:
+        assert guards and args[-1].endswith("_workspace_bytes")
+        out = next(name for name in outputs if name.endswith("_output"))
+        text += [f"unsigned char before[sizeof {out}];",
+                 f"__builtin_memcpy(before, {out}, sizeof {out});",
+                 f"if ({entry['function']}({', '.join(args[:-1])}, 1) == 0) return 5;",
+                 f"if (__builtin_memcmp(before, {out}, sizeof {out})) return 6;"]
     text.append(f"if ({entry['function']}({', '.join(args)}) != 0) return 3;")
+    text.extend(guards)
     for name in outputs:
         text.append(f"if (fwrite({name}, sizeof {name}, 1, stdout) != 1) return 4;")
     text.append("return 0; }")
@@ -91,6 +145,10 @@ def replay_cross(directory, entry, operation, values, target):
         tools = ("aarch64-linux-gnu-gcc", "qemu-aarch64")
         machine, options = 183, ["-cpu", "max"]
         arch = ["-static", "-march=armv8.2-a+dotprod"]
+    elif target == "avx_vnni":
+        tools = ("gcc", "sde64")
+        machine, options = 62, ["-spr", "--"]
+        arch = ["-march=x86-64", "-mavx2", "-mfma", "-mavxvnni"]
     elif target == "sapphirerapids":
         tools = ("gcc", "sde64")
         machine, options = 62, ["-spr", "--"]
