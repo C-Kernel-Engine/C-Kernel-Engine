@@ -16,37 +16,57 @@
     {
       "name": "d_q_out",
       "dtype": "fp32",
-      "shape": ["H", "T", "D"],
+      "shape": [
+        "H",
+        "T",
+        "D"
+      ],
       "desc": "Gradient of normalized Q output"
     },
     {
       "name": "d_k_out",
       "dtype": "fp32",
-      "shape": ["KV", "T", "D"],
+      "shape": [
+        "KV",
+        "T",
+        "D"
+      ],
       "desc": "Gradient of normalized K output"
     },
     {
       "name": "q_in",
       "dtype": "fp32",
-      "shape": ["H", "T", "D"],
+      "shape": [
+        "H",
+        "T",
+        "D"
+      ],
       "desc": "Saved pre-norm Q input"
     },
     {
       "name": "k_in",
       "dtype": "fp32",
-      "shape": ["KV", "T", "D"],
+      "shape": [
+        "KV",
+        "T",
+        "D"
+      ],
       "desc": "Saved pre-norm K input"
     },
     {
       "name": "q_gamma",
       "dtype": "fp32",
-      "shape": ["D"],
+      "shape": [
+        "D"
+      ],
       "desc": "Q norm gamma weights"
     },
     {
       "name": "k_gamma",
       "dtype": "fp32",
-      "shape": ["D"],
+      "shape": [
+        "D"
+      ],
       "desc": "K norm gamma weights"
     }
   ],
@@ -54,30 +74,47 @@
     {
       "name": "d_q_in",
       "dtype": "fp32",
-      "shape": ["H", "T", "D"],
+      "shape": [
+        "H",
+        "T",
+        "D"
+      ],
       "desc": "Gradient w.r.t. pre-norm Q input"
     },
     {
       "name": "d_k_in",
       "dtype": "fp32",
-      "shape": ["KV", "T", "D"],
+      "shape": [
+        "KV",
+        "T",
+        "D"
+      ],
       "desc": "Gradient w.r.t. pre-norm K input"
     },
     {
       "name": "d_q_gamma",
       "dtype": "fp32",
-      "shape": ["D"],
+      "shape": [
+        "D"
+      ],
       "desc": "Gradient w.r.t. q_gamma"
     },
     {
       "name": "d_k_gamma",
       "dtype": "fp32",
-      "shape": ["D"],
+      "shape": [
+        "D"
+      ],
       "desc": "Gradient w.r.t. k_gamma"
     }
   ],
   "scratch": [],
-  "dims": ["H", "KV", "T", "D"],
+  "dims": [
+    "H",
+    "KV",
+    "T",
+    "D"
+  ],
   "params": [
     {
       "name": "eps",
@@ -86,7 +123,10 @@
     }
   ],
   "parallelization": {
-    "supported": ["head", "token"],
+    "supported": [
+      "head",
+      "token"
+    ],
     "preferred": {
       "prefill": "head",
       "decode": "head"
@@ -106,7 +146,9 @@
   "impl": {
     "function": "qk_norm_backward",
     "c_declaration": "void qk_norm_backward(const float *d_q_out, const float *d_k_out, const float *q_in, const float *k_in, const float *q_gamma, const float *k_gamma, float *d_q_in, float *d_k_in, float *d_q_gamma, float *d_k_gamma, int num_heads, int num_kv_heads, int num_tokens, int head_dim, float eps);",
-    "sources": ["src/kernels/qk_norm_kernels.c"],
+    "sources": [
+      "src/kernels/qk_norm_kernels.c"
+    ],
     "variants": [
       {
         "name": "default",
@@ -116,7 +158,10 @@
     ]
   },
   "tests": {
-    "unit": ["tests/test_v8_qk_backward_blocks.py", "unittest/test_qk_norm.py"],
+    "unit": [
+      "tests/test_v8_qk_backward_blocks.py",
+      "unittest/test_qk_norm.py"
+    ],
     "parity": [
       {
         "kind": "pytorch",
@@ -126,5 +171,80 @@
       }
     ]
   },
-  "notes": "v7 training backward map for qk_norm."
+  "notes": "v7 training backward map for qk_norm.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "d_q_out",
+        "source": "activation:d_q_out",
+        "cast": "const float*"
+      },
+      {
+        "name": "d_k_out",
+        "source": "activation:d_k_out",
+        "cast": "const float*"
+      },
+      {
+        "name": "q_in",
+        "source": "activation:q_in",
+        "cast": "const float*"
+      },
+      {
+        "name": "k_in",
+        "source": "activation:k_in",
+        "cast": "const float*"
+      },
+      {
+        "name": "q_gamma",
+        "source": "weight_f:q_gamma",
+        "cast": "const float*"
+      },
+      {
+        "name": "k_gamma",
+        "source": "weight_f:k_gamma",
+        "cast": "const float*"
+      },
+      {
+        "name": "d_q_in",
+        "source": "output:d_q_in",
+        "cast": "float*"
+      },
+      {
+        "name": "d_k_in",
+        "source": "output:d_k_in",
+        "cast": "float*"
+      },
+      {
+        "name": "d_q_gamma",
+        "source": "output:d_q_gamma",
+        "cast": "float*"
+      },
+      {
+        "name": "d_k_gamma",
+        "source": "output:d_k_gamma",
+        "cast": "float*"
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "dim:num_kv_heads"
+      },
+      {
+        "name": "num_tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "eps",
+        "source": "dim:rms_eps"
+      }
+    ]
+  }
 }

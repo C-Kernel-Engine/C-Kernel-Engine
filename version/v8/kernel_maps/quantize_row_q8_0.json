@@ -8,37 +8,68 @@
     "output": "q8_0"
   },
   "inputs": [
-    {"name": "input", "dtype": "fp32", "shape": ["N"], "desc": "Input vector [N] (FP32)"}
+    {
+      "name": "input",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "desc": "Input vector [N] (FP32)"
+    }
   ],
   "outputs": [
-    {"name": "output", "dtype": "q8_0", "shape": ["N"], "desc": "Quantized output [N] (Q8_0)"}
+    {
+      "name": "output",
+      "dtype": "q8_0",
+      "shape": [
+        "N"
+      ],
+      "desc": "Quantized output [N] (Q8_0)"
+    }
   ],
   "scratch": [],
-  "dims": ["N"],
+  "dims": [
+    "N"
+  ],
   "params": [],
   "parallelization": {
-    "supported": ["feature"],
-    "preferred": {"prefill": "feature", "decode": "feature"},
+    "supported": [
+      "feature"
+    ],
+    "preferred": {
+      "prefill": "feature",
+      "decode": "feature"
+    },
     "strategies": [
       {
         "name": "feature",
         "partition_dim": "N",
         "param_style": "range",
-        "range": {"min_chunk": 1},
+        "range": {
+          "min_chunk": 1
+        },
         "notes": "Process elements in parallel; each thread handles a slice of the vector."
       }
     ]
   },
   "constraints": {
-    "alignment": {"N": 32},
+    "alignment": {
+      "N": 32
+    },
     "notes": "N should be multiple of 32 for Q8_0 block quantization."
   },
   "impl": {
     "function": "quantize_row_q8_0",
     "c_declaration": "void quantize_row_q8_0(const float *x, void *vy, int k);",
-    "sources": ["src/kernels/gemm_kernels_q8_0.c"],
+    "sources": [
+      "src/kernels/gemm_kernels_q8_0.c"
+    ],
     "variants": [
-      {"name": "default", "requires": [], "compile_flags": []}
+      {
+        "name": "default",
+        "requires": [],
+        "compile_flags": []
+      }
     ]
   },
   "codegen_capability": {
@@ -58,7 +89,9 @@
       "unittest/test_quantize_batch_parity.py",
       "unittest/fusion/test_gemv_fused_quant_bias.py"
     ],
-    "bench": ["unittest/test_provider_matrix.py"],
+    "bench": [
+      "unittest/test_provider_matrix.py"
+    ],
     "parity": [
       {
         "kind": "numpy",
@@ -68,5 +101,24 @@
       }
     ]
   },
-  "notes": "Quantize FP32 vector to Q8_0 format. Used in fused kernels to prepare activations for quantized GEMM."
+  "notes": "Quantize FP32 vector to Q8_0 format. Used in fused kernels to prepare activations for quantized GEMM.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "cast": "const float*",
+        "name": "x",
+        "source": "activation:input"
+      },
+      {
+        "cast": "void*",
+        "name": "vy",
+        "source": "output:output"
+      },
+      {
+        "name": "k",
+        "source": "dim:_input_dim"
+      }
+    ]
+  }
 }

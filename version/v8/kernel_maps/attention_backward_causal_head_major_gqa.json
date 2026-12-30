@@ -151,7 +151,10 @@
     ]
   },
   "tests": {
-    "unit": ["tests/test_v8_provider_gradients.py", "unittest/test_attention_backward.py"],
+    "unit": [
+      "tests/test_v8_provider_gradients.py",
+      "unittest/test_attention_backward.py"
+    ],
     "parity": [
       {
         "kind": "pytorch",
@@ -161,6 +164,79 @@
       }
     ]
   },
-  "notes": "GQA-aware causal attention backward reference kernel."
+  "notes": "GQA-aware causal attention backward reference kernel.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "d_output",
+        "source": "activation:d_output",
+        "cast": "const float*"
+      },
+      {
+        "name": "q",
+        "source": "activation:q",
+        "cast": "const float*"
+      },
+      {
+        "name": "k",
+        "source": "activation:k",
+        "cast": "const float*"
+      },
+      {
+        "name": "v",
+        "source": "activation:v",
+        "cast": "const float*"
+      },
+      {
+        "name": "attn_weights",
+        "source": "activation:attn_weights",
+        "cast": "const float*"
+      },
+      {
+        "name": "d_q",
+        "source": "output:d_q",
+        "cast": "float*"
+      },
+      {
+        "name": "d_k",
+        "source": "output:d_k",
+        "cast": "float*"
+      },
+      {
+        "name": "d_v",
+        "source": "output:d_v",
+        "cast": "float*"
+      },
+      {
+        "name": "d_scores",
+        "source": "output:d_scores",
+        "cast": "float*"
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "dim:num_kv_heads"
+      },
+      {
+        "name": "num_tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "dim:aligned_head_dim"
+      },
+      {
+        "name": "aligned_context_window",
+        "source": "dim:aligned_context_window"
+      }
+    ]
+  }
 }
-

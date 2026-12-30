@@ -109,5 +109,65 @@
       }
     ]
   },
-  "notes": "Reusable scalar reference for interleaved DeepSeek-V3-style MLA partial RoPE assembly from packed q_proj [q_nope|q_pe] and packed kv_a_proj [compressed_kv|k_pe]. The generic partial_rope_concat op is shared by Kimi and Instella when their layout and arithmetic contracts match."
+  "notes": "Reusable scalar reference for interleaved DeepSeek-V3-style MLA partial RoPE assembly from packed q_proj [q_nope|q_pe] and packed kv_a_proj [compressed_kv|k_pe]. The generic partial_rope_concat op is shared by Kimi and Instella when their layout and arithmetic contracts match.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "q_packed",
+        "source": "activation:q_packed",
+        "cast": "const float*"
+      },
+      {
+        "name": "k_nope",
+        "source": "activation:k_nope",
+        "cast": "const float*"
+      },
+      {
+        "name": "kv_a_packed",
+        "source": "activation:kv_a_packed",
+        "cast": "const float*"
+      },
+      {
+        "name": "cos",
+        "source": "runtime:rope_cos_mla_positioned",
+        "cast": "const float*"
+      },
+      {
+        "name": "sin",
+        "source": "runtime:rope_sin_mla_positioned",
+        "cast": "const float*"
+      },
+      {
+        "name": "query",
+        "source": "output:query",
+        "cast": "float*"
+      },
+      {
+        "name": "key",
+        "source": "output:key",
+        "cast": "float*"
+      },
+      {
+        "name": "tokens",
+        "source": "dim:_m"
+      },
+      {
+        "name": "heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "kv_lora_rank",
+        "source": "dim:kv_lora_rank"
+      },
+      {
+        "name": "qk_nope_dim",
+        "source": "dim:qk_nope_head_dim"
+      },
+      {
+        "name": "qk_rope_dim",
+        "source": "dim:qk_rope_head_dim"
+      }
+    ]
+  }
 }

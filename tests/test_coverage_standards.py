@@ -74,3 +74,10 @@ def test_phase_does_not_supply_implicit_inference():
     assert "map\tprefill_only\tmodes" in list(standards.gaps(dict(maps=[row], circuits=[])))
     doc["modes"] = dict(inference=True, backward=False)
     assert standards.map_row(doc, None, "outside inventory", None)["modes"] == "inference"
+
+
+def test_abi_gap_cannot_be_baselined():
+    report = sample()
+    report["maps"][0]["owned_abi"] = False
+    errors = standards.check(report, list(standards.gaps(report)))
+    assert any("map-owned call ABI required" in e for e in errors)

@@ -11,7 +11,10 @@
     {
       "name": "packed_qkv",
       "dtype": "fp32",
-      "shape": ["rows", "q_dim + k_dim + v_dim"],
+      "shape": [
+        "rows",
+        "q_dim + k_dim + v_dim"
+      ],
       "desc": "Packed token-major QKV rows"
     }
   ],
@@ -21,24 +24,43 @@
     {
       "name": "q",
       "dtype": "fp32",
-      "shape": ["num_heads", "rows", "q_dim / num_heads"],
+      "shape": [
+        "num_heads",
+        "rows",
+        "q_dim / num_heads"
+      ],
       "desc": "Head-major Q tensor"
     },
     {
       "name": "k",
       "dtype": "fp32",
-      "shape": ["num_kv_heads", "rows", "k_dim / num_kv_heads"],
+      "shape": [
+        "num_kv_heads",
+        "rows",
+        "k_dim / num_kv_heads"
+      ],
       "desc": "Head-major K tensor"
     },
     {
       "name": "v",
       "dtype": "fp32",
-      "shape": ["num_kv_heads", "rows", "v_dim / num_kv_heads"],
+      "shape": [
+        "num_kv_heads",
+        "rows",
+        "v_dim / num_kv_heads"
+      ],
       "desc": "Head-major V tensor"
     }
   ],
   "scratch": [],
-  "dims": ["rows", "q_dim", "k_dim", "v_dim", "num_heads", "num_kv_heads"],
+  "dims": [
+    "rows",
+    "q_dim",
+    "k_dim",
+    "v_dim",
+    "num_heads",
+    "num_kv_heads"
+  ],
   "params": [],
   "constraints": {
     "notes": "Converts packed token-major QKV rows into the head-major layout consumed by transformer attention kernels."
@@ -46,10 +68,63 @@
   "impl": {
     "function": "split_qkv_packed_head_major_forward",
     "c_declaration": "void split_qkv_packed_head_major_forward(const float *packed_qkv, float *q, float *k, float *v, int rows, int q_dim, int k_dim, int v_dim, int num_heads, int num_kv_heads);",
-    "sources": ["src/kernels/recurrent_split_kernels.c"]
+    "sources": [
+      "src/kernels/recurrent_split_kernels.c"
+    ]
   },
   "tests": {
-    "unit": ["unittest/test_split_qkv_packed_head_major.py"]
+    "unit": [
+      "unittest/test_split_qkv_packed_head_major.py"
+    ]
   },
-  "notes": "Head-major packed QKV split for dense transformer attention paths."
+  "notes": "Head-major packed QKV split for dense transformer attention paths.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "cast": "const float*",
+        "name": "packed_qkv",
+        "source": "activation:packed_qkv"
+      },
+      {
+        "cast": "float*",
+        "name": "q",
+        "source": "output:q"
+      },
+      {
+        "cast": "float*",
+        "name": "k",
+        "source": "output:k"
+      },
+      {
+        "cast": "float*",
+        "name": "v",
+        "source": "output:v"
+      },
+      {
+        "name": "rows",
+        "source": "runtime:seq_len"
+      },
+      {
+        "name": "q_dim",
+        "source": "dim:q_dim"
+      },
+      {
+        "name": "k_dim",
+        "source": "dim:k_dim"
+      },
+      {
+        "name": "v_dim",
+        "source": "dim:v_dim"
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "dim:num_kv_heads"
+      }
+    ]
+  }
 }

@@ -2,24 +2,40 @@
   "id": "quantize_row_q8_k_llama_repack",
   "op": "quantize",
   "variant": "fp32_to_q8_k_llama_repack",
-  "quant": { "weight": "fp32", "activation": "q8_k", "output": "q8_k" },
-  "inputs": [{
-    "name": "input",
-    "dtype": "fp32",
-    "shape": ["N"],
-    "desc": "Input vector [N] (FP32)"
-  }],
-  "outputs": [{
-    "name": "output",
-    "dtype": "q8_k",
-    "shape": ["N"],
-    "desc": "Q8_K row storage with llama.cpp repacked-prefill arithmetic"
-  }],
+  "quant": {
+    "weight": "fp32",
+    "activation": "q8_k",
+    "output": "q8_k"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "desc": "Input vector [N] (FP32)"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "q8_k",
+      "shape": [
+        "N"
+      ],
+      "desc": "Q8_K row storage with llama.cpp repacked-prefill arithmetic"
+    }
+  ],
   "scratch": [],
-  "dims": ["N"],
+  "dims": [
+    "N"
+  ],
   "params": [],
   "constraints": {
-    "alignment": { "N": 256 },
+    "alignment": {
+      "N": 256
+    },
     "notes": "Complete groups of four rows use llama.cpp's repacked Q8_K scale and rounding order; residual rows use canonical row quantization."
   },
   "impl": {
@@ -30,7 +46,13 @@
       "src/kernels/quantize_row_q8_k_sse.c",
       "version/v8/src/ck_parallel_prefill_v8.c"
     ],
-    "variants": [{ "name": "default", "requires": [], "compile_flags": [] }]
+    "variants": [
+      {
+        "name": "default",
+        "requires": [],
+        "compile_flags": []
+      }
+    ]
   },
   "codegen_capability": {
     "schema_version": 1,
@@ -52,14 +74,37 @@
     }
   },
   "tests": {
-    "unit": ["unittest/test_q4k_q8k_llama_packed.cpp"],
-    "parity": [{
-      "kind": "llamacpp",
-      "command": "make test-q4k-q8k-llama-packed",
-      "tolerance": "bit_exact",
-      "notes": "Compares grouped Q8_K bytes and loaded repacked Q4_K production output against llama.cpp."
-    }]
+    "unit": [
+      "unittest/test_q4k_q8k_llama_packed.cpp"
+    ],
+    "parity": [
+      {
+        "kind": "llamacpp",
+        "command": "make test-q4k-q8k-llama-packed",
+        "tolerance": "bit_exact",
+        "notes": "Compares grouped Q8_K bytes and loaded repacked Q4_K production output against llama.cpp."
+      }
+    ]
   },
   "notes": "Arithmetic-compatible Q8_K producer for llama.cpp repacked Q4_K prefill consumers. Decode still calls the canonical one-row function.",
-  "name": "quantize_row_q8_k_llama_repack"
+  "name": "quantize_row_q8_k_llama_repack",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "cast": "const float*",
+        "name": "x",
+        "source": "activation:input"
+      },
+      {
+        "cast": "void*",
+        "name": "vy",
+        "source": "output:output"
+      },
+      {
+        "name": "k",
+        "source": "dim:_input_dim"
+      }
+    ]
+  }
 }

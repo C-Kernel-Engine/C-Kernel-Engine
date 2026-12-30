@@ -2576,6 +2576,9 @@ def load_kernel_call_abis(
             continue
         kernel_id = str(doc.get("id", "") or "").strip()
         function = str((doc.get("impl") or {}).get("function", "") or "").strip()
+        if not function and not doc.get("impl"):
+            # A logical signature keeps dtype-specific training dispatch intact.
+            function = str((doc.get("signature") or {}).get("function") or "").strip()
         if not kernel_id:
             raise RuntimeError(f"HARD CALL ABI FAULT: {path.name} declares call_abi without id.")
         if kernel_id in result:

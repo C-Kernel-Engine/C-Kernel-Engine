@@ -1,5 +1,9 @@
 {
-  "tests": {"unit": ["tests/test_v8_circuit_providers.py"]},
+  "tests": {
+    "unit": [
+      "tests/test_v8_circuit_providers.py"
+    ]
+  },
   "id": "spatial_average_pool_contiguous",
   "op": "spatial_merge",
   "variant": "fp32_spatial_average_pool",
@@ -44,5 +48,36 @@
     ]
   },
   "notes": "Average-pool merge_size x merge_size spatial tiles while preserving embedding width; used by Gemma4V before the projector.",
-  "name": "spatial_average_pool_contiguous"
+  "name": "spatial_average_pool_contiguous",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "cast": "const float*",
+        "name": "input",
+        "source": "activation:input"
+      },
+      {
+        "cast": "float*",
+        "name": "output",
+        "source": "output:output"
+      },
+      {
+        "name": "grid_h",
+        "source": "dim:vision_grid_h"
+      },
+      {
+        "name": "grid_w",
+        "source": "dim:vision_grid_w"
+      },
+      {
+        "name": "embed_dim",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "merge_size",
+        "source": "dim:merge_size"
+      }
+    ]
+  }
 }

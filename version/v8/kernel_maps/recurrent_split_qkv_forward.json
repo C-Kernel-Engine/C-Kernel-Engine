@@ -8,27 +8,71 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "packed_qkv", "dtype": "fp32", "shape": ["R", "Q+K+V"], "desc": "Packed recurrent QKV rows"}
+    {
+      "name": "packed_qkv",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "Q+K+V"
+      ],
+      "desc": "Packed recurrent QKV rows"
+    }
   ],
   "weights": [],
   "activations": [],
   "outputs": [
-    {"name": "q", "dtype": "fp32", "shape": ["R", "Q"], "desc": "Split query rows"},
-    {"name": "k", "dtype": "fp32", "shape": ["R", "K"], "desc": "Split key rows"},
-    {"name": "v", "dtype": "fp32", "shape": ["R", "V"], "desc": "Split value rows"}
+    {
+      "name": "q",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "Q"
+      ],
+      "desc": "Split query rows"
+    },
+    {
+      "name": "k",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "K"
+      ],
+      "desc": "Split key rows"
+    },
+    {
+      "name": "v",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "V"
+      ],
+      "desc": "Split value rows"
+    }
   ],
   "scratch": [],
-  "dims": ["R", "Q", "K", "V"],
+  "dims": [
+    "R",
+    "Q",
+    "K",
+    "V"
+  ],
   "params": [],
   "parallelization": {
-    "supported": ["row"],
-    "preferred": {"prefill": "row", "decode": "row"},
+    "supported": [
+      "row"
+    ],
+    "preferred": {
+      "prefill": "row",
+      "decode": "row"
+    },
     "strategies": [
       {
         "name": "row",
         "partition_dim": "R",
         "param_style": "range",
-        "range": {"min_chunk": 1},
+        "range": {
+          "min_chunk": 1
+        },
         "notes": "Each packed row can be split independently."
       }
     ]
@@ -39,13 +83,21 @@
   "impl": {
     "function": "recurrent_split_qkv_forward",
     "c_declaration": "void recurrent_split_qkv_forward(const float *packed_qkv, float *q, float *k, float *v, int rows, int q_dim, int k_dim, int v_dim);",
-    "sources": ["src/kernels/recurrent_split_kernels.c"],
+    "sources": [
+      "src/kernels/recurrent_split_kernels.c"
+    ],
     "variants": [
-      {"name": "ref", "requires": [], "compile_flags": []}
+      {
+        "name": "ref",
+        "requires": [],
+        "compile_flags": []
+      }
     ]
   },
   "tests": {
-    "unit": ["unittest/test_recurrent_split_qkv.py"],
+    "unit": [
+      "unittest/test_recurrent_split_qkv.py"
+    ],
     "parity": [
       {
         "kind": "pytorch",
@@ -61,5 +113,46 @@
       }
     ]
   },
-  "notes": "Explicit split kernel for recurrent packed QKV rows."
+  "notes": "Explicit split kernel for recurrent packed QKV rows.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "packed_qkv",
+        "source": "activation:packed_qkv",
+        "cast": "const float*"
+      },
+      {
+        "name": "q",
+        "source": "output:q",
+        "cast": "float*"
+      },
+      {
+        "name": "k",
+        "source": "output:k",
+        "cast": "float*"
+      },
+      {
+        "name": "v",
+        "source": "output:v",
+        "cast": "float*"
+      },
+      {
+        "name": "rows",
+        "source": "runtime:seq_len"
+      },
+      {
+        "name": "q_dim",
+        "source": "dim:q_dim"
+      },
+      {
+        "name": "k_dim",
+        "source": "dim:k_dim"
+      },
+      {
+        "name": "v_dim",
+        "source": "dim:v_dim"
+      }
+    ]
+  }
 }

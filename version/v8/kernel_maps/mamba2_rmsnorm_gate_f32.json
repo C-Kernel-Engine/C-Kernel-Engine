@@ -107,5 +107,46 @@
         "command": "make test-mamba2-reference-perf"
       }
     ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "x",
+        "source": "activation:x",
+        "cast": "const float*"
+      },
+      {
+        "name": "gate",
+        "source": "activation:gate",
+        "cast": "const float*"
+      },
+      {
+        "name": "weight",
+        "source": "weight:mamba_norm",
+        "cast": "const float*"
+      },
+      {
+        "name": "out",
+        "source": "output:out",
+        "cast": "float*"
+      },
+      {
+        "name": "rows",
+        "source": "dim:_m"
+      },
+      {
+        "name": "inner_dim",
+        "source": "dim:ssm_inner_size"
+      },
+      {
+        "name": "group_size",
+        "source": "dim:mamba_norm_group_size"
+      },
+      {
+        "name": "eps",
+        "source": "dim:rms_norm_eps"
+      }
+    ]
   }
 }

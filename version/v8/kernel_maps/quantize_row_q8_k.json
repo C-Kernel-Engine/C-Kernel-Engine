@@ -8,29 +8,54 @@
     "output": "q8_k"
   },
   "inputs": [
-    {"name": "input", "dtype": "fp32", "shape": ["N"], "desc": "Input vector [N] (FP32)"}
+    {
+      "name": "input",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "desc": "Input vector [N] (FP32)"
+    }
   ],
   "outputs": [
-    {"name": "output", "dtype": "q8_k", "shape": ["N"], "desc": "Quantized output [N] (Q8_K)"}
+    {
+      "name": "output",
+      "dtype": "q8_k",
+      "shape": [
+        "N"
+      ],
+      "desc": "Quantized output [N] (Q8_K)"
+    }
   ],
   "scratch": [],
-  "dims": ["N"],
+  "dims": [
+    "N"
+  ],
   "params": [],
   "parallelization": {
-    "supported": ["feature"],
-    "preferred": {"prefill": "feature", "decode": "feature"},
+    "supported": [
+      "feature"
+    ],
+    "preferred": {
+      "prefill": "feature",
+      "decode": "feature"
+    },
     "strategies": [
       {
         "name": "feature",
         "partition_dim": "N",
         "param_style": "range",
-        "range": {"min_chunk": 1},
+        "range": {
+          "min_chunk": 1
+        },
         "notes": "Process elements in parallel; each thread handles a slice of the vector."
       }
     ]
   },
   "constraints": {
-    "alignment": {"N": 256},
+    "alignment": {
+      "N": 256
+    },
     "notes": "N should be multiple of 256 for Q8_K block quantization."
   },
   "impl": {
@@ -43,7 +68,11 @@
       "version/v8/src/ck_parallel_prefill_v8.c"
     ],
     "variants": [
-      {"name": "default", "requires": [], "compile_flags": []}
+      {
+        "name": "default",
+        "requires": [],
+        "compile_flags": []
+      }
     ]
   },
   "codegen_capability": {
@@ -70,7 +99,9 @@
       "unittest/test_quantize_batch_parity.py",
       "unittest/test_q8_k_quantize_parity.py"
     ],
-    "bench": ["unittest/test_provider_matrix.py"],
+    "bench": [
+      "unittest/test_provider_matrix.py"
+    ],
     "parity": [
       {
         "kind": "numpy",
@@ -80,5 +111,24 @@
       }
     ]
   },
-  "notes": "Quantize FP32 vector to Q8_K format. Used in fused kernels for MLP activations."
+  "notes": "Quantize FP32 vector to Q8_K format. Used in fused kernels for MLP activations.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "cast": "const float*",
+        "name": "x",
+        "source": "activation:input"
+      },
+      {
+        "cast": "void*",
+        "name": "vy",
+        "source": "output:output"
+      },
+      {
+        "name": "k",
+        "source": "dim:_input_dim"
+      }
+    ]
+  }
 }

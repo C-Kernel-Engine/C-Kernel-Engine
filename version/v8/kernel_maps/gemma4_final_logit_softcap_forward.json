@@ -1,5 +1,9 @@
 {
-  "tests": {"unit": ["tests/test_v8_circuit_providers.py"]},
+  "tests": {
+    "unit": [
+      "tests/test_v8_circuit_providers.py"
+    ]
+  },
   "id": "gemma4_final_logit_softcap_forward",
   "op": "final_logit_softcap",
   "variant": "gemma4_scalar_correctness",
@@ -9,7 +13,10 @@
     "backward": false
   },
   "parallelization": {
-    "preferred": {"prefill": "logit_channel", "decode": "logit_channel"},
+    "preferred": {
+      "prefill": "logit_channel",
+      "decode": "logit_channel"
+    },
     "strategies": [
       {
         "name": "logit_channel",
@@ -67,5 +74,27 @@
       "src/kernels/gemma4_per_layer_embed.c"
     ]
   },
-  "notes": "Gemma4 final logit softcapping matching llama.cpp: tanh(logit / cap) * cap."
+  "notes": "Gemma4 final logit softcapping matching llama.cpp: tanh(logit / cap) * cap.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "cast": "float*",
+        "name": "logits",
+        "source": "activation:logits"
+      },
+      {
+        "name": "tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "vocab_size",
+        "source": "dim:vocab_size"
+      },
+      {
+        "name": "cap",
+        "source": "dim:final_logit_softcapping"
+      }
+    ]
+  }
 }

@@ -89,6 +89,24 @@
       }
     ]
   },
-  "notes": "FP32 in-place gradient accumulation kernel."
+  "notes": "FP32 in-place gradient accumulation kernel.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "dst",
+        "source": "output:dst",
+        "cast": "float*"
+      },
+      {
+        "name": "src",
+        "source": "activation:src",
+        "cast": "const float*"
+      },
+      {
+        "name": "numel",
+        "source": "dim:numel"
+      }
+    ]
+  }
 }
-

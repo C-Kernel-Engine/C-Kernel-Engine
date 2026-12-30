@@ -110,6 +110,9 @@ def check(report, baseline, strict=False):
     known = Counter(baseline)
     errors = [f"New gap {key}" for key in (found - known).elements()]
     errors.extend(f"Remove resolved baseline entry {key}" for key in (known - found).elements())
+    for row in report["maps"]:
+        if not row["owned_abi"]:
+            errors.append(f"{row['id']}: map-owned call ABI required even on the baseline")
     if strict and (found or any(m["reduction"] == "undeclared" for m in report["maps"])
                    or any(c["missing_reductions"] or c["bringup"] for c in report["circuits"])):
         errors.append("Strict mode requires closing all tracked gaps")

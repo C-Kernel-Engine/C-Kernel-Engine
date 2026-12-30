@@ -9275,5 +9275,33 @@
     ],
     "oracle": "numpy",
     "python": "v8_provider_leaf_parity"
+  },
+  "relu2_forward": {
+    "cases": [
+      "tests/test_v8_provider_gradients.py::test_activation_gradient[relu2]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_provider_gradients"
+  },
+  "moe_relu2_expert_forward_f32": {
+    "cases": [
+      "tests/test_v8_provider_gradients.py::test_expert_gradient[relu2]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_provider_gradients"
+  },
+  "moe_swiglu_expert_forward_f32": {
+    "cases": [
+      "tests/test_v8_provider_gradients.py::test_expert_gradient[swiglu]"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_provider_gradients"
+  },
+  "moe_swiglu_shared_forward_f32": {
+    "cases": [
+      "tests/test_v8_provider_gradients.py::test_shared_gradient"
+    ],
+    "oracle": "pytorch",
+    "python": "v8_provider_gradients"
   }
 }

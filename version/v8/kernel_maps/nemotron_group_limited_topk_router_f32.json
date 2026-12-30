@@ -118,5 +118,58 @@
         "command": "make test-nemotron-router-perf"
       }
     ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "scores",
+        "source": "activation:scores",
+        "cast": "const float*"
+      },
+      {
+        "name": "correction_bias",
+        "source": "weight:moe_router_bias",
+        "cast": "const float*"
+      },
+      {
+        "name": "indices",
+        "source": "output:indices",
+        "cast": "int*"
+      },
+      {
+        "name": "weights",
+        "source": "output:weights",
+        "cast": "float*"
+      },
+      {
+        "name": "rows",
+        "source": "dim:_m"
+      },
+      {
+        "name": "n_experts",
+        "source": "dim:n_routed_experts"
+      },
+      {
+        "name": "top_k",
+        "source": "dim:num_experts_per_tok"
+      },
+      {
+        "name": "n_group",
+        "source": "dim:router_num_groups"
+      },
+      {
+        "name": "topk_group",
+        "source": "dim:router_topk_group"
+      },
+      {
+        "name": "norm_topk_prob",
+        "source": "dim:router_norm_topk_prob"
+      },
+      {
+        "name": "routed_scaling_factor",
+        "source": "dim:routed_scaling_factor"
+      }
+    ]
   }
 }

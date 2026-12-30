@@ -11,7 +11,10 @@
     {
       "name": "input",
       "dtype": "fp32",
-      "shape": ["T", "E"],
+      "shape": [
+        "T",
+        "E"
+      ],
       "desc": "Token-major activation stream already arranged in merged-tile order"
     }
   ],
@@ -19,19 +22,62 @@
     {
       "name": "output",
       "dtype": "fp32",
-      "shape": ["T/M", "E*M"],
+      "shape": [
+        "T/M",
+        "E*M"
+      ],
       "desc": "Merged stream formed by grouping each contiguous run of merge_size^2 tokens"
     }
   ],
-  "dims": ["grid_h", "grid_w", "embed_dim", "merge_size"],
+  "dims": [
+    "grid_h",
+    "grid_w",
+    "embed_dim",
+    "merge_size"
+  ],
   "impl": {
     "function": "spatial_merge_contiguous_tiled",
     "c_declaration": "void spatial_merge_contiguous_tiled(const float *input, float *output, int grid_h, int grid_w, int embed_dim, int merge_size);",
-    "sources": ["src/kernels/vision_kernels.c"]
+    "sources": [
+      "src/kernels/vision_kernels.c"
+    ]
   },
   "tests": {
-    "unit": ["unittest/test_vision.py"],
+    "unit": [
+      "unittest/test_vision.py"
+    ],
     "oracle": "PyTorch contiguous tile reshape and spatial merge"
   },
-  "notes": "Merge contiguous groups of merge_size^2 tokens from an activation stream that already uses merged-tile traversal order."
+  "notes": "Merge contiguous groups of merge_size^2 tokens from an activation stream that already uses merged-tile traversal order.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "cast": "const float*",
+        "name": "input",
+        "source": "activation:input"
+      },
+      {
+        "cast": "float*",
+        "name": "output",
+        "source": "output:output"
+      },
+      {
+        "name": "grid_h",
+        "source": "dim:vision_grid_h"
+      },
+      {
+        "name": "grid_w",
+        "source": "dim:vision_grid_w"
+      },
+      {
+        "name": "embed_dim",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "merge_size",
+        "source": "dim:merge_size"
+      }
+    ]
+  }
 }

@@ -85,7 +85,9 @@
     ]
   },
   "tests": {
-    "unit": ["unittest/test_geglu.py"],
+    "unit": [
+      "unittest/test_geglu.py"
+    ],
     "parity": [
       {
         "kind": "pytorch",
@@ -95,5 +97,33 @@
       }
     ]
   },
-  "notes": "Exact GeGLU backward kernel for v7 training IR."
+  "notes": "Exact GeGLU backward kernel for v7 training IR.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "x",
+        "source": "activation:input",
+        "cast": "const float*"
+      },
+      {
+        "name": "d_out",
+        "source": "activation:d_output",
+        "cast": "const float*"
+      },
+      {
+        "name": "d_x",
+        "source": "output:d_input",
+        "cast": "float*"
+      },
+      {
+        "name": "tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "dim",
+        "source": "dim:intermediate_dim"
+      }
+    ]
+  }
 }

@@ -61,5 +61,28 @@
       }
     ]
   },
-  "notes": "Gemma4 assistant/MTP drafter layer scalar. This is intentionally separate from the main Gemma4 per-layer embedding kernel because the assistant path bridges from/to the backbone hidden stream."
+  "notes": "Gemma4 assistant/MTP drafter layer scalar. This is intentionally separate from the main Gemma4 per-layer embedding kernel because the assistant path bridges from/to the backbone hidden stream.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "cast": "float*",
+        "name": "hidden",
+        "source": "activation:hidden"
+      },
+      {
+        "cast": "const float*",
+        "name": "scale",
+        "source": "weight_f:layer_output_scale"
+      },
+      {
+        "name": "tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "embed_dim",
+        "source": "dim:embed_dim"
+      }
+    ]
+  }
 }

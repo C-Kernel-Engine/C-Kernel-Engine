@@ -10,37 +10,49 @@
     {
       "name": "accepted",
       "dtype": "i32",
-      "shape": [1],
+      "shape": [
+        1
+      ],
       "desc": "Acceptance flag produced by speculative_verify_greedy_f32."
     },
     {
       "name": "verified_token",
       "dtype": "i32",
-      "shape": [1],
+      "shape": [
+        1
+      ],
       "desc": "Token to emit: accepted draft token or authoritative target token."
     },
     {
       "name": "token_buffer",
       "dtype": "i32",
-      "shape": ["max_tokens"],
+      "shape": [
+        "max_tokens"
+      ],
       "desc": "Output token buffer updated in-place when capacity allows."
     },
     {
       "name": "token_count",
       "dtype": "i32",
-      "shape": [1],
+      "shape": [
+        1
+      ],
       "desc": "Number of committed output tokens, updated in-place."
     },
     {
       "name": "target_position",
       "dtype": "i32",
-      "shape": [1],
+      "shape": [
+        1
+      ],
       "desc": "Authoritative target decode position, advanced by one."
     },
     {
       "name": "draft_position",
       "dtype": "i32",
-      "shape": [1],
+      "shape": [
+        1
+      ],
       "desc": "Draft position synchronized to target position for the one-token milestone."
     }
   ],
@@ -48,23 +60,31 @@
     {
       "name": "accepted_count",
       "dtype": "i32",
-      "shape": [1],
+      "shape": [
+        1
+      ],
       "desc": "Number of accepted draft tokens, updated in-place."
     },
     {
       "name": "rejected_count",
       "dtype": "i32",
-      "shape": [1],
+      "shape": [
+        1
+      ],
       "desc": "Number of rejected draft tokens, updated in-place."
     }
   ],
   "scratch": [],
-  "dims": ["max_tokens"],
+  "dims": [
+    "max_tokens"
+  ],
   "params": [],
   "impl": {
     "function": "speculative_commit_one_i32",
     "c_declaration": "void speculative_commit_one_i32(int accepted, int verified_token, int *token_buffer, int *token_count, int max_tokens, int *target_position, int *draft_position, int *accepted_count, int *rejected_count);",
-    "sources": ["src/kernels/topk_kernels.c"]
+    "sources": [
+      "src/kernels/topk_kernels.c"
+    ]
   },
   "tests": {
     "parity": [
@@ -75,5 +95,52 @@
       }
     ]
   },
-  "notes": "First-stage speculative decode commit kernel. It commits exactly one verified token and keeps draft/target positions synchronized. Multi-token acceptance and KV rollback should be introduced as a separate widened contract."
+  "notes": "First-stage speculative decode commit kernel. It commits exactly one verified token and keeps draft/target positions synchronized. Multi-token acceptance and KV rollback should be introduced as a separate widened contract.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "accepted",
+        "source": "activation:accepted"
+      },
+      {
+        "name": "verified_token",
+        "source": "activation:verified_token"
+      },
+      {
+        "name": "token_buffer",
+        "source": "activation:token_buffer",
+        "cast": "int *"
+      },
+      {
+        "name": "token_count",
+        "source": "activation:token_count",
+        "cast": "int *"
+      },
+      {
+        "name": "max_tokens",
+        "source": "dim:max_tokens"
+      },
+      {
+        "name": "target_position",
+        "source": "activation:target_position",
+        "cast": "int *"
+      },
+      {
+        "name": "draft_position",
+        "source": "activation:draft_position",
+        "cast": "int *"
+      },
+      {
+        "name": "accepted_count",
+        "source": "output:accepted_count",
+        "cast": "int *"
+      },
+      {
+        "name": "rejected_count",
+        "source": "output:rejected_count",
+        "cast": "int *"
+      }
+    ]
+  }
 }

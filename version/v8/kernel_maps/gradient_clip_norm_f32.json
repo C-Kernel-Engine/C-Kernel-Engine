@@ -87,6 +87,23 @@
       }
     ]
   },
-  "notes": "FP32 gradient norm clip kernel."
+  "notes": "FP32 gradient norm clip kernel.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "grad",
+        "source": "output:grad",
+        "cast": "float*"
+      },
+      {
+        "name": "numel",
+        "source": "dim:numel"
+      },
+      {
+        "name": "max_norm",
+        "source": "runtime:max_grad_norm"
+      }
+    ]
+  }
 }
-

@@ -8,28 +8,78 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "d_out", "dtype": "fp32", "shape": ["R", "D"], "desc": "Gradient of gated attention output"},
-    {"name": "x", "dtype": "fp32", "shape": ["R", "D"], "desc": "Attention output rows"},
-    {"name": "gate", "dtype": "fp32", "shape": ["R", "D"], "desc": "Gate rows"}
+    {
+      "name": "d_out",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "D"
+      ],
+      "desc": "Gradient of gated attention output"
+    },
+    {
+      "name": "x",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "D"
+      ],
+      "desc": "Attention output rows"
+    },
+    {
+      "name": "gate",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "D"
+      ],
+      "desc": "Gate rows"
+    }
   ],
   "weights": [],
   "activations": [],
   "outputs": [
-    {"name": "d_x", "dtype": "fp32", "shape": ["R", "D"], "desc": "Gradient wrt attention output"},
-    {"name": "d_gate", "dtype": "fp32", "shape": ["R", "D"], "desc": "Gradient wrt gate rows"}
+    {
+      "name": "d_x",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "D"
+      ],
+      "desc": "Gradient wrt attention output"
+    },
+    {
+      "name": "d_gate",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "D"
+      ],
+      "desc": "Gradient wrt gate rows"
+    }
   ],
   "scratch": [],
-  "dims": ["R", "D"],
+  "dims": [
+    "R",
+    "D"
+  ],
   "params": [],
   "parallelization": {
-    "supported": ["row"],
-    "preferred": {"prefill": "row", "decode": "row"},
+    "supported": [
+      "row"
+    ],
+    "preferred": {
+      "prefill": "row",
+      "decode": "row"
+    },
     "strategies": [
       {
         "name": "row",
         "partition_dim": "R",
         "param_style": "range",
-        "range": {"min_chunk": 1},
+        "range": {
+          "min_chunk": 1
+        },
         "notes": "Each token row gradient can be computed independently."
       }
     ]
@@ -37,17 +87,29 @@
   "constraints": {
     "notes": "Backward for the fused qwen3.5 full-attention gate."
   },
-  "modes": {"inference": false, "training": true, "backward": true},
+  "modes": {
+    "inference": false,
+    "training": true,
+    "backward": true
+  },
   "impl": {
     "function": "attn_gate_sigmoid_mul_backward",
     "c_declaration": "void attn_gate_sigmoid_mul_backward(const float *d_out, const float *x, const float *gate, float *d_x, float *d_gate, int rows, int num_heads, int state_dim);",
-    "sources": ["src/kernels/hybrid_attention_kernels.c"],
+    "sources": [
+      "src/kernels/hybrid_attention_kernels.c"
+    ],
     "variants": [
-      {"name": "ref", "requires": [], "compile_flags": []}
+      {
+        "name": "ref",
+        "requires": [],
+        "compile_flags": []
+      }
     ]
   },
   "tests": {
-    "unit": ["unittest/test_attn_gate_sigmoid_mul.py"],
+    "unit": [
+      "unittest/test_attn_gate_sigmoid_mul.py"
+    ],
     "parity": [
       {
         "kind": "pytorch",
@@ -57,5 +119,47 @@
       }
     ]
   },
-  "notes": "Backward kernel for qwen3.5 full-attention gate sigmoid multiply."
+  "notes": "Backward kernel for qwen3.5 full-attention gate sigmoid multiply.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "d_out",
+        "source": "activation:d_out",
+        "cast": "const float*"
+      },
+      {
+        "name": "x",
+        "source": "activation:x",
+        "cast": "const float*"
+      },
+      {
+        "name": "gate",
+        "source": "activation:gate",
+        "cast": "const float*"
+      },
+      {
+        "name": "d_x",
+        "source": "output:d_x",
+        "cast": "float*"
+      },
+      {
+        "name": "d_gate",
+        "source": "output:d_gate",
+        "cast": "float*"
+      },
+      {
+        "name": "rows",
+        "source": "runtime:seq_len"
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "state_dim",
+        "source": "dim:head_dim"
+      }
+    ]
+  }
 }

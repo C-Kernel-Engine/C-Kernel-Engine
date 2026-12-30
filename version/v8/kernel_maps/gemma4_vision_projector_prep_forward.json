@@ -1,5 +1,9 @@
 {
-  "tests": {"unit": ["tests/test_v8_circuit_providers.py"]},
+  "tests": {
+    "unit": [
+      "tests/test_v8_circuit_providers.py"
+    ]
+  },
   "id": "gemma4_vision_projector_prep_forward",
   "op": "projector_prep",
   "variant": "fp32_scale_unit_rmsnorm",
@@ -54,5 +58,36 @@
     ]
   },
   "notes": "Gemma4V projector preparation: pool output is scaled by sqrt(embed_dim), then unit-gamma RMSNorm is applied before mm.input_projection.weight.",
-  "name": "gemma4_vision_projector_prep_forward"
+  "name": "gemma4_vision_projector_prep_forward",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "cast": "const float*",
+        "name": "input",
+        "source": "activation:input"
+      },
+      {
+        "cast": "float*",
+        "name": "output",
+        "source": "output:output"
+      },
+      {
+        "name": "tokens",
+        "source": "dim:rows"
+      },
+      {
+        "name": "dim",
+        "source": "dim:dim"
+      },
+      {
+        "name": "scale",
+        "source": "param:scale"
+      },
+      {
+        "name": "eps",
+        "source": "param:eps"
+      }
+    ]
+  }
 }

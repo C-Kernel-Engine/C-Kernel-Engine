@@ -81,5 +81,47 @@
     "unit": [
       "unittest/test_moe_relu2_expert.py"
     ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "hidden",
+        "source": "activation:hidden",
+        "cast": "const float*"
+      },
+      {
+        "name": "routed",
+        "source": "activation:routed",
+        "cast": "const float*"
+      },
+      {
+        "name": "shared_up",
+        "source": "weight:moe_shared_up",
+        "cast": "const void*"
+      },
+      {
+        "name": "shared_down",
+        "source": "weight:moe_shared_down",
+        "cast": "const void*"
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*"
+      },
+      {
+        "name": "rows",
+        "source": "dim:_m"
+      },
+      {
+        "name": "hidden_dim",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "intermediate_dim",
+        "source": "dim:moe_shared_expert_intermediate_size"
+      }
+    ]
   }
 }

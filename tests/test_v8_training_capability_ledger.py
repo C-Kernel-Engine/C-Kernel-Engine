@@ -69,6 +69,19 @@ class TrainingCapabilityLedgerTests(unittest.TestCase):
             self.assertIn(name, ledger["inference_bindings"]["bf16-tagged"]["paired"])
         self.assertIn("silu_bf16_checked", ledger["inference_bindings"]["bf16-tagged"]["paired"])
 
+    def test_decoder_exclusion_requires_a_frozen_external_boundary(self):
+        name = "decoder_features_sequence_checked_f32"
+        inventory = self.ledger.inventory()
+        row = next(r for r in inventory["providers"] if r["id"] == name)
+        self.assertIn("stop-gradient", row["gradient_exclusion"])
+        import json
+        provider = json.loads((self.ledger.ROOT / row["map"]).read_text())
+        self.assertEqual(provider["training_contract"]["frozen_forward"], {
+            "inputs": "nondifferentiable", "outputs": "stop_gradient", "parameters": "external_frozen",
+        })
+        self.assertEqual([p["dtype"] for p in provider["inputs"]], ["i32"])
+        self.assertFalse(provider.get("weights"))
+
     def test_missing_provider_mode_and_test_path_are_rejected(self):
         validate = self.ledger.validate_training_references
         row = dict(id="dx", declared_backward=False, test_paths=[])

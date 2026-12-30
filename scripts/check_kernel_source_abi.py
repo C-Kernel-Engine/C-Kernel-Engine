@@ -221,6 +221,9 @@ def main():
     if bindings or not index:
         raise ValueError(f"every public kernel needs a direct map ({len(bindings)} unmatched)")
     rows = live_maps(Path(scan.REGISTRY))
+    missing = [row["id"] for row in rows if not row.get("call_abi")]
+    if missing:
+        raise ValueError(f"missing map-owned call ABI: {missing}")
     plan = binding_plan(rows, definitions, bindings)
     groups = defaultdict(dict)
     known = defaultdict(set)

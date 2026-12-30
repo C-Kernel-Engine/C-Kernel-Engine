@@ -8,18 +8,60 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "A", "dtype": "fp32", "shape": ["M", "K"], "desc": "Input matrix [M, K] (row-major)"},
-    {"name": "B", "dtype": "fp32", "shape": ["N", "K"], "desc": "Weight matrix [N, K] (row-major, stored transposed)"},
-    {"name": "bias", "dtype": "fp32", "shape": ["N"], "optional": true, "desc": "Bias vector [N] (or NULL for no bias)"}
+    {
+      "name": "A",
+      "dtype": "fp32",
+      "shape": [
+        "M",
+        "K"
+      ],
+      "desc": "Input matrix [M, K] (row-major)"
+    },
+    {
+      "name": "B",
+      "dtype": "fp32",
+      "shape": [
+        "N",
+        "K"
+      ],
+      "desc": "Weight matrix [N, K] (row-major, stored transposed)"
+    },
+    {
+      "name": "bias",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "optional": true,
+      "desc": "Bias vector [N] (or NULL for no bias)"
+    }
   ],
   "outputs": [
-    {"name": "C", "dtype": "fp32", "shape": ["M", "N"], "desc": "Output matrix [M, N] = A @ B + bias"}
+    {
+      "name": "C",
+      "dtype": "fp32",
+      "shape": [
+        "M",
+        "N"
+      ],
+      "desc": "Output matrix [M, N] = A @ B + bias"
+    }
   ],
   "scratch": [],
-  "dims": ["M", "N", "K"],
+  "dims": [
+    "M",
+    "N",
+    "K"
+  ],
   "parallelization": {
-    "supported": ["output", "feature"],
-    "preferred": {"prefill": "output", "decode": "feature"},
+    "supported": [
+      "output",
+      "feature"
+    ],
+    "preferred": {
+      "prefill": "output",
+      "decode": "feature"
+    },
     "strategies": [
       {
         "name": "output",
@@ -36,22 +78,53 @@
     ]
   },
   "constraints": {
-    "alignment": {"K": 64, "N": 64},
+    "alignment": {
+      "K": 64,
+      "N": 64
+    },
     "notes": "GEMM nt: C = A @ B^T. B is stored as [N, K] row-major. K and N should be multiples of 64."
   },
   "impl": {
     "function": "gemm_blocked_serial",
     "c_declaration": "void gemm_blocked_serial(const float *A, const float *B, const float *bias, float *C, int M, int N, int K);",
-    "sources": ["src/kernels/gemm_kernels.c"],
+    "sources": [
+      "src/kernels/gemm_kernels.c"
+    ],
     "variants": [
-      {"name": "avx512", "requires": ["avx512f", "fma"], "compile_flags": ["-mavx512f", "-mfma"]},
-      {"name": "avx", "requires": ["avx"], "compile_flags": ["-mavx"]},
-      {"name": "ref", "requires": [], "compile_flags": []}
+      {
+        "name": "avx512",
+        "requires": [
+          "avx512f",
+          "fma"
+        ],
+        "compile_flags": [
+          "-mavx512f",
+          "-mfma"
+        ]
+      },
+      {
+        "name": "avx",
+        "requires": [
+          "avx"
+        ],
+        "compile_flags": [
+          "-mavx"
+        ]
+      },
+      {
+        "name": "ref",
+        "requires": [],
+        "compile_flags": []
+      }
     ]
   },
   "tests": {
-    "unit": ["unittest/test_gemm.py"],
-    "bench": ["unittest/test_provider_matrix.py"],
+    "unit": [
+      "unittest/test_gemm.py"
+    ],
+    "bench": [
+      "unittest/test_provider_matrix.py"
+    ],
     "parity": [
       {
         "kind": "numpy",
@@ -61,5 +134,41 @@
       }
     ]
   },
-  "notes": "General matrix multiplication: C = A @ B^T + bias. This is the 'nt' variant; weights are stored as [N, K]. Used for projection layers in transformer blocks."
+  "notes": "General matrix multiplication: C = A @ B^T + bias. This is the 'nt' variant; weights are stored as [N, K]. Used for projection layers in transformer blocks.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "A",
+        "source": "activation:a",
+        "cast": "const float*"
+      },
+      {
+        "name": "B",
+        "source": "weight:_first_weight"
+      },
+      {
+        "name": "bias",
+        "source": "weight_f:_bias"
+      },
+      {
+        "name": "C",
+        "source": "output:c",
+        "cast": "float*"
+      },
+      {
+        "name": "M",
+        "source": "dim:_m"
+      },
+      {
+        "name": "N",
+        "source": "dim:_output_dim"
+      },
+      {
+        "name": "K",
+        "source": "dim:_input_dim"
+      }
+    ],
+    "last_token_dispatch": "preserve_provider"
+  }
 }

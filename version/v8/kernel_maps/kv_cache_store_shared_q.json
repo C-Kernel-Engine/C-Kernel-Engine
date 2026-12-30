@@ -10,7 +10,10 @@
     {
       "name": "q",
       "dtype": "fp32",
-      "shape": ["num_heads", "head_dim"],
+      "shape": [
+        "num_heads",
+        "head_dim"
+      ],
       "desc": "Post-RoPE Q tensor used as both K and V for the current decode token"
     }
   ],
@@ -18,19 +21,36 @@
     {
       "name": "kv_cache_k",
       "dtype": "fp32",
-      "shape": ["num_layers", "num_heads", "max_seq_len", "head_dim"]
+      "shape": [
+        "num_layers",
+        "num_heads",
+        "max_seq_len",
+        "head_dim"
+      ]
     },
     {
       "name": "kv_cache_v",
       "dtype": "fp32",
-      "shape": ["num_layers", "num_heads", "max_seq_len", "head_dim"]
+      "shape": [
+        "num_layers",
+        "num_heads",
+        "max_seq_len",
+        "head_dim"
+      ]
     }
   ],
-  "dims": ["num_heads", "head_dim", "num_layers", "max_seq_len"],
+  "dims": [
+    "num_heads",
+    "head_dim",
+    "num_layers",
+    "max_seq_len"
+  ],
   "impl": {
     "function": "kv_cache_store_shared_q",
     "c_declaration": "void kv_cache_store_shared_q(float *kv_cache_k, float *kv_cache_v, const float *q, int layer, int pos, int num_heads, int head_dim, int max_seq_len);",
-    "sources": ["src/kernels/kv_cache_kernels.c"]
+    "sources": [
+      "src/kernels/kv_cache_kernels.c"
+    ]
   },
   "tests": {
     "parity": [
@@ -41,5 +61,45 @@
       }
     ]
   },
-  "notes": "Gemma4 assistant q-only decode cache store. The same post-RoPE Q row is written into K and V cache."
+  "notes": "Gemma4 assistant q-only decode cache store. The same post-RoPE Q row is written into K and V cache.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "cast": "float*",
+        "name": "kv_cache_k",
+        "source": "runtime:kv_cache_k_layer"
+      },
+      {
+        "cast": "float*",
+        "name": "kv_cache_v",
+        "source": "runtime:kv_cache_v_layer"
+      },
+      {
+        "cast": "const float*",
+        "name": "q",
+        "source": "scratch:q_scratch"
+      },
+      {
+        "name": "layer",
+        "source": "runtime:layer"
+      },
+      {
+        "name": "pos",
+        "source": "runtime:pos"
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "max_seq_len",
+        "source": "dim:max_seq_len"
+      }
+    ]
+  }
 }

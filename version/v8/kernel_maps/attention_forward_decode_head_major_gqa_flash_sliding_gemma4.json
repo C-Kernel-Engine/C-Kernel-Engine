@@ -99,5 +99,58 @@
   },
   "notes": "Gemma4 no-scale decode sliding-window attention. Gemma4 uses attention_scale=1.0 in llama.cpp, not 1/sqrt(head_dim).",
   "name": "attention_forward_decode_head_major_gqa_flash_sliding_gemma4",
-  "_source_file": "attention_forward_decode_head_major_gqa_flash_sliding_gemma4.json"
+  "_source_file": "attention_forward_decode_head_major_gqa_flash_sliding_gemma4.json",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "cast": "const float*",
+        "name": "q_token",
+        "source": "scratch:q_scratch"
+      },
+      {
+        "cast": "const float*",
+        "name": "k_cache",
+        "source": "runtime:kv_cache_k_layer"
+      },
+      {
+        "cast": "const float*",
+        "name": "v_cache",
+        "source": "runtime:kv_cache_v_layer"
+      },
+      {
+        "cast": "float*",
+        "name": "out_token",
+        "source": "output:out"
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "dim:num_kv_heads"
+      },
+      {
+        "name": "kv_tokens",
+        "source": "runtime:kv_tokens"
+      },
+      {
+        "name": "cache_capacity",
+        "source": "dim:max_seq_len"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "sliding_window",
+        "source": "dim:sliding_window"
+      }
+    ]
+  }
 }

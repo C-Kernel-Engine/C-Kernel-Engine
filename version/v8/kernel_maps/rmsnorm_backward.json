@@ -110,7 +110,9 @@
     ]
   },
   "tests": {
-    "unit": ["unittest/test_rmsnorm.py"],
+    "unit": [
+      "unittest/test_rmsnorm.py"
+    ],
     "parity": [
       {
         "kind": "pytorch",
@@ -120,6 +122,52 @@
       }
     ]
   },
-  "notes": "RMSNorm backward kernel for v7 training IR."
+  "notes": "RMSNorm backward kernel for v7 training IR.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "d_output",
+        "source": "activation:d_output",
+        "cast": "const float*"
+      },
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const float*"
+      },
+      {
+        "name": "gamma",
+        "source": "weight_f:gamma",
+        "cast": "const float*"
+      },
+      {
+        "name": "rstd_cache",
+        "source": "activation:rstd_cache",
+        "cast": "const float*"
+      },
+      {
+        "name": "d_input",
+        "source": "output:d_input",
+        "cast": "float*"
+      },
+      {
+        "name": "d_gamma",
+        "source": "output:d_gamma",
+        "cast": "float*"
+      },
+      {
+        "name": "tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "d_model",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "aligned_embed_dim",
+        "source": "dim:aligned_embed_dim"
+      }
+    ]
+  }
 }
-

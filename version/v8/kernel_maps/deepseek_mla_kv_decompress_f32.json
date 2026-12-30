@@ -85,5 +85,50 @@
       }
     ]
   },
-  "notes": "Scalar reference for DeepSeek/Kimi MLA KV LoRA decompress after kv_a_layernorm: kv_b_proj expands compressed KV, then splits into k_nope and value heads."
+  "notes": "Scalar reference for DeepSeek/Kimi MLA KV LoRA decompress after kv_a_layernorm: kv_b_proj expands compressed KV, then splits into k_nope and value heads.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "compressed_kv",
+        "source": "activation:compressed_kv",
+        "cast": "const float*"
+      },
+      {
+        "name": "kv_b_proj",
+        "source": "weight:mla_kv_b_proj",
+        "cast": "const float*"
+      },
+      {
+        "name": "k_nope",
+        "source": "output:k_nope",
+        "cast": "float*"
+      },
+      {
+        "name": "value",
+        "source": "output:value",
+        "cast": "float*"
+      },
+      {
+        "name": "tokens",
+        "source": "dim:_m"
+      },
+      {
+        "name": "heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "kv_lora_rank",
+        "source": "dim:kv_lora_rank"
+      },
+      {
+        "name": "qk_nope_dim",
+        "source": "dim:qk_nope_head_dim"
+      },
+      {
+        "name": "v_dim",
+        "source": "dim:v_head_dim"
+      }
+    ]
+  }
 }

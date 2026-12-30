@@ -87,6 +87,23 @@
       }
     ]
   },
-  "notes": "FP32 in-place gradient scale kernel."
+  "notes": "FP32 in-place gradient scale kernel.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "grad",
+        "source": "output:grad",
+        "cast": "float*"
+      },
+      {
+        "name": "numel",
+        "source": "dim:numel"
+      },
+      {
+        "name": "scale",
+        "source": "runtime:grad_scale"
+      }
+    ]
+  }
 }
-
