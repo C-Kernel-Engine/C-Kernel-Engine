@@ -61,29 +61,7 @@
         "prototype": "int ck_audio_conv1d_checked_execute(const float *input, size_t input_elements, size_t input_stride, const float *weight, size_t weight_elements, const float *bias, size_t bias_elements, float *output, size_t output_elements, size_t output_stride, float *scratch, size_t scratch_elements, size_t input_channels, size_t output_channels, size_t input_frames, size_t kernel_size, size_t stride, size_t padding, size_t dilation, size_t output_frames, ck_audio_conv1d_scan scan, ck_audio_conv1d_compute_fn compute, void *compute_context);"
       }
     },
-    "src/kernels/audio_kernels.c": {
-      "audio_wav_decode_memory_pcm16_mono_f32": {
-        "role": "conversion",
-        "target": "haswell",
-        "prototype": "int audio_wav_decode_memory_pcm16_mono_f32(const uint8_t *bytes, size_t byte_count, float *mono, int mono_capacity, CKAudioWavInfo *info);"
-      },
-      "audio_wav_decode_pcm16_mono_f32": {
-        "role": "conversion",
-        "target": "haswell",
-        "prototype": "int audio_wav_decode_pcm16_mono_f32(const uint8_t *bytes, size_t byte_count, const CKAudioWavInfo *info, float *mono, int mono_capacity);"
-      },
-      "audio_wav_parse_memory": {
-        "role": "conversion",
-        "target": "haswell",
-        "prototype": "int audio_wav_parse_memory(const uint8_t *bytes, size_t byte_count, CKAudioWavInfo *info);"
-      }
-    },
     "src/kernels/axpy_kernels.c": {
-      "ck_moe_q4k_reuse_stats": {
-        "role": "introspection",
-        "target": "haswell",
-        "prototype": "void ck_moe_q4k_reuse_stats(uint64_t *assignments, uint64_t *distinct, uint64_t *pack_calls, uint64_t *packed_bytes, uint64_t *reuse_calls, uint64_t *fallbacks);"
-      },
       "ck_moe_q4k_reuse_stats_reset": {
         "role": "introspection",
         "target": "haswell",
@@ -452,13 +430,6 @@
         "role": "compute",
         "target": "sapphirerapids",
         "prototype": "void ck_q80_contract_four_rows(const float *A, const void *B, const float *bias, float *C, int N, int K);"
-      }
-    },
-    "src/kernels/kokoro_shape_bounds.c": {
-      "ck_kokoro_plan_shape_v8": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "int ck_kokoro_plan_shape_v8(const int32_t *durations, size_t phoneme_count, const CKKokoroShapeLimitsV8 *limits, CKKokoroShapeV8 *shape);"
       }
     },
     "src/kernels/rwkv7_decode.c": {

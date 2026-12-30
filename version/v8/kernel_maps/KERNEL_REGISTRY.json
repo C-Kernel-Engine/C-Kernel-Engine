@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 1475,
+      "total": 1480,
       "by_op": {
         "activation_train_bf16_backward": 1,
         "activation_train_bf16_forward": 1,
@@ -421,6 +421,7 @@
         "residual_add": 2,
         "residual_add_bf16_checked": 1,
         "residual_save": 1,
+        "reuse_counters": 1,
         "rms_bf16_weight_checked": 1,
         "rms_pair_concat_rows_checked": 1,
         "rms_prefix_checked": 1,
@@ -525,6 +526,7 @@
         "speculative_commit_or_reject": 1,
         "speculative_prefix_bf16_checked": 1,
         "speculative_verify_greedy": 1,
+        "speech_shape": 1,
         "split_q_gate": 1,
         "split_q_gate_backward": 1,
         "split_qkv_packed_head_major": 1,
@@ -580,6 +582,8 @@
         "video_spatial_conv2d_bf16_checked": 1,
         "video_temporal_stride_bf16_checked": 1,
         "vision_patchify": 2,
+        "wav_decode": 2,
+        "wav_parse": 1,
         "weight_pack": 2,
         "weighted_sum": 1,
         "wide_read_rms_checked": 1,
@@ -59172,6 +59176,129 @@
       "_source_file": "audio_upsample_nearest_channel_major_f32_checked.json"
     },
     {
+      "id": "audio_wav_decode_memory_pcm16_mono_f32",
+      "op": "wav_decode",
+      "operation_interface": "wav_decode.audio_wav_decode_memory_pcm16_mono_f32.v1",
+      "variant": "audio_wav_decode_memory_pcm16_mono_f32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "audio_wav_decode_memory_pcm16_mono_f32",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "u8",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "bytes",
+          "dtype": "u8",
+          "shape": [
+            "byte_count"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "mono",
+          "dtype": "fp32",
+          "shape": [
+            "mono_capacity"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "info",
+          "dtype": "CKAudioWavInfo",
+          "shape": [
+            "1"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "byte_count",
+        "mono_capacity"
+      ],
+      "params": [],
+      "impl": {
+        "function": "audio_wav_decode_memory_pcm16_mono_f32",
+        "c_declaration": "int audio_wav_decode_memory_pcm16_mono_f32(const uint8_t *bytes, size_t byte_count, float *mono, int mono_capacity, CKAudioWavInfo *info);",
+        "sources": [
+          "src/kernels/audio_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "bytes",
+            "cast": "const uint8_t *",
+            "source": "activation:bytes",
+            "ports": [
+              "input:bytes"
+            ]
+          },
+          {
+            "name": "byte_count",
+            "source": "dim:byte_count"
+          },
+          {
+            "name": "mono",
+            "cast": "float *",
+            "source": "output:mono",
+            "ports": [
+              "output:mono"
+            ]
+          },
+          {
+            "name": "mono_capacity",
+            "source": "dim:mono_capacity"
+          },
+          {
+            "name": "info",
+            "cast": "CKAudioWavInfo *",
+            "source": "output:info",
+            "ports": [
+              "output:info"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_records_leaf_replay.py"
+        ],
+        "oracle": "Independent record reference in tests/test_v8_records_leaf_replay.py::test_records_leaf[audio_wav_decode_memory_pcm16_mono_f32]"
+      },
+      "name": "audio_wav_decode_memory_pcm16_mono_f32",
+      "_source_file": "audio_wav_decode_memory_pcm16_mono_f32.json"
+    },
+    {
       "id": "audio_wav_decode_memory_pcm16_mono_window_f32",
       "op": "audio_wav_decode",
       "variant": "riff_wave_pcm16_window_parse_channel_mean_fp32",
@@ -59295,6 +59422,227 @@
       },
       "name": "audio_wav_decode_memory_pcm16_mono_window_f32",
       "_source_file": "audio_wav_decode_memory_pcm16_mono_window_f32.json"
+    },
+    {
+      "id": "audio_wav_decode_pcm16_mono_f32",
+      "op": "wav_decode",
+      "operation_interface": "wav_decode.audio_wav_decode_pcm16_mono_f32.v1",
+      "variant": "audio_wav_decode_pcm16_mono_f32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "audio_wav_decode_pcm16_mono_f32",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "u8",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "bytes",
+          "dtype": "u8",
+          "shape": [
+            "byte_count"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "info",
+          "dtype": "CKAudioWavInfo",
+          "shape": [
+            "1"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "mono",
+          "dtype": "fp32",
+          "shape": [
+            "mono_capacity"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "byte_count",
+        "mono_capacity"
+      ],
+      "params": [],
+      "impl": {
+        "function": "audio_wav_decode_pcm16_mono_f32",
+        "c_declaration": "int audio_wav_decode_pcm16_mono_f32(const uint8_t *bytes, size_t byte_count, const CKAudioWavInfo *info, float *mono, int mono_capacity);",
+        "sources": [
+          "src/kernels/audio_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "bytes",
+            "cast": "const uint8_t *",
+            "source": "activation:bytes",
+            "ports": [
+              "input:bytes"
+            ]
+          },
+          {
+            "name": "byte_count",
+            "source": "dim:byte_count"
+          },
+          {
+            "name": "info",
+            "cast": "const CKAudioWavInfo *",
+            "source": "activation:info",
+            "ports": [
+              "input:info"
+            ]
+          },
+          {
+            "name": "mono",
+            "cast": "float *",
+            "source": "output:mono",
+            "ports": [
+              "output:mono"
+            ]
+          },
+          {
+            "name": "mono_capacity",
+            "source": "dim:mono_capacity"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_records_leaf_replay.py"
+        ],
+        "oracle": "Independent record reference in tests/test_v8_records_leaf_replay.py::test_records_leaf[audio_wav_decode_pcm16_mono_f32]"
+      },
+      "name": "audio_wav_decode_pcm16_mono_f32",
+      "_source_file": "audio_wav_decode_pcm16_mono_f32.json"
+    },
+    {
+      "id": "audio_wav_parse_memory",
+      "op": "wav_parse",
+      "operation_interface": "wav_parse.audio_wav_parse_memory.v1",
+      "variant": "audio_wav_parse_memory",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "audio_wav_parse_memory",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "u8",
+        "output": "CKAudioWavInfo"
+      },
+      "inputs": [
+        {
+          "name": "bytes",
+          "dtype": "u8",
+          "shape": [
+            "byte_count"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "info",
+          "dtype": "CKAudioWavInfo",
+          "shape": [
+            "1"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "byte_count"
+      ],
+      "params": [],
+      "impl": {
+        "function": "audio_wav_parse_memory",
+        "c_declaration": "int audio_wav_parse_memory(const uint8_t *bytes, size_t byte_count, CKAudioWavInfo *info);",
+        "sources": [
+          "src/kernels/audio_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "bytes",
+            "cast": "const uint8_t *",
+            "source": "activation:bytes",
+            "ports": [
+              "input:bytes"
+            ]
+          },
+          {
+            "name": "byte_count",
+            "source": "dim:byte_count"
+          },
+          {
+            "name": "info",
+            "cast": "CKAudioWavInfo *",
+            "source": "output:info",
+            "ports": [
+              "output:info"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_records_leaf_replay.py"
+        ],
+        "oracle": "Independent record reference in tests/test_v8_records_leaf_replay.py::test_records_leaf[audio_wav_parse_memory]"
+      },
+      "name": "audio_wav_parse_memory",
+      "_source_file": "audio_wav_parse_memory.json"
     },
     {
       "id": "audio_whisper_log_mel_from_power_f32",
@@ -67784,6 +68132,124 @@
       "_source_file": "ck_gemm_nt_head_major_q8_0.json"
     },
     {
+      "id": "ck_kokoro_plan_shape_v8",
+      "op": "speech_shape",
+      "operation_interface": "speech_shape.ck_kokoro_plan_shape_v8.v1",
+      "variant": "ck_kokoro_plan_shape_v8",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_kokoro_plan_shape_v8",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "CKKokoroShapeLimitsV8",
+        "output": "CKKokoroShapeV8"
+      },
+      "inputs": [
+        {
+          "name": "durations",
+          "dtype": "int32",
+          "shape": [
+            "phoneme_count"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "limits",
+          "dtype": "CKKokoroShapeLimitsV8",
+          "shape": [
+            "1"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "shape",
+          "dtype": "CKKokoroShapeV8",
+          "shape": [
+            "1"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "phoneme_count"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_kokoro_plan_shape_v8",
+        "c_declaration": "int ck_kokoro_plan_shape_v8(const int32_t *durations, size_t phoneme_count, const CKKokoroShapeLimitsV8 *limits, CKKokoroShapeV8 *shape);",
+        "sources": [
+          "src/kernels/kokoro_shape_bounds.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "durations",
+            "cast": "const int32_t *",
+            "source": "activation:durations",
+            "ports": [
+              "input:durations"
+            ]
+          },
+          {
+            "name": "phoneme_count",
+            "source": "dim:phoneme_count"
+          },
+          {
+            "name": "limits",
+            "cast": "const CKKokoroShapeLimitsV8 *",
+            "source": "activation:limits",
+            "ports": [
+              "input:limits"
+            ]
+          },
+          {
+            "name": "shape",
+            "cast": "CKKokoroShapeV8 *",
+            "source": "output:shape",
+            "ports": [
+              "output:shape"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_records_leaf_replay.py"
+        ],
+        "oracle": "Independent record reference in tests/test_v8_records_leaf_replay.py::test_records_leaf[ck_kokoro_plan_shape_v8]"
+      },
+      "name": "ck_kokoro_plan_shape_v8",
+      "_source_file": "ck_kokoro_plan_shape_v8.json"
+    },
+    {
       "id": "ck_layernorm_row_fixed_chunk4_f32",
       "op": "layernorm",
       "operation_interface": "layernorm.ck_layernorm_row_fixed_chunk4_f32.v1",
@@ -67967,6 +68433,177 @@
       },
       "name": "ck_layernorm_row_fixed_chunk4_f32",
       "_source_file": "ck_layernorm_row_fixed_chunk4_f32.json"
+    },
+    {
+      "id": "ck_moe_q4k_reuse_stats",
+      "op": "reuse_counters",
+      "operation_interface": "reuse_counters.ck_moe_q4k_reuse_stats.v1",
+      "variant": "ck_moe_q4k_reuse_stats",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_moe_q4k_reuse_stats",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q4_k",
+        "activation": "int32",
+        "output": "uint64"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "assignments",
+          "dtype": "uint64",
+          "shape": [
+            "1"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "distinct",
+          "dtype": "uint64",
+          "shape": [
+            "1"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "pack_calls",
+          "dtype": "uint64",
+          "shape": [
+            "1"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "packed_bytes",
+          "dtype": "uint64",
+          "shape": [
+            "1"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "reuse_calls",
+          "dtype": "uint64",
+          "shape": [
+            "1"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "fallbacks",
+          "dtype": "uint64",
+          "shape": [
+            "1"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "ck_moe_q4k_reuse_stats",
+        "c_declaration": "void ck_moe_q4k_reuse_stats(uint64_t *assignments, uint64_t *distinct, uint64_t *pack_calls, uint64_t *packed_bytes, uint64_t *reuse_calls, uint64_t *fallbacks);",
+        "sources": [
+          "src/kernels/axpy_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "assignments",
+            "cast": "uint64_t *",
+            "source": "output:assignments",
+            "ports": [
+              "output:assignments"
+            ]
+          },
+          {
+            "name": "distinct",
+            "cast": "uint64_t *",
+            "source": "output:distinct",
+            "ports": [
+              "output:distinct"
+            ]
+          },
+          {
+            "name": "pack_calls",
+            "cast": "uint64_t *",
+            "source": "output:pack_calls",
+            "ports": [
+              "output:pack_calls"
+            ]
+          },
+          {
+            "name": "packed_bytes",
+            "cast": "uint64_t *",
+            "source": "output:packed_bytes",
+            "ports": [
+              "output:packed_bytes"
+            ]
+          },
+          {
+            "name": "reuse_calls",
+            "cast": "uint64_t *",
+            "source": "output:reuse_calls",
+            "ports": [
+              "output:reuse_calls"
+            ]
+          },
+          {
+            "name": "fallbacks",
+            "cast": "uint64_t *",
+            "source": "output:fallbacks",
+            "ports": [
+              "output:fallbacks"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_records_leaf_replay.py"
+        ],
+        "oracle": "Independent record reference in tests/test_v8_records_leaf_replay.py::test_records_leaf[ck_moe_q4k_reuse_stats]"
+      },
+      "name": "ck_moe_q4k_reuse_stats",
+      "_source_file": "ck_moe_q4k_reuse_stats.json"
     },
     {
       "id": "ck_muse_attention_compiled",
