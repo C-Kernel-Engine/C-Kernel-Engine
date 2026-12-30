@@ -88,7 +88,7 @@ def gradient_cases(root):
     for line in path.read_text().splitlines():
         fwd, rule, bwd, test = line.split("\t")
         key = (fwd, rule, bwd)
-        if key in result or not all(key) or not test:
+        if key in result or not all(key) or not test or test == "-":
             raise ValueError(f"invalid gradient replay {line}")
         result[key] = test
     return result
@@ -111,7 +111,7 @@ def check_gradients(root, providers, index):
     if expected != cases.keys():
         raise ValueError(f"gradient replay inventory mismatch {expected ^ cases.keys()}")
     for (fwd, rule, bwd), test in cases.items():
-        if test != "-" and not {sources[fwd], sources[bwd]} <= set(index.get(test, [])):
+        if not {sources[fwd], sources[bwd]} <= set(index.get(test, [])):
             raise ValueError(f"unindexed training pair {fwd} -> {rule} -> {bwd}")
     return cases
 
@@ -130,7 +130,7 @@ def verify_gradients(cases, nodes, observations, revision):
                     seen[row["test"], (fwd, rule, bwd)] = build["build"]
     results = []
     for edge, test in cases.items():
-        if test == "-" or test not in nodes:
+        if test not in nodes:
             continue
         digest = seen.get((test, edge))
         if not digest:
@@ -143,8 +143,11 @@ def check_changes(old_cases, new_cases, old_bindings, new_bindings, required, *,
                   old_requests=(), retained_reductions=()):
     """Keep historical gaps visible. Every new binding needs evidence immediately."""
     for edge, test in new_cases.items():
-        if test == "-" and old_cases.get(edge) != "-":
+        if test == "-":
             raise ValueError(f"new training pair requires a generated gradient replay {edge}")
+    for fwd, rule, bwd in old_cases:
+        if not any(edge[0] == fwd and edge[2] == bwd for edge in new_cases):
+            raise ValueError(f"lost training provider pair {fwd} -> {bwd}")
     for provider in retained_reductions:
         if ("reduction", provider) not in required:
             raise ValueError(f"lost reduction replay for {provider}")

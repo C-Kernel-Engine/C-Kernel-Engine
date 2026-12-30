@@ -79,6 +79,49 @@ def save(directory, revision, node, builds, seconds, clean_checkout):
     Path(tmp.name).replace(directory / (key + ".json"))
 
 
+def training_observation(ir, events, library, emitted, *, registry=None, rules=None):
+    """Join one completed native X-Ray step to its exact forward references."""
+    if not events or events[-1] != (2, 0) or events.count((2, 0)) != 1:
+        raise ValueError("expected one completed training step")
+    positions = {event: index for index, event in enumerate(events)}
+    forward = {op["op_id"]: op["kernel_id"] for op in ir["forward"]}
+    edges = []
+    providers = dict(emitted)
+    if registry is not None:
+        # Older training lowerings call linked engine symbols directly. Require
+        # both the executed operation IDs and imports of the mapped functions.
+        kernels = {item["id"]: item for item in registry["kernels"]}
+        symbols = subprocess.check_output(["nm", "-D", "-u", str(library)], text=True)
+        imports = {line.split()[-1] for line in symbols.splitlines() if line.strip()}
+        linked = set()
+    for op in ir["backward"]:
+        rule = op.get("grad_rule")
+        if not rule or op["op"] == "grad_accumulate":
+            continue
+        ref = op["forward_ref"]
+        first = positions.get((0, ref))
+        last = positions.get((1, op["op_id"]))
+        if first is None or last is None or first >= last:
+            continue
+        fwd, bwd = forward[ref], op["kernel_id"]
+        managed = rules["training_provider_rules"].get(fwd, []) if registry is not None else []
+        if rule in ([managed] if isinstance(managed, str) else managed):
+            for kid, event in ((fwd, (0, ref)), (bwd, (1, op["op_id"]))):
+                if kid in emitted or event in linked:
+                    continue
+                item = kernels[kid]
+                if item["impl"]["function"] not in imports:
+                    raise ValueError(f"missing native training symbol for {kid}")
+                entry = providers.setdefault(kid, dict(
+                    map="version/v8/kernel_maps/" + item["_source_file"],
+                    sources=sorted(item["impl"]["sources"]), calls=0, scalar_bindings=[]))
+                entry["calls"] += 1
+                linked.add(event)
+        if fwd in providers and bwd in providers:
+            edges.append((fwd, rule, bwd))
+    return providers, hashlib.sha256(library.read_bytes()).hexdigest(), edges
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
