@@ -1,20 +1,20 @@
 <!-- TITLE: v8 Training Kernel Capability Ledger -->
 <h1>v8 training kernel capability ledger</h1>
-<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>a270a8df97ab62abc8be86c8b1d88c96af50605705a218e578269c587abc0296</code>; provider maps: 1447.</p>
+<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>f5192aff97fefc05c9c60256927d6149e801f56e48185162a09022257a6e0cda</code>; provider maps: 1454.</p>
 <p>This is a <strong>map inventory, not a training PASS</strong>. A backward declaration means a backward provider is registered; it does not prove matching geometry, selection by a generated circuit, or executed PyTorch parity. BF16-tagged includes storage or arithmetic tags. Quantized forward maps do not imply quantized-base gradients or QLoRA support. Direct executed evidence: <code>NOT_MEASURED_BY_MAP_INVENTORY</code>.</p>
 <p><strong>What gets a gradient?</strong> The six raw GGML GEMM backward providers compute the input gradient <code>dX = dY @ W</code> with frozen weights. The separate <code>packed_projection_backward</code> provider uses the formats listed below for generated LoRA. The base stays frozen while the FP32 adapters learn. See <code>tests/test_v8_provider_gradients.py</code> for direct kernel checks and <code>tests/test_v8_packed_lora_training.py</code> for generated training checks.</p>
 <p><strong>Authoring, lowering, and execution are separate.</strong> The public <code>cke.nn</code> module list below comes from its Python source. A class existing there does not establish that v8 can lower it, select a backward provider, or certify a generated training run. Exact kernel-map operation names are not automatically equivalent to Python modules.</p>
 <table class="table"><thead><tr><th>Dtype family</th><th>Provider maps</th><th>Forward or unspecified</th><th>Declared training forward</th><th>Declared backward</th><th>Backward-named without mode</th><th>Maps with registered tests</th></tr></thead><tbody>
-<tr><td>fp32-tagged</td><td>691</td><td>612</td><td>36</td><td>79</td><td>0</td><td>691</td></tr>
-<tr><td>bf16-tagged</td><td>309</td><td>277</td><td>7</td><td>32</td><td>0</td><td>309</td></tr>
+<tr><td>fp32-tagged</td><td>697</td><td>618</td><td>36</td><td>79</td><td>0</td><td>697</td></tr>
+<tr><td>bf16-tagged</td><td>310</td><td>278</td><td>7</td><td>32</td><td>0</td><td>310</td></tr>
 <tr><td>quantized</td><td>391</td><td>370</td><td>1</td><td>21</td><td>0</td><td>391</td></tr>
 <tr><td>unspecified</td><td>56</td><td>56</td><td>1</td><td>0</td><td>1</td><td>56</td></tr>
 </tbody></table>
 <h2>Inference maps with explicit training bindings</h2>
 <p>This narrower count starts from maps declaring inference. Each map counts once if it has a direct gradient binding, a managed training rule or a checked pointwise, broadcast or projection rewrite. Specialized layouts can share a derivative. Cache updates and integer routing may need a different training graph. An unpaired map needs review before a parity claim.</p>
 <table class="table"><thead><tr><th>Family</th><th>Inference maps</th><th>Explicit binding</th><th>Unpaired</th></tr></thead><tbody>
-<tr><td>fp32-tagged</td><td>495</td><td>26</td><td>469</td></tr>
-<tr><td>bf16-tagged</td><td>231</td><td>12</td><td>219</td></tr>
+<tr><td>fp32-tagged</td><td>501</td><td>26</td><td>475</td></tr>
+<tr><td>bf16-tagged</td><td>232</td><td>12</td><td>220</td></tr>
 </tbody></table>
 <details><summary>Unpaired fp32-tagged inference maps</summary><ul>
 <li><code>adaptive_residual_rows_f32_checked</code></li>
@@ -248,8 +248,14 @@
 <li><code>gated_deltanet_autoregressive_forward_avx2</code></li>
 <li><code>gated_deltanet_autoregressive_forward_ref</code></li>
 <li><code>gated_deltanet_llama_avx2_forward</code></li>
+<li><code>gated_deltanet_llama_avx2_forward_head_range</code></li>
+<li><code>gated_deltanet_llama_avx2_forward_native</code></li>
 <li><code>gated_deltanet_llama_avx2_prefill_forward</code></li>
+<li><code>gated_deltanet_llama_avx2_prefill_forward_native</code></li>
+<li><code>gated_deltanet_llama_chunk64_head_forward</code></li>
+<li><code>gated_deltanet_llama_chunk64_prefill_forward</code></li>
 <li><code>gated_deltanet_prefill_forward</code></li>
+<li><code>gated_deltanet_pytorch_gate_values_debug</code></li>
 <li><code>geglu_forward_exact_native</code></li>
 <li><code>gelu_ggml_inplace</code></li>
 <li><code>gelu_ggml_native_inplace</code></li>
@@ -562,6 +568,7 @@
 <li><code>gated_deltanet_chunked_fp32_qk_beta_prefill_forward</code></li>
 <li><code>gated_deltanet_chunked_fp32_qk_triangular_prefill_forward</code></li>
 <li><code>gated_deltanet_pytorch_grouped_bf16_forward</code></li>
+<li><code>gated_deltanet_pytorch_grouped_bf16_forward_debug</code></li>
 <li><code>gated_deltanet_pytorch_grouped_bf16_prefill_forward</code></li>
 <li><code>gated_fir_checked</code></li>
 <li><code>gather_rows_bf16_checked</code></li>
@@ -883,7 +890,7 @@
 <tr><td>bf16-tagged</td><td>final_logit_softcap</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>frame_token_grid_bf16_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>full_softmax_topk_router</td><td>1</td><td>—</td><td>—</td></tr>
-<tr><td>bf16-tagged</td><td>gated_deltanet</td><td>5</td><td>—</td><td>—</td></tr>
+<tr><td>bf16-tagged</td><td>gated_deltanet</td><td>6</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>gated_fir_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>gated_shared_swiglu_expert_mlp</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>gather_rows_bf16_checked</td><td>2</td><td>—</td><td>—</td></tr>
@@ -1139,6 +1146,7 @@
 <tr><td>fp32-tagged</td><td>copy_last_row_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>ctc_top1_confidence_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>decoder_features_sequence</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>deltanet_gates</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>deltanet_rows_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>depth_residual_mix_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>diffusion_flow_unipc_step_f32</td><td>1</td><td>—</td><td>—</td></tr>
@@ -1166,7 +1174,7 @@
 <tr><td>fp32-tagged</td><td>full_softmax_topk_unrenormalized_f32_checked</td><td>2</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>fused_attention_block</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>fused_attention_decode</td><td>1</td><td>—</td><td>—</td></tr>
-<tr><td>fp32-tagged</td><td>gated_deltanet</td><td>9</td><td>gated_deltanet_autoregressive_backward_f32, gated_deltanet_autoregressive_backward_ref</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>gated_deltanet</td><td>14</td><td>gated_deltanet_autoregressive_backward_f32, gated_deltanet_autoregressive_backward_ref</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>geglu</td><td>7</td><td>geglu_backward_exact</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>gelu</td><td>11</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>gelu_backward</td><td>1</td><td>gelu_backward_scalar</td><td>—</td></tr>
@@ -1496,7 +1504,7 @@
 <tr><td>unspecified</td><td>tokenizer</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>unspecified</td><td>workspace_size</td><td>14</td><td>—</td><td>—</td></tr>
 </tbody></table>
-<details><summary>All 1447 provider maps</summary>
+<details><summary>All 1454 provider maps</summary>
 <table class="table"><thead><tr><th>Map</th><th>Provider ID</th><th>Operation</th><th>Dtype family</th><th>Backward mode</th><th>Registered test</th></tr></thead><tbody>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/activation_train_bf16_backward.json">version/v8/kernel_maps/activation_train_bf16_backward.json</a></td><td>activation_train_bf16_backward</td><td>activation_train_bf16_backward</td><td>bf16-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/activation_train_bf16_forward.json">version/v8/kernel_maps/activation_train_bf16_forward.json</a></td><td>activation_train_bf16_forward</td><td>activation_train_bf16_forward</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -1996,9 +2004,16 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gated_deltanet_chunked_fp32_qk_triangular_prefill_forward.json">version/v8/kernel_maps/gated_deltanet_chunked_fp32_qk_triangular_prefill_forward.json</a></td><td>gated_deltanet_chunked_fp32_qk_triangular_prefill_forward</td><td>gated_deltanet</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gated_deltanet_impl_name.json">version/v8/kernel_maps/gated_deltanet_impl_name.json</a></td><td>gated_deltanet_impl_name</td><td>provider_label</td><td>unspecified</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gated_deltanet_llama_avx2_forward.json">version/v8/kernel_maps/gated_deltanet_llama_avx2_forward.json</a></td><td>gated_deltanet_llama_avx2_forward</td><td>gated_deltanet</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gated_deltanet_llama_avx2_forward_head_range.json">version/v8/kernel_maps/gated_deltanet_llama_avx2_forward_head_range.json</a></td><td>gated_deltanet_llama_avx2_forward_head_range</td><td>gated_deltanet</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gated_deltanet_llama_avx2_forward_native.json">version/v8/kernel_maps/gated_deltanet_llama_avx2_forward_native.json</a></td><td>gated_deltanet_llama_avx2_forward_native</td><td>gated_deltanet</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gated_deltanet_llama_avx2_prefill_forward.json">version/v8/kernel_maps/gated_deltanet_llama_avx2_prefill_forward.json</a></td><td>gated_deltanet_llama_avx2_prefill_forward</td><td>gated_deltanet</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gated_deltanet_llama_avx2_prefill_forward_native.json">version/v8/kernel_maps/gated_deltanet_llama_avx2_prefill_forward_native.json</a></td><td>gated_deltanet_llama_avx2_prefill_forward_native</td><td>gated_deltanet</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gated_deltanet_llama_chunk64_head_forward.json">version/v8/kernel_maps/gated_deltanet_llama_chunk64_head_forward.json</a></td><td>gated_deltanet_llama_chunk64_head_forward</td><td>gated_deltanet</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gated_deltanet_llama_chunk64_prefill_forward.json">version/v8/kernel_maps/gated_deltanet_llama_chunk64_prefill_forward.json</a></td><td>gated_deltanet_llama_chunk64_prefill_forward</td><td>gated_deltanet</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gated_deltanet_prefill_forward.json">version/v8/kernel_maps/gated_deltanet_prefill_forward.json</a></td><td>gated_deltanet_prefill_forward</td><td>gated_deltanet</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gated_deltanet_pytorch_gate_values_debug.json">version/v8/kernel_maps/gated_deltanet_pytorch_gate_values_debug.json</a></td><td>gated_deltanet_pytorch_gate_values_debug</td><td>deltanet_gates</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gated_deltanet_pytorch_grouped_bf16_forward.json">version/v8/kernel_maps/gated_deltanet_pytorch_grouped_bf16_forward.json</a></td><td>gated_deltanet_pytorch_grouped_bf16_forward</td><td>gated_deltanet</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gated_deltanet_pytorch_grouped_bf16_forward_debug.json">version/v8/kernel_maps/gated_deltanet_pytorch_grouped_bf16_forward_debug.json</a></td><td>gated_deltanet_pytorch_grouped_bf16_forward_debug</td><td>gated_deltanet</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gated_deltanet_pytorch_grouped_bf16_prefill_forward.json">version/v8/kernel_maps/gated_deltanet_pytorch_grouped_bf16_prefill_forward.json</a></td><td>gated_deltanet_pytorch_grouped_bf16_prefill_forward</td><td>gated_deltanet</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gated_fir_checked.json">version/v8/kernel_maps/gated_fir_checked.json</a></td><td>gated_fir_checked</td><td>gated_fir_checked</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gather_rows_bf16_checked.json">version/v8/kernel_maps/gather_rows_bf16_checked.json</a></td><td>gather_rows_bf16_checked</td><td>gather_rows_bf16_checked</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>

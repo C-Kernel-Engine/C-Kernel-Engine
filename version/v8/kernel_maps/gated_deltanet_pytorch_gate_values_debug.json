@@ -1,0 +1,136 @@
+{
+  "id": "gated_deltanet_pytorch_gate_values_debug",
+  "op": "deltanet_gates",
+  "operation_interface": "deltanet_gates.gated_deltanet_pytorch_gate_values_debug.v1",
+  "variant": "gated_deltanet_pytorch_gate_values_debug",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "gated_deltanet_pytorch_gate_values_debug",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "g",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "beta",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "gate_values",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "beta_values",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "num_heads"
+  ],
+  "params": [],
+  "impl": {
+    "function": "gated_deltanet_pytorch_gate_values_debug",
+    "c_declaration": "void gated_deltanet_pytorch_gate_values_debug(const float *g, const float *beta, float *gate_values, float *beta_values, int num_heads);",
+    "sources": [
+      "src/kernels/deltanet_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "g",
+        "cast": "const float *",
+        "source": "activation:g",
+        "ports": [
+          "input:g"
+        ]
+      },
+      {
+        "name": "beta",
+        "cast": "const float *",
+        "source": "activation:beta",
+        "ports": [
+          "input:beta"
+        ]
+      },
+      {
+        "name": "gate_values",
+        "cast": "float *",
+        "source": "output:gate_values",
+        "ports": [
+          "output:gate_values"
+        ]
+      },
+      {
+        "name": "beta_values",
+        "cast": "float *",
+        "source": "output:beta_values",
+        "ports": [
+          "output:beta_values"
+        ]
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_delta_leaf_replay.py"
+    ],
+    "oracle": "Independent delta rule reference in tests/test_v8_delta_leaf_replay.py::test_delta_leaf[gated_deltanet_pytorch_gate_values_debug]"
+  }
+}

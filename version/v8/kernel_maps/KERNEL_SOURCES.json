@@ -140,41 +140,6 @@
         "role": "compute",
         "target": "sapphirerapids",
         "prototype": "void gated_deltanet_autoregressive_forward_avx512(const float *q, const float *k, const float *v, const float *g, const float *beta, const float *state_in, float *state_out, float *out, int num_heads, int state_dim, float norm_eps);"
-      },
-      "gated_deltanet_llama_avx2_forward": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gated_deltanet_llama_avx2_forward(const float *q, const float *k, const float *v, const float *g, const float *beta, const float *state_in, float *state_out, float *out, int num_heads, int group_count, int state_dim, float norm_eps);"
-      },
-      "gated_deltanet_llama_avx2_forward_head_range": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gated_deltanet_llama_avx2_forward_head_range(const float *q, const float *k, const float *v, const float *g, const float *beta, const float *state_in, float *state_out, float *out, int num_heads, int group_count, int state_dim, float norm_eps, int head_begin, int head_end);"
-      },
-      "gated_deltanet_llama_avx2_prefill_forward": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gated_deltanet_llama_avx2_prefill_forward(const float *q, const float *k, const float *v, const float *g, const float *beta, const float *state_in, float *state_out, float *out, int rows, int num_heads, int group_count, int state_dim, float norm_eps);"
-      },
-      "gated_deltanet_llama_chunk64_head_forward": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gated_deltanet_llama_chunk64_head_forward(const float *q, const float *k, const float *v, const float *g, const float *beta, const float *state_in, float *state_out, float *out, int rows, int num_heads, int group_count, int head, int state_dim);"
-      },
-      "gated_deltanet_llama_chunk64_prefill_forward": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gated_deltanet_llama_chunk64_prefill_forward(const float *q, const float *k, const float *v, const float *g, const float *beta, const float *state_in, float *state_out, float *out, int rows, int num_heads, int group_count, int state_dim, float norm_eps);"
-      },
-      "gated_deltanet_pytorch_gate_values_debug": {
-        "role": "reference",
-        "target": "haswell",
-        "prototype": "void gated_deltanet_pytorch_gate_values_debug(const float *g, const float *beta, float *gate_values, float *beta_values, int num_heads);"
-      },
-      "gated_deltanet_pytorch_grouped_bf16_forward_debug": {
-        "role": "reference",
-        "target": "haswell",
-        "prototype": "void gated_deltanet_pytorch_grouped_bf16_forward_debug(const float *q, const float *k, const float *v, const float *g, const float *beta, const float *state_in, float *state_out, float *out, float *decayed_state, float *memory, float *delta, int num_heads, int group_count, int state_dim, float norm_eps);"
       }
     },
     "src/kernels/dequant_kernels.c": {
