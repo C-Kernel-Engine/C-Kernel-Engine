@@ -838,6 +838,10 @@ TEST_SUITES = {
         "Circuit Provider Numerical Comparisons", "kernels",
         ROOT / "tests" / "test_v8_circuit_providers.py", pytest=True,
     ),
+    "v8_quantized_leaf_replay": TestSuite(
+        "Quantized matrix, vector and input gradient replay", "kernels",
+        ROOT / "tests" / "test_v8_quantized_leaf_replay.py", timeout_sec=600, pytest=True,
+    ),
     "v8_provider_leaf_parity": TestSuite(
         "Generated kernel projections, reductions, rotations and guidance", "kernels",
         ROOT / "tests" / "test_v8_provider_leaf_parity.py", timeout_sec=420, pytest=True,

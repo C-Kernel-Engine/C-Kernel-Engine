@@ -1,0 +1,136 @@
+{
+  "id": "gemm_q8_0_q8_0_m2n4_strided",
+  "op": "gemm",
+  "operation_interface": "gemm.q8_0.q8_0.strided_nobias_c.v1",
+  "variant": "gemm_q8_0_q8_0_m2n4_strided",
+  "description": "Q8_0 projection. Packed row width must be divisible by 32. ldc must be at least N. Padding remains untouched.",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "gemm_q8_0_q8_0_m2n4_strided",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "q8_0",
+    "activation": "q8_0",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "A_q8",
+      "dtype": "q8_0",
+      "shape": [
+        "M",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "C",
+      "dtype": "fp32",
+      "shape": [
+        "M",
+        "ldc"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "W",
+      "dtype": "q8_0",
+      "shape": [
+        "N",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "ldc",
+    "M",
+    "N",
+    "K"
+  ],
+  "params": [],
+  "impl": {
+    "function": "gemm_q8_0_q8_0_m2n4_strided",
+    "c_declaration": "void gemm_q8_0_q8_0_m2n4_strided(float *C, int ldc, const void *W, const void *A_q8, int M, int N, int K);",
+    "sources": [
+      "src/kernels/gemm_kernels_q8_0.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "C",
+        "cast": "float *",
+        "source": "output:C",
+        "ports": [
+          "output:C"
+        ]
+      },
+      {
+        "name": "ldc",
+        "source": "dim:ldc"
+      },
+      {
+        "name": "W",
+        "cast": "const void *",
+        "source": "weight:W",
+        "ports": [
+          "weight:W"
+        ]
+      },
+      {
+        "name": "A_q8",
+        "cast": "const void *",
+        "source": "activation:A_q8",
+        "ports": [
+          "input:A_q8"
+        ]
+      },
+      {
+        "name": "M",
+        "source": "dim:M"
+      },
+      {
+        "name": "N",
+        "source": "dim:N"
+      },
+      {
+        "name": "K",
+        "source": "dim:K"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_quantized_leaf_replay.py"
+    ],
+    "oracle": "Dense operands before packing in tests/test_v8_quantized_leaf_replay.py::test_quantized_leaf[gemm_q8_0_q8_0_m2n4_strided]"
+  }
+}

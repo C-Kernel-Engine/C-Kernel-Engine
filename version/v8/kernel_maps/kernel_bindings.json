@@ -1550,33 +1550,6 @@
       ],
       "notes": "FP32 activation version - no quantization needed"
     },
-    "gemv_q5_1": {
-      "params": [
-        {
-          "name": "y",
-          "source": "output:y",
-          "cast": "float*"
-        },
-        {
-          "name": "W",
-          "source": "weight:_first_weight"
-        },
-        {
-          "name": "x",
-          "source": "activation:x",
-          "cast": "const float*"
-        },
-        {
-          "name": "M",
-          "source": "dim:_output_dim"
-        },
-        {
-          "name": "K",
-          "source": "dim:_input_dim"
-        }
-      ],
-      "notes": "FP32 activation version - no quantization needed. Q5_1 uses minimum value (m) for better precision."
-    },
     "gemv_q5_1_q8_1": {
       "params": [
         {
@@ -2016,68 +1989,6 @@
         }
       ],
       "notes": "FP32 activation version - no quantization needed"
-    },
-    "gemv_q4_0": {
-      "params": [
-        {
-          "name": "y",
-          "source": "output:y",
-          "cast": "float*"
-        },
-        {
-          "name": "W",
-          "source": "weight:_first_weight"
-        },
-        {
-          "name": "x",
-          "source": "activation:x",
-          "cast": "const float*"
-        },
-        {
-          "name": "M",
-          "source": "dim:_output_dim"
-        },
-        {
-          "name": "K",
-          "source": "dim:_input_dim"
-        }
-      ],
-      "notes": "FP32 activation with Q4_0 weight - no quantization needed"
-    },
-    "gemm_nt_q4_0": {
-      "params": [
-        {
-          "name": "A",
-          "source": "activation:a",
-          "cast": "const float*"
-        },
-        {
-          "name": "B",
-          "source": "weight:_first_weight"
-        },
-        {
-          "name": "bias",
-          "source": "weight_f:_bias"
-        },
-        {
-          "name": "C",
-          "source": "output:c",
-          "cast": "float*"
-        },
-        {
-          "name": "M",
-          "source": "dim:_m"
-        },
-        {
-          "name": "N",
-          "source": "dim:_output_dim"
-        },
-        {
-          "name": "K",
-          "source": "dim:_input_dim"
-        }
-      ],
-      "notes": "FP32 activation with Q4_0 weight - no quantization needed"
     },
     "dense_embedding_lookup": {
       "params": [

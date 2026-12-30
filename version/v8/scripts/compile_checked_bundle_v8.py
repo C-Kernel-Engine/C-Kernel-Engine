@@ -100,7 +100,7 @@ def compile_native_graph(root, source, circuit, extra_exports=(), mode="prefill"
     )
 
 
-def compile_checked_provider_replay(root, entry, operations, *, mode="prefill", provider_warnings="error"):
+def compile_checked_provider_replay(root, entry, operations, *, mode="prefill", provider_warnings="error", target_isa="portable"):
     """Compile an explicitly borrowed-buffer replay of canonical checked providers."""
     from codegen_checked_calls_v8 import emit_checked_calls
 
@@ -116,7 +116,7 @@ def compile_checked_provider_replay(root, entry, operations, *, mode="prefill", 
     generated = root / "generated.c"
     generated.write_text(emit_checked_calls(plan, ROOT, provider_replay=True))
     policy = {"openmp": False, "fp_contract": "off", "provider_warnings": provider_warnings,
-              "c_standard": "gnu11", "target_isa": "portable", "provider_replay": True}
+              "c_standard": "gnu11", "target_isa": target_isa, "provider_replay": True}
     return _compile_checked_plan(
         root, {"template": circuit}, circuit, layout, plan, providers,
         {entry["function"], IDENTITY_SYMBOL}, set(), generated, policy,

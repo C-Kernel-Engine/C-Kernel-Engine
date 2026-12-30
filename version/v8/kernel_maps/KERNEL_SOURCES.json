@@ -944,11 +944,6 @@
         "target": "sapphirerapids",
         "prototype": "void gemm_nt_q5_0_q8_0_amx(const void *A, const void *B, float *C, int M, int N, int K);"
       },
-      "gemm_nt_q5_0_q8_0_ref": {
-        "role": "reference",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q5_0_q8_0_ref(const void *A, const void *B, float *C, int M, int N, int K);"
-      },
       "gemm_nt_q8_0_q8_0_amx": {
         "role": "compute",
         "target": "sapphirerapids",
@@ -959,30 +954,10 @@
         "target": "avx-f16c",
         "prototype": "void gemm_nt_q8_0_q8_0_avx(const void *A, const void *B, float *C, int M, int N, int K);"
       },
-      "gemm_nt_q8_0_q8_0_avx2": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q8_0_q8_0_avx2(const void *A, const void *B, float *C, int M, int N, int K);"
-      },
       "gemm_nt_q8_0_q8_0_avx512": {
         "role": "compute",
         "target": "sapphirerapids",
         "prototype": "void gemm_nt_q8_0_q8_0_avx512(const void *A, const void *B, float *C, int M, int N, int K);"
-      },
-      "gemm_nt_q8_0_q8_0_m2n4": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q8_0_q8_0_m2n4(const void *A, const void *B, const float *bias, float *C, int M, int N, int K);"
-      },
-      "gemm_nt_q8_0_q8_0_m2n4_tile": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q8_0_q8_0_m2n4_tile(const void *A, const void *B, const float *bias, float *C, int M, int N, int K, int ldc);"
-      },
-      "gemm_nt_q8_0_q8_0_ref": {
-        "role": "reference",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q8_0_q8_0_ref(const void *A, const void *B, float *C, int M, int N, int K);"
       },
       "gemm_nt_q8_0_q8_0_vnni": {
         "role": "compute",
@@ -1432,45 +1407,15 @@
         "target": "haswell",
         "prototype": "float dot_q4_0(const void *w_q4_0, const float *x, int K);"
       },
-      "gemm_nt_q4_0": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q4_0(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);"
-      },
-      "gemm_q4_0": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_q4_0(float *Y, const void *W, const float *X, int M, int N, int K);"
-      },
-      "gemv_q4_0": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemv_q4_0(float *y, const void *W, const float *x, int M, int K);"
-      },
       "gemv_q4_0_avx512": {
         "role": "compute",
         "target": "sapphirerapids",
         "prototype": "void gemv_q4_0_avx512(float *y, const void *W, const float *x, int M, int K);"
       },
-      "gemv_q4_0_backward": {
-        "role": "backward",
-        "target": "haswell",
-        "prototype": "void gemv_q4_0_backward(float *dX, const void *W, const float *dY, int M, int K);"
-      },
       "gemv_q4_0_backward_avx512": {
         "role": "backward",
         "target": "sapphirerapids",
         "prototype": "void gemv_q4_0_backward_avx512(float *dX, const void *W, const float *dY, int M, int K);"
-      },
-      "gemv_q4_0_backward_ref": {
-        "role": "reference",
-        "target": "haswell",
-        "prototype": "void gemv_q4_0_backward_ref(float *dX, const void *W, const float *dY, int M, int K);"
-      },
-      "gemv_q4_0_ref": {
-        "role": "reference",
-        "target": "haswell",
-        "prototype": "void gemv_q4_0_ref(float *y, const void *W, const float *x, int M, int K);"
       }
     },
     "src/kernels/gemm_kernels_q4_1.c": {
@@ -1479,40 +1424,10 @@
         "target": "haswell",
         "prototype": "float dot_q4_1(const void *w_q4_1, const float *x, int K);"
       },
-      "gemm_nt_q4_1": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q4_1(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);"
-      },
-      "gemm_q4_1": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_q4_1(float *Y, const void *W, const float *X, int M, int N, int K);"
-      },
-      "gemv_q4_1": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemv_q4_1(float *y, const void *W, const float *x, int M, int K);"
-      },
       "gemv_q4_1_avx512": {
         "role": "compute",
         "target": "sapphirerapids",
         "prototype": "void gemv_q4_1_avx512(float *y, const void *W, const float *x, int M, int K);"
-      },
-      "gemv_q4_1_backward": {
-        "role": "backward",
-        "target": "haswell",
-        "prototype": "void gemv_q4_1_backward(float *dX, const void *W, const float *dY, int M, int K);"
-      },
-      "gemv_q4_1_backward_ref": {
-        "role": "reference",
-        "target": "haswell",
-        "prototype": "void gemv_q4_1_backward_ref(float *dX, const void *W, const float *dY, int M, int K);"
-      },
-      "gemv_q4_1_ref": {
-        "role": "reference",
-        "target": "haswell",
-        "prototype": "void gemv_q4_1_ref(float *y, const void *W, const float *x, int M, int K);"
       }
     },
     "src/kernels/gemm_kernels_q4k.c": {
@@ -1521,50 +1436,20 @@
         "target": "haswell",
         "prototype": "float dot_q4_k(const void *w_q4k, const float *x, int K);"
       },
-      "gemm_q4_k": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_q4_k(float *Y, const void *W, const float *X, int M, int N, int K);"
-      },
       "gemm_q4_k_avx512": {
         "role": "compute",
         "target": "sapphirerapids",
         "prototype": "void gemm_q4_k_avx512(float *Y, const void *W, const float *X, int M, int N, int K);"
-      },
-      "gemm_q4_k_ref": {
-        "role": "reference",
-        "target": "haswell",
-        "prototype": "void gemm_q4_k_ref(float *Y, const void *W, const float *X, int M, int N, int K);"
-      },
-      "gemv_q4_k_avx": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemv_q4_k_avx(float *y, const void *W, const float *x, int M, int K);"
       },
       "gemv_q4_k_avx512": {
         "role": "compute",
         "target": "sapphirerapids",
         "prototype": "void gemv_q4_k_avx512(float *y, const void *W, const float *x, int M, int K);"
       },
-      "gemv_q4_k_backward": {
-        "role": "backward",
-        "target": "haswell",
-        "prototype": "void gemv_q4_k_backward(float *dX, const void *W, const float *dY, int M, int K);"
-      },
       "gemv_q4_k_backward_avx512": {
         "role": "backward",
         "target": "sapphirerapids",
         "prototype": "void gemv_q4_k_backward_avx512(float *dX, const void *W, const float *dY, int M, int K);"
-      },
-      "gemv_q4_k_backward_ref": {
-        "role": "reference",
-        "target": "haswell",
-        "prototype": "void gemv_q4_k_backward_ref(float *dX, const void *W, const float *dY, int M, int K);"
-      },
-      "gemv_q4_k_ref": {
-        "role": "reference",
-        "target": "haswell",
-        "prototype": "void gemv_q4_k_ref(float *y, const void *W, const float *x, int M, int K);"
       }
     },
     "src/kernels/gemm_kernels_q4k_avx.c": {
@@ -1589,36 +1474,6 @@
         "role": "introspection",
         "target": "haswell",
         "prototype": "const char *ck_quantize_row_q8_k_provider_name(void);"
-      },
-      "gemm_nt_q4_k_q8_k": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q4_k_q8_k(const void *A_q8, const void *B, const float *bias, float *C, int M, int N, int K);"
-      },
-      "gemm_q4_k_q8_k": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_q4_k_q8_k(float *Y, const void *W, const void *X_q8, int M, int N, int K);"
-      },
-      "gemm_q4_k_q8_k_ref": {
-        "role": "reference",
-        "target": "haswell",
-        "prototype": "void gemm_q4_k_q8_k_ref(float *Y, const void *W, const void *X_q8, int M, int N, int K);"
-      },
-      "gemv_q4_k_q8_k": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemv_q4_k_q8_k(float *y, const void *W, const void *x_q8, int M, int K);"
-      },
-      "gemv_q4_k_q8_k_parallel": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemv_q4_k_q8_k_parallel(float *y, const void *W, const void *x_q8, int M, int K, int ith, int nth);"
-      },
-      "gemv_q4_k_q8_k_ref": {
-        "role": "reference",
-        "target": "haswell",
-        "prototype": "void gemv_q4_k_q8_k_ref(float *y, const void *W, const void *x_q8, int M, int K);"
       },
       "quantize_batch_q8_k_4row_nearest_even": {
         "role": "conversion",
@@ -1793,30 +1648,15 @@
         "target": "haswell",
         "prototype": "float dot_q5_0(const void *w_q5_0, const float *x, int K);"
       },
-      "gemm_nt_q5_0_q8_0_unroll_avx": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q5_0_q8_0_unroll_avx(const void *A_q8, const void *B_q5, const float *bias, float *C, int M, int N, int K);"
-      },
       "gemv_q5_0_avx": {
         "role": "compute",
         "target": "avx-f16c",
         "prototype": "void gemv_q5_0_avx(float *y, const void *W, const float *x, int M, int K);"
       },
-      "gemv_q5_0_avx2": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemv_q5_0_avx2(float *y, const void *W, const float *x, int M, int K);"
-      },
       "gemv_q5_0_avx512": {
         "role": "compute",
         "target": "sapphirerapids",
         "prototype": "void gemv_q5_0_avx512(float *y, const void *W, const float *x, int M, int K);"
-      },
-      "vec_dot_q5_0_q8_0_avx": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void vec_dot_q5_0_q8_0_avx(int n, float *s, const void *vx, const void *vy);"
       },
       "vec_dot_q5_0_q8_0_avx512": {
         "role": "compute",
@@ -1832,25 +1672,6 @@
         "role": "compute",
         "target": "armv8.2-dotprod",
         "prototype": "void vec_dot_q5_0_q8_0_neon_sdot(int n, float *s, const void *vx, const void *vy);"
-      },
-      "vec_dot_q5_0_q8_0_sse": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void vec_dot_q5_0_q8_0_sse(int n, float *s, const void *vx, const void *vy);"
-      }
-    },
-    "src/kernels/gemm_kernels_q5_0_sse.c": {
-      "gemm_nt_q5_0_sse": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q5_0_sse(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);"
-      }
-    },
-    "src/kernels/gemm_kernels_q5_0_sse_v2.c": {
-      "gemm_nt_q5_0_sse_v2": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q5_0_sse_v2(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);"
       }
     },
     "src/kernels/gemm_kernels_q5_1.c": {
@@ -1859,40 +1680,10 @@
         "target": "haswell",
         "prototype": "float dot_q5_1(const void *w_q5_1, const float *x, int K);"
       },
-      "gemm_nt_q5_1": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q5_1(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);"
-      },
-      "gemm_q5_1": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_q5_1(float *Y, const void *W, const float *X, int M, int N, int K);"
-      },
-      "gemv_q5_1": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemv_q5_1(float *y, const void *W, const float *x, int M, int K);"
-      },
       "gemv_q5_1_avx512": {
         "role": "compute",
         "target": "sapphirerapids",
         "prototype": "void gemv_q5_1_avx512(float *y, const void *W, const float *x, int M, int K);"
-      },
-      "gemv_q5_1_backward": {
-        "role": "backward",
-        "target": "haswell",
-        "prototype": "void gemv_q5_1_backward(float *dX, const void *W, const float *dY, int M, int K);"
-      },
-      "gemv_q5_1_backward_ref": {
-        "role": "reference",
-        "target": "haswell",
-        "prototype": "void gemv_q5_1_backward_ref(float *dX, const void *W, const float *dY, int M, int K);"
-      },
-      "gemv_q5_1_ref": {
-        "role": "reference",
-        "target": "haswell",
-        "prototype": "void gemv_q5_1_ref(float *y, const void *W, const float *x, int M, int K);"
       }
     },
     "src/kernels/gemm_kernels_q5_1_q8_1.c": {
@@ -1905,36 +1696,6 @@
         "role": "introspection",
         "target": "haswell",
         "prototype": "const char *ck_quantize_row_q8_1_provider_name(void);"
-      },
-      "gemm_nt_q5_1_q8_1": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q5_1_q8_1(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);"
-      },
-      "gemm_nt_q5_1_q8_1_m2": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q5_1_q8_1_m2(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);"
-      },
-      "gemm_nt_q5_1_q8_1_m4": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q5_1_q8_1_m4(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);"
-      },
-      "gemm_nt_q5_1_q8_1_m8": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q5_1_q8_1_m8(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);"
-      },
-      "gemm_nt_q5_1_q8_1_ref": {
-        "role": "reference",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q5_1_q8_1_ref(const void *A_q8, const void *B, const float *bias, float *C, int M, int N, int K);"
-      },
-      "gemv_q5_1_q8_1_ref": {
-        "role": "reference",
-        "target": "haswell",
-        "prototype": "void gemv_q5_1_q8_1_ref(float *y, const void *W, const void *x_q8, int M, int K);"
       },
       "quantize_row_q8_1": {
         "role": "conversion",
@@ -1963,11 +1724,6 @@
         "target": "haswell",
         "prototype": "const char *ck_q5_k_provider_name(void);"
       },
-      "gemm_nt_q5_k": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q5_k(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);"
-      },
       "gemm_nt_q5_k_prepared": {
         "role": "compute",
         "target": "haswell",
@@ -1983,62 +1739,10 @@
         "target": "haswell",
         "prototype": "void gemm_nt_q5_k_prepared_q8_m4_nrange(const void *A_q8, const void *B_prepared, const float *bias, float *C, int M, int N, int K, int n_begin, int n_end);"
       },
-      "gemm_nt_q5_k_q8_k": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q5_k_q8_k(const void *A_q8, const void *B, const float *bias, float *C, int M, int N, int K);"
-      },
-      "gemm_nt_q5_k_q8_k_m2": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q5_k_q8_k_m2(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);"
-      },
-      "gemm_nt_q5_k_q8_k_ref": {
-        "role": "reference",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q5_k_q8_k_ref(const void *A_q8, const void *B, const float *bias, float *C, int M, int N, int K);"
-      },
-      "gemm_nt_q5_k_ref": {
-        "role": "reference",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q5_k_ref(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);"
-      },
-      "gemm_nt_q5_k_slab": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q5_k_slab(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);"
-      },
       "gemm_q5_k_q8_k_compact_rows4": {
         "role": "compute",
         "target": "haswell",
         "prototype": "void gemm_q5_k_q8_k_compact_rows4(float *output, int output_stride, const void *weights, const void *const input_rows[4], int rows, int output_dim, int input_dim);"
-      },
-      "gemv_q5_k_q8_k": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemv_q5_k_q8_k(float *y, const void *W, const void *x_q8, int M, int K);"
-      },
-      "gemv_q5_k_q8_k_ref": {
-        "role": "reference",
-        "target": "haswell",
-        "prototype": "void gemv_q5_k_q8_k_ref(float *y, const void *W, const void *x_q8, int M, int K);"
-      },
-      "gemv_q5_k_ref": {
-        "role": "reference",
-        "target": "haswell",
-        "prototype": "void gemv_q5_k_ref(float *y, const void *W, const float *x, int M, int K);"
-      }
-    },
-    "src/kernels/gemm_kernels_q6k.c": {
-      "gemm_nt_q6_k_ref": {
-        "role": "reference",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q6_k_ref(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);"
-      },
-      "gemm_q6_k": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_q6_k(float *Y, const void *W, const float *X, int M, int N, int K);"
       }
     },
     "src/kernels/gemm_kernels_q6k_q8k.c": {
@@ -2067,16 +1771,6 @@
         "target": "sapphirerapids",
         "prototype": "void ck_q6_slab_m4_tile(const void *A_q8, const void *B, const float *bias, float *C, int M, int N, int K, int m0, int m1, int n0, int n1);"
       },
-      "gemm_nt_q6_k_q8_k_m2": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q6_k_q8_k_m2(const void *A_q8, const void *B, const float *bias, float *C, int M, int N, int K);"
-      },
-      "gemm_nt_q6_k_q8_k_m4_tile": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q6_k_q8_k_m4_tile(const void *A_q8, const void *B, const float *bias, float *C, int M, int N, int K, int m0, int m1, int n0, int n1);"
-      },
       "gemm_nt_q6_k_q8_k_prepared": {
         "role": "compute",
         "target": "haswell",
@@ -2092,40 +1786,10 @@
         "target": "haswell",
         "prototype": "void gemm_nt_q6_k_q8_k_prepared_tile(const void *A_q8, const void *B_prepared, const float *bias, float *C, int M, int N, int K, int m0, int m1, int n0, int n1);"
       },
-      "gemm_nt_q6_k_q8_k_tile": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q6_k_q8_k_tile(const void *A_q8, const void *B, const float *bias, float *C, int M, int N, int K, int m0, int m1, int n0, int n1);"
-      },
-      "gemm_nt_q6_k_q8_k_tiled": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q6_k_q8_k_tiled(const void *A_q8, const void *B, const float *bias, float *C, int M, int N, int K);"
-      },
-      "gemm_nt_q6_k_q8_k_tiled_parity": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q6_k_q8_k_tiled_parity(const void *A_q8, const void *B, const float *bias, float *C, int M, int N, int K);"
-      },
-      "gemm_nt_q6_k_q8_k_tiled_parity_tile": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q6_k_q8_k_tiled_parity_tile(const void *A_q8, const void *B, const float *bias, float *C, int M, int N, int K, int m0, int m1, int n0, int n1);"
-      },
-      "gemm_q6_k_q8_k": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_q6_k_q8_k(float *Y, const void *W, const void *X_q8, int M, int N, int K);"
-      },
       "gemv_q6_k_q8_k_avx": {
         "role": "compute",
         "target": "avx-f16c",
         "prototype": "void gemv_q6_k_q8_k_avx(float *y, const void *W, const void *x_q8, int M, int K);"
-      },
-      "gemv_q6_k_q8_k_avx2": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemv_q6_k_q8_k_avx2(float *y, const void *W, const void *x_q8, int M, int K);"
       },
       "gemv_q6_k_q8_k_avx512": {
         "role": "compute",
@@ -2136,43 +1800,6 @@
         "role": "compute",
         "target": "sapphirerapids",
         "prototype": "void gemv_q6_k_q8_k_avx512_vbmi(float *y, const void *W, const void *x_q8, int M, int K);"
-      },
-      "gemv_q6_k_q8_k_checked_cpu": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemv_q6_k_q8_k_checked_cpu(float *out, const void *weights, const void *input, int rows, int width);"
-      },
-      "gemv_q6_k_q8_k_parallel": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemv_q6_k_q8_k_parallel(float *y, const void *W, const void *x_q8, int M, int K, int ith, int nth);"
-      },
-      "gemv_q6_k_q8_k_parallel_simd": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemv_q6_k_q8_k_parallel_simd(float *y, const void *W, const void *x_q8, int M, int K, int ith, int nth);"
-      },
-      "gemv_q6_k_q8_k_ref": {
-        "role": "reference",
-        "target": "haswell",
-        "prototype": "void gemv_q6_k_q8_k_ref(float *y, const void *W, const void *x_q8, int M, int K);"
-      },
-      "gemv_q6_k_q8_k_sse": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemv_q6_k_q8_k_sse(float *y, const void *W, const void *x_q8, int M, int K);"
-      },
-      "vec_dot_q6_k_q8_k": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void vec_dot_q6_k_q8_k(int n, float *s, const void *vx, const void *vy);"
-      }
-    },
-    "src/kernels/gemm_kernels_q6k_sse.c": {
-      "gemm_nt_q6_k_sse": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q6_k_sse(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);"
       }
     },
     "src/kernels/gemm_kernels_q8_0.c": {
@@ -2191,95 +1818,25 @@
         "target": "haswell",
         "prototype": "float dot_q8_0(const void *w_q8_0, const float *x, int K);"
       },
-      "gemm_q8_0": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_q8_0(float *Y, const void *W, const float *X, int M, int N, int K);"
-      },
-      "gemm_q8_0_q8_0_m2n4": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_q8_0_q8_0_m2n4(float *C, const void *W, const void *A_q8, int M, int N, int K);"
-      },
-      "gemm_q8_0_q8_0_m2n4_strided": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_q8_0_q8_0_m2n4_strided(float *C, int ldc, const void *W, const void *A_q8, int M, int N, int K);"
-      },
       "gemv_q8_0_avx": {
         "role": "compute",
         "target": "avx-f16c",
         "prototype": "void gemv_q8_0_avx(float *y, const void *W, const float *x, int M, int K);"
-      },
-      "gemv_q8_0_avx2": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemv_q8_0_avx2(float *y, const void *W, const float *x, int M, int K);"
       },
       "gemv_q8_0_avx512": {
         "role": "compute",
         "target": "sapphirerapids",
         "prototype": "void gemv_q8_0_avx512(float *y, const void *W, const float *x, int M, int K);"
       },
-      "gemv_q8_0_backward": {
-        "role": "backward",
-        "target": "haswell",
-        "prototype": "void gemv_q8_0_backward(float *dX, const void *W, const float *dY, int M, int K);"
-      },
       "gemv_q8_0_backward_avx512": {
         "role": "backward",
         "target": "sapphirerapids",
         "prototype": "void gemv_q8_0_backward_avx512(float *dX, const void *W, const float *dY, int M, int K);"
       },
-      "gemv_q8_0_backward_ref": {
-        "role": "reference",
-        "target": "haswell",
-        "prototype": "void gemv_q8_0_backward_ref(float *dX, const void *W, const float *dY, int M, int K);"
-      },
-      "gemv_q8_0_parallel_simd": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemv_q8_0_parallel_simd(float *y, const void *W, const float *x, int M, int K, int ith, int nth);"
-      },
-      "gemv_q8_0_q8_0_parallel": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemv_q8_0_q8_0_parallel(float *y, const void *W, const void *x_q8, int M, int K, int ith, int nth);"
-      },
-      "gemv_q8_0_q8_0_parallel_simd": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemv_q8_0_q8_0_parallel_simd(float *y, const void *W, const void *x_q8, int M, int K, int ith, int nth);"
-      },
-      "gemv_q8_0_q8_0_x4": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemv_q8_0_q8_0_x4(float *y, const void *W, const void *x_q8, int M, int K);"
-      },
-      "gemv_q8_0_ref": {
-        "role": "reference",
-        "target": "haswell",
-        "prototype": "void gemv_q8_0_ref(float *y, const void *W, const float *x, int M, int K);"
-      },
-      "gemv_q8_0_sse": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemv_q8_0_sse(float *y, const void *W, const float *x, int M, int K);"
-      },
-      "vec_dot_q8_0_q8_0": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void vec_dot_q8_0_q8_0(int n, float *s, const void *vx, const void *vy);"
-      },
       "vec_dot_q8_0_q8_0_avx": {
         "role": "compute",
         "target": "avx-f16c",
         "prototype": "void vec_dot_q8_0_q8_0_avx(int n, float *s, const void *vx, const void *vy);"
-      },
-      "vec_dot_q8_0_q8_0_avx2": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void vec_dot_q8_0_q8_0_avx2(int n, float *s, const void *vx, const void *vy);"
       },
       "vec_dot_q8_0_q8_0_avx512": {
         "role": "compute",
@@ -2290,11 +1847,6 @@
         "role": "compute",
         "target": "armv8.2-dotprod",
         "prototype": "void vec_dot_q8_0_q8_0_neon(int n, float *s, const void *vx, const void *vy);"
-      },
-      "vec_dot_q8_0_q8_0_ref": {
-        "role": "reference",
-        "target": "haswell",
-        "prototype": "void vec_dot_q8_0_q8_0_ref(int n, float *s, const void *vx, const void *vy);"
       },
       "vec_dot_q8_0_q8_0_sse": {
         "role": "compute",
