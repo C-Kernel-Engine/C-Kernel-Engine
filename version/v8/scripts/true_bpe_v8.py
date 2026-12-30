@@ -44,7 +44,7 @@ def _library():
 class ByteBPE:
     """Use the publisher's Unicode boundaries before CKE byte mapping and merges."""
 
-    def __init__(self, data, *, digit_triples=False, cjk_triples=False):
+    def __init__(self, data, *, digit_triples=False, cjk_triples=False, gpt2=False):
         self._added = {item["id"]: SimpleNamespace(**item) for item in data["added_tokens"]}
         self._vocab = dict(data["model"]["vocab"])
         if cjk_triples:
@@ -56,7 +56,11 @@ class ByteBPE:
             raise MemoryError("creating CKE BPE")
         weakref.finalize(self, lib.ck_true_bpe_free, h)
         policy = lib.ck_true_bpe_case_split_policy()
-        if cjk_triples:
+        if gpt2:
+            if digit_triples or cjk_triples:
+                raise ValueError("incompatible pretokenizer policies")
+            policy = 0  # CK_BPE_PRETOKENIZER_GPT2, single digits and mixed-case words
+        elif cjk_triples:
             lib.ck_true_bpe_cjk_triples_policy.argtypes = []
             policy = lib.ck_true_bpe_cjk_triples_policy()
         elif digit_triples:

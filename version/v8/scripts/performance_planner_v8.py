@@ -864,3 +864,76 @@ def q8_column_header(routes):
             raise ValueError('incomplete Q8 panel')
     return q8_header(routes).replace('CK_Q8_PLAN_V1', 'CK_Q8_COLUMNS_V1').replace(
         'ck_q8_wide_v1', 'ck_q8_octets_v1')
+
+
+def routed_mapping_plan(*, layer_bytes, experts, top_k, steps, fixed_bytes,
+                        byte_budget=None):
+    """Bound simultaneous file mappings with one uniform per-layer LRU limit.
+
+    Bank sizes include arena scratch and padding. This is virtual address space,
+    excluding anonymous buffers, page tables, libraries and the OS page cache.
+    """
+    sizes = tuple(layer_bytes)
+    if (not sizes or any(type(n) is not int or n < 1
+                         for n in (*sizes, experts, top_k, steps))
+            or top_k > experts or type(fixed_bytes) is not int or fixed_bytes < 0
+            or (byte_budget is not None and
+                (type(byte_budget) is not int or byte_budget < 0))):
+        raise ValueError("invalid routed mapping geometry")
+    stripe = sum(sizes)
+    limit = min(experts, top_k * steps)
+    if byte_budget is not None:
+        limit = min(limit, (byte_budget - fixed_bytes) // stripe)
+    if limit < top_k:
+        raise ValueError("mapping budget cannot hold one complete top-k per layer")
+    return dict(fixed_mapping_bytes=fixed_bytes, expert_limit_per_layer=limit,
+                expert_mapping_bytes=limit * stripe,
+                max_mapping_bytes=fixed_bytes + limit * stripe)
+
+
+def verify_routed_mappings(plan, layer_bytes, routes, samples, *, experts, top_k):
+    """Replay selected groups independently and reconcile their native counters.
+
+    Each route step holds one ordered group per routed layer. Pin the entire
+    group before dropping old entries. Break equal-age ties by expert ID.
+    """
+    sizes = tuple(layer_bytes)
+    expected = routed_mapping_plan(
+        layer_bytes=sizes, experts=experts, top_k=top_k, steps=len(samples),
+        fixed_bytes=plan["fixed_mapping_bytes"], byte_budget=plan["max_mapping_bytes"])
+    if any(plan[k] != v for k, v in expected.items()) or len(routes) != len(samples):
+        raise ValueError("mapping plan mismatch")
+    capacity = expected["expert_limit_per_layer"]
+    banks = [{} for _ in sizes]
+    peak = total_hits = total_evicted = 0
+    for t, (groups, row) in enumerate(zip(routes, samples)):
+        if len(groups) != len(sizes):
+            raise ValueError("incomplete routed layers")
+        hits = evicted = 0
+        mapped = 0 if t else expected["fixed_mapping_bytes"]
+        for ids, bank, size in zip(groups, banks, sizes):
+            if (len(ids) != top_k or any(type(i) is not int or not 0 <= i < experts for i in ids)
+                    or len(set(ids)) != top_k):
+                raise ValueError("invalid expert group")
+            hits += sum(i in bank for i in ids)
+            mapped += size * sum(i not in bank for i in ids)
+            bank.update(dict.fromkeys(ids, t))
+            while len(bank) > capacity:
+                del bank[min(bank, key=lambda i: (bank[i], i))]
+                evicted += 1
+        for key, value in (("expert_hits", hits), ("expert_evictions", evicted),
+                           ("new_mapping_bytes", mapped)):
+            if type(row.get(key)) is not int or row[key] != value:
+                raise ValueError(f"step {t} inconsistent {key}")
+        elapsed, duration = row["seconds"], row["expert_seconds"]
+        if (any(type(x) not in (float, int) or not isfinite(x) for x in (elapsed, duration))
+                or not 0 <= duration <= elapsed or elapsed <= 0):
+            raise ValueError("invalid request timing")
+        peak = max(peak, expected["fixed_mapping_bytes"] +
+                   sum(size * len(bank) for size, bank in zip(sizes, banks)))
+        total_hits += hits
+        total_evicted += evicted
+    return dict(peak_mapping_bytes=peak, expert_hits=total_hits,
+                expert_evictions=total_evicted,
+                expert_wall_fraction=sum(s["expert_seconds"] for s in samples) /
+                sum(s["seconds"] for s in samples))

@@ -1850,6 +1850,10 @@ TEST_SUITES = {
         "TTS Runtime Extent IR Contract", "kernels",
         ROOT / "tests" / "test_v8_runtime_extent_contract.py",
     ),
+    "v8_streamed_decoder": TestSuite(
+        "Streamed decoder provider parity and generated request composition", "kernels",
+        ROOT / "tests" / "test_v8_streamed_decoder.py", pytest=True, timeout_sec=600,
+    ),
     "low_bit_projection": TestSuite(
         "GGUF low-bit generated projection parity and source spans", "kernels",
         ROOT / "tests" / "test_v8_low_bit_projection.py", pytest=True, timeout_sec=300,

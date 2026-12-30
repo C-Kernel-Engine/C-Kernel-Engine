@@ -4901,7 +4901,10 @@ endif
 test-v8-dsl-policy: test-source-integrity test-v8-rwkv7-lowering test-server-architecture-v8
 	@echo "Running v8 zero-hardcoding DSL policy tests..."
 	@$(PYTHON) version/v8/scripts/audit_dsl_policy_v8.py --json-out build/v8/dsl_policy_report.json
-	@$(PYTHON) -m unittest tests.test_v8_dsl_policy tests.test_v8_dsl_family_neutrality -v
+	@if git rev-parse --verify -q origin/main >/dev/null 2>&1; then \
+	    $(PYTHON) version/v8/scripts/audit_dsl_policy_v8.py --staged --execution-base origin/main; \
+	fi
+	@$(PYTHON) -m unittest tests.test_execution_boundary tests.test_v8_dsl_policy tests.test_v8_dsl_family_neutrality -v
 	@$(PYTHON) -m unittest tests.test_v8_kernel_call_abi -v
 	@$(PYTHON) -m unittest tests.test_v8_codegen_capabilities -v
 	@$(PYTHON) -m unittest tests.test_v8_sequence_state_contract -v
@@ -4915,6 +4918,7 @@ test-v8-dsl-policy: test-source-integrity test-v8-rwkv7-lowering test-server-arc
 test-v8-circuit-replay:
 	@$(PYTHON) -c 'import torch, safetensors.torch, numpy, jsonschema'
 	@OMP_NUM_THREADS=1 CK_NUM_THREADS=4 $(PYTHON) -m pytest -q -rs \
+		tests/test_v8_streamed_decoder.py::test_generated_request_composition \
 		tests/test_v8_cosmos_action_loop.py::test_generated_action_loop \
 		tests/test_v8_granite_docling_vision_stack.py::test_generated_stack_retains_taps_before_final_norm \
 		tests/test_v8_parakeet_generated_frontend.py \

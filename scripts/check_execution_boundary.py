@@ -1,11 +1,21 @@
 """Validate generated-C completion claims without running contributor-supplied commands."""
 
 import argparse
+import hashlib
+import os
 import json
 import re
 import subprocess
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from version.v8.scripts.generated_composition_contract_v8 import require_generated_e2e
+from version.v8.scripts.audit_dsl_policy_v8 import (
+    execution_changes,
+    offline_reference,
+    execution_findings,
+)
 
 if __package__:
     from .audit_model_runtime_dependencies import candidate_imports, provider_dependencies
@@ -46,18 +56,64 @@ def native_providers(registry):
 
 
 def verify_candidates(head, candidates):
-    require(isinstance(candidates, list) and candidates and all(
-        isinstance(p, str) and Path(p).suffix in {".py", ".c", ".cc", ".cpp", ".cxx"} for p in candidates
-    ), "declare candidate_sources for every native execution harness")
+    require(
+        isinstance(candidates, list)
+        and candidates
+        and all(
+            isinstance(p, str) and Path(p).suffix in {".py", ".c", ".cc", ".cpp", ".cxx"}
+            for p in candidates
+        ),
+        "declare candidate_sources for every native execution harness",
+    )
     paths = set(git("ls-tree", "-r", "--name-only", "-z", head).decode().split("\0"))
-    for path in candidates:
-        require(path in paths and git("ls-tree", head, "--", path).startswith(b"100"),
-                f"missing regular candidate source {path}")
+
+    def candidate_source(path):
+        require(not offline_reference(path), f"reference dependency {path}")
+        require(git("ls-tree", head, "--", path).startswith(b"100"), f"non-regular source {path}")
+        source = git("show", f"{head}:{path}").decode()
+        issues = execution_findings(source, path=path)
+        require(not issues, f"candidate ownership violations: {issues}")
+        return source
+
+    pending = list(candidates)
+    visited = set()
+    while pending:
+        path = pending.pop()
+        if path in visited:
+            continue
+        visited.add(path)
+        require(not offline_reference(path), f"reference cannot be a candidate: {path}")
+        require(
+            path in paths and git("ls-tree", head, "--", path).startswith(b"100"),
+            f"missing regular candidate source {path}",
+        )
         if not path.endswith(".py"):
-            found = signals(path, git("show", f"{head}:{path}").decode(), candidate=True)
+            source = candidate_source(path)
+            for include in re.findall(r'(?m)^\s*#\s*include\s*[<"]([^">]+)[">]', source):
+                for root in (Path(path).parent, Path("."), Path("include"), Path("version/v8/src")):
+                    local = os.path.normpath(root / include)
+                    if local in paths:
+                        pending.append(local)
+            found = signals(path, source, candidate=True)
             require(not found, f"{path}: external native candidate signals {sorted(found)}")
-    imports = candidate_imports(candidates, paths, lambda path: git("show", f"{head}:{path}").decode())
-    require(not imports, f"external candidate imports {imports}. Isolate the oracle or declare partial execution")
+    imports = candidate_imports(candidates, paths, candidate_source)
+    require(
+        not imports,
+        f"external candidate imports {imports}. Isolate the oracle or declare partial execution",
+    )
+
+
+def verify_request(head, evidence):
+    request = evidence["request"]
+    path = request["circuit"]
+    require(git("ls-tree", head, "--", path).startswith(b"100644 blob "), "missing request circuit")
+    source = git("show", f"{head}:{path}")
+    require(
+        hashlib.sha256(source).hexdigest() == request["circuit_sha256"], "request circuit digest mismatch"
+    )
+    circuit = json.loads(source)
+    require(isinstance(circuit, dict) and bool(circuit), "empty request circuit")
+    verify_candidates(head, evidence.get("candidate_sources"))
 
 
 def audit_records(head):
@@ -69,7 +125,7 @@ def audit_records(head):
         record = read(head, path)
         check_record(record, None, providers)
         if record["status"] == "generated-e2e":
-            verify_candidates(head, record["evidence"].get("candidate_sources"))
+            verify_request(head, record["evidence"])
         print(path, record["status"])
 
 
@@ -97,9 +153,7 @@ def check_record(record, previous, providers):
         )
         require("evidence" not in record, "remove stale completion evidence")
         return
-    require(
-        record["status"] == "generated-e2e" and "remaining" not in record, "invalid completion state"
-    )
+    require(record["status"] == "generated-e2e" and "remaining" not in record, "invalid completion state")
     e = record["evidence"]
     require(re.fullmatch(r"[0-9a-f]{40}", e["source_commit"]), "expected full source commit")
     require(re.fullmatch(SHA, e["artifact_sha256"]), "missing real artifact digest")
@@ -121,19 +175,55 @@ def check_record(record, previous, providers):
         isinstance(e["execution"], dict) and set(e["execution"]) == set(stages),
         "need execution evidence for every declared stage",
     )
+    request = e.get("request")
+    require(
+        isinstance(request, dict)
+        and re.fullmatch(
+            r"version/v8/circuits/(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_.-]+\.json", request.get("circuit", "")
+        ),
+        "need the full request circuit",
+    )
+    for field in ("circuit_sha256", "generated_c_sha256", "library_sha256"):
+        require(re.fullmatch(SHA, request.get(field, "")), f"missing request {field}")
+    require(
+        re.fullmatch(r"[a-zA-Z_]\w*", request.get("entry", ""))
+        and type(request.get("calls")) is int
+        and request["calls"] > 0
+        and request.get("failure_propagated") is True,
+        "generated request entry must execute and propagate errors",
+    )
+    proof = request.get("composition")
+    require(isinstance(proof, dict), "missing generated composition")
+    require_generated_e2e(
+        proof,
+        ir=proof.get("ir"),
+        boundaries=proof.get("boundaries"),
+        output=proof.get("output"),
+        codegen_report=proof.get("codegen_report"),
+    )
+    calls = request.get("stage_calls")
+    require(isinstance(calls, dict) and set(calls) == set(stages), "request must cover every stage")
     for name in stages:
         stage = e["execution"][name]
+        require(
+            type(calls[name]) is int and calls[name] == stage["calls"],
+            f"{name}: request stage count mismatch",
+        )
         require(re.fullmatch(r"[a-zA-Z_]\w*", stage["entry"]), f"{name}: invalid generated entry")
         require(re.fullmatch(SHA, stage["generated_c_sha256"]), f"{name}: missing generated C hash")
         require(type(stage["calls"]) is int and stage["calls"] > 0, f"{name}: entry never executed")
         require(stage["failure_propagated"] is True, f"{name}: missing forced failure check")
         native = stage.get("native")
-        require(isinstance(native, dict) and native.get("status") == "pass"
-                and native.get("entry") == stage["entry"] and native.get("isolated") is True
-                and native.get("failure_propagated") is True
-                and native.get("generated_c_sha256") == stage["generated_c_sha256"]
-                and re.fullmatch(SHA, native.get("library_sha256", "")),
-                f"{name}: missing or mismatched isolated native replay")
+        require(
+            isinstance(native, dict)
+            and native.get("status") == "pass"
+            and native.get("entry") == stage["entry"]
+            and native.get("isolated") is True
+            and native.get("failure_propagated") is True
+            and native.get("generated_c_sha256") == stage["generated_c_sha256"]
+            and re.fullmatch(SHA, native.get("library_sha256", "")),
+            f"{name}: missing or mismatched isolated native replay",
+        )
         planned, observed = stage["planned"], stage["observed"]
         for counts in (planned, observed):
             require(
@@ -143,7 +233,9 @@ def check_record(record, previous, providers):
                 and all(type(v) is int and v > 0 for v in counts.values()),
                 f"{name}: missing or invalid registered provider counts",
             )
-        require(native.get("providers") == sorted(planned), f"{name}: isolated provider set differs from plan")
+        require(
+            native.get("providers") == sorted(planned), f"{name}: isolated provider set differs from plan"
+        )
         require(planned == observed, f"{name}: planned and executed provider counts differ")
 
 
@@ -151,6 +243,8 @@ def check(body, base, head):
     paths = set(
         git("diff", "--no-renames", "--name-only", "-z", f"{base}...{head}").decode().split("\0")
     ) - {""}
+    issues = execution_changes(git, git("merge-base", base, head).decode().strip(), head)
+    require(not issues, f"execution ownership violations: {issues}")
     records = {p for p in paths if p.startswith(DIRECTORY)}
     visible = re.sub(r"<!--.*?-->", "", body, flags=re.DOTALL)
     lines = re.findall(r"^Execution:[ \t]*(.*)$", visible, re.MULTILINE)
@@ -168,8 +262,14 @@ def check(body, base, head):
             "circuit and model map changes require a capability record",
         )
         # Benchmark runners used to sit outside both production and execution gates.
-        runners = [p for p in paths if p.startswith("benchmarks/") and Path(p).suffix in {".py", ".c", ".cc", ".cpp", ".cxx"}
-                   and git("ls-tree", head, "--", p)]
+        runners = [
+            p
+            for p in paths
+            if p.startswith("benchmarks/")
+            and not offline_reference(p)
+            and Path(p).suffix in {".py", ".c", ".cc", ".cpp", ".cxx"}
+            and git("ls-tree", head, "--", p)
+        ]
         if runners:
             verify_candidates(head, runners)
         return line
@@ -194,12 +294,10 @@ def check(body, base, head):
                 or active["capability"].strip().casefold() != record["capability"].strip().casefold(),
                 f"continue unfinished capability in {other}",
             )
-    providers = (
-        native_providers(read(head, REGISTRY)) if status == "generated-e2e" else set()
-    )
+    providers = native_providers(read(head, REGISTRY)) if status == "generated-e2e" else set()
     check_record(record, previous, providers)
     if status == "generated-e2e":
-        verify_candidates(head, record["evidence"].get("candidate_sources"))
+        verify_request(head, record["evidence"])
         source = record["evidence"]["source_commit"]
         git("merge-base", "--is-ancestor", source, head)
         changed = git("diff", "--name-only", "-z", source, head).decode().split("\0")
