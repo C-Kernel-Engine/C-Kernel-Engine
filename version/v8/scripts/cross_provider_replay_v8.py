@@ -1,4 +1,4 @@
-"""Run checked, buffer-only diagnostic entries on an emulated AArch64 CPU."""
+"""Run checked, buffer-only diagnostic entries on an emulated CPU."""
 import hashlib
 import json
 from pathlib import Path
@@ -12,17 +12,23 @@ from checked_bundle_evidence_v8 import digest_json
 
 
 def replay_aarch64(directory, entry, operation, values):
+    return replay_cross(directory, entry, operation, values, "armv8.2-dotprod")
+
+
+def replay_cross(directory, entry, operation, values, target):
     """Pass fixed-width arguments via stdin and return every writable buffer."""
     directory = Path(directory)
     plan = dict(entry=entry, mode="prefill", operations=[operation],
                 runtime_extent_contract=dict(version=1, runtime_lengths={}))
-    generated = emit_checked_calls(plan, ROOT, provider_replay=True)
     key = operation["call_abi"]["kernel_id"]
     providers = {row["id"]: row for row in build_ir_v8.load_kernel_registry()["kernels"]}
     provider = providers[key]
-    if (provider["impl"].get("abi_target") != "armv8.2-dotprod"
+    if provider["modes"].get("backward"):
+        plan["mode"] = "backward"
+    generated = emit_checked_calls(plan, ROOT, provider_replay=True)
+    if (provider["impl"].get("abi_target") != target
             or provider["selection"]["status"] != "diagnostic"):
-        raise ValueError("expected an AArch64 diagnostic provider")
+        raise ValueError("expected a matching diagnostic provider")
     text = [generated, "#include <stdio.h>", "int main(void) {"]
     payload = bytearray()
     args, outputs = [], {}
@@ -33,11 +39,13 @@ def replay_aarch64(directory, entry, operation, values):
         if typ == "int" and type(value) is int:
             text.append(f"int {name};")
             payload += value.to_bytes(4, "little", signed=True)
-        elif typ in ("float *", "const float *", "void *", "const void *") and isinstance(value, bytes):
+        elif typ.removeprefix("const ") in ("float *", "void *", "uint16_t *", "int8_t *", "int32_t *") and isinstance(value, bytes):
+            base = typ.removeprefix("const ").removesuffix(" *")
+            width = {"float": 4, "uint16_t": 2, "int32_t": 4}.get(base, 1)
             size = len(value)
-            if not 0 < size <= 1048576 or ("float" in typ and size % 4):
+            if not 0 < size <= 1048576 or size % width:
                 raise ValueError("invalid diagnostic buffer extent")
-            base, count = ("float", size // 4) if "float" in typ else ("unsigned char", size)
+            base, count = ("unsigned char" if base == "void" else base), size // width
             text.append(f"_Alignas(64) static {base} {name}[{count}];")
             payload += value
             if not typ.startswith("const"):
@@ -54,18 +62,28 @@ def replay_aarch64(directory, entry, operation, values):
     unit = directory / "generated.c"
     unit.write_text("\n".join(text))
     exe = directory / "provider"
-    compiler, emulator = map(shutil.which, ("aarch64-linux-gnu-gcc", "qemu-aarch64"))
+    if target == "armv8.2-dotprod":
+        tools = ("aarch64-linux-gnu-gcc", "qemu-aarch64")
+        machine, options = 183, ["-cpu", "max"]
+        arch = ["-static", "-march=armv8.2-a+dotprod"]
+    elif target == "sapphirerapids":
+        tools = ("gcc", "sde64")
+        machine, options = 62, ["-spr", "--"]
+        arch = ["-march=sapphirerapids", "-DCK_Q6_SLAB_M4", "-DCK_Q8_TILE_4X4"]
+    else:
+        raise ValueError("unsupported replay target")
+    compiler, emulator = map(shutil.which, tools)
     if not compiler or not emulator:
-        raise RuntimeError("Install gcc-aarch64-linux-gnu, libc6-dev-arm64-cross and qemu-user")
-    flags = ["-std=gnu11", "-O2", "-static", "-march=armv8.2-a+dotprod", "-ffp-contract=off",
+        raise RuntimeError(f"Install replay tools {tools}")
+    flags = ["-std=gnu11", "-O2", *arch, "-ffp-contract=off",
              "-fdata-sections", "-ffunction-sections", "-Wall", "-Wno-unknown-pragmas", "-Werror"]
     sources = provider["impl"]["sources"]
     subprocess.run([compiler, *flags, "-I", ROOT / "include", unit, *(ROOT / p for p in sources),
                     "-Wl,--gc-sections", "-lm", "-o", exe], check=True)
     image = exe.read_bytes()
-    if image[:6] != b"\x7fELF\x02\x01" or image[18:20] != b"\xb7\x00":
-        raise ValueError("cross compiler did not produce an AArch64 ELF")
-    result = subprocess.run([emulator, "-cpu", "max", exe], input=payload, capture_output=True,
+    if image[:6] != b"\x7fELF\x02\x01" or int.from_bytes(image[18:20], "little") != machine:
+        raise ValueError("cross compiler did not produce the requested ELF")
+    result = subprocess.run([emulator, *options, exe], input=payload, capture_output=True,
                             check=True, timeout=30)
     if len(result.stdout) != sum(outputs.values()):
         raise ValueError("unexpected cross replay output length")
@@ -73,7 +91,7 @@ def replay_aarch64(directory, entry, operation, values):
     def sha(data):
         return hashlib.sha256(data).hexdigest()
 
-    evidence = dict(target="armv8.2-dotprod", flags=flags, compiler=sha(Path(compiler).read_bytes()),
+    evidence = dict(target=target, options=options, flags=flags, compiler=sha(Path(compiler).read_bytes()),
                     emulator=sha(Path(emulator).read_bytes()), binary=sha(image), generated=sha(unit.read_bytes()),
                     provider=digest_json(provider), sources={p: sha((ROOT / p).read_bytes()) for p in sources},
                     input=sha(payload), output=sha(result.stdout))

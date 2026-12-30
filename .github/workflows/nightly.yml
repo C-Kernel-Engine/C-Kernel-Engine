@@ -297,6 +297,9 @@ jobs:
           python-version: '3.11'
           cache: 'pip'
 
+      - name: Install Intel SDE for Sapphire Rapids replays
+        run: bash scripts/install_sde_replay.sh
+
       - name: Provide LP64 CBLAS for the checked TabPFN projection
         run: |
           sudo apt-get update -qq

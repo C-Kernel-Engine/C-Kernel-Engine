@@ -71,40 +71,6 @@
         "prototype": "void dequant_q8_0_block_avx512(const block_q8_0 *block, __m512 *out0, __m512 *out1);"
       }
     },
-    "src/kernels/fp16_convert.c": {
-      "ck_fp16_to_fp32_avx512": {
-        "role": "conversion",
-        "target": "sapphirerapids",
-        "prototype": "void ck_fp16_to_fp32_avx512(const uint16_t *src, float *dst, int n);"
-      },
-      "ck_fp32_to_fp16_avx512": {
-        "role": "conversion",
-        "target": "sapphirerapids",
-        "prototype": "void ck_fp32_to_fp16_avx512(const float *src, uint16_t *dst, int n);"
-      }
-    },
-    "src/kernels/gemm_batch_int8.c": {
-      "gemm_nt_q5_0_q8_0_amx": {
-        "role": "compute",
-        "target": "sapphirerapids",
-        "prototype": "void gemm_nt_q5_0_q8_0_amx(const void *A, const void *B, float *C, int M, int N, int K);"
-      },
-      "gemm_nt_q8_0_q8_0_amx": {
-        "role": "compute",
-        "target": "sapphirerapids",
-        "prototype": "void gemm_nt_q8_0_q8_0_amx(const void *A, const void *B, float *C, int M, int N, int K);"
-      },
-      "gemm_nt_q8_0_q8_0_avx512": {
-        "role": "compute",
-        "target": "sapphirerapids",
-        "prototype": "void gemm_nt_q8_0_q8_0_avx512(const void *A, const void *B, float *C, int M, int N, int K);"
-      },
-      "gemm_nt_q8_0_q8_0_vnni": {
-        "role": "compute",
-        "target": "sapphirerapids",
-        "prototype": "void gemm_nt_q8_0_q8_0_vnni(const void *A, const void *B, float *C, int M, int N, int K);"
-      }
-    },
     "src/kernels/gemm_kernels_amx.c": {
       "gemm_amx_int8_core": {
         "role": "compute",
@@ -159,59 +125,6 @@
         "prototype": "void patch_projection_bf16_pytorch_onednn_conv3d_storage(const float *input, const void *weights, const float *bias, float *output, int batch, int out_channels, int in_channels, int temporal, int patch_h, int patch_w);"
       }
     },
-    "src/kernels/gemm_kernels_f16.c": {
-      "gemm_f16_avx512": {
-        "role": "compute",
-        "target": "sapphirerapids",
-        "prototype": "void gemm_f16_avx512(float *Y, const uint16_t *W, const float *X, int M, int N, int K);"
-      },
-      "gemv_f16_avx512": {
-        "role": "compute",
-        "target": "sapphirerapids",
-        "prototype": "void gemv_f16_avx512(float *y, const uint16_t *W, const float *x, int M, int K);"
-      },
-      "gemv_f16_backward_avx512": {
-        "role": "backward",
-        "target": "sapphirerapids",
-        "prototype": "void gemv_f16_backward_avx512(float *dX, const uint16_t *W, const float *dY, int M, int K);"
-      }
-    },
-    "src/kernels/gemm_kernels_q4_0.c": {
-      "gemv_q4_0_avx512": {
-        "role": "compute",
-        "target": "sapphirerapids",
-        "prototype": "void gemv_q4_0_avx512(float *y, const void *W, const float *x, int M, int K);"
-      },
-      "gemv_q4_0_backward_avx512": {
-        "role": "backward",
-        "target": "sapphirerapids",
-        "prototype": "void gemv_q4_0_backward_avx512(float *dX, const void *W, const float *dY, int M, int K);"
-      }
-    },
-    "src/kernels/gemm_kernels_q4_1.c": {
-      "gemv_q4_1_avx512": {
-        "role": "compute",
-        "target": "sapphirerapids",
-        "prototype": "void gemv_q4_1_avx512(float *y, const void *W, const float *x, int M, int K);"
-      }
-    },
-    "src/kernels/gemm_kernels_q4k.c": {
-      "gemm_q4_k_avx512": {
-        "role": "compute",
-        "target": "sapphirerapids",
-        "prototype": "void gemm_q4_k_avx512(float *Y, const void *W, const float *X, int M, int N, int K);"
-      },
-      "gemv_q4_k_avx512": {
-        "role": "compute",
-        "target": "sapphirerapids",
-        "prototype": "void gemv_q4_k_avx512(float *y, const void *W, const float *x, int M, int K);"
-      },
-      "gemv_q4_k_backward_avx512": {
-        "role": "backward",
-        "target": "sapphirerapids",
-        "prototype": "void gemv_q4_k_backward_avx512(float *dX, const void *W, const float *dY, int M, int K);"
-      }
-    },
     "src/kernels/gemm_kernels_q4k_q8k_vnni.c": {
       "ck_q4_serial16": {
         "role": "compute",
@@ -244,40 +157,11 @@
         "prototype": "void gemm_nt_q4_k_q8_k_gateup_swiglu_fused_vnni(const void *A_q8, const void *B_gate_up, const float *bias, float *C, int M, int D, int K, int threads);"
       }
     },
-    "src/kernels/gemm_kernels_q5_0.c": {
-      "gemv_q5_0_avx512": {
-        "role": "compute",
-        "target": "sapphirerapids",
-        "prototype": "void gemv_q5_0_avx512(float *y, const void *W, const float *x, int M, int K);"
-      },
-      "vec_dot_q5_0_q8_0_avx512": {
-        "role": "compute",
-        "target": "sapphirerapids",
-        "prototype": "void vec_dot_q5_0_q8_0_avx512(int n, float *s, const void *vx, const void *vy);"
-      }
-    },
-    "src/kernels/gemm_kernels_q5_1.c": {
-      "gemv_q5_1_avx512": {
-        "role": "compute",
-        "target": "sapphirerapids",
-        "prototype": "void gemv_q5_1_avx512(float *y, const void *W, const float *x, int M, int K);"
-      }
-    },
     "src/kernels/gemm_kernels_q6k_q8k.c": {
       "ck_q6_slab_m4_tile": {
         "role": "compute",
         "target": "sapphirerapids",
         "prototype": "void ck_q6_slab_m4_tile(const void *A_q8, const void *B, const float *bias, float *C, int M, int N, int K, int m0, int m1, int n0, int n1);"
-      },
-      "gemv_q6_k_q8_k_avx512": {
-        "role": "compute",
-        "target": "sapphirerapids",
-        "prototype": "void gemv_q6_k_q8_k_avx512(float *y, const void *W, const void *x_q8, int M, int K);"
-      },
-      "gemv_q6_k_q8_k_avx512_vbmi": {
-        "role": "compute",
-        "target": "sapphirerapids",
-        "prototype": "void gemv_q6_k_q8_k_avx512_vbmi(float *y, const void *W, const void *x_q8, int M, int K);"
       }
     },
     "src/kernels/gemm_kernels_q8_0.c": {
@@ -290,21 +174,6 @@
         "role": "compute",
         "target": "sapphirerapids",
         "prototype": "int ck_q8_try_m4n8(const block_q8_0 *a, const block_q8_0 *w, const float *bias, float *C, int N, int K);"
-      },
-      "gemv_q8_0_avx512": {
-        "role": "compute",
-        "target": "sapphirerapids",
-        "prototype": "void gemv_q8_0_avx512(float *y, const void *W, const float *x, int M, int K);"
-      },
-      "gemv_q8_0_backward_avx512": {
-        "role": "backward",
-        "target": "sapphirerapids",
-        "prototype": "void gemv_q8_0_backward_avx512(float *dX, const void *W, const float *dY, int M, int K);"
-      },
-      "vec_dot_q8_0_q8_0_avx512": {
-        "role": "compute",
-        "target": "sapphirerapids",
-        "prototype": "void vec_dot_q8_0_q8_0_avx512(int n, float *s, const void *vx, const void *vy);"
       }
     },
     "src/kernels/gemm_kernels_q8_0_q8_0_contract.c": {

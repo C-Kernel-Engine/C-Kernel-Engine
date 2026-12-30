@@ -141,7 +141,6 @@ void gemv_q5_0_avx512(float *y,
     const int blocks_per_row = K / QK5_0;
     const __m512i offset = _mm512_set1_epi32(16);
     const __m512i mask_lo = _mm512_set1_epi32(0x0F);
-    const __m512i one = _mm512_set1_epi32(1);
 
     for (int row = 0; row < M; row++) {
         __m512 acc = _mm512_setzero_ps();
