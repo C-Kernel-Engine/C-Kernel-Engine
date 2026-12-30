@@ -74,3 +74,41 @@ DECLARE(prototype)
         for entry in symbol_index({root, leaf, duplicate}, calls, [self.row]):
             if entry["symbol"] == "leaf":
                 self.assertFalse(entry["caller_chain"])
+
+    def test_source_abi_is_never_a_map(self):
+        import json
+        from scripts.check_kernel_representation import source_bindings
+        entry = dict(role="compute", target="haswell", prototype="void rows(int n);")
+        doc = dict(schema="cke.v8.unbound_source_abi.v1", sources={self.path: {"rows": entry}})
+        index = [dict(source=self.path, symbol="rows", direct_maps=[])]
+        self.assertEqual(source_bindings(json.dumps(doc), index)[self.path, "rows"], entry)
+        self.assertTrue(compare({(self.path, "rows")}, [], {self.path}, [])[0])
+        with self.assertRaisesRegex(ValueError, "missing"):
+            source_bindings(json.dumps(dict(doc, sources={})), index)
+        with self.assertRaisesRegex(ValueError, "stale"):
+            source_bindings(json.dumps(doc), [dict(index[0], direct_maps=["rows_v1"])])
+        for bad in ("void other(int n);", "void rows();", "void rows(int n); void x();"):
+            entry["prototype"] = bad
+            with self.assertRaises(ValueError):
+                source_bindings(json.dumps(doc), index)
+
+    def test_compiled_abi_needs_definition_and_exact_type(self):
+        from pathlib import Path
+        import subprocess
+        import tempfile
+        import platform
+        from scripts.check_kernel_source_abi import compile_group
+        if platform.machine() != "x86_64":
+            self.skipTest("x86 compile fixture")
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder).resolve() / "probe.c"
+            def compile_one():
+                compile_group(source, "haswell", {"rows": {"prototype": "void rows(int n);"}}, "", "")
+            source.write_text("void rows(int n);")
+            with self.assertRaisesRegex(ValueError, "missing exported"):
+                compile_one()
+            source.write_text("void rows(float n) {}")
+            with self.assertRaises(subprocess.CalledProcessError):
+                compile_one()
+            source.write_text("void rows(int n) {}")
+            compile_one()

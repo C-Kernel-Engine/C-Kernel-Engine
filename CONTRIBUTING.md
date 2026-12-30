@@ -101,6 +101,27 @@ credit. Unmatched public definitions remain in the debt comparison even if
 a registered kernel may call them. Complex macros and ISA-specific code need
 compiled provider and ABI checks. A source match alone cannot prove parity.
 
+#### Closing historical kernel coverage gaps
+
+The v8 `kernel_maps/KERNEL_SOURCES.json` file pins one C prototype and one
+compile target for every public definition still missing a direct provider.
+The target is a build witness, not a minimum ISA claim. These records confer
+no execution eligibility. New unmatched public functions still fail the
+base comparison even if they include a prototype here.
+
+Run `python3 scripts/check_kernel_source_abi.py` from a clean checkout on
+x86 Linux with GCC, Clang, binutils, Arm64 cross headers and the pinned
+llama.cpp submodule. The test compiles the defining translation unit with
+the expected declaration and checks the global text symbol in that object.
+It never runs target instructions. The GGML headers serve only the two
+existing attention oracle symbols.
+
+To close a gap, register the exact provider and its numerical comparison,
+exercise a generated consumer and remove the matching source ABI entry in
+the same change. For a private helper, first check headers, generated callers,
+FFI and downstream users before changing linkage. CI rejects stale entries.
+No source ABI test establishes parity or a correct call from a generated model.
+
 ### Generated C execution boundary
 
 Finish the current model before starting another in the same workstream.

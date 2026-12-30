@@ -8,6 +8,7 @@ import re
 import subprocess
 
 REGISTRY = "version/v8/kernel_maps/KERNEL_REGISTRY.json"
+SOURCE_ABI = "version/v8/kernel_maps/KERNEL_SOURCES.json"
 BASELINE = "version/v8/contracts/declaration_gaps.tsv"
 SOURCE = (".c", ".cc", ".cpp", ".cxx", ".cu")
 # Like the allocation audit, scan source before preprocessing to include other ISAs.
@@ -173,6 +174,42 @@ def compare(symbols, rows, files, debt):
     return errors, len(public), len(public & covered), len(rows)
 
 
+def source_bindings(data, index):
+    """Pin outstanding source ABIs without waiving a single missing map."""
+    def unique(pairs):
+        result = dict(pairs)
+        if len(result) != len(pairs):
+            raise ValueError("duplicate source ABI key")
+        return result
+
+    doc = json.loads(data, object_pairs_hook=unique)
+    if set(doc) != {"schema", "sources"} or doc["schema"] != "cke.v8.unbound_source_abi.v1":
+        raise ValueError("invalid kernel source ABI schema")
+    expected = {(row["source"], row["symbol"]) for row in index if not row["direct_maps"]}
+    bindings = {}
+    for source, entries in doc["sources"].items():
+        if not entries or not re.fullmatch(r"src/kernels/(?:[a-zA-Z0-9_]+/)*[a-zA-Z0-9_]+[.]c", source):
+            raise ValueError(f"invalid source ABI path or empty group: {source}")
+        for name, entry in entries.items():
+            key = source, name
+            if key not in expected:
+                raise ValueError(f"remove stale ABI after promotion or removal: {key}")
+            if (set(entry) != {"role", "target", "prototype"} or
+                    entry["role"] not in {"compute", "optimizer", "reference", "conversion", "state",
+                                          "introspection", "planning", "backward"}):
+                raise ValueError(f"invalid source ABI fields for {key}")
+            prototype = entry["prototype"]
+            if (not isinstance(prototype, str) or not re.fullmatch(r"[A-Za-z_]\w*", name)
+                    or not re.fullmatch(r"[\w *]+\b" + re.escape(name) + r"\([\w *,\[\]]+\);", prototype)
+                    or not isinstance(entry["target"], str)):
+                raise ValueError(f"invalid C prototype or target for {key}")
+            bindings[key] = entry
+    missing = expected - bindings.keys()
+    if missing:
+        raise ValueError(f"missing source ABIs: {sorted(missing)}")
+    return bindings
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("base")
@@ -183,6 +220,9 @@ def main():
     index = []
     errors, total, covered, maps = inventory(args.head, index)
     added = errors - previous
+    bindings = source_bindings(git("show", f"{args.head}:{SOURCE_ABI}"), index)
+    for item in index:
+        item["unbound_abi"] = bindings.get((item["source"], item["symbol"]))
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "representation.json").write_text(json.dumps(
         {"gaps": errors, "new": added, "resolved": previous - errors}, indent=2, sort_keys=True
