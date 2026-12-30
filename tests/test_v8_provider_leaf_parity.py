@@ -82,3 +82,77 @@ def test_unit_guidance(tmp_path):
     x[0], scale[0] = 2, 1.01
     assert run(x, scale, y, x.size, 1) != 0
     np.testing.assert_array_equal(y, before)
+
+
+@pytest.mark.parametrize("symbol", [
+    "add_forward_f32", "add_forward_bf16", "add_scaled_forward_bf16",
+    "add_inplace_bf16", "add_scaled_inplace_bf16", "relu_forward",
+    "relu_forward_bf16", "relu_forward_inplace_bf16", "sigmoid_forward",
+    "gelu_pytorch_erf_f32_inplace", "axpy_f32", "axpy_zero_f32",
+    "scal_copy_f32", "moe_accumulate_expert_f32",
+])
+def test_generated_elementwise(tmp_path, symbol):
+    """Replay the map with an odd tail and exactly representable BF16 operands."""
+    import math
+    from tests.test_v8_decision_provider_replay import _provider_call
+    from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_provider_replay
+
+    n, alpha = 37, -0.5
+    a = np.arange(-18, 19, dtype="f4") / 4
+    b = np.roll(a, 9)
+    bf16 = symbol.endswith("_bf16")
+    pointer = "uint16_t *" if bf16 else "float *"
+
+    def encode(values):
+        return (values.view("u4") >> 16).astype("u2") if bf16 else values.copy()
+
+    left, right, out = [encode(np.pad(v, 1, constant_values=99))
+                        for v in (a, b, np.full_like(a, np.nan))]
+    original = left.copy()
+    bindings = {}
+    if symbol.startswith("add_"):
+        scaled = "scaled" in symbol
+        expected = a + (alpha if scaled else 1) * b
+        inplace = "inplace" in symbol
+        if inplace:
+            out = left
+        bindings.update(a=(pointer if inplace else "const " + pointer, left[1:]),
+                        b=("const " + pointer, right[1:]), y=(pointer, out[1:]),
+                        alpha=("float", alpha), n=("size_t", n))
+    elif symbol.startswith(("relu", "sigmoid", "gelu")):
+        if symbol.startswith("relu"):
+            expected = np.maximum(a, 0)
+        elif symbol.startswith("sigmoid"):
+            expected = 1 / (1 + np.exp(-a.astype("f8")))
+        else:
+            expected = [x * 0.5 * (1 + math.erf(x / math.sqrt(2))) for x in a.tolist()]
+        if "inplace" in symbol:
+            out = left
+        bindings.update(input=("const " + pointer, left[1:]), output=(pointer, out[1:]),
+                        data=(pointer, left[1:]), n=("size_t", n))
+    else:
+        expected = alpha * b
+        if symbol in ("axpy_f32", "moe_accumulate_expert_f32"):
+            out = left
+            expected += a
+        if symbol == "moe_accumulate_expert_f32":
+            bindings.update(output=(pointer, out[1:]), expert_output=("const " + pointer, right[1:]),
+                            routing_weight=("float", alpha), hidden_dim=("int", n))
+        else:
+            bindings.update(y=(pointer, out[1:]), x=("const " + pointer, right[1:]),
+                            alpha=("float", alpha), n=("int", n))
+
+    params = []
+    call, args = _provider_call("leaf", symbol, bindings, params)
+    *_, run = compile_checked_provider_replay(
+        tmp_path, {"function": "ck_replay_leaf", "params": params}, [call],
+        mode="prefill", provider_warnings="report")
+    assert run(*args) == 0
+    np.testing.assert_array_equal(out[[0, -1]], original[[0, -1]])
+    np.testing.assert_array_equal(right, encode(np.pad(b, 1, constant_values=99)))
+    if out is not left:
+        np.testing.assert_array_equal(left, original)
+    if bf16:
+        np.testing.assert_array_equal(out[1:-1], encode(expected))
+    else:
+        np.testing.assert_allclose(out[1:-1], expected, rtol=1e-6, atol=1e-7)

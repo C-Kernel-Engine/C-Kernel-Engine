@@ -174,7 +174,7 @@ def compare(symbols, rows, files, debt):
     return errors, len(public), len(public & covered), len(rows)
 
 
-def source_bindings(data, index):
+def source_bindings(data, index, base=None):
     """Pin outstanding source ABIs without waiving a single missing map."""
     def unique(pairs):
         result = dict(pairs)
@@ -186,6 +186,9 @@ def source_bindings(data, index):
     if set(doc) != {"schema", "sources"} or doc["schema"] != "cke.v8.unbound_source_abi.v1":
         raise ValueError("invalid kernel source ABI schema")
     expected = {(row["source"], row["symbol"]) for row in index if not row["direct_maps"]}
+    # Before this schema the file contained a stale v7 inventory.
+    previous = json.loads(base, object_pairs_hook=unique) if base else {}
+    frozen = previous.get("schema") == doc["schema"]
     bindings = {}
     for source, entries in doc["sources"].items():
         if not entries or not re.fullmatch(r"src/kernels/(?:[a-zA-Z0-9_]+/)*[a-zA-Z0-9_]+[.]c", source):
@@ -203,6 +206,8 @@ def source_bindings(data, index):
                     or not re.fullmatch(r"[\w *]+\b" + re.escape(name) + r"\([\w *,\[\]]+\);", prototype)
                     or not isinstance(entry["target"], str)):
                 raise ValueError(f"invalid C prototype or target for {key}")
+            if frozen and previous["sources"].get(source, {}).get(name) != entry:
+                raise ValueError(f"new or changed unbound ABI requires a direct map: {key}")
             bindings[key] = entry
     missing = expected - bindings.keys()
     if missing:
@@ -220,7 +225,8 @@ def main():
     index = []
     errors, total, covered, maps = inventory(args.head, index)
     added = errors - previous
-    bindings = source_bindings(git("show", f"{args.head}:{SOURCE_ABI}"), index)
+    bindings = source_bindings(git("show", f"{args.head}:{SOURCE_ABI}"), index,
+                               git("show", f"{args.base}:{SOURCE_ABI}"))
     for item in index:
         item["unbound_abi"] = bindings.get((item["source"], item["symbol"]))
     args.out.mkdir(parents=True, exist_ok=True)

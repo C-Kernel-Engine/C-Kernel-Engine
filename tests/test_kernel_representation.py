@@ -87,6 +87,11 @@ DECLARE(prototype)
             source_bindings(json.dumps(dict(doc, sources={})), index)
         with self.assertRaisesRegex(ValueError, "stale"):
             source_bindings(json.dumps(doc), [dict(index[0], direct_maps=["rows_v1"])])
+        base = json.dumps(doc)
+        entry["prototype"] = "void rows(float n);"
+        with self.assertRaisesRegex(ValueError, "changed unbound ABI"):
+            source_bindings(json.dumps(doc), index, base)
+        source_bindings(json.dumps(dict(doc, sources={})), [], base)
         for bad in ("void other(int n);", "void rows();", "void rows(int n); void x();"):
             entry["prototype"] = bad
             with self.assertRaises(ValueError):

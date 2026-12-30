@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 917,
+      "total": 931,
       "by_op": {
         "activation_train_bf16_backward": 1,
         "activation_train_bf16_forward": 1,
@@ -14,11 +14,13 @@
         "adaptive_residual_rows_f32_checked": 1,
         "adaptive_rmsnorm_rows_bf16_checked": 1,
         "adaptive_scale_rows_f32_checked": 1,
+        "add": 3,
         "add_backward": 1,
         "add_backward_bf16": 1,
         "add_bf16_checked": 2,
         "add_rows_backward_train_f32": 1,
         "add_rows_checked": 2,
+        "add_scaled": 2,
         "add_stream": 2,
         "affine_add_u8_checked": 1,
         "affine_dequantize_pc_u8_f32_checked": 1,
@@ -110,6 +112,7 @@
         "audio_upsample_nearest_checked": 1,
         "audio_wav_decode": 1,
         "audio_zero_pad1d_left_checked": 1,
+        "axpy": 1,
         "backward_causal_softmax_head_major": 1,
         "backward_causal_softmax_head_major_bf16": 1,
         "bf16_affine_checked": 1,
@@ -203,6 +206,7 @@
         "gelu_backward_exact_bf16": 1,
         "gelu_backward_fast": 1,
         "gelu_backward_fast_bf16": 1,
+        "gelu_erf": 1,
         "gelu_erf_backward_checked": 2,
         "gelu_tanh_mul_f32_checked": 1,
         "gemm": 27,
@@ -308,6 +312,7 @@
         "mla_kv_cache_store": 1,
         "mla_yarn_step_checked": 1,
         "mlp_token_parallel_bf16_backward_mixed": 1,
+        "moe_accumulate": 1,
         "moe_relu2_expert_mlp": 4,
         "moe_swiglu_expert_mlp": 15,
         "moe_swiglu_packed_expert_mlp": 1,
@@ -356,6 +361,7 @@
         "recurrent_split_qkv": 1,
         "recurrent_split_qkv_backward": 1,
         "relative_position_terms_bf16_checked": 1,
+        "relu": 3,
         "relu2": 2,
         "relu2_bf16_checked": 1,
         "relu2_rows_checked": 1,
@@ -421,6 +427,7 @@
         "scalar_exp_clamped_checked": 1,
         "scalar_sigmoid_backward_checked": 1,
         "scalar_sigmoid_checked": 1,
+        "scale": 2,
         "scale_bf16_checked": 2,
         "scale_rows_bf16_checked": 1,
         "scale_shift_rows_f32_checked": 1,
@@ -431,6 +438,7 @@
         "selected_softmax_checked": 1,
         "shared_relu2_expert_mlp": 1,
         "shared_swiglu_expert_mlp": 6,
+        "sigmoid": 1,
         "sigmoid_backward": 1,
         "sigmoid_backward_bf16": 1,
         "sigmoid_gate_rows_checked": 1,
@@ -2209,6 +2217,348 @@
       "_source_file": "add_bf16_checked.json"
     },
     {
+      "id": "add_forward_bf16",
+      "op": "add",
+      "operation_interface": "add.vector.bf16.v1",
+      "variant": "add_forward_bf16",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "add_forward_bf16",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "a",
+          "dtype": "bf16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "b",
+          "dtype": "bf16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "bf16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "elements"
+      ],
+      "params": [],
+      "impl": {
+        "function": "add_forward_bf16",
+        "c_declaration": "void add_forward_bf16(const uint16_t *a, const uint16_t *b, uint16_t *y, size_t n);",
+        "sources": [
+          "src/kernels/add_kernels_bf16.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "a",
+            "cast": "const uint16_t *",
+            "source": "activation:a",
+            "ports": [
+              "input:a"
+            ]
+          },
+          {
+            "name": "b",
+            "cast": "const uint16_t *",
+            "source": "activation:b",
+            "ports": [
+              "input:b"
+            ]
+          },
+          {
+            "name": "y",
+            "cast": "uint16_t *",
+            "source": "output:result",
+            "ports": [
+              "output:result"
+            ]
+          },
+          {
+            "name": "n",
+            "source": "dim:elements"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "Independent finite vector reference in tests/test_v8_provider_leaf_parity.py::test_generated_elementwise[add_forward_bf16]"
+      },
+      "name": "add_forward_bf16",
+      "_source_file": "add_forward_bf16.json"
+    },
+    {
+      "id": "add_forward_f32",
+      "op": "add",
+      "operation_interface": "add.vector.fp32.v1",
+      "variant": "add_forward_f32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "add_forward_f32",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "a",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "b",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "elements"
+      ],
+      "params": [],
+      "impl": {
+        "function": "add_forward_f32",
+        "c_declaration": "void add_forward_f32(const float *a, const float *b, float *y, size_t n);",
+        "sources": [
+          "src/kernels/add_kernels_bf16.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "a",
+            "cast": "const float *",
+            "source": "activation:a",
+            "ports": [
+              "input:a"
+            ]
+          },
+          {
+            "name": "b",
+            "cast": "const float *",
+            "source": "activation:b",
+            "ports": [
+              "input:b"
+            ]
+          },
+          {
+            "name": "y",
+            "cast": "float *",
+            "source": "output:result",
+            "ports": [
+              "output:result"
+            ]
+          },
+          {
+            "name": "n",
+            "source": "dim:elements"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "Independent finite vector reference in tests/test_v8_provider_leaf_parity.py::test_generated_elementwise[add_forward_f32]"
+      },
+      "name": "add_forward_f32",
+      "_source_file": "add_forward_f32.json"
+    },
+    {
+      "id": "add_inplace_bf16",
+      "op": "add",
+      "operation_interface": "add.vector.inplace.bf16.v1",
+      "variant": "add_inplace_bf16",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "add_inplace_bf16",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "a",
+          "dtype": "bf16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "b",
+          "dtype": "bf16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "bf16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required",
+          "alias_of": "input:a"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "elements"
+      ],
+      "params": [],
+      "impl": {
+        "function": "add_inplace_bf16",
+        "c_declaration": "void add_inplace_bf16(uint16_t *a, const uint16_t *b, size_t n);",
+        "sources": [
+          "src/kernels/add_kernels_bf16.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "a",
+            "cast": "uint16_t *",
+            "source": "activation:a",
+            "ports": [
+              "input:a",
+              "output:result"
+            ]
+          },
+          {
+            "name": "b",
+            "cast": "const uint16_t *",
+            "source": "activation:b",
+            "ports": [
+              "input:b"
+            ]
+          },
+          {
+            "name": "n",
+            "source": "dim:elements"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "Independent finite vector reference in tests/test_v8_provider_leaf_parity.py::test_generated_elementwise[add_inplace_bf16]"
+      },
+      "name": "add_inplace_bf16",
+      "_source_file": "add_inplace_bf16.json"
+    },
+    {
       "id": "add_rows_backward_train_f32",
       "op": "add_rows_backward_train_f32",
       "operation_interface": "add_rows_backward_train_f32.v1",
@@ -2553,6 +2903,240 @@
       },
       "name": "add_rows_checked_f32",
       "_source_file": "add_rows_checked_f32.json"
+    },
+    {
+      "id": "add_scaled_forward_bf16",
+      "op": "add_scaled",
+      "operation_interface": "add_scaled.vector.bf16.v1",
+      "variant": "add_scaled_forward_bf16",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "add_scaled_forward_bf16",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "a",
+          "dtype": "bf16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "b",
+          "dtype": "bf16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "bf16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "elements"
+      ],
+      "params": [],
+      "impl": {
+        "function": "add_scaled_forward_bf16",
+        "c_declaration": "void add_scaled_forward_bf16(const uint16_t *a, const uint16_t *b, uint16_t *y, float alpha, size_t n);",
+        "sources": [
+          "src/kernels/add_kernels_bf16.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "a",
+            "cast": "const uint16_t *",
+            "source": "activation:a",
+            "ports": [
+              "input:a"
+            ]
+          },
+          {
+            "name": "b",
+            "cast": "const uint16_t *",
+            "source": "activation:b",
+            "ports": [
+              "input:b"
+            ]
+          },
+          {
+            "name": "y",
+            "cast": "uint16_t *",
+            "source": "output:result",
+            "ports": [
+              "output:result"
+            ]
+          },
+          {
+            "name": "alpha",
+            "source": "runtime:alpha"
+          },
+          {
+            "name": "n",
+            "source": "dim:elements"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "Independent finite vector reference in tests/test_v8_provider_leaf_parity.py::test_generated_elementwise[add_scaled_forward_bf16]"
+      },
+      "name": "add_scaled_forward_bf16",
+      "_source_file": "add_scaled_forward_bf16.json"
+    },
+    {
+      "id": "add_scaled_inplace_bf16",
+      "op": "add_scaled",
+      "operation_interface": "add_scaled.vector.inplace.bf16.v1",
+      "variant": "add_scaled_inplace_bf16",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "add_scaled_inplace_bf16",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "a",
+          "dtype": "bf16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "b",
+          "dtype": "bf16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "bf16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required",
+          "alias_of": "input:a"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "elements"
+      ],
+      "params": [],
+      "impl": {
+        "function": "add_scaled_inplace_bf16",
+        "c_declaration": "void add_scaled_inplace_bf16(uint16_t *a, const uint16_t *b, float alpha, size_t n);",
+        "sources": [
+          "src/kernels/add_kernels_bf16.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "a",
+            "cast": "uint16_t *",
+            "source": "activation:a",
+            "ports": [
+              "input:a",
+              "output:result"
+            ]
+          },
+          {
+            "name": "b",
+            "cast": "const uint16_t *",
+            "source": "activation:b",
+            "ports": [
+              "input:b"
+            ]
+          },
+          {
+            "name": "alpha",
+            "source": "runtime:alpha"
+          },
+          {
+            "name": "n",
+            "source": "dim:elements"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "Independent finite vector reference in tests/test_v8_provider_leaf_parity.py::test_generated_elementwise[add_scaled_inplace_bf16]"
+      },
+      "name": "add_scaled_inplace_bf16",
+      "_source_file": "add_scaled_inplace_bf16.json"
     },
     {
       "tests": {
@@ -50310,6 +50894,221 @@
       "_source_file": "audio_zero_pad1d_left_channel_major_f32_checked.json"
     },
     {
+      "id": "axpy_f32",
+      "op": "axpy",
+      "operation_interface": "axpy.vector.inplace.fp32.v1",
+      "variant": "axpy_f32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "axpy_f32",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "y",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required",
+          "alias_of": "input:y"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "elements"
+      ],
+      "params": [],
+      "impl": {
+        "function": "axpy_f32",
+        "c_declaration": "void axpy_f32(float *y, const float *x, float alpha, int n);",
+        "sources": [
+          "src/kernels/axpy_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "y",
+            "cast": "float *",
+            "source": "activation:y",
+            "ports": [
+              "input:y",
+              "output:result"
+            ]
+          },
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "alpha",
+            "source": "runtime:alpha"
+          },
+          {
+            "name": "n",
+            "source": "dim:elements"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "Independent finite vector reference in tests/test_v8_provider_leaf_parity.py::test_generated_elementwise[axpy_f32]"
+      },
+      "name": "axpy_f32",
+      "_source_file": "axpy_f32.json"
+    },
+    {
+      "id": "axpy_zero_f32",
+      "op": "scale",
+      "operation_interface": "scale.vector.fp32.v1",
+      "variant": "axpy_zero_f32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "axpy_zero_f32",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "elements"
+      ],
+      "params": [],
+      "impl": {
+        "function": "axpy_zero_f32",
+        "c_declaration": "void axpy_zero_f32(float *y, const float *x, float alpha, int n);",
+        "sources": [
+          "src/kernels/axpy_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "y",
+            "cast": "float *",
+            "source": "output:result",
+            "ports": [
+              "output:result"
+            ]
+          },
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "alpha",
+            "source": "runtime:alpha"
+          },
+          {
+            "name": "n",
+            "source": "dim:elements"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "Independent finite vector reference in tests/test_v8_provider_leaf_parity.py::test_generated_elementwise[axpy_zero_f32]"
+      },
+      "name": "axpy_zero_f32",
+      "_source_file": "axpy_zero_f32.json"
+    },
+    {
       "id": "backward_causal_softmax_head_major",
       "op": "backward_causal_softmax_head_major",
       "operation_interface": "backward_causal_softmax_head_major.v1",
@@ -77286,6 +78085,97 @@
       "notes": "GGML-compatible FP16-table GELU. Large buffers use disjoint threadpool ranges without changing per-element arithmetic; small and nested calls stay serial.",
       "name": "gelu_ggml_inplace",
       "_source_file": "gelu_ggml_inplace.json"
+    },
+    {
+      "id": "gelu_pytorch_erf_f32_inplace",
+      "op": "gelu_erf",
+      "operation_interface": "gelu_erf.vector.inplace.fp32.v1",
+      "variant": "gelu_pytorch_erf_f32_inplace",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gelu_pytorch_erf_f32_inplace",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "data",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required",
+          "alias_of": "input:data"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "elements"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gelu_pytorch_erf_f32_inplace",
+        "c_declaration": "void gelu_pytorch_erf_f32_inplace(float *data, size_t n);",
+        "sources": [
+          "src/kernels/gelu_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "data",
+            "cast": "float *",
+            "source": "activation:data",
+            "ports": [
+              "input:data",
+              "output:result"
+            ]
+          },
+          {
+            "name": "n",
+            "source": "dim:elements"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "Independent finite vector reference in tests/test_v8_provider_leaf_parity.py::test_generated_elementwise[gelu_pytorch_erf_f32_inplace]"
+      },
+      "name": "gelu_pytorch_erf_f32_inplace",
+      "_source_file": "gelu_pytorch_erf_f32_inplace.json"
     },
     {
       "id": "gelu_pytorch_erf_sleef_bf16_storage",
@@ -122428,6 +123318,120 @@
       "_source_file": "mlp_token_parallel_bf16_backward_mixed.json"
     },
     {
+      "id": "moe_accumulate_expert_f32",
+      "op": "moe_accumulate",
+      "operation_interface": "moe_accumulate.vector.inplace.fp32.v1",
+      "variant": "moe_accumulate_expert_f32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "moe_accumulate_expert_f32",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "expert_output",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required",
+          "alias_of": "input:output"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "elements"
+      ],
+      "params": [],
+      "impl": {
+        "function": "moe_accumulate_expert_f32",
+        "c_declaration": "void moe_accumulate_expert_f32(float *output, const float *expert_output, float routing_weight, int hidden_dim);",
+        "sources": [
+          "src/kernels/axpy_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "activation:output",
+            "ports": [
+              "input:output",
+              "output:result"
+            ]
+          },
+          {
+            "name": "expert_output",
+            "cast": "const float *",
+            "source": "activation:expert_output",
+            "ports": [
+              "input:expert_output"
+            ]
+          },
+          {
+            "name": "routing_weight",
+            "source": "runtime:routing_weight"
+          },
+          {
+            "name": "hidden_dim",
+            "source": "dim:elements"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "Independent finite vector reference in tests/test_v8_provider_leaf_parity.py::test_generated_elementwise[moe_accumulate_expert_f32]"
+      },
+      "name": "moe_accumulate_expert_f32",
+      "_source_file": "moe_accumulate_expert_f32.json"
+    },
+    {
       "id": "moe_relu2_expert_backward_f32",
       "op": "moe_relu2_expert_mlp",
       "variant": "fp32",
@@ -150733,6 +151737,291 @@
       },
       "name": "relu_backward_bf16",
       "_source_file": "relu_backward_bf16.json"
+    },
+    {
+      "id": "relu_forward",
+      "op": "relu",
+      "operation_interface": "relu.vector.fp32.v1",
+      "variant": "relu_forward",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "relu_forward",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "elements"
+      ],
+      "params": [],
+      "impl": {
+        "function": "relu_forward",
+        "c_declaration": "void relu_forward(const float *input, float *output, size_t n);",
+        "sources": [
+          "src/kernels/relu_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "cast": "const float *",
+            "source": "activation:input",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:result",
+            "ports": [
+              "output:result"
+            ]
+          },
+          {
+            "name": "n",
+            "source": "dim:elements"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "Independent finite vector reference in tests/test_v8_provider_leaf_parity.py::test_generated_elementwise[relu_forward]"
+      },
+      "name": "relu_forward",
+      "_source_file": "relu_forward.json"
+    },
+    {
+      "id": "relu_forward_bf16",
+      "op": "relu",
+      "operation_interface": "relu.vector.bf16.v1",
+      "variant": "relu_forward_bf16",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "relu_forward_bf16",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "bf16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "bf16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "elements"
+      ],
+      "params": [],
+      "impl": {
+        "function": "relu_forward_bf16",
+        "c_declaration": "void relu_forward_bf16(const uint16_t *input, uint16_t *output, size_t n);",
+        "sources": [
+          "src/kernels/relu_kernels_bf16.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "cast": "const uint16_t *",
+            "source": "activation:input",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "uint16_t *",
+            "source": "output:result",
+            "ports": [
+              "output:result"
+            ]
+          },
+          {
+            "name": "n",
+            "source": "dim:elements"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "Independent finite vector reference in tests/test_v8_provider_leaf_parity.py::test_generated_elementwise[relu_forward_bf16]"
+      },
+      "name": "relu_forward_bf16",
+      "_source_file": "relu_forward_bf16.json"
+    },
+    {
+      "id": "relu_forward_inplace_bf16",
+      "op": "relu",
+      "operation_interface": "relu.vector.inplace.bf16.v1",
+      "variant": "relu_forward_inplace_bf16",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "relu_forward_inplace_bf16",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "data",
+          "dtype": "bf16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "bf16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required",
+          "alias_of": "input:data"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "elements"
+      ],
+      "params": [],
+      "impl": {
+        "function": "relu_forward_inplace_bf16",
+        "c_declaration": "void relu_forward_inplace_bf16(uint16_t *data, size_t n);",
+        "sources": [
+          "src/kernels/relu_kernels_bf16.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "data",
+            "cast": "uint16_t *",
+            "source": "activation:data",
+            "ports": [
+              "input:data",
+              "output:result"
+            ]
+          },
+          {
+            "name": "n",
+            "source": "dim:elements"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "Independent finite vector reference in tests/test_v8_provider_leaf_parity.py::test_generated_elementwise[relu_forward_inplace_bf16]"
+      },
+      "name": "relu_forward_inplace_bf16",
+      "_source_file": "relu_forward_inplace_bf16.json"
     },
     {
       "id": "repetition_penalty_last_row_checked_f32",
@@ -185177,6 +186466,107 @@
       "_source_file": "rwkv7_wkv_decode_f32.json"
     },
     {
+      "id": "scal_copy_f32",
+      "op": "scale",
+      "operation_interface": "scale.vector.fp32.v1",
+      "variant": "scal_copy_f32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "scal_copy_f32",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "elements"
+      ],
+      "params": [],
+      "impl": {
+        "function": "scal_copy_f32",
+        "c_declaration": "void scal_copy_f32(float *y, const float *x, float alpha, int n);",
+        "sources": [
+          "src/kernels/axpy_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "y",
+            "cast": "float *",
+            "source": "output:result",
+            "ports": [
+              "output:result"
+            ]
+          },
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "alpha",
+            "source": "runtime:alpha"
+          },
+          {
+            "name": "n",
+            "source": "dim:elements"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "Independent finite vector reference in tests/test_v8_provider_leaf_parity.py::test_generated_elementwise[scal_copy_f32]"
+      },
+      "name": "scal_copy_f32",
+      "_source_file": "scal_copy_f32.json"
+    },
+    {
       "id": "scalar_exp_clamped_backward_checked_f32",
       "op": "scalar_exp_clamped_backward_checked",
       "operation_interface": "tensor.scalar_exp_clamped_backward_checked.fp32.v1",
@@ -188052,6 +189442,103 @@
       },
       "name": "sigmoid_backward_bf16",
       "_source_file": "sigmoid_backward_bf16.json"
+    },
+    {
+      "id": "sigmoid_forward",
+      "op": "sigmoid",
+      "operation_interface": "sigmoid.vector.fp32.v1",
+      "variant": "sigmoid_forward",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "sigmoid_forward",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "elements"
+      ],
+      "params": [],
+      "impl": {
+        "function": "sigmoid_forward",
+        "c_declaration": "void sigmoid_forward(const float *input, float *output, size_t n);",
+        "sources": [
+          "src/kernels/sigmoid_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "cast": "const float *",
+            "source": "activation:input",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:result",
+            "ports": [
+              "output:result"
+            ]
+          },
+          {
+            "name": "n",
+            "source": "dim:elements"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "Independent finite vector reference in tests/test_v8_provider_leaf_parity.py::test_generated_elementwise[sigmoid_forward]"
+      },
+      "name": "sigmoid_forward",
+      "_source_file": "sigmoid_forward.json"
     },
     {
       "id": "sigmoid_gate_rows_checked_f32",

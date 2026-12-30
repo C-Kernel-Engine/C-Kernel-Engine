@@ -107,7 +107,8 @@ The v8 `kernel_maps/KERNEL_SOURCES.json` file pins one C prototype and one
 compile target for every public definition still missing a direct provider.
 The target is a build witness, not a minimum ISA claim. These records confer
 no execution eligibility. New unmatched public functions still fail the
-base comparison even if they include a prototype here.
+base comparison even if they include a prototype here. Existing entries
+can only be removed. Changing an outstanding ABI requires a direct map.
 
 Run `python3 scripts/check_kernel_source_abi.py` from a clean checkout on
 x86 Linux with GCC, Clang, binutils, Arm64 cross headers and the pinned

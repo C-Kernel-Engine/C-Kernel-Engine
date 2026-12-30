@@ -6,31 +6,6 @@
         "role": "compute",
         "target": "haswell",
         "prototype": "void add_forward_2d_bf16(const uint16_t *a, const uint16_t *b, uint16_t *y, int tokens, int dim, int aligned_dim);"
-      },
-      "add_forward_bf16": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void add_forward_bf16(const uint16_t *a, const uint16_t *b, uint16_t *y, size_t n);"
-      },
-      "add_forward_f32": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void add_forward_f32(const float *a, const float *b, float *y, size_t n);"
-      },
-      "add_inplace_bf16": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void add_inplace_bf16(uint16_t *a, const uint16_t *b, size_t n);"
-      },
-      "add_scaled_forward_bf16": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void add_scaled_forward_bf16(const uint16_t *a, const uint16_t *b, uint16_t *y, float alpha, size_t n);"
-      },
-      "add_scaled_inplace_bf16": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void add_scaled_inplace_bf16(uint16_t *a, const uint16_t *b, float alpha, size_t n);"
       }
     },
     "src/kernels/attention_decode_fused.c": {
@@ -381,16 +356,6 @@
         "target": "haswell",
         "prototype": "void axpy_2d_f32(float *Y, const float *X, float alpha, int num_tokens, int dim, int y_stride, int x_stride);"
       },
-      "axpy_f32": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void axpy_f32(float *y, const float *x, float alpha, int n);"
-      },
-      "axpy_zero_f32": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void axpy_zero_f32(float *y, const float *x, float alpha, int n);"
-      },
       "ck_moe_q4k_reuse_stats": {
         "role": "introspection",
         "target": "haswell",
@@ -425,11 +390,6 @@
         "role": "compute",
         "target": "haswell",
         "prototype": "int farskip_swiglu_shared_combine_pytorch_onednn_3_12_bf16_storage_workspace(const float *hidden, const float *routed, const float *post_attn_residual, const uint16_t *shared_gate, const uint16_t *shared_up, const uint16_t *shared_down, float *main_output, float *routed_free_output, int rows, int hidden_dim, int intermediate_dim, void *workspace, size_t workspace_bytes);"
-      },
-      "moe_accumulate_expert_f32": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void moe_accumulate_expert_f32(float *output, const float *expert_output, float routing_weight, int hidden_dim);"
       },
       "moe_swiglu_expert_forward_bf16": {
         "role": "compute",
@@ -565,11 +525,6 @@
         "role": "planning",
         "target": "haswell",
         "prototype": "size_t moe_swiglu_shared_q8_0_gated_workspace_bytes(int hidden_dim, int intermediate_dim);"
-      },
-      "scal_copy_f32": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void scal_copy_f32(float *y, const float *x, float alpha, int n);"
       },
       "weighted_sum_f32": {
         "role": "compute",
@@ -1096,11 +1051,6 @@
         "role": "compute",
         "target": "haswell",
         "prototype": "void gelu_ggml_native_inplace(float *data, size_t n);"
-      },
-      "gelu_pytorch_erf_f32_inplace": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gelu_pytorch_erf_f32_inplace(float *data, size_t n);"
       }
     },
     "src/kernels/gelu_kernels_bf16.c": {
@@ -2978,25 +2928,6 @@
         "prototype": "void recurrent_conv_state_update_backward(const float *d_conv_x, const float *d_state_out, float *d_state_in, float *d_q, float *d_k, float *d_v, int history_len, int num_seqs, int num_tokens, int q_dim, int k_dim, int v_dim);"
       }
     },
-    "src/kernels/relu_kernels.c": {
-      "relu_forward": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void relu_forward(const float *input, float *output, size_t n);"
-      }
-    },
-    "src/kernels/relu_kernels_bf16.c": {
-      "relu_forward_bf16": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void relu_forward_bf16(const uint16_t *input, uint16_t *output, size_t n);"
-      },
-      "relu_forward_inplace_bf16": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void relu_forward_inplace_bf16(uint16_t *data, size_t n);"
-      }
-    },
     "src/kernels/rmsnorm_kernels.c": {
       "ck_rmsnorm_provider_name": {
         "role": "introspection",
@@ -3249,11 +3180,6 @@
       }
     },
     "src/kernels/sigmoid_kernels.c": {
-      "sigmoid_forward": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void sigmoid_forward(const float *input, float *output, size_t n);"
-      },
       "sigmoid_scalar": {
         "role": "compute",
         "target": "haswell",
