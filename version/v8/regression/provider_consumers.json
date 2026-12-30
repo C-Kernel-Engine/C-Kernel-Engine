@@ -54,16 +54,20 @@
     "unary_bf16_train_backward.json",
     "unary_bf16_train_forward.json"
   ],
-  "tests/test_v8_circuit_training_lowering.py::CircuitTrainingTests::test_checked_bf16_weight_training": [
+  "tests/test_v8_circuit_training_lowering.py::CircuitTrainingTests::test_generated_expert_training": [
     "grouped_cross_entropy_checked_f32.json",
     "indexed_rows_backward_train_f32.json",
     "indexed_rows_weight_train_f32.json",
-    "linear_rows_bf16_train_bias_forward.json",
-    "linear_rows_bf16_train_forward.json",
-    "projection_bf16_train_backward.json",
-    "projection_bf16_train_bias_backward.json",
-    "unary_bf16_train_backward.json",
-    "unary_bf16_train_forward.json"
+    "linear_rows_backward_train_f32.json",
+    "linear_rows_checked_no_bias_f32.json",
+    "moe_relu2_expert_backward_f32.json",
+    "moe_relu2_expert_forward_f32.json",
+    "moe_swiglu_expert_backward_f32.json",
+    "moe_swiglu_expert_forward_f32.json",
+    "moe_swiglu_shared_backward_f32.json",
+    "moe_swiglu_shared_forward_f32.json",
+    "relu2_backward.json",
+    "relu2_forward.json"
   ],
   "tests/test_v8_circuit_training_lowering.py::CircuitTrainingTests::test_generated_pointwise_training": [
     "activation_train_bf16_backward.json",
@@ -1219,5 +1223,16 @@
     "linear_rows_dynamic_bias_bf16_checked.json",
     "slice_bf16_checked.json",
     "speculative_prefix_bf16_checked.json"
+  ],
+  "tests/test_v8_circuit_training_lowering.py::CircuitTrainingTests::test_checked_bf16_weight_training": [
+    "grouped_cross_entropy_checked_f32.json",
+    "indexed_rows_backward_train_f32.json",
+    "indexed_rows_weight_train_f32.json",
+    "linear_rows_bf16_train_bias_forward.json",
+    "linear_rows_bf16_train_forward.json",
+    "projection_bf16_train_backward.json",
+    "projection_bf16_train_bias_backward.json",
+    "unary_bf16_train_backward.json",
+    "unary_bf16_train_forward.json"
   ]
 }
