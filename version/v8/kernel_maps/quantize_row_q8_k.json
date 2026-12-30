@@ -65,7 +65,8 @@
       "src/kernels/gemm_kernels_q4k_q8k.c",
       "src/kernels/quantize_row_q8_k_sse.c",
       "src/kernels/gemm_kernels_q8_0.c",
-      "version/v8/src/ck_parallel_prefill_v8.c"
+      "version/v8/src/ck_parallel_prefill_v8.c",
+      "src/kernels/quantize_row_q8_k_avx2.c"
     ],
     "variants": [
       {
@@ -97,7 +98,8 @@
   "tests": {
     "unit": [
       "unittest/test_quantize_batch_parity.py",
-      "unittest/test_q8_k_quantize_parity.py"
+      "unittest/test_q8_k_quantize_parity.py",
+      "tests/test_v8_input_leaf_replay.py"
     ],
     "bench": [
       "unittest/test_provider_matrix.py"
@@ -130,5 +132,10 @@
         "source": "dim:_input_dim"
       }
     ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
   }
 }

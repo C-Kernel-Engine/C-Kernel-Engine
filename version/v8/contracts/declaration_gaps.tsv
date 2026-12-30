@@ -365,7 +365,6 @@ map	ck_attention_project_head_major_quant	interface
 map	ck_attention_project_head_major_quant	modes
 map	ck_qkv_project_head_major_quant	interface
 map	ck_qkv_project_head_major_quant	modes
-map	ck_residual_add_token_major	modes
 map	ck_residual_add_token_major_bf16_storage	modes
 map	clip_strided_f32_checked	oracle
 map	concat_feature_rows_checked_f32	oracle
@@ -374,7 +373,6 @@ map	concat_i32_checked	oracle
 map	conv1d_token_major_bf16_checked	oracle
 map	conv1d_token_major_bf16_packed_checked	oracle
 map	copy_i32_span_checked	oracle
-map	copy_last_logits	modes
 map	copy_last_row_checked_f32	oracle
 map	decoder_features_sequence_checked_f32	oracle
 map	deepseek_mla_attention_bf16_phases	modes
@@ -406,7 +404,6 @@ map	diffusion_vp_ddpm_step_schedule_f64	oracle
 map	elu_strided_f32_checked	oracle
 map	embedding_backward_f32	interface
 map	embedding_forward_bf16_fp32	modes
-map	embedding_forward_fp32	modes
 map	embedding_forward_q4_k	modes
 map	embedding_forward_q5_0	modes
 map	embedding_forward_q6_k	modes
@@ -436,7 +433,6 @@ map	gather_weight_rows_bf16_checked	oracle
 map	geglu_backward_exact	interface
 map	geglu_forward_bf16	interface
 map	geglu_forward_bf16	modes
-map	geglu_forward_exact	modes
 map	geglu_forward_exact	oracle
 map	geglu_forward_fp32	interface
 map	geglu_forward_fp32	modes
@@ -599,7 +595,6 @@ map	mega_fused_attention_prefill	modes
 map	mega_fused_attention_prefill	oracle
 map	mega_fused_outproj_mlp_prefill	interface
 map	mega_fused_outproj_mlp_prefill	modes
-map	memcpy	modes
 map	message_control_rows_checked_f32	oracle
 map	moe_relu2_expert_forward_q5_0_q5_0	interface
 map	moe_relu2_expert_forward_q5_0_q5_0	oracle
@@ -683,15 +678,10 @@ map	qk_norm_muse_unweighted_scaled_pytorch_bf16_storage	modes
 map	qsa_attention_bf16	oracle
 map	qsa_index_select_bf16	oracle
 map	quantize_batch_q8_0	interface
-map	quantize_batch_q8_0	modes
 map	quantize_batch_q8_k	interface
-map	quantize_batch_q8_k	modes
 map	quantize_row_q8_0	interface
-map	quantize_row_q8_0	modes
 map	quantize_row_q8_k	interface
-map	quantize_row_q8_k	modes
 map	quantize_row_q8_k_llama_repack	interface
-map	quantize_row_q8_k_llama_repack	modes
 map	quantize_row_q8_k_llama_repack	oracle
 map	recurrent_conv_state_update_forward	interface
 map	recurrent_dt_gate_backward_f32	interface
@@ -716,7 +706,6 @@ map	rmsnorm_backward	interface
 map	rmsnorm_forward_fp64_sum	modes
 map	rmsnorm_forward_kv_lora	interface
 map	rmsnorm_forward_kv_lora	modes
-map	rmsnorm_forward_llama_production_parallel_prefill	modes
 map	rmsnorm_forward_pytorch_bf16_storage	modes
 map	rmsnorm_forward_qwen3next_pytorch_bf16_storage	modes
 map	rmsnorm_forward_strided_pytorch_bf16_storage	modes

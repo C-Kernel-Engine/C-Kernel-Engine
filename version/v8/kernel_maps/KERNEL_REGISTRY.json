@@ -41268,7 +41268,8 @@
           "tests/test_v8_kokoro_runtime_decoder_encode.py",
           "tests/test_v8_kokoro_generated_decoder_complete.py",
           "tests/test_v8_kokoro_generated_source_stft_conv.py",
-          "tests/test_v8_qwen3_tts_codec_preconv.py"
+          "tests/test_v8_qwen3_tts_codec_preconv.py",
+          "tests/test_v8_input_leaf_replay.py"
         ],
         "oracle": "Pinned PyTorch 2.8 text encoder, independent NumPy/PyTorch primitives"
       },
@@ -41630,7 +41631,8 @@
       "tests": {
         "unit": [
           "tests/test_v8_audio_conv_hwfma_oracle.py",
-          "tests/test_v8_kokoro_generated_waveform.py"
+          "tests/test_v8_kokoro_generated_waveform.py",
+          "tests/test_v8_input_leaf_replay.py"
         ],
         "oracle": "Pinned PyTorch 2.8 fixtures plus exact scalar-C reduction comparison"
       },
@@ -42013,7 +42015,8 @@
       "tests": {
         "unit": [
           "tests/test_v8_audio_conv_parallel_oracle.py",
-          "tests/test_v8_kokoro_generated_waveform.py"
+          "tests/test_v8_kokoro_generated_waveform.py",
+          "tests/test_v8_input_leaf_replay.py"
         ],
         "oracle": "Pinned PyTorch 2.8 fixture and exact serial AVX2/FMA equality at 1/2/4 workers"
       },
@@ -42355,7 +42358,8 @@
       "tests": {
         "unit": [
           "tests/test_v8_audio_conv_hwfma_oracle.py",
-          "tests/test_v8_kokoro_generated_waveform.py"
+          "tests/test_v8_kokoro_generated_waveform.py",
+          "tests/test_v8_input_leaf_replay.py"
         ],
         "oracle": "Pinned PyTorch 2.8 fixtures plus exact scalar-C reduction comparison"
       },
@@ -43274,7 +43278,8 @@
           "tests/test_v8_audio_dilated_conv_generated.py",
           "tests/test_v8_kokoro_source_residual_prefix.py",
           "tests/test_v8_kokoro_source_residual_first_pair.py",
-          "tests/test_v8_kokoro_source_residual_block0.py"
+          "tests/test_v8_kokoro_source_residual_block0.py",
+          "tests/test_v8_input_leaf_replay.py"
         ],
         "oracle": "Committed independent PyTorch 2.8 dilated Conv1D fixtures and optional live PyTorch, with padded strides, production channel geometry, finite and capacity rejection"
       },
@@ -43642,7 +43647,8 @@
       "tests": {
         "unit": [
           "tests/test_v8_audio_conv_hwfma_oracle.py",
-          "tests/test_v8_kokoro_generated_waveform.py"
+          "tests/test_v8_kokoro_generated_waveform.py",
+          "tests/test_v8_input_leaf_replay.py"
         ],
         "oracle": "Pinned PyTorch 2.8 fixtures plus exact scalar-C reduction comparison"
       },
@@ -44031,7 +44037,8 @@
       "tests": {
         "unit": [
           "tests/test_v8_audio_conv_parallel_oracle.py",
-          "tests/test_v8_kokoro_generated_waveform.py"
+          "tests/test_v8_kokoro_generated_waveform.py",
+          "tests/test_v8_input_leaf_replay.py"
         ],
         "oracle": "Pinned PyTorch 2.8 fixture and exact serial AVX2/FMA equality at 1/2/4 workers"
       },
@@ -44379,7 +44386,8 @@
       "tests": {
         "unit": [
           "tests/test_v8_audio_dilated_conv_generated.py",
-          "tests/test_v8_audio_conv_hwfma_oracle.py"
+          "tests/test_v8_audio_conv_hwfma_oracle.py",
+          "tests/test_v8_input_leaf_replay.py"
         ],
         "oracle": "Pinned PyTorch 2.8 fixtures plus exact scalar-C reduction comparison"
       },
@@ -76385,7 +76393,9 @@
         "c_declaration": "void ck_residual_add_token_major_parallel_dispatch(const float *a, const float *b, float *out, int tokens, int aligned_embed_dim);",
         "sources": [
           "src/ckernel_orchestration.c",
-          "version/v8/src/ck_parallel_prefill_v8.c"
+          "version/v8/src/ck_parallel_prefill_v8.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ],
         "variants": [
           {
@@ -76440,7 +76450,8 @@
       },
       "tests": {
         "unit": [
-          "tests/test_v8_prefill_independent_row_parallel.py"
+          "tests/test_v8_prefill_independent_row_parallel.py",
+          "tests/test_v8_input_leaf_replay.py"
         ],
         "bench": [
           "unittest/test_provider_matrix.py"
@@ -76455,6 +76466,11 @@
         ]
       },
       "notes": "Simple fp32 residual add for token-major activations.",
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
       "name": "ck_residual_add_token_major",
       "_source_file": "ck_residual_add_token_major.json"
     },
@@ -83767,13 +83783,19 @@
       },
       "tests": {
         "unit": [
-          "tests/test_v8_circuit_providers.py"
+          "tests/test_v8_circuit_providers.py",
+          "tests/test_v8_input_leaf_replay.py"
         ],
         "contract": [
           "tests/test_v8_runtime_kernel_build_requirements.py"
         ]
       },
       "notes": "Overlap-safe copy of the final prefill token logits to the runtime output position.",
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
       "name": "copy_last_logits",
       "_source_file": "copy_last_logits.json"
     },
@@ -96173,13 +96195,19 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_embedding.py"
+          "unittest/test_embedding.py",
+          "tests/test_v8_input_leaf_replay.py"
         ],
         "bench": [
           "unittest/test_provider_matrix.py"
         ]
       },
       "notes": "Token embedding lookup with FP32 weights. Output is FP32 for downstream computation.",
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
       "name": "embedding_forward_fp32",
       "_source_file": "embedding_forward_fp32.json"
     },
@@ -112862,7 +112890,9 @@
         "c_declaration": "void geglu_forward_exact_parallel_dispatch(const float *x, float *out, int tokens, int dim);",
         "sources": [
           "src/kernels/geglu_kernels.c",
-          "version/v8/src/ck_parallel_prefill_v8.c"
+          "version/v8/src/ck_parallel_prefill_v8.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ],
         "variants": [
           {
@@ -112916,11 +112946,17 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_geglu.py"
+          "unittest/test_geglu.py",
+          "tests/test_v8_input_leaf_replay.py"
         ],
         "parity": []
       },
       "notes": "Exact GeGLU forward: out = GELU_tanh(gate) * up using scalar tanhf semantics. The dispatcher parallelizes disjoint input/output buffers. In-place compaction overlaps unread [tokens, 2*dim] input rows, so it uses the ascending serial reference to prevent cross-row races.",
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
       "name": "geglu_forward_exact",
       "_source_file": "geglu_forward_exact.json"
     },
@@ -117858,7 +117894,9 @@
         "function": "fc2_backward_kernel",
         "c_declaration": "void fc2_backward_kernel(const float *d_output, const float *fc2_input, const float *W_fc2, float *d_input, float *d_W_fc2, float *d_b_fc2, int T, int aligned_in, int aligned_out, int num_threads);",
         "sources": [
-          "src/kernels/mlp_kernels.c"
+          "src/kernels/mlp_kernels.c",
+          "src/kernels/gemm_kernels.c",
+          "src/ckernel_strict.c"
         ],
         "variants": [
           {
@@ -117872,7 +117910,8 @@
         "unit": [
           "tests/test_v8_provider_gradients.py",
           "tests/check_gemm_backward_parity_v8.py",
-          "unittest/test_mlp.py"
+          "unittest/test_mlp.py",
+          "tests/test_v8_input_leaf_replay.py"
         ],
         "parity": [
           {
@@ -178732,13 +178771,15 @@
         "function": "layernorm_forward_unrolled_slice",
         "c_declaration": "void layernorm_forward_unrolled_slice(const float *input, const float *gamma, const float *beta, float *output, float *mean_cache_slice, float *rstd_cache_slice, int num_tokens_in_slice, int d_model, float eps);",
         "sources": [
-          "src/kernels/layernorm_kernels.c"
+          "src/kernels/layernorm_kernels.c",
+          "src/ckernel_strict.c"
         ]
       },
       "tests": {
         "unit": [
           "unittest/test_layernorm.py",
-          "tests/test_v8_circuit_providers.py"
+          "tests/test_v8_circuit_providers.py",
+          "tests/test_v8_input_leaf_replay.py"
         ]
       },
       "notes": "LayerNorm. Computes: output = ((input - mean) / sqrt(var + eps)) * gamma + beta",
@@ -179597,7 +179638,9 @@
         "c_declaration": "void layernorm_fp32_exact_parallel_dispatch(const float *input, const float *gamma, const float *beta, float *output, float *mean_cache, float *rstd_cache, int tokens, int d_model, float eps);",
         "sources": [
           "src/kernels/layernorm_kernels.c",
-          "version/v8/src/ck_parallel_prefill_v8.c"
+          "version/v8/src/ck_parallel_prefill_v8.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "modes": {
@@ -179696,7 +179739,8 @@
         "unit": [
           "unittest/test_layernorm.py",
           "tests/test_v8_encoder_row_parallel.py",
-          "tests/test_v8_circuit_providers.py"
+          "tests/test_v8_circuit_providers.py",
+          "tests/test_v8_input_leaf_replay.py"
         ]
       },
       "notes": "GGML-compatible contracted LayerNorm used for parity-sensitive FP32 graphs. AVX-512 hosts retain the declared ordered AVX reduction instead of selecting a wider reduction implicitly. Large disjoint tensors use independent row/head dispatch; small, nested, overlapping and unsupported head geometry calls preserve serial execution. Per-output arithmetic is unchanged.",
@@ -184158,7 +184202,8 @@
       },
       "tests": {
         "unit": [
-          "tests/test_v8_inkling2_mixed_bf16.py"
+          "tests/test_v8_inkling2_mixed_bf16.py",
+          "tests/test_v8_input_leaf_replay.py"
         ]
       },
       "notes": "Reuse the ordered FP32 projection with BF16 RNE activations and BF16 weights, staging finite FP32 results in planned scratch.",
@@ -191379,7 +191424,8 @@
       },
       "tests": {
         "unit": [
-          "tests/test_v8_inkling2_q5_k_token_io.py"
+          "tests/test_v8_inkling2_q5_k_token_io.py",
+          "tests/test_v8_input_leaf_replay.py"
         ]
       },
       "notes": "Pack each FP32 activation row as Q8_K. Stage output in planned scratch and publish only finite results.",
@@ -191816,7 +191862,8 @@
       },
       "tests": {
         "unit": [
-          "tests/test_v8_inkling2_q4km_block.py"
+          "tests/test_v8_inkling2_q4km_block.py",
+          "tests/test_v8_input_leaf_replay.py"
         ]
       },
       "notes": "Pack each FP32 activation row as Q8_K. Stage output in planned scratch and publish only finite results.",
@@ -200017,7 +200064,9 @@
         "function": "ck_memcpy_parallel_dispatch",
         "c_declaration": "void *ck_memcpy_parallel_dispatch(void *dst, const void *src, size_t size);",
         "sources": [
-          "version/v8/src/ck_parallel_prefill_v8.c"
+          "version/v8/src/ck_parallel_prefill_v8.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ],
         "variants": [
           {
@@ -200054,10 +200103,16 @@
       },
       "tests": {
         "unit": [
-          "tests/test_v8_circuit_providers.py"
+          "tests/test_v8_circuit_providers.py",
+          "tests/test_v8_input_leaf_replay.py"
         ]
       },
       "notes": "Memory copy for saving residual before RMSNorm for skip connections. Pure byte copy; large prefill buffers use the shared thread pool.",
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
       "name": "memcpy",
       "_source_file": "memcpy.json"
     },
@@ -235513,7 +235568,8 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_quantize_batch_parity.py"
+          "unittest/test_quantize_batch_parity.py",
+          "tests/test_v8_input_leaf_replay.py"
         ],
         "bench": [
           "unittest/test_provider_matrix.py"
@@ -235550,6 +235606,11 @@
             "source": "dim:k"
           }
         ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
       },
       "name": "quantize_batch_q8_0",
       "_source_file": "quantize_batch_q8_0.json"
@@ -235622,7 +235683,9 @@
         "function": "quantize_batch_q8_k",
         "c_declaration": "void quantize_batch_q8_k(const float *x, void *vy, int num_rows, int k);",
         "sources": [
-          "src/kernels/gemm_kernels_q8_0.c"
+          "src/kernels/gemm_kernels_q8_0.c",
+          "src/kernels/gemm_kernels_q4k_q8k.c",
+          "src/kernels/quantize_row_q8_k_avx2.c"
         ],
         "variants": [
           {
@@ -235634,7 +235697,8 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_quantize_batch_parity.py"
+          "unittest/test_quantize_batch_parity.py",
+          "tests/test_v8_input_leaf_replay.py"
         ],
         "bench": [
           "unittest/test_provider_matrix.py"
@@ -235671,6 +235735,11 @@
             "source": "dim:k"
           }
         ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
       },
       "name": "quantize_batch_q8_k",
       "_source_file": "quantize_batch_q8_k.json"
@@ -235869,7 +235938,8 @@
       "tests": {
         "unit": [
           "unittest/test_quantize_batch_parity.py",
-          "unittest/fusion/test_gemv_fused_quant_bias.py"
+          "unittest/fusion/test_gemv_fused_quant_bias.py",
+          "tests/test_v8_input_leaf_replay.py"
         ],
         "bench": [
           "unittest/test_provider_matrix.py"
@@ -235902,6 +235972,11 @@
             "source": "dim:_input_dim"
           }
         ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
       },
       "name": "quantize_row_q8_0",
       "_source_file": "quantize_row_q8_0.json"
@@ -236170,7 +236245,8 @@
           "src/kernels/gemm_kernels_q4k_q8k.c",
           "src/kernels/quantize_row_q8_k_sse.c",
           "src/kernels/gemm_kernels_q8_0.c",
-          "version/v8/src/ck_parallel_prefill_v8.c"
+          "version/v8/src/ck_parallel_prefill_v8.c",
+          "src/kernels/quantize_row_q8_k_avx2.c"
         ],
         "variants": [
           {
@@ -236202,7 +236278,8 @@
       "tests": {
         "unit": [
           "unittest/test_quantize_batch_parity.py",
-          "unittest/test_q8_k_quantize_parity.py"
+          "unittest/test_q8_k_quantize_parity.py",
+          "tests/test_v8_input_leaf_replay.py"
         ],
         "bench": [
           "unittest/test_provider_matrix.py"
@@ -236235,6 +236312,11 @@
             "source": "dim:_input_dim"
           }
         ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
       },
       "name": "quantize_row_q8_k",
       "_source_file": "quantize_row_q8_k.json"
@@ -236583,7 +236665,8 @@
         "sources": [
           "src/kernels/gemm_kernels_q4k_q8k.c",
           "src/kernels/quantize_row_q8_k_sse.c",
-          "version/v8/src/ck_parallel_prefill_v8.c"
+          "version/v8/src/ck_parallel_prefill_v8.c",
+          "src/kernels/quantize_row_q8_k_avx2.c"
         ],
         "variants": [
           {
@@ -236614,7 +236697,8 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_q4k_q8k_llama_packed.cpp"
+          "unittest/test_q4k_q8k_llama_packed.cpp",
+          "tests/test_v8_input_leaf_replay.py"
         ],
         "parity": [
           {
@@ -236645,6 +236729,11 @@
             "source": "dim:_input_dim"
           }
         ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
       },
       "_source_file": "quantize_row_q8_k_llama_repack.json"
     },
@@ -244229,7 +244318,8 @@
       },
       "tests": {
         "unit": [
-          "tests/test_v8_provider_gradients.py"
+          "tests/test_v8_provider_gradients.py",
+          "tests/test_v8_input_leaf_replay.py"
         ],
         "parity": [
           {
@@ -246694,7 +246784,9 @@
         "c_declaration": "void rmsnorm_forward_parallel_dispatch(const float *input, const float *gamma, float *output, float *rstd_cache, int tokens, int d_model, int aligned_embed_dim, float eps);",
         "sources": [
           "src/kernels/rmsnorm_kernels.c",
-          "version/v8/src/ck_parallel_prefill_v8.c"
+          "version/v8/src/ck_parallel_prefill_v8.c",
+          "src/ckernel_strict.c",
+          "src/ck_threadpool.c"
         ],
         "variants": [
           {
@@ -246786,7 +246878,8 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_rmsnorm.py"
+          "unittest/test_rmsnorm.py",
+          "tests/test_v8_input_leaf_replay.py"
         ],
         "bench": [
           "unittest/test_provider_matrix.py"
@@ -247977,7 +248070,9 @@
         "c_declaration": "void rmsnorm_forward_llama_production_parallel_dispatch(const float *input, const float *gamma, float *output, float *rstd_cache, int tokens, int d_model, int aligned_embed_dim, float eps);",
         "sources": [
           "src/kernels/rmsnorm_kernels.c",
-          "version/v8/src/ck_parallel_prefill_v8.c"
+          "version/v8/src/ck_parallel_prefill_v8.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "numerical_capabilities": [
@@ -248072,7 +248167,8 @@
       "tests": {
         "unit": [
           "tests/test_v8_prefill_independent_row_parallel.py",
-          "unittest/test_rmsnorm_llama_production.cpp"
+          "unittest/test_rmsnorm_llama_production.cpp",
+          "tests/test_v8_input_leaf_replay.py"
         ],
         "parity": [
           {
@@ -248081,6 +248177,11 @@
         ]
       },
       "notes": "Partitions independent token rows through the persistent pool while retaining the canonical llama.cpp-compatible reduction within every row.",
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
       "name": "rmsnorm_forward_llama_production_parallel_prefill",
       "_source_file": "rmsnorm_forward_llama_production_parallel_prefill.json"
     },

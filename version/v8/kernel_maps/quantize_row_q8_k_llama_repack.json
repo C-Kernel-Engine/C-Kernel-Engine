@@ -44,7 +44,8 @@
     "sources": [
       "src/kernels/gemm_kernels_q4k_q8k.c",
       "src/kernels/quantize_row_q8_k_sse.c",
-      "version/v8/src/ck_parallel_prefill_v8.c"
+      "version/v8/src/ck_parallel_prefill_v8.c",
+      "src/kernels/quantize_row_q8_k_avx2.c"
     ],
     "variants": [
       {
@@ -75,7 +76,8 @@
   },
   "tests": {
     "unit": [
-      "unittest/test_q4k_q8k_llama_packed.cpp"
+      "unittest/test_q4k_q8k_llama_packed.cpp",
+      "tests/test_v8_input_leaf_replay.py"
     ],
     "parity": [
       {
@@ -106,5 +108,10 @@
         "source": "dim:_input_dim"
       }
     ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
   }
 }

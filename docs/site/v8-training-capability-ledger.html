@@ -1029,7 +1029,7 @@
     </header>
     <main>
 <h1>v8 training kernel capability ledger</h1>
-<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>9c91c8e5afa42e07f623b0d7976c1e27fda036281697443f916a6f6448b83da1</code>; provider maps: 1562.</p>
+<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>6a27d91c1adaff12b06b127a7af30f612b60aae1483cbce4f7977385832579e7</code>; provider maps: 1562.</p>
 <p>This is a <strong>map inventory, not a training PASS</strong>. A backward declaration means a backward provider is registered; it does not prove matching geometry, selection by a generated circuit, or executed PyTorch parity. BF16-tagged includes storage or arithmetic tags. Quantized forward maps do not imply quantized-base gradients or QLoRA support. Direct executed evidence: <code>NOT_MEASURED_BY_MAP_INVENTORY</code>.</p>
 <p><strong>What gets a gradient?</strong> The six raw GGML GEMM backward providers compute the input gradient <code>dX = dY @ W</code> with frozen weights. The separate <code>packed_projection_backward</code> provider uses the formats listed below for generated LoRA. The base stays frozen while the FP32 adapters learn. See <code>tests/test_v8_provider_gradients.py</code> for direct kernel checks and <code>tests/test_v8_packed_lora_training.py</code> for generated training checks.</p>
 <p>The externally frozen decoder consumes integer IDs and declares a stop-gradient output. It is excluded from the gradient target. Training a head on the resulting features does not update decoder parameters.</p>
@@ -1044,7 +1044,7 @@
 <h2>Inference maps with explicit training bindings</h2>
 <p>This narrower count starts from maps declaring inference. Each map counts once if it has a direct gradient binding, a managed training rule or a checked pointwise, broadcast or projection rewrite. Specialized layouts can share a derivative. Cache updates and integer routing may need a different training graph. An unpaired map needs review before a parity claim.</p>
 <table class="table"><thead><tr><th>Family</th><th>Inference maps</th><th>Explicit binding</th><th>Unpaired</th></tr></thead><tbody>
-<tr><td>fp32-tagged</td><td>527</td><td>30</td><td>497</td></tr>
+<tr><td>fp32-tagged</td><td>533</td><td>30</td><td>503</td></tr>
 <tr><td>bf16-tagged</td><td>247</td><td>12</td><td>235</td></tr>
 </tbody></table>
 <details><summary>Unpaired fp32-tagged inference maps</summary><ul>
@@ -1228,6 +1228,7 @@
 <li><code>ck_layer_forward_rmsnorm_swiglu_decode_fused_attn_mlp</code></li>
 <li><code>ck_layernorm_row_fixed_chunk4_f32</code></li>
 <li><code>ck_qkv_project_head_major_token</code></li>
+<li><code>ck_residual_add_token_major</code></li>
 <li><code>ck_rwkv7_channelmix_hidden_rows</code></li>
 <li><code>ck_rwkv7_channelmix_out_rows</code></li>
 <li><code>ck_rwkv7_lora_a_dim_rows</code></li>
@@ -1254,6 +1255,7 @@
 <li><code>concat_flat_f32_checked</code></li>
 <li><code>convert_f16_to_f32</code></li>
 <li><code>convert_f32_to_f16</code></li>
+<li><code>copy_last_logits</code></li>
 <li><code>copy_last_row_checked_f32</code></li>
 <li><code>ctc_top1_confidence_f32</code></li>
 <li><code>decoder_features_sequence_checked_f32</code></li>
@@ -1276,6 +1278,7 @@
 <li><code>diffusion_vp_condition_inputs_checked</code></li>
 <li><code>dot_f16</code></li>
 <li><code>elu_strided_f32_checked</code></li>
+<li><code>embedding_forward_fp32</code></li>
 <li><code>embedding_streams4_checked_f32</code></li>
 <li><code>embedding_three_table_layer_norm_f32</code></li>
 <li><code>euler_update_f32_checked</code></li>
@@ -1307,6 +1310,7 @@
 <li><code>gated_deltanet_llama_chunk64_prefill_forward</code></li>
 <li><code>gated_deltanet_prefill_forward</code></li>
 <li><code>gated_deltanet_pytorch_gate_values_debug</code></li>
+<li><code>geglu_forward_exact</code></li>
 <li><code>geglu_forward_exact_native</code></li>
 <li><code>gelu_ggml_inplace</code></li>
 <li><code>gelu_ggml_native_inplace</code></li>
@@ -1404,6 +1408,7 @@
 <li><code>mega_fuse_rmsnorm_qkv_avx</code></li>
 <li><code>mega_fuse_rope_inplace_avx</code></li>
 <li><code>mega_fused_attention_decode_native</code></li>
+<li><code>memcpy</code></li>
 <li><code>message_control_rows_checked_f32</code></li>
 <li><code>mla_interleaved_step_checked</code></li>
 <li><code>mla_yarn_step_checked</code></li>
@@ -1450,6 +1455,7 @@
 <li><code>rms_pair_concat_rows_checked_f32</code></li>
 <li><code>rmsnorm_f32_square_f64_sum_rows_checked</code></li>
 <li><code>rmsnorm_forward_llama_production</code></li>
+<li><code>rmsnorm_forward_llama_production_parallel_prefill</code></li>
 <li><code>rmsnorm_forward_native</code></li>
 <li><code>rmsnorm_forward_no_weight</code></li>
 <li><code>rmsnorm_forward_no_weight_llama_production</code></li>

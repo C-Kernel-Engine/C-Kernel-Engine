@@ -117,9 +117,14 @@ def compile_checked_provider_replay(root, entry, operations, *, mode="prefill", 
     generated.write_text(emit_checked_calls(plan, ROOT, provider_replay=True))
     policy = {"openmp": False, "fp_contract": "off", "provider_warnings": provider_warnings,
               "c_standard": "gnu11", "target_isa": target_isa, "provider_replay": True}
+    exports = {entry["function"], IDENTITY_SYMBOL}
+    # Pool lifetime belongs to the replay caller, using the same runtime as the kernel.
+    if any(arg["source"] == "param:conv_worker_pool"
+           for op in operations for arg in op["args"]):
+        exports.update(("ck_threadpool_create", "ck_threadpool_destroy"))
     return _compile_checked_plan(
         root, {"template": circuit}, circuit, layout, plan, providers,
-        {entry["function"], IDENTITY_SYMBOL}, set(), generated, policy,
+        exports, set(), generated, policy,
     )
 
 

@@ -66,7 +66,9 @@
     "function": "quantize_batch_q8_k",
     "c_declaration": "void quantize_batch_q8_k(const float *x, void *vy, int num_rows, int k);",
     "sources": [
-      "src/kernels/gemm_kernels_q8_0.c"
+      "src/kernels/gemm_kernels_q8_0.c",
+      "src/kernels/gemm_kernels_q4k_q8k.c",
+      "src/kernels/quantize_row_q8_k_avx2.c"
     ],
     "variants": [
       {
@@ -78,7 +80,8 @@
   },
   "tests": {
     "unit": [
-      "unittest/test_quantize_batch_parity.py"
+      "unittest/test_quantize_batch_parity.py",
+      "tests/test_v8_input_leaf_replay.py"
     ],
     "bench": [
       "unittest/test_provider_matrix.py"
@@ -115,5 +118,10 @@
         "source": "dim:k"
       }
     ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
   }
 }

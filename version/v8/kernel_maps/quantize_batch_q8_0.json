@@ -78,7 +78,8 @@
   },
   "tests": {
     "unit": [
-      "unittest/test_quantize_batch_parity.py"
+      "unittest/test_quantize_batch_parity.py",
+      "tests/test_v8_input_leaf_replay.py"
     ],
     "bench": [
       "unittest/test_provider_matrix.py"
@@ -115,5 +116,10 @@
         "source": "dim:k"
       }
     ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
   }
 }

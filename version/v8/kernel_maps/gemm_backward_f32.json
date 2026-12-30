@@ -107,7 +107,9 @@
     "function": "fc2_backward_kernel",
     "c_declaration": "void fc2_backward_kernel(const float *d_output, const float *fc2_input, const float *W_fc2, float *d_input, float *d_W_fc2, float *d_b_fc2, int T, int aligned_in, int aligned_out, int num_threads);",
     "sources": [
-      "src/kernels/mlp_kernels.c"
+      "src/kernels/mlp_kernels.c",
+      "src/kernels/gemm_kernels.c",
+      "src/ckernel_strict.c"
     ],
     "variants": [
       {
@@ -121,7 +123,8 @@
     "unit": [
       "tests/test_v8_provider_gradients.py",
       "tests/check_gemm_backward_parity_v8.py",
-      "unittest/test_mlp.py"
+      "unittest/test_mlp.py",
+      "tests/test_v8_input_leaf_replay.py"
     ],
     "parity": [
       {
