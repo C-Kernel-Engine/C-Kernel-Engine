@@ -49,6 +49,23 @@ class V8NativeSamplerTests(unittest.TestCase):
     def tearDownClass(cls) -> None:
         cls._temporary.cleanup()
 
+    def test_greedy_replay_feedback_and_failures(self):
+        from benchmarks.native_feedback import greedy_replay
+
+        seen = []
+
+        def advance(token):
+            seen.append(token)
+            return [0, 2, 1] if token == 0 else [0, 1, 2]
+
+        self.assertEqual(greedy_replay(self.library, [0, 1], 3, advance, {1}), [1])
+        self.assertEqual(greedy_replay(self.library, [1, 1, 0], 3, advance), [0, 1, 2])
+        self.assertEqual(seen, [0, 1])
+        with self.assertRaisesRegex(ValueError, "vocabulary"):
+            greedy_replay(self.library, [1, 0], 2, advance)
+        with self.assertRaisesRegex(ValueError, "invalid greedy logits"):
+            greedy_replay(self.library, [float("nan"), 0], 1, advance)
+
     def _sample(
         self,
         logits: list[float],

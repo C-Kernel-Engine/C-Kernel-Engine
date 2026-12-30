@@ -48,7 +48,9 @@ class TrainingCapabilityLedgerTests(unittest.TestCase):
         self.assertEqual(set(ledger["integer_activation_backward"]), {"int4", "int8"})
         for name, providers in formats.items():
             self.assertIn("packed_projection_backward", providers)
-        self.assertIn("gemm_q5_1_backward", formats["q5_1"])
+        for name in ("q4_0", "q4_1", "q5_0", "q5_1", "q8_0", "q4_k"):
+            for op in ("gemm", "gemv"):
+                self.assertIn(f"{op}_{name}_backward", formats[name])
         rows = {row["id"]: row for row in ledger["providers"]}
         self.assertEqual(rows["latent_mxfp4_checked"]["family"], "quantized")
         self.assertEqual(rows["packed_projection_forward"]["gradient_rules"], ["packed_projection_backward"])

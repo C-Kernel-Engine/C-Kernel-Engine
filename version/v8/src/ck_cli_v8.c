@@ -7284,8 +7284,15 @@ int ck_session_v8_batch2_suspend(CKSessionV8 *session, uint32_t slot,
 int ck_session_v8_batch2_resume(CKSessionV8 *session, uint32_t slot,
                                 uint64_t previous_ticket, int32_t position,
                                 int32_t new_total, uint64_t *ticket_out) {
+    return ck_session_v8_batch2_resume_prefix(session, slot, previous_ticket, position,
+                                              position, new_total, ticket_out);
+}
+
+int ck_session_v8_batch2_resume_prefix(CKSessionV8 *session, uint32_t slot,
+                                uint64_t previous_ticket, int32_t position,
+                                int32_t keep, int32_t new_total, uint64_t *ticket_out) {
     if (!session || slot >= 2 || !ticket_out || !previous_ticket ||
-        position <= 0 || new_total <= position || new_total > session->context_length)
+        keep <= 0 || keep > position || new_total <= keep || new_total > session->context_length)
         return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
     int rc = batch2_lock(session);
     if (rc) return rc;
@@ -7294,11 +7301,14 @@ int ck_session_v8_batch2_resume(CKSessionV8 *session, uint32_t slot,
         session->batch_slot[slot].prefill_done != position ||
         !session->batch_next_ticket || session->batch_next_ticket > (UINT64_MAX >> 1) ||
         session->api.sequence_activate(session->batch_slot[slot].handle) ||
-        session->api.get_active_tokens() != position) {
+        session->api.get_active_tokens() != position ||
+        (keep < position && (!session->api.rewind_kv_prefix ||
+            session->api.rewind_kv_prefix(position, keep) != 0))) {
         rc = CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
     } else {
         uint64_t ticket = session->batch_next_ticket++;
         session->batch_slot[slot].suspended = 0;
+        session->batch_slot[slot].prefill_done = keep;
         session->batch_slot[slot].prefill_total = new_total;
         atomic_store_explicit(&session->batch_slot[slot].ticket_state,
                               ck_batch_ticket_state(ticket), memory_order_release);
