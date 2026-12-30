@@ -838,6 +838,10 @@ TEST_SUITES = {
         "Circuit Provider Numerical Comparisons", "kernels",
         ROOT / "tests" / "test_v8_circuit_providers.py", pytest=True,
     ),
+    "v8_lowbit_leaf_replay": TestSuite(
+        "Low bit projections replay", "kernels",
+        ROOT / "tests" / "test_v8_lowbit_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
     "v8_audio_leaf_replay": TestSuite(
         "Audio plans and transforms replay", "kernels",
         ROOT / "tests" / "test_v8_audio_leaf_replay.py", timeout_sec=420, pytest=True,
