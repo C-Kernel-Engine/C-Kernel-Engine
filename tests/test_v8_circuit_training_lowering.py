@@ -474,11 +474,11 @@ class CircuitTrainingTests(unittest.TestCase):
             self.skipTest("independent PyTorch comparison unavailable: " + str(exc))
         graph, weights, args = fixture()
         if split:
-            embed, up, bridge, score = graph["block_types"]["component"]["body"]["ops"]
+            embed, up, bridge, *joins, score = graph["block_types"]["component"]["body"]["ops"]
             graph["sequence"] = ["features", "classifier"]
             graph["block_types"] = {
                 "classifier": dict(header=[], body=dict(ops=[score]), footer=[]),
-                "features": dict(header=[embed], body=dict(ops=[up]), footer=[bridge]),
+                "features": dict(header=[embed], body=dict(ops=[up]), footer=[bridge, *joins]),
             }
         ir = lower_circuit_training(graph, weights, **args)
         registry = training_registry()
