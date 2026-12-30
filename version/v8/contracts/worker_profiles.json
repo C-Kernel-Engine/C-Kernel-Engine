@@ -57,6 +57,18 @@
   },
   {
     "circuit": "kokoro_runtime_waveform_bounded",
+    "serving": {
+      "family": "kokoro",
+      "schema": "cke.tts.capabilities.v1",
+      "stream_bytes": 8192,
+      "provider": "lexicon",
+      "post": "/v1/audio/speech",
+      "media": "application/json",
+      "stream": "/audio/speech",
+      "output_rate": 24000,
+      "max_text_bytes": 1024,
+      "max_bytes": 65536
+    },
     "match": {
       "frontend/frontend_manifest.json": {
         "schema": "cke.kokoro.native_lexicon_text.v1"
