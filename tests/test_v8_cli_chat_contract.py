@@ -17,10 +17,12 @@ class CliChatTests(unittest.TestCase):
                         run = subprocess.run(
                             [sys.executable, ROOT / "scripts" / name, "--model-dir", td, *flags],
                             input="", capture_output=True, text=True, timeout=30)
-                        marker = "Python text REPL is deprecated"
+                        marker = "Python text REPL is decommissioned"
                         self.assertNotIn(marker, run.stdout)
                         self.assertEqual(run.stderr.count(marker), int(not flags), run.stderr)
                         if not flags:
+                            self.assertEqual(run.returncode, 2)
+                            self.assertEqual(run.stdout, "")
                             self.assertIn("ck-cli-v8 --bundle", run.stderr)
 
     def test_repl_preserves_only_complete_turns(self):

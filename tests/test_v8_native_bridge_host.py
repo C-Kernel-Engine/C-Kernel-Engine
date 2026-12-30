@@ -1105,6 +1105,13 @@ class V8NativeBridgeHostTests(unittest.TestCase):
                 self.assertEqual(error.exception.code, 2)
             execute.assert_called_once()
             with self.assertRaises(SystemExit):
+                ck_run_v8.main(["run", "model"])
+            self.assertEqual(execute.call_args.args[1][:3], [str(CK_CLI_V8), "--bundle", "/test bundle"])
+            with self.assertRaises(SystemExit) as error:
+                ck_run_v8.main(["run", "model", "--top-k", "40"])
+            self.assertEqual(error.exception.code, 2)
+            self.assertEqual(execute.call_count, 2)
+            with self.assertRaises(SystemExit):
                 ck_run_v8.main(["run", "model", "--prompt", "hello"])
             command = execute.call_args.args[1]
             self.assertEqual(command[command.index("--top-k") + 1], "40")

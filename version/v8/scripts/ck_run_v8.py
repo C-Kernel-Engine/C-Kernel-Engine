@@ -2842,7 +2842,7 @@ Examples:
     run_parser.add_argument("--temperature", type=float, default=0.7)
     run_parser.add_argument("--max-tokens", type=int, default=512)
     run_parser.add_argument("--native-repl", action="store_true",
-                            help="After compilation launch ck-cli-v8 with native temperature/top-p sampling")
+                            help="Explicitly select the default C text console (temperature/top-p)")
     run_parser.add_argument("--top-k", type=int, default=None, help="Python sampling limit (default 40)")
     run_parser.add_argument("--top-p", type=float, default=1.0)
     run_parser.add_argument("--min-p", type=float, default=0.0)
@@ -2978,6 +2978,13 @@ Examples:
 
     args = parser.parse_args(argv)
     if args.command == "run":
+        # A bridge invocation may supply its own prompt. Compilation-only
+        # commands and Python one-shot diagnostics have no interactive loop.
+        if args.prompt == "":
+            run_parser.error("--prompt cannot be empty")
+        if (args.prompt is None and not args.generate_only and not args.plan_only
+                and args.mmproj is None and args.image_path is None and not args.synthetic_prefix_tokens):
+            args.native_repl = True
         if args.native_repl:
             incompatible = [name for name in (
                 "prompt", "top_k", "repeat_penalty", "repeat_last_n", "no_repeat_ngram_size",
