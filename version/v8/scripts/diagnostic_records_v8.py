@@ -7,3 +7,24 @@ RECORD_HEADERS = {
     "const CKKokoroShapeLimitsV8 *": "ckernel_tts.h",
     "CKKokoroShapeV8 *": "ckernel_tts.h",
 }
+
+RECORD_HEADERS["const ck_audio_conv1d_job *"] = "audio_conv1d_checked_internal.h"
+
+# Only isolated test harnesses can pass callbacks. Keep their exact C types.
+CALLBACK_HEADERS = {
+    "ck_audio_conv1d_compute_fn": "audio_conv1d_checked_internal.h",
+    "ck_rwkv7_gemv_fn": "ckernel_rwkv7_decode.h",
+    "ck_rwkv7_layer_norm_fn": "ckernel_rwkv7_decode.h",
+}
+
+
+def callback_type(name):
+    import ctypes as ct
+
+    fp = ct.POINTER(ct.c_float)
+    context = ct.c_void_p
+    return {
+        "ck_audio_conv1d_compute_fn": ct.CFUNCTYPE(None, context, context),
+        "ck_rwkv7_gemv_fn": ct.CFUNCTYPE(ct.c_int, fp, fp, fp, context),
+        "ck_rwkv7_layer_norm_fn": ct.CFUNCTYPE(ct.c_int, fp, fp, fp, fp, ct.c_int, context),
+    }[name]

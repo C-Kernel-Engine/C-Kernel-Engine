@@ -259,10 +259,12 @@ def _compile_checked_plan(root, source, circuit, layout, call_ir, providers, exp
                     "size_t": ctypes.c_size_t, "int8_t": ctypes.c_int8, "uint8_t": ctypes.c_uint8, "uint16_t": ctypes.c_uint16,
                     "int": ctypes.c_int}
     from codegen_checked_calls_v8 import PACKED_BLOCK_POINTER
-    from diagnostic_records_v8 import RECORD_HEADERS
+    from diagnostic_records_v8 import CALLBACK_HEADERS, RECORD_HEADERS, callback_type
 
     def parameter_type(parameter):
         if policy.get("provider_replay"):
+            if parameter["c_type"] in CALLBACK_HEADERS:
+                return callback_type(parameter["c_type"])
             if parameter["c_type"] in RECORD_HEADERS:
                 return ctypes.c_void_p
             if parameter["c_type"] == "const void *const *":

@@ -600,19 +600,16 @@ def test_generated_rotary_bf16_rows(tmp_path):
     np.testing.assert_array_equal(out[..., 1::2], right)
 
 
-def test_generated_time_mix_tail(tmp_path):
-    """Compare the recurrent state, residual value and preprojection, then reject short scratch."""
-    from tests.test_v8_decision_provider_replay import _provider_call
-    from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_provider_replay
-
+def _time_mix_reference(initial=None):
     heads, width = 2, 8
     dim = heads * width
     ranks = dict(w=3, a=4, g=5, v=6)
     rng = np.random.default_rng(297)
-    arrays = {}
+    arrays = dict(initial or {})
 
     def sample(name, *shape):
-        arrays[name] = rng.normal(scale=0.3, size=shape).astype("f4")
+        if name not in arrays:
+            arrays[name] = rng.normal(scale=0.3, size=shape).astype("f4")
         return arrays[name].astype("f8")
 
     r, raw, value, first, kk, ka, gain, bias = [
@@ -648,6 +645,17 @@ def test_generated_time_mix_tail(tmp_path):
         z = (out - out.mean()) / np.sqrt(out.var() + 1e-5 * width)
         y[idx] = (z * gain[idx] + bias[idx] + (r[idx] * scaled[idx] @ rk[h]) * mixed[idx]) * gate[idx]
 
+    return arrays, ranks, expected, y, first
+
+
+def test_generated_time_mix_tail(tmp_path):
+    """Compare the recurrent state, residual value and preprojection, then reject short scratch."""
+    from tests.test_v8_decision_provider_replay import _provider_call
+    from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_provider_replay
+
+    arrays, ranks, expected, y, first = _time_mix_reference()
+    heads, width, _ = expected.shape
+    dim = heads * width
     bindings = {k: ("const float *", v) for k, v in arrays.items()}
     for key, size in dict(dim=dim, num_heads=heads, head_dim=width,
                           **{"rank_" + k: v for k, v in ranks.items()}).items():
