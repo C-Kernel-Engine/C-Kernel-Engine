@@ -1,0 +1,160 @@
+{
+  "id": "ck_q8_try_m4n8",
+  "op": "gemm",
+  "operation_interface": "gemm.ck_q8_try_m4n8.v1",
+  "variant": "ck_q8_try_m4n8",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "ck_q8_try_m4n8",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "q8_0",
+    "activation": "q8_0",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "a",
+      "dtype": "q8_0",
+      "shape": [
+        "4",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "bias",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "result",
+      "dtype": "int32",
+      "shape": [
+        1
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "C",
+      "dtype": "fp32",
+      "shape": [
+        "4",
+        "N"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "w",
+      "dtype": "q8_0",
+      "shape": [
+        "N",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "N",
+    "K"
+  ],
+  "params": [],
+  "impl": {
+    "abi_target": "sapphirerapids",
+    "function": "ck_q8_try_m4n8",
+    "c_declaration": "int ck_q8_try_m4n8(const block_q8_0 *a, const block_q8_0 *w, const float *bias, float *C, int N, int K);",
+    "sources": [
+      "src/kernels/gemm_kernels_q8_0.c",
+      "src/ckernel_strict.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "a",
+        "cast": "const block_q8_0 *",
+        "source": "activation:a",
+        "ports": [
+          "input:a"
+        ]
+      },
+      {
+        "name": "w",
+        "cast": "const block_q8_0 *",
+        "source": "weight:w",
+        "ports": [
+          "weight:w"
+        ]
+      },
+      {
+        "name": "bias",
+        "cast": "const float *",
+        "source": "activation:bias",
+        "ports": [
+          "input:bias"
+        ]
+      },
+      {
+        "name": "C",
+        "cast": "float *",
+        "source": "output:C",
+        "ports": [
+          "output:C"
+        ]
+      },
+      {
+        "name": "N",
+        "source": "dim:N"
+      },
+      {
+        "name": "K",
+        "source": "dim:K"
+      }
+    ],
+    "scalar_result": "int"
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_panel_leaf_replay.py"
+    ],
+    "oracle": "Independent operator reference in tests/test_v8_panel_leaf_replay.py::test_panel_leaf[ck_q8_try_m4n8]"
+  }
+}

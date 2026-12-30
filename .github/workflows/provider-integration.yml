@@ -51,7 +51,7 @@ jobs:
         id: consumers
         run: |
           python scripts/check_provider_consumers.py --changed-since HEAD^1 --list | tee /tmp/provider-consumers
-          if grep -q "^tests/test_v8_spr_leaf_replay.py::" /tmp/provider-consumers; then
+          if grep -Eq "^tests/test_v8_(spr|panel)_leaf_replay.py::" /tmp/provider-consumers; then
             echo "spr_replay=true" >> "$GITHUB_OUTPUT"
           fi
           if grep -q '^tests/test_v8_neon_leaf_replay.py::' /tmp/provider-consumers; then

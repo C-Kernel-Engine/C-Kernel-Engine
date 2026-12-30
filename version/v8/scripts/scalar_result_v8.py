@@ -10,10 +10,17 @@ def valid_scalar_result(kernel):
     impl = kernel.get("impl", {})
     outputs = kernel.get("outputs", [])
     # A scalar-returning update can also mutate a bound tensor in place.
-    # Every additional output must share one writable argument with its input.
+    # A dispatch result may also accompany one directly bound output buffer.
     inputs = {"input:" + port["name"]: port for port in kernel.get("inputs", [])}
     for port in outputs[1:]:
         alias = port.get("alias_of")
+        if alias is None and scalar == "int" and port.get("name") not in (None, "result"):
+            binding = "output:" + port["name"]
+            if (port.get("dtype") == "fp32" and port.get("access") == "write"
+                    and sum(arg.get("ports") == [binding] and arg.get("source") == binding
+                            and arg.get("cast") == "float *" for arg in kernel["call_abi"]["params"]) == 1):
+                continue
+            return False
         source = inputs.get(alias)
         if (not source or port.get("name") == "result" or port.get("access") != "write"
                 or any(port.get(k) != source.get(k) for k in ("dtype", "shape", "layout"))

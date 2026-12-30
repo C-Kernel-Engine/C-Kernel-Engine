@@ -5,6 +5,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import struct
 
 from .compile_checked_bundle_v8 import ROOT, build_ir_v8
 from codegen_checked_calls_v8 import emit_checked_calls
@@ -39,6 +40,20 @@ def replay_cross(directory, entry, operation, values, target):
         if typ == "int" and type(value) is int:
             text.append(f"int {name};")
             payload += value.to_bytes(4, "little", signed=True)
+        elif typ == "float":
+            text.append(f"float {name};")
+            payload += struct.pack("<f", value)
+        elif typ in ("int *", "size_t *", "__m512 *", "const block_q4_K *",
+                     "const block_q8_K *", "const block_q4_0 *", "const block_q8_0 *"):
+            base = typ.removeprefix("const ").removesuffix(" *")
+            size = len(value)
+            if not 0 < size <= 1048576:
+                raise ValueError("invalid typed buffer")
+            text.append(f'_Static_assert({size} % sizeof({base}) == 0, "whole objects");')
+            text.append(f"_Alignas(64) static {base} {name}[{size}/sizeof({base})];")
+            payload += value
+            if not typ.startswith("const"):
+                outputs[name] = size
         elif typ.removeprefix("const ") in ("float *", "void *", "uint16_t *", "int8_t *", "int32_t *") and isinstance(value, bytes):
             base = typ.removeprefix("const ").removesuffix(" *")
             width = {"float": 4, "uint16_t": 2, "int32_t": 4}.get(base, 1)

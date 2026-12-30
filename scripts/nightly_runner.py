@@ -842,6 +842,10 @@ TEST_SUITES = {
         "Fusion kernel replay", "kernels",
         ROOT / "tests" / "test_v8_fusion_leaf_replay.py", timeout_sec=420, pytest=True,
     ),
+    "v8_panel_leaf_replay": TestSuite(
+        "Panel kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_panel_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
     "v8_spr_leaf_replay": TestSuite(
         "Spr kernel replay", "kernels",
         ROOT / "tests" / "test_v8_spr_leaf_replay.py", timeout_sec=420, pytest=True,

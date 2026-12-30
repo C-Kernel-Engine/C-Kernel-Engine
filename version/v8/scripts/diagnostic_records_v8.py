@@ -28,3 +28,9 @@ def callback_type(name):
         "ck_rwkv7_gemv_fn": ct.CFUNCTYPE(ct.c_int, fp, fp, fp, context),
         "ck_rwkv7_layer_norm_fn": ct.CFUNCTYPE(ct.c_int, fp, fp, fp, fp, ct.c_int, context),
     }[name]
+
+# Aligned packed and vector arguments for the isolated cross-target harness.
+RECORD_HEADERS.update({
+    f"const block_{kind} *": "ckernel_quant.h" for kind in ("q4_K", "q8_K", "q4_0", "q8_0")
+})
+RECORD_HEADERS["__m512 *"] = "immintrin.h"
