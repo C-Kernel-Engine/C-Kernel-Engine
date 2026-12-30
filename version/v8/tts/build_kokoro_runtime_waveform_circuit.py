@@ -20,6 +20,9 @@ def build_circuit():
     graph = add_waveform(add_stage1_pool(runtime_join_circuit()), runtime_lengths=True)
     graph['name'] = 'kokoro_runtime_waveform_bounded'
     graph['native_entry']['function'] = 'ck_kokoro_runtime_waveform_bounded'
+    profiles = json.loads((ROOT / 'version/v8/contracts/worker_profiles.json').read_text())
+    profile, = (item for item in profiles if item['circuit'] == graph['name'])
+    graph['contract'] = {'serving': profile['serving'], **graph['contract']}
     graph['contract']['runtime_invariants'].update(
         generated_runtime_waveform=True,
         captured_gaussian_input=True,
