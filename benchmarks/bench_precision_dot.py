@@ -2,6 +2,7 @@
 import argparse
 import ctypes as ct
 import json
+from itertools import cycle
 import os
 from pathlib import Path
 from statistics import median
@@ -49,8 +50,11 @@ def panel(providers, p, k, o, repeats=11):
     args = [v for a in (x, packed, bias, scales, output) for v in (a.ctypes.data, a.size)]
     args.extend((k, o, p, blocks, 128))
     timings = {isa: [] for isa in providers}
-    for i in range(repeats+1):
-        for isa in list(providers)[::1 if i % 2 else -1]:
+    # Reverse on warmup, then alternate provider order on measured trials.
+    order = tuple(providers)
+    orders = cycle((order[::-1], order))
+    for trial in range(repeats+1):
+        for isa in next(orders):
             fn, _ = providers[isa]
             output[:] = expected ^ 255
             start = perf_counter_ns()
@@ -59,7 +63,7 @@ def panel(providers, p, k, o, repeats=11):
             if status:
                 raise RuntimeError("checked pointwise rejected input")
             np.testing.assert_array_equal(output, expected)
-            if i:
+            if trial:
                 timings[isa].append(elapsed)
     return dict(shape=[p, k, o], expected_sha256=digest(expected.tobytes()), ns=timings,
                 median_ms={isa: median(times)/1e6 for isa, times in timings.items()})

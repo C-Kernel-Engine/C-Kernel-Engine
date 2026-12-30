@@ -265,15 +265,15 @@ def test_latency_and_scheduler_cannot_be_replaced_by_precision(tmp_path):
     for condition in ("missing", "contended", "slow", "unstable"):
         bad = deepcopy(trial)
         window = bad["qualification"]["windows"][-1]
-        for i, row in enumerate(window["both"]):
+        for trial_index, row in enumerate(window["both"]):
             if condition == "missing":
                 row["scheduler"] = None
-            elif condition == "contended" and i < 3:
+            elif condition == "contended" and trial_index < 3:
                 row["scheduler"]["wait_ns"] = row["scheduler"]["cpu_ns"]
             elif condition == "slow":
-                row["ns"] = window["fp32"][i]["ns"] * 2
+                row["ns"] = window["fp32"][trial_index]["ns"] * 2
             elif condition == "unstable":
-                row["ns"] = int(window["fp32"][i]["ns"] * (1.1 if i % 2 else .9))
+                row["ns"] = int(window["fp32"][trial_index]["ns"] * (.9, 1.1)[trial_index % 2])
         observed = candidate(bad)
         assert observed["precision_qualified"] and not observed["qualified"] and not observed["frontier"]
         assert observed["performance"]["status"] == dict(

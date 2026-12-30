@@ -1,0 +1,784 @@
+{
+  "schema": "cke.mapped_request.v1",
+  "name": "ling",
+  "geometry": {
+    "width": 4096,
+    "vocab": 157184,
+    "heads": 64,
+    "head_dim": 128,
+    "inner": 1280
+  },
+  "config_sha256": "df3f9883ca478ceefc4ffb0058815fdf33f5ef9b03e0a41f913f1095b0c34604",
+  "tokenizer_sha256": "40fb9d7d7795b8bd305aeff39ce9963f3f450915b9553f2938e009be9a1fed60",
+  "stages": {
+    "embedding": {
+      "ops": [
+        {
+          "kernel": "bf16_token_lookup_checked",
+          "inputs": "external:token",
+          "weights": "model.word_embeddings.weight",
+          "outputs": "hidden",
+          "dims": {
+            "R": 1,
+            "N": 157184,
+            "K": 4096,
+            "S": 1
+          },
+          "constants": null,
+          "params": {}
+        }
+      ],
+      "states": {}
+    },
+    "kda": {
+      "ops": [
+        {
+          "kernel": "rms_prefix_f32_checked",
+          "inputs": "external:hidden",
+          "weights": "input_layernorm.weight",
+          "outputs": "normalized",
+          "dims": {
+            "R": 1,
+            "P": 4096,
+            "K": 4096
+          },
+          "constants": null,
+          "params": {}
+        },
+        {
+          "projection": "attention.q_proj",
+          "inputs": "normalized",
+          "outputs": "q_proj",
+          "width": 4096,
+          "channels": 8192,
+          "storage": "e4m3",
+          "mixed": "q4_k"
+        },
+        {
+          "kernel": "conv4_silu_step_checked",
+          "inputs": "q_proj external:past_q",
+          "weights": "attention.q_conv1d.weight",
+          "outputs": "conv_q next_q",
+          "dims": {
+            "R": 1,
+            "K": 8192,
+            "T": 3,
+            "F": 4
+          },
+          "constants": null,
+          "params": {}
+        },
+        {
+          "projection": "attention.k_proj",
+          "inputs": "normalized",
+          "outputs": "k_proj",
+          "width": 4096,
+          "channels": 8192,
+          "storage": "e4m3",
+          "mixed": "q4_k"
+        },
+        {
+          "kernel": "conv4_silu_step_checked",
+          "inputs": "k_proj external:past_k",
+          "weights": "attention.k_conv1d.weight",
+          "outputs": "conv_k next_k",
+          "dims": {
+            "R": 1,
+            "K": 8192,
+            "T": 3,
+            "F": 4
+          },
+          "constants": null,
+          "params": {}
+        },
+        {
+          "projection": "attention.v_proj",
+          "inputs": "normalized",
+          "outputs": "v_proj",
+          "width": 4096,
+          "channels": 8192,
+          "storage": "e4m3",
+          "mixed": "q4_k"
+        },
+        {
+          "kernel": "conv4_silu_step_checked",
+          "inputs": "v_proj external:past_v",
+          "weights": "attention.v_conv1d.weight",
+          "outputs": "conv_v next_v",
+          "dims": {
+            "R": 1,
+            "K": 8192,
+            "T": 3,
+            "F": 4
+          },
+          "constants": null,
+          "params": {}
+        },
+        {
+          "projection": "attention.f_proj",
+          "inputs": "normalized",
+          "outputs": "f_proj",
+          "width": 4096,
+          "channels": 8192,
+          "storage": "e4m3",
+          "mixed": "q4_k"
+        },
+        {
+          "projection": "attention.b_proj",
+          "inputs": "normalized",
+          "outputs": "b_proj",
+          "width": 4096,
+          "channels": 64,
+          "storage": "bf16",
+          "mixed": null
+        },
+        {
+          "projection": "attention.g_proj",
+          "inputs": "normalized",
+          "outputs": "g_proj",
+          "width": 4096,
+          "channels": 8192,
+          "storage": "e4m3",
+          "mixed": "q4_k"
+        },
+        {
+          "kernel": "channel_delta_step_checked",
+          "inputs": "conv_q conv_k conv_v f_proj b_proj g_proj external:cache",
+          "weights": "attention.dt_bias attention.A_log attention.o_norm.weight",
+          "outputs": "context next_cache",
+          "dims": {
+            "R": 1,
+            "W": 8192,
+            "H": 64,
+            "D": 128
+          },
+          "constants": null,
+          "params": {}
+        },
+        {
+          "projection": "attention.o_proj",
+          "inputs": "context",
+          "outputs": "o_proj",
+          "width": 8192,
+          "channels": 4096,
+          "storage": "e4m3",
+          "mixed": "q4_k"
+        },
+        {
+          "kernel": "add_rows_checked_f32",
+          "inputs": "external:hidden o_proj",
+          "weights": "",
+          "outputs": "skip_sum",
+          "dims": {
+            "N": 4096
+          },
+          "constants": null,
+          "params": {}
+        },
+        {
+          "kernel": "rms_prefix_f32_checked",
+          "inputs": "skip_sum",
+          "weights": "post_attention_layernorm.weight",
+          "outputs": "post",
+          "dims": {
+            "R": 1,
+            "P": 4096,
+            "K": 4096
+          },
+          "constants": null,
+          "params": {}
+        }
+      ],
+      "states": {
+        "past_q": "next_q",
+        "past_k": "next_k",
+        "past_v": "next_v",
+        "cache": "next_cache"
+      }
+    },
+    "mla": {
+      "ops": [
+        {
+          "kernel": "rms_prefix_f32_checked",
+          "inputs": "external:hidden",
+          "weights": "input_layernorm.weight",
+          "outputs": "normalized",
+          "dims": {
+            "R": 1,
+            "P": 4096,
+            "K": 4096
+          },
+          "constants": null,
+          "params": {}
+        },
+        {
+          "projection": "attention.q_a_proj",
+          "inputs": "normalized",
+          "outputs": "q_a_proj",
+          "width": 4096,
+          "channels": 1536,
+          "storage": "e4m3",
+          "mixed": "q4_k"
+        },
+        {
+          "kernel": "rms_prefix_f32_checked",
+          "inputs": "q_a_proj",
+          "weights": "attention.q_a_layernorm.weight",
+          "outputs": "qa",
+          "dims": {
+            "R": 1,
+            "P": 1536,
+            "K": 1536
+          },
+          "constants": null,
+          "params": {}
+        },
+        {
+          "projection": "attention.q_b_proj",
+          "inputs": "qa",
+          "outputs": "q_b_proj",
+          "width": 1536,
+          "channels": 12288,
+          "storage": "e4m3",
+          "mixed": "q4_k"
+        },
+        {
+          "projection": "attention.kv_a_proj_with_mqa",
+          "inputs": "normalized",
+          "outputs": "kv_a_proj_with_mqa",
+          "width": 4096,
+          "channels": 576,
+          "storage": "e4m3",
+          "mixed": "q4_k"
+        },
+        {
+          "kernel": "rms_prefix_f32_checked",
+          "inputs": "kv_a_proj_with_mqa",
+          "weights": "attention.kv_a_layernorm.weight",
+          "outputs": "kva",
+          "dims": {
+            "R": 1,
+            "P": 576,
+            "K": 512
+          },
+          "constants": null,
+          "params": {}
+        },
+        {
+          "projection": "attention.kv_b_proj",
+          "inputs": "kva",
+          "outputs": "kv_b_proj",
+          "width": 512,
+          "channels": 16384,
+          "storage": "e4m3",
+          "mixed": "q4_k"
+        },
+        {
+          "projection": "attention.g_proj",
+          "inputs": "normalized",
+          "outputs": "g_proj",
+          "width": 4096,
+          "channels": 64,
+          "storage": "bf16",
+          "mixed": null
+        },
+        {
+          "kernel": "mla_interleaved_step_checked",
+          "inputs": "q_b_proj kv_a_proj_with_mqa kv_b_proj g_proj external:position external:cache",
+          "weights": "",
+          "outputs": "context next_cache",
+          "dims": {
+            "R": 1,
+            "Q": 12288,
+            "P": 576,
+            "V": 16384,
+            "H": 64,
+            "C": "$capacity",
+            "S": 20480,
+            "W": 8192
+          },
+          "constants": null,
+          "params": {}
+        },
+        {
+          "projection": "attention.dense",
+          "inputs": "context",
+          "outputs": "dense",
+          "width": 8192,
+          "channels": 4096,
+          "storage": "e4m3",
+          "mixed": "q4_k"
+        },
+        {
+          "kernel": "add_rows_checked_f32",
+          "inputs": "external:hidden dense",
+          "weights": "",
+          "outputs": "skip_sum",
+          "dims": {
+            "N": 4096
+          },
+          "constants": null,
+          "params": {}
+        },
+        {
+          "kernel": "rms_prefix_f32_checked",
+          "inputs": "skip_sum",
+          "weights": "post_attention_layernorm.weight",
+          "outputs": "post",
+          "dims": {
+            "R": 1,
+            "P": 4096,
+            "K": 4096
+          },
+          "constants": null,
+          "params": {}
+        }
+      ],
+      "states": {
+        "cache": "next_cache"
+      },
+      "append": {
+        "cache": "position"
+      }
+    },
+    "router": {
+      "ops": [
+        {
+          "projection": "mlp.gate",
+          "inputs": "external:hidden",
+          "outputs": "scores",
+          "width": 4096,
+          "channels": 512,
+          "storage": "bf16",
+          "mixed": null
+        },
+        {
+          "kernel": "grouped_sigmoid_router_checked_f32",
+          "inputs": "scores",
+          "weights": "mlp.gate.expert_bias",
+          "outputs": "ids routes",
+          "dims": {
+            "R": 1,
+            "E": 512,
+            "K": 8
+          },
+          "constants": {
+            "groups": 8,
+            "selected_groups": 4
+          },
+          "params": {
+            "route_scale": 2.5
+          }
+        }
+      ],
+      "states": {}
+    },
+    "dense": {
+      "ops": [
+        {
+          "projection": "gate_proj",
+          "inputs": "external:hidden",
+          "outputs": "gate",
+          "width": 4096,
+          "channels": 10240,
+          "storage": "e4m3",
+          "mixed": "q4_k"
+        },
+        {
+          "projection": "up_proj",
+          "inputs": "external:hidden",
+          "outputs": "up",
+          "width": 4096,
+          "channels": 10240,
+          "storage": "e4m3",
+          "mixed": "q4_k"
+        },
+        {
+          "kernel": "clamped_swiglu_rows_checked_f32",
+          "inputs": "gate up",
+          "weights": "",
+          "outputs": "swiglu",
+          "dims": {
+            "N": 10240
+          },
+          "constants": null,
+          "params": {
+            "limit": 3.4028234663852886e+38
+          }
+        },
+        {
+          "projection": "down_proj",
+          "inputs": "swiglu",
+          "outputs": "down",
+          "width": 10240,
+          "channels": 4096,
+          "storage": "e4m3",
+          "mixed": "q4_k"
+        }
+      ],
+      "states": {}
+    },
+    "shared": {
+      "ops": [
+        {
+          "projection": "gate_proj",
+          "inputs": "external:hidden",
+          "outputs": "gate",
+          "width": 4096,
+          "channels": 1280,
+          "storage": "e4m3",
+          "mixed": "q4_k"
+        },
+        {
+          "projection": "up_proj",
+          "inputs": "external:hidden",
+          "outputs": "up",
+          "width": 4096,
+          "channels": 1280,
+          "storage": "e4m3",
+          "mixed": "q4_k"
+        },
+        {
+          "kernel": "clamped_swiglu_rows_checked_f32",
+          "inputs": "gate up",
+          "weights": "",
+          "outputs": "swiglu",
+          "dims": {
+            "N": 1280
+          },
+          "constants": null,
+          "params": {
+            "limit": 3.4028234663852886e+38
+          }
+        },
+        {
+          "projection": "down_proj",
+          "inputs": "swiglu",
+          "outputs": "down",
+          "width": 1280,
+          "channels": 4096,
+          "storage": "e4m3",
+          "mixed": "q4_k"
+        }
+      ],
+      "states": {}
+    },
+    "shared_clamped": {
+      "ops": [
+        {
+          "projection": "gate_proj",
+          "inputs": "external:hidden",
+          "outputs": "gate",
+          "width": 4096,
+          "channels": 1280,
+          "storage": "e4m3",
+          "mixed": "q4_k"
+        },
+        {
+          "projection": "up_proj",
+          "inputs": "external:hidden",
+          "outputs": "up",
+          "width": 4096,
+          "channels": 1280,
+          "storage": "e4m3",
+          "mixed": "q4_k"
+        },
+        {
+          "kernel": "clamped_swiglu_rows_checked_f32",
+          "inputs": "gate up",
+          "weights": "",
+          "outputs": "swiglu",
+          "dims": {
+            "N": 1280
+          },
+          "constants": null,
+          "params": {
+            "limit": 10.0
+          }
+        },
+        {
+          "projection": "down_proj",
+          "inputs": "swiglu",
+          "outputs": "down",
+          "width": 1280,
+          "channels": 4096,
+          "storage": "e4m3",
+          "mixed": "q4_k"
+        }
+      ],
+      "states": {}
+    },
+    "expert": {
+      "ops": [
+        {
+          "projection": "gate_proj",
+          "inputs": "external:hidden",
+          "outputs": "gate",
+          "width": 4096,
+          "channels": 1280,
+          "storage": "e4m3",
+          "mixed": "q4_k"
+        },
+        {
+          "projection": "up_proj",
+          "inputs": "external:hidden",
+          "outputs": "up",
+          "width": 4096,
+          "channels": 1280,
+          "storage": "e4m3",
+          "mixed": "q4_k"
+        },
+        {
+          "kernel": "clamped_swiglu_rows_checked_f32",
+          "inputs": "gate up",
+          "weights": "",
+          "outputs": "swiglu",
+          "dims": {
+            "N": 1280
+          },
+          "constants": null,
+          "params": {
+            "limit": 3.4028234663852886e+38
+          }
+        },
+        {
+          "projection": "down_proj",
+          "inputs": "swiglu",
+          "outputs": "down",
+          "width": 1280,
+          "channels": 4096,
+          "storage": "e4m3",
+          "mixed": "q4_k"
+        },
+        {
+          "kernel": "weighted_residual_checked",
+          "inputs": "external:running down external:route",
+          "weights": "",
+          "outputs": "accum",
+          "dims": {
+            "R": 1,
+            "K": 4096
+          },
+          "constants": null,
+          "params": {}
+        }
+      ],
+      "states": {}
+    },
+    "expert_clamped": {
+      "ops": [
+        {
+          "projection": "gate_proj",
+          "inputs": "external:hidden",
+          "outputs": "gate",
+          "width": 4096,
+          "channels": 1280,
+          "storage": "e4m3",
+          "mixed": "q4_k"
+        },
+        {
+          "projection": "up_proj",
+          "inputs": "external:hidden",
+          "outputs": "up",
+          "width": 4096,
+          "channels": 1280,
+          "storage": "e4m3",
+          "mixed": "q4_k"
+        },
+        {
+          "kernel": "clamped_swiglu_rows_checked_f32",
+          "inputs": "gate up",
+          "weights": "",
+          "outputs": "swiglu",
+          "dims": {
+            "N": 1280
+          },
+          "constants": null,
+          "params": {
+            "limit": 10.0
+          }
+        },
+        {
+          "projection": "down_proj",
+          "inputs": "swiglu",
+          "outputs": "down",
+          "width": 1280,
+          "channels": 4096,
+          "storage": "e4m3",
+          "mixed": "q4_k"
+        },
+        {
+          "kernel": "weighted_residual_checked",
+          "inputs": "external:running down external:route",
+          "weights": "",
+          "outputs": "accum",
+          "dims": {
+            "R": 1,
+            "K": 4096
+          },
+          "constants": null,
+          "params": {}
+        }
+      ],
+      "states": {}
+    },
+    "skip_sum": {
+      "ops": [
+        {
+          "kernel": "add_rows_checked_f32",
+          "inputs": "external:skip external:branch",
+          "weights": "",
+          "outputs": "hidden",
+          "dims": {
+            "N": 4096
+          },
+          "constants": null,
+          "params": {}
+        }
+      ],
+      "states": {}
+    },
+    "head": {
+      "ops": [
+        {
+          "kernel": "rms_prefix_f32_checked",
+          "inputs": "external:hidden",
+          "weights": "model.norm.weight",
+          "outputs": "normalized",
+          "dims": {
+            "R": 1,
+            "P": 4096,
+            "K": 4096
+          },
+          "constants": null,
+          "params": {}
+        },
+        {
+          "projection": "lm_head",
+          "inputs": "normalized",
+          "outputs": "scores_out",
+          "width": 4096,
+          "channels": 157184,
+          "storage": "bf16",
+          "mixed": "q6_k"
+        },
+        {
+          "kernel": "audio_argmax_last_row_checked_f32",
+          "inputs": "scores_out",
+          "weights": "",
+          "outputs": "prediction",
+          "dims": {
+            "R": 1,
+            "C": 157184
+          },
+          "constants": {
+            "selected_elements": 1,
+            "row_stride": 157184
+          },
+          "params": {}
+        }
+      ],
+      "states": {}
+    }
+  },
+  "request": {
+    "dimensions": {
+      "depth": "num_hidden_layers",
+      "experts": "num_experts",
+      "top_k": "num_experts_per_tok"
+    },
+    "input": {
+      "stage": "embedding",
+      "table": "model.word_embeddings.weight",
+      "token": "token",
+      "output": "hidden"
+    },
+    "body": [
+      {
+        "id": "a",
+        "stage": {
+          "period": "layer_group_size",
+          "last": "mla",
+          "other": "kda"
+        },
+        "bank": "attention",
+        "inputs": {
+          "hidden": "$hidden"
+        },
+        "position": "position"
+      },
+      {
+        "id": "f",
+        "stage": "dense",
+        "bank": "ffn",
+        "before": "first_k_dense_replace",
+        "inputs": {
+          "hidden": "a.post"
+        }
+      },
+      {
+        "id": "f",
+        "stage": {
+          "limits": "share_expert_swiglu_limit_list",
+          "normal": "shared",
+          "clamped": "shared_clamped"
+        },
+        "bank": "ffn",
+        "since": "first_k_dense_replace",
+        "inputs": {
+          "hidden": "a.post"
+        }
+      },
+      {
+        "id": "g",
+        "stage": "router",
+        "bank": "router",
+        "since": "first_k_dense_replace",
+        "inputs": {
+          "hidden": "a.post"
+        }
+      },
+      {
+        "id": "e",
+        "stage": {
+          "limits": "expert_swiglu_limit_list",
+          "normal": "expert",
+          "clamped": "expert_clamped"
+        },
+        "since": "first_k_dense_replace",
+        "inputs": {
+          "hidden": "a.post"
+        },
+        "reduce": {
+          "ids": "g.ids",
+          "weights": "g.routes",
+          "gain": "route",
+          "initial": "f.down",
+          "carry": "running",
+          "result": "accum",
+          "order": "ascending_id"
+        }
+      },
+      {
+        "id": "u",
+        "stage": "skip_sum",
+        "inputs": {
+          "skip": "a.skip_sum",
+          "branch": {
+            "before": "first_k_dense_replace",
+            "first": "f.down",
+            "rest": "e.accum"
+          }
+        }
+      }
+    ],
+    "output": "u.hidden",
+    "head": {
+      "stage": "head",
+      "bank": "head",
+      "input": "hidden",
+      "logits": "scores_out",
+      "prediction": "prediction"
+    }
+  }
+}
