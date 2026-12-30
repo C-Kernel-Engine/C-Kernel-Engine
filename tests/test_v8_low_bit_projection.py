@@ -12,7 +12,7 @@ from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_
 from tests.test_v8_q3_k_projection import graph_for, ggml_decode
 
 SIZES = dict(iq1_s=50, iq1_m=56, iq2_xxs=66, iq2_xs=74, iq2_s=82, q2_k=84,
-             iq3_xxs=98, iq3_s=110, iq4_xs=136)
+             iq3_xxs=98, iq3_s=110, iq4_xs=136, q4_k=144, q6_k=210)
 GOLD = Path(__file__).parent / "fixtures/low_bit_ggml.json"
 
 
@@ -25,8 +25,10 @@ def sample(name):
             packed[:, 49+2*i] &= 15
             packed[:, 49+2*i] |= (((scales >> (4*i)) & 15) << 4).astype(np.uint8)
     else:
-        offset = 80 if name == 'q2_k' else 0
+        offset = {"q2_k": 80, "q6_k": 208}.get(name, 0)
         packed[:, offset:offset+2] = scales.view(np.uint8).reshape(-1, 2)
+        if name == 'q4_k':
+            packed[:, 2:4] = [0, 33]
         if name == 'q2_k':
             packed[:, 82:] = [0, 33]
     return packed.ravel(), rng.integers(-128, 128, (3, 512)).astype(np.float32) / 128
@@ -34,7 +36,7 @@ def sample(name):
 
 def oracle(name, decode):
     packed, x = sample(name)
-    dense = decode(packed, (5, 512), "q2_K" if name == "q2_k" else name)
+    dense = decode(packed, (5, 512), name.replace("_k", "_K"))
     return (x.astype(np.float64) @ dense.astype(np.float64).T).astype(np.float32)
 
 
@@ -86,7 +88,7 @@ def test_generated_low_bit_projection(name, tmp_path, request):
     if name == "iq1_m":
         last[49::2] |= 240
     else:
-        offset = 80 if name == "q2_k" else 0
+        offset = {"q2_k": 80, "q6_k": 208}.get(name, 0)
         last[offset:offset+2] = [0, 126]
     out.fill(42)
     assert call(packed.size) == -3
