@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 1369,
+      "total": 1383,
       "by_op": {
         "activation_train_bf16_backward": 1,
         "activation_train_bf16_forward": 1,
@@ -75,6 +75,7 @@
         "audio_duration_expand": 2,
         "audio_duration_logits_to_frames": 1,
         "audio_encoder_finalize": 1,
+        "audio_extent": 6,
         "audio_fastconformer_block": 2,
         "audio_fastconformer_subsampling": 2,
         "audio_feature_normalize": 1,
@@ -119,6 +120,7 @@
         "axpy": 2,
         "backward_causal_softmax_head_major": 1,
         "backward_causal_softmax_head_major_bf16": 1,
+        "batch_norm": 1,
         "bf16_affine_checked": 1,
         "bf16_logits_checked": 1,
         "bf16_matvec_checked": 1,
@@ -403,6 +405,7 @@
         "relu_backward": 1,
         "relu_backward_bf16": 1,
         "repetition_penalty_last_row_checked": 1,
+        "resampled_length": 1,
         "residual_add": 2,
         "residual_add_bf16_checked": 1,
         "residual_save": 1,
@@ -519,6 +522,7 @@
         "ssm_conv1d": 7,
         "ssm_conv1d_backward": 1,
         "standardize_vector_f32_checked": 1,
+        "stft": 2,
         "stream_mix": 2,
         "stream_projection4_checked": 1,
         "stream_readout4_checked": 1,
@@ -568,7 +572,7 @@
         "wide_write_checked": 1,
         "widen_bf16_checked": 1,
         "window_qkv_split_bf16_checked": 1,
-        "workspace_size": 17,
+        "workspace_size": 21,
         "yarn_qkv_checked": 1,
         "yarn_rope_init": 3,
         "zero_gradients": 2
@@ -36579,6 +36583,196 @@
       "_source_file": "audio_batch_norm_inference_channel_major_f32.json"
     },
     {
+      "id": "audio_batch_norm_inference_channel_major_pytorch_bf16_storage",
+      "op": "batch_norm",
+      "operation_interface": "batch_norm.audio_batch_norm_inference_channel_major_pytorch_bf16_storage.v1",
+      "variant": "audio_batch_norm_inference_channel_major_pytorch_bf16_storage",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "audio_batch_norm_inference_channel_major_pytorch_bf16_storage",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "channels",
+            "frames"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "channels",
+            "frames"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "running_mean",
+          "dtype": "fp32",
+          "shape": [
+            "channels"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "running_variance",
+          "dtype": "fp32",
+          "shape": [
+            "channels"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "weight",
+          "dtype": "fp32",
+          "shape": [
+            "channels"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "channels"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "channels",
+        "frames"
+      ],
+      "params": [],
+      "impl": {
+        "function": "audio_batch_norm_inference_channel_major_pytorch_bf16_storage",
+        "c_declaration": "int audio_batch_norm_inference_channel_major_pytorch_bf16_storage(const float *input, const float *running_mean, const float *running_variance, const float *weight, const float *bias, float *output, int channels, int frames, float epsilon);",
+        "sources": [
+          "src/kernels/audio_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "cast": "const float *",
+            "source": "activation:input",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "running_mean",
+            "cast": "const float *",
+            "source": "weight:running_mean",
+            "ports": [
+              "weight:running_mean"
+            ]
+          },
+          {
+            "name": "running_variance",
+            "cast": "const float *",
+            "source": "weight:running_variance",
+            "ports": [
+              "weight:running_variance"
+            ]
+          },
+          {
+            "name": "weight",
+            "cast": "const float *",
+            "source": "weight:weight",
+            "ports": [
+              "weight:weight"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "channels",
+            "source": "dim:channels"
+          },
+          {
+            "name": "frames",
+            "source": "dim:frames"
+          },
+          {
+            "name": "epsilon",
+            "source": "runtime:epsilon"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_audio_leaf_replay.py"
+        ],
+        "oracle": "Independent audio reference in tests/test_v8_audio_leaf_replay.py::test_audio_leaf[audio_batch_norm_inference_channel_major_pytorch_bf16_storage]"
+      },
+      "name": "audio_batch_norm_inference_channel_major_pytorch_bf16_storage",
+      "_source_file": "audio_batch_norm_inference_channel_major_pytorch_bf16_storage.json"
+    },
+    {
       "id": "audio_concat_channels_checked_f32",
       "op": "audio_concat_channels_checked",
       "operation_interface": "audio.concat.channels.checked.fp32.v1",
@@ -37478,6 +37672,111 @@
       },
       "name": "audio_conv1d_channel_major_grouped_f32",
       "_source_file": "audio_conv1d_channel_major_grouped_f32.json"
+    },
+    {
+      "id": "audio_conv1d_channel_major_pytorch_onednn_3_12_bf16_storage_workspace_bytes",
+      "op": "workspace_size",
+      "operation_interface": "workspace_size.audio_conv1d_channel_major_pytorch_onednn_3_12_bf16_storage_workspace_bytes.v1",
+      "variant": "audio_conv1d_channel_major_pytorch_onednn_3_12_bf16_storage_workspace_bytes",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "audio_conv1d_channel_major_pytorch_onednn_3_12_bf16_storage_workspace_bytes",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "size_t"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "input_channels",
+        "output_channels",
+        "input_frames",
+        "kernel_size",
+        "stride",
+        "padding",
+        "groups",
+        "output_frames"
+      ],
+      "params": [],
+      "impl": {
+        "function": "audio_conv1d_channel_major_pytorch_onednn_3_12_bf16_storage_workspace_bytes",
+        "c_declaration": "size_t audio_conv1d_channel_major_pytorch_onednn_3_12_bf16_storage_workspace_bytes(int input_channels, int output_channels, int input_frames, int kernel_size, int stride, int padding, int groups, int output_frames);",
+        "sources": [
+          "src/kernels/gemm_kernels_bf16.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input_channels",
+            "source": "dim:input_channels"
+          },
+          {
+            "name": "output_channels",
+            "source": "dim:output_channels"
+          },
+          {
+            "name": "input_frames",
+            "source": "dim:input_frames"
+          },
+          {
+            "name": "kernel_size",
+            "source": "dim:kernel_size"
+          },
+          {
+            "name": "stride",
+            "source": "dim:stride"
+          },
+          {
+            "name": "padding",
+            "source": "dim:padding"
+          },
+          {
+            "name": "groups",
+            "source": "dim:groups"
+          },
+          {
+            "name": "output_frames",
+            "source": "dim:output_frames"
+          }
+        ],
+        "scalar_result": "size_t"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_audio_leaf_replay.py"
+        ],
+        "oracle": "Independent audio reference in tests/test_v8_audio_leaf_replay.py::test_audio_leaf[audio_conv1d_channel_major_pytorch_onednn_3_12_bf16_storage_workspace_bytes]"
+      },
+      "name": "audio_conv1d_channel_major_pytorch_onednn_3_12_bf16_storage_workspace_bytes",
+      "_source_file": "audio_conv1d_channel_major_pytorch_onednn_3_12_bf16_storage_workspace_bytes.json"
     },
     {
       "id": "audio_conv1d_checked_channel_major_f32",
@@ -38918,6 +39217,98 @@
       },
       "name": "audio_conv1d_checked_channel_major_f32_hwfma",
       "_source_file": "audio_conv1d_checked_channel_major_f32_hwfma.json"
+    },
+    {
+      "id": "audio_conv1d_checked_workspace",
+      "op": "audio_extent",
+      "operation_interface": "audio_extent.audio_conv1d_checked_workspace.v1",
+      "variant": "audio_conv1d_checked_workspace",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "audio_conv1d_checked_workspace",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "size_t"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "scratch_elements",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "input_channels",
+        "output_channels",
+        "input_frames",
+        "output_frames"
+      ],
+      "params": [],
+      "impl": {
+        "function": "audio_conv1d_checked_workspace",
+        "c_declaration": "int audio_conv1d_checked_workspace(size_t input_channels, size_t output_channels, size_t input_frames, size_t output_frames, size_t *scratch_elements);",
+        "sources": [
+          "src/kernels/audio_conv1d_checked.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input_channels",
+            "source": "dim:input_channels"
+          },
+          {
+            "name": "output_channels",
+            "source": "dim:output_channels"
+          },
+          {
+            "name": "input_frames",
+            "source": "dim:input_frames"
+          },
+          {
+            "name": "output_frames",
+            "source": "dim:output_frames"
+          },
+          {
+            "name": "scratch_elements",
+            "cast": "size_t *",
+            "source": "output:scratch_elements",
+            "ports": [
+              "output:scratch_elements"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_audio_leaf_replay.py"
+        ],
+        "oracle": "Independent audio reference in tests/test_v8_audio_leaf_replay.py::test_audio_leaf[audio_conv1d_checked_workspace]"
+      },
+      "name": "audio_conv1d_checked_workspace",
+      "_source_file": "audio_conv1d_checked_workspace.json"
     },
     {
       "id": "audio_conv1d_depthwise_channel_major_f32_checked",
@@ -40699,6 +41090,136 @@
       "_source_file": "audio_conv1d_dilated_checked_channel_major_f32_hwfma.json"
     },
     {
+      "id": "audio_conv2d_nchw_pytorch_onednn_3_12_bf16_storage_workspace_bytes",
+      "op": "workspace_size",
+      "operation_interface": "workspace_size.audio_conv2d_nchw_pytorch_onednn_3_12_bf16_storage_workspace_bytes.v1",
+      "variant": "audio_conv2d_nchw_pytorch_onednn_3_12_bf16_storage_workspace_bytes",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "audio_conv2d_nchw_pytorch_onednn_3_12_bf16_storage_workspace_bytes",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "size_t"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "input_channels",
+        "output_channels",
+        "input_height",
+        "input_width",
+        "kernel_height",
+        "kernel_width",
+        "stride_height",
+        "stride_width",
+        "padding_height",
+        "padding_width",
+        "groups",
+        "output_height",
+        "output_width"
+      ],
+      "params": [],
+      "impl": {
+        "function": "audio_conv2d_nchw_pytorch_onednn_3_12_bf16_storage_workspace_bytes",
+        "c_declaration": "size_t audio_conv2d_nchw_pytorch_onednn_3_12_bf16_storage_workspace_bytes(int input_channels, int output_channels, int input_height, int input_width, int kernel_height, int kernel_width, int stride_height, int stride_width, int padding_height, int padding_width, int groups, int output_height, int output_width);",
+        "sources": [
+          "src/kernels/gemm_kernels_bf16.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input_channels",
+            "source": "dim:input_channels"
+          },
+          {
+            "name": "output_channels",
+            "source": "dim:output_channels"
+          },
+          {
+            "name": "input_height",
+            "source": "dim:input_height"
+          },
+          {
+            "name": "input_width",
+            "source": "dim:input_width"
+          },
+          {
+            "name": "kernel_height",
+            "source": "dim:kernel_height"
+          },
+          {
+            "name": "kernel_width",
+            "source": "dim:kernel_width"
+          },
+          {
+            "name": "stride_height",
+            "source": "dim:stride_height"
+          },
+          {
+            "name": "stride_width",
+            "source": "dim:stride_width"
+          },
+          {
+            "name": "padding_height",
+            "source": "dim:padding_height"
+          },
+          {
+            "name": "padding_width",
+            "source": "dim:padding_width"
+          },
+          {
+            "name": "groups",
+            "source": "dim:groups"
+          },
+          {
+            "name": "output_height",
+            "source": "dim:output_height"
+          },
+          {
+            "name": "output_width",
+            "source": "dim:output_width"
+          }
+        ],
+        "scalar_result": "size_t"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_audio_leaf_replay.py"
+        ],
+        "oracle": "Independent audio reference in tests/test_v8_audio_leaf_replay.py::test_audio_leaf[audio_conv2d_nchw_pytorch_onednn_3_12_bf16_storage_workspace_bytes]"
+      },
+      "name": "audio_conv2d_nchw_pytorch_onednn_3_12_bf16_storage_workspace_bytes",
+      "_source_file": "audio_conv2d_nchw_pytorch_onednn_3_12_bf16_storage_workspace_bytes.json"
+    },
+    {
       "id": "audio_conv2d_whc_grouped_f32",
       "op": "audio_conv2d",
       "operation_interface": "audio_conv2d.whc.grouped.fp32.v1",
@@ -41614,6 +42135,88 @@
       "notes": "Checked dense ConvTranspose1D with explicit nonnegative right crop. Full convolution geometry is validated before discarding the tail; output and scratch cover only retained frames. FP32 FMA reduction order matches the uncropped provider. Inference only.",
       "name": "audio_conv_transpose1d_dense_crop_right_channel_major_f32_checked",
       "_source_file": "audio_conv_transpose1d_dense_crop_right_channel_major_f32_checked.json"
+    },
+    {
+      "id": "audio_conv_transpose1d_dense_f32_workspace",
+      "op": "audio_extent",
+      "operation_interface": "audio_extent.audio_conv_transpose1d_dense_f32_workspace.v1",
+      "variant": "audio_conv_transpose1d_dense_f32_workspace",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "audio_conv_transpose1d_dense_f32_workspace",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "size_t"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "scratch_elements",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "output_channels",
+        "output_frames"
+      ],
+      "params": [],
+      "impl": {
+        "function": "audio_conv_transpose1d_dense_f32_workspace",
+        "c_declaration": "int audio_conv_transpose1d_dense_f32_workspace(size_t output_channels, size_t output_frames, size_t *scratch_elements);",
+        "sources": [
+          "src/kernels/audio_conv_transpose_dense_checked.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "output_channels",
+            "source": "dim:output_channels"
+          },
+          {
+            "name": "output_frames",
+            "source": "dim:output_frames"
+          },
+          {
+            "name": "scratch_elements",
+            "cast": "size_t *",
+            "source": "output:scratch_elements",
+            "ports": [
+              "output:scratch_elements"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_audio_leaf_replay.py"
+        ],
+        "oracle": "Independent audio reference in tests/test_v8_audio_leaf_replay.py::test_audio_leaf[audio_conv_transpose1d_dense_f32_workspace]"
+      },
+      "name": "audio_conv_transpose1d_dense_f32_workspace",
+      "_source_file": "audio_conv_transpose1d_dense_f32_workspace.json"
     },
     {
       "id": "audio_conv_transpose1d_depthwise_channel_major_f32_checked",
@@ -43024,6 +43627,86 @@
       "notes": "Consumes source-native BF16 final-norm and bridge tensors. All tensor scratch is caller-owned and capacity checked. No explicit heap allocation occurs in the compound provider; oneDNN object creation remains outside that claim.",
       "name": "audio_encoder_finalize_pytorch_bf16_storage_workspace",
       "_source_file": "audio_encoder_finalize_pytorch_bf16_storage_workspace.json"
+    },
+    {
+      "id": "audio_encoder_finalize_pytorch_bf16_storage_workspace_bytes",
+      "op": "workspace_size",
+      "operation_interface": "workspace_size.audio_encoder_finalize_pytorch_bf16_storage_workspace_bytes.v1",
+      "variant": "audio_encoder_finalize_pytorch_bf16_storage_workspace_bytes",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "audio_encoder_finalize_pytorch_bf16_storage_workspace_bytes",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "size_t"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "frames",
+        "hidden_size",
+        "output_size"
+      ],
+      "params": [],
+      "impl": {
+        "function": "audio_encoder_finalize_pytorch_bf16_storage_workspace_bytes",
+        "c_declaration": "size_t audio_encoder_finalize_pytorch_bf16_storage_workspace_bytes(int frames, int hidden_size, int output_size);",
+        "sources": [
+          "src/kernels/gemm_kernels_bf16.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "frames",
+            "source": "dim:frames"
+          },
+          {
+            "name": "hidden_size",
+            "source": "dim:hidden_size"
+          },
+          {
+            "name": "output_size",
+            "source": "dim:output_size"
+          }
+        ],
+        "scalar_result": "size_t"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_audio_leaf_replay.py"
+        ],
+        "oracle": "Independent audio reference in tests/test_v8_audio_leaf_replay.py::test_audio_leaf[audio_encoder_finalize_pytorch_bf16_storage_workspace_bytes]"
+      },
+      "name": "audio_encoder_finalize_pytorch_bf16_storage_workspace_bytes",
+      "_source_file": "audio_encoder_finalize_pytorch_bf16_storage_workspace_bytes.json"
     },
     {
       "id": "audio_fastconformer_block_f32",
@@ -45774,6 +46457,96 @@
       "_source_file": "audio_fastconformer_subsampling_pytorch_bf16_storage_workspace.json"
     },
     {
+      "id": "audio_fastconformer_subsampling_workspace_bytes",
+      "op": "workspace_size",
+      "operation_interface": "workspace_size.audio_fastconformer_subsampling_workspace_bytes.v1",
+      "variant": "audio_fastconformer_subsampling_workspace_bytes",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "audio_fastconformer_subsampling_workspace_bytes",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "size_t"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "feature_frames",
+        "feature_channels",
+        "conv_channels",
+        "kernel_size",
+        "stride"
+      ],
+      "params": [],
+      "impl": {
+        "function": "audio_fastconformer_subsampling_workspace_bytes",
+        "c_declaration": "size_t audio_fastconformer_subsampling_workspace_bytes(int feature_frames, int feature_channels, int conv_channels, int kernel_size, int stride);",
+        "sources": [
+          "src/kernels/audio_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "feature_frames",
+            "source": "dim:feature_frames"
+          },
+          {
+            "name": "feature_channels",
+            "source": "dim:feature_channels"
+          },
+          {
+            "name": "conv_channels",
+            "source": "dim:conv_channels"
+          },
+          {
+            "name": "kernel_size",
+            "source": "dim:kernel_size"
+          },
+          {
+            "name": "stride",
+            "source": "dim:stride"
+          }
+        ],
+        "scalar_result": "size_t"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_audio_leaf_replay.py"
+        ],
+        "oracle": "Independent audio reference in tests/test_v8_audio_leaf_replay.py::test_audio_leaf[audio_fastconformer_subsampling_workspace_bytes]"
+      },
+      "name": "audio_fastconformer_subsampling_workspace_bytes",
+      "_source_file": "audio_fastconformer_subsampling_workspace_bytes.json"
+    },
+    {
       "id": "audio_feature_normalize_per_feature_f32",
       "op": "audio_feature_normalize",
       "operation_interface": "audio_feature_normalize.time_major.sample_variance.fp32.v1",
@@ -47250,6 +48023,144 @@
       "_source_file": "audio_istft_complex_window_f32_checked.json"
     },
     {
+      "id": "audio_istft_complex_window_plan",
+      "op": "audio_extent",
+      "operation_interface": "audio_extent.audio_istft_complex_window_plan.v1",
+      "variant": "audio_istft_complex_window_plan",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "audio_istft_complex_window_plan",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "size_t"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "spectrum",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "samples",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [
+        {
+          "name": "scratch",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * scratch_capacity",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        }
+      ],
+      "dims": [
+        "frames",
+        "n_fft",
+        "hop",
+        "left_crop",
+        "right_crop"
+      ],
+      "params": [],
+      "impl": {
+        "function": "audio_istft_complex_window_plan",
+        "c_declaration": "int audio_istft_complex_window_plan(size_t frames, size_t n_fft, size_t hop, size_t left_crop, size_t right_crop, size_t *spectrum, size_t *samples, size_t *scratch);",
+        "sources": [
+          "src/kernels/audio_istft_complex_window_checked.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "frames",
+            "source": "dim:frames"
+          },
+          {
+            "name": "n_fft",
+            "source": "dim:n_fft"
+          },
+          {
+            "name": "hop",
+            "source": "dim:hop"
+          },
+          {
+            "name": "left_crop",
+            "source": "dim:left_crop"
+          },
+          {
+            "name": "right_crop",
+            "source": "dim:right_crop"
+          },
+          {
+            "name": "spectrum",
+            "cast": "size_t *",
+            "source": "output:spectrum",
+            "ports": [
+              "output:spectrum"
+            ]
+          },
+          {
+            "name": "samples",
+            "cast": "size_t *",
+            "source": "output:samples",
+            "ports": [
+              "output:samples"
+            ]
+          },
+          {
+            "name": "scratch",
+            "cast": "size_t *",
+            "source": "scratch:scratch"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_audio_leaf_replay.py"
+        ],
+        "oracle": "Independent audio reference in tests/test_v8_audio_leaf_replay.py::test_audio_leaf[audio_istft_complex_window_plan]"
+      },
+      "name": "audio_istft_complex_window_plan",
+      "_source_file": "audio_istft_complex_window_plan.json"
+    },
+    {
       "id": "audio_istft_mag_phase_f32",
       "op": "audio_istft_mag_phase",
       "operation_interface": "audio.istft.magnitude_phase.centered_hann.fp32.v1",
@@ -47489,6 +48400,133 @@
       "notes": "Caller owns disjoint output and scratch. Rejects nonfinite/negative magnitude and nonfinite phase before output writes. Scratch query is audio_istft_mag_phase_plan_f32. PCM conversion and playback are separate.",
       "name": "audio_istft_mag_phase_f32",
       "_source_file": "audio_istft_mag_phase_f32.json"
+    },
+    {
+      "id": "audio_istft_mag_phase_plan_f32",
+      "op": "audio_extent",
+      "operation_interface": "audio_extent.audio_istft_mag_phase_plan_f32.v1",
+      "variant": "audio_istft_mag_phase_plan_f32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "audio_istft_mag_phase_plan_f32",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "size_t"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "spectral_elements",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "output_samples",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "scratch_elements",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "frames",
+        "n_fft",
+        "hop"
+      ],
+      "params": [],
+      "impl": {
+        "function": "audio_istft_mag_phase_plan_f32",
+        "c_declaration": "int audio_istft_mag_phase_plan_f32(size_t frames, size_t n_fft, size_t hop, size_t *spectral_elements, size_t *output_samples, size_t *scratch_elements);",
+        "sources": [
+          "src/kernels/audio_istft_mag_phase.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "frames",
+            "source": "dim:frames"
+          },
+          {
+            "name": "n_fft",
+            "source": "dim:n_fft"
+          },
+          {
+            "name": "hop",
+            "source": "dim:hop"
+          },
+          {
+            "name": "spectral_elements",
+            "cast": "size_t *",
+            "source": "output:spectral_elements",
+            "ports": [
+              "output:spectral_elements"
+            ]
+          },
+          {
+            "name": "output_samples",
+            "cast": "size_t *",
+            "source": "output:output_samples",
+            "ports": [
+              "output:output_samples"
+            ]
+          },
+          {
+            "name": "scratch_elements",
+            "cast": "size_t *",
+            "source": "output:scratch_elements",
+            "ports": [
+              "output:scratch_elements"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_audio_leaf_replay.py"
+        ],
+        "oracle": "Independent audio reference in tests/test_v8_audio_leaf_replay.py::test_audio_leaf[audio_istft_mag_phase_plan_f32]"
+      },
+      "name": "audio_istft_mag_phase_plan_f32",
+      "_source_file": "audio_istft_mag_phase_plan_f32.json"
     },
     {
       "id": "audio_log_mel_time_major_f32",
@@ -50837,6 +51875,86 @@
       "_source_file": "audio_resample_windowed_sinc_f32.json"
     },
     {
+      "id": "audio_resampled_frame_count",
+      "op": "resampled_length",
+      "operation_interface": "resampled_length.audio_resampled_frame_count.v1",
+      "variant": "audio_resampled_frame_count",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "audio_resampled_frame_count",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "int32"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "int32",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "input_frames",
+        "input_rate",
+        "output_rate"
+      ],
+      "params": [],
+      "impl": {
+        "function": "audio_resampled_frame_count",
+        "c_declaration": "int audio_resampled_frame_count(int input_frames, int input_rate, int output_rate);",
+        "sources": [
+          "src/kernels/audio_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input_frames",
+            "source": "dim:input_frames"
+          },
+          {
+            "name": "input_rate",
+            "source": "dim:input_rate"
+          },
+          {
+            "name": "output_rate",
+            "source": "dim:output_rate"
+          }
+        ],
+        "scalar_result": "int"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_audio_leaf_replay.py"
+        ],
+        "oracle": "Independent audio reference in tests/test_v8_audio_leaf_replay.py::test_audio_leaf[audio_resampled_frame_count]"
+      },
+      "name": "audio_resampled_frame_count",
+      "_source_file": "audio_resampled_frame_count.json"
+    },
+    {
       "id": "audio_scaled_residual_add_f32",
       "op": "audio_scaled_residual_add",
       "operation_interface": "audio.residual_add.scaled.fp32.v1",
@@ -52660,6 +53778,362 @@
       },
       "name": "audio_stft_mag_phase_checked_f32",
       "_source_file": "audio_stft_mag_phase_checked_f32.json"
+    },
+    {
+      "id": "audio_stft_mag_phase_plan_f32",
+      "op": "audio_extent",
+      "operation_interface": "audio_extent.audio_stft_mag_phase_plan_f32.v1",
+      "variant": "audio_stft_mag_phase_plan_f32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "audio_stft_mag_phase_plan_f32",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "size_t"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "frames",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "spectral_elements",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "samples",
+        "n_fft",
+        "hop"
+      ],
+      "params": [],
+      "impl": {
+        "function": "audio_stft_mag_phase_plan_f32",
+        "c_declaration": "int audio_stft_mag_phase_plan_f32(size_t samples, size_t n_fft, size_t hop, size_t *frames, size_t *spectral_elements);",
+        "sources": [
+          "src/kernels/audio_stft_mag_phase_checked.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "samples",
+            "source": "dim:samples"
+          },
+          {
+            "name": "n_fft",
+            "source": "dim:n_fft"
+          },
+          {
+            "name": "hop",
+            "source": "dim:hop"
+          },
+          {
+            "name": "frames",
+            "cast": "size_t *",
+            "source": "output:frames",
+            "ports": [
+              "output:frames"
+            ]
+          },
+          {
+            "name": "spectral_elements",
+            "cast": "size_t *",
+            "source": "output:spectral_elements",
+            "ports": [
+              "output:spectral_elements"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_audio_leaf_replay.py"
+        ],
+        "oracle": "Independent audio reference in tests/test_v8_audio_leaf_replay.py::test_audio_leaf[audio_stft_mag_phase_plan_f32]"
+      },
+      "name": "audio_stft_mag_phase_plan_f32",
+      "_source_file": "audio_stft_mag_phase_plan_f32.json"
+    },
+    {
+      "id": "audio_stft_mag_phase_trace_checked_f32",
+      "op": "stft",
+      "operation_interface": "stft.audio_stft_mag_phase_trace_checked_f32.v1",
+      "variant": "audio_stft_mag_phase_trace_checked_f32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "audio_stft_mag_phase_trace_checked_f32",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "samples",
+          "dtype": "fp32",
+          "shape": [
+            "samples_capacity"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "window",
+          "dtype": "fp32",
+          "shape": [
+            "window_capacity"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "cos_table",
+          "dtype": "fp32",
+          "shape": [
+            "table_capacity"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "sin_table",
+          "dtype": "fp32",
+          "shape": [
+            "table_capacity"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "output_capacity"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "complex_trace",
+          "dtype": "fp64",
+          "shape": [
+            "complex_trace_capacity"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [
+        {
+          "name": "scratch",
+          "dtype": "fp32",
+          "shape": [
+            "scratch_capacity"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * scratch_capacity",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        }
+      ],
+      "dims": [
+        "samples_capacity",
+        "window_capacity",
+        "table_capacity",
+        "output_capacity",
+        "output_stride",
+        "scratch_capacity",
+        "samples_count",
+        "n_fft",
+        "hop",
+        "frames",
+        "complex_trace_capacity"
+      ],
+      "params": [],
+      "impl": {
+        "function": "audio_stft_mag_phase_trace_checked_f32",
+        "c_declaration": "int audio_stft_mag_phase_trace_checked_f32(const float *samples, size_t samples_capacity, const float *window, size_t window_capacity, const float *cos_table, const float *sin_table, size_t table_capacity, float *output, size_t output_capacity, size_t output_stride, float *scratch, size_t scratch_capacity, size_t samples_count, size_t n_fft, size_t hop, size_t frames, double *complex_trace, size_t complex_trace_capacity);",
+        "sources": [
+          "src/kernels/audio_stft_mag_phase_checked.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "samples",
+            "cast": "const float *",
+            "source": "activation:samples",
+            "ports": [
+              "input:samples"
+            ]
+          },
+          {
+            "name": "samples_capacity",
+            "source": "dim:samples_capacity"
+          },
+          {
+            "name": "window",
+            "cast": "const float *",
+            "source": "activation:window",
+            "ports": [
+              "input:window"
+            ]
+          },
+          {
+            "name": "window_capacity",
+            "source": "dim:window_capacity"
+          },
+          {
+            "name": "cos_table",
+            "cast": "const float *",
+            "source": "activation:cos_table",
+            "ports": [
+              "input:cos_table"
+            ]
+          },
+          {
+            "name": "sin_table",
+            "cast": "const float *",
+            "source": "activation:sin_table",
+            "ports": [
+              "input:sin_table"
+            ]
+          },
+          {
+            "name": "table_capacity",
+            "source": "dim:table_capacity"
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "output_capacity",
+            "source": "dim:output_capacity"
+          },
+          {
+            "name": "output_stride",
+            "source": "dim:output_stride"
+          },
+          {
+            "name": "scratch",
+            "cast": "float *",
+            "source": "scratch:scratch"
+          },
+          {
+            "name": "scratch_capacity",
+            "source": "dim:scratch_capacity"
+          },
+          {
+            "name": "samples_count",
+            "source": "dim:samples_count"
+          },
+          {
+            "name": "n_fft",
+            "source": "dim:n_fft"
+          },
+          {
+            "name": "hop",
+            "source": "dim:hop"
+          },
+          {
+            "name": "frames",
+            "source": "dim:frames"
+          },
+          {
+            "name": "complex_trace",
+            "cast": "double *",
+            "source": "output:complex_trace",
+            "ports": [
+              "output:complex_trace"
+            ]
+          },
+          {
+            "name": "complex_trace_capacity",
+            "source": "dim:complex_trace_capacity"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_audio_leaf_replay.py"
+        ],
+        "oracle": "Independent audio reference in tests/test_v8_audio_leaf_replay.py::test_audio_leaf[audio_stft_mag_phase_trace_checked_f32]"
+      },
+      "name": "audio_stft_mag_phase_trace_checked_f32",
+      "_source_file": "audio_stft_mag_phase_trace_checked_f32.json"
     },
     {
       "id": "audio_stft_power_centered_model_window_f32",
@@ -56439,6 +57913,110 @@
       },
       "name": "audio_whisper_mel_filters_slaney_f32",
       "_source_file": "audio_whisper_mel_filters_slaney_f32.json"
+    },
+    {
+      "id": "audio_whisper_stft_power_reference_f32",
+      "op": "stft",
+      "operation_interface": "stft.audio_whisper_stft_power_reference_f32.v1",
+      "variant": "audio_whisper_stft_power_reference_f32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "audio_whisper_stft_power_reference_f32",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "samples",
+          "dtype": "fp32",
+          "shape": [
+            "n_samples"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "power",
+          "dtype": "fp32",
+          "shape": [
+            "n_frames",
+            201
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "n_samples",
+        "n_frames"
+      ],
+      "params": [],
+      "impl": {
+        "function": "audio_whisper_stft_power_reference_f32",
+        "c_declaration": "int audio_whisper_stft_power_reference_f32(const float *samples, int n_samples, float *power, int n_frames);",
+        "sources": [
+          "src/kernels/audio_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "samples",
+            "cast": "const float *",
+            "source": "activation:samples",
+            "ports": [
+              "input:samples"
+            ]
+          },
+          {
+            "name": "n_samples",
+            "source": "dim:n_samples"
+          },
+          {
+            "name": "power",
+            "cast": "float *",
+            "source": "output:power",
+            "ports": [
+              "output:power"
+            ]
+          },
+          {
+            "name": "n_frames",
+            "source": "dim:n_frames"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_audio_leaf_replay.py"
+        ],
+        "oracle": "Independent audio reference in tests/test_v8_audio_leaf_replay.py::test_audio_leaf[audio_whisper_stft_power_reference_f32]"
+      },
+      "name": "audio_whisper_stft_power_reference_f32",
+      "_source_file": "audio_whisper_stft_power_reference_f32.json"
     },
     {
       "id": "audio_zero_pad1d_left_channel_major_f32_checked",
@@ -153865,6 +155443,88 @@
       "notes": "The checked FP32 row uses the same four-value FP32 pairwise variance chunks and ascending FP64 merge on every compiler target. Independent native-versus-PyTorch contract uses the existing FP32 LayerNorm family 1e-5 absolute bound; this is not the AdaLN reproducibility bound. Backward support is explicitly uncertified. Complete native model remains NOT_TESTED. This map variant binds epsilon per call from the circuit.",
       "name": "layernorm_rows_checked_param_epsilon_f32",
       "_source_file": "layernorm_rows_checked_param_epsilon_f32.json"
+    },
+    {
+      "id": "layernorm_rows_checked_workspace",
+      "op": "audio_extent",
+      "operation_interface": "audio_extent.layernorm_rows_checked_workspace.v1",
+      "variant": "layernorm_rows_checked_workspace",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "layernorm_rows_checked_workspace",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "size_t"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "elements",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "rows",
+        "channels"
+      ],
+      "params": [],
+      "impl": {
+        "function": "layernorm_rows_checked_workspace",
+        "c_declaration": "int layernorm_rows_checked_workspace(size_t rows, size_t channels, size_t *elements);",
+        "sources": [
+          "src/kernels/layernorm_rows_checked.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "rows",
+            "source": "dim:rows"
+          },
+          {
+            "name": "channels",
+            "source": "dim:channels"
+          },
+          {
+            "name": "elements",
+            "cast": "size_t *",
+            "source": "output:elements",
+            "ports": [
+              "output:elements"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_audio_leaf_replay.py"
+        ],
+        "oracle": "Independent audio reference in tests/test_v8_audio_leaf_replay.py::test_audio_leaf[layernorm_rows_checked_workspace]"
+      },
+      "name": "layernorm_rows_checked_workspace",
+      "_source_file": "layernorm_rows_checked_workspace.json"
     },
     {
       "id": "layernorm_rows_pool_checked_param_epsilon_f32",

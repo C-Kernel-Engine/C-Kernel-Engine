@@ -1,0 +1,102 @@
+{
+  "id": "audio_whisper_stft_power_reference_f32",
+  "op": "stft",
+  "operation_interface": "stft.audio_whisper_stft_power_reference_f32.v1",
+  "variant": "audio_whisper_stft_power_reference_f32",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "audio_whisper_stft_power_reference_f32",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "samples",
+      "dtype": "fp32",
+      "shape": [
+        "n_samples"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "power",
+      "dtype": "fp32",
+      "shape": [
+        "n_frames",
+        201
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "n_samples",
+    "n_frames"
+  ],
+  "params": [],
+  "impl": {
+    "function": "audio_whisper_stft_power_reference_f32",
+    "c_declaration": "int audio_whisper_stft_power_reference_f32(const float *samples, int n_samples, float *power, int n_frames);",
+    "sources": [
+      "src/kernels/audio_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "samples",
+        "cast": "const float *",
+        "source": "activation:samples",
+        "ports": [
+          "input:samples"
+        ]
+      },
+      {
+        "name": "n_samples",
+        "source": "dim:n_samples"
+      },
+      {
+        "name": "power",
+        "cast": "float *",
+        "source": "output:power",
+        "ports": [
+          "output:power"
+        ]
+      },
+      {
+        "name": "n_frames",
+        "source": "dim:n_frames"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_audio_leaf_replay.py"
+    ],
+    "oracle": "Independent audio reference in tests/test_v8_audio_leaf_replay.py::test_audio_leaf[audio_whisper_stft_power_reference_f32]"
+  }
+}

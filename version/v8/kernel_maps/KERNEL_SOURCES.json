@@ -127,11 +127,6 @@
         "target": "haswell",
         "prototype": "int audio_conv1d_checked_hardware_fma_available(void);"
       },
-      "audio_conv1d_checked_workspace": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "int audio_conv1d_checked_workspace(size_t input_channels, size_t output_channels, size_t input_frames, size_t output_frames, size_t *scratch_elements);"
-      },
       "audio_conv1d_compute_avx2": {
         "role": "compute",
         "target": "haswell",
@@ -143,47 +138,11 @@
         "prototype": "int ck_audio_conv1d_checked_execute(const float *input, size_t input_elements, size_t input_stride, const float *weight, size_t weight_elements, const float *bias, size_t bias_elements, float *output, size_t output_elements, size_t output_stride, float *scratch, size_t scratch_elements, size_t input_channels, size_t output_channels, size_t input_frames, size_t kernel_size, size_t stride, size_t padding, size_t dilation, size_t output_frames, ck_audio_conv1d_scan scan, ck_audio_conv1d_compute_fn compute, void *compute_context);"
       }
     },
-    "src/kernels/audio_conv_transpose_dense_checked.c": {
-      "audio_conv_transpose1d_dense_f32_workspace": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "int audio_conv_transpose1d_dense_f32_workspace(size_t output_channels, size_t output_frames, size_t *scratch_elements);"
-      }
-    },
-    "src/kernels/audio_istft_complex_window_checked.c": {
-      "audio_istft_complex_window_plan": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "int audio_istft_complex_window_plan(size_t frames, size_t n_fft, size_t hop, size_t left_crop, size_t right_crop, size_t *spectrum, size_t *samples, size_t *scratch);"
-      }
-    },
-    "src/kernels/audio_istft_mag_phase.c": {
-      "audio_istft_mag_phase_plan_f32": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "int audio_istft_mag_phase_plan_f32(size_t frames, size_t n_fft, size_t hop, size_t *spectral_elements, size_t *output_samples, size_t *scratch_elements);"
-      }
-    },
     "src/kernels/audio_kernels.c": {
-      "audio_batch_norm_inference_channel_major_pytorch_bf16_storage": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "int audio_batch_norm_inference_channel_major_pytorch_bf16_storage(const float *input, const float *running_mean, const float *running_variance, const float *weight, const float *bias, float *output, int channels, int frames, float epsilon);"
-      },
       "audio_fastconformer_block_workspace_bytes": {
         "role": "planning",
         "target": "haswell",
         "prototype": "size_t audio_fastconformer_block_workspace_bytes(int frames, int hidden_size, int intermediate_size, int heads);"
-      },
-      "audio_fastconformer_subsampling_workspace_bytes": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "size_t audio_fastconformer_subsampling_workspace_bytes(int feature_frames, int feature_channels, int conv_channels, int kernel_size, int stride);"
-      },
-      "audio_resampled_frame_count": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "int audio_resampled_frame_count(int input_frames, int input_rate, int output_rate);"
       },
       "audio_wav_decode_memory_pcm16_mono_f32": {
         "role": "conversion",
@@ -199,23 +158,6 @@
         "role": "conversion",
         "target": "haswell",
         "prototype": "int audio_wav_parse_memory(const uint8_t *bytes, size_t byte_count, CKAudioWavInfo *info);"
-      },
-      "audio_whisper_stft_power_reference_f32": {
-        "role": "reference",
-        "target": "haswell",
-        "prototype": "int audio_whisper_stft_power_reference_f32(const float *samples, int n_samples, float *power, int n_frames);"
-      }
-    },
-    "src/kernels/audio_stft_mag_phase_checked.c": {
-      "audio_stft_mag_phase_plan_f32": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "int audio_stft_mag_phase_plan_f32(size_t samples, size_t n_fft, size_t hop, size_t *frames, size_t *spectral_elements);"
-      },
-      "audio_stft_mag_phase_trace_checked_f32": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "int audio_stft_mag_phase_trace_checked_f32(const float *samples, size_t samples_capacity, const float *window, size_t window_capacity, const float *cos_table, const float *sin_table, size_t table_capacity, float *output, size_t output_capacity, size_t output_stride, float *scratch, size_t scratch_capacity, size_t samples_count, size_t n_fft, size_t hop, size_t frames, double *complex_trace, size_t complex_trace_capacity);"
       }
     },
     "src/kernels/axpy_kernels.c": {
@@ -461,25 +403,10 @@
         "target": "haswell",
         "prototype": "int audio_conv1d_channel_major_pytorch_onednn_3_12_bf16_storage_workspace(const float *input, const void *weights, const float *bias, float *output, int input_channels, int output_channels, int input_frames, int kernel_size, int stride, int padding, int groups, int output_frames, void *workspace, size_t workspace_bytes);"
       },
-      "audio_conv1d_channel_major_pytorch_onednn_3_12_bf16_storage_workspace_bytes": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "size_t audio_conv1d_channel_major_pytorch_onednn_3_12_bf16_storage_workspace_bytes(int input_channels, int output_channels, int input_frames, int kernel_size, int stride, int padding, int groups, int output_frames);"
-      },
       "audio_conv2d_nchw_pytorch_onednn_3_12_bf16_storage_workspace": {
         "role": "compute",
         "target": "haswell",
         "prototype": "int audio_conv2d_nchw_pytorch_onednn_3_12_bf16_storage_workspace(const float *input, const void *weights, const float *bias, float *output, int input_channels, int output_channels, int input_height, int input_width, int kernel_height, int kernel_width, int stride_height, int stride_width, int padding_height, int padding_width, int groups, int output_height, int output_width, void *workspace, size_t workspace_bytes);"
-      },
-      "audio_conv2d_nchw_pytorch_onednn_3_12_bf16_storage_workspace_bytes": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "size_t audio_conv2d_nchw_pytorch_onednn_3_12_bf16_storage_workspace_bytes(int input_channels, int output_channels, int input_height, int input_width, int kernel_height, int kernel_width, int stride_height, int stride_width, int padding_height, int padding_width, int groups, int output_height, int output_width);"
-      },
-      "audio_encoder_finalize_pytorch_bf16_storage_workspace_bytes": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "size_t audio_encoder_finalize_pytorch_bf16_storage_workspace_bytes(int frames, int hidden_size, int output_size);"
       },
       "audio_fastconformer_block_pytorch_bf16_storage_workspace_bytes": {
         "role": "planning",
@@ -939,13 +866,6 @@
         "role": "state",
         "target": "haswell",
         "prototype": "void kv_cache_write_head_major(const float *__restrict k_token, const float *__restrict v_token, float *__restrict k_cache, float *__restrict v_cache, int num_kv_heads, int token_index, int cache_capacity, int head_dim, int aligned_head_dim);"
-      }
-    },
-    "src/kernels/layernorm_rows_checked.c": {
-      "layernorm_rows_checked_workspace": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "int layernorm_rows_checked_workspace(size_t rows, size_t channels, size_t *elements);"
       }
     },
     "src/kernels/optimizer_kernels.c": {
