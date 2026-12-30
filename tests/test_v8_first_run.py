@@ -43,10 +43,17 @@ class FirstRun(unittest.TestCase):
 
     def test_resident_routes(self):
         for name in ("zaya", "sigma"):
-            for option, mode in (("--chat", "run"), ("--serve", "serve")):
-                cmd = self.invoke(name, "--checkpoint", str(self.root), option, "--generate-visualizer")
-                self.assertEqual(cmd[2:6], [mode, str(self.root), "--runtime", name])
-                self.assertIn("--generate-visualizer", cmd)
+            cmd = self.invoke(name, "--checkpoint", str(self.root), "--chat", "--generate-visualizer")
+            self.assertEqual(cmd[2:6], ["run", str(self.root), "--runtime", name])
+            self.assertIn("--generate-visualizer", cmd)
+
+    def test_serve_requires_native_bundle(self):
+        with self.assertRaises(SystemExit):
+            self.invoke("sigma", "--checkpoint", str(self.root), "--serve")
+        (self.root / "libmodel.so").touch()
+        cmd = self.invoke("sigma", "--checkpoint", str(self.root), "--serve")
+        self.assertTrue(cmd[0].endswith("cks-v8-run"))
+        self.assertEqual(cmd[1:], ["serve", str(self.root), "--port", "8080"])
 
     def test_draft_weights_required_and_offline_never_fetches(self):
         (self.root / "draft-heads.safetensors").unlink()

@@ -279,7 +279,7 @@ static json_object *tool_parse(ToolWire wire, json_object *defs, const char *tex
             }
             p = tool_space(p);
         } else {
-            call = tagged_call(wire, defs, &p);
+            call = wire == GEMMA_DSL ? gemma_call(defs, &p) : tagged_call(wire, defs, &p);
             if (!call) goto bad;
         }
         const char *name = string_field(call, "name");

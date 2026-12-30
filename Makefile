@@ -1478,6 +1478,15 @@ v8-regression-fast: test-workflow-graders
 v8-workflow-observe: test-workflow-graders
 	@$(PYTHON) -m server.workflow_acceptance $(WORKFLOW_ARGS)
 
+.PHONY: server-discover test-python-server-freeze
+server-discover:
+	@echo "Serving changes belong in native C (version/v8/src/ck_http_v8.c)."
+	@echo "Python serving is frozen for decommissioning. See server/README.md."
+	@echo "Run make test-python-server-freeze and make test-native-responses-v8."
+
+test-python-server-freeze:
+	@$(PYTHON) -m unittest server.tests.test_python_server_freeze
+
 .PHONY: test-server-schema
 test-server-schema: ck-session-v8 ck-cli-v8
 	$(PYTHON) $(PYTHONFLAGS) -m pytest -q server/tests
@@ -5478,6 +5487,7 @@ version-history:
 
 help:
 	@echo "C-Kernel-Engine Make targets:"
+	@echo "  make server-discover  Find native C serving policy and verification commands"
 	@echo "  make xray-discover    Find X-Ray tools by XRAY_QUERY or use XRAY_FORMAT=json"
 	@echo ""
 	@echo "  ┌─────────────────────────────────────────────────────────────────────┐"
@@ -5951,7 +5961,7 @@ $(BUILD_DIR)/reader.so: version/v8/vision/reader.c Makefile
 	@mkdir -p $(BUILD_DIR)
 	$(CC) -std=c11 -O3 -shared -fPIC -Wall -Wextra -Werror -ffp-contract=off $(CK_HOST_CFLAGS) -o $@ $< $(CK_HOST_LIBS) -ldl -lm
 
-$(BUILD_DIR)/ck-host-v8: $(CK_CLI_V8) include/ck_features.h version/v8/tts/ck_lexicon_host_v8.c version/v8/src/ck_http_v8.c version/v8/src/ck_http_identity_v8.h version/v8/src/ck_host_digest_v8.h version/v8/src/ck_http_auth_v8.h version/v8/src/ck_http_tools_v8.h version/v8/src/ck_http_wire_v8.h version/v8/src/ck_http_tool_templates_v8.h version/v8/src/ck_http_batch_v8.c version/v8/src/ck_http_batch_v8.h $(CK_DECISION_SRC) version/v8/src/ck_text_input_v8.h version/v8/src/ck_http_v8.h $(CK_SAMPLER_V8) include/ck_model_abi_v8.h include/ck_token_decoder_v8.h include/ck_sampler_v8.h include/ck_session_v8.h version/v8/src/ck_session_batch_ticket_v8.h include/ckernel_audio.h $(LIB_TOKENIZER) Makefile
+$(BUILD_DIR)/ck-host-v8: $(CK_CLI_V8) include/ck_features.h version/v8/tts/ck_lexicon_host_v8.c version/v8/src/ck_http_v8.c version/v8/src/ck_http_identity_v8.h version/v8/src/ck_host_digest_v8.h version/v8/src/ck_http_auth_v8.h version/v8/src/ck_http_tools_v8.h version/v8/src/ck_http_wire_v8.h version/v8/src/ck_http_gemma_v8.h version/v8/src/ck_http_tool_templates_v8.h version/v8/src/ck_http_batch_v8.c version/v8/src/ck_http_batch_v8.h $(CK_DECISION_SRC) version/v8/src/ck_text_input_v8.h version/v8/src/ck_http_v8.h $(CK_SAMPLER_V8) include/ck_model_abi_v8.h include/ck_token_decoder_v8.h include/ck_sampler_v8.h include/ck_session_v8.h version/v8/src/ck_session_batch_ticket_v8.h include/ckernel_audio.h $(LIB_TOKENIZER) Makefile
 	@mkdir -p $(BUILD_DIR)
 	$(CC) $(CFLAGS) $(CK_HOST_CFLAGS) $(CK_DECISION_FLAGS) -DCK_NATIVE_HTTP=1 -DCK_NATIVE_SPEECH=1 -o $@ version/v8/tts/ck_lexicon_host_v8.c $(CK_CLI_V8) version/v8/src/ck_http_v8.c version/v8/src/ck_http_batch_v8.c $(CK_DECISION_SRC) $(CK_SAMPLER_V8) \
 		-L$(BUILD_DIR) -Wl,--no-as-needed -lckernel_tokenizer -Wl,--as-needed \

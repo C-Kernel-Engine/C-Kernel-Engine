@@ -351,6 +351,8 @@ def create_app(factory: Callable[[], Any], *, max_waiters: int = 2) -> FastAPI:
         finally:
             await asyncio.to_thread(owner.close)
 
+    from server import warn_legacy_http
+    warn_legacy_http("tts")
     app = FastAPI(lifespan=lifespan)
 
     @app.get("/health")

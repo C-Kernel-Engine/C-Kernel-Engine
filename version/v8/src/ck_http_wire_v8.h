@@ -1,11 +1,12 @@
 /* Native wire adapters selected only by a generated protocol declaration. */
 #include "ck_http_tool_templates_v8.h"
 
-typedef enum { WIRE_NONE, CHATML_JSON, QWEN_XML, CODE_RAW, CODE_XML, NEMOTRON_ARRAY, MUSE_ATEM } ToolWire;
+typedef enum { WIRE_NONE, CHATML_JSON, QWEN_XML, CODE_RAW, CODE_XML, NEMOTRON_ARRAY, MUSE_ATEM, GEMMA_DSL } ToolWire;
 
 static ToolWire tool_wire(CKSessionV8 *session) {
     const char *id = ck_session_v8_tool_protocol(session);
     if (!id) return WIRE_NONE;
+    if (!strcmp(id, "gemma4_dsl_v1")) return GEMMA_DSL;
     if (!strcmp(id, "chatml_json_v1")) return CHATML_JSON;
     if (!strcmp(id, qwen_code_xml_id)) return CODE_XML;
     if (!strcmp(id, qwen_code_xml_raw_v2_id)) return CODE_RAW;
@@ -381,12 +382,19 @@ static int wire_exchange(FILE *f, ToolWire wire, json_object *calls, json_object
     return 1;
 }
 
+#include "ck_http_gemma_v8.h"
+
 static char *wire_prompt(ToolWire wire, json_object *defs, json_object *chat,
                          const char *system, json_object *turns, int *open_think) {
     size_t size = 0;
     char *buf = NULL;
     FILE *f = open_memstream(&buf, &size);
     if (!f) return NULL;
+    if (wire == GEMMA_DSL) {
+        int ok = gemma_prompt(f, defs, system, turns) && !ferror(f);
+        if (fclose(f) || !ok || size > 4*1024*1024) { free(buf); return NULL; }
+        return buf;
+    }
     int ok = wire_system(f, wire, defs, chat, system);
     int thinking = !system || strstr(system, "/think") || !strstr(system, "/no_think");
     for (size_t i = 0; ok && i < json_object_array_length(turns); ++i) {

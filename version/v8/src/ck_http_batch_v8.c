@@ -207,9 +207,14 @@ int ck_http_batch_run(CKHTTPBatch *b, CKBatchReplay *replay, int32_t **buffer, i
         pthread_mutex_unlock(&b->mu);
         int stop = emit(ctx, token, text, n, index);
         ck_http_batch_lock(b);
-        if (stop || cancelled(owner)) goto cancel;
+        if (cancelled(owner) || (stop && stop != CK_HTTP_PROTOCOL_STOP)) goto cancel;
         if (b->failed) break;
         out->generated_tokens = index + 1;
+        if (stop == CK_HTTP_PROTOCOL_STOP) {
+            out->stop_reason = CK_SESSION_STOP_CALLBACK;
+            rc = 0;
+            break;
+        }
         if (index + 1 == limit) {
             out->stop_reason = CK_SESSION_STOP_TOKEN_LIMIT;
             rc = 0;
@@ -235,10 +240,10 @@ retire:
     b->pending &= ~bit;
     b->ready &= ~bit;
     if (b->schedule == CK_HTTP_REPLAY && !b->failed && !rc && !cancelled(owner)) {
-        /* A sampled limit token has not been evaluated. EOS itself is
+        /* A sampled limit or protocol-stop token has not been evaluated. EOS itself is
          * neither emitted nor evaluated. Verify with the generated position. */
         int pos = count + out->generated_tokens -
-                  (out->stop_reason == CK_SESSION_STOP_TOKEN_LIMIT);
+                  (out->stop_reason == CK_SESSION_STOP_TOKEN_LIMIT || out->stop_reason == CK_SESSION_STOP_CALLBACK);
         if (ck_session_v8_batch2_suspend(b->session, slot, b->tickets[slot], pos)) {
             b->failed = 1;
         } else {

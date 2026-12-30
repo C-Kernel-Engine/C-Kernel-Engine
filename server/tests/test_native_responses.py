@@ -30,7 +30,7 @@ def stage_code_variant(folder, template, protocol="qwen_code_xml_raw_v2"):
 
 @unittest.skipUnless(HOST.exists(), "build make ck-host-v8 first")
 class NativeHTTP(unittest.TestCase):
-    def start(self, raw, generated=False, health_key=None, rewind=False, measured=False, startup_error=None, **options):
+    def start(self, raw, generated=False, health_key=None, rewind=False, measured=False, startup_error=None, launcher=None, **options):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         folder = Path(tmp.name)
@@ -54,6 +54,12 @@ class NativeHTTP(unittest.TestCase):
                 from scripts.chat_contract import resolve_tool_variant
                 stage_code_variant(folder, template, variant)
                 chat["tool_protocol"], _ = resolve_tool_variant(folder, chat)
+            if generated == "gemma-tools":
+                circuit = json.loads((ROOT / "version/v8/circuits/gemma4.json").read_text())
+                bindings = circuit["contract"]
+                digest = "241c50d86bdfe5e43307da87f559cd2416aacd67a8de46c15acc0105ef2200b7"
+                contract = {"chat_contract": dict(bindings["chat_contract"],
+                    **bindings["chat_contract_by_template_sha256"][digest], thinking_mode_default="suppressed")}
             if generated == "publisher":
                 from scripts.chat_contract import resolve_declared_chat_contract
                 circuit = json.loads((ROOT / "version/v8/circuits/qwen3.json").read_text())
@@ -70,8 +76,10 @@ class NativeHTTP(unittest.TestCase):
             source.write_text("#include <string.h>\n#define CK_EXPORT\n" +
                               _generate_chat_contract_c_api(contract["chat_contract"]))
             formatter = ["-DGENERATED_CHAT", source]
-            if isinstance(generated, tuple):
+            if isinstance(generated, tuple) or generated == "gemma-tools":
                 formatter.extend(["-DSCRIPTED_CALL", "-DCAPTURE_RENDER", "-DFILE_CALL"])
+                if options.get("CK_NATIVE_BATCH2") == "replay":
+                    formatter.append("-DSCRIPTED_BATCH")
             if generated == "publisher":
                 formatter.extend(["-DSCRIPTED_CALL", "-DCAPTURE_RENDER"])
             if generated == "tools":
@@ -84,6 +92,8 @@ class NativeHTTP(unittest.TestCase):
             formatter.extend(["-Wl,--no-as-needed", "-Wl,-rpath,$ORIGIN", "-L" + str(folder),
                               "-lckernel_engine", "-lckernel_tokenizer"])
             (folder / "tokenizer.json").write_text("{}")
+        if options.pop("checkpoint", False):
+            formatter.append("-DTEST_CHECKPOINT")
         if rewind:
             formatter.append("-DAPPEND_ONLY_KV")
         subprocess.run(["cc", "-shared", "-fPIC", *formatter, "-I", ROOT / "include",
@@ -95,10 +105,12 @@ class NativeHTTP(unittest.TestCase):
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
         self.url = f"http://127.0.0.1:{port}"
-        proc = subprocess.Popen([HOST, "--server", folder, "--port", str(port)], cwd=folder,
+        command = [HOST, "--server"] if launcher is None else [launcher, "serve"]
+        proc = subprocess.Popen([*command, folder, "--port", str(port)], cwd=folder,
                                 stderr=subprocess.PIPE if startup_error else None,
-                                env={**options, "PATH": "/no-python", "CK_NATIVE_RAW_RESPONSES": str(int(raw)),
+                                env={"PATH": "/no-python", **options, "CK_NATIVE_RAW_RESPONSES": str(int(raw)),
                                      "LD_LIBRARY_PATH": os.getenv("LD_LIBRARY_PATH", "")})
+        self.worker_pid = proc.pid
         self.addCleanup(proc.wait, 5)
         self.addCleanup(proc.terminate)
         if startup_error:
@@ -287,6 +299,47 @@ class NativeHTTP(unittest.TestCase):
         self.post("/v1/chat/completions", messages=[{"role":"user","content":"hi"}], max_tokens=2)
         self.assertEqual(ask("editedxxx more", "two")["performance"]["prefix_cache"]["reused_tokens"], 0)
 
+    def test_complete_checkpoint_branch(self):
+        self.start(True, checkpoint=True, CK_NATIVE_RESIDENT_SLOTS="1", CK_NATIVE_ROLLBACK_BYTES="64")
+        def ask(text, user="A"):
+            return self.post(input=text, max_output_tokens=3, user=user)["performance"]["prefix_cache"]
+        root = ask("root")
+        self.assertEqual(root["committed_tokens"], 6)
+        self.assertEqual(root["checkpoint_bytes"], 64)
+        child = ask("rootxx-left")
+        self.assertEqual(child["reused_tokens"], 6)
+        self.assertFalse(child["checkpoint_restored"])
+        for suffix in ("-right", "-other"):
+            branch = ask("rootxx" + suffix)
+            self.assertTrue(branch["checkpoint_restored"])
+            self.assertEqual(branch["reused_tokens"], 6)
+            self.assertEqual(branch["suffix_tokens"], len(suffix))
+            self.assertEqual(branch["previous_request_id"], root["request_id"])
+        self.assertEqual(ask("rootxy-new")["reused_tokens"], 0)
+        self.assertEqual(ask("rootxx-new", "B")["reused_tokens"], 0)
+        self.assertEqual(ask("rootxx-new")["reused_tokens"], 0)
+
+    def test_checkpoint_rejects_configuration(self):
+        for options in [dict(checkpoint=True, CK_NATIVE_ROLLBACK_BYTES="63"),
+                        dict(CK_NATIVE_ROLLBACK_BYTES="64"),
+                        dict(checkpoint=True, CK_NATIVE_ROLLBACK_BYTES="0"),
+                        dict(checkpoint=True, CK_NATIVE_ROLLBACK_BYTES="64", CK_NATIVE_BATCH2="replay")]:
+            with self.subTest(options=options):
+                self.start(True, CK_NATIVE_RESIDENT_SLOTS="1", startup_error=b"Invalid or unsupported", **options)
+
+    def test_checkpoint_restore_failure_replays_all_ids(self):
+        for flag in ("FAIL_RESTORE", "BAD_POSITION"):
+            with self.subTest(flag=flag):
+                self.start(True, checkpoint=True, CK_NATIVE_RESIDENT_SLOTS="1",
+                           CK_NATIVE_ROLLBACK_BYTES="64", **{flag: "1"})
+                for text in ("root", "root-left", "root-right"):
+                    result = self.post(input=text, max_output_tokens=1)
+                cache = result["performance"]["prefix_cache"]
+                self.assertEqual(cache["reused_tokens"], 0)
+                self.assertIsNone(cache["previous_request_id"])
+                self.assertEqual(cache["committed_tokens"], len("root-right"))
+                self.assertFalse(cache["checkpoint_restored"])
+
     def test_default_chat(self):
         self.start(False)
         data = self.post(input="Hi", instructions="answer", max_output_tokens=2)
@@ -347,6 +400,55 @@ class NativeHTTP(unittest.TestCase):
             if selected.get("tool_thinking_modes"):
                 selected["thinking_mode_default"] = "visible"
                 self.assertNotIn(protocol, _generate_chat_contract_c_api(selected))
+
+    def test_batch_protocol_stop_leaves_last_marker_token_unevaluated(self):
+        folder = self.start(False, generated="gemma-tools", CK_NATIVE_REQUIRE_TOOLS="1",
+                            CK_NATIVE_BATCH2="replay", CK_NATIVE_RESIDENT_SLOTS="2",
+                            CK_NATIVE_STATE_BYTES="4096")
+        raw = "<|tool_call>call:test{}<tool_call|><|tool_response>"
+        (folder / "output").write_text(raw + "not generated")
+        tools = [dict(type="function", name="test", description="Run", parameters=dict(type="object"))]
+        result = self.post(input="hello", user="one", tools=tools, max_output_tokens=100)
+        self.assertEqual(result["output"][0]["type"], "function_call")
+        self.assertEqual(result["usage"]["output_tokens"], len(raw))
+        self.assertEqual(result["performance"]["prefix_cache"]["committed_tokens"],
+                         result["usage"]["input_tokens"] + len(raw) - 1)
+
+    def test_gemma_tool_continuation(self):
+        from server.gemma_tool_protocol import parse_gemma_tool_calls
+        folder = self.start(False, generated="gemma-tools", CK_NATIVE_REQUIRE_TOOLS="1")
+        script = folder / "output"
+        props = dict(z=dict(type="integer"), text=dict(type="string", description="Edit"))
+        tools = [dict(type="function", name="edit", description="Save",
+                      parameters=dict(type="object", properties=props, required=["text"])),
+                 dict(type="function", name="test", description="Run", parameters=dict(type="object"))]
+        # Publisher render with suppressed thinking and tokenizer-owned BOS.
+        expected = ('<|turn>system\nUse tools<|tool>declaration:edit{description:<|"|>Save<|"|>,'
+                    'parameters:{properties:{text:{description:<|"|>Edit<|"|>,type:<|"|>STRING<|"|>},'
+                    'z:{type:<|"|>INTEGER<|"|>}},required:[<|"|>text<|"|>],type:<|"|>OBJECT<|"|>}}'
+                    '<tool|><|tool>declaration:test{description:<|"|>Run<|"|>,parameters:{type:<|"|>OBJECT<|"|>}}'
+                    '<tool|><turn|>\n<|turn>user\nhello<turn|>\n<|turn>model\n')
+        raw = '<|tool_call>call:edit{text:<|"|>a & b<|"|>,z:3}<tool_call|><|tool_response>'
+        script.write_text(raw + "call:test{}<tool_call|><|tool_response>")
+        with self.stream(input="hello", instructions="Use tools", tools=tools, store=True,
+                         max_output_tokens=256) as stream:
+            events = [json.loads(line[6:]) for line in stream if line.startswith(b"data: ")]
+        response = events[-1]["response"]
+        item, = response["output"]
+        self.assertEqual(json.loads(item["arguments"]), parse_gemma_tool_calls(raw)[0]["arguments"])
+        self.assertEqual((folder / "rendered").read_text(), expected)
+        result = dict(type="function_call_output", call_id=item["call_id"], output="OK")
+        script.write_text("Done")
+        reply = self.post(input=[result], previous_response_id=response["id"], instructions="Use tools",
+                          tools=tools, max_output_tokens=256)
+        self.assertEqual(reply["output_text"], "Done")
+        self.assertEqual((folder / "rendered").read_text(),
+                         expected + raw + 'response:edit{value:<|"|>OK<|"|>}<tool_response|>')
+        for bad in ("Example: " + raw, raw.replace("<|tool_response>", " trailing"), raw.replace(",z:3", ",z:3,z:4"),
+                    raw.replace("z:3", "z:1e999"), raw.replace("edit", "unknown"), raw[:-20]):
+            script.write_text(bad)
+            self.assertEqual(self.post(input="hello", tools=tools, max_output_tokens=256)["output"][0]["type"],
+                             "message")
 
     def test_legacy_code_wire(self):
         from server.native.protocol_codegen import CASES

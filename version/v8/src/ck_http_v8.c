@@ -123,7 +123,9 @@ typedef struct TextHost {
     CKSessionV8 *session;
     struct TextHost *store_host;
     CKHTTPBatch *batch;
-    History history[3];
+    History history[3], checkpoint;
+    void *snapshot;
+    size_t snapshot_bytes;
     int slots, resident;
     int raw, busy, cancelled;
     pthread_mutex_t lock;
@@ -386,7 +388,8 @@ typedef struct {
     Stream *stream;
     Output output;
     int32_t *tokens;
-    int count, capacity;
+    int count, capacity, protocol_stop;
+    const char *stop_after;
 } Completion;
 
 static int capture_token(void *data, int32_t id, const char *text, size_t n, int32_t index) {
@@ -395,6 +398,14 @@ static int capture_token(void *data, int32_t id, const char *text, size_t n, int
         collect(&completion->output, id, text, n, index)) return 1;
     if (completion->tokens) completion->tokens[completion->count] = id;
     completion->count++;
+    if (completion->stop_after) {
+        size_t len = strlen(completion->stop_after);
+        Output *o = &completion->output;
+        if (o->size >= len && !memcmp(o->text + o->size - len, completion->stop_after, len)) {
+            completion->protocol_stop = 1;
+            return CK_HTTP_PROTOCOL_STOP;
+        }
+    }
     if (!completion->stream) return 0;
     TextHost *host = completion->stream->host;
     pthread_mutex_lock(&host->lock);
@@ -408,7 +419,7 @@ typedef struct {
     CKSessionGenerateRequestV8 request;
     CKSessionResidentV8 ticket;
     Completion completion;
-    int raw, total, reused, store, chat, include_usage, multiple, open_think;
+    int raw, total, reused, store, chat, include_usage, multiple, open_think, restore;
     json_object *turns, *defs;
     int32_t *ids;
     PrefixOwner owner;
@@ -485,9 +496,20 @@ static enum MHD_Result execute(Job *job, struct MHD_Connection *c) {
     const char *previous = job->previous, *id = job->id;
     Completion *out = &job->completion;
     Stream *stream = out->stream;
+    if (job->defs && tool_wire(host->session) == GEMMA_DSL) out->stop_after = gemma_stop;
     if (stream && !stream->defer && begin_events(stream)) return MHD_NO;
     forget(history);
     unsigned shared = 0;
+    if (job->restore && ck_session_v8_checkpoint_resume(session, host->snapshot,
+            host->snapshot_bytes, reused, &ticket)) {
+        /* Never reinterpret a failed restore as a cursor-only rewind.
+         * Replay all IDs and leave the damaged checkpoint unavailable. */
+        forget(&host->checkpoint);
+        job->restore = 0;
+        reused = 0;
+        request.flags &= ~CK_SESSION_REQUEST_CONTINUE_STATE;
+        ticket = (CKSessionResidentV8){0};
+    }
     CKBatchReplay replay = {.key = job->owner};
     int rewound = raw && reused ? ticket.position - reused : 0;
     int rc = host->batch ? ck_http_batch_run(host->batch, &replay, &job->ids, total,
@@ -497,6 +519,8 @@ static enum MHD_Result execute(Job *job, struct MHD_Connection *c) {
                  : raw ? ck_session_v8_generate_resident_ids(session, &request, ids + reused,
                     total - reused, capture_token, out, &result, &ticket)
                  : ck_session_v8_generate(session, &request, capture_token, out, &result);
+    if (result.stop_reason == CK_SESSION_STOP_CALLBACK && out->protocol_stop)
+        result.stop_reason = CK_SESSION_STOP_EOS;
     if (!raw) total = result.prompt_tokens;
     if (host->batch && host->batch->schedule == CK_HTTP_REPLAY) {
         reused = replay.reused;
@@ -586,6 +610,10 @@ static enum MHD_Result execute(Job *job, struct MHD_Connection *c) {
         json_object_object_add(state, "previous_request_id", reused ? json_object_new_string(previous) : NULL);
         json_object_object_add(state, "reused_tokens", json_object_new_int(reused));
         json_object_object_add(state, "rewound_tokens", json_object_new_int(rewound));
+        if (host->snapshot) {
+            json_object_object_add(state, "checkpoint_restored", json_object_new_boolean(job->restore));
+            json_object_object_add(state, "checkpoint_bytes", json_object_new_uint64(host->snapshot_bytes));
+        }
         json_object_object_add(state, "suffix_tokens", json_object_new_int(total - reused));
         json_object_object_add(state, "decode_prompt_rows", json_object_new_int(ticket.decode_rows));
         json_object_object_add(state, "committed_tokens", json_object_new_int(ticket.position));
@@ -658,6 +686,20 @@ static enum MHD_Result execute(Job *job, struct MHD_Connection *c) {
         history->ticket = ticket;
         history->owner = job->owner;
         strcpy(history->request_id, id);
+        /* One immutable branch point for the first committed request of a
+         * conversation. Do not recopy the arena on append or on rollback. */
+        History *anchor = &host->checkpoint;
+        if (host->snapshot && (!anchor->ids || memcmp(&anchor->owner, &history->owner, sizeof anchor->owner))) {
+            forget(anchor);
+            size_t bytes = (size_t)ticket.position * sizeof(*ids);
+            int32_t *copy = malloc(bytes);
+            if (copy && !ck_session_v8_checkpoint_save(session, host->snapshot, host->snapshot_bytes)) {
+                memcpy(copy, ids, bytes);
+                *anchor = *history;
+                anchor->ids = copy;
+                anchor->ticket.generation = 0;
+            } else free(copy);
+        }
     }
     return ok;
 }
@@ -773,7 +815,7 @@ static enum MHD_Result responses(TextHost *host, struct MHD_Connection *c, json_
     };
     CKSessionResidentV8 ticket = {0};
     int32_t *ids = NULL;
-    int total = 0, reused = 0;
+    int total = 0, reused = 0, restore = 0;
     char previous[64] = {0};
     /* When enabled, templated requests use the exact same ID path as raw
      * requests. The generated formatter ran before taking this branch. */
@@ -813,6 +855,13 @@ static enum MHD_Result responses(TextHost *host, struct MHD_Connection *c, json_
                 reused = matched;
             }
         }
+        if (host->snapshot && reusable_prefix(&host->checkpoint, &owner, ids, total, 0) > reused) {
+            restore = 1;
+            best = -1;
+            reused = host->checkpoint.ticket.position;
+            memcpy(previous, host->checkpoint.request_id, sizeof previous);
+            request.flags |= CK_SESSION_REQUEST_CONTINUE_STATE;
+        }
         ticket.slot = best < 0 ? victim : best;
         history = &host->history[ticket.slot];
         if (best >= 0) {
@@ -846,6 +895,7 @@ static enum MHD_Result responses(TextHost *host, struct MHD_Connection *c, json_
     job->ticket = ticket;
     job->total = total;
     job->reused = reused;
+    job->restore = restore;
     job->request = request;
     job->completion.tokens = ids ? ids + total : NULL;
     job->completion.capacity = budget;
@@ -1657,7 +1707,21 @@ int ck_http_v8(const CKSessionConfigV8 *config, int port) {
         fprintf(stderr, "Native loaded asset verification failed\n");
         goto bad_config;
     }
+    const char *rollback = getenv("CK_NATIVE_ROLLBACK_BYTES");
+    if (rollback) {
+        size_t alignment = 0, bytes = 0;
+        if (!host.text.resident || host.text.slots != 1 || batch_mode ||
+            !*rollback || strspn(rollback, "0123456789") != strlen(rollback)) goto bad_config;
+        errno = 0;
+        unsigned long long limit = strtoull(rollback, NULL, 10);
+        if (errno || !limit || limit > SIZE_MAX ||
+            ck_session_v8_checkpoint_requirements(session, &bytes, &alignment) || bytes > limit ||
+            posix_memalign(&host.text.snapshot, alignment, bytes)) goto bad_config;
+        host.text.snapshot_bytes = bytes;
+    }
     int rc = run_server(&host, port);
+    forget(&host.text.checkpoint);
+    free(host.text.snapshot);
     for (int i = 0; i < host.text.slots; ++i) forget(&host.text.history[i]);
     for (int i = 0; i < 16; ++i) {
         json_object_put(host.text.conversations[i]);

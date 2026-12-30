@@ -3,6 +3,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 #ifdef GENERATED_CHAT
 #ifdef SCRIPTED_CALL
@@ -19,6 +20,9 @@ static int32_t ids[CONTEXT];
 static float logits[128] = {['x'] = 1.0f};
 static const uint64_t caps = CK_MODEL_CAP_INIT | CK_MODEL_CAP_AUTOREGRESSIVE_DECODE |
     CK_MODEL_CAP_TEXT_ENCODE | CK_MODEL_CAP_TOKEN_DECODE |
+#ifdef TEST_CHECKPOINT
+    CK_MODEL_CAP_SEQUENCE_CHECKPOINT |
+#endif
     CK_MODEL_CAP_SEQUENCE_STATE_SWITCH | CK_MODEL_CAP_BATCH_DECODE_TWO_ROWS |
     CK_MODEL_CAP_CHAT_FORMAT | CK_MODEL_CAP_STOP_TOKENS;
 uint32_t ck_model_get_abi_version(void) { return CK_MODEL_ABI_V8_VERSION; }
@@ -47,6 +51,9 @@ float *ck_model_get_logits(void) { return logits; }
 #ifdef SCRIPTED_CALL
 static const char *script;
 static size_t step;
+#ifdef SCRIPTED_BATCH
+static int prompt_rows;
+#endif
 static void scripted_logits(void) {
     memset(logits,0,sizeof logits);
     logits[(unsigned char)script[step]]=1;
@@ -61,6 +68,9 @@ int ck_model_forward(float *output) {
 int ck_model_embed_tokens(const int32_t *tokens, int count) { if (count == 4) usleep(300000); active += count; return 0; }
 int ck_model_decode(int32_t token, float *output) { active++;
 #ifdef SCRIPTED_CALL
+#ifdef SCRIPTED_BATCH
+    if (active > prompt_rows)
+#endif
     if (script[step]) ++step;
     scripted_logits();
 #endif
@@ -112,6 +122,9 @@ int ck_model_encode_prompt_ids(const char *text, int length, int32_t *out, int c
         script="<tool_call>{\"name\":\"lookup\",\"arguments\":{}} extra</tool_call>";
 #endif
     step=0;
+#ifdef SCRIPTED_BATCH
+    prompt_rows = (int)strlen(text);
+#endif
     scripted_logits();
 #endif
     int n = (int)strlen(text);
@@ -171,3 +184,26 @@ int ck_model_decode_batch2_mixed_prefill(const CKModelBatchDecodeRowV8 *rows,
         size_t n, void *work, size_t bytes, uint32_t slot) {
     return ck_model_decode_batch2(rows, n, work, bytes);
 }
+
+#ifdef TEST_CHECKPOINT
+/* A single default handle with a checked cursor. The generated hybrid
+ * state composition tests exercise actual KV, convolution and SSM bytes. */
+int ck_model_sequence_checkpoint_bind_instance(uint64_t hi, uint64_t lo) {
+    return !(hi || lo);
+}
+int ck_model_sequence_checkpoint_requirements(size_t *bytes, size_t *align) {
+    *bytes = *align = 64;
+    return 0;
+}
+int ck_model_sequence_checkpoint_save(uint64_t handle, void *out, size_t size) {
+    if (handle != (uintptr_t)&initial || size != 64) return -1;
+    memcpy(out, &initial, sizeof initial);
+    return 0;
+}
+int ck_model_sequence_checkpoint_restore(uint64_t handle, const void *snapshot, size_t size) {
+    if (handle != (uintptr_t)&initial || size != 64 || getenv("FAIL_RESTORE")) return -1;
+    memcpy(&initial, snapshot, sizeof initial);
+    if (getenv("BAD_POSITION")) ++initial;
+    return 0;
+}
+#endif

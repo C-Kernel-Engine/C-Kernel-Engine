@@ -62,6 +62,12 @@ def generate():
         lines.append(f'static const char {protocol}_id[] = {json.dumps(protocol)};')
     for part, value in [('before', before), ('after', after)]:
         lines.append(f'static const char code_xml_{part}[] = {json.dumps(value)};')
+    circuit = json.loads((V8 / "circuits/gemma4.json").read_text())
+    profile = json.loads((V8 / circuit["serving"]["profile_ref"]).read_text())
+    tool = profile["variants"]["tools"]
+    if tool["output_protocol"] != "gemma4_dsl_v1" or tool["stop_text"][0] != "<|tool_response>":
+        raise ValueError("Gemma tool stop contract changed")
+    lines.append(f'static const char gemma_stop[] = {json.dumps(tool["stop_text"][0])};')
     return '\n'.join(lines) + '\n'
 
 

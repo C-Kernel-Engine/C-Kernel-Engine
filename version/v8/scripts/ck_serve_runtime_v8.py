@@ -10,8 +10,8 @@ resulting ``run_dir`` contains:
 
   libmodel.so, weights.bump, weights_manifest.{json,map}, config.json
 
-The server side (``ck_serve_v8.py``) imports helpers from this module and
-then opens a native session and starts FastAPI/SSE.
+With --native-http, replace the compiler process with ck-host-v8 after
+preparation. The frozen compatibility server also imports the build helpers.
 
 This module is intentionally free of :mod:`fastapi`, :mod:`ctypes` session
 binding, and HTTP state — it only prepares artifacts on disk.
@@ -25,6 +25,7 @@ It can also run standalone::
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -244,15 +245,26 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--run", dest="run_dir", default=None, help="Explicit run directory"
     )
+    parser.add_argument("--native-http", action="store_true", help="exec ck-host-v8 after preparation")
+    parser.add_argument("--port", type=int, help="native loopback port (default 8080)")
     add_build_args(parser)
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
-    args = _build_arg_parser().parse_args(argv)
-
-    _ensure_native_session_lib()
+    parser = _build_arg_parser()
+    args = parser.parse_args(argv)
+    if args.port is not None and (not args.native_http or not 1 <= args.port <= 65535):
+        parser.error("--port requires --native-http and a value from 1 to 65535")
+    if args.native_http:
+        host = PROJECT_ROOT / "build/ck-host-v8"
+        if not os.access(host, os.X_OK):
+            parser.error("build the native HTTP worker with make ck-host-v8")
+        if args.python_tokenizer:
+            parser.error("native serving requires the compiled tokenizer")
+    else:
+        _ensure_native_session_lib()
 
     run_dir = _resolve_run_dir(args.model, args.run_dir)
     run_dir = _build_runtime(
@@ -270,6 +282,9 @@ def main(argv: list[str] | None = None) -> int:
         args.profile,
         args.gemm_schedule,
     )
+    if args.native_http:
+        sys.stdout.flush()
+        os.execv(host, [str(host), "--server", str(run_dir), "--port", str(args.port or 8080)])
     log(f"Runtime ready at {run_dir}", C_GREEN)
     return 0
 

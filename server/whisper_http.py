@@ -435,6 +435,8 @@ def create_app(factory: Callable[[], Any] | None = None, *, max_upload_bytes: in
         finally:
             await asyncio.to_thread(owner.close)
 
+    from server import warn_legacy_http
+    warn_legacy_http("asr")
     app = FastAPI(lifespan=lifespan)
     usage = SpeechUsage()
     service_instance_id = usage.boot_id
