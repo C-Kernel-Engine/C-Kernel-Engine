@@ -10,7 +10,7 @@ import pytest
 import torch
 from torch.nn import functional as F
 
-from tests.v8_provider_helpers import bf16_bits, engine, invoke, values
+from tests.v8_provider_helpers import bf16_bits, engine, invoke, pointwise_runtime, values
 
 
 size = ct.c_size_t
@@ -47,6 +47,43 @@ def test_embedding_gradient(engine):
     invoke(engine, "embedding_backward", ids, 4, dy, dt, dp, 7, 16, 16, 4, 1)
     check(dt, table.grad)
     check(dp, pos.grad)
+
+
+@pytest.mark.parametrize("provider", ["embedding_backward_f32", "embedding_backward_bf16",
+                                      "embedding_backward_bf16_mixed"])
+def test_embedding_accumulation(engine, provider):
+    """Compare each scatter against autograd, rounding only at storage boundaries."""
+    bf_input = provider != "embedding_backward_f32"
+    bf_result = provider == "embedding_backward_bf16"
+    symbol = "embedding_backward" if not bf_input else provider
+    ids = np.array([2, 2, -1, 5, 2, 1], dtype="i4")
+    context, vocab, width, stride = 5, 5, 17, 23
+    dy = values(len(ids), stride, seed=8)
+    dy[:, width:] = torch.nan
+    src = stored(dy, bf_input)
+    table, pos = values(vocab, stride), values(context, stride, seed=7)
+    dt, dp = stored(table.clone(), bf_result), stored(pos.clone(), bf_result)
+    for add_pos in (1, 0):
+        invoke(engine, symbol, ids, len(ids), src, dt, dp, vocab, width, stride, context, add_pos)
+        for t, idx in enumerate(ids[:context]):
+            # The forward path sends out-of-range IDs to row zero.
+            row = int(idx) if 0 <= idx < vocab else 0
+            weight = table.detach().requires_grad_()
+            bias = pos.detach().requires_grad_()
+            out = weight[row, :width] + add_pos * bias[t, :width]
+            out.backward(dy[t, :width])
+            table = table + weight.grad
+            pos = pos + bias.grad
+            if bf_result:
+                table, pos = table.bfloat16().float(), pos.bfloat16().float()
+        np.testing.assert_array_equal(dt, stored(table, bf_result))
+        np.testing.assert_array_equal(dp, stored(pos, bf_result))
+
+    # Supply backing space even for the rejected geometries.
+    for count, dim, pitch in ((0, width, stride), (vocab, width, width - 1)):
+        invoke(engine, symbol, ids, len(ids), src, dt, dp, count, dim, pitch, context, 1)
+        np.testing.assert_array_equal(dt, stored(table, bf_result))
+        np.testing.assert_array_equal(dp, stored(pos, bf_result))
 
 
 def test_indexed_rows_gradient(engine):
@@ -317,7 +354,8 @@ def test_add_vjp(engine):
 
 
 FROZEN_GEMMS = [
-    f"gemm_{q}_backward" for q in ("q4_0", "q4_1", "q5_0", "q5_1", "q8_0", "q4_k")
+    f"{op}_{q}_backward" for op in ("gemm", "gemv")
+    for q in ("q4_0", "q4_1", "q5_0", "q5_1", "q8_0", "q4_k", "f16")
 ]
 
 
@@ -325,25 +363,48 @@ FROZEN_GEMMS = [
 def test_frozen_gemm_vjp(engine, provider):
     from tests.test_v8_packed_lora_training import block, FORMATS
 
-    quant = provider.removeprefix("gemm_").removesuffix("_backward")
+    op, quant = provider.removesuffix("_backward").split("_", 1)
     rng = np.random.default_rng(942)
-    rows, channels, blocks = 3, 5, 3
-    width = blocks * FORMATS[quant][1]
-    raw, logical = zip(*(block(quant, rng) for _ in range(channels * blocks)))
-    packed = np.frombuffer(b"".join(raw), dtype=np.uint8).copy()
-    weights = torch.tensor(np.stack(logical), dtype=torch.float32).reshape(channels, width)
+    rows, channels, blocks = (1 if op == "gemv" else 3), 5, 3
+    if quant == "f16":
+        # Exercise vector lanes, the scalar tail and the smallest half subnormal.
+        width, multiple = 37, 1
+        packed = rng.standard_normal((channels, width)).astype(np.float16)
+        packed[:, -1] = 0
+        packed[0, -1] = 2.**-24
+        weights = torch.from_numpy(packed.astype(np.float32))
+    else:
+        multiple = FORMATS[quant][1]
+        width = blocks * multiple
+        raw, logical = zip(*(block(quant, rng) for _ in range(channels * blocks)))
+        packed = np.frombuffer(b"".join(raw), dtype=np.uint8).copy()
+        weights = torch.tensor(np.stack(logical), dtype=torch.float32).reshape(channels, width)
+    before = packed.tobytes()
     x = values(rows, width).requires_grad_()
     dy = values(rows, channels, seed=13)
     (x @ weights.T).backward(dy)
     guarded = torch.full((rows * width + 2,), torch.nan)
     dx = guarded[1:-1].view_as(x)
-    spec = invoke_backward(engine, provider, dX=dx, W=packed, dY=dy,
-                           M=channels, N=rows, K=width)
-    assert spec["shape_constraints"]["K_multiple"] == FORMATS[quant][1]
-    assert spec["quant"]["weight"] == quant
-    assert packed.tobytes() == b"".join(raw)
+    dims = {"M": channels, "K": width}
+    if op == "gemm":
+        dims["N"] = rows
+    spec = invoke_backward(engine, provider, dX=dx, W=packed, dY=dy, **dims)
+    assert spec["shape_constraints"]["K_multiple"] == multiple
+    assert spec["quant"]["weight"] == ("fp16" if quant == "f16" else quant)
+    assert packed.tobytes() == before
+    if quant == "f16":
+        torch.testing.assert_close(dx[:, -1], x.grad[:, -1], atol=0, rtol=0)
     assert torch.isnan(guarded[[0, -1]]).all()
     check(dx, x.grad)
+    if not isinstance(engine, Path):
+        # Rejected shapes must leave the entire destination intact, even its first block.
+        for invalid in ({"M": 0}, {"K": width - 1} if multiple > 1 else {"K": -1}):
+            dx.fill_(13.)
+            invoke_backward(engine, provider, dX=dx, W=packed, dY=dy, **(dims | invalid))
+            assert (dx == 13.).all() and torch.isnan(guarded[[0, -1]]).all()
+        invoke_backward(engine, provider, dX=dx, W=None, dY=dy, **dims)
+        assert (dx == 13.).all()
+        assert packed.tobytes() == before
 
 
 @pytest.mark.parametrize("precision", ["f32", "bf16"])
@@ -613,16 +674,8 @@ def test_native_mlp(engine, provider):
 
 
 @pytest.mark.parametrize("family", ["unary", "binary"])
-def test_storage_training(engine, tmp_path, family):
-    import subprocess
-
-    root = Path(__file__).resolve().parents[1]
-    lib = tmp_path / "pointwise.so"
-    subprocess.run(["cc", "-O2", "-shared", "-fPIC", "-I" + str(root / "include"),
-                    str(root / "src/kernels/bf16_pointwise_train.c"),
-                    str(root / "src/kernels/bf16_checked_tensor_ops.c"),
-                    str(root / "build/libckernel_engine.so"), "-lm", "-o", str(lib)], check=True)
-    runtime = ct.CDLL(str(lib))
+def test_storage_training(pointwise_runtime, family):
+    runtime = pointwise_runtime
     prefix = f"ck_{family}_bf16_train_"
     binary = family == "binary"
     x, b = [values(3, 37, seed=i) + .003 for i in (1, 3)]

@@ -2,6 +2,7 @@
 #define CK_HTTP_BATCH_V8_H
 #include "ck_session_v8.h"
 #include <pthread.h>
+#include <string.h>
 
 /* Keep identity components separate. User-controlled delimiters must not
  * collapse distinct cache keys. These labels never authorize retrieval. */
@@ -20,10 +21,21 @@ typedef struct {
     char request_id[64];
 } History;
 
+/* The cached last logits are not persistent. Leave one row to regenerate
+ * them on identical or shortened requests. Incompatible state is a miss. */
+static inline int reusable_prefix(const History *h, const PrefixOwner *owner,
+                                  const int32_t *ids, int count, int rewindable) {
+    if (!h->ids || memcmp(owner, &h->owner, sizeof *owner)) return 0;
+    int matched = 0;
+    while (matched < h->ticket.position && matched < count - 1 &&
+           h->ids[matched] == ids[matched]) ++matched;
+    return rewindable || matched == h->ticket.position ? matched : 0;
+}
+
 typedef struct {
     PrefixOwner key;
     unsigned slot;
-    int reused, committed;
+    int reused, committed, rewound;
     char previous[64];
 } CKBatchReplay;
 
@@ -55,7 +67,7 @@ static inline void ck_http_batch_lock(CKHTTPBatch *b) {
     pthread_mutex_unlock(&b->entry);
 }
 
-int ck_http_batch_open(CKHTTPBatch *b, CKSessionV8 *session, size_t budget);
+int ck_http_batch_open(CKHTTPBatch *b, CKSessionV8 *session, size_t budget, size_t *required);
 void ck_http_batch_close(CKHTTPBatch *b);
 int ck_http_batch_run(CKHTTPBatch *b, CKBatchReplay *replay, int32_t **buffer, int count,
     const char *id, const CKSessionGenerateRequestV8 *request, ck_session_token_callback_v8 emit, void *ctx, int (*cancelled)(void *),

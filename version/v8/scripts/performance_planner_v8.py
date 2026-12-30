@@ -449,7 +449,7 @@ def verified_tile_route(baseline, candidate, *, exact, minimum_gain=1.05, tile="
     return dict(selected=tile if result.pop("promote") else "default", **result)
 
 
-def q4_geometry_header(routes):
+def q4_geometry_header(routes, *, probe_decode=False):
     """Emit numeric keys only. A different shape or thread count falls through."""
     lines = ["#define CK_Q4_GEOMETRY_V1 1",
              "static inline int ck_q4_geometry_v1(int m, int n, int k, int workers) {"]
@@ -462,6 +462,14 @@ def q4_geometry_header(routes):
         seen.add(key)
         lines.append(f"    if (m == {m} && n == {n} && k == {k} && workers == {workers}) return 1;")
     lines.extend(["    (void)m; (void)n; (void)k; (void)workers;", "    return 0;", "}"])
+    if probe_decode:
+        # Prefill qualification does not promote decode. This opt-in trial
+        # only considers matrices from the profile and needs a cache hit.
+        lines += ["#define CK_Q4_DECODE_PROBE_V1 1",
+                  "static inline int ck_q4_decode_probe_v1(int n, int k, int workers) {"]
+        for n, k, workers in sorted({key[1:] for key in seen if key[1] % 16 == 0}):
+            lines.append(f"    if (n == {n} && k == {k} && workers == {workers}) return 1;")
+        lines += ["    (void)n; (void)k; (void)workers;", "    return 0;", "}"]
     return "\n".join(lines) + "\n"
 
 

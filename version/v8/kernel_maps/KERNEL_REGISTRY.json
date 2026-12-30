@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 923,
+      "total": 931,
       "by_op": {
         "activation_train_bf16_backward": 1,
         "activation_train_bf16_forward": 1,
@@ -212,6 +212,7 @@
         "gemm_backward": 1,
         "gemm_backward_bf16_mixed": 1,
         "gemm_backward_input_accum64_f32": 1,
+        "gemm_f16_backward": 1,
         "gemm_q4_0_backward": 1,
         "gemm_q4_1_backward": 1,
         "gemm_q4_k_backward": 1,
@@ -221,6 +222,13 @@
         "gemma4_per_layer_embed": 1,
         "gemma4_per_layer_prepare": 4,
         "gemv": 15,
+        "gemv_f16_backward": 1,
+        "gemv_q4_0_backward": 1,
+        "gemv_q4_1_backward": 1,
+        "gemv_q4_k_backward": 1,
+        "gemv_q5_0_backward": 1,
+        "gemv_q5_1_backward": 1,
+        "gemv_q8_0_backward": 1,
         "gqa_mix_l2_bf16_checked": 1,
         "gqa_relative_sink_checked": 3,
         "group_limited_topk_router": 2,
@@ -80512,6 +80520,139 @@
       "_source_file": "gemm_blocked_serial.json"
     },
     {
+      "id": "gemm_f16_backward",
+      "op": "gemm_f16_backward",
+      "operation_interface": "gemm_f16_backward.v1",
+      "variant": "fp32",
+      "quant": {
+        "weight": "fp16",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "dY",
+          "dtype": "fp32",
+          "shape": [
+            "N",
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W",
+          "dtype": "fp16",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "dX",
+          "dtype": "fp32",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "shape_constraints": {
+        "K_multiple": 1
+      },
+      "notes": "Frozen IEEE FP16 weights with FP32 upstream and input gradients. Positive dimensions only.",
+      "impl": {
+        "function": "gemm_f16_backward",
+        "c_declaration": "void gemm_f16_backward(float *dX, const uint16_t *W, const float *dY, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_f16.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "dX",
+            "source": "output:dX",
+            "cast": "float *",
+            "ports": [
+              "output:dX"
+            ]
+          },
+          {
+            "name": "W",
+            "source": "weight:W",
+            "cast": "const uint16_t *",
+            "ports": [
+              "weight:W"
+            ]
+          },
+          {
+            "name": "dY",
+            "source": "activation:dY",
+            "cast": "const float *",
+            "ports": [
+              "input:dY"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "runtime:M"
+          },
+          {
+            "name": "N",
+            "source": "runtime:N"
+          },
+          {
+            "name": "K",
+            "source": "runtime:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "name": "gemm_f16_backward",
+      "_source_file": "gemm_f16_backward.json"
+    },
+    {
       "tests": {
         "unit": [
           "unittest/bf16/test_gemm_storage_contract_bf16.py"
@@ -88668,6 +88809,132 @@
       "_source_file": "gemv_bf16_bf16_storage.json"
     },
     {
+      "id": "gemv_f16_backward",
+      "op": "gemv_f16_backward",
+      "operation_interface": "gemv_f16_backward.v1",
+      "variant": "fp32",
+      "quant": {
+        "weight": "fp16",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "dY",
+          "dtype": "fp32",
+          "shape": [
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W",
+          "dtype": "fp16",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "dX",
+          "dtype": "fp32",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "K"
+      ],
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "shape_constraints": {
+        "K_multiple": 1
+      },
+      "notes": "Frozen IEEE FP16 weights with FP32 upstream and input gradients. Positive dimensions only.",
+      "impl": {
+        "function": "gemv_f16_backward",
+        "c_declaration": "void gemv_f16_backward(float *dX, const uint16_t *W, const float *dY, int M, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_f16.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "dX",
+            "source": "output:dX",
+            "cast": "float *",
+            "ports": [
+              "output:dX"
+            ]
+          },
+          {
+            "name": "W",
+            "source": "weight:W",
+            "cast": "const uint16_t *",
+            "ports": [
+              "weight:W"
+            ]
+          },
+          {
+            "name": "dY",
+            "source": "activation:dY",
+            "cast": "const float *",
+            "ports": [
+              "input:dY"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "runtime:M"
+          },
+          {
+            "name": "K",
+            "source": "runtime:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "name": "gemv_f16_backward",
+      "_source_file": "gemv_f16_backward.json"
+    },
+    {
       "tests": {
         "unit": [
           "tests/test_v8_circuit_providers.py"
@@ -88915,6 +89182,258 @@
       "_source_file": "gemv_fused_q8_0_bias.json"
     },
     {
+      "id": "gemv_q4_0_backward",
+      "op": "gemv_q4_0_backward",
+      "operation_interface": "gemv_q4_0_backward.v1",
+      "variant": "fp32",
+      "quant": {
+        "weight": "q4_0",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "dY",
+          "dtype": "fp32",
+          "shape": [
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W",
+          "dtype": "q4_0",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "dX",
+          "dtype": "fp32",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "K"
+      ],
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "shape_constraints": {
+        "K_multiple": 32
+      },
+      "notes": "Frozen GGML rows. dX = dY @ W only. Caller supplies complete blocks and int-sized element counts.",
+      "impl": {
+        "function": "gemv_q4_0_backward",
+        "c_declaration": "void gemv_q4_0_backward(float *dX, const void *W, const float *dY, int M, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_q4_0.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "dX",
+            "source": "output:dX",
+            "cast": "float *",
+            "ports": [
+              "output:dX"
+            ]
+          },
+          {
+            "name": "W",
+            "source": "weight:W",
+            "cast": "const void *",
+            "ports": [
+              "weight:W"
+            ]
+          },
+          {
+            "name": "dY",
+            "source": "activation:dY",
+            "cast": "const float *",
+            "ports": [
+              "input:dY"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "runtime:M"
+          },
+          {
+            "name": "K",
+            "source": "runtime:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "name": "gemv_q4_0_backward",
+      "_source_file": "gemv_q4_0_backward.json"
+    },
+    {
+      "id": "gemv_q4_1_backward",
+      "op": "gemv_q4_1_backward",
+      "operation_interface": "gemv_q4_1_backward.v1",
+      "variant": "fp32",
+      "quant": {
+        "weight": "q4_1",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "dY",
+          "dtype": "fp32",
+          "shape": [
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W",
+          "dtype": "q4_1",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "dX",
+          "dtype": "fp32",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "K"
+      ],
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "shape_constraints": {
+        "K_multiple": 32
+      },
+      "notes": "Frozen GGML rows. dX = dY @ W only. Caller supplies complete blocks and int-sized element counts.",
+      "impl": {
+        "function": "gemv_q4_1_backward",
+        "c_declaration": "void gemv_q4_1_backward(float *dX, const void *W, const float *dY, int M, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_q4_1.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "dX",
+            "source": "output:dX",
+            "cast": "float *",
+            "ports": [
+              "output:dX"
+            ]
+          },
+          {
+            "name": "W",
+            "source": "weight:W",
+            "cast": "const void *",
+            "ports": [
+              "weight:W"
+            ]
+          },
+          {
+            "name": "dY",
+            "source": "activation:dY",
+            "cast": "const float *",
+            "ports": [
+              "input:dY"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "runtime:M"
+          },
+          {
+            "name": "K",
+            "source": "runtime:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "name": "gemv_q4_1_backward",
+      "_source_file": "gemv_q4_1_backward.json"
+    },
+    {
       "tests": {
         "unit": [
           "tests/test_v8_circuit_providers.py"
@@ -88981,6 +89500,132 @@
       "notes": "GEMV for Q4_K weights with FP32 activation input. No activation quantization needed.",
       "name": "gemv_q4_k",
       "_source_file": "gemv_q4_k.json"
+    },
+    {
+      "id": "gemv_q4_k_backward",
+      "op": "gemv_q4_k_backward",
+      "operation_interface": "gemv_q4_k_backward.v1",
+      "variant": "fp32",
+      "quant": {
+        "weight": "q4_k",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "dY",
+          "dtype": "fp32",
+          "shape": [
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W",
+          "dtype": "q4_k",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "dX",
+          "dtype": "fp32",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "K"
+      ],
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "shape_constraints": {
+        "K_multiple": 256
+      },
+      "notes": "Frozen GGML rows. dX = dY @ W only. Caller supplies complete blocks and int-sized element counts.",
+      "impl": {
+        "function": "gemv_q4_k_backward",
+        "c_declaration": "void gemv_q4_k_backward(float *dX, const void *W, const float *dY, int M, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_q4k.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "dX",
+            "source": "output:dX",
+            "cast": "float *",
+            "ports": [
+              "output:dX"
+            ]
+          },
+          {
+            "name": "W",
+            "source": "weight:W",
+            "cast": "const void *",
+            "ports": [
+              "weight:W"
+            ]
+          },
+          {
+            "name": "dY",
+            "source": "activation:dY",
+            "cast": "const float *",
+            "ports": [
+              "input:dY"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "runtime:M"
+          },
+          {
+            "name": "K",
+            "source": "runtime:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "name": "gemv_q4_k_backward",
+      "_source_file": "gemv_q4_k_backward.json"
     },
     {
       "id": "gemv_q4_k_q8_k",
@@ -89356,6 +90001,132 @@
       "_source_file": "gemv_q5_0.json"
     },
     {
+      "id": "gemv_q5_0_backward",
+      "op": "gemv_q5_0_backward",
+      "operation_interface": "gemv_q5_0_backward.v1",
+      "variant": "fp32",
+      "quant": {
+        "weight": "q5_0",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "dY",
+          "dtype": "fp32",
+          "shape": [
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W",
+          "dtype": "q5_0",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "dX",
+          "dtype": "fp32",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "K"
+      ],
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "shape_constraints": {
+        "K_multiple": 32
+      },
+      "notes": "Frozen GGML rows. dX = dY @ W only. Caller supplies complete blocks and int-sized element counts.",
+      "impl": {
+        "function": "gemv_q5_0_backward",
+        "c_declaration": "void gemv_q5_0_backward(float *dX, const void *W, const float *dY, int M, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_q5_0.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "dX",
+            "source": "output:dX",
+            "cast": "float *",
+            "ports": [
+              "output:dX"
+            ]
+          },
+          {
+            "name": "W",
+            "source": "weight:W",
+            "cast": "const void *",
+            "ports": [
+              "weight:W"
+            ]
+          },
+          {
+            "name": "dY",
+            "source": "activation:dY",
+            "cast": "const float *",
+            "ports": [
+              "input:dY"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "runtime:M"
+          },
+          {
+            "name": "K",
+            "source": "runtime:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "name": "gemv_q5_0_backward",
+      "_source_file": "gemv_q5_0_backward.json"
+    },
+    {
       "numerical_contract": "q5_0_q8_0_block_dot_fp32_decode",
       "id": "gemv_q5_0_q8_0",
       "op": "gemv",
@@ -89704,6 +90475,132 @@
       "notes": "Generalized matrix-vector multiplication for Q5_1 weights with FP32 activation input. Computes y = W @ x where W is stored transposed. Uses Q5_1 format with minimum value (m) for better precision than Q5_0.",
       "name": "gemv_q5_1",
       "_source_file": "gemv_q5_1.json"
+    },
+    {
+      "id": "gemv_q5_1_backward",
+      "op": "gemv_q5_1_backward",
+      "operation_interface": "gemv_q5_1_backward.v1",
+      "variant": "fp32",
+      "quant": {
+        "weight": "q5_1",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "dY",
+          "dtype": "fp32",
+          "shape": [
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W",
+          "dtype": "q5_1",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "dX",
+          "dtype": "fp32",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "K"
+      ],
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "shape_constraints": {
+        "K_multiple": 32
+      },
+      "notes": "Frozen GGML rows. dX = dY @ W only. Caller supplies complete blocks and int-sized element counts.",
+      "impl": {
+        "function": "gemv_q5_1_backward",
+        "c_declaration": "void gemv_q5_1_backward(float *dX, const void *W, const float *dY, int M, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_q5_1.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "dX",
+            "source": "output:dX",
+            "cast": "float *",
+            "ports": [
+              "output:dX"
+            ]
+          },
+          {
+            "name": "W",
+            "source": "weight:W",
+            "cast": "const void *",
+            "ports": [
+              "weight:W"
+            ]
+          },
+          {
+            "name": "dY",
+            "source": "activation:dY",
+            "cast": "const float *",
+            "ports": [
+              "input:dY"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "runtime:M"
+          },
+          {
+            "name": "K",
+            "source": "runtime:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "name": "gemv_q5_1_backward",
+      "_source_file": "gemv_q5_1_backward.json"
     },
     {
       "id": "gemv_q5_k",
@@ -90277,6 +91174,132 @@
       "notes": "GEMV for Q8_0 weights with FP32 activation input. No activation quantization needed.",
       "name": "gemv_q8_0",
       "_source_file": "gemv_q8_0.json"
+    },
+    {
+      "id": "gemv_q8_0_backward",
+      "op": "gemv_q8_0_backward",
+      "operation_interface": "gemv_q8_0_backward.v1",
+      "variant": "fp32",
+      "quant": {
+        "weight": "q8_0",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "dY",
+          "dtype": "fp32",
+          "shape": [
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W",
+          "dtype": "q8_0",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "dX",
+          "dtype": "fp32",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "K"
+      ],
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "shape_constraints": {
+        "K_multiple": 32
+      },
+      "notes": "Frozen GGML rows. dX = dY @ W only. Caller supplies complete blocks and int-sized element counts.",
+      "impl": {
+        "function": "gemv_q8_0_backward",
+        "c_declaration": "void gemv_q8_0_backward(float *dX, const void *W, const float *dY, int M, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_q8_0.c"
+        ],
+        "variants": [
+          {
+            "name": "default",
+            "requires": [],
+            "compile_flags": []
+          }
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "dX",
+            "source": "output:dX",
+            "cast": "float *",
+            "ports": [
+              "output:dX"
+            ]
+          },
+          {
+            "name": "W",
+            "source": "weight:W",
+            "cast": "const void *",
+            "ports": [
+              "weight:W"
+            ]
+          },
+          {
+            "name": "dY",
+            "source": "activation:dY",
+            "cast": "const float *",
+            "ports": [
+              "input:dY"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "runtime:M"
+          },
+          {
+            "name": "K",
+            "source": "runtime:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_gradients.py"
+        ]
+      },
+      "name": "gemv_q8_0_backward",
+      "_source_file": "gemv_q8_0_backward.json"
     },
     {
       "numerical_contract": "q8_0_q8_0_block_dot_fp32_decode",

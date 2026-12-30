@@ -19,6 +19,16 @@ int ck_sample_top_p_v8(
     float top_p,
     float random_value);
 
+/* Greedy diagnostic replay. The seed logits and callback output are
+ * borrowed until the next synchronous callback. The callback consumes
+ * the selected ID and supplies the next logits, or NULL on failure.
+ * Write at most count IDs. Return the number written including the first stop
+ * token, or -1 on failure. Never advance after the final token. */
+typedef const float *(*ck_next_logits_v8)(int token, void *user);
+int ck_greedy_replay_v8(const float *seed, int vocab_size, int count,
+                        ck_next_logits_v8 next, void *user,
+                        const int *stops, int nstops, int *tokens);
+
 #ifdef __cplusplus
 }
 #endif

@@ -912,7 +912,13 @@ def main(args: List[str]) -> int:
             contract = declarations.get("chat_contract")
         if isinstance(contract, dict):
             template = Path(manifest_path).parent / "chat_template.jinja"
-            if declarations.get("chat_contract_by_template_sha256") and template.is_file():
+            # Previously resolved manifests may carry a stale publisher protocol.
+            # Rebind it only from the template actually staged for this build.
+            pins = declarations.get("chat_contract_by_template_sha256") or {}
+            if any(isinstance(pin, dict) and pin.get("tool_protocol") for pin in pins.values()):
+                contract = dict(contract)
+                contract.pop("tool_protocol", None)
+            if pins and template.is_file():
                 contract = resolve_declared_chat_contract(
                     dict(declarations, chat_contract=contract), template.read_bytes().decode("utf-8")
                 )

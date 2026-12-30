@@ -19,7 +19,7 @@ HOST = ROOT / "build/ck-host-v8"
 
 @unittest.skipUnless(HOST.exists(), "build make ck-host-v8 first")
 class NativeHTTP(unittest.TestCase):
-    def start(self, raw, generated=False, health_key=None, rewind=False, measured=False, **options):
+    def start(self, raw, generated=False, health_key=None, rewind=False, measured=False, startup_error=None, **options):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         folder = Path(tmp.name)
@@ -31,6 +31,21 @@ class NativeHTTP(unittest.TestCase):
             finally:
                 del sys.path[:2]
             contract = json.loads((ROOT / "version/v8/circuits/qwen2.json").read_text())["contract"]
+            if isinstance(generated, tuple):
+                from server.native.protocol_codegen import contract as pinned
+                from scripts.chat_contract import resolve_declared_chat_contract
+                template, _ = pinned(*generated)
+                circuit = json.loads((ROOT / "version/v8/circuits" / (generated[0]+".json")).read_text())
+                chat = resolve_declared_chat_contract(circuit["contract"], template)
+                chat["thinking_mode_default"] = "suppressed"
+                contract = {"chat_contract": chat}
+            if generated == "publisher":
+                from scripts.chat_contract import resolve_declared_chat_contract
+                circuit = json.loads((ROOT / "version/v8/circuits/qwen3.json").read_text())
+                template = (ROOT / "server/tests/fixtures/Qwen-Qwen3-0.6B.jinja").read_text()
+                chat = resolve_declared_chat_contract(circuit["contract"], template)
+                chat["thinking_mode_default"] = "suppressed"
+                contract = {"chat_contract": chat}
             if generated == "tools":
                 contract["chat_contract"]["tool_protocol"] = "chatml_json_v1"
             if generated == "preamble":
@@ -40,6 +55,10 @@ class NativeHTTP(unittest.TestCase):
             source.write_text("#include <string.h>\n#define CK_EXPORT\n" +
                               _generate_chat_contract_c_api(contract["chat_contract"]))
             formatter = ["-DGENERATED_CHAT", source]
+            if isinstance(generated, tuple):
+                formatter.extend(["-DSCRIPTED_CALL", "-DCAPTURE_RENDER", "-DFILE_CALL"])
+            if generated == "publisher":
+                formatter.extend(["-DSCRIPTED_CALL", "-DCAPTURE_RENDER"])
             if generated == "tools":
                 formatter.append("-DSCRIPTED_CALL")
         if measured:
@@ -62,10 +81,16 @@ class NativeHTTP(unittest.TestCase):
             port = s.getsockname()[1]
         self.url = f"http://127.0.0.1:{port}"
         proc = subprocess.Popen([HOST, "--server", folder, "--port", str(port)], cwd=folder,
+                                stderr=subprocess.PIPE if startup_error else None,
                                 env={**options, "PATH": "/no-python", "CK_NATIVE_RAW_RESPONSES": str(int(raw)),
                                      "LD_LIBRARY_PATH": os.getenv("LD_LIBRARY_PATH", "")})
         self.addCleanup(proc.wait, 5)
         self.addCleanup(proc.terminate)
+        if startup_error:
+            _, stderr = proc.communicate(timeout=5)
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn(startup_error, stderr)
+            return
         for _ in range(100):
             if proc.poll() is not None:
                 self.fail("worker exited")
@@ -286,6 +311,133 @@ class NativeHTTP(unittest.TestCase):
         self.assertEqual(tail["id"], json.loads(parts[0])["id"])
         self.assertEqual(json.loads(parts[-1])["choices"][0]["finish_reason"], "length")
 
+    def test_tool_contract_generation(self):
+        from server.native.protocol_codegen import generate
+        self.assertEqual((ROOT / "version/v8/src/ck_http_tool_templates_v8.h").read_text(), generate())
+
+    def test_native_tool_template_drift_and_mode(self):
+        from server.native.protocol_codegen import CASES, contract
+        from scripts.chat_contract import resolve_declared_chat_contract
+        sys.path[:0] = [str(ROOT / "version/v8"), str(ROOT / "version/v8/scripts")]
+        try:
+            from dsl_compiler.configuration import _generate_chat_contract_c_api
+        finally:
+            del sys.path[:2]
+        for case in CASES:
+            template, protocol = contract(*case)
+            circuit = json.loads((ROOT / "version/v8/circuits" / (case[0]+".json")).read_text())
+            changed = resolve_declared_chat_contract(circuit["contract"], template + " ")
+            self.assertFalse(changed.get("tool_protocol"))
+            selected = resolve_declared_chat_contract(circuit["contract"], template)
+            if selected.get("tool_thinking_modes"):
+                selected["thinking_mode_default"] = "visible"
+                self.assertNotIn(protocol, _generate_chat_contract_c_api(selected))
+
+    def test_pinned_native_tool_wires(self):
+        from server.chat_render import render_selected_template
+        from server.native.protocol_codegen import CASES, contract
+        from server.schemas.tool_definitions import FunctionTool
+        from server.live import _extract_tool_calls_from_text
+        samples = {
+            "nemotron_toolcall_v1": '<TOOLCALL>[{"name":"lookup","arguments":{"n":3}}]</TOOLCALL>',
+            "qwen_xml": '<tool_call>\n<function=lookup>\n<parameter=n>\n3\n</parameter>\n</function>\n</tool_call>',
+            "muse_atem_v1": ' to=lookup<|message|><atem:function_calls>\n<atem:invoke name="lookup">\n'
+                            '<atem:parameter name="n">3</atem:parameter>\n</atem:invoke>\n</atem:function_calls><|eot|>',
+        }
+        for case in CASES:
+            template, protocol = contract(*case)
+            with self.subTest(protocol=protocol):
+                folder = self.start(False, generated=case, CK_NATIVE_REQUIRE_TOOLS="1")
+                fn = dict(name="lookup", description="Read café", parameters=dict(
+                    type="object", properties={"n": {"type": "integer"}}, required=["n"]))
+                tools = [dict(type="function", function=fn)]
+                flat = [FunctionTool(**fn).model_dump()]
+                msgs = [dict(role="system", content="Use tools"), dict(role="user", content="lookup")]
+                route = "/v1/chat/completions"
+                def compare():
+                    expected = render_selected_template(template, msgs,
+                        tools=tools if protocol == "qwen_xml" else flat,
+                        renderer_tokens={"bos_token": "<|begin_of_text|>"})
+                    self.assertEqual((folder / "rendered").read_bytes(), expected.encode())
+                raw = samples[protocol]
+                if protocol == "muse_atem_v1":
+                    raw = " to=self<|message|>Read first.<|eom|><|start|>assistant" + raw
+                script = folder / "output"
+                script.write_text(raw)
+                parsed, code, _ = _extract_tool_calls_from_text(raw, {"lookup"}, tool_syntax=protocol,
+                                                               tool_parameters={"lookup": fn["parameters"]})
+                self.assertIsNone(code)
+                self.assertEqual(len(parsed), 1)
+                choice = self.post(route, messages=msgs, tools=tools, max_tokens=256)["choices"][0]
+                compare()
+                self.assertEqual(choice["finish_reason"], "tool_calls")
+                call, = choice["message"]["tool_calls"]
+                self.assertEqual(call["function"]["name"], parsed[0]["name"])
+                args = json.loads(call["function"]["arguments"])
+                self.assertEqual(args, json.loads(parsed[0]["arguments"]))
+                with self.stream(route, messages=msgs, tools=tools, max_tokens=256) as stream:
+                    chunks = [json.loads(line[6:])["choices"][0] for line in stream
+                              if line.startswith(b"data: {")]
+                self.assertEqual(chunks[-1]["finish_reason"], "tool_calls")
+                streamed, = [c for chunk in chunks for c in chunk["delta"].get("tool_calls", [])]
+                self.assertEqual(streamed["function"], call["function"])
+                with self.stream(input="lookup", tools=[dict(type="function", **fn)],
+                                 store=True, max_output_tokens=256) as f:
+                    events = [json.loads(line[6:]) for line in f if line.startswith(b"data: ")]
+                response = events[-1]["response"]
+                item, = response["output"]
+                self.assertEqual(json.loads(item["arguments"]), args)
+                self.assertIn("response.function_call_arguments.done", [e["type"] for e in events])
+                if protocol == "muse_atem_v1":
+                    script.write_text(" to=self<|message|>private<|eom|><|start|>assistant to=user<|message|>done<|eot|>")
+                else:
+                    script.write_text("done")
+                result = dict(type="function_call_output", call_id=item["call_id"], output="answer")
+                second = self.post(input=[result], previous_response_id=response["id"],
+                                   tools=[dict(type="function", **fn)], max_output_tokens=256)
+                self.assertEqual(second["output_text"], "done")
+                msgs.extend([dict(role="assistant", content="", tool_calls=[call]),
+                             dict(role="tool", content="answer", tool_call_id=call["id"])])
+                self.post(route, messages=msgs, tools=tools, max_tokens=10)
+                call["function"]["arguments"] = args
+                compare()
+                bad_cases = [raw.replace("lookup", "missing", 1), raw + " trailing", raw[:-9]]
+                if protocol == "nemotron_toolcall_v1":
+                    bad_cases.extend([raw.replace('"n":3', '"n":2,"n":3'),
+                                      raw.replace('"n":3', '"n":NaN')])
+                elif protocol == "qwen_xml":
+                    bad_cases.append(raw.replace("</function>", "<parameter=n>2</parameter></function>"))
+                elif protocol == "muse_atem_v1":
+                    bad_cases.append(raw.replace('name="n"', 'name="other"'))
+                for bad in bad_cases:
+                    script.write_text(bad)
+                    choice = self.post(route, messages=msgs[:2], tools=tools, max_tokens=256)["choices"][0]
+                    self.assertNotIn("tool_calls", choice["message"])
+
+    def test_publisher_tool_prompt_bytes(self):
+        from server.chat_render import render_selected_template
+        folder = self.start(False, generated="publisher")
+        template = (ROOT / "server/tests/fixtures/Qwen-Qwen3-0.6B.jinja").read_text()
+        tools = [{"type": "function", "function": {
+            "name": "lookup", "description": 'Path /tmp/a, label: "café" and {x}',
+            "parameters": {"type": "object", "properties": {"n": {"type": "integer"}},
+                           "required": ["n"], "additionalProperties": False}}}]
+        messages = [{"role": "system", "content": "Use these tools."},
+                    {"role": "user", "content": "lookup"}]
+        def compare():
+            expected = render_selected_template(template, messages, tools=tools)
+            self.post("/v1/chat/completions", messages=messages, tools=tools, max_tokens=2)
+            self.assertEqual((folder / "rendered").read_bytes(), expected.encode())
+        compare()
+        tools[0] = dict(reversed(list(tools[0].items())))
+        calls = [{"id": key, "type": "function",
+                  "function": {"name": "lookup", "arguments": args}}
+                 for key, args in (("first", '{"n": 3}'), ("second", '{"n":4}'))]
+        messages.append({"role": "assistant", "content": "", "tool_calls": calls})
+        messages.extend({"role": "tool", "tool_call_id": key, "content": output}
+                        for key, output in (("first", "answer"), ("second", "done")))
+        compare()
+
     @unittest.skipUnless(sys.platform == "linux", "requires /proc/self/maps")
     def test_native_loaded_identity(self):
         from server.native.identity import expected_identity
@@ -384,6 +536,8 @@ class NativeHTTP(unittest.TestCase):
                 self.assertNotEqual(created(b), rid)
                 pending = pool.submit(self.post, input="A", user="c", max_output_tokens=2)
                 self.wait_depth(1)
+                with urlopen(self.url + "/v1/cke/batch-observation", timeout=2) as obs:
+                    self.assertEqual(json.load(obs)["pending_requests"], 1)
                 self.post("/v1/responses/" + rid + "/cancel")
                 self.assertIn(b"response.cancelled", a.read())
                 result = pending.result()
@@ -503,6 +657,19 @@ class NativeHTTP(unittest.TestCase):
             self.post(chat, **opts)
         messages[-1] = dict(reply, tool_call_id=first["id"], content="answer")
         self.assertEqual(self.post(chat, **opts)["choices"][0]["message"]["content"], "done")
+
+    def test_json_delimiter_inside_code_argument(self):
+        self.start(False, generated="tools")
+        def ask(text):
+            fn = dict(name="lookup", parameters=dict(type="object"))
+            return self.post("/v1/chat/completions", messages=[dict(role="user", content=text)],
+                             tools=[dict(type="function", function=fn)], max_tokens=128)["choices"][0]["message"]
+        call, = ask("source excerpt")["tool_calls"]
+        self.assertEqual(json.loads(call["function"]["arguments"]), {"text": "literal </tool_call> in code"})
+        self.assertNotIn("tool_calls", ask("bad suffix"))
+        mixed = ask("premature verdict")
+        self.assertNotIn("tool_calls", mixed)
+        self.assertTrue(mixed["content"].endswith("PASS"))
 
     def test_tool_contract_and_schema_rejection(self):
         self.start(False, generated=True)
@@ -628,6 +795,42 @@ class NativeHTTP(unittest.TestCase):
         sampled = self.post(input="A", temperature=0.001, top_p=0.75, max_output_tokens=2)
         self.assertEqual(sampled["output_text"], "xx")
         self.assertEqual(sampled["top_p"], 0.75)
+
+    def test_batch_budget_includes_two_logits_and_workspace(self):
+        # Two 128-float logits buffers, two 64-byte slots and 64 bytes of work.
+        self.start(True, CK_NATIVE_BATCH2="replay", CK_NATIVE_RESIDENT_SLOTS="2",
+                   CK_NATIVE_STATE_BYTES="1", startup_error=b"required extra bytes 1216")
+
+    def test_batch_rewind_during_peer_decode(self):
+        self.start(True, rewind=True, CK_NATIVE_BATCH2="replay",
+                   CK_NATIVE_RESIDENT_SLOTS="2", CK_NATIVE_STATE_BYTES="4096")
+        def ask(prompt, owner="a"):
+            return self.post(input=prompt, user=owner, max_output_tokens=3)
+        first = ask("prompt:alpha")
+        with self.stream(input="prompt:alpha", user="b", max_output_tokens=48) as f:
+            for line in f:
+                if line.startswith(b"event: response.output_text.delta"):
+                    break
+            for text, keep, dropped in (("prompt:beta", 7, 7), ("prompt:beta", 10, 3), ("prompt", 5, 8)):
+                nxt = ask(text)
+                cache = nxt["performance"]["prefix_cache"]
+                self.assertEqual(cache["previous_request_id"], first["id"])
+                self.assertEqual((cache["reused_tokens"], cache["rewound_tokens"]), (keep, dropped))
+                self.assertEqual(cache["decode_prompt_rows"], len(text) - keep)
+                self.assertEqual(cache["committed_tokens"], len(text) + 2)
+                first = nxt
+            self.assertIn(b"response.incomplete", f.read())
+        # The peer still owns the full evaluated prefix including decode rows.
+        peer = ask("prompt:alpha" + "x"*48, "b")
+        self.assertEqual(peer["performance"]["prefix_cache"]["reused_tokens"], 59)
+        self.assertEqual(ask("prompt:gamma", "c")["performance"]["prefix_cache"]["reused_tokens"], 0)
+
+    def test_batch_legacy_state_rejects_partial_match(self):
+        self.start(True, CK_NATIVE_BATCH2="replay", CK_NATIVE_RESIDENT_SLOTS="2",
+                   CK_NATIVE_STATE_BYTES="4096")
+        for text in ("prompt:a", "prompt:b", "prompt:b"):
+            cache = self.post(input=text, user="a", max_output_tokens=2)["performance"]["prefix_cache"]
+            self.assertEqual((cache["reused_tokens"], cache["rewound_tokens"]), (0, 0))
 
     def test_resident_batch_replay(self):
         self.start(True, CK_NATIVE_BATCH2="replay", CK_NATIVE_RESIDENT_SLOTS="2",
