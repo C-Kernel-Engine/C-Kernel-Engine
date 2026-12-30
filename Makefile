@@ -919,6 +919,12 @@ $(BUILD_STAMP): FORCE_BUILD_FLAGS | $(BUILD_DIR)
 		mv "$$tmp" "$@"; \
 	fi
 
+# Opt-in block reduction for the generated-session qualification job.
+# Keep the default engine and the strict-parity fallback intact.
+$(BUILD_DIR)/q8-block16/libckernel_engine.so: $(BUILD_STAMP) $(SRCS) src/kernels/q8_block16.h Makefile
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -DCK_EXPERIMENT_Q8_BLOCK16=1 -shared -Wl,-soname,libckernel_engine.so -o $@ $(SRCS) $(LDFLAGS) -lm -lpthread
+
 # A separate numerical contract for newer GGML. Never overwrite the default library.
 WIDE_F16_LIB := $(BUILD_DIR)/fp32-input/libckernel_engine.so
 $(WIDE_F16_LIB): $(BUILD_STAMP) $(SRCS) Makefile

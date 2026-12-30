@@ -28,6 +28,29 @@ permissions:
   pages: write
 
 jobs:
+  generated-session:
+    name: Qwen3 Q8 single-worker session qualification
+    # Only run trusted scheduled code on the dedicated performance host.
+    if: github.event_name == 'schedule' && vars.CK_SESSION_GATE == '1'
+    runs-on: [self-hosted, linux, x64, cke-vnni]
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: make build/q8-block16/libckernel_engine.so
+      - run: python -m pytest -q tests/test_q8_block16.py tests/test_generated_session_gate.py
+      - run: bash benchmarks/gate_generated_session.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-session-ledger
+          path: |
+            build/session-gate/*.json
+            build/session-gate/planner.sqlite3
+
   declaration-standards:
     name: v8 kernel map and circuit standards
     runs-on: ubuntu-22.04
