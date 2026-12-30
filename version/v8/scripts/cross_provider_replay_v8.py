@@ -1,6 +1,7 @@
 """Run checked, buffer-only diagnostic entries on an emulated CPU."""
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -9,7 +10,7 @@ import struct
 
 from .compile_checked_bundle_v8 import ROOT, build_ir_v8
 from codegen_checked_calls_v8 import emit_checked_calls
-from checked_bundle_evidence_v8 import digest_json
+from checked_bundle_evidence_v8 import check_provider_warnings, digest_json
 
 
 def replay_aarch64(directory, entry, operation, values):
@@ -93,8 +94,12 @@ def replay_cross(directory, entry, operation, values, target):
     flags = ["-std=gnu11", "-O2", *arch, "-ffp-contract=off",
              "-fdata-sections", "-ffunction-sections", "-Wall", "-Wno-unknown-pragmas", "-Werror"]
     sources = provider["impl"]["sources"]
-    subprocess.run([compiler, *flags, "-I", ROOT / "include", unit, *(ROOT / p for p in sources),
-                    "-Wl,--gc-sections", "-lm", "-o", exe], check=True)
+    if "src/kernels/attention_kernels.c" in sources:
+        flags.append("-Wno-error=unused-function")
+    build = subprocess.run([compiler, *flags, "-I", ROOT / "include", unit, *(ROOT / p for p in sources),
+                    "-Wl,--gc-sections", "-lm", "-o", exe], check=True, text=True,
+                    stderr=subprocess.PIPE, env={**os.environ, "LC_ALL": "C"})
+    warnings = check_provider_warnings(build.stderr)
     image = exe.read_bytes()
     if image[:6] != b"\x7fELF\x02\x01" or int.from_bytes(image[18:20], "little") != machine:
         raise ValueError("cross compiler did not produce the requested ELF")
@@ -106,7 +111,7 @@ def replay_cross(directory, entry, operation, values, target):
     def sha(data):
         return hashlib.sha256(data).hexdigest()
 
-    evidence = dict(target=target, options=options, flags=flags, compiler=sha(Path(compiler).read_bytes()),
+    evidence = dict(warnings=warnings, target=target, options=options, flags=flags, compiler=sha(Path(compiler).read_bytes()),
                     emulator=sha(Path(emulator).read_bytes()), binary=sha(image), generated=sha(unit.read_bytes()),
                     provider=digest_json(provider), sources={p: sha((ROOT / p).read_bytes()) for p in sources},
                     input=sha(payload), output=sha(result.stdout))

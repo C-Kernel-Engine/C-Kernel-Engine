@@ -118,7 +118,7 @@ static inline __m512 bf16_dot16(__m256i a_bf16, __m256i b_bf16, __m512 acc)
  * AVX-512 Vectorized GEMM (using AVX-512F, works everywhere)
  * C[M,N] = A[M,K] @ B[N,K].T
  * ========================================================================== */
-static void gemm_bf16_avx512(const uint16_t *A,
+static inline void gemm_bf16_avx512(const uint16_t *A,
                              const uint16_t *B,
                              const uint16_t *bias,
                              uint16_t *C,
@@ -164,7 +164,7 @@ static void gemm_bf16_avx512(const uint16_t *A,
  * Cache-Blocked AVX-512 GEMM
  * Better memory access pattern for large matrices
  * ========================================================================== */
-static void gemm_bf16_blocked_avx512(const uint16_t *A,
+static inline void gemm_bf16_blocked_avx512(const uint16_t *A,
                                       const uint16_t *B,
                                       const uint16_t *bias,
                                       uint16_t *C,

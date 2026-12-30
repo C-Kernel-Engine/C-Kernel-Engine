@@ -18,11 +18,6 @@
         "role": "compute",
         "target": "haswell",
         "prototype": "int attention_forward_causal_head_major_gqa_pytorch_eager_bf16_storage_workspace(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int tokens, int head_dim, int aligned_head_dim, void *workspace, size_t workspace_bytes);"
-      },
-      "attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "size_t attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes(int q_tokens, int kv_tokens, int head_dim);"
       }
     },
     "src/kernels/axpy_kernels.c": {
@@ -40,11 +35,6 @@
         "role": "compute",
         "target": "haswell",
         "prototype": "int moe_swiglu_expert_forward_pytorch_onednn_3_12_bf16_storage_workspace(const float *hidden, const int *indices, const float *routing_weights, const uint16_t *expert_gate, const uint16_t *expert_up, const uint16_t *expert_down, float *output, int rows, int hidden_dim, int intermediate_dim, int n_experts, int top_k, void *workspace, size_t workspace_bytes);"
-      },
-      "moe_swiglu_expert_q4k_q8_0_reuse_workspace_bytes": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "size_t moe_swiglu_expert_q4k_q8_0_reuse_workspace_bytes(int rows, int hidden_dim, int intermediate_dim, int n_experts, int top_k);"
       }
     },
     "src/kernels/gemm_kernels_bf16.c": {
@@ -58,20 +48,10 @@
         "target": "haswell",
         "prototype": "int audio_conv2d_nchw_pytorch_onednn_3_12_bf16_storage_workspace(const float *input, const void *weights, const float *bias, float *output, int input_channels, int output_channels, int input_height, int input_width, int kernel_height, int kernel_width, int stride_height, int stride_width, int padding_height, int padding_width, int groups, int output_height, int output_width, void *workspace, size_t workspace_bytes);"
       },
-      "audio_fastconformer_block_pytorch_bf16_storage_workspace_bytes": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "size_t audio_fastconformer_block_pytorch_bf16_storage_workspace_bytes(int frames, int hidden_size, int intermediate_size, int heads, int head_dim, int conv_kernel_size);"
-      },
       "audio_transformer_decoder_block_pytorch_bf16_storage_cached_workspace": {
         "role": "compute",
         "target": "haswell",
         "prototype": "int audio_transformer_decoder_block_pytorch_bf16_storage_cached_workspace(const float *input, const float *encoder, const void *self_norm_weight, const void *self_q_weight, const void *self_k_weight, const void *self_v_weight, const void *self_q_norm_weight, const void *self_k_norm_weight, const void *self_out_weight, const void *cross_norm_weight, const void *cross_q_weight, const void *cross_k_weight, const void *cross_v_weight, const void *cross_q_norm_weight, const void *cross_k_norm_weight, const void *cross_out_weight, const void *ffn_norm_weight, const void *ffn_gate_weight, const void *ffn_up_weight, const void *ffn_down_weight, float *output, void *workspace, size_t workspace_bytes, int tokens, int encoder_frames, int hidden_size, int intermediate_size, int heads, int kv_heads, int head_dim, float rms_norm_epsilon, float rope_theta, int position_offset, float *self_key, float *self_value, int self_capacity, float *cross_key, float *cross_value);"
-      },
-      "audio_transformer_decoder_block_pytorch_bf16_storage_workspace_bytes": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "size_t audio_transformer_decoder_block_pytorch_bf16_storage_workspace_bytes(int tokens, int encoder_frames, int hidden_size, int intermediate_size, int heads, int kv_heads, int head_dim);"
       },
       "ck_gemm_bf16_fp32out_amx_raw": {
         "role": "compute",
