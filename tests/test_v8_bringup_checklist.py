@@ -294,6 +294,18 @@ def test_glm_publisher_transient_drift_and_bad_inputs(tmp_path):
         diagnose(items, mapping, values, 1)
 
 
+@pytest.mark.parametrize("options", [
+    ["verify", "--model", "all", "--native-tool-port", "8080", "--native-tool-bundle", "."],
+    ["verify", "--model", "qwen38", "--native-tool-port", "8080"],
+    ["preflight", "--model", "qwen38", "--native-tool-port", "8080", "--native-tool-bundle", "."],
+])
+def test_native_tool_probe_requires_one_explicit_worker(monkeypatch, options):
+    monkeypatch.setattr(checklist.sys, "argv", ["check", *options])
+    with pytest.raises(SystemExit) as exc:
+        checklist.main()
+    assert exc.value.code == 2
+
+
 @pytest.mark.parametrize("family", ["lfm2", "gpt_oss", "glm4v"])
 def test_isolated_native_execution(tmp_path, family):
     """Use existing generated fixtures and the same gate for every checked ABI."""
@@ -356,3 +368,12 @@ def test_native_ownership_and_selected_reduction():
     del op["call_abi"]
     with pytest.raises(ValueError, match="unowned"):
         resolve()
+
+
+def test_tool_probe_rejects_non_circuit_names(tmp_path):
+    from server.native.tool_parity import probe
+
+    (tmp_path / "chat_template.jinja").write_text("")
+    for name in ("", "../qwen3", "/tmp/other"):
+        with pytest.raises(ValueError, match="circuit basename"):
+            probe(tmp_path, 8080, name)

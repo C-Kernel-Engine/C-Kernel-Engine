@@ -378,6 +378,12 @@ int ck_session_v8_batch2_suspend(CKSessionV8 *session, uint32_t slot,
 int ck_session_v8_batch2_resume(CKSessionV8 *session, uint32_t slot,
                                 uint64_t previous_ticket, int32_t position,
                                 int32_t new_total, uint64_t *ticket_out);
+/* Caller verifies owner and exact token IDs. Position is the original
+ * suspended boundary. Retain at least one ID and supply a nonempty suffix.
+ * Shortening requires generated full-KV rewind, never recurrent truncation. */
+int ck_session_v8_batch2_resume_prefix(CKSessionV8 *session, uint32_t slot,
+                                uint64_t previous_ticket, int32_t position,
+                                int32_t keep, int32_t new_total, uint64_t *ticket_out);
 int ck_session_v8_batch2_prefill_begin(CKSessionV8 *session, uint32_t slot,
                                       int32_t total_tokens,
                                       uint64_t *ticket_out);

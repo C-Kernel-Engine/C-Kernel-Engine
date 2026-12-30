@@ -500,6 +500,7 @@ static enum MHD_Result execute(Job *job, struct MHD_Connection *c) {
     if (!raw) total = result.prompt_tokens;
     if (host->batch && host->batch->schedule == CK_HTTP_REPLAY) {
         reused = replay.reused;
+        rewound = replay.rewound;
         previous = replay.previous;
         ticket.position = replay.committed;
         ticket.decode_rows = total - reused;
@@ -528,6 +529,13 @@ static enum MHD_Result execute(Job *job, struct MHD_Connection *c) {
         return reply(c, rc == CK_SESSION_V8_ERROR_INVALID_ARGUMENT ? 400 : 500,
                      "{\"error\":\"generation failed\"}");
     }
+    ToolWire wire = job->defs ? tool_wire(host->session) : WIRE_NONE;
+    json_object *calls = job->defs && result.stop_reason == CK_SESSION_STOP_EOS &&
+                                 strlen(out->output.text) == out->output.size
+                             ? tool_parse(wire, job->defs, out->output.text, id, job->multiple)
+                             : NULL;
+
+    if (!calls && wire == MUSE_ATEM) muse_visible_text(&out->output);
     json_object *body = json_tokener_parse(
         "{\"object\":\"response\",\"model\":\"local\",\"output\":[{\"type\":\"message\","
         "\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"annotations\":[]}]}],"
@@ -576,11 +584,6 @@ static enum MHD_Result execute(Job *job, struct MHD_Connection *c) {
     owner_fields(body, &job->owner);
     json_object_object_add(body, "temperature", json_object_new_double(request.temperature));
     json_object_object_add(body, "top_p", json_object_new_double(request.top_p));
-    json_object *calls = job->defs && result.stop_reason == CK_SESSION_STOP_EOS &&
-                                 strlen(out->output.text) == out->output.size
-                             ? tool_parse(job->defs, out->output.text, id, job->multiple)
-                             : NULL;
-
     if (stream && stream->defer) {
         stream->defer = calls != NULL;
         if (begin_events(stream) ||
@@ -785,12 +788,8 @@ static enum MHD_Result responses(TextHost *host, struct MHD_Connection *c, json_
         for (int i = 0; i < host->slots; ++i) {
             History *h = &host->history[i];
             if (h->used < host->history[victim].used) victim = i;
-            if ((!has_owner(&owner) && !host->resident) || !h->ids ||
-                memcmp(&owner, &h->owner, sizeof owner)) continue;
-            int matched = 0;
-            while (matched < h->ticket.position && matched < total - 1 &&
-                   ids[matched] == h->ids[matched]) ++matched;
-            if (matched != h->ticket.position && !rewindable) continue;
+            if (!has_owner(&owner) && !host->resident) continue;
+            int matched = reusable_prefix(h, &owner, ids, total, rewindable);
             if (matched > reused || (matched && matched == reused &&
                 matched == h->ticket.position && host->history[best].ticket.position > reused)) {
                 best = i;
@@ -929,7 +928,7 @@ static enum MHD_Result speech(Host *host, struct MHD_Connection *c, json_object 
 
 /* Build a bounded text transcript. The generated model owns turn markers,
  * BOS placement, system policy and the final generation prefix. */
-static int read_turns(json_object *input, json_object *turns, const char **system, json_object *defs) {
+static int read_turns(ToolWire wire, json_object *input, json_object *turns, const char **system, json_object *defs) {
     if (json_object_is_type(input, json_type_string)) {
         const char *text = json_object_get_string(input);
         if (!*text || strlen(text) != (size_t)json_object_get_string_len(input)) return 0;
@@ -954,12 +953,12 @@ static int read_turns(json_object *input, json_object *turns, const char **syste
                 if (prose && (!string_field(message, "content") || *string_field(message, "content")))
                     return 0;
                 if (!role || strcmp(role, "assistant") || !json_object_is_type(calls, json_type_array) ||
-                    !chat_group(turns, defs, calls, input, i))
+                    !chat_group(wire, turns, defs, calls, input, i))
                     return 0;
                 i += json_object_array_length(calls) - 1;
                 continue;
             }
-            if (!tool_history(turns, defs, fn, id, json_object_array_get_idx(input, i), 0)) return 0;
+            if (!tool_history(wire, turns, defs, fn, id, json_object_array_get_idx(input, i), 0)) return 0;
             continue;
         }
         if (!role || (type && strcmp(type, "message")) ||
@@ -1020,6 +1019,7 @@ static enum MHD_Result dialogue(TextHost *host, struct MHD_Connection *c,
     json_object *args = json_object_new_object();
     json_object *turns = json_object_new_array();
     json_object *input = NULL;
+    ToolWire wire = tool_wire(host->session);
     char *rendered = NULL, *with_tools = NULL;
     json_object *defs = NULL;
     const char *system = NULL, *previous = NULL;
@@ -1027,7 +1027,7 @@ static enum MHD_Result dialogue(TextHost *host, struct MHD_Connection *c,
     json_object_object_foreach(obj, key, value) {
         if (!strcmp(key, chat_mode ? "messages" : "input")) input = value;
         else if (!raw && !strcmp(key, "tools")) {
-            defs = tool_definitions(value, chat_mode);
+            defs = tool_definitions(value, chat_mode, wire == MUSE_ATEM);
             if (!defs) goto bad;
         } else if (!raw && !strcmp(key, "tool_choice")) {
             const char *choice = string_field(obj, key);
@@ -1051,7 +1051,7 @@ static enum MHD_Result dialogue(TextHost *host, struct MHD_Connection *c,
             json_object_object_add(args, key, json_object_get(value));
         else goto bad;
     }
-    if (defs && strcmp(ck_session_v8_tool_protocol(host->session), "chatml_json_v1")) {
+    if (defs && !wire) {
         rc = reply(c, 501, "{\"error\":\"no generated tool protocol\"}");
         goto cleanup;
     }
@@ -1075,16 +1075,16 @@ static enum MHD_Result dialogue(TextHost *host, struct MHD_Connection *c,
     json_object *pending = saved_count ? json_object_array_get_idx(turns, saved_count - 1) : NULL;
     if (json_object_is_type(pending, json_type_object)) {
         if (!defs || !json_object_is_type(input, json_type_array) || json_object_array_length(input) != 1 ||
-            !tool_history(turns, defs, pending, string_field(pending, "call_id"),
+            !tool_history(wire, turns, defs, pending, string_field(pending, "call_id"),
                           json_object_array_get_idx(input, 0), 0))
             goto bad;
         json_object_array_del_idx(turns, saved_count - 1, 1);
     } else if ((raw && !json_object_is_type(input, json_type_string)) ||
                (chat_mode && !json_object_is_type(input, json_type_array)) ||
-               !read_turns(input, turns, &system, defs))
+               !read_turns(wire, input, turns, &system, defs))
         goto bad;
-    if (defs) {
-        with_tools = tool_system(defs, system);
+    if (defs && wire == CHATML_JSON) {
+        with_tools = tool_system(defs, chat_mode ? json_object_object_get(obj, "tools") : NULL, system);
         if (!with_tools) {
             rc = MHD_NO;
             goto cleanup;
@@ -1094,10 +1094,17 @@ static enum MHD_Result dialogue(TextHost *host, struct MHD_Connection *c,
     size_t count = json_object_array_length(turns);
     if (count > 255 || !(count & 1)) goto bad;
     int format = count > 1 || ((host->resident || host->batch) && !raw);
-    if (format) {
+    if (defs && wire != CHATML_JSON) {
+        rendered = wire_prompt(wire, defs, chat_mode ? json_object_object_get(obj, "tools") : NULL,
+                               system, turns);
+        if (!rendered) goto bad;
+        format = 1;
+        json_object_object_add(args, "input", json_object_new_string(rendered));
+    } else if (format) {
         const char *texts[255];
         size_t bytes = 0;
         for (size_t i = 0; i < count; ++i) {
+            if (!json_object_is_type(json_object_array_get_idx(turns, i), json_type_string)) goto bad;
             texts[i] = json_object_get_string(json_object_array_get_idx(turns, i));
             bytes += strlen(texts[i]);
             if (bytes > 4 * 1024 * 1024) goto bad;
@@ -1384,10 +1391,14 @@ static enum MHD_Result serve(void *cls, struct MHD_Connection *c, const char *pa
         !strncmp(path, observe, sizeof observe - 1)) {
         const char *key = path + sizeof observe - 1;
         CKHTTPBatch *b = host->text.batch;
+        pthread_mutex_lock(&host->admission.lock);
+        unsigned waiting = host->admission.count;
+        pthread_mutex_unlock(&host->admission.lock);
         ck_http_batch_lock(b);
         json_object *info = NULL;
         if (!*key) {
-            info = json_tokener_parse("{\"schema\":\"cke.batch2_observation.v1\",\"pending_requests\":0}");
+            info = json_tokener_parse("{\"schema\":\"cke.batch2_observation.v1\"}");
+            json_object_object_add(info, "pending_requests", json_object_new_int(waiting));
             json_object_object_add(info, "active_slots", json_object_new_int(
                 !!b->active[0] + !!b->active[1]));
             json_object_object_add(info, "shared_steps", json_object_new_uint64(b->total_shared));
@@ -1596,7 +1607,7 @@ int ck_http_v8(const CKSessionConfigV8 *config, int port) {
         unsigned long long limit = strtoull(budget, NULL, 10);
         size_t needed = 0;
         if (errno || !limit || limit > SIZE_MAX ||
-            (batch_mode ? ck_http_batch_open(&batch, session, limit) :
+            (batch_mode ? ck_http_batch_open(&batch, session, limit, &needed) :
              ck_session_v8_enable_resident_slots(session, host.text.slots, limit, &needed))) {
             fprintf(stderr, "Resident state unavailable, required extra bytes %zu\n", needed);
             goto bad_config;
@@ -1609,7 +1620,7 @@ int ck_http_v8(const CKSessionConfigV8 *config, int port) {
     const char *require_tools = getenv("CK_NATIVE_REQUIRE_TOOLS");
     const char *require_turns = getenv("CK_NATIVE_REQUIRE_TURNS");
     if (require_tools && strcmp(require_tools, "0")) {
-        if (strcmp(require_tools, "1") || strcmp(ck_session_v8_tool_protocol(session), "chatml_json_v1")) {
+        if (strcmp(require_tools, "1") || !tool_wire(session)) {
             fprintf(stderr, "Missing generated tool protocol. Check publisher template and regenerate.\n");
             goto bad_config;
         }
