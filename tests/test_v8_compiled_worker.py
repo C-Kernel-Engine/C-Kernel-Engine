@@ -232,6 +232,8 @@ int main(int argc, char **argv) {
         self.assertTrue(info["reports"])
         for path in info["reports"]:
             self.assertGreater((moved / path).stat().st_size, 0)
+        self.release_identity = (info["circuit"], info["http"].get("frontend", {}).get("adapter", ""))
+        self.assertEqual(self.release_identity[1], input_adapter)
         return info["http"]["post"]
 
     @contextmanager
@@ -480,6 +482,18 @@ int main(int argc, char **argv) {
         self.invoke("--verify", expected=1)
         identity.unlink()
         self.invoke("--server", expected=1)
+
+def required_speech_releases():
+    releases = set()
+    for profile in json.loads((V8 / "contracts/worker_profiles.json").read_text()):
+        name = profile["circuit"]
+        circuit = json.loads((V8 / "circuits" / (name + ".json")).read_text())
+        service = circuit["contract"]["serving"]
+        if service["media"].startswith("audio/") or "output_rate" in service:
+            for adapter in ["", *profile.get("input_adapters", [])]:
+                releases.add((name, adapter))
+    return releases
+
 
 class RetirementTests(unittest.TestCase):
     def test_legacy_warning_before_imports(self):
