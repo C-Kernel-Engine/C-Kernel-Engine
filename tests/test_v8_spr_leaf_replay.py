@@ -9,7 +9,7 @@ from tests.test_v8_quantized_leaf_replay import _activations, _weights
 
 def _run(tmp_path, provider, inputs):
     from tests.test_v8_decision_provider_replay import _provider_call
-    from version.v8.scripts.cross_provider_replay_v8 import replay_cross
+    from tests.cross_provider_replay_v8 import replay_cross
 
     params = []
     call, args = _provider_call("spr", provider, inputs, params)

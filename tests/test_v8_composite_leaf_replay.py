@@ -19,7 +19,7 @@ def _case(name, rng):
     if "deltanet" in name:
         from tests.test_v8_state_leaf_replay import _reference
 
-        result = _reference(name, rng, args, args, mixed="prefill" in name)
+        result = _reference(name, rng, args, args)
         return args, result
     if name == "dense_embedding_lookup":
         ids = np.array([4, 1, 2], "i4")

@@ -1711,7 +1711,8 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
                                             )
                                             if projection_input:
                                                 quant_arranged["graph_slots"] = {
-                                                    "inputs": {"input": projection_input}
+                                                    "inputs": {"input": projection_input},
+                                                    "outputs": {"output": "main_stream_q8"},
                                                 }
                                             arranged_kernels.append(quant_arranged)
                                             # Projection-input quantizers share the
@@ -1799,6 +1800,16 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
                                 ),
                             }
                             graph_slots = _template_graph_slots(op_item, mode)
+                            # Legacy input-only overrides retain the declared dataflow output.
+                            # Phase-specific contracts still require every edge explicitly.
+                            if (split_op == "mlp_down" and set(graph_slots) == {"inputs"}
+                                    and "graph_slots_by_phase" not in op_item
+                                    and "outputs" not in op_item.get("graph_slots", {})):
+                                from .dataflow import OP_DATAFLOW
+                                graph_slots["outputs"] = {
+                                    port: spec["slot"]
+                                    for port, spec in OP_DATAFLOW[split_op]["outputs"].items()
+                                }
                             if graph_slots:
                                 arranged["graph_slots"] = graph_slots
                             _copy_template_runtime_annotations(op_item, arranged)
@@ -1886,11 +1897,13 @@ def build_ir1_direct(manifest: Dict, manifest_path: Path, mode: str = "decode",
                                                     normalized_slot = norm_outputs.get("output")
                                                     if isinstance(normalized_slot, str) and normalized_slot:
                                                         quant_arranged["graph_slots"] = {
-                                                            "inputs": {"input": normalized_slot}
+                                                            "inputs": {"input": normalized_slot},
+                                                            "outputs": {"output": "main_stream_q8"},
                                                         }
                                                 elif op == "block_rmsnorm":
                                                     quant_arranged["graph_slots"] = {
-                                                        "inputs": {"input": "layer_input"}
+                                                        "inputs": {"input": "layer_input"},
+                                                        "outputs": {"output": "main_stream_q8"},
                                                     }
                                                 arranged_kernels.append(quant_arranged)
                                                 active_pre_norm_quant_contract = quant_contract

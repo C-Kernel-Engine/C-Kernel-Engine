@@ -135850,6 +135850,7 @@
       ],
       "params": [],
       "impl": {
+        "replay_target": "avx_vnni",
         "function": "gemm_nt_q4_k_packed_vnni_x8_q8_k_split_min_threaded_4m",
         "c_declaration": "void gemm_nt_q4_k_packed_vnni_x8_q8_k_split_min_threaded_4m(const void *A_q8, const void *B_packed_vnni_x8, const float *bias, float *C, int M, int N, int K, int active_threads);",
         "sources": [
@@ -147688,6 +147689,7 @@
       ],
       "params": [],
       "impl": {
+        "replay_target": "avx_vnni",
         "function": "gemm_q4_k_q8_k_packed_vnni_x8_compact_order_rows4",
         "c_declaration": "void gemm_q4_k_q8_k_packed_vnni_x8_compact_order_rows4(float *output, const void *weights_packed, const void *input_q8, int rows, int output_dim, int input_dim);",
         "sources": [
@@ -151956,6 +151958,7 @@
       "inputs": [
         {
           "name": "x",
+          "circuit_port": "A",
           "dtype": "fp32",
           "shape": [
             "K"
@@ -151985,6 +151988,7 @@
       "outputs": [
         {
           "name": "y",
+          "circuit_port": "C",
           "dtype": "fp32",
           "shape": [
             "M"
@@ -162178,7 +162182,8 @@
           "layout": "contiguous",
           "access": "read",
           "storage_class": "activation",
-          "consumption": "required"
+          "consumption": "required",
+          "circuit_port": "A"
         }
       ],
       "weights": [
@@ -162208,7 +162213,8 @@
           "layout": "contiguous",
           "access": "write",
           "storage_class": "activation",
-          "consumption": "required"
+          "consumption": "required",
+          "circuit_port": "C"
         }
       ],
       "scratch": [],
@@ -182943,6 +182949,11 @@
     {
       "id": "layernorm_bf16_pytorch_welford",
       "op": "layernorm",
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
       "variant": "float_buffer_bf16_storage_aten_avx2_welford",
       "quant": {
         "weight": "fp32_bf16_values",
@@ -183026,6 +183037,10 @@
         "notes": "ATen AVX2 BF16 Welford structure selected only by an explicit numerical policy."
       },
       "impl": {
+        "requires_flags": [
+          "-mavx2",
+          "-mfma"
+        ],
         "function": "layernorm_pytorch_welford_bf16_storage",
         "c_declaration": "void layernorm_pytorch_welford_bf16_storage(const float *input, const float *gamma, const float *beta, float *output, float *mean_cache, float *rstd_cache, int tokens, int d_model, float eps);",
         "sources": [
@@ -183139,11 +183154,6 @@
           }
         ]
       },
-      "modes": {
-        "inference": true,
-        "training": false,
-        "backward": false
-      },
       "operation_interface": "layernorm.layernorm_bf16_pytorch_welford.v1",
       "name": "layernorm_bf16_pytorch_welford",
       "_source_file": "layernorm_bf16_pytorch_welford.json"
@@ -183151,6 +183161,11 @@
     {
       "id": "layernorm_bf16_storage",
       "op": "layernorm",
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
       "variant": "float_buffer_bf16_storage_ggml_reduction",
       "quant": {
         "weight": "fp32_bf16_values",
@@ -183342,11 +183357,6 @@
             "source": "dim:rms_eps"
           }
         ]
-      },
-      "modes": {
-        "inference": true,
-        "training": false,
-        "backward": false
       },
       "operation_interface": "layernorm.layernorm_bf16_storage.v1",
       "name": "layernorm_bf16_storage",
@@ -216197,6 +216207,7 @@
       ],
       "params": [],
       "impl": {
+        "replay_target": "avx_vnni",
         "function": "moe_swiglu_expert_forward_q4k_q5k_bucketed_prepared_workspace",
         "c_declaration": "int moe_swiglu_expert_forward_q4k_q5k_bucketed_prepared_workspace(const float *hidden, const int *indices, const float *routing_weights, const void *expert_gate, const void *expert_up, const void *expert_down, const void *expert_gate_packed, const void *expert_up_packed, float *output, int rows, int hidden_dim, int intermediate_dim, int n_experts, int top_k, void *workspace, size_t workspace_bytes);",
         "sources": [
