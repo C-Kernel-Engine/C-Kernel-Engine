@@ -98641,7 +98641,8 @@
     {
       "tests": {
         "unit": [
-          "tests/test_v8_circuit_providers.py"
+          "tests/test_v8_circuit_providers.py",
+          "tests/test_v8_expert_leaf_replay.py"
         ]
       },
       "id": "farskip_swiglu_shared_combine_bf16",
@@ -98826,7 +98827,9 @@
         "c_declaration": "void farskip_swiglu_shared_combine_bf16_parallel_dispatch(const float *hidden, const float *routed, const float *post_attn_residual, const uint16_t *shared_gate, const uint16_t *shared_up, const uint16_t *shared_down, float *main_output, float *routed_free_output, int rows, int hidden_dim, int intermediate_dim);",
         "sources": [
           "src/kernels/axpy_kernels.c",
-          "version/v8/src/ck_parallel_prefill_v8.c"
+          "version/v8/src/ck_parallel_prefill_v8.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "numerical_capabilities": [
@@ -99435,7 +99438,8 @@
     {
       "tests": {
         "unit": [
-          "tests/test_v8_circuit_providers.py"
+          "tests/test_v8_circuit_providers.py",
+          "tests/test_v8_expert_leaf_replay.py"
         ]
       },
       "id": "farskip_swiglu_shared_combine_pytorch_bf16_storage",
@@ -99620,7 +99624,9 @@
         "c_declaration": "void farskip_swiglu_shared_combine_pytorch_bf16_storage_parallel_dispatch(const float *hidden, const float *routed, const float *post_attn_residual, const uint16_t *shared_gate, const uint16_t *shared_up, const uint16_t *shared_down, float *main_output, float *routed_free_output, int rows, int hidden_dim, int intermediate_dim);",
         "sources": [
           "src/kernels/axpy_kernels.c",
-          "version/v8/src/ck_parallel_prefill_v8.c"
+          "version/v8/src/ck_parallel_prefill_v8.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "numerical_capabilities": [
@@ -204093,7 +204099,8 @@
         "function": "moe_relu2_expert_forward_q5_0_q5_0",
         "c_declaration": "void moe_relu2_expert_forward_q5_0_q5_0(const float *hidden, const int *indices, const float *routing_weights, const void *expert_up, const void *expert_down, float *output, int rows, int hidden_dim, int intermediate_dim, int n_experts, int top_k);",
         "sources": [
-          "src/kernels/axpy_kernels.c"
+          "src/kernels/axpy_kernels.c",
+          "src/kernels/dequant_kernels.c"
         ],
         "variants": [
           {
@@ -204105,7 +204112,8 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_moe_relu2_expert.py"
+          "unittest/test_moe_relu2_expert.py",
+          "tests/test_v8_expert_leaf_replay.py"
         ]
       },
       "call_abi": {
@@ -204247,7 +204255,8 @@
         "function": "moe_relu2_expert_forward_q5_0_q8_0",
         "c_declaration": "void moe_relu2_expert_forward_q5_0_q8_0(const float *hidden, const int *indices, const float *routing_weights, const void *expert_up, const void *expert_down, float *output, int rows, int hidden_dim, int intermediate_dim, int n_experts, int top_k);",
         "sources": [
-          "src/kernels/axpy_kernels.c"
+          "src/kernels/axpy_kernels.c",
+          "src/kernels/dequant_kernels.c"
         ],
         "variants": [
           {
@@ -204259,7 +204268,8 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_moe_relu2_expert.py"
+          "unittest/test_moe_relu2_expert.py",
+          "tests/test_v8_expert_leaf_replay.py"
         ]
       },
       "call_abi": {
@@ -204389,7 +204399,8 @@
         "function": "moe_relu2_shared_forward_q5_1_q8_0",
         "c_declaration": "void moe_relu2_shared_forward_q5_1_q8_0(const float *hidden, const float *routed, const void *shared_up, const void *shared_down, float *output, int rows, int hidden_dim, int intermediate_dim);",
         "sources": [
-          "src/kernels/axpy_kernels.c"
+          "src/kernels/axpy_kernels.c",
+          "src/kernels/dequant_kernels.c"
         ],
         "variants": [
           {
@@ -204401,7 +204412,8 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_moe_relu2_expert.py"
+          "unittest/test_moe_relu2_expert.py",
+          "tests/test_v8_expert_leaf_replay.py"
         ]
       },
       "call_abi": {
@@ -205676,7 +205688,8 @@
       "numerical_contract": "bf16_weights_fp32_activation_swiglu_expert_fp32_accumulation",
       "tests": {
         "unit": [
-          "tests/test_v8_circuit_providers.py"
+          "tests/test_v8_circuit_providers.py",
+          "tests/test_v8_expert_leaf_replay.py"
         ]
       },
       "id": "moe_swiglu_expert_forward_bf16",
@@ -205788,7 +205801,9 @@
         "c_declaration": "void moe_swiglu_expert_forward_bf16_parallel_dispatch(const float *hidden, const int *indices, const float *routing_weights, const uint16_t *expert_gate, const uint16_t *expert_up, const uint16_t *expert_down, float *output, int rows, int hidden_dim, int intermediate_dim, int n_experts, int top_k);",
         "sources": [
           "src/kernels/axpy_kernels.c",
-          "version/v8/src/ck_parallel_prefill_v8.c"
+          "version/v8/src/ck_parallel_prefill_v8.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "call_abi": {
@@ -206328,7 +206343,8 @@
     {
       "tests": {
         "unit": [
-          "tests/test_v8_moe_bf16_stage_storage.py"
+          "tests/test_v8_moe_bf16_stage_storage.py",
+          "tests/test_v8_expert_leaf_replay.py"
         ]
       },
       "id": "moe_swiglu_expert_forward_bf16_stages_f32_accum",
@@ -206448,7 +206464,8 @@
         "function": "moe_swiglu_expert_forward_bf16_stages_f32_accum",
         "c_declaration": "void moe_swiglu_expert_forward_bf16_stages_f32_accum(const float *hidden, const int *indices, const float *routing_weights, const uint16_t *expert_gate, const uint16_t *expert_up, const uint16_t *expert_down, float *output, int rows, int hidden_dim, int intermediate_dim, int n_experts, int top_k);",
         "sources": [
-          "src/kernels/axpy_kernels.c"
+          "src/kernels/axpy_kernels.c",
+          "src/kernels/swiglu_kernels.c"
         ]
       },
       "call_abi": {
@@ -207236,7 +207253,8 @@
     {
       "tests": {
         "unit": [
-          "tests/test_v8_moe_bf16_stage_storage.py"
+          "tests/test_v8_moe_bf16_stage_storage.py",
+          "tests/test_v8_expert_leaf_replay.py"
         ]
       },
       "id": "moe_swiglu_expert_forward_pytorch_bf16_storage",
@@ -207328,7 +207346,8 @@
         "function": "moe_swiglu_expert_forward_pytorch_bf16_storage",
         "c_declaration": "void moe_swiglu_expert_forward_pytorch_bf16_storage(const float *hidden, const int *indices, const float *routing_weights, const uint16_t *expert_gate, const uint16_t *expert_up, const uint16_t *expert_down, float *output, int rows, int hidden_dim, int intermediate_dim, int n_experts, int top_k);",
         "sources": [
-          "src/kernels/axpy_kernels.c"
+          "src/kernels/axpy_kernels.c",
+          "src/kernels/swiglu_kernels.c"
         ]
       },
       "call_abi": {
@@ -208079,7 +208098,12 @@
         "sources": [
           "src/kernels/axpy_kernels.c",
           "src/kernels/gemm_kernels_q4k_q8k.c",
-          "src/kernels/swiglu_kernels.c"
+          "src/kernels/swiglu_kernels.c",
+          "src/ck_threadpool.c",
+          "src/kernels/gemm_kernels_q5_0.c",
+          "src/kernels/gemm_kernels_q6k_q8k.c",
+          "src/kernels/gemm_kernels_q8_0.c",
+          "src/ckernel_strict.c"
         ]
       },
       "implementation": {
@@ -208224,6 +208248,9 @@
             "tolerance": "bit_exact",
             "notes": "The persistent-threadpool provider must match the serial compact Q4_K-down provider exactly."
           }
+        ],
+        "unit": [
+          "tests/test_v8_expert_leaf_replay.py"
         ]
       },
       "notes": "Compact mixed-quant routed SwiGLU provider. It preserves selected-slot merge order and allocates no kernel-local heap memory.",
@@ -208635,7 +208662,11 @@
           "src/kernels/axpy_kernels.c",
           "src/kernels/gemm_kernels_q4k_q8k.c",
           "src/kernels/gemm_kernels_q5_0.c",
-          "src/kernels/swiglu_kernels.c"
+          "src/kernels/swiglu_kernels.c",
+          "src/ck_threadpool.c",
+          "src/kernels/gemm_kernels_q6k_q8k.c",
+          "src/kernels/gemm_kernels_q8_0.c",
+          "src/ckernel_strict.c"
         ]
       },
       "execution_geometry": {
@@ -208784,6 +208815,9 @@
             "command": "python unittest/test_moe_swiglu_q4k_q5_0.py",
             "tolerance": "bit_exact"
           }
+        ],
+        "unit": [
+          "tests/test_v8_expert_leaf_replay.py"
         ]
       },
       "notes": "Mixed Q4_K gate/up and Q5_0 down routed SwiGLU provider.",
@@ -208959,7 +208993,11 @@
           "src/kernels/gemm_kernels_q4k_q8k.c",
           "src/kernels/gemm_kernels_q5_0.c",
           "src/kernels/swiglu_kernels.c",
-          "src/kernels/gemm_kernels_q4k_q8k_vnni.c"
+          "src/kernels/gemm_kernels_q4k_q8k_vnni.c",
+          "src/ck_threadpool.c",
+          "src/kernels/gemm_kernels_q6k_q8k.c",
+          "src/kernels/gemm_kernels_q8_0.c",
+          "src/ckernel_strict.c"
         ]
       },
       "execution_geometry": {
@@ -209113,6 +209151,9 @@
             "command": "python unittest/test_moe_q4k_expert_reuse.py",
             "tolerance": "bit_exact"
           }
+        ],
+        "unit": [
+          "tests/test_v8_expert_leaf_replay.py"
         ]
       },
       "notes": "Prefill provider: pack Q4_K gate/up once per selected expert and routing slot, preserve original weighted accumulation order, and fall back for sparse buckets or insufficient workspace.",
@@ -209376,7 +209417,8 @@
     {
       "tests": {
         "unit": [
-          "unittest/test_moe_swiglu_q4k_q5k.py"
+          "unittest/test_moe_swiglu_q4k_q5k.py",
+          "tests/test_v8_expert_leaf_replay.py"
         ]
       },
       "id": "moe_swiglu_expert_forward_q4k_q5k",
@@ -209544,7 +209586,9 @@
           "src/kernels/axpy_kernels.c",
           "src/kernels/gemm_kernels_q4k_q8k.c",
           "src/kernels/gemm_kernels_q5_k.c",
-          "src/kernels/swiglu_kernels.c"
+          "src/kernels/swiglu_kernels.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "implementation": {
@@ -209950,7 +209994,8 @@
     {
       "tests": {
         "unit": [
-          "unittest/test_moe_swiglu_q4k_q5k.py"
+          "unittest/test_moe_swiglu_q4k_q5k.py",
+          "tests/test_v8_expert_leaf_replay.py"
         ]
       },
       "id": "moe_swiglu_expert_forward_q4k_q5k_bucketed",
@@ -210131,7 +210176,9 @@
           "src/kernels/gemm_kernels_q4k_q8k_vnni.c",
           "src/kernels/gemm_kernels_q5_k.c",
           "src/kernels/swiglu_kernels.c",
-          "version/v8/src/ck_parallel_prefill_v8.c"
+          "version/v8/src/ck_parallel_prefill_v8.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "weight_preparation": {
@@ -211260,7 +211307,11 @@
           "src/kernels/axpy_kernels.c",
           "src/kernels/gemm_kernels_q4k_q8k.c",
           "src/kernels/gemm_kernels_q6k_q8k.c",
-          "src/kernels/swiglu_kernels.c"
+          "src/kernels/swiglu_kernels.c",
+          "src/ckernel_strict.c",
+          "src/ck_threadpool.c",
+          "src/kernels/gemm_kernels_q5_0.c",
+          "src/kernels/gemm_kernels_q8_0.c"
         ]
       },
       "implementation": {
@@ -211405,6 +211456,9 @@
             "tolerance": "bit_exact",
             "notes": "The persistent-threadpool provider must match the serial compact Q6_K-down provider exactly."
           }
+        ],
+        "unit": [
+          "tests/test_v8_expert_leaf_replay.py"
         ]
       },
       "notes": "Compact mixed-quant routed SwiGLU provider. It preserves selected-slot merge order and allocates no kernel-local heap memory.",
@@ -211817,7 +211871,11 @@
           "src/kernels/axpy_kernels.c",
           "src/kernels/gemm_kernels_q4k_q8k.c",
           "src/kernels/gemm_kernels_q8_0.c",
-          "src/kernels/swiglu_kernels.c"
+          "src/kernels/swiglu_kernels.c",
+          "src/ck_threadpool.c",
+          "src/kernels/gemm_kernels_q5_0.c",
+          "src/kernels/gemm_kernels_q6k_q8k.c",
+          "src/ckernel_strict.c"
         ]
       },
       "execution_geometry": {
@@ -211966,6 +212024,9 @@
             "command": "python unittest/test_moe_swiglu_q4k_q8_0.py",
             "tolerance": "bit_exact"
           }
+        ],
+        "unit": [
+          "tests/test_v8_expert_leaf_replay.py"
         ]
       },
       "notes": "Mixed Q4_K gate/up and Q8_0 down routed SwiGLU provider.",
@@ -213095,7 +213156,8 @@
         "function": "moe_swiglu_packed_expert_forward_bf16",
         "c_declaration": "void moe_swiglu_packed_expert_forward_bf16(const float *hidden, const int *indices, const float *routing_weights, const uint16_t *expert_gate_up, const uint16_t *expert_down, float *output, int rows, int hidden_dim, int intermediate_dim, int n_experts, int top_k);",
         "sources": [
-          "src/kernels/axpy_kernels.c"
+          "src/kernels/axpy_kernels.c",
+          "src/kernels/swiglu_kernels.c"
         ]
       },
       "call_abi": {
@@ -213173,7 +213235,8 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_qwen4_exp_packed_moe_bf16.py"
+          "unittest/test_qwen4_exp_packed_moe_bf16.py",
+          "tests/test_v8_expert_leaf_replay.py"
         ],
         "parity": [
           {
@@ -213541,7 +213604,8 @@
       "numerical_contract": "bf16_weights_fp32_activation_swiglu_shared_fp32_accumulation",
       "tests": {
         "unit": [
-          "tests/test_v8_circuit_providers.py"
+          "tests/test_v8_circuit_providers.py",
+          "tests/test_v8_expert_leaf_replay.py"
         ]
       },
       "id": "moe_swiglu_shared_forward_bf16",
@@ -213641,7 +213705,9 @@
         "c_declaration": "void moe_swiglu_shared_forward_bf16_parallel_dispatch(const float *hidden, const float *routed, const uint16_t *shared_gate, const uint16_t *shared_up, const uint16_t *shared_down, float *output, int rows, int hidden_dim, int intermediate_dim);",
         "sources": [
           "src/kernels/axpy_kernels.c",
-          "version/v8/src/ck_parallel_prefill_v8.c"
+          "version/v8/src/ck_parallel_prefill_v8.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "call_abi": {
@@ -213841,7 +213907,9 @@
         "c_declaration": "void moe_swiglu_shared_forward_bf16_gated_parallel_dispatch(const float *hidden, const float *routed, const uint16_t *shared_gate, const uint16_t *shared_up, const uint16_t *shared_down, const uint16_t *shared_router, float *output, int rows, int hidden_dim, int intermediate_dim);",
         "sources": [
           "src/kernels/axpy_kernels.c",
-          "version/v8/src/ck_parallel_prefill_v8.c"
+          "version/v8/src/ck_parallel_prefill_v8.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "implementation": {
@@ -213932,7 +214000,8 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_moe_swiglu_shared_bf16_gated.py"
+          "unittest/test_moe_swiglu_shared_bf16_gated.py",
+          "tests/test_v8_expert_leaf_replay.py"
         ]
       },
       "notes": "BF16 gated shared SwiGLU provider. Arithmetic boundaries mirror the BF16 graph and token rows are independent.",
@@ -215382,7 +215451,8 @@
     {
       "tests": {
         "unit": [
-          "unittest/test_moe_swiglu_q4k_mixed_parallel.py"
+          "unittest/test_moe_swiglu_q4k_mixed_parallel.py",
+          "tests/test_v8_expert_leaf_replay.py"
         ]
       },
       "id": "moe_swiglu_shared_forward_q4k_q4k",
@@ -215519,7 +215589,9 @@
         "sources": [
           "src/kernels/axpy_kernels.c",
           "src/kernels/gemm_kernels_q4k_q8k.c",
-          "src/kernels/swiglu_kernels.c"
+          "src/kernels/swiglu_kernels.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "implementation": {
@@ -215793,7 +215865,10 @@
           "src/kernels/gemm_kernels_q4k_q8k_vnni.c",
           "src/kernels/gemm_kernels.c",
           "src/kernels/swiglu_kernels.c",
-          "version/v8/src/ck_parallel_prefill_v8.c"
+          "version/v8/src/ck_parallel_prefill_v8.c",
+          "src/ck_threadpool.c",
+          "src/kernels/gemm_kernels_q8_0.c",
+          "src/ckernel_strict.c"
         ]
       },
       "implementation": {
@@ -215891,7 +215966,8 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_moe_swiglu_q4k_k_gated.py"
+          "unittest/test_moe_swiglu_q4k_k_gated.py",
+          "tests/test_v8_expert_leaf_replay.py"
         ]
       },
       "notes": "Mixed Q4_K gate/up and Q4_K down gated shared SwiGLU provider.",
@@ -216268,7 +216344,10 @@
           "src/kernels/gemm_kernels_q5_0.c",
           "src/kernels/gemm_kernels.c",
           "src/kernels/swiglu_kernels.c",
-          "version/v8/src/ck_parallel_prefill_v8.c"
+          "version/v8/src/ck_parallel_prefill_v8.c",
+          "src/ck_threadpool.c",
+          "src/kernels/gemm_kernels_q8_0.c",
+          "src/ckernel_strict.c"
         ]
       },
       "implementation": {
@@ -216366,7 +216445,8 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_moe_swiglu_q4k_q5_0.py"
+          "unittest/test_moe_swiglu_q4k_q5_0.py",
+          "tests/test_v8_expert_leaf_replay.py"
         ]
       },
       "notes": "Mixed Q4_K gate/up and Q5_0 down gated shared SwiGLU provider.",
@@ -216619,7 +216699,8 @@
     {
       "tests": {
         "unit": [
-          "unittest/test_moe_swiglu_q4k_mixed_parallel.py"
+          "unittest/test_moe_swiglu_q4k_mixed_parallel.py",
+          "tests/test_v8_expert_leaf_replay.py"
         ]
       },
       "id": "moe_swiglu_shared_forward_q4k_q6k",
@@ -216757,7 +216838,9 @@
           "src/kernels/axpy_kernels.c",
           "src/kernels/gemm_kernels_q4k_q8k.c",
           "src/kernels/gemm_kernels_q6k_q8k.c",
-          "src/kernels/swiglu_kernels.c"
+          "src/kernels/swiglu_kernels.c",
+          "src/ckernel_strict.c",
+          "src/ck_threadpool.c"
         ]
       },
       "implementation": {
@@ -217032,7 +217115,10 @@
           "src/kernels/gemm_kernels_q6k_q8k.c",
           "src/kernels/gemm_kernels.c",
           "src/kernels/swiglu_kernels.c",
-          "version/v8/src/ck_parallel_prefill_v8.c"
+          "version/v8/src/ck_parallel_prefill_v8.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c",
+          "src/kernels/gemm_kernels_q8_0.c"
         ]
       },
       "implementation": {
@@ -217130,7 +217216,8 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_moe_swiglu_q4k_k_gated.py"
+          "unittest/test_moe_swiglu_q4k_k_gated.py",
+          "tests/test_v8_expert_leaf_replay.py"
         ]
       },
       "notes": "Mixed Q4_K gate/up and Q6_K down gated shared SwiGLU provider.",
@@ -217508,7 +217595,9 @@
           "src/kernels/gemm_kernels_q8_0.c",
           "src/kernels/gemm_kernels.c",
           "src/kernels/swiglu_kernels.c",
-          "version/v8/src/ck_parallel_prefill_v8.c"
+          "version/v8/src/ck_parallel_prefill_v8.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "implementation": {
@@ -217606,7 +217695,8 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_moe_swiglu_q4k_q8_0.py"
+          "unittest/test_moe_swiglu_q4k_q8_0.py",
+          "tests/test_v8_expert_leaf_replay.py"
         ]
       },
       "notes": "Mixed Q4_K gate/up and Q8_0 down gated shared SwiGLU provider.",
@@ -218009,7 +218099,9 @@
           "src/kernels/axpy_kernels.c",
           "src/kernels/gemm_kernels_q8_0.c",
           "src/kernels/gemm_kernels.c",
-          "src/kernels/swiglu_kernels.c"
+          "src/kernels/swiglu_kernels.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "implementation": {
@@ -218106,7 +218198,8 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_moe_swiglu_shared_q8_0.py"
+          "unittest/test_moe_swiglu_shared_q8_0.py",
+          "tests/test_v8_expert_leaf_replay.py"
         ]
       },
       "reference": {
@@ -282854,7 +282947,8 @@
       "tests": {
         "oracle": "unittest/test_rwkv_decode.py and unittest/test_rwkv7_block.py vs torch reference; scalar serial contract.",
         "unit": [
-          "tests/test_v8_rwkv7_decode_oracle.py"
+          "tests/test_v8_rwkv7_decode_oracle.py",
+          "tests/test_v8_rwkv7_providers.py"
         ]
       },
       "variant": "per_head_l2_fp32",
@@ -285048,7 +285142,8 @@
       "tests": {
         "oracle": "Pinned torch FP32 CPU fixture tests/fixtures/rwkv7/decode_torch.json plus live torch; scalar (-O0) vs optimized (-O3) parity; all use existing nightly reporting.",
         "unit": [
-          "tests/test_v8_rwkv7_decode_oracle.py"
+          "tests/test_v8_rwkv7_decode_oracle.py",
+          "tests/test_v8_rwkv7_providers.py"
         ]
       },
       "variant": "generalized_delta_rule_fp32",

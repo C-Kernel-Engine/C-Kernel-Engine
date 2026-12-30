@@ -19,6 +19,31 @@ def _quantize(values, block):
 
 
 @pytest.mark.parametrize("provider", [
+    "farskip_swiglu_shared_combine_bf16",
+    "farskip_swiglu_shared_combine_pytorch_bf16_storage",
+    "moe_relu2_expert_forward_q5_0_q5_0",
+    "moe_relu2_expert_forward_q5_0_q8_0",
+    "moe_relu2_shared_forward_q5_1_q8_0",
+    "moe_swiglu_expert_forward_bf16",
+    "moe_swiglu_expert_forward_bf16_stages_f32_accum",
+    "moe_swiglu_expert_forward_pytorch_bf16_storage",
+    "moe_swiglu_expert_forward_q4k_q4k",
+    "moe_swiglu_expert_forward_q4k_q5_0",
+    "moe_swiglu_expert_forward_q4k_q5_0_reuse",
+    "moe_swiglu_expert_forward_q4k_q5k",
+    "moe_swiglu_expert_forward_q4k_q5k_bucketed",
+    "moe_swiglu_expert_forward_q4k_q6k",
+    "moe_swiglu_expert_forward_q4k_q8_0",
+    "moe_swiglu_packed_expert_forward_bf16",
+    "moe_swiglu_shared_forward_bf16",
+    "moe_swiglu_shared_forward_bf16_gated",
+    "moe_swiglu_shared_forward_q4k_q4k",
+    "moe_swiglu_shared_forward_q4k_q4k_gated",
+    "moe_swiglu_shared_forward_q4k_q5_0_gated",
+    "moe_swiglu_shared_forward_q4k_q6k",
+    "moe_swiglu_shared_forward_q4k_q6k_gated",
+    "moe_swiglu_shared_forward_q4k_q8_0_gated",
+    "moe_swiglu_shared_forward_q8_0_gated",
     "farskip_swiglu_shared_combine_bf16_native",
     "farskip_swiglu_shared_combine_bf16_row_range",
     "farskip_swiglu_shared_combine_pytorch_bf16_storage_native",
@@ -49,6 +74,7 @@ def test_expert_leaf(tmp_path, monkeypatch, provider):
 
     monkeypatch.setenv("CK_NUM_THREADS", "2")
     rng = np.random.default_rng(923)
+    relu = "relu2" in provider
     bf = "bf16" in provider
     expert = "expert" in provider
     residual = provider.startswith("farskip")
@@ -84,10 +110,12 @@ def test_expert_leaf(tmp_path, monkeypatch, provider):
             inputs[prefix+key] = ("const uint16_t *", _bf16(matrices[key]))
             continue
         dtype = "q4_k" if "q4k" in provider else "q8_0"
+        if relu:
+            dtype = "q5_0" if expert else "q5_1"
         if key == "down":
             dtype = next((value for token, value in [
                 ("q5k", "q5_k"), ("q6k", "q6_k"), ("q5_0", "q5_0"), ("q8_0", "q8_0")
-            ] if token in provider), "q4_k")
+            ] if token in (provider[-4:] if relu else provider)), "q4_k")
         width = 256 if dtype.endswith("_k") else 32
         if prepared and key != "down":
             from tests.test_v8_tiles_leaf_replay import _weights_and_tiles
@@ -100,25 +128,39 @@ def test_expert_leaf(tmp_path, monkeypatch, provider):
         buffers[key] = raw
         inputs[prefix+key] = ("const void *", raw.ctypes.data)
 
-    store = _rounded if bf and (gated or "pytorch" in provider) else np.asarray
+    if "packed_expert" in provider:
+        packed = np.concatenate([matrices["gate"], matrices["up"]], axis=1)
+        inputs["expert_gate_up"] = ("const uint16_t *", _bf16(packed))
+    staged = any(token in provider for token in ("pytorch", "packed_expert", "bf16_stages"))
+    store = _rounded if bf and (gated or staged) else np.asarray
     x = store(hidden)
     projections = []
     for e in range(count):
         gate = store(x @ matrices["gate"][e].T)
         up = store(x @ matrices["up"][e].T)
         active = store(store(gate / (1 + np.exp(-gate))) * up)
-        if not bf:
+        if relu:
+            active = np.maximum(0, up)**2
+        elif not bf:
             active = _quantize(active, width)
         projections.append(store(active @ matrices["down"][e].T))
     if expert:
         chosen = np.stack(projections)[indices, np.arange(rows)[:, None]]
-        expected = {"output": (chosen * mix[..., None]).sum(axis=1)}
+        weighted = chosen * mix[..., None]
+        if staged and "f32_accum" not in provider:
+            weighted = store(weighted)
+        expected = {"output": store(weighted.sum(axis=1))}
     else:
         shared = projections[0]
         if gated:
             scale = store(1 / (1 + np.exp(-store(x @ router))))
             shared = store(shared * scale[:, None])
         total = store(store(route) + shared)
+        if relu:
+            # The residual is the initial accumulator of each down projection.
+            total = route.copy()
+            for j in range(size):
+                total += active[:, j:j+1] * matrices["down"][0, :, j]
         expected = (dict(main_output=store(store(post) + total),
                          routed_free_output=store(store(post) + shared))
                     if residual else dict(output=total))
@@ -137,7 +179,7 @@ def test_expert_leaf(tmp_path, monkeypatch, provider):
         tmp_path, {"function": "ck_expert_leaf", "params": params}, [call],
         mode="prefill", provider_warnings="report",
         target_isa="avx_vnni" if prepared else "portable")
-    if not bf:
+    if not bf and not relu:
         assert run(*args[:-1], 1) != 0
         assert all(np.isnan(inputs[key][1]).all() for key in expected)
     assert run(*args) == 0
