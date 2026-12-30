@@ -29,11 +29,6 @@
         "target": "haswell",
         "prototype": "void attention_flash_cleanup(void);"
       },
-      "attention_flash_decode": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void attention_flash_decode(float *out, const float *q, const float *k, const float *v, int T_q, int T_k, int H, int D_h, float scale);"
-      },
       "attention_flash_init": {
         "role": "state",
         "target": "haswell",
@@ -58,61 +53,6 @@
       }
     },
     "src/kernels/attention_kernels.c": {
-      "attention_backward_causal_head_major": {
-        "role": "backward",
-        "target": "haswell",
-        "prototype": "void attention_backward_causal_head_major(const float *d_output, const float *q, const float *k, const float *v, const float *attn_weights, float *d_q, float *d_k, float *d_v, float *d_scores, int num_heads, int num_tokens, int head_dim, int aligned_head_dim, int aligned_context_window);"
-      },
-      "attention_forward_causal_head_major": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void attention_forward_causal_head_major(const float *q, const float *k, const float *v, float *scores, float *output, int num_heads, int num_tokens, int head_dim, int aligned_head_dim, int aligned_context_window);"
-      },
-      "attention_forward_causal_head_major_exact": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void attention_forward_causal_head_major_exact(const float *q, const float *k, const float *v, float *scores, float *output, int num_heads, int num_tokens, int head_dim, int aligned_head_dim, int aligned_context_window);"
-      },
-      "attention_forward_causal_head_major_gqa": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void attention_forward_causal_head_major_gqa(const float *q, const float *k, const float *v, float *scores, float *output, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int aligned_context_window);"
-      },
-      "attention_forward_causal_head_major_gqa_bf16": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void attention_forward_causal_head_major_gqa_bf16(const uint16_t *q, const uint16_t *k, const uint16_t *v, float *scores, float *output, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int aligned_context_window, float *scratch_q, float *scratch_k, float *scratch_v);"
-      },
-      "attention_forward_causal_head_major_gqa_exact": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void attention_forward_causal_head_major_gqa_exact(const float *q, const float *k, const float *v, float *scores, float *output, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int aligned_context_window);"
-      },
-      "attention_forward_causal_head_major_gqa_flash": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void attention_forward_causal_head_major_gqa_flash(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim);"
-      },
-      "attention_forward_causal_head_major_gqa_flash_strided_f16kv": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void attention_forward_causal_head_major_gqa_flash_strided_f16kv(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int kv_stride_tokens);"
-      },
-      "attention_forward_causal_head_major_gqa_flash_strided_f16kv_serial": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void attention_forward_causal_head_major_gqa_flash_strided_f16kv_serial(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int kv_stride_tokens);"
-      },
-      "attention_forward_causal_head_major_gqa_prefill_append_bf16cache_pytorch_contract": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_append_bf16cache_pytorch_contract(const float *q, const uint16_t *k_cache, const uint16_t *v_cache, float *output, int num_heads, int num_kv_heads, int q_tokens, int past_tokens, int cache_capacity, int head_dim, int aligned_head_dim, ck_attention_reduction_t reduction);"
-      },
-      "attention_forward_causal_head_major_gqa_prefill_append_f16cache_contract": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_append_f16cache_contract(const float *q, const uint16_t *k_cache, const uint16_t *v_cache, float *output, int num_heads, int num_kv_heads, int q_tokens, int past_tokens, int cache_capacity, int head_dim, int aligned_head_dim, ck_attention_reduction_t reduction);"
-      },
       "attention_forward_causal_head_major_gqa_prefill_append_f16cache_gqa_reuse_config": {
         "role": "compute",
         "target": "haswell",
@@ -122,16 +62,6 @@
         "role": "planning",
         "target": "haswell",
         "prototype": "size_t attention_forward_causal_head_major_gqa_prefill_append_f16cache_gqa_reuse_workspace_bytes(int num_heads, int num_kv_heads, int head_dim, int workers, int query_tile_size, int concurrent_query_tiles);"
-      },
-      "attention_forward_causal_head_major_gqa_prefill_append_f16cache_qtile64_schedule": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_append_f16cache_qtile64_schedule(const float *q, const uint16_t *k_cache, const uint16_t *v_cache, float *output, int num_heads, int num_kv_heads, int q_tokens, int past_tokens, int cache_capacity, int head_dim, int aligned_head_dim, ck_attention_prefill_schedule_t schedule);"
-      },
-      "attention_forward_causal_head_major_gqa_prefill_segmented_f16cache_contract_workspace": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_segmented_f16cache_contract_workspace(const float *q, const uint16_t *k_cache, const uint16_t *v_cache, float *output, int num_heads, int num_kv_heads, int q_tokens, int past_tokens, int cache_capacity, int head_dim, int aligned_head_dim, ck_attention_reduction_t reduction, float *token_workspace, size_t token_workspace_bytes, const int *segment_lengths, int num_segments);"
       },
       "attention_forward_causal_head_major_gqa_prefill_segmented_f16cache_gemma4_workspace": {
         "role": "compute",
@@ -148,65 +78,15 @@
         "target": "haswell",
         "prototype": "int attention_forward_causal_head_major_gqa_pytorch_eager_bf16_storage_workspace(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int tokens, int head_dim, int aligned_head_dim, void *workspace, size_t workspace_bytes);"
       },
-      "attention_forward_chunk_head_major_gqa_flash_gemma4": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void attention_forward_chunk_head_major_gqa_flash_gemma4(const float *q_chunk, const float *k_cache, const float *v_cache, float *out_chunk, int num_heads, int num_kv_heads, int q_tokens, int kv_tokens, int cache_capacity, int head_dim, int aligned_head_dim);"
-      },
       "attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes": {
         "role": "planning",
         "target": "haswell",
         "prototype": "size_t attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes(int q_tokens, int kv_tokens, int head_dim);"
       },
-      "attention_forward_decode_head_major_gqa_f16cache_regular_noscale": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "ck_attention_status_t attention_forward_decode_head_major_gqa_f16cache_regular_noscale(const float *q_token, const uint16_t *k_cache, const uint16_t *v_cache, float *out_token, int num_heads, int num_kv_heads, int kv_tokens, int cache_capacity, int head_dim, int aligned_head_dim, int sliding_window);"
-      },
-      "attention_forward_decode_head_major_gqa_flash_f16cache_split": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void attention_forward_decode_head_major_gqa_flash_f16cache_split(const float *q_token, const uint16_t *k_cache, const uint16_t *v_cache, float *out_token, int num_heads, int num_kv_heads, int kv_tokens, int cache_capacity, int head_dim, int aligned_head_dim, int split_chunks);"
-      },
-      "attention_forward_decode_head_major_gqa_flash_prefill_phase": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void attention_forward_decode_head_major_gqa_flash_prefill_phase(const float *q_token, const float *k_cache, const float *v_cache, float *out_token, int num_heads, int num_kv_heads, int kv_tokens, int cache_capacity, int head_dim, int aligned_head_dim);"
-      },
       "attention_forward_decode_head_major_gqa_llama_regular_sliding_prefill_phase_workspace": {
         "role": "compute",
         "target": "haswell",
         "prototype": "void attention_forward_decode_head_major_gqa_llama_regular_sliding_prefill_phase_workspace(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int live_tokens, int kv_stride_tokens, int head_dim, int aligned_head_dim, int sliding_window, float *scores, size_t scores_bytes, float *value_columns, size_t value_columns_bytes, float *scaled_scores, size_t scaled_scores_bytes);"
-      },
-      "attention_forward_full_head_major_gqa_flash": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void attention_forward_full_head_major_gqa_flash(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim);"
-      },
-      "attention_forward_full_head_major_gqa_ggml_strided": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void attention_forward_full_head_major_gqa_ggml_strided(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int kv_stride_tokens);"
-      },
-      "attention_forward_full_head_major_gqa_tiled336_f16kv_fp32_strided": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void attention_forward_full_head_major_gqa_tiled336_f16kv_fp32_strided(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int kv_stride_tokens);"
-      },
-      "attention_forward_full_head_major_gqa_tiled64_f16kv_fp32_strided": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void attention_forward_full_head_major_gqa_tiled64_f16kv_fp32_strided(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int kv_stride_tokens);"
-      },
-      "attention_forward_mixed_visual_chunk_head_major_gqa_flash_strided_gemma4": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void attention_forward_mixed_visual_chunk_head_major_gqa_flash_strided_gemma4(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int kv_stride_tokens, int visual_start, int visual_tokens);"
-      },
-      "attention_forward_mixed_visual_chunk_head_major_gqa_flash_strided_gemma4_token_output": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void attention_forward_mixed_visual_chunk_head_major_gqa_flash_strided_gemma4_token_output(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int num_tokens, int head_dim, int aligned_head_dim, int kv_stride_tokens, int visual_start, int visual_tokens);"
       },
       "ck_attention_bf16_pytorch_gqa_available": {
         "role": "introspection",
