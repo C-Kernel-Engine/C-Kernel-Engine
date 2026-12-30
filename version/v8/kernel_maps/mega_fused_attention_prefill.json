@@ -253,7 +253,30 @@
     "c_declaration": "void mega_fused_attention_prefill(float *output, const float *input, const float *residual, const float *ln1_gamma, const void *wq, const float *bq, CKDataType wq_dt, const void *wk, const float *bk, CKDataType wk_dt, const void *wv, const float *bv, CKDataType wv_dt, const void *wo, const float *bo, CKDataType wo_dt, float *kv_cache_k, float *kv_cache_v, const float *rope_cos, const float *rope_sin, int start_pos, int tokens, int cache_capacity, int embed_dim, int aligned_embed_dim, int num_heads, int num_kv_heads, int head_dim, int aligned_head_dim, float eps, void *scratch);",
     "sources": [
       "src/kernels/fused/mega_fused_attention_prefill.c",
-      "src/kernels/fused/prefill_fused_gemm.c"
+      "src/kernels/fused/prefill_fused_gemm.c",
+      "src/kernels/attention_flash_true.c",
+      "src/kernels/attention_kernels.c",
+      "src/kernels/gemm_head_major_output.c",
+      "src/kernels/gemm_kernels_q4k_q8k.c",
+      "src/kernels/gemm_kernels_q5_0.c",
+      "src/kernels/gemm_kernels_q6k_q8k.c",
+      "src/kernels/gemm_batch_int8.c",
+      "src/kernels/gemm_kernels_q8_0.c",
+      "src/kernels/rope_kernels.c",
+      "src/ckernel_orchestration.c",
+      "src/ckernel_strict.c",
+      "src/ck_threadpool.c",
+      "src/kernels/dequant_kernels.c",
+      "src/kernels/gemm_kernels.c",
+      "src/kernels/gemm_kernels_q4_0.c",
+      "src/kernels/gemm_kernels_q4_1.c",
+      "src/kernels/gemm_kernels_q4k.c",
+      "src/kernels/gemm_kernels_q5_1.c",
+      "src/kernels/gemm_kernels_q6k.c",
+      "src/kernels/gemm_kernels_q4k_q8k_avx2.c",
+      "src/kernels/quantize_row_q8_k_avx2.c",
+      "src/kernels/gemm_microkernel.c",
+      "src/cpu_features.c"
     ],
     "variants": [
       {
@@ -265,7 +288,8 @@
   },
   "tests": {
     "unit": [
-      "unittest/fusion/test_mega_fused_attention_prefill.py"
+      "unittest/fusion/test_mega_fused_attention_prefill.py",
+      "tests/test_v8_composite_leaf_replay.py"
     ],
     "bench": [
       "scripts/bench_mega_fused_attention_prefill.py"
@@ -421,5 +445,10 @@
         "cast": "void*"
       }
     ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
   }
 }

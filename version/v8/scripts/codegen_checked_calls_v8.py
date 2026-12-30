@@ -34,12 +34,27 @@ def _ident(value: str, where: str) -> str:
     return value
 
 
-def _kernel_map(root: Path, kernel_id: str) -> dict:
+def _kernel_map(root: Path, kernel_id: str, *, replay=False) -> dict:
     _ident(kernel_id, "kernel id")
     path = root / "version" / "v8" / "kernel_maps" / f"{kernel_id}.json"
+    if replay and not path.is_file():
+        # Legacy filenames can differ from their unique registry IDs. Never
+        # trust a caller-supplied path to choose an implementation.
+        registry = json.loads((path.parent / "KERNEL_REGISTRY.json").read_text())
+        matches = [row["_source_file"] for row in registry["kernels"] if row["id"] == kernel_id]
+        if len(matches) == 1 and Path(matches[0]).name == matches[0]:
+            path = path.parent / matches[0]
     if not path.is_file():
         raise CheckedCallCodegenError(f"missing canonical map for {kernel_id}")
-    return json.loads(path.read_text(encoding="utf-8"))
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    if replay:
+        if doc.get("id") != kernel_id:
+            raise CheckedCallCodegenError(f"wrong provider identity for {kernel_id}")
+        if not doc.get("impl") and doc.get("signature"):
+            from scripts.check_kernel_representation import implementation
+            doc["impl"] = implementation(doc)
+        doc["_source_file"] = path.name
+    return doc
 
 
 def resolve_entry_segments(entry: dict, ops: list) -> list:
@@ -149,7 +164,7 @@ def emit_checked_calls(call_ir: dict, root: Path, *, provider_replay: bool = Fal
         if not isinstance(c_type, str) or not (re.fullmatch(
             r"(?:const )?(?:void|float|int32_t|size_t|int8_t|uint8_t|uint16_t|int)\s*\**", c_type
         ) or (provider_replay and (PACKED_BLOCK_POINTER.fullmatch(c_type) or c_type in CALLBACK_HEADERS or c_type in RECORD_HEADERS or c_type in (
-            "uint64_t *",
+            "CKDataType", "uint64_t *",
             "double *", "bool *", "const char **", "float *const *", "const float *const *", "const void *const *")))):
             raise CheckedCallCodegenError(f"invalid C type for {name}")
         declarations.append(f"{c_type} {name}")
@@ -246,7 +261,9 @@ def emit_checked_calls(call_ir: dict, root: Path, *, provider_replay: bool = Fal
         if type(op.get("returns_status")) is not bool or (not provider_replay and not op["returns_status"]):
             raise CheckedCallCodegenError("bounded graph requires checked provider status")
         kernel_id = (op.get("call_abi") or {}).get("kernel_id")
-        kernel = _kernel_map(root, kernel_id)
+        kernel = _kernel_map(root, kernel_id, replay=provider_replay)
+        if provider_replay and op["call_abi"].get("source_file") != kernel["_source_file"]:
+            raise CheckedCallCodegenError(f"wrong replay map filename for {kernel_id}")
         # Older maps use a dictionary for implementation notes. Only the list
         # representation contains registered arithmetic capabilities.
         capabilities = kernel.get("numerical_capabilities")
@@ -258,7 +275,11 @@ def emit_checked_calls(call_ir: dict, root: Path, *, provider_replay: bool = Fal
                 cap["contract_id"] in shared_ids for cap in capabilities):
             raise CheckedCallCodegenError(f"{kernel_id} numerical contract operation missing")
         required_mode = "backward" if phase == "backward" else "inference"
-        if kernel.get("modes", {}).get(required_mode) is not True:
+        private = kernel.get("impl", {}).get("linkage") == "internal"
+        if private:
+            if not provider_replay or kernel["impl"].get("replay_phase") != phase:
+                raise CheckedCallCodegenError(f"{kernel_id} is private to its implementation")
+        elif kernel.get("modes", {}).get(required_mode) is not True:
             raise CheckedCallCodegenError(f"{kernel_id} is not a {required_mode} provider")
         phases = kernel.get("selection", {}).get("phases")
         declared = kernel.get("provides", {}).get("execution.phase")
@@ -351,7 +372,9 @@ def emit_checked_calls(call_ir: dict, root: Path, *, provider_replay: bool = Fal
                         reduction.get("selector") == literal and reduction.get("explicit_selector") is True
                         for reduction in kernel.get("supported_reductions", {}).values()
                     )
-                    if expr != literal or not (re.fullmatch(r"-?(?:0|[1-9][0-9]*)|NULL", literal) or declared_selector):
+                    if expr != literal or not (re.fullmatch(r"-?(?:0|[1-9][0-9]*)|NULL", literal) or
+                            re.fullmatch(r"-?[0-9]+(?:[.][0-9]+)?(?:[eE][+-]?[0-9]+)f", literal)
+                            or declared_selector):
                         raise CheckedCallCodegenError(f"call {index} changes constant {source}")
                     arg_exprs.append(literal)
                     continue

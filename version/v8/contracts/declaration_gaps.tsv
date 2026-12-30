@@ -383,7 +383,6 @@ map	deepseek_mla_kv_decompress_f32	interface
 map	deepseek_mla_partial_rope_concat_f32	interface
 map	deepseek_mla_partial_rope_concat_packed_f32	interface
 map	dense_embedding_lookup	interface
-map	dense_embedding_lookup	modes
 map	depth_residual_mix_checked_f32	oracle
 map	diffusion_embedding_posterior_checked	oracle
 map	diffusion_flow_unipc_step_f32	oracle
@@ -415,7 +414,6 @@ map	feature_slice_copy	modes
 map	frame_token_grid_bf16_checked	oracle
 map	full_softmax_topk_unrenormalized_f32_checked	oracle
 map	fused_rmsnorm_qkv_prefill_head_major_quant	interface
-map	fused_rmsnorm_qkv_prefill_head_major_quant	modes
 map	gated_deltanet_autoregressive_backward_f32	interface
 map	gated_deltanet_autoregressive_forward	interface
 map	gated_deltanet_llama_avx2_forward	interface
@@ -580,14 +578,10 @@ map	mamba2_rmsnorm_gate_f32	interface
 map	mamba2_selective_scan_f32	interface
 map	mamba2_selective_state_update_decode_f32	interface
 map	mega_fused_attention_decode	interface
-map	mega_fused_attention_decode	modes
 map	mega_fused_attention_decode_q5_0	interface
-map	mega_fused_attention_decode_q5_0	modes
 map	mega_fused_attention_prefill	interface
-map	mega_fused_attention_prefill	modes
 map	mega_fused_attention_prefill	oracle
 map	mega_fused_outproj_mlp_prefill	interface
-map	mega_fused_outproj_mlp_prefill	modes
 map	message_control_rows_checked_f32	oracle
 map	moe_relu2_expert_forward_q5_0_q5_0	interface
 map	moe_relu2_expert_forward_q5_0_q5_0	oracle
@@ -828,7 +822,6 @@ map	threshold_rows_checked_f32	oracle
 map	tokenizer_bpe_trie	interface
 map	tokenizer_bpe_trie	modes
 map	v_norm	interface
-map	v_norm	modes
 map	video_mean_patch_rows_bf16_checked	oracle
 map	vision_position_ids_2d_merge	interface
 map	vision_position_ids_2d_merge	modes

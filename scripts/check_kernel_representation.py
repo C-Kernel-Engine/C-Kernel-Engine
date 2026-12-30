@@ -87,7 +87,7 @@ def implementation(row):
     prefix = "" if "function" in signature else "encode_"
     name = signature[prefix + "function"]
     args = ", ".join(p["type"] + " " + p["name"] for p in signature[prefix + "params"])
-    return {"function": name, "sources": [source],
+    return {"function": name, "sources": [source, *row["source"].get("dependencies", [])],
             "c_declaration": f'{signature["return"]["type"]} {name}({args});'}
 
 

@@ -958,6 +958,10 @@ TEST_SUITES = {
         "Input, convolution, projection and normalization replay", "kernels",
         ROOT / "tests" / "test_v8_input_leaf_replay.py", timeout_sec=420, pytest=True,
     ),
+    "v8_composite_leaf_replay": TestSuite(
+        "Fused, routed and private provider replay", "kernels",
+        ROOT / "tests" / "test_v8_composite_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
     "v8_dense_leaf_replay": TestSuite(
         "Dense matrix, storage and input gradient replay", "kernels",
         ROOT / "tests" / "test_v8_dense_leaf_replay.py", timeout_sec=420, pytest=True,

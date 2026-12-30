@@ -171,7 +171,18 @@
     "c_declaration": "void mega_fused_outproj_mlp_prefill(float *output, const float *attn_out, const float *residual, const float *ln2_gamma, const void *wo, const float *bo, CKDataType wo_dt, const void *w1, const float *b1, CKDataType w1_dt, const void *w2, const float *b2, CKDataType w2_dt, int tokens, int embed_dim, int aligned_embed_dim, int num_heads, int aligned_head_dim, int intermediate_dim, int aligned_intermediate_dim, float eps, void *scratch);",
     "sources": [
       "src/kernels/fused/mega_fused_outproj_mlp_prefill.c",
-      "src/kernels/fused/prefill_fused_gemm.c"
+      "src/kernels/fused/prefill_fused_gemm.c",
+      "src/kernels/add_kernels_bf16.c",
+      "src/kernels/gemm_kernels_q4k_q8k.c",
+      "src/kernels/gemm_kernels_q5_0.c",
+      "src/kernels/gemm_kernels_q6k_q8k.c",
+      "src/kernels/gemm_batch_int8.c",
+      "src/kernels/gemm_kernels_q8_0.c",
+      "src/kernels/rmsnorm_kernels.c",
+      "src/ckernel_strict.c",
+      "src/ck_threadpool.c",
+      "src/kernels/gemm_kernels_q4k_q8k_avx2.c",
+      "src/kernels/quantize_row_q8_k_avx2.c"
     ],
     "variants": [
       {
@@ -183,7 +194,8 @@
   },
   "tests": {
     "unit": [
-      "unittest/fusion/test_mega_fused_outproj_mlp_prefill.py"
+      "unittest/fusion/test_mega_fused_outproj_mlp_prefill.py",
+      "tests/test_v8_composite_leaf_replay.py"
     ],
     "bench": [
       "unittest/test_provider_matrix.py"
@@ -197,7 +209,7 @@
       }
     ]
   },
-  "notes": "Mega-fused OutProj + MLP: Quantize attn_out → OutProj → Residual → RMSNorm → MLP (w1*w3→SwiGLU→w2) → Residual. Fuses 8 operations into 1.",
+  "notes": "Mega-fused OutProj + MLP: Quantize attn_out \u2192 OutProj \u2192 Residual \u2192 RMSNorm \u2192 MLP (w1*w3\u2192SwiGLU\u2192w2) \u2192 Residual. Fuses 8 operations into 1.",
   "call_abi": {
     "version": 1,
     "params": [
@@ -294,5 +306,10 @@
         "cast": "void*"
       }
     ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
   }
 }

@@ -1,7 +1,8 @@
 {
   "tests": {
     "unit": [
-      "tests/test_v8_circuit_providers.py"
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_composite_leaf_replay.py"
     ]
   },
   "id": "dense_embedding_lookup",
@@ -11,7 +12,10 @@
   "category": "embedding",
   "section": "header",
   "source": {
-    "file": "src/kernels/embedding_kernels.c"
+    "file": "src/kernels/embedding_kernels.c",
+    "dependencies": [
+      "src/kernels/dequant_kernels.c"
+    ]
   },
   "signature": {
     "function": "embedding_forward_q8_0",
@@ -179,5 +183,10 @@
         "source": "const:0"
       }
     ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
   }
 }

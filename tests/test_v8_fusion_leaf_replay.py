@@ -17,7 +17,7 @@ def _quantized(x, width=32):
     return (codes * scale).reshape(x.shape)
 
 
-def _reference(name, rng, dims, inputs):
+def _reference(name, rng, dims, inputs, *, mixed=False):
     def data(key, *shape):
         inputs[key] = rng.normal(0, .25, shape).astype("f4")
         return inputs[key]
@@ -77,9 +77,11 @@ def _reference(name, rng, dims, inputs):
     decode = "decode" in name
     pos, rows = (2, 1) if decode else (1, 3)
     x = _quantized(norm(data("input", rows, e), "ln_gamma" if decode else "ln1_gamma"))
+    if mixed:
+        dims.update(wq_dt=11, wk_dt=11, wo_dt=11)
     qkv = []
     for key, count in zip("qkv", [h, kv, kv]):
-        dtype = "q5_0" if decode and key != "v" else "q8_0"
+        dtype = "q5_0" if (decode or mixed) and key != "v" else "q8_0"
         w = matrix("w"+key+("_"+dtype if decode else ""), count*d, e, dtype)
         qkv.append((x @ w.T + data("b"+key, count*d)).reshape(rows, count, d))
     q, k, v = qkv
@@ -91,8 +93,8 @@ def _reference(name, rng, dims, inputs):
     keys[:, pos:pos+rows], values[:, pos:pos+rows] = k.transpose(1, 0, 2), v.transpose(1, 0, 2)
     y = np.stack([attention(query, keys[:, :end], values[:, :end])
                   for end, query in enumerate(q, pos+1)]).reshape(rows, e)
-    w = matrix("wo_q5_0" if decode else "wo", e, e, "q5_0" if decode else "q8_0")
-    output = _quantized(y) @ w.T + data("bo", e) + data("residual", rows, e)
+    w = matrix("wo_q5_0" if decode else "wo", e, e, "q5_0" if decode or mixed else "q8_0")
+    output = (y if mixed else _quantized(y)) @ w.T + data("bo", e) + data("residual", rows, e)
     return dict(output=output, kv_cache_k=keys, kv_cache_v=values)
 
 

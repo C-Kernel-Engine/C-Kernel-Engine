@@ -102,11 +102,11 @@ def compile_native_graph(root, source, circuit, extra_exports=(), mode="prefill"
 
 def compile_checked_provider_replay(root, entry, operations, *, mode="prefill", provider_warnings="error", target_isa="portable"):
     """Compile an explicitly borrowed-buffer replay of canonical checked providers."""
-    from codegen_checked_calls_v8 import emit_checked_calls
+    from codegen_checked_calls_v8 import emit_checked_calls, _kernel_map
 
     root = Path(root)
-    registry = build_ir_v8.load_kernel_registry()
-    providers = {k["id"]: k for k in registry["kernels"]}
+    providers = {key: _kernel_map(ROOT, key, replay=True)
+                 for key in {op["call_abi"]["kernel_id"] for op in operations}}
     circuit = {"name": entry["function"], "native_entry": entry}
     plan = {"entry": entry, "mode": mode, "operations": operations,
             "runtime_extent_contract": {"version": 1, "runtime_lengths": {}}}
@@ -145,15 +145,22 @@ def _compile_checked_plan(root, source, circuit, layout, call_ir, providers, exp
     execution_exports=resolve_exports(source['template'],layout,call_ir,providers,exported)
     if execution_exports is not None:
         (root/'execution-bindings.json').write_text(json.dumps(execution_exports,indent=2)+'\n')
+    internal = set()
     sources = set()
     selected = {}
     provider_defines = set()
     for op in call_ir['operations']:
         provider = providers[op['call_abi']['kernel_id']]
         sources.update(provider['impl']['sources'])
+        if policy.get('provider_replay') and provider['impl'].get('linkage') == 'internal':
+            internal.add(provider['impl']['sources'][0])
         for variant in provider["impl"].get("variants", []):
             provider_defines.update(CHECKED_PROVIDER_DEFINES.intersection(variant.get("compile_flags", [])))
         selected[provider['id']] = hashlib.sha256(json.dumps(provider, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+    if internal:
+        # Compile the call and its private callee in the same translation unit.
+        includes = "".join(f'#include "{(ROOT / name).resolve()}"\n' for name in sorted(internal))
+        generated.write_text(includes + generated.read_text())
     if not policy["openmp"] and "src/kernels/attention_kernels.c" in sources:
         provider_defines.add("-DCK_SERIAL_ATTENTION")
     if provider_defines:
@@ -180,7 +187,7 @@ def _compile_checked_plan(root, source, circuit, layout, call_ir, providers, exp
     compiler_env = dict(os.environ, LC_ALL="C", LANG="C")
     syntax = subprocess.run(
         ['cc', '-std=c11', '-Wall', '-Wextra', '-Werror', '-pedantic',
-         '-fsyntax-only', str(generated), '-I', str(ROOT / 'include')],
+         *pragma_flags, '-fsyntax-only', str(generated), '-I', str(ROOT / 'include')],
         capture_output=True, text=True, env=compiler_env)
     (root / 'generated-diagnostics.txt').write_text(syntax.stdout + syntax.stderr)
     if syntax.returncode:
@@ -219,7 +226,7 @@ def _compile_checked_plan(root, source, circuit, layout, call_ir, providers, exp
             *(['-Werror'] if provider_warnings == 'error' else []), '-fPIC',
             '-ffp-contract=' + fp_contract, *(['-fopenmp'] if openmp else []), '-ffunction-sections', '-fdata-sections',
         ]
-        inputs = [str(generated), str(identity_source), *[str(ROOT / name) for name in sorted(sources | support)],
+        inputs = [str(generated), str(identity_source), *[str(ROOT / name) for name in sorted((sources | support) - internal)],
                   '-I', str(ROOT / 'include')]
         if policy.get("emit_object"):
             # Link both executable and verified shared library from these exact objects.
@@ -277,7 +284,7 @@ def _compile_checked_plan(root, source, circuit, layout, call_ir, providers, exp
     identity['embedded_runtime_build_identity'] = 'VERIFIED'
     (root / 'build-identity.json').write_text(json.dumps(identity, indent=2))
     fn = getattr(loaded, function)
-    scalar_types = {"float": ctypes.c_float, "int32_t": ctypes.c_int32,
+    scalar_types = {"CKDataType": ctypes.c_int, "float": ctypes.c_float, "int32_t": ctypes.c_int32,
                     "size_t": ctypes.c_size_t, "int8_t": ctypes.c_int8, "uint8_t": ctypes.c_uint8, "uint16_t": ctypes.c_uint16,
                     "int": ctypes.c_int}
     from codegen_checked_calls_v8 import PACKED_BLOCK_POINTER
