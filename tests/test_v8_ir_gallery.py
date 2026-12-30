@@ -25,7 +25,13 @@ class GalleryTest(unittest.TestCase):
             (root / 'weights.bump').write_bytes(b'private')
             (root / 'ir_gallery.json').write_text('{"scope":"<bounded>"}')
             shutil.copytree(root, root / 'second', ignore=shutil.ignore_patterns('second'))
+            before = {p.relative_to(root):p.read_bytes() for p in root.rglob('*') if p.is_file()}
             index = build(root, out)
+            self.assertEqual(before, {p.relative_to(root):p.read_bytes() for p in root.rglob('*') if p.is_file()})
+            viewer = (out / 'templates.html').read_text()
+            self.assertIn('qwen3_vl_vision', viewer)
+            self.assertNotIn('window.EMBEDDED_IR_DATA', viewer)
+            self.assertNotIn('whisper-encoder-fixture', viewer)
             shutil.rmtree(root)
             build(root, out)
             rows = json.loads((out / 'index.json').read_text())

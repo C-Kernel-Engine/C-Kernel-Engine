@@ -1,18 +1,15 @@
 """Archive trusted standalone IR reports independently of model directories."""
 import argparse
-import contextlib
 import hashlib
 import html
-import io
 import json
 import os
 from pathlib import Path
 import sys
-import tempfile
 import webbrowser
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
-from version.v8.tools.open_ir_visualizer_v8 import generate_html_report
+from version.v8.tools.visualizer_components import build_circuit_catalog
 
 CACHE = Path.home() / '.cache/ck-engine-v8'
 MARKER = 'window.EMBEDDED_IR_DATA = {'
@@ -94,10 +91,13 @@ def archive(root, out):
 def build(root, out):
     out.mkdir(parents=True, exist_ok=True)
     archive(root.resolve(), out.resolve())
-    with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
-        viewer = out / 'templates.html'
-        generate_html_report(Path(tmp), output_path=viewer, run_dir=Path(tmp), strict_run_artifacts=True)
-    catalog = embedded(viewer.read_text())['files']['component_inventory']['catalog']
+    # Template browsing belongs to the gallery, outside any model report.
+    catalog, issues = build_circuit_catalog(Path(__file__).resolve().parents[1] / 'circuits')
+    for issue in issues:
+        print(issue, file=sys.stderr)
+    viewer = Path(__file__).with_name('ir_templates.html').read_text()
+    encoded = json.dumps(catalog).replace('<', r'\u003c')
+    (out / 'templates.html').write_text(viewer.replace('CATALOG_JSON', encoded))
     rows = []
     for path in sorted((out / 'reports').glob('*.json')):
         report = path.with_suffix('.html')
