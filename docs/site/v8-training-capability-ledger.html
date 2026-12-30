@@ -1029,14 +1029,14 @@
     </header>
     <main>
 <h1>v8 training kernel capability ledger</h1>
-<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>ef0f5ad58f3c8b0ef96f629405abb0627b1e9358361296a415315b297f28539b</code>; provider maps: 1496.</p>
+<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>9b1d6f234df42ec3df38e30ca4598f8e8494d415109a721eb2beafe797127052</code>; provider maps: 1501.</p>
 <p>This is a <strong>map inventory, not a training PASS</strong>. A backward declaration means a backward provider is registered; it does not prove matching geometry, selection by a generated circuit, or executed PyTorch parity. BF16-tagged includes storage or arithmetic tags. Quantized forward maps do not imply quantized-base gradients or QLoRA support. Direct executed evidence: <code>NOT_MEASURED_BY_MAP_INVENTORY</code>.</p>
 <p><strong>What gets a gradient?</strong> The six raw GGML GEMM backward providers compute the input gradient <code>dX = dY @ W</code> with frozen weights. The separate <code>packed_projection_backward</code> provider uses the formats listed below for generated LoRA. The base stays frozen while the FP32 adapters learn. See <code>tests/test_v8_provider_gradients.py</code> for direct kernel checks and <code>tests/test_v8_packed_lora_training.py</code> for generated training checks.</p>
 <p><strong>Authoring, lowering, and execution are separate.</strong> The public <code>cke.nn</code> module list below comes from its Python source. A class existing there does not establish that v8 can lower it, select a backward provider, or certify a generated training run. Exact kernel-map operation names are not automatically equivalent to Python modules.</p>
 <table class="table"><thead><tr><th>Dtype family</th><th>Provider maps</th><th>Forward or unspecified</th><th>Declared training forward</th><th>Declared backward</th><th>Backward-named without mode</th><th>Maps with registered tests</th></tr></thead><tbody>
 <tr><td>fp32-tagged</td><td>716</td><td>634</td><td>36</td><td>82</td><td>0</td><td>716</td></tr>
 <tr><td>bf16-tagged</td><td>311</td><td>278</td><td>7</td><td>33</td><td>0</td><td>311</td></tr>
-<tr><td>quantized</td><td>410</td><td>389</td><td>1</td><td>21</td><td>0</td><td>410</td></tr>
+<tr><td>quantized</td><td>415</td><td>394</td><td>1</td><td>21</td><td>0</td><td>415</td></tr>
 <tr><td>unspecified</td><td>59</td><td>59</td><td>1</td><td>0</td><td>1</td><td>59</td></tr>
 </tbody></table>
 <h2>Inference maps with explicit training bindings</h2>
@@ -2468,7 +2468,7 @@
 <tr><td>quantized</td><td>attention_projection</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>quantized</td><td>block_size</td><td>9</td><td>—</td><td>—</td></tr>
 <tr><td>quantized</td><td>dequantize</td><td>17</td><td>—</td><td>—</td></tr>
-<tr><td>quantized</td><td>dot</td><td>19</td><td>—</td><td>—</td></tr>
+<tr><td>quantized</td><td>dot</td><td>22</td><td>—</td><td>—</td></tr>
 <tr><td>quantized</td><td>embedding</td><td>4</td><td>—</td><td>—</td></tr>
 <tr><td>quantized</td><td>embedding_lookup_q4_k_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>quantized</td><td>embedding_lookup_q5_k_checked</td><td>1</td><td>—</td><td>—</td></tr>
@@ -2524,7 +2524,7 @@
 <tr><td>quantized</td><td>prepare_weight</td><td>2</td><td>—</td><td>—</td></tr>
 <tr><td>quantized</td><td>provider_capability</td><td>4</td><td>—</td><td>—</td></tr>
 <tr><td>quantized</td><td>provider_label</td><td>9</td><td>—</td><td>—</td></tr>
-<tr><td>quantized</td><td>quantize</td><td>10</td><td>—</td><td>—</td></tr>
+<tr><td>quantized</td><td>quantize</td><td>12</td><td>—</td><td>—</td></tr>
 <tr><td>quantized</td><td>quantize_batch</td><td>2</td><td>—</td><td>—</td></tr>
 <tr><td>quantized</td><td>reuse_counters</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>quantized</td><td>rmsnorm</td><td>3</td><td>—</td><td>—</td></tr>
@@ -2568,7 +2568,7 @@
 <tr><td>unspecified</td><td>wav_parse</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>unspecified</td><td>workspace_size</td><td>14</td><td>—</td><td>—</td></tr>
 </tbody></table>
-<details><summary>All 1496 provider maps</summary>
+<details><summary>All 1501 provider maps</summary>
 <table class="table"><thead><tr><th>Map</th><th>Provider ID</th><th>Operation</th><th>Dtype family</th><th>Backward mode</th><th>Registered test</th></tr></thead><tbody>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/activation_train_bf16_backward.json">version/v8/kernel_maps/activation_train_bf16_backward.json</a></td><td>activation_train_bf16_backward</td><td>activation_train_bf16_backward</td><td>bf16-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/activation_train_bf16_forward.json">version/v8/kernel_maps/activation_train_bf16_forward.json</a></td><td>activation_train_bf16_forward</td><td>activation_train_bf16_forward</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -3728,11 +3728,13 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/quantize_batch_q8_k_4row_nearest_even.json">version/v8/kernel_maps/quantize_batch_q8_k_4row_nearest_even.json</a></td><td>quantize_batch_q8_k_4row_nearest_even</td><td>quantize</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/quantize_row_q8_0.json">version/v8/kernel_maps/quantize_row_q8_0.json</a></td><td>quantize_row_q8_0</td><td>quantize</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/quantize_row_q8_1.json">version/v8/kernel_maps/quantize_row_q8_1.json</a></td><td>quantize_row_q8_1</td><td>quantize</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/quantize_row_q8_1_neon.json">version/v8/kernel_maps/quantize_row_q8_1_neon.json</a></td><td>quantize_row_q8_1_neon</td><td>quantize</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/quantize_row_q8_k.json">version/v8/kernel_maps/quantize_row_q8_k.json</a></td><td>quantize_row_q8_k</td><td>quantize</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/quantize_row_q8_k_avx.json">version/v8/kernel_maps/quantize_row_q8_k_avx.json</a></td><td>quantize_row_q8_k_avx</td><td>quantize</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/quantize_row_q8_k_avx2.json">version/v8/kernel_maps/quantize_row_q8_k_avx2.json</a></td><td>quantize_row_q8_k_avx2</td><td>quantize</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/quantize_row_q8_k_avx512.json">version/v8/kernel_maps/quantize_row_q8_k_avx512.json</a></td><td>quantize_row_q8_k_avx512</td><td>quantize</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/quantize_row_q8_k_llama_repack.json">version/v8/kernel_maps/quantize_row_q8_k_llama_repack.json</a></td><td>quantize_row_q8_k_llama_repack</td><td>quantize</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/quantize_row_q8_k_neon.json">version/v8/kernel_maps/quantize_row_q8_k_neon.json</a></td><td>quantize_row_q8_k_neon</td><td>quantize</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/quantize_row_q8_k_ref.json">version/v8/kernel_maps/quantize_row_q8_k_ref.json</a></td><td>quantize_row_q8_k_ref</td><td>quantize</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/quantize_row_q8_k_sse.json">version/v8/kernel_maps/quantize_row_q8_k_sse.json</a></td><td>quantize_row_q8_k_sse</td><td>quantize</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/recurrent_conv_state_update_backward.json">version/v8/kernel_maps/recurrent_conv_state_update_backward.json</a></td><td>recurrent_conv_state_update_backward_f32</td><td>recurrent_conv_state_update</td><td>fp32-tagged</td><td>declared</td><td>registered</td></tr>
@@ -4037,12 +4039,15 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/vec_dot_q5_0_q8_0.json">version/v8/kernel_maps/vec_dot_q5_0_q8_0.json</a></td><td>vec_dot_q5_0_q8_0</td><td>dot</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/vec_dot_q5_0_q8_0_avx.json">version/v8/kernel_maps/vec_dot_q5_0_q8_0_avx.json</a></td><td>vec_dot_q5_0_q8_0_avx</td><td>dot</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/vec_dot_q5_0_q8_0_avx2.json">version/v8/kernel_maps/vec_dot_q5_0_q8_0_avx2.json</a></td><td>vec_dot_q5_0_q8_0_avx2</td><td>dot</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/vec_dot_q5_0_q8_0_neon.json">version/v8/kernel_maps/vec_dot_q5_0_q8_0_neon.json</a></td><td>vec_dot_q5_0_q8_0_neon</td><td>dot</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/vec_dot_q5_0_q8_0_neon_sdot.json">version/v8/kernel_maps/vec_dot_q5_0_q8_0_neon_sdot.json</a></td><td>vec_dot_q5_0_q8_0_neon_sdot</td><td>dot</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/vec_dot_q5_0_q8_0_ref.json">version/v8/kernel_maps/vec_dot_q5_0_q8_0_ref.json</a></td><td>vec_dot_q5_0_q8_0_ref</td><td>dot</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/vec_dot_q5_0_q8_0_sse.json">version/v8/kernel_maps/vec_dot_q5_0_q8_0_sse.json</a></td><td>vec_dot_q5_0_q8_0_sse</td><td>dot</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/vec_dot_q6_k_q8_k.json">version/v8/kernel_maps/vec_dot_q6_k_q8_k.json</a></td><td>vec_dot_q6_k_q8_k</td><td>dot</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/vec_dot_q8_0_q8_0.json">version/v8/kernel_maps/vec_dot_q8_0_q8_0.json</a></td><td>vec_dot_q8_0_q8_0</td><td>dot</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/vec_dot_q8_0_q8_0_avx.json">version/v8/kernel_maps/vec_dot_q8_0_q8_0_avx.json</a></td><td>vec_dot_q8_0_q8_0_avx</td><td>dot</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/vec_dot_q8_0_q8_0_avx2.json">version/v8/kernel_maps/vec_dot_q8_0_q8_0_avx2.json</a></td><td>vec_dot_q8_0_q8_0_avx2</td><td>dot</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/vec_dot_q8_0_q8_0_neon.json">version/v8/kernel_maps/vec_dot_q8_0_q8_0_neon.json</a></td><td>vec_dot_q8_0_q8_0_neon</td><td>dot</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/vec_dot_q8_0_q8_0_ref.json">version/v8/kernel_maps/vec_dot_q8_0_q8_0_ref.json</a></td><td>vec_dot_q8_0_q8_0_ref</td><td>dot</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/vec_dot_q8_0_q8_0_sse.json">version/v8/kernel_maps/vec_dot_q8_0_q8_0_sse.json</a></td><td>vec_dot_q8_0_q8_0_sse</td><td>dot</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/video_block_mean_bf16_checked.json">version/v8/kernel_maps/video_block_mean_bf16_checked.json</a></td><td>video_block_mean_bf16_checked</td><td>video_block_mean_bf16_checked</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>

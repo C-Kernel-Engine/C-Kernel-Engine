@@ -1,0 +1,82 @@
+"""Run checked, buffer-only diagnostic entries on an emulated AArch64 CPU."""
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+from .compile_checked_bundle_v8 import ROOT, build_ir_v8
+from codegen_checked_calls_v8 import emit_checked_calls
+from checked_bundle_evidence_v8 import digest_json
+
+
+def replay_aarch64(directory, entry, operation, values):
+    """Pass fixed-width arguments via stdin and return every writable buffer."""
+    directory = Path(directory)
+    plan = dict(entry=entry, mode="prefill", operations=[operation],
+                runtime_extent_contract=dict(version=1, runtime_lengths={}))
+    generated = emit_checked_calls(plan, ROOT, provider_replay=True)
+    key = operation["call_abi"]["kernel_id"]
+    providers = {row["id"]: row for row in build_ir_v8.load_kernel_registry()["kernels"]}
+    provider = providers[key]
+    if (provider["impl"].get("abi_target") != "armv8.2-dotprod"
+            or provider["selection"]["status"] != "diagnostic"):
+        raise ValueError("expected an AArch64 diagnostic provider")
+    text = [generated, "#include <stdio.h>", "int main(void) {"]
+    payload = bytearray()
+    args, outputs = [], {}
+    for param in entry["params"]:
+        name, typ = param["name"], param["c_type"]
+        value = values[name]
+        args.append(name)
+        if typ == "int" and type(value) is int:
+            text.append(f"int {name};")
+            payload += value.to_bytes(4, "little", signed=True)
+        elif typ in ("float *", "const float *", "void *", "const void *") and isinstance(value, bytes):
+            size = len(value)
+            if not 0 < size <= 1048576 or ("float" in typ and size % 4):
+                raise ValueError("invalid diagnostic buffer extent")
+            base, count = ("float", size // 4) if "float" in typ else ("unsigned char", size)
+            text.append(f"_Alignas(64) static {base} {name}[{count}];")
+            payload += value
+            if not typ.startswith("const"):
+                outputs[name] = size
+        else:
+            raise ValueError(f"unsupported cross replay argument {name}")
+        text.append(f"if (fread(&{name}, sizeof {name}, 1, stdin) != 1) return 2;")
+    if not outputs:
+        raise ValueError("cross replay requires a writable buffer")
+    text.append(f"if ({entry['function']}({', '.join(args)}) != 0) return 3;")
+    for name in outputs:
+        text.append(f"if (fwrite({name}, sizeof {name}, 1, stdout) != 1) return 4;")
+    text.append("return 0; }")
+    unit = directory / "generated.c"
+    unit.write_text("\n".join(text))
+    exe = directory / "provider"
+    compiler, emulator = map(shutil.which, ("aarch64-linux-gnu-gcc", "qemu-aarch64"))
+    if not compiler or not emulator:
+        raise RuntimeError("Install gcc-aarch64-linux-gnu, libc6-dev-arm64-cross and qemu-user")
+    flags = ["-std=gnu11", "-O2", "-static", "-march=armv8.2-a+dotprod", "-ffp-contract=off",
+             "-fdata-sections", "-ffunction-sections", "-Wall", "-Wno-unknown-pragmas", "-Werror"]
+    sources = provider["impl"]["sources"]
+    subprocess.run([compiler, *flags, "-I", ROOT / "include", unit, *(ROOT / p for p in sources),
+                    "-Wl,--gc-sections", "-lm", "-o", exe], check=True)
+    image = exe.read_bytes()
+    if image[:6] != b"\x7fELF\x02\x01" or image[18:20] != b"\xb7\x00":
+        raise ValueError("cross compiler did not produce an AArch64 ELF")
+    result = subprocess.run([emulator, "-cpu", "max", exe], input=payload, capture_output=True,
+                            check=True, timeout=30)
+    if len(result.stdout) != sum(outputs.values()):
+        raise ValueError("unexpected cross replay output length")
+
+    def sha(data):
+        return hashlib.sha256(data).hexdigest()
+
+    evidence = dict(target="armv8.2-dotprod", flags=flags, compiler=sha(Path(compiler).read_bytes()),
+                    emulator=sha(Path(emulator).read_bytes()), binary=sha(image), generated=sha(unit.read_bytes()),
+                    provider=digest_json(provider), sources={p: sha((ROOT / p).read_bytes()) for p in sources},
+                    input=sha(payload), output=sha(result.stdout))
+    (directory / "cross-replay.json").write_text(json.dumps(evidence, indent=2))
+    sys.audit("cke.cross.replayed", {"name": entry["function"]}, plan, providers, digest_json(evidence))
+    return result.stdout

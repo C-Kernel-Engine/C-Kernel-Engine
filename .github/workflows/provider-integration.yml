@@ -51,6 +51,9 @@ jobs:
         id: consumers
         run: |
           python scripts/check_provider_consumers.py --changed-since HEAD^1 --list | tee /tmp/provider-consumers
+          if grep -q '^tests/test_v8_neon_leaf_replay.py::' /tmp/provider-consumers; then
+            echo "arm_replay=true" >> "$GITHUB_OUTPUT"
+          fi
           if grep -q '^tests/test_v8_ggml_leaf_replay.py::' /tmp/provider-consumers; then
             echo "ggml=true" >> "$GITHUB_OUTPUT"
           fi
@@ -79,6 +82,9 @@ jobs:
       - name: Build native engine for generated training consumers
         if: steps.consumers.outputs.training == 'true'
         run: make -j2 PYTHON=python build/libckernel_engine.so
+      - name: Install AArch64 cross compiler and CPU emulator for selected NEON consumers
+        if: steps.consumers.outputs.arm_replay == 'true'
+        run: sudo apt-get update -qq && sudo apt-get install -y gcc-aarch64-linux-gnu libc6-dev-arm64-cross qemu-user
       - name: Build pinned GGML CPU library for selected parity adapters
         if: steps.consumers.outputs.ggml == 'true'
         run: |

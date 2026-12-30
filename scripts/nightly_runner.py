@@ -842,6 +842,10 @@ TEST_SUITES = {
         "Fusion kernel replay", "kernels",
         ROOT / "tests" / "test_v8_fusion_leaf_replay.py", timeout_sec=420, pytest=True,
     ),
+    "v8_neon_leaf_replay": TestSuite(
+        "AArch64 NEON kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_neon_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
     "v8_ggml_leaf_replay": TestSuite(
         "GGML oracle replay", "kernels",
         ROOT / "tests" / "test_v8_ggml_leaf_replay.py", timeout_sec=420, pytest=True,

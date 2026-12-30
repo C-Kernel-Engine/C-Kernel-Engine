@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 1496,
+      "total": 1501,
       "by_op": {
         "activation_train_bf16_backward": 1,
         "activation_train_bf16_forward": 1,
@@ -187,7 +187,7 @@
         "diffusion_vp_condition_inputs_checked": 1,
         "diffusion_vp_ddim_step_checked": 1,
         "diffusion_vp_ddpm_step_checked": 2,
-        "dot": 20,
+        "dot": 23,
         "elu_strided_checked": 1,
         "embedding": 8,
         "embedding_backward": 1,
@@ -405,7 +405,7 @@
         "qkv_projection": 2,
         "qsa_attention": 1,
         "qsa_index_select": 1,
-        "quantize": 10,
+        "quantize": 12,
         "quantize_batch": 2,
         "recurrent_conv_state_update": 3,
         "recurrent_dt_gate": 4,
@@ -221337,6 +221337,105 @@
       "_source_file": "quantize_row_q8_1.json"
     },
     {
+      "id": "quantize_row_q8_1_neon",
+      "op": "quantize",
+      "operation_interface": "quantize.quantize_row_q8_1_neon.v1",
+      "variant": "quantize_row_q8_1_neon",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "quantize_row_q8_1_neon",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "q8_1"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "vy",
+          "dtype": "q8_1",
+          "shape": [
+            "k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "k"
+      ],
+      "params": [],
+      "impl": {
+        "abi_target": "armv8.2-dotprod",
+        "function": "quantize_row_q8_1_neon",
+        "c_declaration": "void quantize_row_q8_1_neon(const float *x, void *vy, int k);",
+        "sources": [
+          "src/kernels/gemm_kernels_q5_1_q8_1.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "vy",
+            "cast": "void *",
+            "source": "output:vy",
+            "ports": [
+              "output:vy"
+            ]
+          },
+          {
+            "name": "k",
+            "source": "dim:k"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_neon_leaf_replay.py"
+        ],
+        "oracle": "Independent ARM reference in tests/test_v8_neon_leaf_replay.py::test_neon_leaf[quantize_row_q8_1_neon]"
+      },
+      "name": "quantize_row_q8_1_neon",
+      "_source_file": "quantize_row_q8_1_neon.json"
+    },
+    {
       "id": "quantize_row_q8_k",
       "op": "quantize",
       "variant": "fp32_to_q8_k",
@@ -221842,6 +221941,105 @@
       "notes": "Arithmetic-compatible Q8_K producer for llama.cpp repacked Q4_K prefill consumers. Decode still calls the canonical one-row function.",
       "name": "quantize_row_q8_k_llama_repack",
       "_source_file": "quantize_row_q8_k_llama_repack.json"
+    },
+    {
+      "id": "quantize_row_q8_k_neon",
+      "op": "quantize",
+      "operation_interface": "quantize.quantize_row_q8_k_neon.v1",
+      "variant": "quantize_row_q8_k_neon",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "quantize_row_q8_k_neon",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "q8_k"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "vy",
+          "dtype": "q8_k",
+          "shape": [
+            "k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "k"
+      ],
+      "params": [],
+      "impl": {
+        "abi_target": "armv8.2-dotprod",
+        "function": "quantize_row_q8_k_neon",
+        "c_declaration": "void quantize_row_q8_k_neon(const float *x, void *vy, int k);",
+        "sources": [
+          "src/kernels/gemm_kernels_q4k_q8k.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "vy",
+            "cast": "void *",
+            "source": "output:vy",
+            "ports": [
+              "output:vy"
+            ]
+          },
+          {
+            "name": "k",
+            "source": "dim:k"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_neon_leaf_replay.py"
+        ],
+        "oracle": "Independent ARM reference in tests/test_v8_neon_leaf_replay.py::test_neon_leaf[quantize_row_q8_k_neon]"
+      },
+      "name": "quantize_row_q8_k_neon",
+      "_source_file": "quantize_row_q8_k_neon.json"
     },
     {
       "id": "quantize_row_q8_k_ref",
@@ -286994,6 +287192,246 @@
       "_source_file": "vec_dot_q5_0_q8_0_avx2.json"
     },
     {
+      "id": "vec_dot_q5_0_q8_0_neon",
+      "op": "dot",
+      "operation_interface": "dot.vec_dot_q5_0_q8_0_neon.v1",
+      "variant": "vec_dot_q5_0_q8_0_neon",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "vec_dot_q5_0_q8_0_neon",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q5_0",
+        "activation": "q8_0",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "vy",
+          "dtype": "q8_0",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "s",
+          "dtype": "fp32",
+          "shape": [
+            "1"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "vx",
+          "dtype": "q5_0",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "n"
+      ],
+      "params": [],
+      "impl": {
+        "abi_target": "armv8.2-dotprod",
+        "function": "vec_dot_q5_0_q8_0_neon",
+        "c_declaration": "void vec_dot_q5_0_q8_0_neon(int n, float *s, const void *vx, const void *vy);",
+        "sources": [
+          "src/kernels/gemm_kernels_q5_0.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "n",
+            "source": "dim:n"
+          },
+          {
+            "name": "s",
+            "cast": "float *",
+            "source": "output:s",
+            "ports": [
+              "output:s"
+            ]
+          },
+          {
+            "name": "vx",
+            "cast": "const void *",
+            "source": "weight:vx",
+            "ports": [
+              "weight:vx"
+            ]
+          },
+          {
+            "name": "vy",
+            "cast": "const void *",
+            "source": "activation:vy",
+            "ports": [
+              "input:vy"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_neon_leaf_replay.py"
+        ],
+        "oracle": "Independent ARM reference in tests/test_v8_neon_leaf_replay.py::test_neon_leaf[vec_dot_q5_0_q8_0_neon]"
+      },
+      "name": "vec_dot_q5_0_q8_0_neon",
+      "_source_file": "vec_dot_q5_0_q8_0_neon.json"
+    },
+    {
+      "id": "vec_dot_q5_0_q8_0_neon_sdot",
+      "op": "dot",
+      "operation_interface": "dot.vec_dot_q5_0_q8_0_neon_sdot.v1",
+      "variant": "vec_dot_q5_0_q8_0_neon_sdot",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "vec_dot_q5_0_q8_0_neon_sdot",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q5_0",
+        "activation": "q8_0",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "vy",
+          "dtype": "q8_0",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "s",
+          "dtype": "fp32",
+          "shape": [
+            "1"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "vx",
+          "dtype": "q5_0",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "n"
+      ],
+      "params": [],
+      "impl": {
+        "abi_target": "armv8.2-dotprod",
+        "function": "vec_dot_q5_0_q8_0_neon_sdot",
+        "c_declaration": "void vec_dot_q5_0_q8_0_neon_sdot(int n, float *s, const void *vx, const void *vy);",
+        "sources": [
+          "src/kernels/gemm_kernels_q5_0.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "n",
+            "source": "dim:n"
+          },
+          {
+            "name": "s",
+            "cast": "float *",
+            "source": "output:s",
+            "ports": [
+              "output:s"
+            ]
+          },
+          {
+            "name": "vx",
+            "cast": "const void *",
+            "source": "weight:vx",
+            "ports": [
+              "weight:vx"
+            ]
+          },
+          {
+            "name": "vy",
+            "cast": "const void *",
+            "source": "activation:vy",
+            "ports": [
+              "input:vy"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_neon_leaf_replay.py"
+        ],
+        "oracle": "Independent ARM reference in tests/test_v8_neon_leaf_replay.py::test_neon_leaf[vec_dot_q5_0_q8_0_neon_sdot]"
+      },
+      "name": "vec_dot_q5_0_q8_0_neon_sdot",
+      "_source_file": "vec_dot_q5_0_q8_0_neon_sdot.json"
+    },
+    {
       "id": "vec_dot_q5_0_q8_0_ref",
       "op": "dot",
       "operation_interface": "dot.q5_0.q8_0.dense.v1",
@@ -287713,6 +288151,126 @@
       },
       "name": "vec_dot_q8_0_q8_0_avx2",
       "_source_file": "vec_dot_q8_0_q8_0_avx2.json"
+    },
+    {
+      "id": "vec_dot_q8_0_q8_0_neon",
+      "op": "dot",
+      "operation_interface": "dot.vec_dot_q8_0_q8_0_neon.v1",
+      "variant": "vec_dot_q8_0_q8_0_neon",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "vec_dot_q8_0_q8_0_neon",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q8_0",
+        "activation": "q8_0",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "vy",
+          "dtype": "q8_0",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "s",
+          "dtype": "fp32",
+          "shape": [
+            "1"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "vx",
+          "dtype": "q8_0",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "n"
+      ],
+      "params": [],
+      "impl": {
+        "abi_target": "armv8.2-dotprod",
+        "function": "vec_dot_q8_0_q8_0_neon",
+        "c_declaration": "void vec_dot_q8_0_q8_0_neon(int n, float *s, const void *vx, const void *vy);",
+        "sources": [
+          "src/kernels/gemm_kernels_q8_0.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "n",
+            "source": "dim:n"
+          },
+          {
+            "name": "s",
+            "cast": "float *",
+            "source": "output:s",
+            "ports": [
+              "output:s"
+            ]
+          },
+          {
+            "name": "vx",
+            "cast": "const void *",
+            "source": "weight:vx",
+            "ports": [
+              "weight:vx"
+            ]
+          },
+          {
+            "name": "vy",
+            "cast": "const void *",
+            "source": "activation:vy",
+            "ports": [
+              "input:vy"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_neon_leaf_replay.py"
+        ],
+        "oracle": "Independent ARM reference in tests/test_v8_neon_leaf_replay.py::test_neon_leaf[vec_dot_q8_0_q8_0_neon]"
+      },
+      "name": "vec_dot_q8_0_q8_0_neon",
+      "_source_file": "vec_dot_q8_0_q8_0_neon.json"
     },
     {
       "id": "vec_dot_q8_0_q8_0_ref",

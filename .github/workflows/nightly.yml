@@ -300,7 +300,7 @@ jobs:
       - name: Provide LP64 CBLAS for the checked TabPFN projection
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y libblas3
+          sudo apt-get install -y libblas3 gcc-aarch64-linux-gnu libc6-dev-arm64-cross qemu-user
           python -c "import ctypes, ctypes.util; ctypes.CDLL(ctypes.util.find_library('blas')).cblas_sgemm"
 
       - name: Install Python dependencies
