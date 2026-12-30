@@ -22,6 +22,27 @@ static int sample_argmax(const float *logits, int vocab_size) {
     return best;
 }
 
+int ck_greedy_replay_v8(const float *seed, int vocab_size, int count,
+                        ck_next_logits_v8 next, void *user,
+                        const int *stops, int nstops, int *tokens) {
+    if (!seed || vocab_size < 1 || count < 1 || !tokens || nstops < 0 ||
+        (nstops && !stops) || (count > 1 && !next))
+        return -1;
+    const float *logits = seed;
+    for (int i = 0; i < count; ++i) {
+        for (int j = 0; j < vocab_size; ++j)
+            if (!isfinite(logits[j])) return -1;
+        tokens[i] = sample_argmax(logits, vocab_size);
+        for (int j = 0; j < nstops; ++j)
+            if (tokens[i] == stops[j]) return i + 1;
+        if (i + 1 < count) {
+            logits = next(tokens[i], user);
+            if (!logits) return -1;
+        }
+    }
+    return count;
+}
+
 static int compare_candidates_descending(const void *left, const void *right) {
     const CKSampleCandidateV8 *a = (const CKSampleCandidateV8 *)left;
     const CKSampleCandidateV8 *b = (const CKSampleCandidateV8 *)right;

@@ -14,6 +14,7 @@ REDUCTION_POLICY = POLICY["steps"]
 
 # Stable identifiers and search terms. Read descriptions and arguments from source.
 TOPICS = {
+    "text_precision": "qwen gemma nemotron residual sensitivity precision replay",
     "precision_sensitivity": "vision deit quantization activation sensitivity layernorm fp32 qdq",
     "decoder_pytorch": "pytorch transformers generic decoder text activations first divergence",
     "numerical_parity": "compare manifest first divergence tolerances",
@@ -31,6 +32,7 @@ TOPICS = {
     "ck_persistent_replay": "decode cache",
 }
 EXAMPLES = {
+    "text_precision": "MODEL_DIR --out text-probe.json",
     "precision_sensitivity": "--dataset pilot.npz --weights model.safetensors --out report",
     "decoder_pytorch": "--checkpoint CHECKPOINT --runtime RUNTIME --call-ir CALL.json "
                        "--token-ids TOKENS.json --output-dir OUT",
@@ -80,7 +82,7 @@ def inventory(root=ROOT):
                if path.name != Path(__file__).name]
     entries.extend(describe(root, path.relative_to(root))
                    for path in sorted((root / "tests").glob("xray_*_v8.py")))
-    for path in ("benchmarks/xray_kv_decode.py", "benchmarks/xray_precision_sensitivity_v8.py",
+    for path in ("benchmarks/xray_text_precision.py", "benchmarks/xray_kv_decode.py", "benchmarks/xray_precision_sensitivity_v8.py",
                   "scripts/test_llamacpp_xray_callback_v8.py"):
         if (root / path).is_file():
             entries.append(describe(root, Path(path)))

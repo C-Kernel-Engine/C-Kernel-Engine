@@ -12,6 +12,14 @@ class DispatchDecisionTests(unittest.TestCase):
         self.panel = [dict(id=str(i + 3), seconds=1., forecast=1., qualified=True, ratio=1., clear=True)
                       for i in range(3)]
 
+    def test_trial_cohort_must_match_the_adapter(self):
+        from benchmarks.runtime_ledger import require_trial_metadata
+
+        require_trial_metadata({"family": "q4-dispatch-0"}, family="q4-dispatch-0")
+        for trial in ({}, {"family": "q4-dispatch-1"}):
+            with self.assertRaisesRegex(ValueError, "family"):
+                require_trial_metadata(trial, family="q4-dispatch-0")
+
     def test_order_independent(self):
         result = decide(self.control, self.panel)
         self.assertEqual(result['status'], 'panel_candidate')

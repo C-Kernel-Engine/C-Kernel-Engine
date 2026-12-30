@@ -265,7 +265,7 @@ def audit(report, platform_reports=()):
     ids = {k["id"] for k in kernels}
     if not contracts or contracts.keys() - ids or len(ids) != len(kernels):
         raise ValueError("Empty contracts, orphaned oracle or duplicate kernel ID")
-    # Packed weight adjoints are runtime entry points without v8 provider maps.
+    # Keep independent NumPy matrix checks in addition to the mapped PyTorch cases.
     adjoints = {}
     for dtype in ("q4_k", "q5_0", "q8_0"):
         symbol = f"gemv_{dtype}_backward"

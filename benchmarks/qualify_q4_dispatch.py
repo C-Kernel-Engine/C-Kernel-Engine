@@ -10,7 +10,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from benchmarks import runtime_ledger as ledger
 from benchmarks.plan_projection_cpu import replay
-from benchmarks.rebuild_q8_plan import read
+from benchmarks.runtime_ledger import read_trial as read
 from version.v8.scripts.scheduler_cost_v8 import POLICY
 
 
@@ -60,11 +60,12 @@ def qualify(path, keys, adapters):
             ctx, sample = report['context'], target['context']
             build = ctx['builds']['cke']
             mode = adapters.index(build['binary'])
-            if (report['family'] != f'q4-dispatch-{mode}' or ctx.get('scheduler') != POLICY
+            ledger.require_trial_metadata(report, family=f'q4-dispatch-{mode}')
+            if (ctx.get('scheduler') != POLICY
                     or target['verified'] is not True or sample['activation'] != 'fp32'
                     or len(ctx['affinity']) != 1):
                 raise ValueError('unverified or incompatible Q4 dispatch measurement')
-            identity = {k: v for k, v in ctx.items() if k not in ('shape', 'measured_utc', 'builds')}
+            identity = {k: v for k, v in ctx.items() if k not in ('shape', 'measured_utc', 'builds', 'prime_ids')}
             identity['builds'] = dict(ctx['builds'], cke=dict(library=build['library']))
             if scope is not None and identity != scope:
                 raise ValueError('mixed hosts, builds or planner settings')

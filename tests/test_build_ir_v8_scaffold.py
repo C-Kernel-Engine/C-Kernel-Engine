@@ -155,10 +155,16 @@ class BuildIrV8ScaffoldTests(unittest.TestCase):
                         "rope_qk": "rope_forward_qk_pairwise_llama_cpu",
                     })
                 if name == "qwen3":
-                    self.assertEqual(v8_doc["contract"].pop("chat_contract_by_template_sha256"), {
-                        "57f1fd00f0013a2be96aa79b857391f27e23df5b5f847072b524c897e24d0361":
-                            {"tool_protocol": "chatml_json_v1"},
+                    variants = v8_doc["contract"].pop("chat_contract_by_template_sha256")
+                    self.assertEqual(set(variants), {
+                        "57f1fd00f0013a2be96aa79b857391f27e23df5b5f847072b524c897e24d0361",
+                        "87a2728cb8dc9fe424d624542f6060ec05a1d285ebbec578bb078900e33396b5",
                     })
+                    for contract in variants.values():
+                        self.assertEqual(contract, {
+                            "tool_protocol": "chatml_json_v1",
+                            "last_user_prefix_by_thinking_mode": {"visible": "", "suppressed": ""},
+                        })
                 if name == "qwen35":
                     # v8 selects these serving overrides by exact template digest.
                     # Check every override before comparing the inherited graph.
