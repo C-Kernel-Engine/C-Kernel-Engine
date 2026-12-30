@@ -109,11 +109,11 @@ static int tensor(Reader *r, Targets *t) {
         const struct ck_tzf_binding *packed = bsearch(key, t->bindings, t->count,
                                                      sizeof(*packed), compare_key);
         if (!packed) return 0;
-        if (rank != 2 || bits != 4 || group != 64) return -1;
+        if (bits == 4 ? (rank != 2 || group != 64) : (group != width)) return -1;
         strcpy(key + name.size, ":scale");
         const struct ck_tzf_binding *scale = bsearch(key, t->bindings, t->count,
                                                     sizeof(*scale), compare_key);
-        uint8_t *dst = claim(t, packed, CK_TZF_CODES, bytes);
+        uint8_t *dst = claim(t, packed, bits == 4 ? CK_TZF_CODES : CK_TZF_I8, bytes);
         float *out = (float *)claim(t, scale, CK_TZF_FLOAT, groups * 4);
         if (!dst || !out) return -1;
         memcpy(dst, codes, bytes);

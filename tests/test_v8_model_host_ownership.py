@@ -28,7 +28,9 @@ class OwnershipReportTests(unittest.TestCase):
             root = Path(temp)
             files = {
                 "reports/model_host_reviews.json": {},
-                "circuits/future_model.json": {"block_types": {
+                "circuits/future_model.json": {"tensor_blocks_version": 1,
+                    "variants": {"other": {"providers": {"unknown": "unregistered"}}},
+                    "block_types": {
                     "x": {"op": "x", "kernel": "unknown"},
                     "y": {"instructions": [
                         {"use": "x", "bind": {}},
@@ -44,7 +46,7 @@ class OwnershipReportTests(unittest.TestCase):
                 path.write_text(json.dumps(data))
             group = inventory(root)["families"]["future_model"]
             self.assertEqual(group["reviews"], [])
-            self.assertEqual(group["unresolved_kernel_ids"], {"future_model": ["unknown", "unmapped"]})
+            self.assertEqual(group["unresolved_kernel_ids"], {"future_model": ["unknown", "unmapped", "unregistered"]})
             with patch.object(ownership, "inventory", return_value=inventory(root)), patch(
                 "sys.argv", ["report_model_host_ownership_v8.py", "--check"]
             ), self.assertRaisesRegex(SystemExit, "future_model: unresolved explicit kernel unknown"):

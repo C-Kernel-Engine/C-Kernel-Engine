@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 937,
+      "total": 946,
       "by_op": {
         "activation_train_bf16_backward": 1,
         "activation_train_bf16_forward": 1,
@@ -480,7 +480,7 @@
         "swiglu_bf16_checked": 1,
         "tanh_strided_checked": 2,
         "tensor_axis": 1,
-        "tensor_biasnorm": 1,
+        "tensor_biasnorm": 2,
         "tensor_binary": 1,
         "tensor_bypass": 1,
         "tensor_channel_copy": 1,
@@ -495,14 +495,17 @@
         "tensor_mm": 1,
         "tensor_pick": 1,
         "tensor_pool": 1,
-        "tensor_pool_logits": 1,
+        "tensor_pool_logits": 2,
+        "tensor_q4_a8": 1,
+        "tensor_q8_a8": 1,
         "tensor_relative_probs": 1,
         "tensor_select": 1,
-        "tensor_split_gate": 1,
-        "tensor_swoosh": 1,
-        "tensor_tanh": 1,
+        "tensor_split_gate": 2,
+        "tensor_swoosh": 2,
+        "tensor_tanh": 2,
         "tensor_transducer_step": 1,
         "tensor_unary": 1,
+        "tensor_window_probs": 2,
         "threshold_rows_checked": 1,
         "token_head_layout_checked": 2,
         "token_span_mean_backward_checked": 2,
@@ -198988,6 +198991,181 @@
       "_source_file": "tensor_biasnorm_f32_checked.json"
     },
     {
+      "id": "tensor_biasnorm_poly_f32_checked",
+      "op": "tensor_biasnorm",
+      "operation_interface": "tensor.biasnorm.fp32.v1",
+      "variant": "checked_polynomial",
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "a",
+          "dtype": "fp32",
+          "shape": [
+            "A_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "BIAS_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "log_scale",
+          "dtype": "fp32",
+          "shape": [
+            "LOG_SCALE_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "OUTPUT_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "a_n",
+        "bias_n",
+        "log_scale_n",
+        "output_n"
+      ],
+      "impl": {
+        "function": "tensor_biasnorm_poly_f32_checked",
+        "c_declaration": "int tensor_biasnorm_poly_f32_checked(const float *a, const float *bias, const float *log_scale, float *output, size_t a_n, size_t bias_n, size_t log_scale_n, size_t output_n);",
+        "sources": [
+          "src/kernels/sequence_tensor_kernels.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "a",
+            "source": "activation:a",
+            "cast": "const float *",
+            "ports": [
+              "input:a"
+            ]
+          },
+          {
+            "name": "bias",
+            "source": "weight:bias",
+            "cast": "const float *",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "log_scale",
+            "source": "weight:log_scale",
+            "cast": "const float *",
+            "ports": [
+              "weight:log_scale"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float *",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "a_n",
+            "source": "dim:a_n"
+          },
+          {
+            "name": "bias_n",
+            "source": "dim:bias_n"
+          },
+          {
+            "name": "log_scale_n",
+            "source": "dim:log_scale_n"
+          },
+          {
+            "name": "output_n",
+            "source": "dim:output_n"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_sequence_tensors.py"
+        ]
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "tensor_biasnorm_poly_f32",
+          "status": "observed",
+          "phases": [
+            "prefill"
+          ],
+          "function": "tensor_biasnorm_poly_f32_checked",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
+      "name": "tensor_biasnorm_poly_f32_checked",
+      "_source_file": "tensor_biasnorm_poly_f32_checked.json"
+    },
+    {
       "id": "tensor_binary_f32_checked",
       "op": "tensor_binary",
       "operation_interface": "tensor.binary.fp32.v1",
@@ -201253,6 +201431,571 @@
       "_source_file": "tensor_pool_logits_f32_checked.json"
     },
     {
+      "id": "tensor_pool_logits_poly_f32_checked",
+      "op": "tensor_pool_logits",
+      "operation_interface": "tensor.pool.logits.fp32.v1",
+      "variant": "checked_polynomial",
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "a",
+          "dtype": "fp32",
+          "shape": [
+            "A_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "logits",
+          "dtype": "fp32",
+          "shape": [
+            "LOGITS_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "OUTPUT_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "a_n",
+        "logits_n",
+        "output_n",
+        "width"
+      ],
+      "impl": {
+        "function": "tensor_pool_logits_poly_f32_checked",
+        "c_declaration": "int tensor_pool_logits_poly_f32_checked(const float *a, const float *logits, float *output, size_t a_n, size_t logits_n, size_t output_n, size_t width);",
+        "sources": [
+          "src/kernels/sequence_tensor_kernels.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "a",
+            "source": "activation:a",
+            "cast": "const float *",
+            "ports": [
+              "input:a"
+            ]
+          },
+          {
+            "name": "logits",
+            "source": "weight:logits",
+            "cast": "const float *",
+            "ports": [
+              "weight:logits"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float *",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "a_n",
+            "source": "dim:a_n"
+          },
+          {
+            "name": "logits_n",
+            "source": "dim:logits_n"
+          },
+          {
+            "name": "output_n",
+            "source": "dim:output_n"
+          },
+          {
+            "name": "width",
+            "source": "dim:width"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_sequence_tensors.py"
+        ]
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "tensor_pool_logits_poly_f32",
+          "status": "observed",
+          "phases": [
+            "prefill"
+          ],
+          "function": "tensor_pool_logits_poly_f32_checked",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
+      "name": "tensor_pool_logits_poly_f32_checked",
+      "_source_file": "tensor_pool_logits_poly_f32_checked.json"
+    },
+    {
+      "id": "tensor_q4_a8_f32_checked",
+      "op": "tensor_q4_a8",
+      "operation_interface": "tensor.q4.a8.fp32.v1",
+      "variant": "checked_contiguous",
+      "quant": {
+        "weight": "i8",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "a",
+          "dtype": "fp32",
+          "shape": [
+            "A_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "codes",
+          "dtype": "i8",
+          "shape": [
+            "CODES_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "scale",
+          "dtype": "fp32",
+          "shape": [
+            "SCALE_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "BIAS_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "OUTPUT_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "a_n",
+        "codes_n",
+        "scale_n",
+        "bias_n",
+        "output_n",
+        "width"
+      ],
+      "impl": {
+        "function": "tensor_q4_a8_f32_checked",
+        "c_declaration": "int tensor_q4_a8_f32_checked(const float *a, const int8_t *codes, const float *scale, const float *bias, float *output, size_t a_n, size_t codes_n, size_t scale_n, size_t bias_n, size_t output_n, size_t width);",
+        "sources": [
+          "src/kernels/sequence_tensor_kernels.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "a",
+            "source": "activation:a",
+            "cast": "const float *",
+            "ports": [
+              "input:a"
+            ]
+          },
+          {
+            "name": "codes",
+            "source": "weight:codes",
+            "cast": "const int8_t *",
+            "ports": [
+              "weight:codes"
+            ]
+          },
+          {
+            "name": "scale",
+            "source": "weight:scale",
+            "cast": "const float *",
+            "ports": [
+              "weight:scale"
+            ]
+          },
+          {
+            "name": "bias",
+            "source": "weight:bias",
+            "cast": "const float *",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float *",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "a_n",
+            "source": "dim:a_n"
+          },
+          {
+            "name": "codes_n",
+            "source": "dim:codes_n"
+          },
+          {
+            "name": "scale_n",
+            "source": "dim:scale_n"
+          },
+          {
+            "name": "bias_n",
+            "source": "dim:bias_n"
+          },
+          {
+            "name": "output_n",
+            "source": "dim:output_n"
+          },
+          {
+            "name": "width",
+            "source": "dim:width"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_sequence_tensors.py"
+        ]
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "tensor_q4_a8_serial_f32",
+          "status": "observed",
+          "phases": [
+            "prefill"
+          ],
+          "function": "tensor_q4_a8_f32_checked",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
+      "name": "tensor_q4_a8_f32_checked",
+      "_source_file": "tensor_q4_a8_f32_checked.json"
+    },
+    {
+      "id": "tensor_q8_a8_f32_checked",
+      "op": "tensor_q8_a8",
+      "operation_interface": "tensor.q8.a8.fp32.v1",
+      "variant": "checked_contiguous",
+      "quant": {
+        "weight": "i8",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "a",
+          "dtype": "fp32",
+          "shape": [
+            "A_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "codes",
+          "dtype": "i8",
+          "shape": [
+            "CODES_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "scale",
+          "dtype": "fp32",
+          "shape": [
+            "SCALE_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "BIAS_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "OUTPUT_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "a_n",
+        "codes_n",
+        "scale_n",
+        "bias_n",
+        "output_n",
+        "width"
+      ],
+      "impl": {
+        "function": "tensor_q8_a8_f32_checked",
+        "c_declaration": "int tensor_q8_a8_f32_checked(const float *a, const int8_t *codes, const float *scale, const float *bias, float *output, size_t a_n, size_t codes_n, size_t scale_n, size_t bias_n, size_t output_n, size_t width);",
+        "sources": [
+          "src/kernels/sequence_tensor_kernels.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "a",
+            "source": "activation:a",
+            "cast": "const float *",
+            "ports": [
+              "input:a"
+            ]
+          },
+          {
+            "name": "codes",
+            "source": "weight:codes",
+            "cast": "const int8_t *",
+            "ports": [
+              "weight:codes"
+            ]
+          },
+          {
+            "name": "scale",
+            "source": "weight:scale",
+            "cast": "const float *",
+            "ports": [
+              "weight:scale"
+            ]
+          },
+          {
+            "name": "bias",
+            "source": "weight:bias",
+            "cast": "const float *",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float *",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "a_n",
+            "source": "dim:a_n"
+          },
+          {
+            "name": "codes_n",
+            "source": "dim:codes_n"
+          },
+          {
+            "name": "scale_n",
+            "source": "dim:scale_n"
+          },
+          {
+            "name": "bias_n",
+            "source": "dim:bias_n"
+          },
+          {
+            "name": "output_n",
+            "source": "dim:output_n"
+          },
+          {
+            "name": "width",
+            "source": "dim:width"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_sequence_tensors.py"
+        ]
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "tensor_q8_a8_serial_f32",
+          "status": "observed",
+          "phases": [
+            "prefill"
+          ],
+          "function": "tensor_q8_a8_f32_checked",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
+      "name": "tensor_q8_a8_f32_checked",
+      "_source_file": "tensor_q8_a8_f32_checked.json"
+    },
+    {
       "id": "tensor_relative_probs_f32_checked",
       "op": "tensor_relative_probs",
       "operation_interface": "tensor.relative.probs.fp32.v1",
@@ -201699,6 +202442,140 @@
       "_source_file": "tensor_split_gate_f32_checked.json"
     },
     {
+      "id": "tensor_split_gate_poly_f32_checked",
+      "op": "tensor_split_gate",
+      "operation_interface": "tensor.split.gate.fp32.v1",
+      "variant": "checked_polynomial",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "a",
+          "dtype": "fp32",
+          "shape": [
+            "A_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "OUTPUT_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "a_n",
+        "output_n",
+        "width",
+        "parts"
+      ],
+      "impl": {
+        "function": "tensor_split_gate_poly_f32_checked",
+        "c_declaration": "int tensor_split_gate_poly_f32_checked(const float *a, float *output, size_t a_n, size_t output_n, size_t width, size_t parts);",
+        "sources": [
+          "src/kernels/sequence_tensor_kernels.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "a",
+            "source": "activation:a",
+            "cast": "const float *",
+            "ports": [
+              "input:a"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float *",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "a_n",
+            "source": "dim:a_n"
+          },
+          {
+            "name": "output_n",
+            "source": "dim:output_n"
+          },
+          {
+            "name": "width",
+            "source": "dim:width"
+          },
+          {
+            "name": "parts",
+            "source": "dim:parts"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_sequence_tensors.py"
+        ]
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "tensor_split_gate_poly_f32",
+          "status": "observed",
+          "phases": [
+            "prefill"
+          ],
+          "function": "tensor_split_gate_poly_f32_checked",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "none",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
+      "name": "tensor_split_gate_poly_f32_checked",
+      "_source_file": "tensor_split_gate_poly_f32_checked.json"
+    },
+    {
       "id": "tensor_swoosh_f32_checked",
       "op": "tensor_swoosh",
       "operation_interface": "tensor.swoosh.fp32.v1",
@@ -201828,6 +202705,135 @@
       "_source_file": "tensor_swoosh_f32_checked.json"
     },
     {
+      "id": "tensor_swoosh_poly_f32_checked",
+      "op": "tensor_swoosh",
+      "operation_interface": "tensor.swoosh.fp32.v1",
+      "variant": "checked_polynomial",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "a",
+          "dtype": "fp32",
+          "shape": [
+            "A_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "OUTPUT_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "a_n",
+        "output_n",
+        "shift"
+      ],
+      "impl": {
+        "function": "tensor_swoosh_poly_f32_checked",
+        "c_declaration": "int tensor_swoosh_poly_f32_checked(const float *a, float *output, size_t a_n, size_t output_n, size_t shift);",
+        "sources": [
+          "src/kernels/sequence_tensor_kernels.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "a",
+            "source": "activation:a",
+            "cast": "const float *",
+            "ports": [
+              "input:a"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float *",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "a_n",
+            "source": "dim:a_n"
+          },
+          {
+            "name": "output_n",
+            "source": "dim:output_n"
+          },
+          {
+            "name": "shift",
+            "source": "dim:shift"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_sequence_tensors.py"
+        ]
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "tensor_swoosh_poly_f32",
+          "status": "observed",
+          "phases": [
+            "prefill"
+          ],
+          "function": "tensor_swoosh_poly_f32_checked",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "none",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
+      "name": "tensor_swoosh_poly_f32_checked",
+      "_source_file": "tensor_swoosh_poly_f32_checked.json"
+    },
+    {
       "id": "tensor_tanh_f32_checked",
       "op": "tensor_tanh",
       "operation_interface": "tensor.tanh.fp32.v1",
@@ -201950,6 +202956,130 @@
       ],
       "name": "tensor_tanh_f32_checked",
       "_source_file": "tensor_tanh_f32_checked.json"
+    },
+    {
+      "id": "tensor_tanh_poly_f32_checked",
+      "op": "tensor_tanh",
+      "operation_interface": "tensor.tanh.fp32.v1",
+      "variant": "checked_polynomial",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "a",
+          "dtype": "fp32",
+          "shape": [
+            "A_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "OUTPUT_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "a_n",
+        "output_n"
+      ],
+      "impl": {
+        "function": "tensor_tanh_poly_f32_checked",
+        "c_declaration": "int tensor_tanh_poly_f32_checked(const float *a, float *output, size_t a_n, size_t output_n);",
+        "sources": [
+          "src/kernels/sequence_tensor_kernels.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "a",
+            "source": "activation:a",
+            "cast": "const float *",
+            "ports": [
+              "input:a"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float *",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "a_n",
+            "source": "dim:a_n"
+          },
+          {
+            "name": "output_n",
+            "source": "dim:output_n"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_sequence_tensors.py"
+        ]
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "tensor_tanh_poly_f32",
+          "status": "observed",
+          "phases": [
+            "prefill"
+          ],
+          "function": "tensor_tanh_poly_f32_checked",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "none",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
+      "name": "tensor_tanh_poly_f32_checked",
+      "_source_file": "tensor_tanh_poly_f32_checked.json"
     },
     {
       "id": "tensor_transducer_step_f32_checked",
@@ -202217,6 +203347,394 @@
       },
       "name": "tensor_unary_f32_checked",
       "_source_file": "tensor_unary_f32_checked.json"
+    },
+    {
+      "id": "tensor_window_probs_f32_checked",
+      "op": "tensor_window_probs",
+      "operation_interface": "tensor.window.probs.fp32.v1",
+      "variant": "checked_contiguous",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "a",
+          "dtype": "fp32",
+          "shape": [
+            "A_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "b",
+          "dtype": "fp32",
+          "shape": [
+            "B_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "steps",
+          "dtype": "fp32",
+          "shape": [
+            "STEPS_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "OUTPUT_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "a_n",
+        "b_n",
+        "steps_n",
+        "output_n",
+        "rows",
+        "heads",
+        "qdim",
+        "pdim"
+      ],
+      "impl": {
+        "function": "tensor_window_probs_f32_checked",
+        "c_declaration": "int tensor_window_probs_f32_checked(const float *a, const float *b, const float *steps, float *output, size_t a_n, size_t b_n, size_t steps_n, size_t output_n, size_t rows, size_t heads, size_t qdim, size_t pdim);",
+        "sources": [
+          "src/kernels/sequence_tensor_kernels.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "a",
+            "source": "activation:a",
+            "cast": "const float *",
+            "ports": [
+              "input:a"
+            ]
+          },
+          {
+            "name": "b",
+            "source": "activation:b",
+            "cast": "const float *",
+            "ports": [
+              "input:b"
+            ]
+          },
+          {
+            "name": "steps",
+            "source": "activation:steps",
+            "cast": "const float *",
+            "ports": [
+              "input:steps"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float *",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "a_n",
+            "source": "dim:a_n"
+          },
+          {
+            "name": "b_n",
+            "source": "dim:b_n"
+          },
+          {
+            "name": "steps_n",
+            "source": "dim:steps_n"
+          },
+          {
+            "name": "output_n",
+            "source": "dim:output_n"
+          },
+          {
+            "name": "rows",
+            "source": "dim:rows"
+          },
+          {
+            "name": "heads",
+            "source": "dim:heads"
+          },
+          {
+            "name": "qdim",
+            "source": "dim:qdim"
+          },
+          {
+            "name": "pdim",
+            "source": "dim:pdim"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_sequence_tensors.py"
+        ]
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "tensor_window_probs_serial_f32",
+          "status": "observed",
+          "phases": [
+            "prefill"
+          ],
+          "function": "tensor_window_probs_f32_checked",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
+      "name": "tensor_window_probs_f32_checked",
+      "_source_file": "tensor_window_probs_f32_checked.json"
+    },
+    {
+      "id": "tensor_window_probs_poly_f32_checked",
+      "op": "tensor_window_probs",
+      "operation_interface": "tensor.window.probs.fp32.v1",
+      "variant": "checked_polynomial",
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "a",
+          "dtype": "fp32",
+          "shape": [
+            "A_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "b",
+          "dtype": "fp32",
+          "shape": [
+            "B_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "steps",
+          "dtype": "fp32",
+          "shape": [
+            "STEPS_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "OUTPUT_N"
+          ],
+          "layout": "flat",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "a_n",
+        "b_n",
+        "steps_n",
+        "output_n",
+        "rows",
+        "heads",
+        "qdim",
+        "pdim"
+      ],
+      "impl": {
+        "function": "tensor_window_probs_poly_f32_checked",
+        "c_declaration": "int tensor_window_probs_poly_f32_checked(const float *a, const float *b, const float *steps, float *output, size_t a_n, size_t b_n, size_t steps_n, size_t output_n, size_t rows, size_t heads, size_t qdim, size_t pdim);",
+        "sources": [
+          "src/kernels/sequence_tensor_kernels.c"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "a",
+            "source": "activation:a",
+            "cast": "const float *",
+            "ports": [
+              "input:a"
+            ]
+          },
+          {
+            "name": "b",
+            "source": "activation:b",
+            "cast": "const float *",
+            "ports": [
+              "input:b"
+            ]
+          },
+          {
+            "name": "steps",
+            "source": "activation:steps",
+            "cast": "const float *",
+            "ports": [
+              "input:steps"
+            ]
+          },
+          {
+            "name": "output",
+            "source": "output:output",
+            "cast": "float *",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "a_n",
+            "source": "dim:a_n"
+          },
+          {
+            "name": "b_n",
+            "source": "dim:b_n"
+          },
+          {
+            "name": "steps_n",
+            "source": "dim:steps_n"
+          },
+          {
+            "name": "output_n",
+            "source": "dim:output_n"
+          },
+          {
+            "name": "rows",
+            "source": "dim:rows"
+          },
+          {
+            "name": "heads",
+            "source": "dim:heads"
+          },
+          {
+            "name": "qdim",
+            "source": "dim:qdim"
+          },
+          {
+            "name": "pdim",
+            "source": "dim:pdim"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_sequence_tensors.py"
+        ]
+      },
+      "numerical_capabilities": [
+        {
+          "contract_id": "tensor_window_probs_poly_f32",
+          "status": "observed",
+          "phases": [
+            "prefill"
+          ],
+          "function": "tensor_window_probs_poly_f32_checked",
+          "explicit_selector": true,
+          "implementation": {
+            "isa_dispatch": "scalar",
+            "threading": {
+              "runtime": "serial",
+              "work_partition": [
+                "serial"
+              ],
+              "dispatch": [
+                "inline"
+              ],
+              "reduction_order_effect": "contract_defined"
+            }
+          },
+          "arithmetic": {
+            "partial_accumulator": "fp32",
+            "merge_order": "none",
+            "deterministic": true,
+            "thread_count_changes_arithmetic_order": false,
+            "split_strategy": "serial"
+          }
+        }
+      ],
+      "name": "tensor_window_probs_poly_f32_checked",
+      "_source_file": "tensor_window_probs_poly_f32_checked.json"
     },
     {
       "id": "threshold_rows_checked_f32",

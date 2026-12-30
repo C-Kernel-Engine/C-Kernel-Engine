@@ -87,7 +87,16 @@ def inventory(root=ROOT):
     for path in circuits:
         group = families[circuit_group(path.stem)]
         group["circuits"].append(path.stem)
-        kernels = set(explicit_kernels(json.loads(path.read_bytes()).get("block_types", {})))
+        document = json.loads(path.read_bytes())
+        kernels = set(explicit_kernels(document.get("block_types", {})))
+        if document.get("tensor_blocks_version"):
+            for variant in document.get("variants", {}).values():
+                kernels.update(explicit_kernels(variant.get("block_types", {})))
+                kernels.update(variant.get("providers", {}).values())
+                if "pcm_kernel" in variant.get("stream", {}):
+                    kernels.add(variant["stream"]["pcm_kernel"])
+            if "audio_kernel" in document.get("frontend", {}):
+                kernels.add(document["frontend"]["audio_kernel"])
         explicit.update(kernels)
         if kernels - mapped:
             group["unresolved_kernel_ids"][path.stem] = sorted(kernels - mapped)

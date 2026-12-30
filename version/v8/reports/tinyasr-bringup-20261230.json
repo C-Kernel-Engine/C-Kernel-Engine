@@ -1,7 +1,7 @@
 {
   "date": "2026-12-30",
   "execution_record": "version/v8/testing/execution/tinyasr.json",
-  "scope": "One-second English greedy recognition through a single generated C request.",
+  "scope": "Independent English windows and continuous fixed-language greedy streams in generated C.",
   "checkpoint_metadata": {
     "repository": "TelegramMessenger/TinyASR",
     "revision": "0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239",
@@ -118,6 +118,30 @@
       "final_median_ms": 295.805,
       "final_p95_ms": 296.38,
       "comparison": "Identical saved embedding, stacks, encoder and token arrays on the six windows."
+    }
+  },
+  "streaming": {
+    "fixtures": "version/v8/test_assets/tzf3_stream/reference.json",
+    "input": "16 kHz mono signed PCM16 LE or WAV",
+    "first_samples": 7320,
+    "hop_samples": 5120,
+    "chunks": 106,
+    "matched_nonblank_id_and_frame": {
+      "int8": 134,
+      "fp32": 134
+    },
+    "bit_exact_encoder_elements_int8_x86": 434176,
+    "limits": "One recorded English clip and three synthetic clips. No WER, language identification or midstream switching claim.",
+    "timing": {
+      "cpu": "AMD Ryzen 9 9950X3D",
+      "threads": 1,
+      "scope": "INT8 activations. Per clip, one warmup then three process launches including archive and WAV loading and text rendering. Warm filesystem cache. No diagnostic dump.",
+      "median_seconds": {
+        "en": 1.3232,
+        "es": 1.6736,
+        "it": 0.8187,
+        "pt": 1.7823
+      }
     }
   }
 }

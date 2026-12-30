@@ -3,7 +3,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-enum ck_tzf_storage { CK_TZF_FLOAT, CK_TZF_CODES, CK_TZF_ZERO };
+enum ck_tzf_storage { CK_TZF_FLOAT, CK_TZF_CODES, CK_TZF_ZERO, CK_TZF_I8 };
 struct ck_tzf_binding {
     const char *key;
     size_t offset, bytes;

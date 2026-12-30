@@ -1353,6 +1353,224 @@
     "zeros16": ["fp32", 16],
     "zeros32": ["fp32", 32]
   },
+  "variants": {
+    "stream": {
+      "prefix": "kaldi_fbank_16k_47",
+      "inputs": {"pcm":7480,"step_count":1,"language_id":1,"piece_ids":2080},
+      "outputs": ["enc","tokens"],
+      "drop_weights": ["initial_state"],
+      "stream": {"pcm_kernel":"audio_pcm_s16_to_mono_f32","hop":5120,"reflect":160,"tail":16000,"flush":200,"step_input":"step_count","language_input":"language_id","piece_input":"piece_ids","languages":{"en":{"index":0,"ranges":[[0,1056],[32,1056]]},"es":{"index":1,"ranges":[[0,1056],[1056,2080]]},"it":{"index":2,"ranges":[[0,1056],[2080,3104]]},"pt":{"index":3,"ranges":[[0,1056],[3104,4128]]}}},
+      "contracts": {"tensor_window_probs":{"op":"tensor_window_probs","template_ops":["tensor_window_probs"],"phases":{"prefill":{"contract_id":"tensor_window_probs_serial_f32","validation":"observed","evidence":"version/v8/kernel_maps/tensor_window_probs_f32_checked.json"}},"checkpoint":{"id":"zipformer_1s.tensor_window_probs.output","producer":"tensor_window_probs","logical_layout":"flat","axis_names":["element"]},"operation_interface":"tensor.window.probs.fp32.v1"}},
+      "omit_contracts": ["tensor_relative_probs"],
+      "block_types": {
+        "encoder": {"instructions":[
+          ["features","tensor_expand_f32_checked",[45,80],["output"],[1,80,3600,1,1,0,1,0,1,0,1,0,1,0]],
+          ["w0","tensor_constant_f32_checked",[8,1,3,3],["encoder_embed.conv.0.weight"],[]],
+          ["b0","tensor_constant_f32_checked",[8],["encoder_embed.conv.0.bias"],[]],
+          ["conv0","tensor_conv_f32_checked",[8,43,80],["features","w0","b0"],[1,1,45,80,8,3,3,1,1,0,1,1]],
+          ["s0","tensor_swoosh_f32_checked",[8,43,80],["conv0"],[1]],
+          ["w1","tensor_constant_f32_checked",[32,8,3,3],["encoder_embed.conv.4.weight"],[]],
+          ["b1","tensor_constant_f32_checked",[32],["encoder_embed.conv.4.bias"],[]],
+          ["tap1","tensor_expand_f32_checked",[819,72],["s0"],[5,0,21,160,39,2,3,80,3,1,8,3440,1,0]],
+          ["tap_filter","tensor_expand_f32_checked",[32,72],["w1"],[3,0,32,72,9,1,8,9,1,0,1,0,1,0]],
+          ["tap_projection","tensor_conv_f32_checked",[819,32],["tap1","tap_filter","b1"],[819,72,1,1,32,1,1,1,1,0,0,1]],
+          ["conv1","tensor_expand_f32_checked",[32,819],["tap_projection"],[2,0,32,1,819,32,1,0,1,0,1,0,1,0]],
+          ["s1","tensor_swoosh_f32_checked",[32,21,39],["conv1"],[1]],
+          {"use":"spatial","bind":{}},
+          ["s2","tensor_swoosh_f32_checked",[128,19,19],["conv2"],[1]],
+          {"state":"past_stem","shape":[128,3,19],"next":"next_stem"},
+          ["stem_window","tensor_join_f32_checked",[128,22,19],["past_stem","s2"],[128]],
+          ["next_stem","tensor_expand_f32_checked",[128,3,19],["s2"],[2,247,128,361,57,1,1,0,1,0,1,0,1,0]],
+          ["center_stem","tensor_expand_f32_checked",[128,16,19],["s2"],[2,0,128,361,304,1,1,0,1,0,1,0,1,0]],
+          ["dw","tensor_constant_f32_checked",[128,7,7],["encoder_embed.convnext.depthwise_conv.weight"],[]],
+          ["db","tensor_constant_f32_checked",[128],["encoder_embed.convnext.depthwise_conv.bias"],[]],
+          ["depth","tensor_conv_f32_checked",[128,16,19],["stem_window","dw","db"],[1,128,22,19,128,7,7,1,1,0,3,128]],
+          {"use":"pointwise","bind":{}},
+          ["stem_residual","tensor_binary_f32_checked",[128,16,19],["project","center_stem"],[1]],
+          ["tf","tensor_expand_f32_checked",[16,19,128],["stem_residual"],[3,0,16,19,19,1,128,304,1,0,1,0,1,0]],
+          ["ow","tensor_constant_f32_checked",[192,2432],["encoder_embed.out.weight"],[]],
+          ["wt","tensor_expand_f32_checked",[192,19,128],["ow"],[3,0,192,2432,19,1,128,19,1,0,1,0,1,0]],
+          ["ob","tensor_constant_f32_checked",[192],["encoder_embed.out.bias"],[]],
+          ["pre_norm","tensor_conv_f32_checked",[16,192],["tf","wt","ob"],[16,2432,1,1,192,1,1,1,1,0,0,1]],
+          ["norm","tensor_biasnorm_f32_checked",[16,192],["pre_norm","encoder_embed.out_norm.bias","encoder_embed.out_norm.log_scale"],[]],
+          ["languages","tensor_constant_f32_checked",[16,192],["lang_embed.weight"],[]],
+          ["lang_row","tensor_pick_f32_checked",[192],["languages","language_id"],[1,16,192]],
+          ["language","tensor_expand_f32_checked",[16,192],["lang_row"],[2,0,16,0,192,1,1,0,1,0,1,0,1,0]],
+          ["embedding","tensor_binary_f32_checked",[16,192],["norm","language"],[1]],
+          {"use":"stack0","bind":{"d":192,"t":16,"np":159,"heads":4,"q":272,"p":16,"v":48,"hid":144,"twice":288,"triple":432,"ff1":384,"ff2":512,"ff3":640,"s":0,"path":"encoder.encoders.0.layers","left":128,"keys":144,"full":287,"half":15,"span":31}},
+          {"use":"stack2","bind":{"d":256,"t":8,"np":79,"heads":4,"q":272,"p":16,"v":48,"hid":192,"twice":384,"triple":576,"ff1":576,"ff2":768,"ff3":960,"s":1,"path":"encoder.encoders.1.encoder.layers","in":"stack0","prev":192,"ds":2,"left":64,"keys":72,"full":143,"half":15,"span":23}},
+          {"use":"stack3","bind":{"d":384,"t":4,"np":39,"heads":4,"q":272,"p":16,"v":48,"hid":288,"twice":576,"triple":864,"ff1":768,"ff2":1024,"ff3":1280,"s":2,"path":"encoder.encoders.2.encoder.layers","in":"stack1","prev":256,"ds":4,"left":32,"keys":36,"full":71,"half":7,"span":11}},
+          {"use":"stack3","bind":{"d":512,"t":2,"np":19,"heads":8,"q":544,"p":32,"v":96,"hid":384,"twice":768,"triple":1152,"ff1":1152,"ff2":1536,"ff3":1920,"s":3,"path":"encoder.encoders.3.encoder.layers","in":"stack2","prev":384,"ds":8,"left":16,"keys":18,"full":35,"half":7,"span":9}},
+          {"use":"stack3","bind":{"d":384,"t":4,"np":39,"heads":4,"q":272,"p":16,"v":48,"hid":288,"twice":576,"triple":864,"ff1":768,"ff2":1024,"ff3":1280,"s":4,"path":"encoder.encoders.4.encoder.layers","in":"stack3","prev":512,"ds":4,"left":32,"keys":36,"full":71,"half":7,"span":11}},
+          {"use":"stack2","bind":{"d":256,"t":8,"np":79,"heads":4,"q":272,"p":16,"v":48,"hid":192,"twice":384,"triple":576,"ff1":576,"ff2":768,"ff3":960,"s":5,"path":"encoder.encoders.5.encoder.layers","in":"stack4","prev":384,"ds":2,"left":64,"keys":72,"full":143,"half":15,"span":23}},
+          ["tail4","tensor_expand_f32_checked",[16,128],["stack4"],[2,256,16,384,128,1,1,0,1,0,1,0,1,0]],
+          ["tail3","tensor_expand_f32_checked",[16,128],["stack3"],[2,384,16,512,128,1,1,0,1,0,1,0,1,0]],
+          ["tails","tensor_join_f32_checked",[16,256],["tail4","tail3"],[16]],
+          ["combined","tensor_join_f32_checked",[16,512],["stack5","tails"],[16]],
+          ["enc","tensor_pool_logits_f32_checked",[8,512],["combined","encoder.downsample_output.bias"],[512]],
+          ["embedding_table","tensor_constant_f32_checked",[4128,512],["decoder.embedding.weight"],[]],
+          ["predict_filter","tensor_constant_f32_checked",[512,4,2],["decoder.conv.weight"],[]],
+          ["predict_bias","tensor_constant_f32_checked",[512],["zero512"],[]],
+          {"use":"head_params","bind":{}},
+          ["all_vocab","tensor_constant_f32_checked",[4128,512],["joiner.output_linear.weight"],[]],
+          ["all_bias","tensor_constant_f32_checked",[4128],["joiner.output_linear.bias"],[]],
+          ["vocab","tensor_pick_f32_checked",[2080,512],["all_vocab","piece_ids"],[1,4128,512]],
+          ["vb","tensor_pick_f32_checked",[2080],["all_bias","piece_ids"],[1,4128,1]],
+          {"use":"acoustic","bind":{}},
+          {"state":"start","shape":[27],"next":"state23"},
+          {"use":"symbol","repeat":24,"carry":["start","state{i}"],"bind":{}},
+          ["tokens","tensor_expand_f32_checked",[24],["state23"],[1,3,24,1,1,0,1,0,1,0,1,0,1,0]]
+        ]},
+        "symbol": {"instructions":[
+          ["ctx{i}","tensor_expand_f32_checked",[2],["$carry"],[1,0,2,1,1,0,1,0,1,0,1,0,1,0]],
+          ["rows{i}","tensor_pick_f32_checked",[2,512],["embedding_table","ctx{i}"],[1,4128,512]],
+          ["channels{i}","tensor_expand_f32_checked",[512,2],["rows{i}"],[2,0,512,1,2,512,1,0,1,0,1,0,1,0]],
+          ["pred{i}","tensor_conv_f32_checked",[512],["channels{i}","predict_filter","predict_bias"],[1,512,1,2,512,1,2,1,1,0,0,128]],
+          ["relu{i}","tensor_unary_f32_checked",[512],["pred{i}"],[4]],
+          {"use":"prediction","bind":{}},
+          ["frame{i}","tensor_expand_f32_checked",[512],["ep"],[1,{"scale":512,"divisor":3,"value":"$i"},512,1,1,0,1,0,1,0,1,0,1,0]],
+          ["joint{i}","tensor_binary_f32_checked",[512],["frame{i}","dec{i}"],[1]],
+          ["joiner{i}","tensor_tanh_f32_checked",[512],["joint{i}"],[]],
+          ["scores{i}","tensor_conv_f32_checked",[2080],["joiner{i}","vocab","vb"],[1,512,1,1,2080,1,1,1,1,0,0,1]],
+          ["local{i}","tensor_axis_f32_checked",[1],["scores{i}"],[1,2080,1,3]],
+          ["best{i}","tensor_pick_f32_checked",[1],["piece_ids","local{i}"],[1,2080,1]],
+          ["state{i}","tensor_transducer_step_f32_checked",[27],["$carry","best{i}"],[2,3,"$i",4128]]
+        ]},
+        "stack0": {"instructions":[
+          ["fullpos{s}","tensor_log_position_f32_checked",["$full",48],[],[48]],
+          ["pos0","tensor_expand_f32_checked",["$np",48],["fullpos{s}"],[2,0,"$np",48,48,1,1,0,1,0,1,0,1,0]],
+          {"use":"layer","bind":{"x":"embedding","l":"z00","k":"{path}.0","y":"z00out"}},
+          {"use":"layer","bind":{"x":"z00out","l":"z01","k":"{path}.1","y":"stack0"}}
+        ]},
+        "first_two": {"instructions":[
+          ["skip{s}","tensor_channel_copy_f32_checked",[16,"$d"],["$in"],["$prev","$d",1]],
+          ["pooled{s}","tensor_pool_logits_f32_checked",["$t","$d"],["skip{s}","encoder.encoders.{s}.downsample.bias"],["$d"]],
+          ["fullpos{s}","tensor_log_position_f32_checked",["$full",48],[],[48]],
+          ["pos{s}","tensor_expand_f32_checked",["$np",48],["fullpos{s}"],[2,0,"$np",48,48,1,1,0,1,0,1,0,1,0]],
+          {"use":"layer","bind":{"x":"pooled{s}","l":"z{s}0","k":"{path}.0","y":"z{s}0out"}},
+          {"use":"layer","bind":{"x":"z{s}0out","l":"z{s}1","k":"{path}.1","y":"z{s}1out"}}
+        ]},
+        "upsample": {"instructions":[
+          ["up{s}","tensor_channel_copy_f32_checked",[16,"$d"],["$src"],["$d","$d","$ds"]],
+          ["stack{s}","tensor_bypass_f32_checked",[16,"$d"],["skip{s}","up{s}","encoder.encoders.{s}.out_combiner.bypass_scale"],[]]
+        ]},
+        "layer": {"instructions":[
+          {"use":"query","bind":{}},
+          ["{l}p","tensor_group4_f32_checked",["$np","$p"],["pos{s}","{k}.self_attn_weights.linear_pos.weight:codes","{k}.self_attn_weights.linear_pos.weight:scale","zeros{p}"],[48]],
+          {"state":"{l}qpast","shape":["$left","$q"],"next":"{l}qwindow"},
+          ["{l}qwindow","tensor_join_f32_checked",["$keys","$q"],["{l}qpast","{l}q"],[1]],
+          ["{l}probs","tensor_window_probs_f32_checked",["$heads","$t","$keys"],["{l}qwindow","{l}p","step_count"],["$t","$heads",32,4]],
+          {"use":"ff","bind":{"src":"$x","id":"{l}f1","w":"{k}.feed_forward1","n":"$ff1"}},
+          {"use":"nonlinear","bind":{"src":"{l}f1","id":"{l}nl","w":"{k}.nonlin_attention","n":"$hid"}},
+          {"use":"attention","bind":{"src":"{l}nl","id":"{l}a1","w":"{k}.self_attn1","n":"$v"}},
+          {"use":"conv","bind":{"src":"{l}a1","id":"{l}c1","w":"{k}.conv_module1","n":"$d"}},
+          {"use":"ff","bind":{"src":"{l}c1","id":"{l}f2","w":"{k}.feed_forward2","n":"$ff2"}},
+          ["{l}mid","tensor_bypass_f32_checked",["$t","$d"],["$x","{l}f2","{k}.bypass_mid.bypass_scale"],[]],
+          {"use":"attention","bind":{"src":"{l}mid","id":"{l}a2","w":"{k}.self_attn2","n":"$v"}},
+          {"use":"conv","bind":{"src":"{l}a2","id":"{l}c2","w":"{k}.conv_module2","n":"$d"}},
+          {"use":"ff","bind":{"src":"{l}c2","id":"{l}f3","w":"{k}.feed_forward3","n":"$ff3"}},
+          ["{l}norm","tensor_biasnorm_f32_checked",["$t","$d"],["{l}f3","{k}.norm.bias","{k}.norm.log_scale"],[]],
+          ["$y","tensor_bypass_f32_checked",["$t","$d"],["$x","{l}norm","{k}.bypass.bypass_scale"],[]]
+        ]},
+        "attention": {"instructions":[
+          {"use":"project_in","bind":{"parts":1}},
+          {"state":"{id}past","shape":["$left","$n"],"next":"{id}window"},
+          ["{id}window","tensor_join_f32_checked",["$keys","$n"],["{id}past","{id}in"],[1]],
+          ["{id}hidden","tensor_head_mix_f32_checked",["$t","$n"],["{id}window","{l}probs"],["$t","$heads"]],
+          {"use":"project_out","bind":{}}
+        ]},
+        "nonlinear": {"instructions":[
+          {"use":"project_in","bind":{"parts":3}},
+          ["{id}gate","tensor_split_gate_f32_checked",["$t","$n"],["{id}in"],["$n",3]],
+          {"state":"{id}past","shape":["$left","$n"],"next":"{id}window"},
+          ["{id}window","tensor_join_f32_checked",["$keys","$n"],["{id}past","{id}gate"],[1]],
+          ["{id}mix","tensor_head_mix_f32_checked",["$t","$n"],["{id}window","{l}probs"],["$t",1]],
+          ["{id}third","tensor_expand_f32_checked",["$t","$n"],["{id}in"],[3,"$twice","$t","$triple",1,0,"$n",1,1,0,1,0,1,0]],
+          ["{id}hidden","tensor_binary_f32_checked",["$t","$n"],["{id}mix","{id}third"],[3]],
+          {"use":"project_out","bind":{}}
+        ]},
+        "conv": {"instructions":[
+          {"use":"project_in","bind":{"parts":2}},
+          ["{id}gate","tensor_split_gate_f32_checked",["$t","$d"],["{id}in"],["$d",2]],
+          {"state":"{id}past","shape":["$half","$d"],"next":"{id}window"},
+          ["{id}window","tensor_join_f32_checked",["$span","$d"],["{id}past","{id}gate"],[1]],
+          ["{id}depth","tensor_edge_conv_f32_checked",["$t","$d"],["{id}window","{w}.depthwise_conv.causal_conv.weight","{w}.depthwise_conv.causal_conv.bias","{w}.depthwise_conv.chunkwise_conv.weight","{w}.depthwise_conv.chunkwise_conv.bias","{w}.depthwise_conv.chunkwise_conv_scale"],[]],
+          ["{id}hidden","tensor_swoosh_f32_checked",["$t","$d"],["{id}depth"],[1]],
+          {"use":"project_out","bind":{}}
+        ]},
+        "spatial": {"instructions":[
+          ["w2","tensor_constant_f32_checked",[128,32,3,3],["encoder_embed.conv.7.weight"],[]],
+          ["b2","tensor_constant_f32_checked",[128],["encoder_embed.conv.7.bias"],[]],
+          ["conv2","tensor_conv_f32_checked",[128,19,19],["s1","w2","b2"],[1,32,21,39,128,3,3,1,2,0,0,1]]
+        ]},
+        "pointwise": {"instructions":[
+          ["pw","tensor_constant_f32_checked",[384,128],["encoder_embed.convnext.pointwise_conv1.weight"],[]],
+          ["pb","tensor_constant_f32_checked",[384],["encoder_embed.convnext.pointwise_conv1.bias"],[]],
+          ["point","tensor_conv_f32_checked",[384,16,19],["depth","pw","pb"],[1,128,16,19,384,1,1,1,1,0,0,1]],
+          ["hidden","tensor_swoosh_f32_checked",[384,16,19],["point"],[4]],
+          ["pw2","tensor_constant_f32_checked",[128,384],["encoder_embed.convnext.pointwise_conv2.weight"],[]],
+          ["pb2","tensor_constant_f32_checked",[128],["encoder_embed.convnext.pointwise_conv2.bias"],[]],
+          ["project","tensor_conv_f32_checked",[128,16,19],["hidden","pw2","pb2"],[1,384,16,19,128,1,1,1,1,0,0,1]]
+        ]},
+        "head_params": {"instructions":[
+          ["epw","tensor_constant_f32_checked",[512,512],["joiner.encoder_proj.weight"],[]],
+          ["epb","tensor_constant_f32_checked",[512],["joiner.encoder_proj.bias"],[]],
+          ["dpw","tensor_constant_f32_checked",[512,512],["joiner.decoder_proj.weight"],[]],
+          ["dpb","tensor_constant_f32_checked",[512],["joiner.decoder_proj.bias"],[]]
+        ]},
+        "acoustic": {"instructions":[
+          ["ep","tensor_conv_f32_checked",[8,512],["enc","epw","epb"],[8,512,1,1,512,1,1,1,1,0,0,1]]
+        ]},
+        "prediction": {"instructions":[
+          ["dec{i}","tensor_conv_f32_checked",[512],["relu{i}","dpw","dpb"],[1,512,1,1,512,1,1,1,1,0,0,1]]
+        ]},
+        "query": {"instructions":[
+          ["{l}q","tensor_group4_f32_checked",["$t","$q"],["$x","{k}.self_attn_weights.in_proj.weight:codes","{k}.self_attn_weights.in_proj.weight:scale","{k}.self_attn_weights.in_proj.bias"],["$d"]]
+        ]}
+      }
+    },
+    "int8": {
+      "requires": "stream",
+      "providers": {"tensor_swoosh_f32_checked":"tensor_swoosh_poly_f32_checked","tensor_biasnorm_f32_checked":"tensor_biasnorm_poly_f32_checked","tensor_split_gate_f32_checked":"tensor_split_gate_poly_f32_checked","tensor_pool_logits_f32_checked":"tensor_pool_logits_poly_f32_checked","tensor_tanh_f32_checked":"tensor_tanh_poly_f32_checked","tensor_window_probs_f32_checked":"tensor_window_probs_poly_f32_checked"},
+      "contracts": {"tensor_swoosh":{"op":"tensor_swoosh","template_ops":["tensor_swoosh"],"phases":{"prefill":{"contract_id":"tensor_swoosh_poly_f32","validation":"observed","evidence":"version/v8/kernel_maps/tensor_swoosh_poly_f32_checked.json"}},"checkpoint":{"id":"zipformer_1s.tensor_swoosh.output","producer":"tensor_swoosh","logical_layout":"flat","axis_names":["element"]},"operation_interface":"tensor.swoosh.fp32.v1"},"tensor_biasnorm":{"op":"tensor_biasnorm","template_ops":["tensor_biasnorm"],"phases":{"prefill":{"contract_id":"tensor_biasnorm_poly_f32","validation":"observed","evidence":"version/v8/kernel_maps/tensor_biasnorm_poly_f32_checked.json"}},"checkpoint":{"id":"zipformer_1s.tensor_biasnorm.output","producer":"tensor_biasnorm","logical_layout":"flat","axis_names":["element"]},"operation_interface":"tensor.biasnorm.fp32.v1"},"tensor_split_gate":{"op":"tensor_split_gate","template_ops":["tensor_split_gate"],"phases":{"prefill":{"contract_id":"tensor_split_gate_poly_f32","validation":"observed","evidence":"version/v8/kernel_maps/tensor_split_gate_poly_f32_checked.json"}},"checkpoint":{"id":"zipformer_1s.tensor_split_gate.output","producer":"tensor_split_gate","logical_layout":"flat","axis_names":["element"]},"operation_interface":"tensor.split.gate.fp32.v1"},"tensor_pool_logits":{"op":"tensor_pool_logits","template_ops":["tensor_pool_logits"],"phases":{"prefill":{"contract_id":"tensor_pool_logits_poly_f32","validation":"observed","evidence":"version/v8/kernel_maps/tensor_pool_logits_poly_f32_checked.json"}},"checkpoint":{"id":"zipformer_1s.tensor_pool_logits.output","producer":"tensor_pool_logits","logical_layout":"flat","axis_names":["element"]},"operation_interface":"tensor.pool.logits.fp32.v1"},"tensor_tanh":{"op":"tensor_tanh","template_ops":["tensor_tanh"],"phases":{"prefill":{"contract_id":"tensor_tanh_poly_f32","validation":"observed","evidence":"version/v8/kernel_maps/tensor_tanh_poly_f32_checked.json"}},"checkpoint":{"id":"zipformer_1s.tensor_tanh.output","producer":"tensor_tanh","logical_layout":"flat","axis_names":["element"]},"operation_interface":"tensor.tanh.fp32.v1"},"tensor_window_probs":{"op":"tensor_window_probs","template_ops":["tensor_window_probs"],"phases":{"prefill":{"contract_id":"tensor_window_probs_poly_f32","validation":"observed","evidence":"version/v8/kernel_maps/tensor_window_probs_poly_f32_checked.json"}},"checkpoint":{"id":"zipformer_1s.tensor_window_probs.output","producer":"tensor_window_probs","logical_layout":"flat","axis_names":["element"]},"operation_interface":"tensor.window.probs.fp32.v1"},"tensor_q4_a8":{"op":"tensor_q4_a8","template_ops":["tensor_q4_a8"],"phases":{"prefill":{"contract_id":"tensor_q4_a8_serial_f32","validation":"observed","evidence":"version/v8/kernel_maps/tensor_q4_a8_f32_checked.json"}},"checkpoint":{"id":"zipformer_1s.tensor_q4_a8.output","producer":"tensor_q4_a8","logical_layout":"flat","axis_names":["element"]},"operation_interface":"tensor.q4.a8.fp32.v1"},"tensor_q8_a8":{"op":"tensor_q8_a8","template_ops":["tensor_q8_a8"],"phases":{"prefill":{"contract_id":"tensor_q8_a8_serial_f32","validation":"observed","evidence":"version/v8/kernel_maps/tensor_q8_a8_f32_checked.json"}},"checkpoint":{"id":"zipformer_1s.tensor_q8_a8.output","producer":"tensor_q8_a8","logical_layout":"flat","axis_names":["element"]},"operation_interface":"tensor.q8.a8.fp32.v1"}},
+      "block_types": {
+        "spatial": {"instructions":[
+          ["patches","tensor_expand_f32_checked",[361,288],["s1"],[5,0,19,39,19,2,32,819,3,39,3,1,1,0]],
+          ["spatial_proj","tensor_q8_a8_f32_checked",[361,128],["patches","encoder_embed.conv.7.weight:codes","encoder_embed.conv.7.weight:scale","encoder_embed.conv.7.bias"],[288]],
+          ["conv2","tensor_expand_f32_checked",[128,361],["spatial_proj"],[2,0,128,1,361,128,1,0,1,0,1,0,1,0]]
+        ]},
+        "pointwise": {"instructions":[
+          ["sites","tensor_expand_f32_checked",[304,128],["depth"],[2,0,304,1,128,304,1,0,1,0,1,0,1,0]],
+          ["point","tensor_q8_a8_f32_checked",[304,384],["sites","encoder_embed.convnext.pointwise_conv1.weight:codes","encoder_embed.convnext.pointwise_conv1.weight:scale","encoder_embed.convnext.pointwise_conv1.bias"],[128]],
+          ["hidden","tensor_swoosh_f32_checked",[304,384],["point"],[4]],
+          ["site_out","tensor_q8_a8_f32_checked",[304,128],["hidden","encoder_embed.convnext.pointwise_conv2.weight:codes","encoder_embed.convnext.pointwise_conv2.weight:scale","encoder_embed.convnext.pointwise_conv2.bias"],[384]],
+          ["project","tensor_expand_f32_checked",[128,304],["site_out"],[2,0,128,1,304,128,1,0,1,0,1,0,1,0]]
+        ]},
+        "head_params": {"instructions":[
+
+        ]},
+        "acoustic": {"instructions":[
+          ["ep","tensor_q8_a8_f32_checked",[8,512],["enc","joiner.encoder_proj.weight:codes","joiner.encoder_proj.weight:scale","joiner.encoder_proj.bias"],[512]]
+        ]},
+        "prediction": {"instructions":[
+          ["dec{i}","tensor_q8_a8_f32_checked",[1,512],["relu{i}","joiner.decoder_proj.weight:codes","joiner.decoder_proj.weight:scale","joiner.decoder_proj.bias"],[512]]
+        ]},
+        "query": {"instructions":[
+          ["{l}q","tensor_q4_a8_f32_checked",["$t","$q"],["$x","{k}.self_attn_weights.in_proj.weight:codes","{k}.self_attn_weights.in_proj.weight:scale","{k}.self_attn_weights.in_proj.bias"],["$d"]]
+        ]},
+        "project_in": {"instructions":[
+          ["{id}in","tensor_q4_a8_f32_checked",["$t","$n","$parts"],["$src","{w}.in_proj.weight:codes","{w}.in_proj.weight:scale","{w}.in_proj.bias"],["$d"]]
+        ]},
+        "project_out": {"instructions":[
+          ["{id}out","tensor_q4_a8_f32_checked",["$t","$d"],["{id}hidden","{w}.out_proj.weight:codes","{w}.out_proj.weight:scale","{w}.out_proj.bias"],["$n"]],
+          ["$id","tensor_binary_f32_checked",["$t","$d"],["$src","{id}out"],[1]]
+        ]}
+      },
+      "drop_weights": ["encoder_embed.conv.7.weight","encoder_embed.convnext.pointwise_conv1.weight","encoder_embed.convnext.pointwise_conv2.weight","joiner.encoder_proj.weight","joiner.decoder_proj.weight"],
+      "tensor_storage": {"encoder_embed.conv.7.weight:codes":["i8",36864],"encoder_embed.conv.7.weight:scale":["fp32",128],"encoder_embed.convnext.pointwise_conv1.weight:codes":["i8",49152],"encoder_embed.convnext.pointwise_conv1.weight:scale":["fp32",384],"encoder_embed.convnext.pointwise_conv2.weight:codes":["i8",49152],"encoder_embed.convnext.pointwise_conv2.weight:scale":["fp32",128],"joiner.encoder_proj.weight:codes":["i8",262144],"joiner.encoder_proj.weight:scale":["fp32",512],"joiner.decoder_proj.weight:codes":["i8",262144],"joiner.decoder_proj.weight:scale":["fp32",512]},
+      "int8_rows": ["encoder_embed.conv.7.weight:codes","encoder_embed.convnext.pointwise_conv1.weight:codes","encoder_embed.convnext.pointwise_conv2.weight:codes","joiner.encoder_proj.weight:codes","joiner.decoder_proj.weight:codes"]
+    }
+  },
   "block_types": {
     "encoder": {"instructions":[
       ["w0","tensor_constant_f32_checked",[8,1,3,3],["encoder_embed.conv.0.weight"],[]],

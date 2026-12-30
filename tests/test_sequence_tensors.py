@@ -11,7 +11,7 @@ import struct
 import numpy as np
 import pytest
 
-from version.v8.dsl_compiler.tensor_blocks import expand
+from version.v8.dsl_compiler.tensor_blocks import expand, select_variant
 from version.v8.scripts.run_tensor_blocks_v8 import compile_audio
 from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_weight_graph
 from version.v8.scripts.strict_json_v8 import load_unique_json
@@ -204,14 +204,20 @@ def test_published_sequence(tmp_path):
 
 def write_fixture(path, doc, weights):
     """Independent TZF3 writer. Include padded INT8 rows and FP16 group scales."""
+
     def string(value):
         return struct.pack("<H", len(value)) + value
 
     with path.open("wb") as f:
+
         def align():
             f.write(bytes(-f.tell() % 4))
 
-        keys = [k for k in weights if k not in doc["zero_weights"] and not k.endswith(":scale")]
+        keys = [
+            k
+            for k in weights
+            if k not in doc["zero_weights"] and not k.endswith(":scale")
+        ]
         f.write(b"TZF3" + struct.pack("<III", 0, 0, len(keys)))
         for key in keys:
             values = weights[key]
@@ -255,7 +261,9 @@ def test_native_audio_frontend(tmp_path):
     with wave.open(str(WAV)) as ref:
         ref.setpos(16000)
         pcm = np.frombuffer(ref.readframes(16000), "<i2") / 32768
-    text = subprocess.check_output([exe, archive, WAV, "16000", dump], env={}, text=True)
+    text = subprocess.check_output(
+        [exe, archive, WAV, "16000", dump], env={}, text=True
+    )
     assert text.split() == ["ok"] * 69
     replay = tmp_path / "reference"
     replay.mkdir()
@@ -286,9 +294,241 @@ def test_frontend_provider_must_resolve(tmp_path):
 
 def test_native_archive_bounds(tmp_path):
     exe = tmp_path / "reader-test"
-    subprocess.run([
-        "cc", "-std=c11", "-Wall", "-Wextra", "-Werror",
-        "-I", V8.parents[1] / "include", "-I", V8 / "src",
-        V8 / "src/ck_tzf3.c", Path(__file__).with_name("tzf3_bounds.c"), "-o", exe,
-    ], check=True)
+    subprocess.run(
+        [
+            "cc",
+            "-std=c11",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-I",
+            V8.parents[1] / "include",
+            "-I",
+            V8 / "src",
+            V8 / "src/ck_tzf3.c",
+            Path(__file__).with_name("tzf3_bounds.c"),
+            "-o",
+            exe,
+        ],
+        check=True,
+    )
     subprocess.run([exe], check=True)
+
+
+def stream_doc(integer):
+    doc = select_variant(load_unique_json(CIRCUIT), "stream")
+    return select_variant(doc, "int8") if integer else doc
+
+
+def test_streaming_sequence(tmp_path):
+    # Exercise both sets of providers without an archive. A partially filled
+    # history must exclude the empty prefix, even if it contains stale values.
+    for integer in (False, True):
+        doc = stream_doc(integer)
+        slots = {}
+        graph, names, declarations = expand(doc, state_slots=slots)
+        assert len(slots) == 92
+        weights = synthetic(doc)
+        folder = tmp_path / str(integer)
+        folder.mkdir()
+        observe = "patches spatial_proj embedding z00qwindow z00p z00probs z00a1window z00a1hidden z00c1window z00c1depth joint0 joiner0".split()
+        fn, arena, v, _ = compile_checked_weight_graph(
+            folder,
+            graph,
+            {ident: weights[k] for k, ident in names.items()},
+            declarations,
+            preserve_activations=[
+                *doc["inputs"],
+                *doc["outputs"],
+                *slots,
+                *slots.values(),
+                *[k for k in observe if k in graph["activation_buffers"]],
+            ],
+        )
+        rng = np.random.default_rng(456)
+        for k in slots:
+            if k != "start":
+                v(k)[:] = rng.uniform(-0.1, 0.1, v(k).shape)
+        v("pcm")[:] = rng.uniform(-0.5, 0.5, 7480)
+        v("language_id")[:] = 2
+        v("piece_ids")[:] = np.r_[0:1056, 2080:3104]
+        v("step_count")[:] = 1
+        assert fn(arena, len(arena)) == 0
+        assert np.all(v("tokens") == 7)
+        q, k, p = np.split(v("z00qwindow").reshape(144, 272), [128, 256], axis=1)
+        scores = np.einsum(
+            "ihd,jhd->hij", q[-16:].reshape(16, 4, 32), k.reshape(144, 4, 32)
+        )
+        idx = 15 + np.arange(144)[None, :] - np.arange(16)[:, None]
+        scores += np.einsum(
+            "ihd,ijhd->hij",
+            p[-16:].reshape(16, 4, 4),
+            v("z00p").reshape(159, 4, 4)[idx],
+        )
+        scores[:, :, :112] = -1000
+        probs = np.exp(scores - scores.max(2, keepdims=True))
+        probs /= probs.sum(2, keepdims=True)
+        np.testing.assert_allclose(
+            v("z00probs").reshape(probs.shape), probs, atol=2e-5, rtol=2e-4
+        )
+        values = v("z00a1window").reshape(144, 4, 12)
+        close(v("z00a1hidden"), np.einsum("hij,jhd->ihd", probs, values))
+        # Only the causal taps cross the chunk boundary.
+        base = "encoder.encoders.0.layers.0.conv_module1.depthwise_conv."
+        x = v("z00c1window").reshape(31, 192)
+
+        def conv(data, prefix, width):
+            windows = np.lib.stride_tricks.sliding_window_view(data, width, axis=0)
+            return (
+                windows * weights[base + prefix + ".weight"].reshape(192, width)
+            ).sum(-1) + weights[base + prefix + ".bias"]
+
+        gains = weights[base + "chunkwise_conv_scale"].reshape(2, 192, 31)
+        close(
+            v("z00c1depth"),
+            conv(x, "causal_conv", 16)
+            + conv(np.pad(x[15:], ((15, 15), (0, 0))), "chunkwise_conv", 31)
+            * (1 + gains[0, :, :16].T + gains[1, :, 15:].T),
+        )
+        if integer:
+
+            def projection(data, group, stem, packed):
+                codes = weights[stem + ".weight:codes"].astype(np.int32)
+                if packed:
+                    codes = (
+                        np.stack([codes & 15, (codes >> 4) & 15], axis=1) - 8
+                    ).ravel()
+                x = data.reshape(len(data), -1, group)
+                peak = np.max(np.abs(x), axis=-1, keepdims=True)
+                scaled = x * np.divide(
+                    127, peak, out=np.zeros_like(peak), where=peak > 0
+                )
+                quant = (scaled + np.copysign(0.5, scaled)).astype(np.int32)
+                dot = np.einsum(
+                    "mgk,ngk->mng", quant, codes.reshape(-1, x.shape[1], group)
+                )
+                scales = weights[stem + ".weight:scale"].reshape(-1, x.shape[1])
+                return (
+                    dot.astype("f") * (scales * (peak / 127).transpose(0, 2, 1))
+                ).sum(2) + weights[stem + ".bias"]
+
+            close(
+                v("spatial_proj"),
+                projection(
+                    v("patches").reshape(361, 288), 288, "encoder_embed.conv.7", False
+                ),
+            )
+            close(
+                q[-16:].ravel(),
+                projection(
+                    v("embedding").reshape(16, 192),
+                    64,
+                    "encoder.encoders.0.layers.0.self_attn_weights.in_proj",
+                    True,
+                )[:, :128],
+            )
+            np.testing.assert_allclose(v("joiner0"), np.tanh(v("joint0")), atol=1.5e-4)
+        v("step_count")[:] = -0.5
+        assert fn(arena, len(arena)) != 0
+
+
+def test_stream_controls(tmp_path):
+    doc = stream_doc(False)
+    with pytest.raises(ValueError, match="explicit session"):
+        expand(doc)
+    bad = copy.deepcopy(doc)
+    state = next(
+        x
+        for x in bad["block_types"]["encoder"]["instructions"]
+        if isinstance(x, dict) and x.get("state") == "start"
+    )
+    state["next"] = "language_id"
+    with pytest.raises(ValueError, match="produced suffix"):
+        expand(bad, state_slots={})
+    bad = copy.deepcopy(doc)
+    del bad["inputs"]["pcm"]
+    with pytest.raises(ValueError, match="undeclared prefix input"):
+        expand(bad, state_slots={})
+    bad = stream_doc(True)
+    bad["providers"]["tensor_swoosh_f32_checked"] = "tensor_biasnorm_f32_checked"
+    with pytest.raises(ValueError, match="incompatible"):
+        expand(bad, state_slots={})
+
+
+def test_streaming_frontend(tmp_path):
+    # Without a publisher archive, use forced nonblank emissions so an
+    # integration that waits until EOF cannot pass the streaming gate.
+    import select
+
+    doc = stream_doc(False)
+    archive = tmp_path / "fixture.tzf"
+    write_fixture(archive, doc, synthetic(doc))
+    exe = compile_audio(tmp_path, doc)
+    dump = tmp_path / "stream.f32"
+    with wave.open(str(WAV)) as f:
+        raw = f.readframes(f.getnframes())
+    with subprocess.Popen(
+        [exe, archive, "-", "es", dump],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        env={},
+    ) as proc:
+        try:
+            for lo, hi in [(0, 1), (1, 4097), (4097, 14640)]:
+                proc.stdin.write(raw[lo:hi])
+                proc.stdin.flush()
+            assert select.select([proc.stdout], [], [], 15)[
+                0
+            ], "no live output before EOF"
+            result = proc.communicate(raw[14640:], timeout=60)[0]
+            assert proc.returncode == 0
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+    wav_dump = tmp_path / "wav.f32"
+    text = subprocess.check_output([exe, archive, WAV, "es", wav_dump], env={})
+    assert text == result and len(text.split()) == 25 * 24
+    assert dump.read_bytes() == wav_dump.read_bytes()
+    for code, data in [("fr", raw), ("it", b"x")]:
+        assert (
+            subprocess.run([exe, archive, "-", code], input=data, env={}).returncode
+            != 0
+        )
+    # One sample on either side of a final reflected-frame boundary.
+    for n in [1359, 1360]:
+        subprocess.run(
+            [exe, archive, "-", "en", dump], input=bytes(n * 2), env={}, check=True
+        )
+        assert dump.stat().st_size == ((n + 16000 + 200 - 7320) // 5120 + 1) * 4120 * 4
+
+
+def test_published_streams(tmp_path):
+    archive = os.getenv("CK_TZF3_ARCHIVE")
+    if not archive:
+        pytest.skip("CK_TZF3_ARCHIVE not configured")
+    fixtures = V8 / "test_assets/tzf3_stream"
+    reference = load_unique_json(fixtures / "reference.json")
+    for integer in (True, False):
+        mode = "int8" if integer else "fp32"
+        doc = stream_doc(integer)
+        assert doc["archive_sha256"] == reference["checkpoint_sha256"]
+        exe = compile_audio(tmp_path / mode, doc)
+        for code, case in reference["cases"].items():
+            wav = WAV if code == "en" else fixtures / (code + ".wav")
+            with wave.open(str(wav)) as f:
+                data = f.readframes(f.getnframes())
+            assert hashlib.sha256(data).hexdigest() == case["pcm_sha256"]
+            dest = tmp_path / (mode + code)
+            subprocess.run(
+                [exe, archive, "-", code, dest], input=data, env={}, check=True
+            )
+            chunks = np.fromfile(dest, "<f4").reshape(case["chunks"], 4120)
+            enc = chunks[:, :4096]
+            assert np.isfinite(enc).all()
+            if integer:
+                assert (
+                    hashlib.sha256(enc.tobytes()).hexdigest() == case["encoder_sha256"]
+                ), code
+            trace = chunks[:, 4096:].reshape(-1, 3)
+            assert trace[trace != 0].tolist() == case[mode]["ids"], (code, mode)
+            assert np.nonzero(trace)[0].tolist() == case[mode]["frames"], (code, mode)
