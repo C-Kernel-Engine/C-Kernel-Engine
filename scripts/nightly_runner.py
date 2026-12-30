@@ -839,8 +839,8 @@ TEST_SUITES = {
         ROOT / "tests" / "test_v8_circuit_providers.py", pytest=True,
     ),
     "v8_provider_leaf_parity": TestSuite(
-        "RMS Reduction, Factored RoPE and Unit Guidance", "kernels",
-        ROOT / "tests" / "test_v8_provider_leaf_parity.py", pytest=True,
+        "Generated kernel projections, reductions, rotations and guidance", "kernels",
+        ROOT / "tests" / "test_v8_provider_leaf_parity.py", timeout_sec=420, pytest=True,
     ),
     "v8_decoder_reductions": TestSuite(
         "Tree64 Decoder and Routed Expert Reductions", "parity",
