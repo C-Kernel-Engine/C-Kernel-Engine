@@ -1,0 +1,188 @@
+{
+  "id": "softmax_cross_entropy_loss_bf16",
+  "op": "softmax_cross_entropy",
+  "operation_interface": "softmax_cross_entropy.softmax_cross_entropy_loss_bf16.v1",
+  "variant": "softmax_cross_entropy_loss_bf16",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "softmax_cross_entropy_loss_bf16",
+    "phases": [
+      "backward"
+    ]
+  },
+  "modes": {
+    "inference": false,
+    "training": true,
+    "backward": true
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "bf16",
+    "output": "bf16"
+  },
+  "inputs": [
+    {
+      "name": "logits",
+      "dtype": "bf16",
+      "shape": [
+        "tokens",
+        "vocab_size"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "targets",
+      "dtype": "int32",
+      "shape": [
+        "tokens"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "d_logits",
+      "dtype": "bf16",
+      "shape": [
+        "tokens",
+        "vocab_size"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "loss_out",
+      "dtype": "fp32",
+      "shape": [
+        "1"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [
+    {
+      "name": "scratch_logits",
+      "dtype": "fp32",
+      "shape": [
+        "tokens",
+        "vocab_size"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "size_bytes": "4 * tokens * vocab_size",
+      "alignment": 4,
+      "lifetime": "kernel_call"
+    },
+    {
+      "name": "scratch_d_logits",
+      "dtype": "fp32",
+      "shape": [
+        "tokens",
+        "vocab_size"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "size_bytes": "4 * tokens * vocab_size",
+      "alignment": 4,
+      "lifetime": "kernel_call"
+    }
+  ],
+  "dims": [
+    "tokens",
+    "vocab_size"
+  ],
+  "params": [],
+  "impl": {
+    "function": "softmax_cross_entropy_loss_bf16",
+    "c_declaration": "void softmax_cross_entropy_loss_bf16(const uint16_t *logits, const int32_t *targets, int tokens, int vocab_size, uint16_t *d_logits, float *loss_out, float *scratch_logits, float *scratch_d_logits);",
+    "sources": [
+      "src/kernels/loss_kernels_bf16.c",
+      "src/kernels/loss_kernels.c",
+      "src/ckernel_strict.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "logits",
+        "cast": "const uint16_t *",
+        "source": "activation:logits",
+        "ports": [
+          "input:logits"
+        ]
+      },
+      {
+        "name": "targets",
+        "cast": "const int32_t *",
+        "source": "activation:targets",
+        "ports": [
+          "input:targets"
+        ]
+      },
+      {
+        "name": "tokens",
+        "source": "dim:tokens"
+      },
+      {
+        "name": "vocab_size",
+        "source": "dim:vocab_size"
+      },
+      {
+        "name": "d_logits",
+        "cast": "uint16_t *",
+        "source": "output:d_logits",
+        "ports": [
+          "output:d_logits"
+        ]
+      },
+      {
+        "name": "loss_out",
+        "cast": "float *",
+        "source": "output:loss_out",
+        "ports": [
+          "output:loss_out"
+        ]
+      },
+      {
+        "name": "scratch_logits",
+        "cast": "float *",
+        "source": "scratch:scratch_logits"
+      },
+      {
+        "name": "scratch_d_logits",
+        "cast": "float *",
+        "source": "scratch:scratch_d_logits"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_operator_leaf_replay.py"
+    ],
+    "oracle": "Independent operator reference in tests/test_v8_operator_leaf_replay.py::test_operator_leaf[softmax_cross_entropy_loss_bf16]"
+  }
+}

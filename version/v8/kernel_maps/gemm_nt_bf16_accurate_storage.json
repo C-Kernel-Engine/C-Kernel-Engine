@@ -69,7 +69,9 @@
     "function": "gemm_nt_bf16_accurate_storage_parallel_dispatch",
     "c_declaration": "void gemm_nt_bf16_accurate_storage_parallel_dispatch(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);",
     "sources": [
-      "src/kernels/gemm_kernels_bf16.c"
+      "src/kernels/gemm_kernels_bf16.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
     ]
   },
   "modes": {
@@ -113,7 +115,8 @@
   "tests": {
     "unit": [
       "tests/test_v8_circuit_providers.py",
-      "tests/test_v8_instella_moe_bringup.py"
+      "tests/test_v8_instella_moe_bringup.py",
+      "tests/test_v8_dense_leaf_replay.py"
     ]
   },
   "call_abi": {

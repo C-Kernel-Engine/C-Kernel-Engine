@@ -29,18 +29,6 @@ static inline float dot_q5_0_q8_k_32_sse(const block_q5_0 *bw, const block_q8_K 
     uint32_t qh;
     memcpy(&qh, bw->qh, sizeof(qh));
 
-    // Vectorize bit extraction
-    // Load 16 bytes of low nibbles
-    __m128i qs_vec = _mm_loadu_si128((const __m128i *)qs_w);
-    __m128i mask_0f = _mm_set1_epi8(0x0F);
-    
-    __m128i w_lo = _mm_and_si128(qs_vec, mask_0f);
-    __m128i w_hi = _mm_and_si128(_mm_srli_epi16(qs_vec, 4), mask_0f);
-
-    // Load high bits from qh
-    // This is still a bit scalar but we can use shuffle for some of it if needed
-    // For now, let's just make sure we handle the -16 offset correctly in SIMD.
-    
     uint8_t w[32];
     for (int j = 0; j < 16; j++) {
         w[j]    = (qs_w[j] & 0x0F) | (((qh >> (j + 0)) << 4) & 0x10);

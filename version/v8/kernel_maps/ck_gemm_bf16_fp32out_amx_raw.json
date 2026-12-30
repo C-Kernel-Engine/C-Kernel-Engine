@@ -1,0 +1,166 @@
+{
+  "id": "ck_gemm_bf16_fp32out_amx_raw",
+  "op": "gemm_nt",
+  "operation_interface": "gemm_nt.ck_gemm_bf16_fp32out_amx_raw.v1",
+  "variant": "ck_gemm_bf16_fp32out_amx_raw",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "ck_gemm_bf16_fp32out_amx_raw",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "bf16",
+    "activation": "bf16",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "A",
+      "dtype": "bf16",
+      "shape": [
+        "M",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "C",
+      "dtype": "fp32",
+      "shape": [
+        "M",
+        "N"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "result",
+      "dtype": "int32",
+      "shape": [
+        1
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "new_C",
+      "dtype": "fp32",
+      "shape": [
+        "M",
+        "N"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "alias_of": "input:C"
+    }
+  ],
+  "weights": [
+    {
+      "name": "B",
+      "dtype": "bf16",
+      "shape": [
+        "N",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "M",
+    "N",
+    "K",
+    "accumulate"
+  ],
+  "params": [],
+  "impl": {
+    "abi_target": "sapphirerapids",
+    "function": "ck_gemm_bf16_fp32out_amx_raw",
+    "c_declaration": "int ck_gemm_bf16_fp32out_amx_raw(const uint16_t *A, const uint16_t *B, float *C, int M, int N, int K, int accumulate);",
+    "sources": [
+      "src/kernels/gemm_kernels_bf16.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "A",
+        "cast": "const uint16_t *",
+        "source": "activation:A",
+        "ports": [
+          "input:A"
+        ]
+      },
+      {
+        "name": "B",
+        "cast": "const uint16_t *",
+        "source": "weight:B",
+        "ports": [
+          "weight:B"
+        ]
+      },
+      {
+        "name": "C",
+        "cast": "float *",
+        "source": "activation:C",
+        "ports": [
+          "input:C",
+          "output:new_C"
+        ]
+      },
+      {
+        "name": "M",
+        "source": "dim:M"
+      },
+      {
+        "name": "N",
+        "source": "dim:N"
+      },
+      {
+        "name": "K",
+        "source": "dim:K"
+      },
+      {
+        "name": "accumulate",
+        "source": "dim:accumulate"
+      }
+    ],
+    "scalar_result": "int"
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_bfserve_leaf_replay.py"
+    ],
+    "oracle": "Independent operator reference in tests/test_v8_bfserve_leaf_replay.py::test_bfserve_leaf[ck_gemm_bf16_fp32out_amx_raw]"
+  }
+}

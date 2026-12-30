@@ -1,0 +1,156 @@
+{
+  "id": "gemm_nt_q5_0_q8_0_m4n2_tile",
+  "op": "gemm",
+  "operation_interface": "gemm.q5_0.q8_0.tile.v1",
+  "variant": "gemm_nt_q5_0_q8_0_m4n2_tile",
+  "description": "Q5_0 weights with a reduction block width of 32. The packed row width must be divisible by 32. ldc must be at least N. Padding remains untouched.",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "gemm_nt_q5_0_q8_0_m4n2_tile",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "q5_0",
+    "activation": "q8_0",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "A_q8",
+      "dtype": "q8_0",
+      "shape": [
+        "M",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "C",
+      "dtype": "fp32",
+      "shape": [
+        "M",
+        "ldc"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "B_q5",
+      "dtype": "q5_0",
+      "shape": [
+        "N",
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "bias",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "M",
+    "N",
+    "K",
+    "ldc"
+  ],
+  "params": [],
+  "impl": {
+    "function": "gemm_nt_q5_0_q8_0_m4n2_tile",
+    "c_declaration": "void gemm_nt_q5_0_q8_0_m4n2_tile(const void *A_q8, const void *B_q5, const float *bias, float *C, int M, int N, int K, int ldc);",
+    "sources": [
+      "src/kernels/gemm_kernels_q5_0.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "A_q8",
+        "cast": "const void *",
+        "source": "activation:A_q8",
+        "ports": [
+          "input:A_q8"
+        ]
+      },
+      {
+        "name": "B_q5",
+        "cast": "const void *",
+        "source": "weight:B_q5",
+        "ports": [
+          "weight:B_q5"
+        ]
+      },
+      {
+        "name": "bias",
+        "cast": "const float *",
+        "source": "weight:bias",
+        "ports": [
+          "weight:bias"
+        ]
+      },
+      {
+        "name": "C",
+        "cast": "float *",
+        "source": "output:C",
+        "ports": [
+          "output:C"
+        ]
+      },
+      {
+        "name": "M",
+        "source": "dim:M"
+      },
+      {
+        "name": "N",
+        "source": "dim:N"
+      },
+      {
+        "name": "K",
+        "source": "dim:K"
+      },
+      {
+        "name": "ldc",
+        "source": "dim:ldc"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_provider_leaf_parity.py"
+    ],
+    "oracle": "Dense values before packing in tests/test_v8_provider_leaf_parity.py::test_generated_q5_projection[gemm_nt_q5_0_q8_0_m4n2_tile]"
+  }
+}

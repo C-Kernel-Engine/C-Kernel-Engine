@@ -1,5 +1,10 @@
 {
-  "tests": {"unit": ["unittest/bf16/test_gemm_storage_contract_bf16.py"]},
+  "tests": {
+    "unit": [
+      "unittest/bf16/test_gemm_storage_contract_bf16.py",
+      "tests/test_v8_dense_leaf_replay.py"
+    ]
+  },
   "id": "gemm_nt_bf16",
   "op": "gemm",
   "variant": "bf16_w_fp32_a_fp32_out",
@@ -9,42 +14,104 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "A", "dtype": "fp32", "shape": ["M", "K"], "desc": "Activation matrix [rows, cols] (FP32, rounded to BF16 inside kernel)"},
-    {"name": "B", "dtype": "bf16", "shape": ["N", "K"], "desc": "Weight matrix [output rows, input cols] BF16"},
-    {"name": "bias", "dtype": "fp32", "shape": ["N"], "optional": true, "desc": "Bias [N] (optional)"}
+    {
+      "name": "A",
+      "dtype": "fp32",
+      "shape": [
+        "M",
+        "K"
+      ],
+      "desc": "Activation matrix [rows, cols] (FP32, rounded to BF16 inside kernel)"
+    },
+    {
+      "name": "B",
+      "dtype": "bf16",
+      "shape": [
+        "N",
+        "K"
+      ],
+      "desc": "Weight matrix [output rows, input cols] BF16"
+    },
+    {
+      "name": "bias",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "optional": true,
+      "desc": "Bias [N] (optional)"
+    }
   ],
   "outputs": [
-    {"name": "C", "dtype": "fp32", "shape": ["M", "N"], "desc": "Result [M, N]"}
+    {
+      "name": "C",
+      "dtype": "fp32",
+      "shape": [
+        "M",
+        "N"
+      ],
+      "desc": "Result [M, N]"
+    }
   ],
   "scratch": [],
-  "dims": ["M", "N", "K"],
+  "dims": [
+    "M",
+    "N",
+    "K"
+  ],
   "constraints": {},
   "parallelization": {
-    "supported": ["row"],
-    "preferred": {"prefill": "row", "decode": "serial"},
+    "supported": [
+      "row"
+    ],
+    "preferred": {
+      "prefill": "row",
+      "decode": "serial"
+    },
     "strategies": [
-      {"name": "row", "partition_dim": "M", "param_style": "range", "range": {"min_chunk": 1}}
+      {
+        "name": "row",
+        "partition_dim": "M",
+        "param_style": "range",
+        "range": {
+          "min_chunk": 1
+        }
+      }
     ]
   },
   "impl": {
     "function": "gemm_nt_bf16_parallel_dispatch",
     "c_declaration": "void gemm_nt_bf16_parallel_dispatch(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);",
-    "sources": ["src/kernels/gemm_kernels_bf16.c"]
+    "sources": [
+      "src/kernels/gemm_kernels_bf16.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
+    ]
   },
-  "modes": {"inference": true, "training": false, "backward": false},
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
   "numerical_capabilities": [
     {
       "contract_id": "bf16_weight_bf16_input_fp32_dot_fp32_output",
       "status": "observed",
-      "phases": ["prefill"],
+      "phases": [
+        "prefill"
+      ],
       "function": "gemm_nt_bf16_parallel_dispatch",
       "explicit_selector": true,
       "implementation": {
         "isa_dispatch": "compile_time",
         "threading": {
           "runtime": "ck_threadpool",
-          "work_partition": ["independent_rows"],
-          "dispatch": ["ck_threadpool_parallel_for_n"],
+          "work_partition": [
+            "independent_rows"
+          ],
+          "dispatch": [
+            "ck_threadpool_parallel_for_n"
+          ],
           "reduction_order_effect": "none"
         }
       },
@@ -57,8 +124,7 @@
       }
     }
   ],
-  "notes": "Exact safetensors/BUMP BF16 weight inference path for prefill. Activation rows are rounded to BF16 before multiply."
-,
+  "notes": "Exact safetensors/BUMP BF16 weight inference path for prefill. Activation rows are rounded to BF16 before multiply.",
   "call_abi": {
     "version": 1,
     "last_token_dispatch": "preserve_provider",

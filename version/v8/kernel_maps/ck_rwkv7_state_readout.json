@@ -1,0 +1,117 @@
+{
+  "id": "ck_rwkv7_state_readout",
+  "op": "recurrent_state",
+  "operation_interface": "recurrent_state.ck_rwkv7_state_readout.v1",
+  "variant": "ck_rwkv7_state_readout",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "ck_rwkv7_state_readout",
+    "phases": [
+      "decode"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "state",
+      "dtype": "fp32",
+      "shape": [
+        "head_dim",
+        "head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "r",
+      "dtype": "fp32",
+      "shape": [
+        "head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "y",
+      "dtype": "fp32",
+      "shape": [
+        "head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "head_dim"
+  ],
+  "params": [],
+  "impl": {
+    "function": "ck_rwkv7_state_readout",
+    "c_declaration": "int ck_rwkv7_state_readout(const float *state, const float *r, float *y, int head_dim);",
+    "sources": [
+      "src/kernels/rwkv7_decode.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "state",
+        "cast": "const float *",
+        "source": "activation:state",
+        "ports": [
+          "input:state"
+        ]
+      },
+      {
+        "name": "r",
+        "cast": "const float *",
+        "source": "activation:r",
+        "ports": [
+          "input:r"
+        ]
+      },
+      {
+        "name": "y",
+        "cast": "float *",
+        "source": "output:y",
+        "ports": [
+          "output:y"
+        ]
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_recurrent_leaf_replay.py"
+    ],
+    "oracle": "Independent recurrent reference in tests/test_v8_recurrent_leaf_replay.py::test_recurrent_leaf[ck_rwkv7_state_readout]"
+  }
+}

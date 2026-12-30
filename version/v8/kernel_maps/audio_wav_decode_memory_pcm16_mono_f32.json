@@ -1,0 +1,121 @@
+{
+  "id": "audio_wav_decode_memory_pcm16_mono_f32",
+  "op": "wav_decode",
+  "operation_interface": "wav_decode.audio_wav_decode_memory_pcm16_mono_f32.v1",
+  "variant": "audio_wav_decode_memory_pcm16_mono_f32",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "audio_wav_decode_memory_pcm16_mono_f32",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "u8",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "bytes",
+      "dtype": "u8",
+      "shape": [
+        "byte_count"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "mono",
+      "dtype": "fp32",
+      "shape": [
+        "mono_capacity"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "info",
+      "dtype": "CKAudioWavInfo",
+      "shape": [
+        "1"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "byte_count",
+    "mono_capacity"
+  ],
+  "params": [],
+  "impl": {
+    "function": "audio_wav_decode_memory_pcm16_mono_f32",
+    "c_declaration": "int audio_wav_decode_memory_pcm16_mono_f32(const uint8_t *bytes, size_t byte_count, float *mono, int mono_capacity, CKAudioWavInfo *info);",
+    "sources": [
+      "src/kernels/audio_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "bytes",
+        "cast": "const uint8_t *",
+        "source": "activation:bytes",
+        "ports": [
+          "input:bytes"
+        ]
+      },
+      {
+        "name": "byte_count",
+        "source": "dim:byte_count"
+      },
+      {
+        "name": "mono",
+        "cast": "float *",
+        "source": "output:mono",
+        "ports": [
+          "output:mono"
+        ]
+      },
+      {
+        "name": "mono_capacity",
+        "source": "dim:mono_capacity"
+      },
+      {
+        "name": "info",
+        "cast": "CKAudioWavInfo *",
+        "source": "output:info",
+        "ports": [
+          "output:info"
+        ]
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_records_leaf_replay.py"
+    ],
+    "oracle": "Independent record reference in tests/test_v8_records_leaf_replay.py::test_records_leaf[audio_wav_decode_memory_pcm16_mono_f32]"
+  }
+}

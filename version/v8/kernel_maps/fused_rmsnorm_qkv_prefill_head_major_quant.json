@@ -8,31 +8,197 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "x", "dtype": "fp32", "shape": ["T", "AE"], "desc": "Input activations [tokens, aligned_embed_dim]"},
-    {"name": "ln_gamma", "dtype": "fp32", "shape": ["E"], "desc": "RMSNorm gamma weight [embed_dim]"},
-    {"name": "wq", "dtype": "q5_0", "shape": ["H", "AD", "AE"], "desc": "Q projection weights [heads, aligned_head_dim, aligned_embed_dim] (Q5_0)"},
-    {"name": "bq", "dtype": "fp32", "shape": ["H", "AD"], "optional": true, "desc": "Q bias [heads, aligned_head_dim] (or NULL)"},
-    {"name": "wk", "dtype": "q5_0", "shape": ["KV", "AD", "AE"], "desc": "K projection weights [kv_heads, aligned_head_dim, aligned_embed_dim] (Q5_0)"},
-    {"name": "bk", "dtype": "fp32", "shape": ["KV", "AD"], "optional": true, "desc": "K bias [kv_heads, aligned_head_dim] (or NULL)"},
-    {"name": "wv", "dtype": "q8_0", "shape": ["KV", "AD", "AE"], "desc": "V projection weights [kv_heads, aligned_head_dim, aligned_embed_dim] (Q8_0)"},
-    {"name": "bv", "dtype": "fp32", "shape": ["KV", "AD"], "optional": true, "desc": "V bias [kv_heads, aligned_head_dim] (or NULL)"}
+    {
+      "name": "x",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "AE"
+      ],
+      "desc": "Input activations [tokens, aligned_embed_dim]",
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "ln_gamma",
+      "dtype": "fp32",
+      "shape": [
+        "E"
+      ],
+      "desc": "RMSNorm gamma weight [embed_dim]",
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "wq",
+      "dtype": "q5_0",
+      "shape": [
+        "H",
+        "AD",
+        "AE"
+      ],
+      "desc": "Q projection weights [heads, aligned_head_dim, aligned_embed_dim] (Q5_0)",
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "bq",
+      "dtype": "fp32",
+      "shape": [
+        "H",
+        "AD"
+      ],
+      "optional": true,
+      "desc": "Q bias [heads, aligned_head_dim] (or NULL)",
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "optional"
+    },
+    {
+      "name": "wk",
+      "dtype": "q5_0",
+      "shape": [
+        "KV",
+        "AD",
+        "AE"
+      ],
+      "desc": "K projection weights [kv_heads, aligned_head_dim, aligned_embed_dim] (Q5_0)",
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "bk",
+      "dtype": "fp32",
+      "shape": [
+        "KV",
+        "AD"
+      ],
+      "optional": true,
+      "desc": "K bias [kv_heads, aligned_head_dim] (or NULL)",
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "optional"
+    },
+    {
+      "name": "wv",
+      "dtype": "q8_0",
+      "shape": [
+        "KV",
+        "AD",
+        "AE"
+      ],
+      "desc": "V projection weights [kv_heads, aligned_head_dim, aligned_embed_dim] (Q8_0)",
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "bv",
+      "dtype": "fp32",
+      "shape": [
+        "KV",
+        "AD"
+      ],
+      "optional": true,
+      "desc": "V bias [kv_heads, aligned_head_dim] (or NULL)",
+      "layout": "contiguous",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "optional"
+    }
   ],
   "outputs": [
-    {"name": "q", "dtype": "fp32", "shape": ["H", "T", "AD"], "desc": "Query output [heads, tokens, aligned_head_dim] (head-major)"},
-    {"name": "k", "dtype": "fp32", "shape": ["KV", "T", "AD"], "desc": "Key output [kv_heads, tokens, aligned_head_dim] (head-major)"},
-    {"name": "v", "dtype": "fp32", "shape": ["KV", "T", "AD"], "desc": "Value output [kv_heads, tokens, aligned_head_dim] (head-major)"}
+    {
+      "name": "q",
+      "dtype": "fp32",
+      "shape": [
+        "H",
+        "T",
+        "AD"
+      ],
+      "desc": "Query output [heads, tokens, aligned_head_dim] (head-major)",
+      "layout": "head_major_contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "k",
+      "dtype": "fp32",
+      "shape": [
+        "KV",
+        "T",
+        "AD"
+      ],
+      "desc": "Key output [kv_heads, tokens, aligned_head_dim] (head-major)",
+      "layout": "head_major_contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "v",
+      "dtype": "fp32",
+      "shape": [
+        "KV",
+        "T",
+        "AD"
+      ],
+      "desc": "Value output [kv_heads, tokens, aligned_head_dim] (head-major)",
+      "layout": "head_major_contiguous",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
   ],
   "scratch": [
-    {"name": "temp", "dtype": "fp32", "size_bytes": "T * AE * 4", "desc": "Temporary buffer for RMSNorm output"}
+    {
+      "name": "temp",
+      "dtype": "fp32",
+      "size_bytes": "T * AE * 4",
+      "desc": "Temporary buffer for RMSNorm output"
+    }
   ],
-  "dims": ["T", "E", "AE", "H", "KV", "D", "AD"],
+  "dims": [
+    "T",
+    "E",
+    "AE",
+    "H",
+    "KV",
+    "D",
+    "AD"
+  ],
   "params": [
-    {"name": "kv_stride_tokens", "dtype": "int32", "desc": "Stride in tokens for KV cache layout"},
-    {"name": "eps", "dtype": "float32", "desc": "RMSNorm epsilon (typically 1e-5)"}
+    {
+      "name": "kv_stride_tokens",
+      "dtype": "int32",
+      "desc": "Stride in tokens for KV cache layout"
+    },
+    {
+      "name": "eps",
+      "dtype": "float32",
+      "desc": "RMSNorm epsilon (typically 1e-5)"
+    }
   ],
   "parallelization": {
-    "supported": ["head"],
-    "preferred": {"prefill": "head", "decode": "head"},
+    "supported": [
+      "head"
+    ],
+    "preferred": {
+      "prefill": "head",
+      "decode": "head"
+    },
     "strategies": [
       {
         "name": "head",
@@ -43,7 +209,10 @@
     ]
   },
   "constraints": {
-    "alignment": {"AE": 64, "AD": 64},
+    "alignment": {
+      "AE": 64,
+      "AD": 64
+    },
     "notes": "Q5_0 requires K dimension multiple of 256 for dequantization. Produces head-major output for efficient attention."
   },
   "fuses": [
@@ -54,14 +223,41 @@
   ],
   "impl": {
     "function": "fused_rmsnorm_qkv_prefill_head_major_quant",
-    "sources": ["src/kernels/fused/rmsnorm_qkv.c"],
+    "c_declaration": "void fused_rmsnorm_qkv_prefill_head_major_quant(const float *x, const float *gamma, const void *Wq, const float *Bq, CKDataType wq_dt, const void *Wk, const float *Bk, CKDataType wk_dt, const void *Wv, const float *Bv, CKDataType wv_dt, float *Q, float *K, float *V, int seq_len, int embed_dim, int aligned_embed_dim, int num_heads, int num_kv_heads, int head_dim, int aligned_head_dim, int kv_stride_tokens, float eps, void *scratch);",
+    "sources": [
+      "src/kernels/fused/prefill_fused_gemm.c",
+      "src/kernels/gemm_kernels_q4k_q8k.c",
+      "src/kernels/gemm_kernels_q5_0.c",
+      "src/kernels/gemm_kernels_q6k_q8k.c",
+      "src/kernels/gemm_batch_int8.c",
+      "src/kernels/gemm_kernels_q8_0.c",
+      "src/ckernel_strict.c",
+      "src/ck_threadpool.c",
+      "src/kernels/gemm_kernels_q4k_q8k_avx2.c",
+      "src/kernels/quantize_row_q8_k_avx2.c"
+    ],
     "variants": [
-      {"name": "avx2", "requires": ["avx2", "fma"], "compile_flags": ["-mavx2", "-mfma"]}
+      {
+        "name": "avx2",
+        "requires": [
+          "avx2",
+          "fma"
+        ],
+        "compile_flags": [
+          "-mavx2",
+          "-mfma"
+        ]
+      }
     ]
   },
   "tests": {
-    "unit": ["unittest/test_fused_rmsnorm_qkv.py"],
-    "bench": ["unittest/test_provider_matrix.py"],
+    "unit": [
+      "unittest/test_fused_rmsnorm_qkv.py",
+      "tests/test_v8_composite_leaf_replay.py"
+    ],
+    "bench": [
+      "unittest/test_provider_matrix.py"
+    ],
     "parity": [
       {
         "kind": "numpy",
@@ -71,5 +267,158 @@
       }
     ]
   },
-  "notes": "Fused RMSNorm + QKV projection producing head-major output. Fuses 4 operations into 1, reducing memory traffic."
+  "notes": "Fused RMSNorm + QKV projection producing head-major output. Fuses 4 operations into 1, reducing memory traffic.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "x",
+        "source": "activation:x",
+        "cast": "const float *",
+        "ports": [
+          "input:x"
+        ]
+      },
+      {
+        "name": "gamma",
+        "source": "activation:ln_gamma",
+        "cast": "const float *",
+        "ports": [
+          "input:ln_gamma"
+        ]
+      },
+      {
+        "name": "Wq",
+        "source": "activation:wq",
+        "cast": "const void *",
+        "ports": [
+          "input:wq"
+        ]
+      },
+      {
+        "name": "Bq",
+        "source": "activation:bq",
+        "cast": "const float *",
+        "ports": [
+          "input:bq"
+        ]
+      },
+      {
+        "name": "wq_dt",
+        "source": "dtype:wq"
+      },
+      {
+        "name": "Wk",
+        "source": "activation:wk",
+        "cast": "const void *",
+        "ports": [
+          "input:wk"
+        ]
+      },
+      {
+        "name": "Bk",
+        "source": "activation:bk",
+        "cast": "const float *",
+        "ports": [
+          "input:bk"
+        ]
+      },
+      {
+        "name": "wk_dt",
+        "source": "dtype:wk"
+      },
+      {
+        "name": "Wv",
+        "source": "activation:wv",
+        "cast": "const void *",
+        "ports": [
+          "input:wv"
+        ]
+      },
+      {
+        "name": "Bv",
+        "source": "activation:bv",
+        "cast": "const float *",
+        "ports": [
+          "input:bv"
+        ]
+      },
+      {
+        "name": "wv_dt",
+        "source": "dtype:wv"
+      },
+      {
+        "name": "Q",
+        "source": "output:q",
+        "cast": "float *",
+        "ports": [
+          "output:q"
+        ]
+      },
+      {
+        "name": "K",
+        "source": "output:k",
+        "cast": "float *",
+        "ports": [
+          "output:k"
+        ]
+      },
+      {
+        "name": "V",
+        "source": "output:v",
+        "cast": "float *",
+        "ports": [
+          "output:v"
+        ]
+      },
+      {
+        "name": "seq_len",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "embed_dim",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "aligned_embed_dim",
+        "source": "dim:aligned_embed_dim"
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "dim:num_kv_heads"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "aligned_head_dim",
+        "source": "dim:aligned_head_dim"
+      },
+      {
+        "name": "kv_stride_tokens",
+        "source": "runtime:kv_stride_tokens"
+      },
+      {
+        "name": "eps",
+        "source": "runtime:eps"
+      },
+      {
+        "name": "scratch",
+        "source": "scratch:scratch",
+        "cast": "void *"
+      }
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "operation_interface": "fused_qkv_block.fused_rmsnorm_qkv_prefill_head_major_quant.v1",
+  "weights": []
 }

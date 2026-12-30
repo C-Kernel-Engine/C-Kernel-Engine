@@ -1,0 +1,249 @@
+{
+  "id": "gated_deltanet_llama_avx2_prefill_forward_native",
+  "op": "gated_deltanet",
+  "operation_interface": "gated_deltanet.gated_deltanet_llama_avx2_prefill_forward_native.v1",
+  "variant": "gated_deltanet_llama_avx2_prefill_forward",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "gated_deltanet_llama_avx2_prefill_forward_native",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "q",
+      "dtype": "fp32",
+      "shape": [
+        "rows",
+        "group_count",
+        "state_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "k",
+      "dtype": "fp32",
+      "shape": [
+        "rows",
+        "group_count",
+        "state_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "v",
+      "dtype": "fp32",
+      "shape": [
+        "rows",
+        "num_heads",
+        "state_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "g",
+      "dtype": "fp32",
+      "shape": [
+        "rows",
+        "num_heads"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "beta",
+      "dtype": "fp32",
+      "shape": [
+        "rows",
+        "num_heads"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "state_in",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "state_dim",
+        "state_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "state_out",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "state_dim",
+        "state_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "out",
+      "dtype": "fp32",
+      "shape": [
+        "rows",
+        "num_heads",
+        "state_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "rows",
+    "num_heads",
+    "group_count",
+    "state_dim"
+  ],
+  "params": [],
+  "impl": {
+    "function": "gated_deltanet_llama_avx2_prefill_forward",
+    "c_declaration": "void gated_deltanet_llama_avx2_prefill_forward(const float *q, const float *k, const float *v, const float *g, const float *beta, const float *state_in, float *state_out, float *out, int rows, int num_heads, int group_count, int state_dim, float norm_eps);",
+    "sources": [
+      "src/kernels/deltanet_kernels.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "q",
+        "cast": "const float *",
+        "source": "activation:q",
+        "ports": [
+          "input:q"
+        ]
+      },
+      {
+        "name": "k",
+        "cast": "const float *",
+        "source": "activation:k",
+        "ports": [
+          "input:k"
+        ]
+      },
+      {
+        "name": "v",
+        "cast": "const float *",
+        "source": "activation:v",
+        "ports": [
+          "input:v"
+        ]
+      },
+      {
+        "name": "g",
+        "cast": "const float *",
+        "source": "activation:g",
+        "ports": [
+          "input:g"
+        ]
+      },
+      {
+        "name": "beta",
+        "cast": "const float *",
+        "source": "activation:beta",
+        "ports": [
+          "input:beta"
+        ]
+      },
+      {
+        "name": "state_in",
+        "cast": "const float *",
+        "source": "activation:state_in",
+        "ports": [
+          "input:state_in"
+        ]
+      },
+      {
+        "name": "state_out",
+        "cast": "float *",
+        "source": "output:state_out",
+        "ports": [
+          "output:state_out"
+        ]
+      },
+      {
+        "name": "out",
+        "cast": "float *",
+        "source": "output:out",
+        "ports": [
+          "output:out"
+        ]
+      },
+      {
+        "name": "rows",
+        "source": "dim:rows"
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "group_count",
+        "source": "dim:group_count"
+      },
+      {
+        "name": "state_dim",
+        "source": "dim:state_dim"
+      },
+      {
+        "name": "norm_eps",
+        "source": "runtime:norm_eps"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_delta_leaf_replay.py"
+    ],
+    "oracle": "Independent delta rule reference in tests/test_v8_delta_leaf_replay.py::test_delta_leaf[gated_deltanet_llama_avx2_prefill_forward_native]"
+  }
+}

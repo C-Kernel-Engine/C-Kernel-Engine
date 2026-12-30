@@ -8,21 +8,59 @@
     "output": "fp32"
   },
   "inputs": [
-    {"name": "gate", "dtype": "fp32", "shape": ["T", "I"], "desc": "Gate tensor [tokens, intermediate_dim] (first half of MLP intermediate)"},
-    {"name": "up", "dtype": "fp32", "shape": ["T", "I"], "desc": "Up tensor [tokens, intermediate_dim] (second half of MLP intermediate)"}
+    {
+      "name": "gate",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "I"
+      ],
+      "desc": "Gate tensor [tokens, intermediate_dim] (first half of MLP intermediate)"
+    },
+    {
+      "name": "up",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "I"
+      ],
+      "desc": "Up tensor [tokens, intermediate_dim] (second half of MLP intermediate)"
+    }
   ],
   "weights": [],
   "activations": [],
   "outputs": [
-    {"name": "out", "dtype": "fp32", "shape": ["T", "I"], "desc": "SwiGLU output: silu(gate) * up"}
+    {
+      "name": "out",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "I"
+      ],
+      "desc": "SwiGLU output: silu(gate) * up"
+    }
   ],
   "scratch": [
-    {"name": "gate_activated", "dtype": "fp32", "size_bytes": "T * I * 4", "desc": "SiLU(gate) activation (can reuse output if careful)"}
+    {
+      "name": "gate_activated",
+      "dtype": "fp32",
+      "size_bytes": "T * I * 4",
+      "desc": "SiLU(gate) activation (can reuse output if careful)"
+    }
   ],
-  "dims": ["T", "I"],
+  "dims": [
+    "T",
+    "I"
+  ],
   "parallelization": {
-    "supported": ["token", "feature"],
-    "preferred": {"prefill": "feature", "decode": "feature"},
+    "supported": [
+      "token",
+      "feature"
+    ],
+    "preferred": {
+      "prefill": "feature",
+      "decode": "feature"
+    },
     "strategies": [
       {
         "name": "token",
@@ -39,23 +77,67 @@
     ]
   },
   "constraints": {
-    "alignment": {"I": 64},
+    "alignment": {
+      "I": 64
+    },
     "notes": "SiLU(x) = x * sigmoid(x). I should be multiple of 64 for optimal SIMD."
   },
   "impl": {
     "function": "swiglu_forward",
     "c_declaration": "void swiglu_forward(const float *input, float *output, int tokens, int dim);",
-    "sources": ["src/kernels/swiglu_kernels.c", "src/kernels/sigmoid_kernels.c", "src/ck_threadpool.c"],
+    "sources": [
+      "src/kernels/swiglu_kernels.c",
+      "src/kernels/sigmoid_kernels.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
+    ],
     "variants": [
-      {"name": "avx512", "requires": ["avx512f", "fma"], "compile_flags": ["-mavx512f", "-mfma"]},
-      {"name": "avx2", "requires": ["avx2", "fma"], "compile_flags": ["-mavx2", "-mfma"]},
-      {"name": "avx", "requires": ["avx"], "compile_flags": ["-mavx"]},
-      {"name": "ref", "requires": [], "compile_flags": []}
+      {
+        "name": "avx512",
+        "requires": [
+          "avx512f",
+          "fma"
+        ],
+        "compile_flags": [
+          "-mavx512f",
+          "-mfma"
+        ]
+      },
+      {
+        "name": "avx2",
+        "requires": [
+          "avx2",
+          "fma"
+        ],
+        "compile_flags": [
+          "-mavx2",
+          "-mfma"
+        ]
+      },
+      {
+        "name": "avx",
+        "requires": [
+          "avx"
+        ],
+        "compile_flags": [
+          "-mavx"
+        ]
+      },
+      {
+        "name": "ref",
+        "requires": [],
+        "compile_flags": []
+      }
     ]
   },
   "tests": {
-    "unit": ["unittest/test_swiglu.py"],
-    "bench": ["unittest/test_provider_matrix.py"],
+    "unit": [
+      "unittest/test_swiglu.py",
+      "tests/test_v8_migrated_leaf_replay.py"
+    ],
+    "bench": [
+      "unittest/test_provider_matrix.py"
+    ],
     "parity": [
       {
         "kind": "numpy",
@@ -65,5 +147,33 @@
       }
     ]
   },
-  "notes": "SwiGLU activation: SiLU(gate) * up = gate * sigmoid(gate) * up. Used in LLaMA-style MLP blocks."
+  "notes": "SwiGLU activation: SiLU(gate) * up = gate * sigmoid(gate) * up. Used in LLaMA-style MLP blocks.",
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "source": "activation:gate",
+        "cast": "const float *"
+      },
+      {
+        "name": "output",
+        "source": "output:out",
+        "cast": "float*"
+      },
+      {
+        "name": "tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "dim",
+        "source": "dim:intermediate_size"
+      }
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  }
 }

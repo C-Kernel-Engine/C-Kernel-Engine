@@ -17,8 +17,11 @@ def checked_target_flags(target_isa):
         return ()
     profiles = {
         "neon_i8mm": (("asimd", "i8mm"), ("-march=armv8.2-a+i8mm",)),
+        "sse42": (("sse4_2",), ("-msse4.2",)),
+        "avx_f16c": (("avx", "f16c"), ("-mavx", "-mf16c")),
         "avx2": (("avx2",), ("-mavx2",)),
         "avx2_fma": (("avx2", "fma"), ("-mavx2", "-mfma")),
+        "avx2_fma_f16c": (("avx2", "fma", "f16c"), ("-mavx2", "-mfma", "-mf16c")),
         "avx_vnni": (("avx2", "fma", "avx_vnni"), ("-mavx2", "-mfma", "-mavxvnni")),
         "avx512_vnni": (("avx2", "fma", "avx512f", "avx512_vnni"),
                          ("-mavx2", "-mfma", "-mavx512f", "-mavx512vnni")),

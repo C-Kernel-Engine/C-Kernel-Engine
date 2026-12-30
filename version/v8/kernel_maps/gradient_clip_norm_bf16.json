@@ -1,0 +1,107 @@
+{
+  "id": "gradient_clip_norm_bf16",
+  "op": "gradient_clip_norm",
+  "operation_interface": "gradient_clip_norm.gradient_clip_norm_bf16.v1",
+  "variant": "gradient_clip_norm_bf16",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "gradient_clip_norm_bf16",
+    "phases": [
+      "backward"
+    ]
+  },
+  "modes": {
+    "inference": false,
+    "training": true,
+    "backward": true
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "bf16",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "grad",
+      "dtype": "bf16",
+      "shape": [
+        "numel"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "result",
+      "dtype": "fp32",
+      "shape": [
+        1
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "new_grad",
+      "dtype": "bf16",
+      "shape": [
+        "numel"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "alias_of": "input:grad"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "numel"
+  ],
+  "params": [],
+  "impl": {
+    "function": "gradient_clip_norm_bf16",
+    "c_declaration": "float gradient_clip_norm_bf16(uint16_t *grad, size_t numel, float max_norm);",
+    "sources": [
+      "src/kernels/optimizer_kernels_bf16.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "grad",
+        "cast": "uint16_t *",
+        "source": "activation:grad",
+        "ports": [
+          "input:grad",
+          "output:new_grad"
+        ]
+      },
+      {
+        "name": "numel",
+        "source": "dim:numel"
+      },
+      {
+        "name": "max_norm",
+        "source": "runtime:max_norm"
+      }
+    ],
+    "scalar_result": "float"
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_buffers_leaf_replay.py"
+    ],
+    "oracle": "Independent buffer reference in tests/test_v8_buffers_leaf_replay.py::test_buffers_leaf[gradient_clip_norm_bf16]"
+  }
+}
