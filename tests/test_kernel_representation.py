@@ -74,3 +74,17 @@ DECLARE(prototype)
         for entry in symbol_index({root, leaf, duplicate}, calls, [self.row]):
             if entry["symbol"] == "leaf":
                 self.assertFalse(entry["caller_chain"])
+
+
+def test_macro_providers():
+    code = """
+    #define ROW(kind, value) static void helper_##kind(void) {} void run_##kind(void) {}
+    #define WRAP(NAME) int NAME(void) { return 0; }
+    #define PROTO(name) void name(void);
+    ROW(fp32, 1)
+    WRAP(rotary)
+    PROTO(unimplemented)
+    #undef WRAP
+    WRAP(unknown)
+    """
+    assert set(definitions(code)) == {"run_fp32", "rotary"}
