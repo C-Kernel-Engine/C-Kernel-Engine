@@ -4761,6 +4761,26 @@ in the gallery reports folder and rebuild without its source.</p>
 possible paths. Snapshots show recorded artifacts. To label a bounded fixture, place an optional
 <code>ir_gallery.json</code> beside the source report, for example
 <code>{"kind":"Decision","model":"CLEF Flash","scope":"Synthetic head"}</code>.</p>
+<h3 id="ir-tokenizer">Inspect the tokenizer and chat template</h3>
+<p>Open Data &amp; Tokenizer. The run's weights manifest supplies the tokenizer type, vocabulary
+capacity, merge count and special IDs. Expand Chat template for the exact UTF-8 source and SHA-256.
+A local <code>chat_template.jinja</code> takes precedence over the default in
+<code>tokenizer_config.json</code>. The viewer displays source without executing Jinja.
+The editable educational demo uses illustrative rules.</p>
+<p>To add four native examples, use a trusted local build with <code>libmodel.so</code>,
+<code>weights.bump</code> and <code>weights_manifest.json</code>. The first command loads
+and initializes that library. The second reads data only.</p>
+<pre>python3 version/v8/scripts/capture_tokenizer_examples_v8.py --trusted-run "$RUN"
+python3 version/v8/tools/open_ir_visualizer_v8.py --run "$RUN" --generate --html-only --strict-run-artifacts</pre>
+<p>Choose Browse all token IDs to search by piece, hexadecimal bytes or exact ID such as
+<code>#151645</code>. Reports embed every stored ID including unused and padding slots when
+the local BUMP offsets and NUL-delimited strings validate. This works without the optional example
+capture. With only captured rows the table labels the preview. Expand How it works to see the
+algorithm identified in generated C and links to a pinned reference implementation.
+These explain the code path without asserting which binary was executed. Visible ␣, ↵ and ⇥ indicate spaces, line breaks and tabs on chips. Check Original and
+Decoded for literal text including BOS. Regenerate <code>tokenizer_examples.json</code> after changing
+the bundle. The manifest digest and the library digest when present guard against stale examples.
+They do not authenticate weights. Review the template and preview before distributing the report.</p>
 <h2 id="ir-operator">Inspect a compiled circuit offline</h2>
 <p>Open the generated <code>ir_report.html</code> and select Kernel Flow. Choose decode or prefill.
 Expand the model, circuit section and layer. Use Explain on a call to follow it through the recorded

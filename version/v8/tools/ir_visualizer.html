@@ -3664,6 +3664,17 @@ python3 trace_divergence.py --model "$MODEL_DIR" --token 25 --threads 1 --contex
                 ← refine data → retrain → evaluate → the loop keeps tightening →
             </div>
 
+            <style>
+                .dpRunGrid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:1rem}
+                .dpRunCard {background:var(--bg-dark);border:1px solid var(--grey);border-radius:10px;padding:1rem;margin-bottom:1rem;color:var(--text-secondary);font-size:.78rem;overflow-wrap:anywhere}
+                #dpBundle pre {white-space:pre-wrap;overflow-wrap:anywhere;background:var(--dark-card);padding:.65rem;line-height:1.55;border-radius:5px;max-height:28rem;overflow:auto}
+                #dpBundle select {margin:.65rem 0 0;background:var(--dark-card);color:var(--text-primary);border:1px solid var(--grey);border-radius:5px;padding:.5rem;width:100%}
+                .dpChips {display:flex;flex-wrap:wrap;gap:5px;margin:.8rem 0}
+                #data-pipeline summary {cursor:pointer;color:var(--orange);font-weight:600}
+            </style>
+            <div id="dpBundle"></div>
+            <details id="dpDemo" open>
+            <summary style="margin-bottom:1rem">Educational demo · illustrative tokenization rules</summary>
             <!-- ── ASCII Reference ── -->
             <div id="dpAsciiSection" style="margin-bottom:2rem;">
                 <h3 id="dpAsciiHeader" style="margin-bottom:0.5rem; display:flex; align-items:center; gap:0.5rem;">
@@ -3728,6 +3739,7 @@ python3 trace_divergence.py --model "$MODEL_DIR" --token 25 --threads 1 --contex
                 </div>
             </div>
 
+            </details>
             <!-- ── Data Prep Checklist ── -->
             <div style="margin-bottom:1.5rem;">
                 <h3 style="margin-bottom:0.5rem;">
@@ -3773,9 +3785,7 @@ python3 trace_divergence.py --model "$MODEL_DIR" --token 25 --threads 1 --contex
                     <span style="color:#07adf8;">📋</span> Tokenizer Lineage &amp; Model Info
                 </h3>
                 <p style="color:var(--text-muted); font-size:0.78rem; margin-bottom:0.75rem;">
-                    The BPE demo above uses a <strong style="color:var(--orange);">hard-coded example merge table</strong> for visualization.
-                    Your actual model uses a HuggingFace-compatible <code>tokenizer.json</code> loaded by <code>ck_tokenizer.c</code>,
-                    which may be <strong>bytelevel BPE</strong>, <strong>SentencePiece</strong> (BPE/Unigram), or <strong>ascii_bpe</strong> (small-vocab trainer, default 1024 vocab).
+                    The educational demo uses illustrative rules. The ID map below uses recorded vocabulary data when available.
                 </p>
                 <div id="tokenizerLineageInfo" style="font-size:0.75rem;"></div>
             </div>
@@ -7117,24 +7127,14 @@ python3 trace_divergence.py --model "$MODEL_DIR" --token 25 --threads 1 --contex
                 if (e && e.name) byName[String(e.name)] = e;
             });
 
-            const modelType = String(cfg.model_type || cfg.architecture || (embeddedMeta && embeddedMeta.model) || '').toLowerCase();
             const mergesSize = Number((byName.vocab_merges && byName.vocab_merges.size) || 0);
             const vocabSize = Number(cfg.vocab_size || (byName.vocab_offsets && byName.vocab_offsets.size ? byName.vocab_offsets.size / 4 : 0) || 0);
             const stringsSize = Number((byName.vocab_strings && byName.vocab_strings.size) || 0);
 
             if (!stringsSize && !byName.vocab_offsets && !mergesSize) return null;
-            let tokenizerKind = 'SentencePiece';
-            let mode = mergesSize > 0 ? 'BPE merges' : 'Unigram/no-merges';
-
-            if (modelType.includes('qwen')) {
-                tokenizerKind = 'SentencePiece';
-                mode = mergesSize > 0 ? 'BPE merges' : mode;
-            } else if (modelType.includes('gemma')) {
-                tokenizerKind = 'SentencePiece';
-                mode = mergesSize > 0 ? mode : 'Unigram';
-            } else if (modelType.includes('llama')) {
-                tokenizerKind = 'SentencePiece';
-            }
+            const declared = manifestData?.tokenizer_contract?.tokenizer_type;
+            const tokenizerKind = declared === 'sentencepiece' ? 'SentencePiece' : declared === 'bpe' ? 'BPE' : 'Tokenizer';
+            const mode = mergesSize > 0 ? 'BPE merges' : 'No stored merges';
 
             return {
                 tokenizerKind,
@@ -15946,6 +15946,10 @@ function renderProfileHowTo() {
                 previewModelType: previewModelType || '',
             });
 
+            // The editable simulator has no native tokenizer. Captures render separately.
+            if (files.bundle_tokenizer?.contract) {
+                return {type:'ascii_bpe', name:'Illustrative BPE', vocabSize:0, detected:false, special:[]};
+            }
             // Explicit mode wins
             if (explicitMode === 'ascii_bpe') {
                 return { ...TOKENIZER_FAMILIES.ascii_bpe_small, vocabSize, tokPath, detected: true, matchKey: 'ascii_bpe_small' };
@@ -15990,27 +15994,7 @@ function renderProfileHowTo() {
                 }
             }
 
-            // Infer from vocab size
-            if (vocabSize > 0) {
-                for (const [k, fam] of Object.entries(TOKENIZER_FAMILIES)) {
-                    if (vocabSize >= fam.minVocab && vocabSize <= fam.maxVocab) {
-                        return { ...fam, vocabSize, tokPath, detected: true, matchKey: k };
-                    }
-                }
-                if (hasSentencePieceModel && configModelType === 'llama') {
-                    return buildSentencePieceInfo('bpe', `SentencePiece BPE (${vocabSize.toLocaleString()})`);
-                }
-                // Large vocab → bytelevel, small → ascii
-                if (vocabSize > 10000) {
-                    return { type: 'bytelevel_bpe', name: `Custom BPE (${vocabSize.toLocaleString()})`,
-                             byteBase: 256, mergeCountTypical: `~${Math.round(vocabSize/1000)}K`,
-                             preTokenizer: 'ByteLevel (inferred)', special: [],
-                             vocabSize, tokPath, detected: true, matchKey: 'bytelevel_generic' };
-                }
-                return { ...TOKENIZER_FAMILIES.ascii_bpe_small, vocabSize, tokPath, detected: true, matchKey: 'ascii_bpe_small' };
-            }
-
-            // No model loaded
+            // Vocabulary capacity does not identify a tokenizer or its rules.
             return { type: 'ascii_bpe', name: 'Demo (no model loaded)', byteBase: 128,
                      mergeCountTypical: '?', preTokenizer: 'Character-level (demo)',
                      special: [], vocabSize: 0, tokPath: '', detected: false, matchKey: 'demo' };
@@ -16149,7 +16133,7 @@ function renderProfileHowTo() {
         /* ── Mini Spectrum Strip ── */
         const DP_STAGES = [
             { id:'data',      num:1, icon:'📦', label:'Data',           sub:'Raw corpus',          color:'#e74c3c', tab:null },
-            { id:'tokenizer', num:2, icon:'🔤', label:'Tokenizer',     sub:'BPE encode/decode',   color:'#ff8c00', tab:null },
+            { id:'tokenizer', num:2, icon:'🔤', label:'Tokenizer',     sub:'Encode / decode',   color:'#ff8c00', tab:null },
             { id:'dataprep',  num:3, icon:'⚙️', label:'Data Prep',     sub:'Batch, seq-len, split',color:'#ffb400', tab:null },
             { id:'model',     num:4, icon:'🧠', label:'AI Algorithm',  sub:'Transformer IR',      color:'#47b475', tab:'memory' },
             { id:'forward',   num:5, icon:'▶️', label:'Forward',       sub:'Matmul, attention',   color:'#07adf8', tab:'kernels' },
@@ -16209,8 +16193,8 @@ function renderProfileHowTo() {
                 },
                 {
                     label: 'Tokenizer Source',
-                    state: (dataLab.tokenizer_json_path || files.tokenizer_preview || trainPipelineData?.tokenizer_lineage) ? 'ready' : 'missing',
-                    detail: 'Tokenizer lineage and source JSON',
+                    state: (files.bundle_tokenizer?.contract || dataLab.tokenizer_json_path || files.tokenizer_preview || trainPipelineData?.tokenizer_lineage) ? 'ready' : 'missing',
+                    detail: files.bundle_tokenizer?.contract ? 'Run tokenizer contract' : 'Tokenizer lineage and source JSON',
                 },
                 {
                     label: 'Encode Fidelity',
@@ -16763,7 +16747,7 @@ function renderProfileHowTo() {
                                 ${pieceRows.map((row) => `
                                     <tr>
                                         <td>${htmlEscape(String(row.id ?? '-'))}</td>
-                                        <td><code>${htmlEscape(String(row.piece ?? '-'))}</code></td>
+                                        <td><code style="white-space:pre-wrap;overflow-wrap:anywhere">${htmlEscape(String(row.piece ?? '-'))}</code></td>
                                         <td><code>${htmlEscape(String(row.bytes_hex ?? '-'))}</code></td>
                                     </tr>
                                 `).join('')}
@@ -16862,6 +16846,151 @@ function renderProfileHowTo() {
         }
 
         /* ── Master render for the Data & Tokenizer tab ── */
+        function renderTokenizerGuide(host, path) {
+            const guides = {
+                true_bpe: [
+                    'Byte pair encoding (BPE)',
+                    'Separate registered special tokens. Split ordinary text using the configured rules, then merge adjacent pieces in priority order. Look up each resulting ID.',
+                    'Read the pieces for each ID, apply the decoder’s special-token rules and undo byte mapping. Join the resulting bytes to recover text.',
+                    ['true_bpe.c',1549,'ck_true_bpe_encode'], ['true_bpe.c',1244,'Merge priority'], ['true_bpe.c',1649,'ck_true_bpe_decode']
+                ],
+                spm_llama: [
+                    'SentencePiece · score-based merging',
+                    'Mark spaces with ▁. Start with character units and repeatedly combine the adjacent pair with the highest vocabulary score. Leftmost wins ties. The scores supply the ordering even with zero stored BPE merges.',
+                    'Look up each ID, convert ▁ back to spaces, restore byte fallback pieces such as <0x41> and join the text. Special pieces such as <bos> can remain visible.',
+                    ['tokenizer_spm.c',807,'ck_tokenizer_encode_spm_dispatch'], ['tokenizer_spm.c',291,'Pair scoring'], ['tokenizer.c',671,'ck_tokenizer_decode']
+                ],
+                spm_unigram: [
+                    'SentencePiece · Unigram',
+                    'Mark spaces with ▁. Dynamic programming tracks the highest total score for every reachable boundary. Trace back the winning sequence of pieces to get the IDs.',
+                    'Look up each ID, restore space markers and byte fallback pieces, then join the text.',
+                    ['tokenizer_spm.c',489,'Unigram scoring'], ['tokenizer.c',671,'ck_tokenizer_decode']
+                ]
+            };
+            const detail = document.createElement('details');
+            detail.className = 'dpRunCard';
+            host.append(detail);
+            if (!Object.hasOwn(guides, path)) {
+                detail.outerHTML = '<p class="dpRunCard">The generated encoding and decoding path could not be identified from this run.</p>';
+                return;
+            }
+            const [title, encode, decode, ...refs] = guides[path];
+            const base = 'https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/a655af7b7c3cf993b84aca79b86d07777106036c/src/tokenizer/';
+            detail.innerHTML = `<summary>How it works · ${escapeHtml(title)}</summary>
+                <div class="dpRunGrid" style="line-height:1.6;margin:1rem 0">
+                <div><strong style="color:var(--orange)">Encode · text → IDs</strong><br>${escapeHtml(encode)}</div>
+                <div><strong style="color:#47b475">Decode · IDs → text</strong><br>${escapeHtml(decode)}</div></div>
+                <p>Path identified in model_v8.c. Reference C source on GitHub</p>
+                ${refs.map(([file,line,label])=>`<a style="color:#07adf8" target="_blank" rel="noopener" href="${base}${file}#L${line}">${label} ↗</a>`).join(' · ')}`;
+        }
+
+        // Decode only when this tab is opened. Preserve the stored bytes even for
+        // pieces that are not individually valid UTF-8.
+        const vocabTables = new WeakMap();
+        function bundleVocabulary(bundle) {
+            if (!bundle?.vocab_base64) return bundle?.rows;
+            if (vocabTables.has(bundle)) return vocabTables.get(bundle);
+            const bytes = atob(bundle.vocab_base64);
+            const hex = Array.from({length:256}, (_,i)=>i.toString(16).padStart(2,'0'));
+            const decoder = new TextDecoder('utf-8', {ignoreBOM:true});
+            const rows = [];
+            let start = 0;
+            for (let id=0; id<bundle.vocab_size; id++) {
+                const end = bytes.indexOf('\0', start);
+                if (end < 0) return bundle.rows;
+                const raw = new Uint8Array(end-start);
+                let bytes_hex = '';
+                for (let i=start; i<end; i++) {
+                    const b = bytes.charCodeAt(i);
+                    raw[i-start] = b;
+                    bytes_hex += (i === start ? '' : ' ') + hex[b];
+                }
+                rows.push({id, piece:decoder.decode(raw), byte_len:raw.length, bytes_hex});
+                start = end+1;
+            }
+            if (start !== bytes.length) return bundle.rows;
+            vocabTables.set(bundle, rows);
+            return rows;
+        }
+
+        function renderBundleTokenizer(bundle) {
+            const host = document.getElementById('dpBundle');
+            host.replaceChildren();
+            const demo = document.getElementById('dpDemo');
+            demo.open = !bundle?.contract;
+            if (!bundle) return;
+            const {contract, template, special_tokens: special = {}, samples = [], rows = []} = bundle;
+            const pieces = new Map(rows.map(row => [row.id, row.piece]));
+            for (const p of special.gguf_pieces || []) {
+                if (!pieces.has(p.id)) pieces.set(p.id, p.content);
+            }
+            const chip = (id, i, label = '') => {
+                const color = DP_TOKEN_COLORS[i % DP_TOKEN_COLORS.length];
+                return `<span style="display:inline-grid;text-align:center;background:${color}15;color:${color};border:1px solid ${color}55;padding:5px 9px;border-radius:6px">
+                    <code>${escapeHtml(String(pieces.get(id) ?? '—').replaceAll('\n','↵').replaceAll(' ', '␣').replaceAll('\t','⇥'))}</code><small>${escapeHtml(label)} #${escapeHtml(String(id))}</small></span>`;
+            };
+            if (contract) {
+                const kind = contract.tokenizer_type || 'Type undeclared';
+                const name = kind === 'sentencepiece' ? 'SentencePiece' : kind === 'bpe' ? 'BPE' : kind;
+                const tags = Object.entries(special).filter(([k,v]) => k.endsWith('_token_id') && Number.isInteger(v) && v >= 0);
+                const flags = Object.entries(special).filter(([k,v]) => k.startsWith('add_') && typeof v === 'boolean')
+                    .map(([k,v]) => k.slice(4).replaceAll('_',' ').replace(/bos|eos/g, v => v.toUpperCase()) + (v ? ' on' : ' off'));
+                const stop = special.stop_token_ids;
+                if (Array.isArray(stop) && stop.length) flags.push('stop IDs ' + stop.join(', '));
+                const stats = [[name, contract.source || 'weights_manifest.json'], [bundle.vocab_size, 'Vocabulary'], [bundle.num_merges, 'Stored merges']];
+                host.innerHTML = `<div class="dpRunGrid"><div class="dpRunCard">
+                    <strong style="color:var(--orange)">Native CKE · captured examples</strong>
+                    <div id="dpExamples"></div></div>
+                    <div class="dpRunCard">
+                    <div style="display:flex;flex-wrap:wrap;gap:1rem">${stats.filter(([v])=>v!=null).map(([v,label]) =>
+                        `<div><strong style="color:#07adf8;font-size:1rem">${escapeHtml(String(v.toLocaleString()))}</strong><br>${escapeHtml(label)}</div>`).join('')}</div>
+                    <div class="dpChips">${tags.map(([k,v],i)=>chip(v,i,k.slice(0,-9).toUpperCase())).join('')}</div>
+                    ${escapeHtml(flags.join(' · '))}
+                    ${bundle.vocab_base64 ? '<p><button style="cursor:pointer;background:transparent;color:#07adf8;border:none;padding:0" onclick="document.getElementById(&quot;tokenLineageSearch&quot;).focus()">Browse all token IDs ↓</button></p>' : ''}</div></div>`;
+                const examples = host.querySelector('#dpExamples');
+                if (!samples.length) {
+                    examples.textContent = 'No native examples recorded for this run. The demonstration below uses illustrative rules.';
+                } else {
+                    examples.innerHTML = `<select aria-label="Native tokenizer example"></select><div class="dpChips"></div><div id="dpComparison"></div>`;
+                    const select = examples.querySelector('select');
+                    samples.forEach(s => select.add(new Option(s.text)));
+                    const show = () => {
+                        const sample = samples[select.selectedIndex];
+                        examples.querySelector('.dpChips').innerHTML = sample.ids.map((id,i)=>chip(id,i)).join('');
+                        const bos = special.add_bos_token && sample.ids[0] === special.bos_token_id && pieces.get(special.bos_token_id);
+                        const status = sample.text === sample.decoded ? 'Exact roundtrip'
+                            : bos && bos + sample.text === sample.decoded ? 'Decoded with BOS' : 'Decoded text differs';
+                        examples.querySelector('#dpComparison').innerHTML = `<strong>${sample.ids.length} tokens · ${status}</strong>
+                            <div class="dpRunGrid"><div>Original<pre></pre></div><div>Decoded<pre></pre></div></div>`;
+                        const [original, decoded] = examples.querySelectorAll('pre');
+                        original.textContent = sample.text;
+                        decoded.textContent = sample.decoded;
+                    };
+                    select.onchange = show;
+                    show();
+                }
+            }
+            if (contract) renderTokenizerGuide(host, bundle.generated_path);
+            const detail = document.createElement('details');
+            detail.className = 'dpRunCard';
+            host.append(detail);
+            if (!template) {
+                detail.outerHTML = '<p class="dpRunCard">No Jinja source available in this run.</p>';
+                return;
+            }
+            detail.innerHTML = '<summary></summary><pre id="dpJinja"></pre><small></small>';
+            detail.querySelector('summary').textContent = 'Chat template · ' + template.source + ' · ' + template.text.split('\n').length + ' lines';
+            detail.querySelector('small').textContent = 'Source only · SHA-256 ' + template.sha256;
+            const code = detail.querySelector('pre');
+            for (const part of template.text.split(/({%[\s\S]*?%}|{{[\s\S]*?}}|{#[\s\S]*?#})/g)) {
+                const span = document.createElement('span');
+                span.style.color = part.startsWith('{%') ? '#ffb400' : part.startsWith('{{') ? '#07adf8'
+                    : part.startsWith('{#') ? 'var(--text-muted)' : 'var(--text-primary)';
+                span.textContent = part;
+                code.append(span);
+            }
+        }
+
         function renderDataPipeline() {
             const tokInfo = detectTokenizerType();
             const runPart = (name, fn) => {
@@ -16872,11 +17001,13 @@ function renderProfileHowTo() {
                 }
             };
 
-            runPart('banner', () => renderDpModelBanner(tokInfo));
+            const bundle = getEmbeddedFiles().bundle_tokenizer;
+            runPart('bundle', () => renderBundleTokenizer(bundle));
+            if (!bundle?.contract) runPart('banner', () => renderDpModelBanner(tokInfo));
             runPart('control-spectrum', () => renderDpFullStackSpectrum());
             runPart('mini-spectrum', () => renderDpSpectrum());
 
-            const showByteLevel = shouldRenderByteLevelSection(tokInfo);
+            const showByteLevel = !bundle?.contract && shouldRenderByteLevelSection(tokInfo);
             if (showByteLevel) {
                 runPart('bytelevel-base', () => renderDpByteLevelSection(tokInfo));
             } else {
@@ -17418,17 +17549,16 @@ json.dump({'tokens':tokens,'dim':emb.shape[1],'source':'pytorch'}, open('embeddi
                 TOKENIZER_LINEAGE_TABLE.page = 1;
                 return;
             }
-            TOKENIZER_LINEAGE_TABLE.filteredIdx = rows
-                .map((row, idx) => ({ row, idx }))
-                .filter(({ row }) => {
-                    if (!row || typeof row !== 'object') return false;
-                    const id = String(row.id ?? '');
-                    const piece = String(row.piece ?? '').toLowerCase();
-                    const bytes = String(row.bytes_hex ?? '').toLowerCase();
-                    const byteLen = String(tokenizerLineageByteCount(row));
-                    return id.includes(q) || piece.includes(q) || bytes.includes(q) || byteLen.includes(q);
-                })
-                .map(({ idx }) => idx);
+            const matches = [];
+            const exact = /^#\d+$/.test(q) ? Number(q.slice(1)) : null;
+            rows.forEach((row, idx) => {
+                if (exact !== null ? row.id === exact :
+                    String(row.id).includes(q) || String(row.piece).toLowerCase().includes(q) ||
+                    String(row.bytes_hex).toLowerCase().includes(q) || String(tokenizerLineageByteCount(row)).includes(q)) {
+                    matches.push(idx);
+                }
+            });
+            TOKENIZER_LINEAGE_TABLE.filteredIdx = matches;
             tokenizerLineageApplySort();
             TOKENIZER_LINEAGE_TABLE.page = 1;
         }
@@ -17475,7 +17605,7 @@ json.dump({'tokens':tokens,'dim':emb.shape[1],'source':'pytorch'}, open('embeddi
                 ? slice.map((row) => `
                     <tr style="border-bottom:1px solid var(--grey);">
                         <td style="padding:4px 6px;">${htmlEscape(String(row.id ?? '-'))}</td>
-                        <td style="padding:4px 6px;"><code>${htmlEscape(String(row.piece ?? '-'))}</code></td>
+                        <td style="padding:4px 6px;"><code style="white-space:pre-wrap;overflow-wrap:anywhere">${htmlEscape(String(row.piece ?? '-'))}</code></td>
                         <td style="padding:4px 6px; text-align:right;"><code>${htmlEscape(String(tokenizerLineageByteCount(row)))}</code></td>
                         <td style="padding:4px 6px;"><code>${htmlEscape(String(row.bytes_hex ?? '-'))}</code></td>
                     </tr>
@@ -17541,7 +17671,12 @@ json.dump({'tokens':tokens,'dim':emb.shape[1],'source':'pytorch'}, open('embeddi
             const files = (window.EMBEDDED_IR_DATA && window.EMBEDDED_IR_DATA.files)
                 ? window.EMBEDDED_IR_DATA.files
                 : {};
-            const tokenizerPreview = (files.tokenizer_preview && typeof files.tokenizer_preview === 'object')
+            const captured = files.bundle_tokenizer;
+            const storedRows = bundleVocabulary(captured);
+            const tokenizerPreview = storedRows ? {
+                token_lookup_rows: storedRows,
+                token_lookup_meta: {total_vocab_size: captured.vocab_size, truncated: storedRows.length < captured.vocab_size}
+            } : (files.tokenizer_preview && typeof files.tokenizer_preview === 'object')
                 ? files.tokenizer_preview
                 : {};
             const vocabSize = tokInfo.vocabSize || '?';
@@ -17576,16 +17711,16 @@ json.dump({'tokens':tokens,'dim':emb.shape[1],'source':'pytorch'}, open('embeddi
                 ? `
                 <div style="margin-top:0.75rem; background:var(--bg-dark); border:1px solid var(--grey); border-radius:8px; padding:0.65rem 0.75rem;">
                     <div style="display:flex; justify-content:space-between; gap:0.75rem; flex-wrap:wrap; align-items:baseline; margin-bottom:0.45rem;">
-                        <strong style="font-size:0.78rem; color:${modeColor};">Actual Token ID Map (from tokenizer.json)</strong>
+                        <strong style="font-size:0.78rem; color:${modeColor};">Actual Token ID Map (${storedRows ? 'weights.bump' : 'tokenizer.json'})</strong>
                         <span style="font-size:0.66rem; color:var(--text-muted);">
-                            loaded ${tokenPreviewRows.toLocaleString()}${tokenIndexRows !== null ? ` of ${tokenIndexRows.toLocaleString()}` : ''} rows${tokenPreviewTruncated ? ' (preview cap)' : ''}
+                            loaded ${tokenPreviewRows.toLocaleString()}${tokenIndexRows !== null ? ` of ${tokenIndexRows.toLocaleString()}` : ''} rows${tokenPreviewTruncated ? ' (preview)' : ' (complete)'}
                         </span>
                     </div>
                     <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center; margin-bottom:0.45rem;">
                         <input
                             id="tokenLineageSearch"
                             type="text"
-                            placeholder="Search token id / piece / bytes..."
+                            placeholder="Search piece, bytes or #123 for exact ID"
                             oninput="tokLineageSearch(this.value)"
                             style="flex:1; min-width:220px; padding:0.38rem 0.55rem; background:var(--dark-card); color:var(--text-primary); border:1px solid var(--grey); border-radius:6px; font-size:0.7rem;"
                         />
@@ -17638,11 +17773,11 @@ json.dump({'tokens':tokens,'dim':emb.shape[1],'source':'pytorch'}, open('embeddi
                 `
                 : `
                 <div style="margin-top:0.75rem; font-size:0.7rem; color:var(--text-muted); background:var(--bg-dark); border:1px solid var(--grey); border-radius:8px; padding:0.55rem 0.75rem;">
-                    Token ID map preview unavailable. Regenerate report to populate tokenizer preview rows.
+                    Token ID map preview unavailable. Include a vocabulary preview or capture examples from a trusted run.
                 </div>
                 `;
 
-            el.innerHTML = `
+            el.innerHTML = captured?.contract || !tokInfo.detected ? tokenLookupBlock : `
                 <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:0.5rem;">
                     <div style="background:var(--dark-card); border:1px solid var(--grey); border-radius:6px; padding:0.5rem 0.75rem;">
                         <div style="font-size:0.65rem; color:var(--text-muted);">Model / Family</div>
