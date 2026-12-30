@@ -433,6 +433,21 @@ class CircuitTrainingTests(unittest.TestCase):
                     block.update(header=ops[:left], body=dict(ops=ops[left:right]), footer=ops[right:])
                     self.assertEqual(lower(), reference)
 
+    def test_training_external_edge_between_blocks(self):
+        graph, weights, args = fixture()
+        expected = lower_circuit_training(graph, weights, **args)
+        ops = graph["block_types"]["component"]["body"]["ops"]
+        graph["sequence"] = ["first", "second"]
+        graph["block_types"] = {
+            "first": dict(body=dict(ops=ops[:2])),
+            "second": dict(body=dict(ops=ops[2:])),
+        }
+        ops[2]["graph_slots"]["inputs"]["input"] = "external:up"
+        self.assertEqual(lower_circuit_training(graph, weights, **args), expected)
+        graph["sequence"].reverse()
+        with self.assertRaisesRegex(ValueError, "read before production"):
+            lower_circuit_training(graph, weights, **args)
+
     def test_training_rejects_consumer_moved_before_producer(self):
         graph, weights, args = fixture()
         block = graph["block_types"]["component"]

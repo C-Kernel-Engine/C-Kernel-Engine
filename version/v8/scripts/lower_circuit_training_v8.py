@@ -205,7 +205,9 @@ def lower_circuit_training(
             slots = item["graph_slots"]
             for source in slots["inputs"].values():
                 key = source.removeprefix("external:")
-                if key not in available or (source != key and key not in bindings):
+                # As in act(), external: may cross a component boundary.
+                # A prior producer or a declared runtime binding must exist.
+                if key not in available:
                     raise ValueError(f"{section}.{name}: read before production {source}")
             for target in slots["outputs"].values():
                 if target in available:
