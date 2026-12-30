@@ -2933,6 +2933,10 @@ swish(z) = z · σ(z),   σ(z)=1/(1+e^{-z})</div>
         </div>
 
         <div id="xray" class="panel">
+            <div class="parity-section" id="xrayPrecision" hidden>
+                <h3><span class="badge badge-blue">Precision</span> Sensitivity and native cost</h3>
+                <div id="xrayPrecisionData"></div>
+            </div>
             <!-- ═══ Backend Parity X-Ray ═══ -->
             <div class="parity-section">
                 <h3><span class="badge badge-orange">X-Ray</span> Backend Status Board</h3>
@@ -19509,6 +19513,72 @@ ${globalRefreshCmd}</pre>
             }
         }
 
+        function renderPrecisionPlan(plan) {
+            const section = document.getElementById('xrayPrecision');
+            const body = document.getElementById('xrayPrecisionData');
+            section.hidden = true;
+            body.replaceChildren();
+            if (plan?.schema !== 'cke.precision.plan.v1') return;
+            const text = plan.evidence === 'isolated_text_u8';
+
+            const note = value => {
+                const p = document.createElement('p');
+                p.textContent = value;
+                body.appendChild(p);
+            };
+            const grid = (headers, values) => {
+                const table = document.createElement('table');
+                table.style.width = '100%';
+                for (const [i, row] of [headers, ...values].entries()) {
+                    const tr = table.insertRow();
+                    for (const value of row) {
+                        const cell = document.createElement(i ? 'td' : 'th');
+                        cell.textContent = value;
+                        cell.style.textAlign = 'left';
+                        tr.appendChild(cell);
+                    }
+                }
+                body.appendChild(table);
+            };
+            const num = n => Number.isFinite(n) ? n.toPrecision(4) : '—';
+            if (plan.evidence === 'decoder_sequence') {
+                note(plan.model + ' · repeated block-zero perturbation · ' + plan.tokens + ' scored tokens');
+                grid(['Perplexity ratio', 'Additional correct answers', 'Cumulative ΔNLL', 'First differing token (zero-based)'],
+                     [[num(plan.perplexity_ratio), plan.task_delta, num(plan.delta_nll),
+                       plan.first_divergence?.map(x => x ?? 'none').join(', ')]]);
+                section.hidden = false;
+                return;
+            }
+            if ((!text && plan.evidence !== 'simulated_u8') || !Array.isArray(plan.ranking)) return;
+            note(text ? 'One residual perturbation per trial. Higher probe error means greater sensitivity.'
+                      : 'One simulated boundary restored per trial. Negative reductions mean error increased.');
+            grid(['Probe rank', 'Site', 'Local MSE', text ? 'Logit MSE' : 'Logit MSE reduction',
+                  text ? 'Held-out agreement' : 'Probe result'],
+                 plan.ranking.filter(Boolean).map((r,i) => [i+1, r.site, num(r.activation_mse),
+                     num(text ? r.probe_logit_mse : r.probe_mse_reduction),
+                     text ? r.top1_matches + ' / ' + plan.held_out_n :
+                         (r.probe_mse_reduction > 0 ? 'Queue' : 'No gain')]));
+            const trial = plan.native;
+            if (Array.isArray(trial?.variants)) {
+                note('Native trials on ' + trial.target + '. Qualification requires the accuracy and arena budgets, repeated latency and clear scheduler observations.');
+                grid(['Graph', 'Correct', 'First pass ms', 'Repeated ms', 'Arena MiB', 'Budget', 'Performance', 'Decision'],
+                     trial.variants.filter(Boolean).map(r => [r.name, r.correct + ' / ' + r.n,
+                         num(r.median_ms), num(r.performance?.repeated_ms), num(r.arena_bytes / 1048576),
+                         r.eligible ? 'Within' : 'Outside', r.performance?.status ?? 'unmeasured',
+                         r.qualified ? (r.frontier ? 'Frontier' : 'Dominated') : 'Unqualified']));
+                if (trial.transitions?.variants) {
+                    note('Joint change versus FP32 in ms ' + num(trial.transitions.joint_delta_ms)
+                       + '. Difference from adding isolated effects in ms ' + num(trial.transitions.interaction_ms));
+                    grid(['Graph', 'Shared inputs', 'Outputs to FP32', 'Transposes', 'Conversion bytes'],
+                         Object.entries(trial.transitions.variants).map(([name, v]) => [name, v.edges.length,
+                             v.edges.reduce((s,e) => s + e.output_dequantizations, 0),
+                             v.edges.reduce((s,e) => s + e.transposes, 0), v.conversion_bytes]));
+                }
+            }
+            note('Advisory only. Report SHA-256 ' + plan.report_sha256);
+            section.hidden = false;
+        }
+
         function renderXray() {
             const files = (window.EMBEDDED_IR_DATA && window.EMBEDDED_IR_DATA.files)
                 ? window.EMBEDDED_IR_DATA.files
@@ -19537,6 +19607,7 @@ ${globalRefreshCmd}</pre>
                 referenceReport: refEntry ? refEntry.report : null,
             };
 
+            renderPrecisionPlan(files.xray_precision);
             renderXrayBoard(reports, loadedPaths, files.xray_ranking || null, emptyCtx);
             renderXrayContext(reports);
             renderXrayCircuit(files, reports, emptyCtx);

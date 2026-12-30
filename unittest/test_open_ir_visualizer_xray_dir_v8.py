@@ -54,6 +54,16 @@ class XrayDirExclusivityTests(unittest.TestCase):
         )
         return xray
 
+    def test_precision_plan_is_scoped_to_selected_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            model = self._make_model(Path(tmp))
+            xray = self._make_xray_dir(Path(tmp))
+            _write(model / "xray_precision_plan.json", {"stale": True})
+            self.assertNotIn("xray_precision", self.tool.load_model_data(model, xray_dir=xray)["files"])
+            plan = {"schema": "cke.precision.plan.v1", "ranking": []}
+            _write(xray / "xray_precision_plan.json", plan)
+            self.assertEqual(self.tool.load_model_data(model, xray_dir=xray)["files"]["xray_precision"], plan)
+
     def test_xray_dir_is_exclusive_by_default(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             model = self._make_model(Path(tmp))
