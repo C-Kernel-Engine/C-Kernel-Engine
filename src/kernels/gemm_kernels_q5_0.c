@@ -734,7 +734,7 @@ void gemv_q5_0_backward_ref(float *dX,
         const float dy = dY[row];
 
         for (int b = 0; b < blocks_per_row; b++) {
-            const block_q5_0 *block = &blocks[row * blocks_per_row + b];
+            const block_q5_0 *block = &blocks[(size_t)row * blocks_per_row + b];
             const float d = CK_FP16_TO_FP32(block->d);
             float *dxp = &dX[b * QK5_0];
 
@@ -769,6 +769,9 @@ void gemv_q5_0_backward(float *dX,
                         const float *dY,
                         int M, int K)
 {
+    if (!dX || !W || !dY || M <= 0 || K <= 0 || K % QK5_0 != 0) {
+        return;
+    }
     gemv_q5_0_backward_ref(dX, W, dY, M, K);
 }
 
@@ -780,8 +783,11 @@ void gemm_q5_0_backward(float *dX,
                         const float *dY,
                         int M, int N, int K)
 {
+    if (!dX || !W || !dY || M <= 0 || N <= 0 || K <= 0 || K % QK5_0 != 0) {
+        return;
+    }
     for (int n = 0; n < N; n++) {
-        gemv_q5_0_backward(&dX[n * K], W, &dY[n * M], M, K);
+        gemv_q5_0_backward(&dX[(size_t)n * K], W, &dY[(size_t)n * M], M, K);
     }
 }
 
@@ -1950,6 +1956,17 @@ void gemm_nt_q5_0_q8_0(
     int N,
     int K)
 {
+#if defined(__AVX2__) && defined(__FMA__)
+    /* Share each unpack across four activations. Restrict this entry to full
+     * tiles so the tile provider never needs to call back for a tail. */
+    if (M >= 4 && M % 4 == 0 && N >= 2 && N % 2 == 0 &&
+        K > 0 && K % QK5_0 == 0 && !ck_q5_0_q8_0_force_ref()) {
+        extern void gemm_nt_q5_0_q8_0_m4n2(const void *, const void *,
+                                             const float *, float *, int, int, int);
+        gemm_nt_q5_0_q8_0_m4n2(A_q8, B_q5, bias, C, M, N, K);
+        return;
+    }
+#endif
     const block_q5_0 *weights = (const block_q5_0 *)B_q5;
     const block_q8_0 *inputs = (const block_q8_0 *)A_q8;
     const int blocks_per_row = K / QK5_0;

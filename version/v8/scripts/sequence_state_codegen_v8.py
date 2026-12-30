@@ -324,3 +324,19 @@ CK_EXPORT int ck_model_sequence_checkpoint_restore(uint64_t handle,
     return 0;
 }
 '''
+
+
+def emit_kv_prefix_rewind():
+    return r"""
+/* Only emitted for a proven append-only combined graph. Old rows beyond
+ * keep are inaccessible to attention and overwritten before reuse. The
+ * caller must evaluate at least one suffix ID before reading logits. */
+CK_EXPORT int ck_model_rewind_kv_prefix(int expected, int keep) {
+    if (!g_model || keep <= 0 || keep >= expected || expected > MAX_SEQ_LEN ||
+        g_model->pos != expected || g_model->rope_pos != expected ||
+        g_model->bridge_has_explicit_positions) return -1;
+    g_model->pos = keep;
+    g_model->rope_pos = keep;
+    return 0;
+}
+"""

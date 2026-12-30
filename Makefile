@@ -483,6 +483,7 @@ SRCS    := src/backend_native.c \
 	           src/kernels/gelu_rows_tanh_checked.c \
 	           src/kernels/gelu_rows_erf_checked.c \
 	           src/kernels/head_backward.c \
+	           src/kernels/activation_train.c \
 	           src/kernels/projection_bf16_train.c \
 	           src/kernels/packed_projection_train.c \
 	           src/kernels/grouped_cross_entropy.c \
@@ -1925,6 +1926,7 @@ test-v8-qwen38-dense-contracts:
 test-v8-dense-vision-contracts:
 	@$(PYTHON) -m pytest -q \
 		tests/test_v8_vision_declarations.py \
+		tests/test_v8_xray_precision_sensitivity.py \
 		tests/test_v8_vision_checkpoint.py \
 		tests/test_v8_full_vision_xray.py \
 		tests/test_v8_visual_prefix.py \
@@ -2500,6 +2502,9 @@ showtests:
 	@echo "  make nightly-quick    Quick subset (~5 min)"
 	@echo "  make nightly-json     Run all + JSON report"
 	@echo "  make nightly-kernels  Only kernel tests"
+	@echo "  make backprop-kernel-audit   Show v8 inference, gradients and gaps by dtype"
+	@echo "  make backprop-training-check  Require all eligible training maps to have gradient rules"
+	@echo "  make backprop-kernel-verify  Run backward checks (BACKPROP_DTYPE, BACKPROP_ROLE)"
 	@echo "  make performance-ledger           Search prior projection trials with PLAN_QUERY"
 	@echo "  make performance-planner-discovery  Find planner commands, evidence and limitations"
 	@echo "  make performance-plan-q6  Advisory Q6 prefill roofline and schedule comparison"
@@ -4433,6 +4438,10 @@ performance-plan-gemv: $(BUILD_DIR)/libckernel_engine.so
 performance-plan-q6-slab: $(BUILD_DIR)/libckernel_engine.so
 	@$(PYTHON) benchmarks/plan_q6_slab.py $(PLAN_ARGS)
 
+.PHONY: performance-plan-precision
+performance-plan-precision:
+	@$(PYTHON) benchmarks/plan_precision_sensitivity.py $(PLAN_ARGS)
+
 .PHONY: performance-plan-vision-tiles
 performance-plan-vision-tiles: $(BUILD_DIR)/libckernel_engine.so
 	@$(PYTHON) benchmarks/plan_vision_tiles.py $(PLAN_ARGS)
@@ -4895,7 +4904,10 @@ endif
 test-v8-dsl-policy: test-source-integrity test-v8-rwkv7-lowering
 	@echo "Running v8 zero-hardcoding DSL policy tests..."
 	@$(PYTHON) version/v8/scripts/audit_dsl_policy_v8.py --json-out build/v8/dsl_policy_report.json
-	@$(PYTHON) -m unittest tests.test_v8_dsl_policy tests.test_v8_dsl_family_neutrality -v
+	@if git rev-parse --verify -q origin/main >/dev/null 2>&1; then \
+	    $(PYTHON) version/v8/scripts/audit_dsl_policy_v8.py --staged --execution-base origin/main; \
+	fi
+	@$(PYTHON) -m unittest tests.test_execution_boundary tests.test_v8_dsl_policy tests.test_v8_dsl_family_neutrality -v
 	@$(PYTHON) -m unittest tests.test_v8_kernel_call_abi -v
 	@$(PYTHON) -m unittest tests.test_v8_codegen_capabilities -v
 	@$(PYTHON) -m unittest tests.test_v8_sequence_state_contract -v
@@ -4909,6 +4921,7 @@ test-v8-dsl-policy: test-source-integrity test-v8-rwkv7-lowering
 test-v8-circuit-replay:
 	@$(PYTHON) -c 'import torch, safetensors.torch, numpy, jsonschema'
 	@OMP_NUM_THREADS=1 CK_NUM_THREADS=4 $(PYTHON) -m pytest -q -rs \
+		tests/test_v8_streamed_decoder.py::test_generated_request_composition \
 		tests/test_v8_cosmos_action_loop.py::test_generated_action_loop \
 		tests/test_v8_granite_docling_vision_stack.py::test_generated_stack_retains_taps_before_final_norm \
 		tests/test_v8_parakeet_generated_frontend.py \
@@ -5897,6 +5910,15 @@ test-native-responses-v8: ck-host-v8
 	@test -x build/ck-host-v8
 	$(PYTHON) -m unittest server.tests.test_native_responses
 
+# Live acceptance on a disposable, already-running loopback worker.
+.PHONY: test-native-agent-clients-v8
+test-native-agent-clients-v8:
+	@test -n "$(NATIVE_AGENT_PORT)" -a -n "$(NATIVE_AGENT_RUN)" || { echo "set NATIVE_AGENT_PORT and a fresh NATIVE_AGENT_RUN"; exit 2; }
+	@result=0; \
+	$(PYTHON) -m server.opencode_acceptance --port "$(NATIVE_AGENT_PORT)" --model local --context $(or $(NATIVE_AGENT_CONTEXT),8192) || result=1; \
+	$(PYTHON) -m server.qwen_harness_acceptance --endpoint "http://127.0.0.1:$(NATIVE_AGENT_PORT)/v1" --model local --expected-qwen-version "$(or $(NATIVE_QWEN_VERSION),0.25.1)" --run-dir "$(NATIVE_AGENT_RUN)" $(if $(NATIVE_AGENT_IDENTITY),--expected-serving-identity "$(NATIVE_AGENT_IDENTITY)") $(if $(NATIVE_SESSION_SHA256),--expected-session-library-sha256 "$(NATIVE_SESSION_SHA256)") || result=1; \
+	exit $$result
+
 # Keep libcrypto optional for ordinary text/speech builds. Decision readers
 # need a positive capability check before downloading weights or packing an arena.
 .PHONY: ck-decision-host-v8
@@ -5919,7 +5941,7 @@ CK_HOST_LIBS ?= $(shell pkg-config --libs libmicrohttpd json-c)
 # The decision package verifier is optional for audio and text-only installations.
 ifneq ($(shell pkg-config --exists libcrypto && echo yes),)
 CK_DECISION_SRC := version/v8/src/ck_decision_host_v8.c version/v8/src/ck_text_input_v8.c
-CK_DECISION_FLAGS := -DCK_NATIVE_DECISION=1 $(shell pkg-config --cflags libcrypto)
+CK_DECISION_FLAGS := -DCK_NATIVE_DECISION=1 -DCK_NATIVE_AUTH=1 $(shell pkg-config --cflags libcrypto)
 CK_DECISION_LIBS := $(shell pkg-config --libs libcrypto)
 endif
 .PHONY: ck-reader-v8
@@ -5929,9 +5951,9 @@ $(BUILD_DIR)/reader.so: version/v8/vision/reader.c Makefile
 	@mkdir -p $(BUILD_DIR)
 	$(CC) -std=c11 -O3 -shared -fPIC -Wall -Wextra -Werror -ffp-contract=off $(CK_HOST_CFLAGS) -o $@ $< $(CK_HOST_LIBS) -ldl -lm
 
-$(BUILD_DIR)/ck-host-v8: $(CK_CLI_V8) include/ck_features.h version/v8/tts/ck_lexicon_host_v8.c version/v8/src/ck_http_v8.c $(CK_DECISION_SRC) version/v8/src/ck_text_input_v8.h version/v8/src/ck_http_v8.h $(CK_SAMPLER_V8) include/ck_model_abi_v8.h include/ck_token_decoder_v8.h include/ck_sampler_v8.h include/ck_session_v8.h version/v8/src/ck_session_batch_ticket_v8.h include/ckernel_audio.h $(LIB_TOKENIZER) Makefile
+$(BUILD_DIR)/ck-host-v8: $(CK_CLI_V8) include/ck_features.h version/v8/tts/ck_lexicon_host_v8.c version/v8/src/ck_http_v8.c version/v8/src/ck_http_identity_v8.h version/v8/src/ck_host_digest_v8.h version/v8/src/ck_http_auth_v8.h version/v8/src/ck_http_tools_v8.h version/v8/src/ck_http_wire_v8.h version/v8/src/ck_http_tool_templates_v8.h version/v8/src/ck_http_batch_v8.c version/v8/src/ck_http_batch_v8.h $(CK_DECISION_SRC) version/v8/src/ck_text_input_v8.h version/v8/src/ck_http_v8.h $(CK_SAMPLER_V8) include/ck_model_abi_v8.h include/ck_token_decoder_v8.h include/ck_sampler_v8.h include/ck_session_v8.h version/v8/src/ck_session_batch_ticket_v8.h include/ckernel_audio.h $(LIB_TOKENIZER) Makefile
 	@mkdir -p $(BUILD_DIR)
-	$(CC) $(CFLAGS) $(CK_HOST_CFLAGS) $(CK_DECISION_FLAGS) -DCK_NATIVE_HTTP=1 -DCK_NATIVE_SPEECH=1 -o $@ version/v8/tts/ck_lexicon_host_v8.c $(CK_CLI_V8) version/v8/src/ck_http_v8.c $(CK_DECISION_SRC) $(CK_SAMPLER_V8) \
+	$(CC) $(CFLAGS) $(CK_HOST_CFLAGS) $(CK_DECISION_FLAGS) -DCK_NATIVE_HTTP=1 -DCK_NATIVE_SPEECH=1 -o $@ version/v8/tts/ck_lexicon_host_v8.c $(CK_CLI_V8) version/v8/src/ck_http_v8.c version/v8/src/ck_http_batch_v8.c $(CK_DECISION_SRC) $(CK_SAMPLER_V8) \
 		-L$(BUILD_DIR) -Wl,--no-as-needed -lckernel_tokenizer -Wl,--as-needed \
 		$(CK_HOST_LIBS) $(CK_DECISION_LIBS) -ldl -lpthread -lm -Wl,-rpath,'$$ORIGIN'
 
@@ -6316,13 +6338,35 @@ test-v8-independent-deployment:
 .PHONY: test-gate-contracts
 test-gate-contracts:
 	@$(PYTHON) scripts/test_coverage.py --audit $(BUILD_DIR)/test-coverage.json $(if $(COVERAGE_BASE),--base $(COVERAGE_BASE))
-	@env -u MAKEFLAGS -u MFLAGS -u MAKEOVERRIDES -u PYTHON $(PYTHON) -m unittest tests.test_repository_hygiene tests.test_kernel_oracle_reporting \
+	@env -u MAKEFLAGS -u MFLAGS -u MAKEOVERRIDES -u PYTHON $(PYTHON) -m unittest tests.test_repository_hygiene tests.test_kernel_oracle_reporting tests.test_backprop_kernel_audit \
 		tests.test_verify_nightly_results tests.test_nightly_runner_artifact_status
 
 # Live provider inventory, numerical comparisons and compiler composition.
 COVERAGE_DIR ?= $(BUILD_DIR)/coverage
 COVERAGE_SCOPE ?= reviewed
 COVERAGE_REPORT ?= $(COVERAGE_DIR)/run.json
+
+BACKPROP_DIR ?= $(BUILD_DIR)/backprop
+BACKPROP_REPORT ?= $(wildcard $(COVERAGE_REPORT))
+BACKPROP_ARGS = --out "$(BACKPROP_DIR)" --role "$(or $(BACKPROP_ROLE),any)" \
+        $(if $(BACKPROP_FAMILY),--family "$(BACKPROP_FAMILY)") \
+        $(if $(BACKPROP_DTYPE),--dtype "$(BACKPROP_DTYPE)") $(if $(filter 1,$(BACKPROP_DETAILS)),--details)
+.PHONY: backprop-kernel-audit backprop-kernel-verify backprop-audit
+ifeq ($(strip $(MAKECMDGOALS)),backprop kernel audit)
+.PHONY: backprop kernel audit
+backprop kernel audit: backprop-kernel-audit
+endif
+backprop-audit: backprop-kernel-audit
+backprop-kernel-audit:
+	@$(PYTHON) scripts/backprop_kernel_audit.py $(BACKPROP_ARGS) $(if $(BACKPROP_REPORT),--report "$(BACKPROP_REPORT)")
+
+.PHONY: backprop-training-check
+backprop-training-check:
+	@$(PYTHON) scripts/backprop_kernel_audit.py $(BACKPROP_ARGS) --require-training-coverage $(if $(BACKPROP_REPORT),--report "$(BACKPROP_REPORT)")
+
+backprop-kernel-verify: $(LIB) libck_parity.so
+	@$(PYTHON) scripts/backprop_kernel_audit.py $(BACKPROP_ARGS) --verify
+
 .PHONY: coverage coverage-inventory coverage-report coverage-prs coverage-standards
 coverage-standards:
 	@$(PYTHON) scripts/coverage_standards.py --out "$(COVERAGE_DIR)/standards" $(if $(filter 1,$(STANDARDS_STRICT)),--strict)

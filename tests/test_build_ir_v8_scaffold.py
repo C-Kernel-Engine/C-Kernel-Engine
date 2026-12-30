@@ -154,6 +154,17 @@ class BuildIrV8ScaffoldTests(unittest.TestCase):
                         "rope_init_factored": "rope_precompute_cache_factored_llama_cpu",
                         "rope_qk": "rope_forward_qk_pairwise_llama_cpu",
                     })
+                if name == "qwen3":
+                    variants = v8_doc["contract"].pop("chat_contract_by_template_sha256")
+                    self.assertEqual(set(variants), {
+                        "57f1fd00f0013a2be96aa79b857391f27e23df5b5f847072b524c897e24d0361",
+                        "87a2728cb8dc9fe424d624542f6060ec05a1d285ebbec578bb078900e33396b5",
+                    })
+                    for contract in variants.values():
+                        self.assertEqual(contract, {
+                            "tool_protocol": "chatml_json_v1",
+                            "last_user_prefix_by_thinking_mode": {"visible": "", "suppressed": ""},
+                        })
                 if name == "qwen35":
                     # v8 selects these serving overrides by exact template digest.
                     # Check every override before comparing the inherited graph.
@@ -175,6 +186,7 @@ class BuildIrV8ScaffoldTests(unittest.TestCase):
                     # intentional changes before comparing all remaining fields.
                     v7_chat = v7_doc["contract"]["chat_contract"]
                     v8_chat = v8_doc["contract"]["chat_contract"]
+                    self.assertEqual(v8_chat.pop("assistant_history_preamble"), "<think>\n")
                     self.assertEqual(v7_chat.pop("token_stop_markers"), ["<|im_end|>"])
                     self.assertEqual(v8_chat.pop("token_stop_markers"), ["<|im_end|>", "<|endoftext|>"])
                     self.assertEqual(v7_chat.pop("min_response_tokens"), 8)

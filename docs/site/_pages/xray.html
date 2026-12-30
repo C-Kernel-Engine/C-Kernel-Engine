@@ -24,6 +24,119 @@ make xray-discover XRAY_QUERY=performance XRAY_FORMAT=json
 python version/v8/scripts/discover_xray_v8.py --query attention --json</pre>
 <p>The inventory reads this checkout without importing the tools or loading weights. It lists CLIs, Python library symbols, Make targets and guides. Command examples use placeholders. Run the listed help command for current requirements. JSON includes literal flags declared in source. A listing alone cannot establish dependency availability, checkpoint compatibility or parity. Unmatched searches return a nonzero status.</p>
 <p>For decoder drift, start with <code>decoder_pytorch</code> and the same CKE token IDs. Check that your architecture exposes the expected hooks. Compare aligned captures with <code>numerical_parity</code>. For a slow call, use <code>performance_attribution</code> with the same call IR and numerical report. For compiler inspection search for <code>aot</code>. A guide explains the procedure, while a benchmark appears only where its script exists. Never use a matching top token as evidence of identical logits.</p>
+<h3 id="precision-sensitivity">Which activations benefit from higher precision?</h3>
+<p>Use <code>make xray-discover XRAY_QUERY=deit</code> for the checked DeiT-Tiny example.
+The experiment measures two different effects. Activation mean squared error compares
+the original and perturbed tensors, including propagated upstream error. To measure
+sensitivity, remove one quantize/dequantize operation, run the entire generated graph
+again and measure the change in final logit error. Then check the chosen policy on
+fresh labeled images. Never change a production reduction based on a local error alone.</p>
+
+<p>This pilot uses the <a href="https://huggingface.co/timm/deit_tiny_patch16_224.fb_in1k/tree/80e968688553f219e4a86f940ed945a23709c16f">pinned timm checkpoint</a>
+and the validation directory from <a href="https://github.com/fastai/imagenette">Imagenette2-160</a>.
+The model reads an RGB crop as FP32 values in [0, 255] and produces 1,000 logits.
+The checked circuit handles normalization, patch projection, the class token, learned
+positions, twelve encoder blocks and classification. Python prepares inputs and
+orchestrates compilation and measurement. Only the optional oracle uses timm and PyTorch.</p>
+
+<pre><code>python benchmarks/deit_sensitivity_inputs.py --val imagenette2-160/val --dataset pilot.npz
+CK_NUM_THREADS=5 python benchmarks/xray_precision_sensitivity_v8.py \
+  --dataset pilot.npz --weights model.safetensors --out pilot-report
+python benchmarks/deit_sensitivity_inputs.py --dataset pilot.npz \
+  --weights model.safetensors --results pilot-report</code></pre>
+<p>Use a new output directory. Preparation needs Pillow and NumPy. The sweep needs
+the v8 compiler dependencies, NumPy and safetensors. The reference check also needs
+timm, torch and torchvision. It checks the exact inputs and weights by digest, compares
+all held-out FP32 logits at an absolute tolerance of 0.0001 and requires identical
+top predictions. Inspect <code>report.json</code> for calibration scales, ranking
+and paired predictions. <code>logits.npz</code> preserves the held-out classifier outputs.</p>
+
+<p>Take the first twelve JPEGs by filename per class. Use one image per class for
+calibration, another for ranking and the remaining ten per class for evaluation.
+Keep full FP32 weights and arithmetic. Insert the registered affine unsigned 8-bit
+round trip after 73 projections and 25 LayerNorm outputs. Freeze the calibration
+ranges. Remove each LayerNorm round trip separately and rank by the resulting
+logit error. Also evaluate the entire LayerNorm group independently.</p>
+
+<table>
+<thead><tr><th>DGX Arm CPU pilot</th><th>Correct out of 100</th><th>Top predictions matching FP32</th></tr></thead>
+<tbody>
+<tr><td>FP32 reference</td><td>70</td><td>100</td></tr>
+<tr><td>All 98 round trips</td><td>67</td><td>94</td></tr>
+<tr><td>Restore largest local error, layer8_norm</td><td>67</td><td>94</td></tr>
+<tr><td>Restore lowest trial logit error, layer0_attn_norm</td><td>71</td><td>96</td></tr>
+<tr><td>Restore all LayerNorm outputs</td><td>70</td><td>97</td></tr>
+</tbody></table>
+<p>The selected single site gained four correct predictions over the simulated
+baseline. The paired 95% bootstrap interval was +1 to +8 percentage points
+with 10,000 resamples. This small, ordered sample covers ten classes. The result
+does not establish a population advantage over FP32 or any integer execution speedup.
+The method draws on <a href="https://developer.arm.com/community/arm-community-blogs/b/ai-blog/posts/find-and-address-quantization-sensitive-layers-with-executorch-and-arm-vgf-1005645123">Arm's sensitivity study</a>.
+The backend, quantization boundaries and evaluation data differ.</p>
+
+<h3 id="precision-planning">Test sensitivity rankings with native projections</h3>
+<pre><code>make performance-plan-precision PLAN_ARGS="--report pilot-report/report.json --record"
+OMP_NUM_THREADS=1 taskset -c 2 python benchmarks/bench_deit_precision.py \
+  --dataset pilot.npz --weights model.safetensors --report pilot-report/report.json \
+  --target avx512_vnni --out pilot-native.json --record
+make performance-plan-precision PLAN_ARGS="--report pilot-report/report.json --history"</code></pre>
+<p>Choose a supported target such as <code>portable</code>, <code>avx_vnni</code>
+or <code>avx512_vnni</code>. The planner queues positive single-site reductions in
+probe logit MSE. It retains ties and regressions for inspection. Held-out scores
+never select the queue. Recording is optional. The SQLite ledger stores the full
+simulation report and keeps native trials under the exact report digest. Compare
+hardware, affinity and library hashes before comparing times.</p>
+<p>This follow-up switches the three layer 0 attention projections and the layer 8
+first MLP projection to unsigned 8-bit activations, signed 8-bit weights and
+integer bias. It uses the frozen activation ranges, per-output weight scales and
+a shared input conversion for Q, K and V. Each projection returns to FP32 after
+requantization and layout conversion. All other operations stay FP32.
+Restoring a group changes both weight and activation precision. The groups
+differ in size and this experiment tests a different intervention from the
+98-boundary simulation.</p>
+<p>One warm-up per graph precedes rotating execution on the same 100 evaluation
+images. Median single-core times include all graph calls and conversions.
+Input copying, compilation and weight packing are excluded. On Ryzen 9950X3D
+the FP32 and four-integer-projection variants took 161.9 and 164.8 ms per image.
+On i7-14700T they took 252.9 and 254.1 ms. Both hosts scored 70 and 71 correct,
+respectively, with one changed prediction. Restoring either group returned to 70.
+Restoring layer 8 gave slightly lower logit MSE than restoring layer 0
+(0.000286 versus 0.000308). This single pass provides no speedup evidence.
+The planner leaves production dispatch unchanged.</p>
+
+<h3 id="precision-frontier">Compare precision under an accuracy and memory budget</h3>
+<p>Read the <a href="precision-pilot.html">CPU precision pilot and reproduction guide</a>.</p>
+<p>The updated native benchmark adds a transpose control. Both integer variants
+must produce identical logit bytes on every image. The direct version flattens
+the projection output for dequantization, avoiding two layout changes. Use
+<code>neon_i8mm</code> on Arm CPUs with Advanced SIMD and I8MM, or
+<code>avx2</code> or <code>avx512_vnni</code> on supported x86 CPUs.</p>
+<pre><code>export CK_NUM_THREADS=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+taskset -c 2 python benchmarks/bench_precision_dot.py --target avx2 --out dot.json
+taskset -c 2 python benchmarks/bench_deit_precision.py --target avx2 \
+  --dataset pilot.npz --weights model.safetensors --report pilot-report/report.json --qualify --out native.json
+make performance-plan-precision PLAN_ARGS="--report pilot-report/report.json --native native.json --record --max-loss-pp 0 --max-arena-bytes 62000000 --out xray_precision_plan.json"</code></pre>
+<p>Open the IR Visualizer with <code>--xray-dir</code> pointing at the directory
+containing <code>xray_precision_plan.json</code>. The X-Ray tab shows the probe
+ranking and marks measured variants on the latency and arena size frontier.
+A variant must fit both limits, pass three 12-pair latency and scheduler windows and
+have no other qualifying variant that improves
+one cost without increasing the other. The memory limit covers the generated arena
+including weights. Account separately for process memory and transient allocations.
+Loss is measured in percentage points relative to the same run's FP32 result.
+Pass <code>--require both</code> to make the planner exit unsuccessfully if the four-projection
+variant misses any gate. Single-pass reports remain unqualified. SQLite tables
+<code>precision_execution_v1</code> and <code>precision_decoder_v1</code> join to
+<code>precision_trials_v1.id</code> via <code>trial_id</code>.
+Use <code>--sequence-steps 32</code> on the text probe to measure an intervention at every step. Re-evaluate any selection on new data.</p>
+<p>For a generated Qwen, Gemma or Nemotron decoder, probe the first, middle
+and last residual inputs at the final prompt token. Use a separate process for each
+model. This path retains the loaded model's weight precision. It replays each
+unmodified prefix and changes one boundary, checking that the replacement bytes
+were observed. The top-1 agreement compares against the unperturbed decoder.</p>
+<pre><code>python benchmarks/xray_text_precision.py MODEL_DIR --out text-probe.json
+make performance-plan-precision PLAN_ARGS="--report text-probe.json --record --out xray_precision_plan.json"</code></pre>
+
 <h3 id="reduction-policy">Preserve valid reductions across machines</h3>
 <p>Run <code>make xray-discover XRAY_QUERY=geometry</code>. Keep every numerically valid reduction as a named kernel-map option. Never remove or silently replace one to match a particular PyTorch build. Keep the circuit contract and tolerances intact. A failed ranking or parity gate stays visible.</p>
 <p>For a thread-sensitive result, start with one thread and repeat with 2, 4 and 6 where available. Hold the outer pool fixed while varying the inner library limit, then reverse the experiment. Record the actual settings. A change in output shows sensitivity to the setting. Identifying a different kernel requires dispatch evidence.</p>

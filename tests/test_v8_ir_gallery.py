@@ -8,12 +8,18 @@ from version.v8.tools.ir_gallery import build
 
 
 class GalleryTest(unittest.TestCase):
+    def test_display_name_is_not_a_capability(self):
+        from version.v8.tools.ir_gallery import describe
+        report = describe({'files': {'run_config': {'model': 'whisper-fixture'}}}, '')
+        self.assertEqual(report['kind'], 'Other')
+        self.assertEqual(report['scope'], 'IR snapshot')
+
     def test_portable_archive(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp) / 'runs'
             root.mkdir()
             out = Path(tmp) / 'gallery'
-            payload = {'files': {'run_config': {'model': 'whisper-encoder-fixture'}}}
+            payload = {'files': {'run_config': {'model': 'whisper-encoder-fixture', 'modality': 'ASR', 'fixture': True}}}
             snapshot = 'window.EMBEDDED_IR_DATA = ' + json.dumps(payload) + ';'
             (root / 'ir_report.html').write_text(snapshot)
             (root / 'weights.bump').write_bytes(b'private')

@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[3]
 MAPS = ROOT / "version/v8/kernel_maps"
 AUTHORING = ROOT / "version/v8/ckernel_engine/python_authoring/nn.py"
 DEFAULT_OUT = ROOT / "docs/site/_pages/v8-training-capability-ledger.html"
-QUANTIZED = re.compile(r"(?:^|[_-])(?:iq[1-4][_-]|q[2-8]k(?:[_-]|$)|q[2-8](?:[_-]|$)|int[248](?:[_-]|$)|nf4(?:[_-]|$)|nvfp4(?:[_-]|$)|fp8(?:[_-]|$))")
+QUANTIZED = re.compile(r"(?:^|[_-])(?:iq[1-4][_-]|q[2-8]k(?:[_-]|$)|q[2-8](?:[_-]|$)|int[248](?:[_-]|$)|nf4(?:[_-]|$)|mxfp4(?:[_-]|$)|nvfp4(?:[_-]|$)|fp8(?:[_-]|$))")
 
 
 def _family(document: dict[str, Any], path: Path) -> str:
@@ -131,6 +131,7 @@ def inventory() -> dict[str, Any]:
             "quant": document.get("quant", {}),
             "direct_gradient_rule": document.get("training_contract", {}).get("differentiation", {}).get("gradient_rule"),
             "declared_backward": declared_backward,
+            "declared_inference": modes.get("inference") is True,
             "backward_named_without_mode": named_backward and not declared_backward,
             "declared_training_forward": modes.get("training") is True and not declared_backward,
             "test_paths": [item for key in ("unit", "parity") for item in tests.get(key, [])
@@ -140,6 +141,48 @@ def inventory() -> dict[str, Any]:
     doc = json.loads((MAPS.parent / "scripts/grad_rules_v8.json").read_text())
     validate_training_references(providers, doc["rules"])
     validate_forward_contracts(providers, doc)
+    rewrites = doc["pointwise_training_rewrites"]
+    if (any(type(k) is not int for k in rewrites.values())
+            or sorted(rewrites.values()) != [1, 2, 3, 4, 5]
+            or set(rewrites) - {r["id"] for r in providers}):
+        raise ValueError("pointwise training rewrites must bind five distinct native kinds")
+    formats = defaultdict(list)
+    activation_formats = defaultdict(list)
+    for row in providers:
+        if row["declared_backward"] and row["family"] == "quantized":
+            if row["quant"]["activation"] in ("int4", "int8"):
+                activation_formats[row["quant"]["activation"]].append(row["id"])
+            else:
+                for quant in row["quant"]["weight"].split("|"):
+                    formats[quant].append(row["id"])
+        # An addition can serve both forward and backward graphs.
+        kid = row["id"]
+        binding = row["direct_gradient_rule"] or doc["training_provider_rules"].get(kid)
+        if binding:
+            row["gradient_rules"] = binding if isinstance(binding, list) else [binding]
+        elif kid in doc["non_differentiable_providers"]:
+            row["gradient_exclusion"] = doc["non_differentiable_providers"][kid]
+        elif kid in doc["unsupported_training_providers"]:
+            row["gradient_exclusion"] = "unsupported training provider"
+    broadcasts = doc["broadcast_training_rewrites"]
+    projections = doc["bf16_projection_rewrites"]
+    bf16 = {row["id"] for row in providers if row["family"] == "bf16-tagged"}
+    if set(projections) - bf16 or set(projections.values()) - set(doc["training_provider_rules"]):
+        raise ValueError("invalid BF16 projection rewrite")
+    storage = doc["bf16_training_rewrites"]
+    if set(storage) - {row["id"] for row in providers if row["family"] == "bf16-tagged"}:
+        raise ValueError("unknown BF16 training rewrite")
+    if (set(broadcasts) | set(broadcasts.values())) - {row["id"] for row in providers}:
+        raise ValueError("invalid broadcast rewrite")
+    translated = set(rewrites) | set(storage) | set(projections) | set(broadcasts)
+    inference_bindings = {}
+    for family in ("fp32-tagged", "bf16-tagged"):
+        rows = [row for row in providers if row["family"] == family and row["declared_inference"]]
+        paired, unpaired = [], []
+        for row in rows:
+            group = paired if row.get("gradient_rules") or row["id"] in translated else unpaired
+            group.append(row["id"])
+        inference_bindings[family] = {"paired": paired, "unpaired": unpaired}
     authoring_hash, authoring_modules = _authoring_modules()
     operations: list[dict[str, Any]] = []
     by_operation: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
@@ -157,7 +200,14 @@ def inventory() -> dict[str, Any]:
             "source_sha256": source_hash.hexdigest(), "provider_count": len(providers),
             "execution_evidence": "NOT_MEASURED_BY_MAP_INVENTORY", "providers": providers,
             "authoring_source_sha256": authoring_hash, "authoring_modules": authoring_modules,
-            "operations": operations}
+            "inference_bindings": inference_bindings,
+            "pointwise_training_rewrites": rewrites,
+            "bf16_training_rewrites": storage,
+            "broadcast_training_rewrites": broadcasts,
+            "bf16_projection_rewrites": projections,
+            "operations": operations, "integer_activation_backward": dict(activation_formats),
+            "frozen_backward_formats": dict(sorted(formats.items())),
+            "quantized_backward_formats": {k: v for k, v in sorted(formats.items()) if k != "bf16"}}
 
 
 def render_html(ledger: dict[str, Any]) -> str:
@@ -174,9 +224,12 @@ def render_html(ledger: dict[str, Any]) -> str:
              'circuit, or executed PyTorch parity. BF16-tagged includes storage or arithmetic tags. Quantized '
              'forward maps do not imply quantized-base gradients or QLoRA support. Direct executed evidence: '
              '<code>NOT_MEASURED_BY_MAP_INVENTORY</code>.</p>',
-             '<p><strong>What gets a gradient?</strong> The six raw GGML GEMM backward providers '
-             'compute the input gradient <code>dX = dY @ W</code> with frozen weights. The separate '
-             '<code>packed_projection_backward</code> provider handles eight formats for generated LoRA. '
+             '<p><strong>What gets a gradient?</strong> The raw GEMV and GEMM providers for FP16 and six GGML formats '
+             'compute the input gradient <code>dX = dY @ W</code> with frozen weights. FP16 weights use FP32 gradients and appear in the FP32-tagged family. '
+             'Raw projection calls leave the output unchanged for nonpositive dimensions or incomplete packed rows. '
+             'Embedding gradients accumulate into existing rows. Repeated IDs round after every update for BF16 '
+             'destinations and accumulate in FP32 for mixed destinations. The separate '
+             '<code>packed_projection_backward</code> provider uses the formats listed below for generated LoRA. '
              'The base stays frozen while the FP32 adapters learn. See '
              '<code>tests/test_v8_provider_gradients.py</code> for direct kernel checks and '
              '<code>tests/test_v8_packed_lora_training.py</code> for generated training checks.</p>',
@@ -193,6 +246,101 @@ def render_html(ledger: dict[str, Any]) -> str:
                   sum(r['declared_training_forward'] for r in rows), sum(r['declared_backward'] for r in rows),
                   sum(r['backward_named_without_mode'] for r in rows), sum(r['registered_tests'] for r in rows))
         lines.append('<tr>' + ''.join(f'<td>{html.escape(str(value))}</td>' for value in values) + '</tr>')
+    lines += ['</tbody></table>', '<h2>Inference maps with explicit training bindings</h2>',
+              '<p>This narrower count starts from maps declaring inference. Each map counts once if it '
+              'has a direct gradient binding, a managed training rule or a checked pointwise, broadcast or projection rewrite. '
+              'Specialized layouts can share a derivative. Cache updates and integer routing may need a '
+              'different training graph. An unpaired map needs review before a parity claim.</p>',
+              '<table class="table"><thead><tr><th>Family</th><th>Inference maps</th>'
+              '<th>Explicit binding</th><th>Unpaired</th></tr></thead><tbody>']
+    for family, bindings in ledger["inference_bindings"].items():
+        matched, missing = len(bindings["paired"]), len(bindings["unpaired"])
+        lines.append(f'<tr><td>{family}</td><td>{matched + missing}</td>'
+                     f'<td>{matched}</td><td>{missing}</td></tr>')
+    lines.append('</tbody></table>')
+    for family, bindings in ledger["inference_bindings"].items():
+        lines.append(f'<details><summary>Unpaired {family} inference maps</summary><ul>')
+        for kid in bindings["unpaired"]:
+            lines.append(f'<li><code>{html.escape(kid)}</code></li>')
+        lines.append('</ul></details>')
+    lines += ['<h2>Generated FP32 and mixed BF16 activation training</h2>',
+              '<p>The circuit trainer supports contiguous squared ReLU, SiLU, tanh, tanh GELU and erf GELU. '
+              'Pass the operation IDs in <code>bf16_saved_activations</code> to '
+              '<code>lower_circuit_training</code> to save rounded BF16 inputs for backward. '
+              'The cast uses a straight-through derivative. Outputs, gradients and optimizer state stay FP32. '
+              'Use <code>use_bf16_projection</code> separately for supported dense layers.</p>',
+              '<p><code>tests/test_v8_circuit_training_lowering.py</code> exercises each family in FP32, '
+              'with BF16 saved inputs, and with three mixed projections. In the last case PyTorch starts '
+              'each step from the same FP32 weights after checking the preceding update. Small optimizer '
+              'differences can otherwise cross a BF16 rounding midpoint. The native trajectory runs freely.</p>',
+              '<table class="table"><thead><tr><th>Source provider</th><th>FP32 backward</th>'
+              '<th>BF16 saved input backward</th></tr></thead><tbody>']
+    for provider, kind in ledger["pointwise_training_rewrites"].items():
+        fp32 = "gelu_erf_backward_checked_f32" if kind == 5 else "activation_train_f32_backward"
+        lines.append(f'<tr><td>{html.escape(provider)}</td><td>{fp32}</td>'
+                     '<td>activation_train_bf16_backward</td></tr>')
+    lines += ['</tbody></table>', '<h2>Checked BF16 inference operations in training</h2>',
+              '<p>These source maps reuse the native BF16 forward. The training graph widens the result '
+              'to FP32, saves BF16 operands and takes the straight-through derivative of rounding. '
+              'Binary gradients flow to both operands. Shapes must match without broadcasting.</p><ul>']
+    for provider, spec in ledger["bf16_training_rewrites"].items():
+        target = "unary" if len(spec["ports"]) == 1 else "binary"
+        lines.append(f'<li><code>{html.escape(provider)}</code> uses <code>{target}_bf16_train_backward</code></li>')
+    lines += ['</ul>', '<h2>Shared bias reduction</h2>',
+              '<p>FP32 and BF16 broadcast additions expand one bias row using compiler-owned indices. '
+              'Backward sums the row gradients into the original bias in FP32. The BF16 path rounds '
+              'both operands before addition and rounds the result.</p><ul>']
+    for provider, target in ledger["broadcast_training_rewrites"].items():
+        lines.append(f'<li><code>{html.escape(provider)}</code> uses <code>{html.escape(target)}</code></li>')
+    lines += ['</ul>', '<h2>BF16 dense projections with trainable weights</h2>',
+              '<p>These training wrappers call the native BF16 inference projection. Inputs, weights, '
+              'optional bias and output round to BF16. The input and weight survive in BF16 for backward. '
+              'The projection uses its checked forward reduction. The backward pass uses ordered FP32 '
+              'reductions for input, weight and bias gradients. Rounding uses a straight-through derivative. '
+              'FP32 master weights and AdamW moments remain trainable. A frozen matrix still propagates '
+              'input gradients and has no optimizer slot.</p><ul>']
+    for provider, target in ledger["bf16_projection_rewrites"].items():
+        lines.append(f'<li><code>{html.escape(provider)}</code> uses <code>{html.escape(target)}</code></li>')
+    lines += ['</ul>', '<h2>Integer activation backward</h2>',
+              '<p>RMSNorm decodes signed unit-scale activations and upstream gradients. It returns a '
+              'saturated integer input gradient and an FP32 scale-parameter gradient. INT4 uses the low '
+              'nibble first. These providers do not train GGML weights.</p><ul>']
+    for quant, names in sorted(ledger["integer_activation_backward"].items()):
+        lines.append(f'<li>{html.escape(quant.upper())} via <code>{html.escape(", ".join(names))}</code></li>')
+    lines += ['</ul>', '<h2>Which BF16 weights learn?</h2>',
+              '<p>For a trainable dense projection, <code>use_bf16_projection</code> rounds both the input '
+              'and weight to BF16 and saves those operands. The backward pass uses the saved weight for '
+              '<code>dX</code> and saved input for <code>dW</code>. Reductions, parameter gradients, master '
+              'weights and AdamW moments stay in FP32. A bias stays in FP32. Saving only a BF16 activation '
+              'does not change the weight dtype.</p>',
+              '<p>For frozen LoRA, <code>attach_packed_lora</code> accepts row-major BF16 weight bytes '
+              'with <code>quant="bf16"</code>. The base has no FP32 master, gradient or optimizer slot. '
+              'The two FP32 adapters receive gradients. The generated tests cover adapter-only training '
+              'and propagation through the frozen weight into an earlier trainable layer.</p>',
+              '<h2>Frozen projection backward by weight format</h2>',
+              '<p>For bitsandbytes NF4, pass high-nibble-first bytes and decoded little-endian FP32 '
+              'absolute maxima to <code>pack_bnb_nf4</code>. Each 64-weight block uses one scale. '
+              'For double quantization, first run <code>dequantize_blockwise(state.absmax, state.state2) '
+              '+ state.offset</code> offline. CKE stores the resulting scales with the codes in a private '
+              'format. Use <code>quant="nf4"</code>. This FP32 compute path requires complete blocks per row '
+              'and uses a different layout from signed INT4 and GGML Q4.</p>',
+              '<p>Each provider returns FP32 input gradients. Packed codes and scales stay fixed. '
+              'The generated path accepts up to 1 MiB of block data including any tensor multiplier. '
+              'MXFP4 uses an E8M0 scale per 32 values. GGML NVFP4 uses four unsigned E4M3 scales '
+              'per 64 values and requires an explicit FP32 tensor multiplier. These contracts exclude '
+              'ModelOpt rows, routed experts and derivatives through rounding.</p>',
+              '<table class="table"><thead><tr><th>Frozen weight format</th><th>Input gradient providers</th></tr></thead><tbody>']
+    for quant, names in ledger["frozen_backward_formats"].items():
+        lines.append(f'<tr><td>{html.escape(quant.upper())}</td><td>{html.escape(", ".join(names))}</td></tr>')
+    lines += ['</tbody></table>', '<h2>Forward maps with declared gradient contracts</h2>',
+              '<p>Only explicit training bindings are counted. An inference-only variant needs a '
+              'separate compatibility check before reusing a rule. A shared name cannot establish parity.</p>',
+              '<table class="table"><thead><tr><th>Family</th><th>Forward map</th><th>Rule or exclusion</th></tr></thead><tbody>']
+    for row in ledger["providers"]:
+        status = ", ".join(row.get("gradient_rules", [])) or row.get("gradient_exclusion")
+        if status:
+            values = row["family"], row["id"], status
+            lines.append('<tr>' + ''.join(f'<td>{html.escape(v)}</td>' for v in values) + '</tr>')
     lines += ['</tbody></table>', '<h2>Python authoring modules</h2>',
               '<p>Source digest: <code>' + html.escape(ledger["authoring_source_sha256"]) + '</code>. '
               'Compiler and backward linkage: <code>NOT_ASSESSED_BY_MAP_INVENTORY</code>.</p>',

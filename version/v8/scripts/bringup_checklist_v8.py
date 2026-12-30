@@ -126,11 +126,21 @@ def trace(doc, bundle, *, profile=False):
             memory="fail" if str(exc).startswith(("memory:", "state:", "argument:")) else "blocked",
             reason=str(exc),
         )
+    from version.v8.scripts.native_execution_v8 import verify
+    try:
+        if not profile:
+            build_id = verify_profile(doc, bundle)
+        native = verify(bundle, report["calls"])
+    except FileNotFoundError as exc:
+        native = dict(status="blocked", reason=str(exc))
+    except (OSError, KeyError, TypeError, AttributeError, ValueError, subprocess.SubprocessError) as exc:
+        native = dict(status="fail", reason=str(exc))
     if not profile:
         (bundle / "verification.html").write_text(memory_html(report))
     return dict(
         structure="pass",
         memory="pass",
+        native=native,
         calls=len(report["calls"]),
         regions=len(report["regions"]),
         sha256=report["source_sha256"],
@@ -557,10 +567,22 @@ def run_workflow(name, bundle, folder, threads, database=None):
     return report
 
 
+def check_native_stage(bundle):
+    """Admit a trusted generated stage directly, independent of the model catalog."""
+    if not (bundle / "circuit.json").is_file():
+        return dict(status="blocked", reason="missing generated bundle circuit.json")
+    doc = load(bundle / "circuit.json")
+    result = trace(doc, bundle, profile=True)
+    result["status"] = result.get("native", {}).get("status", "blocked")
+    if "fail" in (result["structure"], result["memory"]):
+        result["status"] = "fail"
+    return result
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("action", choices=["verify", "inventory", "preflight", "workflow"])
-    p.add_argument("--model", required=True)
+    p.add_argument("action", choices=["verify", "inventory", "preflight", "workflow", "native"])
+    p.add_argument("--model")
     p.add_argument(
         "--capture-pytorch", action="store_true", help="execute trusted local decoder capture.json plans"
     )
@@ -572,6 +594,8 @@ def main():
                    help="wall clock limit for --nano-worker replay (default 240 seconds)")
     p.add_argument("--nano-bundle", "--checked-bundle", type=Path, help="inspect existing base/draft bundle read-only")
     p.add_argument("--output", type=Path, default=ROOT / "build/bringup-report.json")
+    p.add_argument("--native-tool-port", type=int, help="check both tool turns on a disposable raw resident worker")
+    p.add_argument("--native-tool-bundle", type=Path, help="bundle with its pinned publisher template")
     bundles = p.add_mutually_exclusive_group()
     bundles.add_argument("--workflow-root", type=Path, help="trusted bundles by circuit name")
     bundles.add_argument("--workflow-bundle", type=Path, help="trusted generated text bundle for one model")
@@ -579,6 +603,21 @@ def main():
                    help="append report and request metrics to this SQLite performance ledger")
     p.add_argument("--workflow-threads", type=int, default=8)
     args = p.parse_args()
+    if args.native_tool_port is not None or args.native_tool_bundle is not None:
+        if (args.action != "verify" or args.native_tool_bundle is None or
+                not 1 <= (args.native_tool_port or 0) <= 65535 or args.model in ("all", "gemma")):
+            p.error("tool verification requires one circuit, verify, --native-tool-bundle and --native-tool-port")
+    if args.action == "native":
+        if (not args.nano_bundle or args.model or args.generate or args.capture_pytorch or
+                args.nano_worker or args.nano_worker_timeout is not None or args.workflow_bundle or args.workflow_root):
+            p.error("native requires a trusted --checked-bundle DIR and no model or generation options")
+        result = attempt(check_native_stage, args.nano_bundle)
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(result, indent=2) + "\n")
+        print(result.get("reason") or result.get("native", {}).get("reason") or result["status"], args.output)
+        return int(result["status"] != "pass")
+    if not args.model:
+        p.error("--model is required for this action")
     if args.nano_worker_timeout is not None and (not args.nano_worker or not 1 <= args.nano_worker_timeout <= MAX_WORKER_TIMEOUT):
         p.error(f'--nano-worker-timeout requires --nano-worker and 1..{MAX_WORKER_TIMEOUT} seconds')
     if args.nano_worker and (not args.nano_bundle or args.action != 'verify' or args.model != NANO):
@@ -679,12 +718,18 @@ def main():
                 print(
                     name, backend, " ".join(f"{length}={result['status']}" for length, result in runs.items())
                 )
+        if args.native_tool_bundle:
+            from server.native.tool_parity import probe
+            try:
+                row["native_tools"] = dict(status="pass", **probe(args.native_tool_bundle, args.native_tool_port, name))
+            except Exception as error:
+                row["native_tools"] = dict(status="fail", reason=str(error))
         report["models"][name] = row
         print(
             name,
             checks.get("reason")
             or ", ".join(
-                f"{k} circuit={v['circuit']['status']} arithmetic={v['arithmetic']['status']} C={v['generated']['structure']} memory={v['generated']['memory']}"
+                f"{k} circuit={v['circuit']['status']} arithmetic={v['arithmetic']['status']} C={v['generated']['structure']} memory={v['generated']['memory']} native={v['generated'].get('native', {}).get('status', 'blocked')}"
                 for k, v in checks.items()
             ),
         )
@@ -694,6 +739,8 @@ def main():
     if args.action == "inventory":
         return 0
     for row in report["models"].values():
+        if args.native_tool_bundle and row["native_tools"]["status"] != "pass":
+            return 1
         if "workflow" in row and row["workflow"]["status"] != "pass":
             return 1
         if args.nano_worker and row['profile']['status'] != 'pass':
@@ -708,6 +755,7 @@ def main():
                     entry["arithmetic"]["status"],
                     entry["generated"]["structure"],
                     entry["generated"]["memory"],
+                    entry["generated"].get("native", {}).get("status"),
                 ]
             ):
                 return 1

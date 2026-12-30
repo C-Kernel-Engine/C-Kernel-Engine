@@ -1,0 +1,335 @@
+{
+  "id": "mlp_token_parallel_bf16_backward_mixed",
+  "op": "mlp_token_parallel_bf16_backward_mixed",
+  "operation_interface": "mlp_token_parallel_bf16_backward_mixed.v1",
+  "variant": "bf16",
+  "quant": {
+    "weight": "none",
+    "activation": "bf16",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "bf16",
+      "shape": [
+        "T",
+        "aligned_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "W_fc1",
+      "dtype": "bf16",
+      "shape": [
+        "4 * aligned_dim",
+        "aligned_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "b_fc1",
+      "dtype": "bf16",
+      "shape": [
+        "4 * aligned_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "W_fc2",
+      "dtype": "bf16",
+      "shape": [
+        "aligned_dim",
+        "4 * aligned_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_output",
+      "dtype": "bf16",
+      "shape": [
+        "T",
+        "aligned_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "d_input",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "aligned_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_W_fc1",
+      "dtype": "fp32",
+      "shape": [
+        "4 * aligned_dim",
+        "aligned_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_b_fc1",
+      "dtype": "fp32",
+      "shape": [
+        "4 * aligned_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_W_fc2",
+      "dtype": "fp32",
+      "shape": [
+        "aligned_dim",
+        "4 * aligned_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_b_fc2",
+      "dtype": "fp32",
+      "shape": [
+        "aligned_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [
+    {
+      "name": "scratch_fc1_pre",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "4 * aligned_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "size_bytes": "4 * T * 4 * aligned_dim",
+      "lifetime": "kernel_call",
+      "alignment": 4
+    },
+    {
+      "name": "scratch_fc1_act_bf16",
+      "dtype": "bf16",
+      "shape": [
+        "T",
+        "4 * aligned_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "size_bytes": "2 * T * 4 * aligned_dim",
+      "lifetime": "kernel_call",
+      "alignment": 2
+    },
+    {
+      "name": "scratch_d_fc1",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "4 * aligned_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "size_bytes": "4 * T * 4 * aligned_dim",
+      "lifetime": "kernel_call",
+      "alignment": 4
+    }
+  ],
+  "dims": [
+    "T",
+    "aligned_dim",
+    "num_threads"
+  ],
+  "modes": {
+    "training": true,
+    "backward": true,
+    "inference": false
+  },
+  "impl": {
+    "function": "mlp_token_parallel_bf16_backward_mixed",
+    "c_declaration": "void mlp_token_parallel_bf16_backward_mixed(const uint16_t *input, const uint16_t *W_fc1, const uint16_t *b_fc1, const uint16_t *W_fc2, const uint16_t *d_output, float *d_input, float *d_W_fc1, float *d_b_fc1, float *d_W_fc2, float *d_b_fc2, int T, int aligned_dim, int num_threads, float *scratch_fc1_pre, uint16_t *scratch_fc1_act_bf16, float *scratch_d_fc1);",
+    "sources": [
+      "src/kernels/mlp_kernels_bf16.c"
+    ],
+    "variants": [
+      {
+        "name": "default",
+        "requires": [],
+        "compile_flags": []
+      }
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const uint16_t *",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "W_fc1",
+        "source": "activation:W_fc1",
+        "cast": "const uint16_t *",
+        "ports": [
+          "input:W_fc1"
+        ]
+      },
+      {
+        "name": "b_fc1",
+        "source": "activation:b_fc1",
+        "cast": "const uint16_t *",
+        "ports": [
+          "input:b_fc1"
+        ]
+      },
+      {
+        "name": "W_fc2",
+        "source": "activation:W_fc2",
+        "cast": "const uint16_t *",
+        "ports": [
+          "input:W_fc2"
+        ]
+      },
+      {
+        "name": "d_output",
+        "source": "activation:d_output",
+        "cast": "const uint16_t *",
+        "ports": [
+          "input:d_output"
+        ]
+      },
+      {
+        "name": "d_input",
+        "source": "output:d_input",
+        "cast": "float *",
+        "ports": [
+          "output:d_input"
+        ]
+      },
+      {
+        "name": "d_W_fc1",
+        "source": "output:d_W_fc1",
+        "cast": "float *",
+        "ports": [
+          "output:d_W_fc1"
+        ]
+      },
+      {
+        "name": "d_b_fc1",
+        "source": "output:d_b_fc1",
+        "cast": "float *",
+        "ports": [
+          "output:d_b_fc1"
+        ]
+      },
+      {
+        "name": "d_W_fc2",
+        "source": "output:d_W_fc2",
+        "cast": "float *",
+        "ports": [
+          "output:d_W_fc2"
+        ]
+      },
+      {
+        "name": "d_b_fc2",
+        "source": "output:d_b_fc2",
+        "cast": "float *",
+        "ports": [
+          "output:d_b_fc2"
+        ]
+      },
+      {
+        "name": "T",
+        "source": "runtime:T"
+      },
+      {
+        "name": "aligned_dim",
+        "source": "runtime:aligned_dim"
+      },
+      {
+        "name": "num_threads",
+        "source": "runtime:num_threads"
+      },
+      {
+        "name": "scratch_fc1_pre",
+        "source": "scratch:scratch_fc1_pre",
+        "cast": "float *"
+      },
+      {
+        "name": "scratch_fc1_act_bf16",
+        "source": "scratch:scratch_fc1_act_bf16",
+        "cast": "uint16_t *"
+      },
+      {
+        "name": "scratch_d_fc1",
+        "source": "scratch:scratch_d_fc1",
+        "cast": "float *"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_provider_gradients.py"
+    ]
+  },
+  "notes": "Recompute tanh GELU with BF16 hidden storage, return FP32 gradients. Requires 4 * aligned_dim to fit int. Thread count is a compatibility argument."
+}

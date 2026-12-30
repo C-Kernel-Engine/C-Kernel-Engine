@@ -646,3 +646,92 @@ def test_q4_segment_keys_and_cpu_accounting():
                     (1, 1, 1, 2, 0), (1, 1, 1, 0, 1)):
         with pytest.raises(ValueError):
             cpu_occupancy(*invalid)
+
+
+def test_routed_mapping_budget():
+    from version.v8.scripts.performance_planner_v8 import routed_mapping_plan
+
+    geometry = dict(layer_bytes=[90, 110], experts=32, top_k=3, steps=128,
+                    fixed_bytes=500)
+    assert routed_mapping_plan(**geometry)["expert_limit_per_layer"] == 32
+    assert routed_mapping_plan(**dict(geometry, steps=2))["max_mapping_bytes"] == 1700
+    assert routed_mapping_plan(**geometry, byte_budget=1299) == dict(
+        fixed_mapping_bytes=500, expert_limit_per_layer=3,
+        expert_mapping_bytes=600, max_mapping_bytes=1100)
+    for invalid in (dict(byte_budget=1099), dict(top_k=33), dict(layer_bytes=[]),
+                    dict(steps=0), dict(layer_bytes=[True])):
+        with pytest.raises(ValueError):
+            routed_mapping_plan(**{**geometry, **invalid})
+
+
+def test_group_pinning_and_mapping_counters():
+    from version.v8.scripts.performance_planner_v8 import (
+        routed_mapping_plan, verify_routed_mappings,
+    )
+
+    plan = routed_mapping_plan(layer_bytes=[20], experts=5, top_k=2, steps=3,
+                               fixed_bytes=100, byte_budget=160)
+    routes = [[[0, 1]], [[2, 3]], [[4, 1]]]
+    rows = [dict(new_mapping_bytes=n, expert_hits=h, expert_evictions=e,
+                 seconds=2, expert_seconds=1)
+            for n, h, e in [(140, 0, 0), (40, 0, 1), (20, 1, 1)]]
+
+    def check():
+        return verify_routed_mappings(plan, [20], routes, rows, experts=5, top_k=2)
+
+    assert check() == dict(peak_mapping_bytes=160, expert_hits=1,
+                           expert_evictions=2, expert_wall_fraction=.5)
+    for key in list(rows[-1]):
+        value = rows[-1][key]
+        rows[-1][key] = float("nan")
+        with pytest.raises(ValueError):
+            check()
+        rows[-1][key] = value
+    routes[-1][0] = [1, 1]
+    with pytest.raises(ValueError, match="invalid expert group"):
+        check()
+
+
+def test_direct_k_panel_accounts_for_local_width_and_tails():
+    from version.v8.scripts.performance_planner_v8 import direct_k_panel
+
+    tile = direct_k_panel("q5_k", 32, 64, 6656)
+    assert tile["geometry_eligible"] and tile["temporary_panel_bytes"] == 0
+    assert tile["retained_weight_bytes"] == 0 and tile["advisory_only"]
+    assert not direct_k_panel("q5_k", 3, 64, 256)["geometry_eligible"]
+    assert direct_k_panel("q5_k", 7, 65, 512)["row_tail"] == 3
+    with pytest.raises(ValueError):
+        direct_k_panel("q5_k", 4, 16, 257)
+
+
+@pytest.mark.parametrize("kind,block_bytes", [("q4_k", 144), ("q5_k", 176)])
+def test_direct_k_prefill_matches_single_rows(kind, block_bytes):
+    """Exercise non-dyadic scales, real strides, bias, remainder rows and output guards."""
+    import ctypes as ct
+    from pathlib import Path
+    import numpy as np
+
+    engine = Path(__file__).resolve().parents[1] / "build/libckernel_engine.so"
+    if not engine.exists():
+        pytest.skip("build CKE to exercise direct projections")
+    fn = getattr(ct.CDLL(str(engine)), f"gemm_nt_{kind}_q8_k")
+    fn.argtypes = [ct.c_void_p] * 4 + [ct.c_int] * 3
+    fn.restype = None
+    rng = np.random.default_rng(81)
+    for m, n, k in [(16, 16, 256), (32, 64, 1024), (19, 17, 512), (20, 512, 768)]:
+        w = rng.integers(0, 256, (n, k//256, block_bytes), dtype="u1")
+        w[:, :, :4] = rng.uniform(-.1, .1, (n, k//256, 2)).astype("<f2").view("u1")
+        a = rng.integers(0, 256, (m, k//256, 292), dtype="u1")
+        a[:, :, :4] = rng.uniform(-.01, .01, (m, k//256, 1)).astype("<f4").view("u1")
+        groups = a[:, :, 4:260].view("i1").reshape(m, k//256, 16, 16)
+        a[:, :, 260:] = groups.sum(-1, dtype="<i2").view("u1")
+        bias = rng.normal(size=n).astype("f4")
+        for b in (None, bias.ctypes.data):
+            guarded = np.full(m*n + 2, np.nan, "f4")
+            y = guarded[1:-1].reshape(m, n)
+            reference = np.full_like(y, np.nan)
+            for x, row in zip(a, reference):
+                fn(x.ctypes.data, w.ctypes.data, b, row.ctypes.data, 1, n, k)
+            fn(a.ctypes.data, w.ctypes.data, b, y.ctypes.data, m, n, k)
+            assert np.isnan(guarded[[0, -1]]).all() and np.isfinite(y).all()
+            np.testing.assert_array_equal(y.view("u4"), reference.view("u4"))

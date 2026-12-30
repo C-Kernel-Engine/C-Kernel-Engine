@@ -174,6 +174,11 @@ int ck_session_v8_encode_prompt_ids(
     int32_t *output,
     int32_t capacity);
 
+/* Compatibility path for generated tokenizers with an independent full
+ * count entry. Reject truncated results and models without that entry. */
+int ck_session_v8_encode_counted(CKSessionV8 *session, const char *text,
+                                  int32_t *output, int32_t capacity);
+
 int ck_session_v8_decode(
     CKSessionV8 *session,
     const int32_t *tokens,
@@ -188,6 +193,7 @@ int ck_session_v8_get_stop_token_ids(
 
 /* Optional generated formatter. Turns alternate user/assistant and end
  * on a user. Size query excludes the trailing NUL. */
+const char *ck_session_v8_tool_protocol(CKSessionV8 *session);
 int ck_session_v8_format_turns(CKSessionV8 *session, const char *system,
                                const char *const *turns, int count, char *output, int capacity);
 
@@ -234,6 +240,16 @@ typedef struct CKSessionResidentV8 {
  * Slot zero is the default arena. needed_bytes excludes that existing arena. */
 int ck_session_v8_enable_resident_slots(CKSessionV8 *session, uint32_t slots,
                                          size_t budget, size_t *needed_bytes);
+
+/* A rewind is only legal when the generated model explicitly supports it.
+ * Keep the original ticket intact and supply the exact shared prefix length
+ * plus at least one new ID. The caller owns exact ID and owner checks. */
+int ck_session_v8_can_rewind_prefix(const CKSessionV8 *session);
+int ck_session_v8_generate_prefix_ids(
+    CKSessionV8 *session, const CKSessionGenerateRequestV8 *request,
+    int32_t keep, const int32_t *suffix, int32_t count,
+    ck_session_token_callback_v8 callback, void *user_data,
+    CKSessionGenerateResultV8 *result, CKSessionResidentV8 *resident);
 
 int ck_session_v8_generate_resident_ids(
     CKSessionV8 *session, const CKSessionGenerateRequestV8 *request,
@@ -353,6 +369,21 @@ int ck_session_v8_batch2_prefill(CKSessionV8 *session, uint32_t slot,
  * Decode replay can differ numerically from the generated batched prefill
  * path; callers must certify their selected artifact before using this mode.
  * This ABI does not perform mixed prefill/decode projection batching. */
+/* Suspend removes a completed lane from scheduling without copying or
+ * resetting its arena. Resume requires its original ticket, actual evaluated
+ * position and a strict extension. The caller verifies prompt identity.
+ * Resume issues a new cancellation ticket. Reset discards a suspended lane. */
+int ck_session_v8_batch2_suspend(CKSessionV8 *session, uint32_t slot,
+                                 uint64_t ticket, int32_t position);
+int ck_session_v8_batch2_resume(CKSessionV8 *session, uint32_t slot,
+                                uint64_t previous_ticket, int32_t position,
+                                int32_t new_total, uint64_t *ticket_out);
+/* Caller verifies owner and exact token IDs. Position is the original
+ * suspended boundary. Retain at least one ID and supply a nonempty suffix.
+ * Shortening requires generated full-KV rewind, never recurrent truncation. */
+int ck_session_v8_batch2_resume_prefix(CKSessionV8 *session, uint32_t slot,
+                                uint64_t previous_ticket, int32_t position,
+                                int32_t keep, int32_t new_total, uint64_t *ticket_out);
 int ck_session_v8_batch2_prefill_begin(CKSessionV8 *session, uint32_t slot,
                                       int32_t total_tokens,
                                       uint64_t *ticket_out);

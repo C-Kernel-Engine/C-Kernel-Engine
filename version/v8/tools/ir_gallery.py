@@ -28,30 +28,6 @@ def embedded(report):
     return payload
 
 
-def classify(hint, fallback):
-    if 'multimodal_composition' in hint:
-        return 'Vision bridge'
-    if 'speculative' in hint or 'assistant' in hint:
-        return 'Speculative decoding'
-    if 'audio_transformer' in hint and 'whisper' not in hint:
-        return 'Audio'
-    if any(x in hint for x in ('whisper', 'parakeet', 'transcribe', 'asr')):
-        kind = 'ASR'
-    elif any(x in hint for x in ('kokoro', 'tts', 'waveform')):
-        kind = 'TTS'
-    elif any(x in hint for x in ('clef', 'decision')):
-        kind = 'Decision'
-    elif any(x in hint for x in ('vision', 'siglip', 'vit_')):
-        kind = 'Vision'
-    elif any(x in hint for x in ('nemotron_h', 'qwen3.5', 'qwen3.8', 'qwen35', 'qwen38', 'rwkv')):
-        kind = 'Recurrent / hybrid'
-    elif 'moe' in hint or 'mixtral' in hint:
-        kind = 'MoE'
-    else:
-        kind = fallback
-    return kind
-
-
 def describe(payload, fallback):
     files = payload['files']
     config = files.get('run_config') or {}
@@ -70,17 +46,16 @@ def describe(payload, fallback):
     if files.get('train_exec_plan') or files.get('ir1_train'):
         phases.append('training')
     model = str(model or config.get('model') or config.get('template') or fallback)
-    hint = model.lower()
     if files.get('multimodal_bridge_report'):
         kind = 'Vision bridge'
     elif 'training' in phases:
         kind = 'Training'
     else:
-        kind = classify(hint, 'Decoder' if 'decode' in phases else 'Other')
+        kind = str(config.get('modality') or ('Decoder' if 'decode' in phases else 'Other'))
     entries = (files.get('manifest') or {}).get('entries') or []
     types = sorted({str(e['dtype']) for e in entries if isinstance(e, dict) and e.get('dtype')})
     return dict(kind=kind, model=model, phases=' / '.join(dict.fromkeys(phases)) or '—',
-                precision=', '.join(types) or '—', scope='Fixture' if 'fixture' in hint or 'synthetic' in hint else 'IR snapshot')
+                precision=', '.join(types) or '—', scope='Fixture' if config.get('fixture') or config.get('synthetic') else 'IR snapshot')
 
 
 def archive(root, out):
@@ -140,7 +115,7 @@ def build(root, out):
         cells = ''.join(f'<td>{esc(row[key])}</td>' for key in ('scope','phases','precision'))
         table.append(f"""<tr><td>{esc(row['kind'])}</td><td><a href="{esc(row['link'])}">{esc(row['model'])}</a></td>
             {cells}<td>{size:.1f}</td></tr>""")
-    tagged = [(classify(f"{c['name']} {c['family']}".lower(), 'Decoder'), i, c)
+    tagged = [(str(c.get('modality') or c.get('family') or 'Other'), i, c)
               for i, c in enumerate(catalog)]
     templates = ''.join(f"""<tr><td>{esc(kind)}</td><td>{esc(c['family'] or '—')}</td>
         <td><a href="templates.html#circuit={i}">{esc(c['name'])}</a></td></tr>""" for kind, i, c in sorted(tagged))

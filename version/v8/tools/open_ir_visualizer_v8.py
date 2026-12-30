@@ -712,6 +712,7 @@ def copy_artifacts_if_needed(src_model_dir: Path, dst_model_dir: Path) -> None:
         "training_canary_summary.json",
         "regression_ledger.json",
         "whisper-encoder-xray.json",
+        "xray_precision_plan.json",
         "xray_ranking_report.json",
         "xray_execution_trace.json",
         "xray_execution_state_report.json",
@@ -3939,6 +3940,7 @@ def load_model_data(
         "bridge_encoder_call",
         "bridge_encoder_lowered",
         "xray_whisper_encoder",
+        "xray_precision",
         "xray_ranking",
         "xray_execution_trace",
         "xray_execution_state",
@@ -4110,6 +4112,7 @@ def load_model_data(
             + xray_candidates("whisper_encoder_xray.json")
             + xray_global(PROJECT_ROOT / "build" / "whisper-encoder-xray.json")
         ),
+        "xray_precision": xray_candidates("xray_precision_plan.json"),
         "xray_ranking": (
             xray_candidates("xray_ranking_report.json")
             + xray_candidates("xray_ranking.json")
@@ -5245,6 +5248,7 @@ def serve_live(run_dir: Path, html_path: Path, port: int = 7700, interval_ms: in
         "corpus_sampling_log_latest.json",
         "run_index.json",
         "whisper-encoder-xray.json",
+        "xray_precision_plan.json",
         "xray_ranking_report.json",
         "xray_execution_trace.json",
         "xray_execution_state_report.json",

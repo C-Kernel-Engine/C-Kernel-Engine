@@ -3,6 +3,7 @@ import argparse
 import ast
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -11,7 +12,100 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 V8 = ROOT / "version/v8"
 BACKEND = re.compile(r"onednn|dnnl|mkl|sleef|blas|[ds]gemm", re.I)
-PACKAGES = {"torch", "numpy", "tokenizers", "safetensors", "scipy", "onnxruntime", "tensorflow", "jax"}
+PACKAGES = {"transformers", "cupy", "mlx", "jaxlib", "torch", "numpy", "tokenizers", "safetensors", "scipy", "onnxruntime", "tensorflow", "jax"}
+
+
+def python_dependencies(source):
+    """Yield static modules and literal dynamic imports without importing the candidate."""
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            yield from (name.name for name in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            module = "." * node.level + (node.module or "")
+            yield module
+            for item in node.names:
+                yield module + ("." if node.module else "") + item.name
+        elif isinstance(node, ast.Call):
+            name = getattr(node.func, "attr", getattr(node.func, "id", ""))
+            if name in {"import_module", "__import__"} and node.args:
+                arg = node.args[0]
+                if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+                    yield arg.value
+
+
+def candidate_imports(roots, paths, source):
+    """Follow repository-local Python imports including package initializers."""
+    pending = list(roots)
+    seen = set()
+    found = {}
+    while pending:
+        path = pending.pop()
+        if path in seen or not path.endswith(".py"):
+            continue
+        seen.add(path)
+        for module in python_dependencies(source(path)):
+            tail = module.lstrip(".")
+            if not tail:
+                continue
+            level = len(module) - len(tail)
+            parts = tail.split(".")
+            if not level and parts[0] in PACKAGES:
+                found.setdefault(path, set()).add(parts[0])
+            parent = Path(path).parent
+            bases = [parent, Path("."), Path("version/v8/scripts")] if not level else [parent.joinpath(*([".."] * (level - 1)))]
+            for base in bases:
+                for part in parts:
+                    base = base / part
+                    for candidate in (str(base) + ".py", str(base / "__init__.py")):
+                        candidate = os.path.normpath(candidate)
+                        if candidate in paths:
+                            pending.append(candidate)
+    return {key: sorted(value) for key, value in sorted(found.items())}
+
+
+def provider_dependencies(mapping):
+    """Unconditional external requirements. Reduction-specific requirements need call IR."""
+    deps = mapping.get("runtime_dependencies", [])
+    if not isinstance(deps, list) or not all(isinstance(dep, str) and dep for dep in deps):
+        raise ValueError(f"invalid runtime dependencies for {mapping.get('id')}")
+    required = set(deps)
+    external = mapping.get("constraints", {}).get("external_runtime")
+    if external:
+        required.update(external if isinstance(external, list) else [external])
+    interface = mapping.get("operation_interface") or ""
+    if re.search(r"(?:^|\.)external(?:_|\.|$)", interface):
+        required.add(interface)
+    return required
+
+
+def local_candidate_imports(root, candidates):
+    """Apply the same closure check before the candidate files have been committed."""
+    root = root.resolve()
+    roots = []
+    for candidate in candidates:
+        path = candidate.resolve(strict=True)
+        if path.suffix != ".py" or not path.is_file():
+            raise ValueError(f"expected a Python candidate harness: {path}")
+        roots.append(str(path.relative_to(root)))
+
+    class LocalFiles:
+        def __contains__(self, name):
+            path = (root / name).resolve()
+            return path.is_relative_to(root) and path.is_file()
+
+    sys.path.insert(0, str(ROOT))
+    from version.v8.scripts.audit_dsl_policy_v8 import execution_findings, offline_reference
+
+    def checked_source(path):
+        source=(root/path).read_text()
+        if offline_reference(path):
+            raise ValueError(f"oracle cannot be a candidate: {path}")
+        findings=execution_findings(source,path=path)
+        if findings:
+            raise ValueError(f"candidate ownership violations: {findings}")
+        return source
+
+    return candidate_imports(roots, LocalFiles(), checked_source)
 
 
 def strings(value):
@@ -63,14 +157,9 @@ def inventory(roots, artifacts=()):
         refs = set(strings(json.loads(path.read_bytes())))
         circuits[path.stem] = sorted(refs & flagged)
     harnesses = {}
-    for path in sorted(V8.rglob("run_*.py")):
-        imported = set()
-        tree = ast.parse(path.read_text())
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                imported.update(n.name.split(".")[0] for n in node.names)
-            elif isinstance(node, ast.ImportFrom):
-                imported.add((node.module or "").split(".")[0])
+    candidates = set(V8.rglob("run_*.py")) | set((ROOT / "benchmarks").rglob("*.py"))
+    for path in sorted(candidates):
+        imported = {name.split(".")[0] for name in python_dependencies(path.read_text())}
         packages = sorted(imported & PACKAGES)
         if packages:
             harnesses[str(path.relative_to(ROOT))] = packages
@@ -116,7 +205,18 @@ if __name__ == "__main__":
                         help="also scan generated plans under this model/cache directory")
     parser.add_argument("--elf", type=Path, action="append", default=[],
                         help="also inspect an explicitly named ELF executable or library")
+    parser.add_argument("--candidate", type=Path, action="append",
+                        help="check a local Python candidate harness, including untracked helpers")
     args = parser.parse_args()
+    if args.candidate:
+        if args.bundles or args.elf:
+            parser.error("use --candidate separately from artifact inventory")
+        try:
+            imports = local_candidate_imports(Path.cwd(), args.candidate)
+        except (ValueError, SyntaxError, OSError) as exc:
+            parser.error(str(exc))
+        print(json.dumps({"external_candidate_imports": imports}, indent=2))
+        sys.exit(int(bool(imports)))
     for path in args.elf:
         if not path.is_file():
             parser.error(f"ELF artifact does not exist: {path}")

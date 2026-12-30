@@ -256,7 +256,7 @@ def _compile_checked_plan(root, source, circuit, layout, call_ir, providers, exp
     (root / 'build-identity.json').write_text(json.dumps(identity, indent=2))
     fn = getattr(loaded, function)
     scalar_types = {"float": ctypes.c_float, "int32_t": ctypes.c_int32,
-                    "size_t": ctypes.c_size_t, "uint8_t": ctypes.c_uint8, "uint16_t": ctypes.c_uint16,
+                    "size_t": ctypes.c_size_t, "int8_t": ctypes.c_int8, "uint8_t": ctypes.c_uint8, "uint16_t": ctypes.c_uint16,
                     "int": ctypes.c_int}
     def parameter_type(parameter):
         declared = parameter["c_type"].replace("const ", "").strip()

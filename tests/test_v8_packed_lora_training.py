@@ -1,4 +1,4 @@
-"""Numerical and compiler acceptance for frozen GGML base projections."""
+"""Numerical and compiler acceptance for frozen packed base projections."""
 import ctypes as C
 import json
 from pathlib import Path
@@ -14,7 +14,7 @@ from version.v8.scripts.codegen_checked_calls_v8 import emit_checked_calls
 from version.v8.scripts.compile_checked_bundle_v8 import (
     ROOT, IDENTITY_SYMBOL, _compile_checked_plan, compile_checked_provider_replay,
 )
-from version.v8.training.packed_projection import attach_packed_lora, FORMATS
+from version.v8.training.packed_projection import attach_packed_lora, FORMATS, pack_bnb_nf4
 
 MAPS = Path(__file__).resolve().parents[1] / "version/v8/kernel_maps"
 
@@ -37,9 +37,9 @@ def graph(width):
     return ir
 
 
-def attach(quant, packed, width):
+def attach(quant, packed, width, **kwargs):
     return attach_packed_lora(graph(width), target="bridge", rank=2, alpha=3,
-                              name="demo", quant=quant, packed=packed)
+                              name="demo", quant=quant, packed=packed, **kwargs)
 
 
 class PackedLoRA(unittest.TestCase):
@@ -64,31 +64,90 @@ class PackedLoRA(unittest.TestCase):
     def test_generated_q6_k(self):
         self.certify("q6_k")
 
+    def test_generated_small_blocks(self):
+        for quant in ("q4_0", "q4_1", "q5_0", "q5_1"):
+            with self.subTest(quant=quant):
+                self.certify(quant)
+
+    def test_generated_nf4(self):
+        self.certify("nf4")
+        self.certify("nf4", adapter_only=True)
+
+    def test_generated_bf16_base(self):
+        self.certify("bf16")
+        self.certify("bf16", adapter_only=True)
+
+    def test_bf16_gaussian_adapter_steps(self):
+        # A second fixture with nonuniform mantissas. At step 28 independent
+        # AdamW trajectories diverged by 4.1e-6 in a moment. Compare local
+        # VJPs and updates at matched inputs as well as the free run above.
+        self.certify("bf16", adapter_only=True, gaussian_bf16=True)
+
+    def test_storage_validation(self):
+        for codes, scales, size in [(bytes(32), bytes(4), 32), (bytes(31), bytes(4), 64),
+                                    (bytes(32), bytes(1), 64), (b"", b"", 64)]:
+            with self.assertRaises(ValueError):
+                pack_bnb_nf4(codes, scales, blocksize=size)
+        for scale in [-1., float("inf"), float("nan")]:
+            raw = struct.pack("<f", scale)
+            with self.assertRaises(ValueError):
+                pack_bnb_nf4(bytes(32), raw)
+            with self.assertRaises(ValueError):
+                attach("nf4", (raw + bytes(32)) * 4, 64)
+        with self.assertRaises(ValueError):
+            attach("bf16", struct.pack("<H", 0x7f80) * 128, 32)
+        self.assertEqual(pack_bnb_nf4(bytes(64), bytes(8)), bytes(72))
+
+    def test_generated_mxfp4(self):
+        self.certify("mxfp4")
+
+    def test_generated_nvfp4(self):
+        self.certify("nvfp4")
+
+    def test_explicit_tensor_scale(self):
+        for scale in (None, 0, -1, float("nan"), float("inf"), 1e-50, True):
+            with self.assertRaises(ValueError):
+                attach("nvfp4", bytes(4 * 36), 64, tensor_scale=scale)
+        with self.assertRaises(ValueError):
+            attach("mxfp4", bytes(4 * 17), 32, tensor_scale=1.)
+
     def test_adapter_only(self):
         self.certify("q4_k", adapter_only=True)
 
-    def certify(self, quant, adapter_only=False, muon=False):
+    def certify(self, quant, adapter_only=False, muon=False, gaussian_bf16=False):
         rng = np.random.default_rng(1534)
-        width = FORMATS[quant][1]
-        if quant in ("q5_k", "q6_k"):
+        width = 256 if quant in ("bf16", "nf4") else FORMATS[quant][1]
+        if gaussian_bf16:
+            bits = rng.normal(0, .04, (4, width)).astype("<f4").view("<u4") >> 16
+            raw = bits.astype("<u2").tobytes()
+            weights = (bits << 16).view("<f4")
+        elif quant not in ("q4_k", "q8_0", "bf16"):
             # Scale the wider code ranges to keep the training probe away from saturation.
             divisor = 1024 if quant == "q6_k" else 256
-            packed, logical = zip(*(block(quant, rng, divisor) for _ in range(4)))
+            packed, logical = zip(*(block(quant, rng, divisor) for _ in range(4 * width // FORMATS[quant][1])))
             raw = b"".join(packed)
-            weights = np.stack(logical).astype("f")
+            weights = np.stack(logical).reshape(4, width).astype("f")
         else:
             raw = bytearray()
             codes = rng.integers(0, 16, (4, width), dtype=np.uint8)
             weights = (codes.astype("f") - 8) / 128
             for q in codes:
-                if quant == "q4_k":
+                if quant == "bf16":
+                    # Hold the logical matrix fixed across BF16 and Q4_K storage.
+                    row = (q.astype("<f4") - 8) / 128
+                    raw.extend((row.view("<u4") >> 16).astype("<u2").tobytes())
+                elif quant == "q4_k":
                     # All eight scale/min pairs are one. Bias reconstructs zero code 8.
                     raw.extend(struct.pack("<ee", 1/128, 8/128) + bytes([1]*8 + [17]*4))
                     pairs = q.reshape(4, 64)
                     raw.extend((pairs[:, :32] | (pairs[:, 32:] << 4)).tobytes())
                 else:
                     raw.extend(struct.pack("<e", 1/128) + (q.astype("b") - 8).tobytes())
-        ir, spec = attach(quant, bytes(raw), width)
+        options = {}
+        if quant == "nvfp4":
+            options["tensor_scale"] = .375
+            weights *= .375
+        ir, spec = attach(quant, bytes(raw), width, **options)
         if adapter_only:
             for op in ir["ops"]:
                 for weight in op.get("weights", {}).values():
@@ -120,10 +179,10 @@ class PackedLoRA(unittest.TestCase):
             update = x @ p["lora.demo.a"].T @ p["lora.demo.b"].T
             return (base + update * p["lora.demo.scale"]) @ p["score"].T
 
-        rate = {"q4_k": .01, "q5_k": .005, "q6_k": .01, "q8_0": .02}[quant]
+        rate = {"bf16": .01, "nf4": .01, "q4_k": .01, "q5_k": .005, "q6_k": .01, "mxfp4": .01, "nvfp4": .01, "q8_0": .02}.get(quant, .015)
         certify_training(self, ir2, training_registry(), values,
                          {"lora.demo.a", "lora.demo.b"} | (set() if adapter_only else {"up", "score"}), oracle,
-                         optimizer_factory=optimizer_factory,
+                         optimizer_factory=optimizer_factory, match_step_inputs=gaussian_bf16,
                          probe_parameter="lora.demo.b" if adapter_only else "up",
                          learning_rate=.03 if adapter_only else rate, checked_runtime=True,
                          fresh_process=True, check_evaluation=True,
@@ -134,6 +193,29 @@ class PackedLoRA(unittest.TestCase):
 
 def block(quant, rng, divisor=64):
     """Pack known logical codes independently of the C decoder."""
+    if quant == "bf16":
+        bits = int(rng.integers(0x3c00, 0x4000)) | (int(rng.integers(2)) << 15)
+        return struct.pack("<H", bits), np.array([struct.unpack("<f", struct.pack("<I", bits << 16))[0]])
+    if quant == "nf4":
+        levels = np.array([-1., -.696192801, -.525073051, -.394917488, -.284441382, -.184773430,
+                           -.0910500363, 0., .0795802996, .160930201, .246112302, .337915242,
+                           .440709829, .562617004, .722956836, 1.], dtype="f")
+        codes = rng.permutation(np.tile(np.arange(16, dtype="u1"), 4))
+        scale = float(rng.integers(3, 31)) / divisor
+        raw = ((codes[::2] << 4) | codes[1::2]).tobytes()
+        return pack_bnb_nf4(raw, struct.pack("<f", scale)), levels[codes] * scale
+    if quant in ("mxfp4", "nvfp4"):
+        # Explicit real scale values independent of the native bit decoder.
+        if quant == "nvfp4":
+            header, scales = bytes([1, 16, 21, 24]), [1/512, 1/32, 13/256, 1/16]
+        else:
+            exponent = int(rng.integers(-6, -3))
+            header, scales = bytes([127 + exponent]), [2. ** exponent]
+        codes = rng.integers(0, 16, (len(scales), FORMATS[quant][1] // len(scales)), dtype="u1")
+        lo, hi = np.split(codes, 2, axis=1)
+        magnitude = np.array([0., .5, 1., 1.5, 2., 3., 4., 6.])[codes % 8]
+        logical = np.where(codes < 8, magnitude, -magnitude) * np.array(scales)[:, None]
+        return header + (lo | (hi << 4)).tobytes(), logical.ravel()
     scale = struct.pack("<e", 1 / divisor)
     if quant == "q8_0":
         q = rng.integers(-127, 128, 32, dtype="b")
@@ -211,7 +293,11 @@ def test_generated_packed_projection_adjoint(tmp_path):
     for quant, (tag, lanes, _) in FORMATS.items():
         blocks, codes = zip(*(block(quant, rng) for _ in range(9)))
         weights = np.concatenate(codes).reshape(3, 3 * lanes)
-        raw = struct.pack("<i", tag) + b"".join(blocks)
+        raw = struct.pack("<i", tag)
+        if quant == "nvfp4":
+            raw += struct.pack("<f", .375)
+            weights *= .375
+        raw += b"".join(blocks)
         words = np.frombuffer(raw + bytes(-len(raw) % 4), dtype="<i4")
         for direction, matrix in (("forward", weights.T), ("backward", weights)):
             run = runners[direction]
@@ -227,6 +313,22 @@ def test_generated_packed_projection_adjoint(tmp_path):
                 bad[pos] = value
                 assert run(*bad) < 0, (quant, direction, pos)
                 np.testing.assert_array_equal(out, 123.)
+            if quant in ("nf4", "bf16"):
+                bad = args.copy()
+                corrupt = words.copy()
+                corrupt[1] = 0x7f800000 if quant == "nf4" else 0x7f80
+                bad[1] = corrupt.ctypes.data_as(C.POINTER(C.c_int32))
+                assert run(*bad) < 0
+            if quant in ("mxfp4", "nvfp4"):
+                bad = args.copy()
+                corrupt = words.copy()
+                corrupt.view("u1")[8 if quant == "nvfp4" else 4] = 255
+                bad[1] = corrupt.ctypes.data_as(C.POINTER(C.c_int32))
+                assert run(*bad) < 0
+                if quant == "nvfp4":
+                    corrupt[:] = words
+                    corrupt[1] = 0
+                    assert run(*bad) < 0
             for _ in range(2):
                 assert run(*args) == 0, (quant, direction)
                 np.testing.assert_allclose(out, x @ matrix, atol=3e-5, rtol=3e-5)

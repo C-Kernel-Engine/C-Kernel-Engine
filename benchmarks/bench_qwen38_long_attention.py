@@ -334,6 +334,19 @@ def main() -> int:
             for context in args.contexts
         ],
     }
+    if reference_auto is not None:
+        if __package__:
+            from . import runtime_ledger as ledger
+        else:
+            import runtime_ledger as ledger
+        context = dict(ledger.host(), library=ledger.fingerprint(args.library),
+                       reference=ledger.fingerprint(args.reference_library), seed=42,
+                       runner=ledger.fingerprint(__file__))
+        for result in report["results"]:
+            samples = {k: v["samples_seconds"] for k, v in result["schedules"].items()}
+            result["ledger_id"] = ledger.save("qwen3.8" if (
+                args.num_heads, args.num_kv_heads, args.head_dim) == (24, 4, 256)
+                else "generic", "attention", context, samples, result)
     encoded = json.dumps(report, indent=2) + "\n"
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)

@@ -1,0 +1,51 @@
+name: Kernel representation
+
+on:
+  pull_request:
+  merge_group:
+
+permissions:
+  contents: read
+
+jobs:
+  kernel-coverage:
+    name: Kernel sources, maps and circuit declarations
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Compare kernel coverage against the target tree
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: |
+          checker=scripts/check_kernel_representation.py
+          revision="$BASE_SHA"
+          if ! git cat-file -e "$BASE_SHA:$checker"; then
+            revision=HEAD
+          fi
+          git show "$revision:$checker" > "$RUNNER_TEMP/representation.py"
+          python -I -S "$RUNNER_TEMP/representation.py" "$BASE_SHA" HEAD --out build/coverage/standards | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Validate live registry, interfaces, arithmetic and circuit inventories
+        if: ${{ !cancelled() }}
+        run: |
+          python -m pip install -c .github/requirements-nightly-constraints.txt numpy pytest 'jsonschema>=4.18'
+          python scripts/coverage_standards.py --out build/coverage/standards
+          python -m pytest -q tests/test_coverage_standards.py tests/test_kernel_representation.py
+      - name: Publish coverage summary
+        if: always()
+        run: |
+          if test -f build/coverage/standards/summary.md; then
+            cat build/coverage/standards/summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kernel-representation
+          path: build/coverage/standards/
+          if-no-files-found: error
