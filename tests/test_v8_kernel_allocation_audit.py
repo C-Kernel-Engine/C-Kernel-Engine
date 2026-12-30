@@ -48,9 +48,9 @@ class TestKernelAllocationAudit(unittest.TestCase):
         baseline = json.loads(AUDIT.BASELINE.read_text(encoding="utf-8"))
         AUDIT.validate_ratchet(report, baseline)
         self.assertEqual(report["counts"]["production_allocation_calls"], 51)
-        self.assertEqual(report["counts"]["mapped_allocating_providers"], 2)
+        self.assertEqual(report["counts"]["mapped_allocating_providers"], 12)
         self.assertEqual(
-            report["counts"]["mapped_allocating_without_scratch_contract"], 2
+            report["counts"]["mapped_allocating_without_scratch_contract"], 12
         )
         self.assertEqual(
             [warning["code"] for warning in report["warnings"]],
@@ -62,6 +62,23 @@ class TestKernelAllocationAudit(unittest.TestCase):
         self.assertEqual(len(report["provenance"]["source_revision"]), 40)
         self.assertEqual(len(report["provenance"]["ownership_manifest_sha256"]), 64)
         self.assertEqual(len(report["provenance"]["allocation_baseline_sha256"]), 64)
+
+    def test_diagnostic_allocation_bindings_are_pinned(self):
+        report = AUDIT.build_report()
+        baseline = json.loads(AUDIT.BASELINE.read_text())
+        rows = report["mapped_allocating_providers"]
+        diagnostics = [row for row in rows if row["selection_status"] == "diagnostic"]
+        self.assertEqual(len(diagnostics), 10)
+        self.assertEqual(len(rows) - len(diagnostics), 2)
+        row = diagnostics[0]
+        for key, value in (("function", "unreviewed"), ("id", "replacement"),
+                           ("circuit_consumers", ["new_circuit"]), ("selection_status", "active")):
+            with self.subTest(key=key):
+                original = row[key]
+                row[key] = value
+                with self.assertRaisesRegex(RuntimeError, "diagnostic"):
+                    AUDIT.validate_ratchet(report, baseline)
+                row[key] = original
 
     def test_ownership_inventory_identifies_selected_and_transitive_debt(self):
         report = AUDIT.build_report()
