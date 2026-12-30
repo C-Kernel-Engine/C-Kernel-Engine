@@ -262,12 +262,24 @@ def verify_promotions(previous, current, rows, oracles, consumers, previous_ids=
         abi = row.get("call_abi", {})
         impl = row.get("impl", {})
         scalar = abi.get("scalar_result")
-        # Empty inputs are valid only for a typed, zero-argument query.
+        # Non-computational lifecycle actions have no tensor result. Require
+        # the exact void ABI and a generated replay of the declared companion.
+        companion = row.get("lifecycle", {}).get("companion")
+        action = (row.get("op") == "lifecycle" and row.get("selection", {}).get("status") == "diagnostic"
+                  and row.get("lifecycle", {}).get("action") in ("reset", "cleanup")
+                  and abi == {"version": 1, "params": []} and impl.get("function")
+                  and impl.get("c_declaration") == f"void {impl['function']}(void);"
+                  and all(row.get(k) == [] for k in ("inputs", "weights", "outputs", "scratch"))
+                  and companion in registry and companion != name
+                  and registry[companion].get("outputs")
+                  and any(row.get("_source_file") in consumers.get(case, [])
+                          and registry[companion].get("_source_file") in consumers.get(case, [])
+                          for case in oracle.get("cases", [])))
         query = (abi.get("params") == [] and scalar in ("int", "size_t", "float", "const char *", "bool")
                  and row.get("selection", {}).get("status") == "diagnostic"
                  and impl.get("function")
                  and impl.get("c_declaration") == f"{scalar} {impl['function']}(void);")
-        return (row.get("operation_interface") and (abi.get("params") or query)
+        return (row.get("operation_interface") and (abi.get("params") or query or action)
                 and row.get("impl", {}).get("c_declaration")
                 and row.get("_source_file") in observed
                 and oracle.get("cases") and oracle.get("oracle") and oracle.get("python"))

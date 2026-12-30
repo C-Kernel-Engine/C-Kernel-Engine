@@ -142,6 +142,19 @@ DECLARE(prototype)
                      call_abi={"version": 1, "scalar_result": "size_t", "params": []},
                      impl=dict(row["impl"], c_declaration="size_t rows(void);"))
         self.assertEqual(verify_promotions([old], [new], [query], cases, consumers), 1)
+        effect = dict(row, op="lifecycle", selection={"status": "diagnostic"},
+                      lifecycle={"action": "reset", "companion": "read"},
+                      inputs=[], outputs=[], weights=[], scratch=[],
+                      call_abi={"version": 1, "params": []},
+                      impl=dict(row["impl"], c_declaration="void rows(void);"))
+        read = dict(id="read", _source_file="read.json", outputs=[{"name": "counter"}])
+        linked = {"test.py::rows": ["rows.json", "read.json"]}
+        self.assertEqual(verify_promotions([old], [new], [effect, read], cases, linked), 1)
+        for broken, observed in ((effect, consumers), (dict(effect, outputs=read["outputs"]), linked),
+                                 (dict(effect, selection={"status": "production"}), linked),
+                                 (dict(effect, impl=row["impl"]), linked)):
+            with self.assertRaisesRegex(ValueError, "direct coverage"):
+                verify_promotions([old], [new], [broken, read], cases, observed)
         for broken in (
             dict(query, impl=row["impl"]),
             dict(query, selection={"status": "production"}),
