@@ -1095,6 +1095,16 @@
 <pre><code>make test-checked-composition-v8</code></pre>
 <p>These placement tests apply to single-execution dense blocks. Moving an operation inside a repeated layer, changing its causal position or changing its execution count changes the computation and requires a separate equivalence check.</p>
 
+<h3 id="composition-backlog">Deferred work for circuit composition and speech</h3>
+<p>These five items follow <a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/pull/2026">PR #2026</a>. Each item requires a regression test. Keep model mathematics in declared circuits and registered kernel maps so shared C hosts can serve new models without family-specific branches.</p>
+<ol>
+<li><strong>Generalized weighted composition.</strong> Declare parameter ownership, sharing and freezing across imported blocks. Reject incompatible shapes, data types and numerical contracts. Verify shared weights are stored once and their gradients accumulate across all uses.</li>
+<li><strong>Recurrent backpropagation through time.</strong> Declare state edges, saved values and explicit gradient truncation boundaries. Compare whole-sequence and chunked outputs, final state, initial-state gradients and parameter gradients against an independent unrolled reference.</li>
+<li><strong>Silero voice activity detection.</strong> Compile a standalone stateful circuit. Pin the weights and reference implementation. Verify per-window speech probabilities, history, recurrent state, reset and session isolation before composing it with recognition.</li>
+<li><strong>TinyLID language identification.</strong> Reuse encoder components and declare the checkpoint-specific label inventory. Verify dequantization, logits, probabilities and language selection against a pinned reference, including unsupported languages.</li>
+<li><strong>Shared beam search.</strong> Register reusable scoring, selection and hypothesis-state reordering primitives. Test deterministic ties, blank and end tokens, final hypotheses and scores against exhaustive search on small fixtures. Preserve greedy decoding as a separate option.</li>
+</ol>
+
 <h2>Complete Reduction Semantics</h2>
 
 <p>A reduction ID is not a loose dtype such as <code>fp16</code> or <code>strict</code>. Those names are rejected as ambiguous. A registered contract includes:</p>
