@@ -161,5 +161,36 @@
         "element_bytes": 4
       }
     ]
-  }
+  },
+  "numerical_capabilities": [
+    {
+      "contract_id": "clamped_swiglu_rows_checked_f32_ordered_v1",
+      "status": "validated",
+      "phases": [
+        "prefill"
+      ],
+      "function": "clamped_swiglu_rows_checked_f32",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "none"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "none",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "serial"
+      }
+    }
+  ]
 }

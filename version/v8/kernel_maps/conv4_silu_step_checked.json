@@ -1,0 +1,281 @@
+{
+  "id": "conv4_silu_step_checked",
+  "op": "conv4_silu_step_checked",
+  "operation_interface": "conv4.silu.step.checked.v1",
+  "variant": "serial",
+  "selection": {
+    "status": "candidate",
+    "priority": 90,
+    "phases": [
+      "prefill"
+    ],
+    "equivalence_group": "conv4.silu.step.checked.v1"
+  },
+  "quant": {
+    "weight": "bf16",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "K"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "history",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "K"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "filter",
+      "dtype": "bf16",
+      "shape": [
+        "K",
+        "F"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "R",
+        "K"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "candidate",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "K"
+      ],
+      "layout": "row_major",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "R",
+    "K",
+    "T",
+    "F"
+  ],
+  "impl": {
+    "function": "ck_conv4_silu_step_checked",
+    "c_declaration": "int ck_conv4_silu_step_checked(const float* input, size_t input_elements, const float* history, size_t history_elements, const uint16_t* filter, size_t filter_elements, float* output, size_t output_elements, float* candidate, size_t candidate_elements, size_t r_dim, size_t k_dim, size_t t_dim, size_t f_dim);",
+    "sources": [
+      "src/kernels/streamed_decoder_checked.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const float*",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "input_elements",
+        "source": "runtime:input_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "history",
+        "source": "activation:history",
+        "cast": "const float*",
+        "ports": [
+          "input:history"
+        ]
+      },
+      {
+        "name": "history_elements",
+        "source": "runtime:history_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "filter",
+        "source": "weight:filter",
+        "cast": "const uint16_t*",
+        "ports": [
+          "weight:filter"
+        ]
+      },
+      {
+        "name": "filter_elements",
+        "source": "runtime:filter_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "output_elements",
+        "source": "runtime:output_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "candidate",
+        "source": "output:candidate",
+        "cast": "float*",
+        "ports": [
+          "output:candidate"
+        ]
+      },
+      {
+        "name": "candidate_elements",
+        "source": "runtime:candidate_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "r_dim",
+        "source": "runtime:r_dim",
+        "value_type": "size_t"
+      },
+      {
+        "name": "k_dim",
+        "source": "runtime:k_dim",
+        "value_type": "size_t"
+      },
+      {
+        "name": "t_dim",
+        "source": "runtime:t_dim",
+        "value_type": "size_t"
+      },
+      {
+        "name": "f_dim",
+        "source": "runtime:f_dim",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "R": "r_dim",
+      "K": "k_dim",
+      "T": "t_dim",
+      "F": "f_dim"
+    },
+    "buffer_spans": [
+      {
+        "pointer": "input",
+        "elements": "input_elements",
+        "rows": "r_dim",
+        "width": "k_dim",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "history",
+        "elements": "history_elements",
+        "rows": "t_dim",
+        "width": "k_dim",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "filter",
+        "elements": "filter_elements",
+        "rows": "k_dim",
+        "width": "f_dim",
+        "element_bytes": 2
+      },
+      {
+        "pointer": "output",
+        "elements": "output_elements",
+        "rows": "r_dim",
+        "width": "k_dim",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "candidate",
+        "elements": "candidate_elements",
+        "rows": "t_dim",
+        "width": "k_dim",
+        "element_bytes": 4
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_streamed_decoder.py"
+    ]
+  },
+  "notes": "Causal depthwise four-tap filter over three prior input vectors and the current vector.",
+  "numerical_capabilities": [
+    {
+      "contract_id": "conv4_silu_step_checked_ordered_v1",
+      "status": "validated",
+      "phases": [
+        "prefill"
+      ],
+      "function": "ck_conv4_silu_step_checked",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "none"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "fp32",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "serial"
+      }
+    }
+  ]
+}

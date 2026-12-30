@@ -110,8 +110,9 @@ extraction, encoding, decoding and alignment. Training requires the loss,
 reverse pass and optimizer as well as the forward pass. Verify export and
 reload wherever the resulting model will be used.
 
-Use the host for I/O, batch binding, scheduling generated entries and delivery
-of committed results. Put model math and decisions in circuits with registered
+Use the host for I/O, batch binding, launching a generated request and delivery
+of committed results. Declare internal sequencing, state transitions and routing
+in the circuit so the compiler can emit the entire request. Put model math and decisions in circuits with registered
 operations. Run the reference independently. In particular, a reference
 supplying logits or activations to the candidate during a full request makes
 the claim partial. Test disagreement, native failure and state recovery
@@ -129,6 +130,8 @@ capability and stages. Replace `remaining` with an `evidence` object.
 | `compared`, `parity_passed` | Positive comparison count and true |
 | `host_math`, `fallbacks`, `skipped_ops` | Three empty arrays |
 | `reproduce` | Command to reproduce the run and capture its traces |
+| `request` | Committed circuit path under `version/v8/circuits/`, its `circuit_sha256`, generated request `entry`, `generated_c_sha256`, `library_sha256`, positive `calls`, `failure_propagated` and a `stage_calls` map matching observed counts. Use the key `circuit` for the path. |
+| `request.composition` | Lowered `ir`, internal `boundaries`, final `output`, `codegen_report` and `generated_composition` verdicts for the existing composition gate. The gate checks reachability again. |
 | `execution` | One object per declared stage, keyed by stage name |
 
 Each stage records the native `entry`, `generated_c_sha256`, positive `calls`
@@ -877,6 +880,27 @@ each and five upstream top tokens, with nonzero upstream logit errors.
 Do not extrapolate this bounded result to long contexts or tool calling.
 
 ### Native execution gate
+
+Keep hand-written baselines under `benchmarks/<stream>/reference/`. They may
+prepare offline artifacts and compare outputs. Keep them out of the candidate
+import, include and link paths. A partial record describes unfinished work. It
+does not authorize new hard-coded scheduling in the compiler or a runtime helper.
+
+The DSL policy check scans staged blobs before commit and compares pushed and
+PR revisions against their merge base. New findings block every execution
+status. To review existing debt, including old adapters and possible false
+positives, run the following from a Git checkout.
+
+```sh
+python version/v8/scripts/audit_dsl_policy_v8.py --staged
+python version/v8/scripts/audit_dsl_policy_v8.py --execution-base origin/main
+python version/v8/scripts/audit_dsl_policy_v8.py --inventory-execution --json-out build/execution-inventory.json
+```
+
+The inventory reports candidates for review. Static checks cannot certify
+runtime behavior. Keep the execution status partial until the composed request
+has independent numerical and native execution evidence.
+
 
 Apply the same gate to each execution stage regardless of modality or model
 name. Keep hybrid experiments under `partial`. A passing comparison alone

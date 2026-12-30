@@ -52,11 +52,14 @@ ADAPTERS = {
 
 
 def check_identity(service):
-    if (not isinstance(service.get("family"), str)
-            or not re.fullmatch(r"[a-z][a-z0-9_-]{0,63}", service["family"])
-            or not isinstance(service.get("schema"), str)
-            or not re.fullmatch(r"cke\.[a-z][a-z0-9_]*\.capabilities\.v1", service["schema"])):
-        raise ValueError("invalid service family or capability schema")
+    fields = {
+        "family": r"[a-z][a-z0-9_-]{0,63}",
+        "schema": r"cke\.[a-z][a-z0-9_]*\.capabilities\.v1",
+    }
+    for key, pattern in fields.items():
+        value = service.get(key)
+        if not isinstance(value, str) or not re.fullmatch(pattern, value):
+            raise ValueError("invalid service family or capability schema")
 
 
 def serving_contract(profile, circuit):

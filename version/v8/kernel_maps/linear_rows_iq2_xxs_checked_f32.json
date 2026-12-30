@@ -179,5 +179,36 @@
     ],
     "oracle": "Pinned GGML dequantize_row and ordered FP64 scalar dot with FP32 output"
   },
-  "notes": "Packed GGUF weights. Each dot expands one block at a time and accumulates in channel order in FP64."
+  "notes": "Packed GGUF weights. Each dot expands one block at a time and accumulates in channel order in FP64.",
+  "numerical_capabilities": [
+    {
+      "contract_id": "linear_rows_iq2_xxs_checked_f32_ordered_v1",
+      "status": "validated",
+      "phases": [
+        "prefill"
+      ],
+      "function": "linear_rows_iq2_xxs_checked_f32",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "ck_threadpool",
+          "work_partition": [
+            "output_tiles"
+          ],
+          "dispatch": [
+            "ck_threadpool_parallel_for_n"
+          ],
+          "reduction_order_effect": "none"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "fp64",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "independent_outputs"
+      }
+    }
+  ]
 }
