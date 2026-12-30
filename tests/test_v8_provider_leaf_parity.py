@@ -425,3 +425,176 @@ def test_generated_training_vector(tmp_path, symbol):
         assert run(*args) == 0
         np.testing.assert_array_equal(out, store(expected))
     np.testing.assert_array_equal(g, store(grad))
+
+
+@pytest.mark.parametrize("symbol", [
+    "rope_backward_inplace", "rope_forward", "rope_forward_with_rotary_dim",
+    "rope_forward_strided", "rope_forward_strided_with_rotary_dim",
+    "rope_forward_qk_strided", "rope_forward_qk_strided_with_rotary_dim",
+    "rope_forward_qk_with_rotary_dim_cache_stride", "rope_forward_bf16",
+    "rope_forward_bf16_with_rotary_dim", "rope_forward_qk_bf16",
+    "rope_forward_qk_bf16_with_rotary_dim",
+])
+def test_generated_rotary_cache(tmp_path, symbol):
+    """Apply a complex rotation with distinct head strides and nonzero offset."""
+    from tests.test_v8_decision_provider_replay import _provider_call
+    from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_provider_replay
+
+    partial = "rotary_dim" in symbol
+    strided = "strided" in symbol
+    pairwise = symbol.endswith("cache_stride")
+    inverse = symbol == "rope_backward_inplace"
+    bf16 = "bf16" in symbol
+    tokens, width, padded, offset = 3, 18, 24, 2
+    rotary = 10 if partial else width
+    cache_width = 16 if pairwise else rotary
+    half = rotary // 2
+    rng = np.random.default_rng(611)
+    theta = rng.uniform(-3, 3, (offset + tokens, cache_width // 2))
+    cos, sin = np.cos(theta).astype("f4"), np.sin(theta).astype("f4")
+    phase = (cos.astype("f8") + 1j * sin)[offset:, :half]
+    if inverse:
+        phase = phase.conjugate()
+    dims = dict(num_tokens=tokens, num_heads=4, num_kv_heads=2,
+                head_dim=width, aligned_head_dim=padded, pos_offset=offset,
+                head_stride_tokens=5, q_stride_tokens=5, k_stride_tokens=7,
+                rotary_dim=rotary, cache_rotary_dim=cache_width)
+    bindings = {key: ("int", value) for key, value in dims.items()}
+    bindings.update(cos_cache=("const float *", cos), sin_cache=("const float *", sin))
+    expected = {}
+    scratch = []
+    for name in (("q", "k") if "_qk_" in symbol else ("d_x" if inverse else "x",)):
+        heads = dims["num_kv_heads" if name == "k" else "num_heads"]
+        stride = dims[("head" if name == "x" else name) + "_stride_tokens"] if strided else tokens
+        data = rng.integers(-32, 33, (heads, stride, padded)).astype("f4") / 8
+        reference = data.copy()
+        first = slice(0, rotary, 2) if pairwise else slice(0, half)
+        second = slice(1, rotary, 2) if pairwise else slice(half, rotary)
+        active = reference[:, :tokens]
+        rotated = (active[..., first].astype("f8") + 1j * active[..., second]) * phase
+        active[..., first], active[..., second] = rotated.real, rotated.imag
+        if inverse:
+            active[..., width:] = 0
+        if bf16:
+            buf = np.full(data.size + 2, -999, dtype="f4")
+            scratch.append(buf)
+            key = "scratch" if name == "x" else "scratch_" + name
+            bindings[key] = ("float *", buf[1:])
+            data = (data.view("u4") >> 16).astype("u2")
+            reference = np.rint(reference.view("u4").astype("f8") / 65536).astype("u2")
+        bindings[name] = ("uint16_t *" if bf16 else "float *", data)
+        expected[name] = reference
+    params = []
+    call, args = _provider_call("rotary", symbol, bindings, params)
+    *_, run = compile_checked_provider_replay(
+        tmp_path, {"function": "ck_replay_rotary", "params": params}, [call],
+        mode="backward" if inverse else "prefill", provider_warnings="report")
+    assert run(*args) == 0
+    for name, reference in expected.items():
+        if bf16:
+            np.testing.assert_array_equal(bindings[name][1], reference)
+        else:
+            np.testing.assert_allclose(bindings[name][1], reference, atol=6e-7, rtol=1e-6)
+    for buf in scratch:
+        np.testing.assert_array_equal(buf[[0, -1]], [-999, -999])
+    np.testing.assert_array_equal(cos, np.cos(theta).astype("f4"))
+    np.testing.assert_array_equal(sin, np.sin(theta).astype("f4"))
+
+
+@pytest.mark.parametrize("provider", [
+    "mrope_qk_vision_serial", "mrope_qk_vision_bf16_storage_serial",
+    "mrope_qk_vision_fp16_storage_serial", "rope_forward_q_split_direct_f32",
+    "rope_forward_qk_split_direct_compat", "rope_forward_qk_split_direct_token_range_f32",
+    "rope_forward_qk_split_recurrence_token_range_f32",
+])
+def test_generated_rotary_positions(tmp_path, provider):
+    from tests.test_v8_decision_provider_replay import _provider_call
+    from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_provider_replay
+
+    vision = provider.startswith("mrope")
+    ranged = "token_range" in provider
+    tokens, width, rotary = 5, 12, 8
+    rng = np.random.default_rng(462)
+    q = rng.integers(-32, 33, size=(4, tokens, width)).astype("f4") / 8
+    k = rng.integers(-32, 33, size=(2, tokens, width)).astype("f4") / 8
+    factors = np.array([1, 2, 1.5, 0.5], dtype="f4")
+    positions = np.array([[1, 2, 0, 3, 5], [0, 1, 3, 2, 4], [0]*5, [0]*5], dtype="i4")
+    dims = dict(num_heads=4, num_kv_heads=2, num_tokens=tokens, head_dim=width,
+                aligned_head_dim=width, n_dims=rotary, rotary_dim=rotary, pos_offset=3,
+                section_0=2, section_1=2, section_2=0, section_3=0, n_ctx_orig=128,
+                use_freq_factors=1, token_begin=1, token_end=4)
+    scalars = dict(freq_base=256., freq_scale=1., ext_factor=0., attn_factor=1.,
+                   beta_fast=32., beta_slow=1.)
+    bindings = {name: ("int", n) for name, n in dims.items()}
+    bindings.update({name: ("float", v) for name, v in scalars.items()})
+    bindings.update(q=("float *", q), k=("float *", k),
+                    positions=("const int32_t *", positions),
+                    freq_factors=("const float *", factors))
+    half = rotary // 2
+    if vision:
+        # Each spatial axis starts at its own base frequency.
+        angle = positions[:2].T[:, :, None] * 256.**(-np.arange(2) / 2)
+        angle = angle.reshape(tokens, half)
+    else:
+        angle = np.arange(3, 3 + tokens)[:, None] * 256.**(-np.arange(half) / half) / factors
+        if ranged:
+            angle[[0, -1]] = 0
+
+    def reference(data):
+        result = data.copy()
+        rotated = (data[..., :half].astype("f8") + 1j * data[..., half:rotary]) * np.exp(1j * angle)
+        result[..., :half], result[..., half:rotary] = rotated.real, rotated.imag
+        if "bf16_storage" in provider:
+            return (np.rint(result.view("u4").astype("f8") / 65536).astype("u4") << 16).view("f4")
+        if "fp16_storage" in provider:
+            return result.astype("f2").astype("f4")
+        return result
+
+    expected_q = reference(q)
+    expected_k = k.copy() if provider == "rope_forward_q_split_direct_f32" else reference(k)
+    params = []
+    call, args = _provider_call("positions", provider, bindings, params)
+    *_, run = compile_checked_provider_replay(
+        tmp_path, {"function": "ck_replay_positions", "params": params}, [call],
+        mode="prefill", provider_warnings="report")
+    assert run(*args) == 0
+    for data, expected in ((q, expected_q), (k, expected_k)):
+        if "storage" in provider:
+            np.testing.assert_array_equal(data, expected)
+        else:
+            np.testing.assert_allclose(data, expected, atol=8e-7, rtol=1e-6)
+
+
+def test_generated_rotary_bf16_rows(tmp_path):
+    from tests.test_v8_decision_provider_replay import _provider_call
+    from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_provider_replay
+
+    def rounded(x):
+        return (np.rint(x.view("u4").astype("f8") / 65536).astype("u4") << 16).view("f4")
+
+    x = rounded(np.linspace(-2, 2, 48, dtype="f4").reshape(3, 2, 8))
+    angles = np.arange(12, dtype="f4").reshape(3, 4) / 4
+    c, s = rounded(np.cos(angles)), rounded(np.sin(angles))
+    out = np.full_like(x, -999)
+    bindings = dict(input=("const float *", x), cosine=("const float *", c),
+                    sine=("const float *", s), output=("float *", out),
+                    input_elements=("size_t", x.size), table_elements=("size_t", c.size),
+                    output_elements=("size_t", out.size), tokens=("size_t", 3),
+                    heads=("size_t", 2), head_dim=("size_t", 8))
+    params = []
+    call, args = _provider_call("rows", "rope_pairwise_rows_bf16_storage_checked", bindings, params)
+    *_, run = compile_checked_provider_replay(
+        tmp_path, {"function": "ck_replay_rotary_rows", "params": params}, [call],
+        mode="prefill", provider_warnings="report")
+    last = x.flat[-1]
+    x.flat[-1] = 1.001
+    assert run(*args) == -3
+    assert (out == -999).all()
+    x.flat[-1] = last
+    a, b = x[..., ::2], x[..., 1::2]
+    c, s = c[:, None], s[:, None]
+    left = rounded(rounded(a * c) - rounded(b * s))
+    right = rounded(rounded(b * c) + rounded(a * s))
+    assert run(*args) == 0
+    np.testing.assert_array_equal(out[..., ::2], left)
+    np.testing.assert_array_equal(out[..., 1::2], right)
