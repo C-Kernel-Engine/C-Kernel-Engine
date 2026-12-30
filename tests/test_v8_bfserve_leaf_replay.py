@@ -143,3 +143,117 @@ def test_bfserve_leaf(tmp_path, provider):
         np.testing.assert_array_equal(got, ref.ravel())
         data = data[got.nbytes:]
     assert data == ((1).to_bytes(4, "little") if scalar else b"")
+
+
+def _dispatch_case(name, params):
+    rng = np.random.default_rng(358)
+    x = rng.choice([-1, 1], (2, 32)).astype("f4")
+    identity = _bits(np.eye(32))
+    if name.startswith("attention"):
+        q = rng.integers(-4, 5, (4, 5, 16)).astype("f4") / 16
+        k, v = rng.integers(-4, 5, (2, 2, 5, 16)).astype("f4") / 16
+        start = 4 if "decode" in name else 2 if "append" in name else 0
+        window = 3 if "sliding" in name else 0
+        scores = _bf(q[:, start:] @ k.repeat(2, axis=0).transpose(0, 2, 1)) / 4
+        p = np.exp(scores)
+        if "cross" not in name:
+            p = np.tril(p, start)
+            if window:
+                p = np.triu(p, start-window+1)
+        out = _bf(_bf(p / p.sum(-1, keepdims=True)) @ v.repeat(2, axis=0))
+        given = dict(q=q[:, start:], k=k, v=v, k_new=k[:, start:], v_new=v[:, start:],
+                     q_token=q[:, -1], k_cache=k, v_cache=v, num_heads=4, num_kv_heads=2,
+                     kv_stride_tokens=5, cache_capacity=5, num_tokens=5, q_tokens=5, kv_tokens=5,
+                     query_tokens=5-start, past_tokens=start, head_dim=16, aligned_head_dim=16,
+                     sliding_window=window)
+        return given, {"out_token" if "decode" in name else "output": out}
+    if "finalize" in name:
+        return dict(input=x, norm_weight=_bits(np.ones(32)), projection_weight=identity,
+                    frames=2, hidden_size=32, output_size=32, rms_norm_epsilon=1e-6), dict(output=x)
+    if "fastconformer_block" in name:
+        # Zero projections isolate the residual path through all four sublayers.
+        given = dict(input=x, frames=2, hidden_size=32, intermediate_size=32,
+                     heads=1, head_dim=32, conv_kernel_size=3,
+                     rms_norm_epsilon=1e-6, batch_norm_epsilon=1e-5)
+        for arg in params:
+            if arg["type"] == "const void *":
+                key = arg["name"]
+                given[key] = _bits(np.full(2048, int("norm_weight" in key or "variance" in key)))
+        return given, dict(output=x)
+    if "subsampling" in name:
+        bias = np.arange(32, dtype="f4") / 32
+        given = dict(features=x, feature_frames=2, live_frames=2, feature_channels=32,
+                     conv_channels=32, hidden_size=32, kernel_size=3, stride=2,
+                     output_capacity_frames=1)
+        for arg in params:
+            if arg["type"] == "const void *":
+                given[arg["name"]] = _bits(np.zeros(8192))
+        given["linear_bias"] = _bits(bias)
+        return given, dict(output=bias, output_frames=np.array([1], "i4"))
+    if name.startswith("patch"):
+        image = rng.integers(-4, 5, (2, 8, 8)).astype("f4") / 16
+        w = rng.integers(-4, 5, (2, 32, 2, 4, 4)).astype("f4") / 16
+        patches = image.reshape(2, 2, 4, 2, 4).transpose(1, 3, 0, 2, 4).reshape(4, 32)
+        return dict(image=image, weights_t0=_bits(w[0]), weights_t1=_bits(w[1]),
+                    bias=x[0], channels=2, image_h=8, image_w=8, patch_size=4,
+                    out_channels=32, merge_size=2), dict(output=_bf(patches @ w.sum(0).reshape(32, 32).T+x[0]))
+    given, expected = _case(name)
+    if name.startswith("audio_transformer"):
+        expected = dict(output=expected["output"])
+    return given, expected
+
+
+@pytest.mark.parametrize("provider", [
+    "attention_forward_causal_head_major_gqa_muse_eager_bf16_storage",
+    "attention_forward_causal_head_major_gqa_muse_eager_bf16_storage_append",
+    "attention_forward_causal_head_major_gqa_muse_eager_bf16_storage_sliding",
+    "attention_forward_causal_head_major_gqa_muse_eager_bf16_storage_sliding_append",
+    "attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace",
+    "attention_forward_decode_head_major_gqa_muse_eager_bf16_storage",
+    "attention_forward_decode_head_major_gqa_muse_eager_bf16_storage_sliding",
+    "audio_encoder_finalize_pytorch_bf16_storage_workspace",
+    "audio_fastconformer_block_pytorch_bf16_storage_workspace",
+    "audio_fastconformer_subsampling_pytorch_bf16_storage_workspace",
+    "audio_transformer_decoder_block_pytorch_bf16_storage_workspace",
+    "audio_transformer_decoder_finalize_pytorch_bf16_storage_workspace",
+    "farskip_swiglu_shared_combine_pytorch_onednn_3_12_bf16_storage",
+    "gemm_nt_bf16_amx_bf16_storage",
+    "gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage",
+    "gemm_nt_bf16_pytorch_onednn_brgemm_bf16_storage",
+    "moe_swiglu_expert_forward_pytorch_onednn_3_12_bf16_storage",
+    "patch_projection_image_bf16_native_storage",
+    "patch_projection_image_bf16_pytorch_onednn_conv3d_storage",
+])
+def test_bfserve_dispatch(tmp_path, provider):
+    from scripts.check_kernel_source_abi import signature
+    from tests.test_v8_decision_provider_replay import MAPS, _provider_call
+    from version.v8.scripts.cross_provider_replay_v8 import replay_cross
+
+    spec = json.loads((MAPS / (provider + ".json")).read_text())
+    impl = spec["impl"]
+    args = signature(impl["function"], impl["c_declaration"])[1]
+    given, expected = _dispatch_case(provider, args)
+    inputs, outputs, params = {}, [], []
+    for arg in args:
+        key, typ = arg["name"], arg["type"]
+        if key in expected:
+            ref = expected[key]
+            value = np.full(ref.size, -99, dtype=ref.dtype).tobytes()
+            outputs.append((len(value), ref))
+        elif key in given:
+            value = given[key].tobytes() if "*" in typ else given[key]
+        elif key.endswith("_bytes"):
+            value = 524288
+        else:
+            assert "*" in typ and not typ.startswith("const")
+            value = bytes(524288)
+            outputs.append((len(value), None))
+        inputs[key] = typ, value
+    call, values = _provider_call("dispatch", provider, inputs, params)
+    data = replay_cross(tmp_path, dict(function="ck_bf_dispatch", params=params), call,
+                        {p["name"]: a for p, a in zip(params, values)}, "sapphirerapids")
+    for size, ref in outputs:
+        if ref is not None:
+            np.testing.assert_array_equal(np.frombuffer(data[:size], ref.dtype), ref.ravel())
+        data = data[size:]
+    assert not data

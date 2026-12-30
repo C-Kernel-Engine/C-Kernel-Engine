@@ -17287,7 +17287,9 @@
         "sources": [
           "src/kernels/attention_kernels.c",
           "src/kernels/gemm_kernels_bf16.c",
-          "src/kernels/softmax_kernels.c"
+          "src/kernels/softmax_kernels.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ],
         "variants": [
           {
@@ -17302,12 +17304,15 @@
               "-DUSE_ONEDNN"
             ]
           }
-        ]
+        ],
+        "replay_target": "sapphirerapids",
+        "cross_runtime": "onednn312"
       },
       "tests": {
         "unit": [
           "tests/test_v8_platform_oracles.py",
-          "unittest/bf16/test_muse_glimmer_norms_bf16.py"
+          "unittest/bf16/test_muse_glimmer_norms_bf16.py",
+          "tests/test_v8_bfserve_leaf_replay.py"
         ],
         "parity": [
           {
@@ -17426,6 +17431,11 @@
         ]
       },
       "operation_interface": "attention.muse_eager_bf16.prefill.attention.v1",
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
       "name": "attention_forward_causal_head_major_gqa_muse_eager_bf16_storage",
       "_source_file": "attention_forward_causal_head_major_gqa_muse_eager_bf16_storage.json"
     },
@@ -17701,7 +17711,9 @@
         "sources": [
           "src/kernels/attention_kernels.c",
           "src/kernels/gemm_kernels_bf16.c",
-          "src/kernels/softmax_kernels.c"
+          "src/kernels/softmax_kernels.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ],
         "variants": [
           {
@@ -17716,11 +17728,14 @@
               "-DUSE_ONEDNN"
             ]
           }
-        ]
+        ],
+        "replay_target": "sapphirerapids",
+        "cross_runtime": "onednn312"
       },
       "tests": {
         "unit": [
-          "unittest/bf16/test_muse_glimmer_norms_bf16.py"
+          "unittest/bf16/test_muse_glimmer_norms_bf16.py",
+          "tests/test_v8_bfserve_leaf_replay.py"
         ],
         "parity": [
           {
@@ -17864,6 +17879,11 @@
       },
       "operation_interface": "attention.muse_eager_bf16.prefill.append.attention.v1",
       "prefill_history_scope": "prior_cache",
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
       "name": "attention_forward_causal_head_major_gqa_muse_eager_bf16_storage_append",
       "_source_file": "attention_forward_causal_head_major_gqa_muse_eager_bf16_storage_append.json"
     },
@@ -18106,7 +18126,9 @@
         "sources": [
           "src/kernels/attention_kernels.c",
           "src/kernels/gemm_kernels_bf16.c",
-          "src/kernels/softmax_kernels.c"
+          "src/kernels/softmax_kernels.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ],
         "variants": [
           {
@@ -18121,12 +18143,15 @@
               "-DUSE_ONEDNN"
             ]
           }
-        ]
+        ],
+        "replay_target": "sapphirerapids",
+        "cross_runtime": "onednn312"
       },
       "tests": {
         "unit": [
           "tests/test_v8_platform_oracles.py",
-          "unittest/bf16/test_muse_glimmer_norms_bf16.py"
+          "unittest/bf16/test_muse_glimmer_norms_bf16.py",
+          "tests/test_v8_bfserve_leaf_replay.py"
         ],
         "parity": [
           {
@@ -18249,6 +18274,11 @@
         ]
       },
       "operation_interface": "attention.muse_eager_bf16.prefill.attention_sliding.v1",
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
       "name": "attention_forward_causal_head_major_gqa_muse_eager_bf16_storage_sliding",
       "_source_file": "attention_forward_causal_head_major_gqa_muse_eager_bf16_storage_sliding.json"
     },
@@ -18521,7 +18551,9 @@
         "sources": [
           "src/kernels/attention_kernels.c",
           "src/kernels/gemm_kernels_bf16.c",
-          "src/kernels/softmax_kernels.c"
+          "src/kernels/softmax_kernels.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ],
         "variants": [
           {
@@ -18536,11 +18568,14 @@
               "-DUSE_ONEDNN"
             ]
           }
-        ]
+        ],
+        "replay_target": "sapphirerapids",
+        "cross_runtime": "onednn312"
       },
       "tests": {
         "unit": [
-          "unittest/bf16/test_muse_glimmer_norms_bf16.py"
+          "unittest/bf16/test_muse_glimmer_norms_bf16.py",
+          "tests/test_v8_bfserve_leaf_replay.py"
         ],
         "parity": [
           {
@@ -18684,6 +18719,11 @@
       },
       "operation_interface": "attention.muse_eager_bf16.prefill.append.attention_sliding.v1",
       "prefill_history_scope": "prior_cache",
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
       "name": "attention_forward_causal_head_major_gqa_muse_eager_bf16_storage_sliding_append",
       "_source_file": "attention_forward_causal_head_major_gqa_muse_eager_bf16_storage_sliding_append.json"
     },
@@ -23243,7 +23283,9 @@
         "sources": [
           "src/kernels/attention_kernels.c",
           "src/kernels/gemm_kernels_bf16.c",
-          "src/kernels/softmax_kernels.c"
+          "src/kernels/softmax_kernels.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ],
         "variants": [
           {
@@ -23256,7 +23298,10 @@
               "-DUSE_ONEDNN"
             ]
           }
-        ]
+        ],
+        "replay_target": "sapphirerapids",
+        "cross_runtime": "onednn312",
+        "status_convention": "one_on_success"
       },
       "modes": {
         "inference": true,
@@ -23374,7 +23419,8 @@
       "notes": "Selected by Cohere ASR v2 X-Ray and E2E composition. Caller-owned tensor scratch does not establish allocation-free external-library execution. Nano multilingual trajectories are token-exact; 2B retains documented near-boundary and Chinese numerical mismatches.",
       "tests": {
         "unit": [
-          "tests/test_v8_cohere_asr_v2_attention.py"
+          "tests/test_v8_cohere_asr_v2_attention.py",
+          "tests/test_v8_bfserve_leaf_replay.py"
         ],
         "evidence": [
           "version/v8/reports/cohere_asr_v2_nano_multilingual_bf16_20261210.json",
@@ -27288,13 +27334,18 @@
         "c_declaration": "void attention_forward_decode_head_major_gqa_muse_eager_bf16_storage(const float *q_token, const float *k_cache, const float *v_cache, float *out_token, int num_heads, int num_kv_heads, int kv_tokens, int cache_capacity, int head_dim, int aligned_head_dim, float *scores, size_t scores_bytes, uint16_t *key_rows, size_t key_rows_bytes, uint16_t *value_columns, size_t value_columns_bytes, uint16_t *gemm_rows, size_t gemm_rows_bytes, uint16_t *gemm_scores, size_t gemm_scores_bytes);",
         "sources": [
           "src/kernels/attention_kernels.c",
-          "src/kernels/gemm_kernels_bf16.c"
-        ]
+          "src/kernels/gemm_kernels_bf16.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
+        ],
+        "replay_target": "sapphirerapids",
+        "cross_runtime": "onednn312"
       },
       "tests": {
         "unit": [
           "tests/test_v8_platform_oracles.py",
-          "unittest/bf16/test_muse_glimmer_norms_bf16.py"
+          "unittest/bf16/test_muse_glimmer_norms_bf16.py",
+          "tests/test_v8_bfserve_leaf_replay.py"
         ],
         "parity": [
           {
@@ -27414,6 +27465,11 @@
       },
       "operation_interface": "attention.muse_eager_bf16.decode.attention.v1",
       "weights": [],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
       "name": "attention_forward_decode_head_major_gqa_muse_eager_bf16_storage",
       "_source_file": "attention_forward_decode_head_major_gqa_muse_eager_bf16_storage.json"
     },
@@ -27647,13 +27703,18 @@
         "sources": [
           "src/kernels/attention_kernels.c",
           "src/kernels/gemm_kernels_bf16.c",
-          "src/kernels/softmax_kernels.c"
-        ]
+          "src/kernels/softmax_kernels.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
+        ],
+        "replay_target": "sapphirerapids",
+        "cross_runtime": "onednn312"
       },
       "tests": {
         "unit": [
           "tests/test_v8_platform_oracles.py",
-          "unittest/bf16/test_muse_glimmer_norms_bf16.py"
+          "unittest/bf16/test_muse_glimmer_norms_bf16.py",
+          "tests/test_v8_bfserve_leaf_replay.py"
         ],
         "parity": [
           {
@@ -27777,6 +27838,11 @@
       },
       "operation_interface": "attention.muse_eager_bf16.decode.attention_sliding.v1",
       "weights": [],
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
       "name": "attention_forward_decode_head_major_gqa_muse_eager_bf16_storage_sliding",
       "_source_file": "attention_forward_decode_head_major_gqa_muse_eager_bf16_storage_sliding.json"
     },
@@ -47101,7 +47167,9 @@
               "-DUSE_ONEDNN"
             ]
           }
-        ]
+        ],
+        "replay_target": "sapphirerapids",
+        "cross_runtime": "onednn312"
       },
       "composition": [
         {
@@ -47216,7 +47284,8 @@
         "unit": [
           "tests/test_v8_platform_oracles.py",
           "tests/test_v8_cohere_asr_v2_encoder_block.py",
-          "tests/test_v8_kernel_call_abi.py"
+          "tests/test_v8_kernel_call_abi.py",
+          "tests/test_v8_bfserve_leaf_replay.py"
         ],
         "oracle": "Pinned Nano LibriSpeech complete generated encoder output is bit-exact",
         "reports": [
@@ -48757,7 +48826,9 @@
           "src/kernels/rope_kernels.c",
           "src/kernels/swiglu_kernels.c",
           "src/kernels/recurrent_gate_kernels.c",
-          "src/kernels/add_kernels_bf16.c"
+          "src/kernels/add_kernels_bf16.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ],
         "variants": [
           {
@@ -48770,7 +48841,9 @@
               "-DUSE_ONEDNN"
             ]
           }
-        ]
+        ],
+        "replay_target": "sapphirerapids",
+        "cross_runtime": "onednn312"
       },
       "composition": [
         {
@@ -49122,7 +49195,8 @@
         "unit": [
           "tests/test_v8_platform_oracles.py",
           "tests/test_v8_cohere_asr_v2_encoder_block.py",
-          "tests/test_v8_kernel_call_abi.py"
+          "tests/test_v8_kernel_call_abi.py",
+          "tests/test_v8_bfserve_leaf_replay.py"
         ],
         "oracle": "Pinned Cohere Transcribe 2 Nano LibriSpeech: all 24 blocks, final norm, and bridge bit-exact on Ryzen",
         "reports": [
@@ -50017,7 +50091,9 @@
               "-DUSE_ONEDNN"
             ]
           }
-        ]
+        ],
+        "replay_target": "sapphirerapids",
+        "cross_runtime": "onednn312"
       },
       "composition": [
         {
@@ -50224,7 +50300,8 @@
       "tests": {
         "unit": [
           "tests/test_v8_cohere_asr_v2_subsampling.py",
-          "tests/test_v8_kernel_call_abi.py"
+          "tests/test_v8_kernel_call_abi.py",
+          "tests/test_v8_bfserve_leaf_replay.py"
         ],
         "oracle": "Pinned Cohere Transcribe 2 Nano LibriSpeech subsampler output: 71,424 FP32 values bit-exact on Ryzen",
         "reports": [
@@ -60824,7 +60901,9 @@
               "-DUSE_ONEDNN"
             ]
           }
-        ]
+        ],
+        "replay_target": "sapphirerapids",
+        "cross_runtime": "onednn312"
       },
       "composition": [
         {
@@ -61099,7 +61178,8 @@
         "unit": [
           "tests/test_v8_platform_oracles.py",
           "tests/test_v8_cohere_asr_v2_decoder.py",
-          "tests/test_v8_kernel_call_abi.py"
+          "tests/test_v8_kernel_call_abi.py",
+          "tests/test_v8_bfserve_leaf_replay.py"
         ],
         "oracle": "Pinned Nano LibriSpeech forced history: all four decoder blocks and logits bit-exact"
       },
@@ -61329,7 +61409,9 @@
               "-DUSE_ONEDNN"
             ]
           }
-        ]
+        ],
+        "replay_target": "sapphirerapids",
+        "cross_runtime": "onednn312"
       },
       "composition": [
         {
@@ -61444,7 +61526,8 @@
         "unit": [
           "tests/test_v8_platform_oracles.py",
           "tests/test_v8_cohere_asr_v2_decoder.py",
-          "tests/test_v8_kernel_call_abi.py"
+          "tests/test_v8_kernel_call_abi.py",
+          "tests/test_v8_bfserve_leaf_replay.py"
         ],
         "oracle": "Pinned Nano LibriSpeech forced-history final logits are bit-exact"
       },
@@ -100235,7 +100318,8 @@
     {
       "tests": {
         "unit": [
-          "tests/test_v8_instella_onednn_shared_contract.py"
+          "tests/test_v8_instella_onednn_shared_contract.py",
+          "tests/test_v8_bfserve_leaf_replay.py"
         ]
       },
       "id": "farskip_swiglu_shared_combine_pytorch_onednn_3_12_bf16_storage",
@@ -100411,7 +100495,10 @@
         "c_declaration": "void farskip_swiglu_shared_combine_pytorch_onednn_3_12_bf16_storage_checked(const float *hidden, const float *routed, const float *post_attn_residual, const uint16_t *shared_gate, const uint16_t *shared_up, const uint16_t *shared_down, float *main_output, float *routed_free_output, int rows, int hidden_dim, int intermediate_dim, void *workspace, size_t workspace_bytes);",
         "sources": [
           "src/kernels/axpy_kernels.c",
-          "src/kernels/gemm_kernels_bf16.c"
+          "src/kernels/gemm_kernels_bf16.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c",
+          "src/kernels/swiglu_kernels.c"
         ],
         "variants": [
           {
@@ -100423,7 +100510,9 @@
               "-DUSE_ONEDNN"
             ]
           }
-        ]
+        ],
+        "replay_target": "sapphirerapids",
+        "cross_runtime": "onednn312"
       },
       "numerical_capabilities": [
         {
@@ -122291,7 +122380,9 @@
         "function": "gemm_nt_bf16_amx_bf16_storage_workspace",
         "c_declaration": "void gemm_nt_bf16_amx_bf16_storage_workspace(const float *A, const void *B, const float *bias, float *C, int M, int N, int K, uint16_t *a_bf16, size_t a_bf16_bytes);",
         "sources": [
-          "src/kernels/gemm_kernels_bf16.c"
+          "src/kernels/gemm_kernels_bf16.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ],
         "variants": [
           {
@@ -122305,7 +122396,8 @@
               "-mamx-bf16"
             ]
           }
-        ]
+        ],
+        "replay_target": "sapphirerapids"
       },
       "modes": {
         "inference": true,
@@ -122347,7 +122439,8 @@
       "tests": {
         "unit": [
           "tests/test_v8_platform_oracles.py",
-          "unittest/bf16/test_gemm_storage_contract_bf16.py"
+          "unittest/bf16/test_gemm_storage_contract_bf16.py",
+          "tests/test_v8_bfserve_leaf_replay.py"
         ]
       },
       "call_abi": {
@@ -123820,7 +123913,9 @@
         "function": "gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage_workspace",
         "c_declaration": "void gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage_workspace(const float *A, const void *B, const float *bias, float *C, int M, int N, int K, uint16_t *input_bf16, size_t input_bf16_bytes, uint16_t *output_bf16, size_t output_bf16_bytes, uint16_t *bias_bf16, size_t bias_bf16_bytes);",
         "sources": [
-          "src/kernels/gemm_kernels_bf16.c"
+          "src/kernels/gemm_kernels_bf16.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ],
         "variants": [
           {
@@ -123832,7 +123927,9 @@
               "-DUSE_ONEDNN"
             ]
           }
-        ]
+        ],
+        "replay_target": "sapphirerapids",
+        "cross_runtime": "onednn312"
       },
       "modes": {
         "inference": true,
@@ -123875,7 +123972,8 @@
       "tests": {
         "unit": [
           "tests/test_v8_platform_oracles.py",
-          "tests/test_v8_cohere_asr_v2_encoder_block.py"
+          "tests/test_v8_cohere_asr_v2_encoder_block.py",
+          "tests/test_v8_bfserve_leaf_replay.py"
         ],
         "real_shapes": [
           "M=1,N=256,K=6144"
@@ -124189,7 +124287,9 @@
         "function": "gemm_nt_bf16_pytorch_onednn_brgemm_bf16_storage",
         "c_declaration": "void gemm_nt_bf16_pytorch_onednn_brgemm_bf16_storage(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);",
         "sources": [
-          "src/kernels/gemm_kernels_bf16.c"
+          "src/kernels/gemm_kernels_bf16.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ],
         "variants": [
           {
@@ -124202,7 +124302,9 @@
               "-DUSE_ONEDNN"
             ]
           }
-        ]
+        ],
+        "replay_target": "sapphirerapids",
+        "cross_runtime": "onednn37"
       },
       "modes": {
         "inference": true,
@@ -124245,7 +124347,8 @@
       "tests": {
         "unit": [
           "tests/test_v8_platform_oracles.py",
-          "unittest/bf16/test_pytorch_onednn_oracle_contract_bf16.py"
+          "unittest/bf16/test_pytorch_onednn_oracle_contract_bf16.py",
+          "tests/test_v8_bfserve_leaf_replay.py"
         ],
         "production_oracle": "research/bf16/run_pytorch_onednn_real_shapes.py",
         "real_shapes": [
@@ -207555,7 +207658,10 @@
         "c_declaration": "void moe_swiglu_expert_forward_pytorch_onednn_3_12_bf16_storage_checked(const float *hidden, const int *indices, const float *routing_weights, const uint16_t *expert_gate, const uint16_t *expert_up, const uint16_t *expert_down, float *output, int rows, int hidden_dim, int intermediate_dim, int n_experts, int top_k, void *workspace, size_t workspace_bytes);",
         "sources": [
           "src/kernels/axpy_kernels.c",
-          "src/kernels/gemm_kernels_bf16.c"
+          "src/kernels/gemm_kernels_bf16.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c",
+          "src/kernels/swiglu_kernels.c"
         ],
         "variants": [
           {
@@ -207567,7 +207673,9 @@
               "-DUSE_ONEDNN"
             ]
           }
-        ]
+        ],
+        "replay_target": "sapphirerapids",
+        "cross_runtime": "onednn312"
       },
       "call_abi": {
         "version": 1,
@@ -207693,7 +207801,8 @@
       "physical_contract_version": 1,
       "tests": {
         "unit": [
-          "tests/test_v8_instella_onednn_expert_contract.py"
+          "tests/test_v8_instella_onednn_expert_contract.py",
+          "tests/test_v8_bfserve_leaf_replay.py"
         ],
         "asset_backed": [
           "tests/fixtures/instella_onednn_expert/ryzen_grouped_20261026.json: pinned Ryzen three-token old rowwise path 6134/6144 exact at layer-2 routed output; grouped same-input replay and rebuilt generated bundle 6144/6144 exact at layer-2 routed output and complete output. Full logits still diverge."
@@ -226297,7 +226406,9 @@
         "function": "patch_projection_image_bf16_native_storage",
         "c_declaration": "void patch_projection_image_bf16_native_storage(const float *image, const void *weights_t0, const void *weights_t1, const float *bias, float *output, int channels, int image_h, int image_w, int patch_size, int out_channels, int merge_size);",
         "sources": [
-          "src/kernels/gemm_kernels_bf16.c"
+          "src/kernels/gemm_kernels_bf16.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ],
         "variants": [
           {
@@ -226316,7 +226427,8 @@
             "requires": [],
             "compile_flags": []
           }
-        ]
+        ],
+        "replay_target": "sapphirerapids"
       },
       "modes": {
         "inference": true,
@@ -226356,7 +226468,8 @@
       ],
       "tests": {
         "unit": [
-          "unittest/bf16/test_patch_projection_native_bf16.py"
+          "unittest/bf16/test_patch_projection_native_bf16.py",
+          "tests/test_v8_bfserve_leaf_replay.py"
         ],
         "conversion": [
           "tests/test_v8_safetensors_to_bump.py"
@@ -226507,7 +226620,9 @@
         "function": "patch_projection_image_bf16_pytorch_onednn_conv3d_storage",
         "c_declaration": "void patch_projection_image_bf16_pytorch_onednn_conv3d_storage(const float *image, const void *weights_t0, const void *weights_t1, const float *bias, float *output, int channels, int image_h, int image_w, int patch_size, int out_channels, int merge_size);",
         "sources": [
-          "src/kernels/gemm_kernels_bf16.c"
+          "src/kernels/gemm_kernels_bf16.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ],
         "variants": [
           {
@@ -226520,7 +226635,9 @@
               "-DUSE_ONEDNN"
             ]
           }
-        ]
+        ],
+        "replay_target": "sapphirerapids",
+        "cross_runtime": "onednn37"
       },
       "modes": {
         "inference": true,
@@ -226561,7 +226678,8 @@
       "tests": {
         "unit": [
           "tests/test_v8_platform_oracles.py",
-          "unittest/bf16/test_patch_projection_pytorch_onednn_bf16.py"
+          "unittest/bf16/test_patch_projection_pytorch_onednn_bf16.py",
+          "tests/test_v8_bfserve_leaf_replay.py"
         ],
         "conversion": [
           "tests/test_v8_safetensors_to_bump.py::test_qwen3vl_safetensors_vision_maps_temporal_patch_split"

@@ -28,10 +28,15 @@ def replay_cross(directory, entry, operation, values, target):
     provider = providers[key]
     if provider["modes"].get("backward"):
         plan["mode"] = "backward"
+    elif provider.get("selection", {}).get("phases") == ["decode"]:
+        plan["mode"] = "decode"
     generated = emit_checked_calls(plan, ROOT, provider_replay=True)
-    if (provider["impl"].get("abi_target") != target
-            or provider["selection"]["status"] != "diagnostic"):
-        raise ValueError("expected a matching diagnostic provider")
+    # A dispatch wrapper may also have a separate emulated test target.
+    # This never changes the host ABI, resolver status or production selection.
+    diagnostic = (provider["impl"].get("abi_target") == target
+                  and provider.get("selection", {}).get("status") == "diagnostic")
+    if not diagnostic and provider["impl"].get("replay_target") != target:
+        raise ValueError("expected a matching replay target")
     text = [generated, "#include <stdio.h>", "int main(void) {"]
     payload = bytearray()
     args, outputs = [], {}
@@ -117,7 +122,7 @@ def replay_cross(directory, entry, operation, values, target):
         libraries.extend([lib, "-Wl,-rpath," + str(lib.parent)])
         deps[runtime] = hashlib.sha256(lib.read_bytes()).hexdigest()
         env["LD_LIBRARY_PATH"] = os.pathsep.join(filter(None, (str(lib.parent), env.get("LD_LIBRARY_PATH"))))
-        if any(p.endswith(("attention_kernels.c", "swiglu_kernels.c")) for p in sources):
+        if any(p.endswith(("attention_kernels.c", "swiglu_kernels.c", "recurrent_gate_kernels.c")) for p in sources):
             torch = Path(importlib.util.find_spec("torch").origin).parent / "lib/libtorch_cpu.so"
             env["CK_SLEEF_LIBRARY"] = env["CK_MKL_LIBRARY"] = str(torch)
             with torch.open("rb") as handle:

@@ -376,7 +376,10 @@ def emit_checked_calls(call_ir: dict, root: Path, *, provider_replay: bool = Fal
                 lines.append(f"    *result = {statement}")
             elif op.get("returns_status"):
                 lines.append(f"    status = {statement}")
-                lines.append("    if (status != 0) return status;")
+                if kernel["impl"].get("status_convention") == "one_on_success":
+                    lines.append("    if (status != 1) return status ? status : -1;")
+                else:
+                    lines.append("    if (status != 0) return status;")
             else:
                 lines.append(f"    {statement}")
             for name, result in op.get("produces_runtime_lengths", {}).items():

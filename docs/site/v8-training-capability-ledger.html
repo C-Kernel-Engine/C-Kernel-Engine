@@ -1029,7 +1029,7 @@
     </header>
     <main>
 <h1>v8 training kernel capability ledger</h1>
-<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>756343202deadde9a5873abe6d8c1aec8a6760a71d420474cc7bf7166777cf91</code>; provider maps: 1562.</p>
+<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>e452113be3d9271e2997b1de7a1e1f559929e8f17a8ba51de517b5c1dba303b2</code>; provider maps: 1562.</p>
 <p>This is a <strong>map inventory, not a training PASS</strong>. A backward declaration means a backward provider is registered; it does not prove matching geometry, selection by a generated circuit, or executed PyTorch parity. BF16-tagged includes storage or arithmetic tags. Quantized forward maps do not imply quantized-base gradients or QLoRA support. Direct executed evidence: <code>NOT_MEASURED_BY_MAP_INVENTORY</code>.</p>
 <p><strong>What gets a gradient?</strong> The six raw GGML GEMM backward providers compute the input gradient <code>dX = dY @ W</code> with frozen weights. The separate <code>packed_projection_backward</code> provider uses the formats listed below for generated LoRA. The base stays frozen while the FP32 adapters learn. See <code>tests/test_v8_provider_gradients.py</code> for direct kernel checks and <code>tests/test_v8_packed_lora_training.py</code> for generated training checks.</p>
 <p>The externally frozen decoder consumes integer IDs and declares a stop-gradient output. It is excluded from the gradient target. Training a head on the resulting features does not update decoder parameters.</p>
@@ -1045,7 +1045,7 @@
 <p>This narrower count starts from maps declaring inference. Each map counts once if it has a direct gradient binding, a managed training rule or a checked pointwise, broadcast or projection rewrite. Specialized layouts can share a derivative. Cache updates and integer routing may need a different training graph. An unpaired map needs review before a parity claim.</p>
 <table class="table"><thead><tr><th>Family</th><th>Inference maps</th><th>Explicit binding</th><th>Unpaired</th></tr></thead><tbody>
 <tr><td>fp32-tagged</td><td>540</td><td>30</td><td>510</td></tr>
-<tr><td>bf16-tagged</td><td>248</td><td>12</td><td>236</td></tr>
+<tr><td>bf16-tagged</td><td>254</td><td>12</td><td>242</td></tr>
 </tbody></table>
 <details><summary>Unpaired fp32-tagged inference maps</summary><ul>
 <li><code>adaptive_residual_rows_f32_checked</code></li>
@@ -1571,10 +1571,16 @@
 <li><code>argmax_values_bf16_checked</code></li>
 <li><code>attention_forward_block_bidir_head_major_gqa_bf16cache</code></li>
 <li><code>attention_forward_causal_head_major_gqa_bf16</code></li>
+<li><code>attention_forward_causal_head_major_gqa_muse_eager_bf16_storage</code></li>
+<li><code>attention_forward_causal_head_major_gqa_muse_eager_bf16_storage_append</code></li>
+<li><code>attention_forward_causal_head_major_gqa_muse_eager_bf16_storage_sliding</code></li>
+<li><code>attention_forward_causal_head_major_gqa_muse_eager_bf16_storage_sliding_append</code></li>
 <li><code>attention_forward_causal_head_major_gqa_prefill_append_bf16cache_pytorch_contract_native</code></li>
 <li><code>attention_forward_causal_head_major_gqa_pytorch_eager_bf16_storage_workspace</code></li>
 <li><code>attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace</code></li>
 <li><code>attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes</code></li>
+<li><code>attention_forward_decode_head_major_gqa_muse_eager_bf16_storage</code></li>
+<li><code>attention_forward_decode_head_major_gqa_muse_eager_bf16_storage_sliding</code></li>
 <li><code>attention_full_token_major_online_bf16_exp_checked</code></li>
 <li><code>attention_ranges_checked_bf16</code></li>
 <li><code>attention_ranges_checked_bf16_math</code></li>
