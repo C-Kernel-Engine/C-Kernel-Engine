@@ -6,6 +6,10 @@
   "required": ["version", "params"],
   "properties": {
     "version": {"const": 1},
+    "scalar_result": {
+      "enum": ["float", "size_t", "int"],
+      "description": "Diagnostic replay writes a value-returning provider's result to the typed result output. This excludes checked status returns."
+    },
     "last_token_dispatch": {
       "type": "string",
       "enum": ["preserve_provider", "final_chunk_row_provider"],

@@ -1,0 +1,110 @@
+{
+  "id": "dot_f16",
+  "op": "dot",
+  "operation_interface": "dot.dot_f16.v1",
+  "variant": "dot_f16",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "dot_f16",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "fp16",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "x",
+      "dtype": "fp32",
+      "shape": [
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "result",
+      "dtype": "fp32",
+      "shape": [
+        1
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [
+    {
+      "name": "w_f16",
+      "dtype": "fp16",
+      "shape": [
+        "K"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "K"
+  ],
+  "params": [],
+  "impl": {
+    "function": "dot_f16",
+    "c_declaration": "float dot_f16(const uint16_t *w_f16, const float *x, int K);",
+    "sources": [
+      "src/kernels/gemm_kernels_f16.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "w_f16",
+        "cast": "const uint16_t *",
+        "source": "weight:w_f16",
+        "ports": [
+          "weight:w_f16"
+        ]
+      },
+      {
+        "name": "x",
+        "cast": "const float *",
+        "source": "activation:x",
+        "ports": [
+          "input:x"
+        ]
+      },
+      {
+        "name": "K",
+        "source": "dim:K"
+      }
+    ],
+    "scalar_result": "float"
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_scalar_leaf_replay.py"
+    ],
+    "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[dot_f16]"
+  }
+}

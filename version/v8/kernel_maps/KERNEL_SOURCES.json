@@ -93,11 +93,6 @@
         "target": "haswell",
         "prototype": "int ck_attention_bf16_pytorch_gqa_available(void);"
       },
-      "ck_attention_pytorch_sdpa_scale_f32": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "float ck_attention_pytorch_sdpa_scale_f32(int head_dim);"
-      },
       "ck_attention_sparse_bf16_pytorch_gqa_available": {
         "role": "introspection",
         "target": "haswell",
@@ -254,35 +249,10 @@
         "target": "haswell",
         "prototype": "size_t moe_swiglu_expert_q4k_q5k_bucketed_workspace_bytes(int rows, int hidden_dim, int intermediate_dim, int n_experts, int top_k);"
       },
-      "moe_swiglu_expert_q4k_q5k_workspace_bytes": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "size_t moe_swiglu_expert_q4k_q5k_workspace_bytes(int hidden_dim, int intermediate_dim);"
-      },
       "moe_swiglu_expert_q4k_q8_0_reuse_workspace_bytes": {
         "role": "planning",
         "target": "haswell",
         "prototype": "size_t moe_swiglu_expert_q4k_q8_0_reuse_workspace_bytes(int rows, int hidden_dim, int intermediate_dim, int n_experts, int top_k);"
-      },
-      "moe_swiglu_expert_q4k_q8_0_workspace_bytes": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "size_t moe_swiglu_expert_q4k_q8_0_workspace_bytes(int hidden_dim, int intermediate_dim);"
-      },
-      "moe_swiglu_shared_q4k_q8_0_gated_workspace_bytes": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "size_t moe_swiglu_shared_q4k_q8_0_gated_workspace_bytes(int hidden_dim, int intermediate_dim);"
-      },
-      "moe_swiglu_shared_q4k_q8_k_gated_workspace_bytes": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "size_t moe_swiglu_shared_q4k_q8_k_gated_workspace_bytes(int hidden_dim, int intermediate_dim);"
-      },
-      "moe_swiglu_shared_q8_0_gated_workspace_bytes": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "size_t moe_swiglu_shared_q8_0_gated_workspace_bytes(int hidden_dim, int intermediate_dim);"
       },
       "weighted_sum_f32": {
         "role": "compute",
@@ -422,30 +392,11 @@
         "prototype": "int mega_fused_attention_decode_scratch_size(int AE, int H, int KV, int AD);"
       }
     },
-    "src/kernels/fused/mega_fused_attention_prefill.c": {
-      "mega_fused_attention_prefill_scratch_size": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "size_t mega_fused_attention_prefill_scratch_size(int tokens, int aligned_embed_dim, int num_heads, int aligned_head_dim);"
-      }
-    },
     "src/kernels/fused/mega_fused_attention_prefill_q8_0.c": {
       "mega_fused_attention_prefill_q8_0": {
         "role": "compute",
         "target": "haswell",
         "prototype": "void mega_fused_attention_prefill_q8_0(float *output, const float *input, const float *residual, const float *ln1_gamma, const void *wq, const float *bq, CKDataType wq_dt, const void *wk, const float *bk, CKDataType wk_dt, const void *wv, const float *bv, CKDataType wv_dt, const void *wo, const float *bo, CKDataType wo_dt, float *kv_cache_k, float *kv_cache_v, const float *rope_cos, const float *rope_sin, int start_pos, int tokens, int cache_capacity, int embed_dim, int aligned_embed_dim, int num_heads, int num_kv_heads, int head_dim, int aligned_head_dim, float eps, void *scratch);"
-      },
-      "mega_fused_attention_prefill_q8_0_scratch_size": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "size_t mega_fused_attention_prefill_q8_0_scratch_size(int tokens, int aligned_embed_dim, int num_heads, int aligned_head_dim);"
-      }
-    },
-    "src/kernels/fused/mega_fused_outproj_mlp_prefill.c": {
-      "mega_fused_outproj_mlp_prefill_scratch_size": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "size_t mega_fused_outproj_mlp_prefill_scratch_size(int tokens, int aligned_embed_dim, int num_heads, int aligned_head_dim, int aligned_intermediate_dim);"
       }
     },
     "src/kernels/fused/prefill_fused_gemm.c": {
@@ -454,30 +405,10 @@
         "target": "haswell",
         "prototype": "void fused_mlp_swiglu_prefill_w1w2_quant(const float *x, const void *W1, const float *B1, CKDataType w1_dt, const void *W2, const float *B2, CKDataType w2_dt, float *output, int seq_len, int embed_dim, int aligned_embed_dim, int intermediate_dim, int aligned_intermediate_dim, void *scratch);"
       },
-      "fused_mlp_swiglu_prefill_w1w2_quant_scratch_size": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "size_t fused_mlp_swiglu_prefill_w1w2_quant_scratch_size(int aligned_embed_dim, int aligned_intermediate_dim);"
-      },
-      "fused_mlp_swiglu_scratch_size": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "size_t fused_mlp_swiglu_scratch_size(int intermediate);"
-      },
       "fused_rmsnorm_qkv_prefill_head_major": {
         "role": "compute",
         "target": "haswell",
         "prototype": "void fused_rmsnorm_qkv_prefill_head_major(const float *x, const float *gamma, const float *Wq, const float *Bq, const float *Wk, const float *Bk, const float *Wv, const float *Bv, float *Q, float *K, float *V, int seq_len, int embed_dim, int aligned_embed_dim, int num_heads, int num_kv_heads, int head_dim, int aligned_head_dim, int kv_stride_tokens, float eps, float *scratch);"
-      },
-      "fused_rmsnorm_qkv_prefill_head_major_quant_scratch_size": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "size_t fused_rmsnorm_qkv_prefill_head_major_quant_scratch_size(int aligned_embed_dim);"
-      },
-      "fused_rmsnorm_qkv_scratch_size": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "size_t fused_rmsnorm_qkv_scratch_size(int hidden);"
       }
     },
     "src/kernels/gemm_batch_int8.c": {
@@ -602,16 +533,6 @@
         "target": "haswell",
         "prototype": "int ck_gemm_nt_f16_ggml_oracle(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);"
       },
-      "ck_gemm_nt_f16_simd_lanes": {
-        "role": "introspection",
-        "target": "haswell",
-        "prototype": "int ck_gemm_nt_f16_simd_lanes(void);"
-      },
-      "dot_f16": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "float dot_f16(const uint16_t *w_f16, const float *x, int K);"
-      },
       "gemm_f16_avx512": {
         "role": "compute",
         "target": "sapphirerapids",
@@ -691,11 +612,6 @@
         "target": "haswell",
         "prototype": "int ck_nvfp4_uses_avx2(void);"
       },
-      "ck_ue4m3_to_fp32": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "float ck_ue4m3_to_fp32(uint8_t value);"
-      },
       "dequantize_row_nvfp4": {
         "role": "compute",
         "target": "haswell",
@@ -705,11 +621,6 @@
         "role": "compute",
         "target": "haswell",
         "prototype": "void gemv_nvfp4_q8_0(float *output, const void *weights, const float *weight_scales, const void *activations, int rows, int cols);"
-      },
-      "moe_swiglu_nvfp4_workspace_bytes": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "size_t moe_swiglu_nvfp4_workspace_bytes(int hidden_dim, int intermediate_dim);"
       },
       "vec_dot_nvfp4_q8_0": {
         "role": "compute",
@@ -723,11 +634,6 @@
       }
     },
     "src/kernels/gemm_kernels_q4_0.c": {
-      "dot_q4_0": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "float dot_q4_0(const void *w_q4_0, const float *x, int K);"
-      },
       "gemv_q4_0_avx512": {
         "role": "compute",
         "target": "sapphirerapids",
@@ -740,11 +646,6 @@
       }
     },
     "src/kernels/gemm_kernels_q4_1.c": {
-      "dot_q4_1": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "float dot_q4_1(const void *w_q4_1, const float *x, int K);"
-      },
       "gemv_q4_1_avx512": {
         "role": "compute",
         "target": "sapphirerapids",
@@ -752,11 +653,6 @@
       }
     },
     "src/kernels/gemm_kernels_q4k.c": {
-      "dot_q4_k": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "float dot_q4_k(const void *w_q4k, const float *x, int K);"
-      },
       "gemm_q4_k_avx512": {
         "role": "compute",
         "target": "sapphirerapids",
@@ -870,41 +766,6 @@
         "role": "conversion",
         "target": "haswell",
         "prototype": "void pack_q4_k_to_packed_vnni_x8(const void *src, void *dst, int N, int K);"
-      },
-      "q4_k_packed_meta_block_size": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "size_t q4_k_packed_meta_block_size(void);"
-      },
-      "q4_k_packed_meta_x16_block_size": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "size_t q4_k_packed_meta_x16_block_size(void);"
-      },
-      "q4_k_packed_meta_x8_block_size": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "size_t q4_k_packed_meta_x8_block_size(void);"
-      },
-      "q4_k_packed_u8_block_size": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "size_t q4_k_packed_u8_block_size(void);"
-      },
-      "q4_k_packed_u8_x16_block_size": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "size_t q4_k_packed_u8_x16_block_size(void);"
-      },
-      "q4_k_packed_vnni_x16_block_size": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "size_t q4_k_packed_vnni_x16_block_size(void);"
-      },
-      "q4_k_packed_vnni_x8_block_size": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "size_t q4_k_packed_vnni_x8_block_size(void);"
       }
     },
     "src/kernels/gemm_kernels_q5_0.c": {
@@ -912,11 +773,6 @@
         "role": "introspection",
         "target": "haswell",
         "prototype": "const char *ck_q5_0_q8_0_provider_name(void);"
-      },
-      "dot_q5_0": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "float dot_q5_0(const void *w_q5_0, const float *x, int K);"
       },
       "gemv_q5_0_avx": {
         "role": "compute",
@@ -945,11 +801,6 @@
       }
     },
     "src/kernels/gemm_kernels_q5_1.c": {
-      "dot_q5_1": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "float dot_q5_1(const void *w_q5_1, const float *x, int K);"
-      },
       "gemv_q5_1_avx512": {
         "role": "compute",
         "target": "sapphirerapids",
@@ -974,11 +825,6 @@
       }
     },
     "src/kernels/gemm_kernels_q5_k.c": {
-      "ck_q5_k_prepared_block_size": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "size_t ck_q5_k_prepared_block_size(void);"
-      },
       "ck_q5_k_provider_name": {
         "role": "introspection",
         "target": "haswell",
@@ -991,11 +837,6 @@
       }
     },
     "src/kernels/gemm_kernels_q6k_q8k.c": {
-      "ck_q6_k_prepared_block_size": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "size_t ck_q6_k_prepared_block_size(void);"
-      },
       "ck_q6_k_prepared_provider_name": {
         "role": "introspection",
         "target": "haswell",
@@ -1037,11 +878,6 @@
         "role": "compute",
         "target": "sapphirerapids",
         "prototype": "int ck_q8_try_m4n8(const block_q8_0 *a, const block_q8_0 *w, const float *bias, float *C, int N, int K);"
-      },
-      "dot_q8_0": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "float dot_q8_0(const void *w_q8_0, const float *x, int K);"
       },
       "gemv_q8_0_avx": {
         "role": "compute",
@@ -1177,32 +1013,10 @@
       }
     },
     "src/kernels/rwkv7_decode.c": {
-      "ck_rwkv7_channelmix_scratch_elems": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "size_t ck_rwkv7_channelmix_scratch_elems(int dim, int hidden_dim);"
-      },
       "ck_rwkv7_time_mix_block": {
         "role": "compute",
         "target": "haswell",
         "prototype": "int ck_rwkv7_time_mix_block(const float *h, const float *att_shift_in, const float *v_first_in, const float *state_in, const float *ln_g, const float *ln_b, const float *mu_r, const float *mu_w, const float *mu_k, const float *mu_v, const float *mu_a, const float *mu_g, const float *Wr, const float *Wk, const float *Wv, const float *Wo, const float *w1, const float *w2, const float *w0, const float *a1, const float *a2, const float *a0, const float *g1, const float *g2, const float *v1, const float *v2, const float *v0, const float *k_k, const float *k_a, const float *rk, const float *gn_w, const float *gn_b, float norm_eps, int dim, int num_heads, int head_dim, int rank_w, int rank_a, int rank_g, int rank_v, int is_layer_zero, ck_rwkv7_gemv_fn gemv, ck_rwkv7_layer_norm_fn layer_norm, void *ctx, float *h_out, float *att_shift_out, float *state_out, float *v_first_out, float *scratch, size_t scratch_elems);"
-      },
-      "ck_rwkv7_time_mix_block_scratch_elems": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "size_t ck_rwkv7_time_mix_block_scratch_elems(int dim);"
-      },
-      "ck_rwkv7_time_mix_scratch_elems": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "size_t ck_rwkv7_time_mix_scratch_elems(int dim);"
-      }
-    },
-    "src/kernels/sigmoid_kernels.c": {
-      "sigmoid_scalar": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "float sigmoid_scalar(float x);"
       }
     },
     "src/kernels/swiglu_kernels.c": {
@@ -1210,18 +1024,6 @@
         "role": "introspection",
         "target": "haswell",
         "prototype": "const char *ck_swiglu_ggml_provider_name(void);"
-      }
-    },
-    "src/kernels/topk_kernels.c": {
-      "argmax_f32": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "int argmax_f32(const float *scores, int n);"
-      },
-      "moe_softmax_topk_router_workspace_bytes": {
-        "role": "planning",
-        "target": "haswell",
-        "prototype": "size_t moe_softmax_topk_router_workspace_bytes(int n_experts);"
       }
     }
   }

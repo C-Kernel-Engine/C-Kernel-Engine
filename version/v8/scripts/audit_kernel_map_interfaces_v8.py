@@ -79,6 +79,14 @@ def _has_complete_interface_abi(doc: Dict[str, Any]) -> bool:
         if isinstance(param, dict)
         for port_id in param.get("ports", [])
     ]
+    if "scalar_result" in (doc.get("call_abi") or {}):
+        if __package__:
+            from .scalar_result_v8 import valid_scalar_result
+        else:
+            from scalar_result_v8 import valid_scalar_result
+        if not valid_scalar_result(doc):
+            return False
+        declared.append("output:result")
     return bool(expected) and len(declared) == len(set(declared)) and set(declared) == expected
 
 

@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 import re
 
+from scalar_result_v8 import valid_scalar_result
 from runtime_extent_contract_v8 import (
     RuntimeExtentContractError,
     normalize_runtime_extents,
@@ -264,6 +265,14 @@ def emit_checked_calls(call_ir: dict, root: Path, *, provider_replay: bool = Fal
             raise CheckedCallCodegenError(f"resolved function differs from {kernel_id} map")
         declaration = kernel.get("impl", {}).get("c_declaration", "")
         expected_type = "void " if provider_replay and op.get("returns_status") is False else "int "
+        if "scalar_result" in kernel["call_abi"]:
+            scalar = kernel["call_abi"]["scalar_result"]
+            if (not provider_replay or op["returns_status"] or len(ops) != 1
+                    or not valid_scalar_result(kernel)
+                    or parameter_types.get("result") != f"{scalar} *"
+                    or any(arg.get("expr") == "result" for arg in op.get("args", []))):
+                raise CheckedCallCodegenError(f"{kernel_id} requires a typed diagnostic scalar result")
+            expected_type = scalar + " "
         attention_status = op["returns_status"] and declaration.startswith("ck_attention_status_t ")
         # Packed block types are declared by the shared quantization ABI.
         if re.search(r"\bblock_q\w+\b", declaration) and '#include "ckernel_quant.h"' not in lines:
@@ -349,7 +358,10 @@ def emit_checked_calls(call_ir: dict, root: Path, *, provider_replay: bool = Fal
                         raise CheckedCallCodegenError("entry argument expression changed after lowering")
                 arg_exprs.append(expr)
             statement = f"{op['function']}({', '.join(arg_exprs)});"
-            if op.get("returns_status"):
+            if "scalar_result" in kernel["call_abi"]:
+                lines.append("    if (!result) return -1;")
+                lines.append(f"    *result = {statement}")
+            elif op.get("returns_status"):
                 lines.append(f"    status = {statement}")
                 lines.append("    if (status != 0) return status;")
             else:

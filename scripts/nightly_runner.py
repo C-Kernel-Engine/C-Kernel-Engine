@@ -838,6 +838,10 @@ TEST_SUITES = {
         "Circuit Provider Numerical Comparisons", "kernels",
         ROOT / "tests" / "test_v8_circuit_providers.py", pytest=True,
     ),
+    "v8_scalar_leaf_replay": TestSuite(
+        "Scalar results and workspace replay", "kernels",
+        ROOT / "tests" / "test_v8_scalar_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
     "v8_packing_leaf_replay": TestSuite(
         "Packing and projection kernel replay", "kernels",
         ROOT / "tests" / "test_v8_packing_leaf_replay.py", timeout_sec=420, pytest=True,

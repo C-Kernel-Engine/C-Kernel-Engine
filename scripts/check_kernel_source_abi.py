@@ -102,6 +102,8 @@ def binding_plan(rows, definitions, outstanding):
         proto = impl["c_declaration"]
         result, args = signature(symbol, proto)
         if "call_abi" in row:
+            if "scalar_result" in row["call_abi"] and row["call_abi"]["scalar_result"] != result:
+                raise ValueError(f"{name}: scalar result differs from the C declaration")
             actual = [p["name"] for p in row["call_abi"]["params"]]
             if actual != [p["name"] for p in args]:
                 raise ValueError(f"{name}: call ABI order differs from the C declaration")

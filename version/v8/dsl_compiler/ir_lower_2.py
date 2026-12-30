@@ -2448,8 +2448,8 @@ _CALL_ABI_SOURCE_KINDS = {
 
 
 def _validate_kernel_call_abi(kernel_id: str, function: str, call_abi: Dict, source: Path) -> None:
-    if set(call_abi) - {"version", "params", "last_token_dispatch"}:
-        unknown = sorted(set(call_abi) - {"version", "params", "last_token_dispatch"})
+    if set(call_abi) - {"version", "params", "last_token_dispatch", "scalar_result"}:
+        unknown = sorted(set(call_abi) - {"version", "params", "last_token_dispatch", "scalar_result"})
         raise RuntimeError(
             f"HARD CALL ABI FAULT: kernel {kernel_id!r} in {source.name} has unknown "
             f"call_abi fields {unknown}. Fix the kernel map; do not add compiler defaults."
@@ -2581,6 +2581,11 @@ def load_kernel_call_abis(
         if kernel_id in result:
             raise RuntimeError(f"HARD CALL ABI FAULT: duplicate call ABI owner for {kernel_id!r}.")
         _validate_kernel_call_abi(kernel_id, function, call_abi, path)
+        if "scalar_result" in call_abi:
+            from version.v8.scripts.scalar_result_v8 import valid_scalar_result
+            if not valid_scalar_result(doc):
+                raise RuntimeError(f"HARD CALL ABI FAULT: {kernel_id!r} has an invalid scalar result.")
+
         prefill_history_scope = doc.get("prefill_history_scope")
         if prefill_history_scope not in {None, "current_chunk", "prior_cache"}:
             raise RuntimeError(

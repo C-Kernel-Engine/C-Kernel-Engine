@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 1331,
+      "total": 1369,
       "by_op": {
         "activation_train_bf16_backward": 1,
         "activation_train_bf16_forward": 1,
@@ -32,6 +32,7 @@
         "affine_residual_bf16_f32_checked": 1,
         "affine_spatial_u8_i8_u8_checked": 1,
         "alignment_attention_dtw": 1,
+        "argmax": 1,
         "argmax_last_row_checked": 1,
         "argmax_values_bf16_checked": 1,
         "assistant_layer_scale": 1,
@@ -49,6 +50,7 @@
         "attention_projection": 1,
         "attention_ranges_checked": 6,
         "attention_relative_ranges_checked": 1,
+        "attention_scale": 1,
         "attention_sliding": 17,
         "attention_sliding_bounded": 1,
         "attention_spatial_terms_bf16_checked": 1,
@@ -126,6 +128,7 @@
         "bias_rows_bf16_checked": 1,
         "binary_bf16_train_backward": 1,
         "binary_bf16_train_forward": 1,
+        "block_size": 9,
         "broadcast_add_rows_bf16_checked": 1,
         "broadcast_add_rows_checked": 1,
         "calibrated_prefix_softmax_rows_checked": 1,
@@ -153,7 +156,7 @@
         "concat_flat_f32_checked": 2,
         "concat_i32_checked": 1,
         "conv1d_token_major_bf16_checked": 2,
-        "convert": 4,
+        "convert": 5,
         "copy_i32_span_checked": 1,
         "copy_last_logits": 1,
         "copy_last_row_checked": 1,
@@ -172,7 +175,7 @@
         "diffusion_vp_condition_inputs_checked": 1,
         "diffusion_vp_ddim_step_checked": 1,
         "diffusion_vp_ddpm_step_checked": 2,
-        "dot": 9,
+        "dot": 16,
         "elu_strided_checked": 1,
         "embedding": 8,
         "embedding_backward": 1,
@@ -478,7 +481,7 @@
         "sgd_momentum": 2,
         "shared_relu2_expert_mlp": 1,
         "shared_swiglu_expert_mlp": 6,
-        "sigmoid": 4,
+        "sigmoid": 5,
         "sigmoid_backward": 1,
         "sigmoid_backward_bf16": 1,
         "sigmoid_gate_rows_checked": 1,
@@ -489,6 +492,7 @@
         "silu_flat_f32_checked": 1,
         "silu_mul_rows_checked": 1,
         "silu_strided_checked": 1,
+        "simd_width": 1,
         "sink_gqa_step_checked": 1,
         "sinusoidal_constant_tables_checked": 1,
         "sinusoidal_features_checked": 2,
@@ -564,6 +568,7 @@
         "wide_write_checked": 1,
         "widen_bf16_checked": 1,
         "window_qkv_split_bf16_checked": 1,
+        "workspace_size": 17,
         "yarn_qkv_checked": 1,
         "yarn_rope_init": 3,
         "zero_gradients": 2
@@ -6130,6 +6135,97 @@
       },
       "name": "alignment_attention_dtw_f32",
       "_source_file": "alignment_attention_dtw_f32.json"
+    },
+    {
+      "id": "argmax_f32",
+      "op": "argmax",
+      "operation_interface": "argmax.argmax_f32.v1",
+      "variant": "argmax_f32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "argmax_f32",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "int32"
+      },
+      "inputs": [
+        {
+          "name": "scores",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "int32",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "n"
+      ],
+      "params": [],
+      "impl": {
+        "function": "argmax_f32",
+        "c_declaration": "int argmax_f32(const float *scores, int n);",
+        "sources": [
+          "src/kernels/topk_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "scores",
+            "cast": "const float *",
+            "source": "activation:scores",
+            "ports": [
+              "input:scores"
+            ]
+          },
+          {
+            "name": "n",
+            "source": "dim:n"
+          }
+        ],
+        "scalar_result": "int"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_scalar_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[argmax_f32]"
+      },
+      "name": "argmax_f32",
+      "_source_file": "argmax_f32.json"
     },
     {
       "id": "argmax_values_bf16_checked",
@@ -62383,6 +62479,76 @@
       "_source_file": "ck_attention_project_head_major_quant.json"
     },
     {
+      "id": "ck_attention_pytorch_sdpa_scale_f32",
+      "op": "attention_scale",
+      "operation_interface": "attention_scale.ck_attention_pytorch_sdpa_scale_f32.v1",
+      "variant": "ck_attention_pytorch_sdpa_scale_f32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_attention_pytorch_sdpa_scale_f32",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "fp32"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "fp32",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "head_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_attention_pytorch_sdpa_scale_f32",
+        "c_declaration": "float ck_attention_pytorch_sdpa_scale_f32(int head_dim);",
+        "sources": [
+          "src/kernels/attention_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "head_dim",
+            "source": "dim:head_dim"
+          }
+        ],
+        "scalar_result": "float"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_scalar_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[ck_attention_pytorch_sdpa_scale_f32]"
+      },
+      "name": "ck_attention_pytorch_sdpa_scale_f32",
+      "_source_file": "ck_attention_pytorch_sdpa_scale_f32.json"
+    },
+    {
       "id": "ck_fma_f32_to_f16",
       "op": "mul_add",
       "operation_interface": "mul_add.vector.fp32.fp16.v1",
@@ -63138,6 +63304,69 @@
       "_source_file": "ck_fp32_to_fp16_row.json"
     },
     {
+      "id": "ck_gemm_nt_f16_simd_lanes",
+      "op": "simd_width",
+      "operation_interface": "simd_width.ck_gemm_nt_f16_simd_lanes.v1",
+      "variant": "ck_gemm_nt_f16_simd_lanes",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_gemm_nt_f16_simd_lanes",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "int32"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "int32",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "ck_gemm_nt_f16_simd_lanes",
+        "c_declaration": "int ck_gemm_nt_f16_simd_lanes(void);",
+        "sources": [
+          "src/kernels/gemm_kernels_f16.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [],
+        "scalar_result": "int"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_scalar_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[ck_gemm_nt_f16_simd_lanes]"
+      },
+      "name": "ck_gemm_nt_f16_simd_lanes",
+      "_source_file": "ck_gemm_nt_f16_simd_lanes.json"
+    },
+    {
       "id": "ck_gemm_nt_head_major_q5_0",
       "op": "head_major_projection",
       "operation_interface": "head_major_projection.ck_gemm_nt_head_major_q5_0.v1",
@@ -63746,6 +63975,69 @@
       "_source_file": "ck_q5_k_prepare_weight.json"
     },
     {
+      "id": "ck_q5_k_prepared_block_size",
+      "op": "block_size",
+      "operation_interface": "block_size.ck_q5_k_prepared_block_size.v1",
+      "variant": "ck_q5_k_prepared_block_size",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_q5_k_prepared_block_size",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "size_t"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "ck_q5_k_prepared_block_size",
+        "c_declaration": "size_t ck_q5_k_prepared_block_size(void);",
+        "sources": [
+          "src/kernels/gemm_kernels_q5_k.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [],
+        "scalar_result": "size_t"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_scalar_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[ck_q5_k_prepared_block_size]"
+      },
+      "name": "ck_q5_k_prepared_block_size",
+      "_source_file": "ck_q5_k_prepared_block_size.json"
+    },
+    {
       "id": "ck_q6_k_prepare_weight",
       "op": "prepare_weight",
       "operation_interface": "prepare_weight.ck_q6_k_prepare_weight.v1",
@@ -63849,6 +64141,69 @@
       },
       "name": "ck_q6_k_prepare_weight",
       "_source_file": "ck_q6_k_prepare_weight.json"
+    },
+    {
+      "id": "ck_q6_k_prepared_block_size",
+      "op": "block_size",
+      "operation_interface": "block_size.ck_q6_k_prepared_block_size.v1",
+      "variant": "ck_q6_k_prepared_block_size",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_q6_k_prepared_block_size",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "size_t"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "ck_q6_k_prepared_block_size",
+        "c_declaration": "size_t ck_q6_k_prepared_block_size(void);",
+        "sources": [
+          "src/kernels/gemm_kernels_q6k_q8k.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [],
+        "scalar_result": "size_t"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_scalar_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[ck_q6_k_prepared_block_size]"
+      },
+      "name": "ck_q6_k_prepared_block_size",
+      "_source_file": "ck_q6_k_prepared_block_size.json"
     },
     {
       "id": "ck_qkv_project_head_major_quant",
@@ -64974,6 +65329,81 @@
       },
       "name": "ck_rwkv7_channelmix_out_rows_bf16",
       "_source_file": "ck_rwkv7_channelmix_out_rows_bf16.json"
+    },
+    {
+      "id": "ck_rwkv7_channelmix_scratch_elems",
+      "op": "workspace_size",
+      "operation_interface": "workspace_size.ck_rwkv7_channelmix_scratch_elems.v1",
+      "variant": "ck_rwkv7_channelmix_scratch_elems",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_rwkv7_channelmix_scratch_elems",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "size_t"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "dim",
+        "hidden_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_rwkv7_channelmix_scratch_elems",
+        "c_declaration": "size_t ck_rwkv7_channelmix_scratch_elems(int dim, int hidden_dim);",
+        "sources": [
+          "src/kernels/rwkv7_decode.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "dim",
+            "source": "dim:dim"
+          },
+          {
+            "name": "hidden_dim",
+            "source": "dim:hidden_dim"
+          }
+        ],
+        "scalar_result": "size_t"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_scalar_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[ck_rwkv7_channelmix_scratch_elems]"
+      },
+      "name": "ck_rwkv7_channelmix_scratch_elems",
+      "_source_file": "ck_rwkv7_channelmix_scratch_elems.json"
     },
     {
       "id": "ck_rwkv7_lora_a_dim_rows",
@@ -66146,6 +66576,146 @@
       "_source_file": "ck_rwkv7_state_step.json"
     },
     {
+      "id": "ck_rwkv7_time_mix_block_scratch_elems",
+      "op": "workspace_size",
+      "operation_interface": "workspace_size.ck_rwkv7_time_mix_block_scratch_elems.v1",
+      "variant": "ck_rwkv7_time_mix_block_scratch_elems",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_rwkv7_time_mix_block_scratch_elems",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "size_t"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_rwkv7_time_mix_block_scratch_elems",
+        "c_declaration": "size_t ck_rwkv7_time_mix_block_scratch_elems(int dim);",
+        "sources": [
+          "src/kernels/rwkv7_decode.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "dim",
+            "source": "dim:dim"
+          }
+        ],
+        "scalar_result": "size_t"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_scalar_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[ck_rwkv7_time_mix_block_scratch_elems]"
+      },
+      "name": "ck_rwkv7_time_mix_block_scratch_elems",
+      "_source_file": "ck_rwkv7_time_mix_block_scratch_elems.json"
+    },
+    {
+      "id": "ck_rwkv7_time_mix_scratch_elems",
+      "op": "workspace_size",
+      "operation_interface": "workspace_size.ck_rwkv7_time_mix_scratch_elems.v1",
+      "variant": "ck_rwkv7_time_mix_scratch_elems",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_rwkv7_time_mix_scratch_elems",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "size_t"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_rwkv7_time_mix_scratch_elems",
+        "c_declaration": "size_t ck_rwkv7_time_mix_scratch_elems(int dim);",
+        "sources": [
+          "src/kernels/rwkv7_decode.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "dim",
+            "source": "dim:dim"
+          }
+        ],
+        "scalar_result": "size_t"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_scalar_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[ck_rwkv7_time_mix_scratch_elems]"
+      },
+      "name": "ck_rwkv7_time_mix_scratch_elems",
+      "_source_file": "ck_rwkv7_time_mix_scratch_elems.json"
+    },
+    {
       "id": "ck_rwkv7_token_shift_lerp",
       "op": "token_shift",
       "operation_interface": "token_shift.ck_rwkv7_token_shift_lerp.v1",
@@ -66774,6 +67344,74 @@
       },
       "name": "ck_scale_f32_to_f16",
       "_source_file": "ck_scale_f32_to_f16.json"
+    },
+    {
+      "id": "ck_ue4m3_to_fp32",
+      "op": "convert",
+      "operation_interface": "convert.ck_ue4m3_to_fp32.v1",
+      "variant": "ck_ue4m3_to_fp32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_ue4m3_to_fp32",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "fp32"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "fp32",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "ck_ue4m3_to_fp32",
+        "c_declaration": "float ck_ue4m3_to_fp32(uint8_t value);",
+        "sources": [
+          "src/kernels/gemm_kernels_nvfp4.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "value",
+            "source": "runtime:value"
+          }
+        ],
+        "scalar_result": "float"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_scalar_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[ck_ue4m3_to_fp32]"
+      },
+      "name": "ck_ue4m3_to_fp32",
+      "_source_file": "ck_ue4m3_to_fp32.json"
     },
     {
       "id": "clamped_relu2_checked",
@@ -79532,6 +80170,793 @@
       "_source_file": "diffusion_vp_ddpm_step_schedule_f64.json"
     },
     {
+      "id": "dot_f16",
+      "op": "dot",
+      "operation_interface": "dot.dot_f16.v1",
+      "variant": "dot_f16",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "dot_f16",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp16",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "fp32",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "w_f16",
+          "dtype": "fp16",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "dot_f16",
+        "c_declaration": "float dot_f16(const uint16_t *w_f16, const float *x, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_f16.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "w_f16",
+            "cast": "const uint16_t *",
+            "source": "weight:w_f16",
+            "ports": [
+              "weight:w_f16"
+            ]
+          },
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ],
+        "scalar_result": "float"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_scalar_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[dot_f16]"
+      },
+      "name": "dot_f16",
+      "_source_file": "dot_f16.json"
+    },
+    {
+      "id": "dot_q4_0",
+      "op": "dot",
+      "operation_interface": "dot.dot_q4_0.v1",
+      "variant": "dot_q4_0",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "dot_q4_0",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q4_0",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "fp32",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "w_q4_0",
+          "dtype": "q4_0",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "dot_q4_0",
+        "c_declaration": "float dot_q4_0(const void *w_q4_0, const float *x, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_q4_0.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "w_q4_0",
+            "cast": "const void *",
+            "source": "weight:w_q4_0",
+            "ports": [
+              "weight:w_q4_0"
+            ]
+          },
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ],
+        "scalar_result": "float"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_scalar_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[dot_q4_0]"
+      },
+      "name": "dot_q4_0",
+      "_source_file": "dot_q4_0.json"
+    },
+    {
+      "id": "dot_q4_1",
+      "op": "dot",
+      "operation_interface": "dot.dot_q4_1.v1",
+      "variant": "dot_q4_1",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "dot_q4_1",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q4_1",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "fp32",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "w_q4_1",
+          "dtype": "q4_1",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "dot_q4_1",
+        "c_declaration": "float dot_q4_1(const void *w_q4_1, const float *x, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_q4_1.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "w_q4_1",
+            "cast": "const void *",
+            "source": "weight:w_q4_1",
+            "ports": [
+              "weight:w_q4_1"
+            ]
+          },
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ],
+        "scalar_result": "float"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_scalar_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[dot_q4_1]"
+      },
+      "name": "dot_q4_1",
+      "_source_file": "dot_q4_1.json"
+    },
+    {
+      "id": "dot_q4_k",
+      "op": "dot",
+      "operation_interface": "dot.dot_q4_k.v1",
+      "variant": "dot_q4_k",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "dot_q4_k",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q4_k",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "fp32",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "w_q4k",
+          "dtype": "q4_k",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "dot_q4_k",
+        "c_declaration": "float dot_q4_k(const void *w_q4k, const float *x, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_q4k.c",
+          "src/kernels/gemm_kernels_q4k_q8k.c",
+          "src/ckernel_strict.c",
+          "src/ck_threadpool.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "w_q4k",
+            "cast": "const void *",
+            "source": "weight:w_q4k",
+            "ports": [
+              "weight:w_q4k"
+            ]
+          },
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ],
+        "scalar_result": "float"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_scalar_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[dot_q4_k]"
+      },
+      "name": "dot_q4_k",
+      "_source_file": "dot_q4_k.json"
+    },
+    {
+      "id": "dot_q5_0",
+      "op": "dot",
+      "operation_interface": "dot.dot_q5_0.v1",
+      "variant": "dot_q5_0",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "dot_q5_0",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q5_0",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "fp32",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "w_q5_0",
+          "dtype": "q5_0",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "dot_q5_0",
+        "c_declaration": "float dot_q5_0(const void *w_q5_0, const float *x, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_q5_0.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "w_q5_0",
+            "cast": "const void *",
+            "source": "weight:w_q5_0",
+            "ports": [
+              "weight:w_q5_0"
+            ]
+          },
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ],
+        "scalar_result": "float"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_scalar_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[dot_q5_0]"
+      },
+      "name": "dot_q5_0",
+      "_source_file": "dot_q5_0.json"
+    },
+    {
+      "id": "dot_q5_1",
+      "op": "dot",
+      "operation_interface": "dot.dot_q5_1.v1",
+      "variant": "dot_q5_1",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "dot_q5_1",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q5_1",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "fp32",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "w_q5_1",
+          "dtype": "q5_1",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "dot_q5_1",
+        "c_declaration": "float dot_q5_1(const void *w_q5_1, const float *x, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_q5_1.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "w_q5_1",
+            "cast": "const void *",
+            "source": "weight:w_q5_1",
+            "ports": [
+              "weight:w_q5_1"
+            ]
+          },
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ],
+        "scalar_result": "float"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_scalar_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[dot_q5_1]"
+      },
+      "name": "dot_q5_1",
+      "_source_file": "dot_q5_1.json"
+    },
+    {
+      "id": "dot_q8_0",
+      "op": "dot",
+      "operation_interface": "dot.dot_q8_0.v1",
+      "variant": "dot_q8_0",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "dot_q8_0",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q8_0",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "fp32",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "w_q8_0",
+          "dtype": "q8_0",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "dot_q8_0",
+        "c_declaration": "float dot_q8_0(const void *w_q8_0, const float *x, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_q8_0.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "w_q8_0",
+            "cast": "const void *",
+            "source": "weight:w_q8_0",
+            "ports": [
+              "weight:w_q8_0"
+            ]
+          },
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ],
+        "scalar_result": "float"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_scalar_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[dot_q8_0]"
+      },
+      "name": "dot_q8_0",
+      "_source_file": "dot_q8_0.json"
+    },
+    {
       "id": "elu_strided_f32_checked",
       "op": "elu_strided_checked",
       "operation_interface": "activation.elu.checked.strided.fp32.v1",
@@ -88495,6 +89920,151 @@
       "_source_file": "fused_mlp_swiglu_prefill_bias.json"
     },
     {
+      "id": "fused_mlp_swiglu_prefill_w1w2_quant_scratch_size",
+      "op": "workspace_size",
+      "operation_interface": "workspace_size.fused_mlp_swiglu_prefill_w1w2_quant_scratch_size.v1",
+      "variant": "fused_mlp_swiglu_prefill_w1w2_quant_scratch_size",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "fused_mlp_swiglu_prefill_w1w2_quant_scratch_size",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "size_t"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "aligned_embed_dim",
+        "aligned_intermediate_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "fused_mlp_swiglu_prefill_w1w2_quant_scratch_size",
+        "c_declaration": "size_t fused_mlp_swiglu_prefill_w1w2_quant_scratch_size(int aligned_embed_dim, int aligned_intermediate_dim);",
+        "sources": [
+          "src/kernels/fused/prefill_fused_gemm.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "aligned_embed_dim",
+            "source": "dim:aligned_embed_dim"
+          },
+          {
+            "name": "aligned_intermediate_dim",
+            "source": "dim:aligned_intermediate_dim"
+          }
+        ],
+        "scalar_result": "size_t"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_scalar_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[fused_mlp_swiglu_prefill_w1w2_quant_scratch_size]"
+      },
+      "name": "fused_mlp_swiglu_prefill_w1w2_quant_scratch_size",
+      "_source_file": "fused_mlp_swiglu_prefill_w1w2_quant_scratch_size.json"
+    },
+    {
+      "id": "fused_mlp_swiglu_scratch_size",
+      "op": "workspace_size",
+      "operation_interface": "workspace_size.fused_mlp_swiglu_scratch_size.v1",
+      "variant": "fused_mlp_swiglu_scratch_size",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "fused_mlp_swiglu_scratch_size",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "size_t"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "intermediate"
+      ],
+      "params": [],
+      "impl": {
+        "function": "fused_mlp_swiglu_scratch_size",
+        "c_declaration": "size_t fused_mlp_swiglu_scratch_size(int intermediate);",
+        "sources": [
+          "src/kernels/fused/prefill_fused_gemm.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "intermediate",
+            "source": "dim:intermediate"
+          }
+        ],
+        "scalar_result": "size_t"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_scalar_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[fused_mlp_swiglu_scratch_size]"
+      },
+      "name": "fused_mlp_swiglu_scratch_size",
+      "_source_file": "fused_mlp_swiglu_scratch_size.json"
+    },
+    {
       "id": "fused_rmsnorm_linear_q4k",
       "op": "rmsnorm_linear",
       "operation_interface": "rmsnorm_linear.fused_rmsnorm_linear_q4k.v1",
@@ -89129,6 +90699,146 @@
       "notes": "Fused RMSNorm + QKV projection producing head-major output. Fuses 4 operations into 1, reducing memory traffic.",
       "name": "fused_rmsnorm_qkv_prefill_head_major_quant",
       "_source_file": "fused_rmsnorm_qkv_prefill_head_major_quant.json"
+    },
+    {
+      "id": "fused_rmsnorm_qkv_prefill_head_major_quant_scratch_size",
+      "op": "workspace_size",
+      "operation_interface": "workspace_size.fused_rmsnorm_qkv_prefill_head_major_quant_scratch_size.v1",
+      "variant": "fused_rmsnorm_qkv_prefill_head_major_quant_scratch_size",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "fused_rmsnorm_qkv_prefill_head_major_quant_scratch_size",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "size_t"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "aligned_embed_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "fused_rmsnorm_qkv_prefill_head_major_quant_scratch_size",
+        "c_declaration": "size_t fused_rmsnorm_qkv_prefill_head_major_quant_scratch_size(int aligned_embed_dim);",
+        "sources": [
+          "src/kernels/fused/prefill_fused_gemm.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "aligned_embed_dim",
+            "source": "dim:aligned_embed_dim"
+          }
+        ],
+        "scalar_result": "size_t"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_scalar_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[fused_rmsnorm_qkv_prefill_head_major_quant_scratch_size]"
+      },
+      "name": "fused_rmsnorm_qkv_prefill_head_major_quant_scratch_size",
+      "_source_file": "fused_rmsnorm_qkv_prefill_head_major_quant_scratch_size.json"
+    },
+    {
+      "id": "fused_rmsnorm_qkv_scratch_size",
+      "op": "workspace_size",
+      "operation_interface": "workspace_size.fused_rmsnorm_qkv_scratch_size.v1",
+      "variant": "fused_rmsnorm_qkv_scratch_size",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "fused_rmsnorm_qkv_scratch_size",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "size_t"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "hidden"
+      ],
+      "params": [],
+      "impl": {
+        "function": "fused_rmsnorm_qkv_scratch_size",
+        "c_declaration": "size_t fused_rmsnorm_qkv_scratch_size(int hidden);",
+        "sources": [
+          "src/kernels/fused/prefill_fused_gemm.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "hidden",
+            "source": "dim:hidden"
+          }
+        ],
+        "scalar_result": "size_t"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_scalar_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[fused_rmsnorm_qkv_scratch_size]"
+      },
+      "name": "fused_rmsnorm_qkv_scratch_size",
+      "_source_file": "fused_rmsnorm_qkv_scratch_size.json"
     },
     {
       "id": "gated_deltanet_autoregressive_backward_f32",
@@ -167994,6 +169704,178 @@
       "_source_file": "mega_fused_attention_prefill.json"
     },
     {
+      "id": "mega_fused_attention_prefill_q8_0_scratch_size",
+      "op": "workspace_size",
+      "operation_interface": "workspace_size.mega_fused_attention_prefill_q8_0_scratch_size.v1",
+      "variant": "mega_fused_attention_prefill_q8_0_scratch_size",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "mega_fused_attention_prefill_q8_0_scratch_size",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "size_t"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "tokens",
+        "aligned_embed_dim",
+        "num_heads",
+        "aligned_head_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "mega_fused_attention_prefill_q8_0_scratch_size",
+        "c_declaration": "size_t mega_fused_attention_prefill_q8_0_scratch_size(int tokens, int aligned_embed_dim, int num_heads, int aligned_head_dim);",
+        "sources": [
+          "src/kernels/fused/mega_fused_attention_prefill_q8_0.c",
+          "src/kernels/fused/prefill_fused_gemm.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "tokens",
+            "source": "dim:tokens"
+          },
+          {
+            "name": "aligned_embed_dim",
+            "source": "dim:aligned_embed_dim"
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:num_heads"
+          },
+          {
+            "name": "aligned_head_dim",
+            "source": "dim:aligned_head_dim"
+          }
+        ],
+        "scalar_result": "size_t"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_scalar_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[mega_fused_attention_prefill_q8_0_scratch_size]"
+      },
+      "name": "mega_fused_attention_prefill_q8_0_scratch_size",
+      "_source_file": "mega_fused_attention_prefill_q8_0_scratch_size.json"
+    },
+    {
+      "id": "mega_fused_attention_prefill_scratch_size",
+      "op": "workspace_size",
+      "operation_interface": "workspace_size.mega_fused_attention_prefill_scratch_size.v1",
+      "variant": "mega_fused_attention_prefill_scratch_size",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "mega_fused_attention_prefill_scratch_size",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "size_t"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "tokens",
+        "aligned_embed_dim",
+        "num_heads",
+        "aligned_head_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "mega_fused_attention_prefill_scratch_size",
+        "c_declaration": "size_t mega_fused_attention_prefill_scratch_size(int tokens, int aligned_embed_dim, int num_heads, int aligned_head_dim);",
+        "sources": [
+          "src/kernels/fused/mega_fused_attention_prefill.c",
+          "src/kernels/fused/prefill_fused_gemm.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "tokens",
+            "source": "dim:tokens"
+          },
+          {
+            "name": "aligned_embed_dim",
+            "source": "dim:aligned_embed_dim"
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:num_heads"
+          },
+          {
+            "name": "aligned_head_dim",
+            "source": "dim:aligned_head_dim"
+          }
+        ],
+        "scalar_result": "size_t"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_scalar_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[mega_fused_attention_prefill_scratch_size]"
+      },
+      "name": "mega_fused_attention_prefill_scratch_size",
+      "_source_file": "mega_fused_attention_prefill_scratch_size.json"
+    },
+    {
       "id": "mega_fused_outproj_mlp_prefill",
       "op": "fused_mlp_block",
       "variant": "q5_0_w_fp32_a_fp32_out",
@@ -168195,6 +170077,97 @@
       "notes": "Mega-fused OutProj + MLP: Quantize attn_out \u2192 OutProj \u2192 Residual \u2192 RMSNorm \u2192 MLP (w1*w3\u2192SwiGLU\u2192w2) \u2192 Residual. Fuses 8 operations into 1.",
       "name": "mega_fused_outproj_mlp_prefill",
       "_source_file": "mega_fused_outproj_mlp_prefill.json"
+    },
+    {
+      "id": "mega_fused_outproj_mlp_prefill_scratch_size",
+      "op": "workspace_size",
+      "operation_interface": "workspace_size.mega_fused_outproj_mlp_prefill_scratch_size.v1",
+      "variant": "mega_fused_outproj_mlp_prefill_scratch_size",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "mega_fused_outproj_mlp_prefill_scratch_size",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "size_t"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "tokens",
+        "aligned_embed_dim",
+        "num_heads",
+        "aligned_head_dim",
+        "aligned_intermediate_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "mega_fused_outproj_mlp_prefill_scratch_size",
+        "c_declaration": "size_t mega_fused_outproj_mlp_prefill_scratch_size(int tokens, int aligned_embed_dim, int num_heads, int aligned_head_dim, int aligned_intermediate_dim);",
+        "sources": [
+          "src/kernels/fused/mega_fused_outproj_mlp_prefill.c",
+          "src/kernels/fused/prefill_fused_gemm.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "tokens",
+            "source": "dim:tokens"
+          },
+          {
+            "name": "aligned_embed_dim",
+            "source": "dim:aligned_embed_dim"
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:num_heads"
+          },
+          {
+            "name": "aligned_head_dim",
+            "source": "dim:aligned_head_dim"
+          },
+          {
+            "name": "aligned_intermediate_dim",
+            "source": "dim:aligned_intermediate_dim"
+          }
+        ],
+        "scalar_result": "size_t"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_scalar_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[mega_fused_outproj_mlp_prefill_scratch_size]"
+      },
+      "name": "mega_fused_outproj_mlp_prefill_scratch_size",
+      "_source_file": "mega_fused_outproj_mlp_prefill_scratch_size.json"
     },
     {
       "id": "memcpy",
@@ -172337,6 +174310,76 @@
       ],
       "name": "moe_softmax_topk_router_pytorch_bf16",
       "_source_file": "moe_softmax_topk_router_pytorch_bf16.json"
+    },
+    {
+      "id": "moe_softmax_topk_router_workspace_bytes",
+      "op": "workspace_size",
+      "operation_interface": "workspace_size.moe_softmax_topk_router_workspace_bytes.v1",
+      "variant": "moe_softmax_topk_router_workspace_bytes",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "moe_softmax_topk_router_workspace_bytes",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "size_t"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "n_experts"
+      ],
+      "params": [],
+      "impl": {
+        "function": "moe_softmax_topk_router_workspace_bytes",
+        "c_declaration": "size_t moe_softmax_topk_router_workspace_bytes(int n_experts);",
+        "sources": [
+          "src/kernels/topk_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "n_experts",
+            "source": "dim:n_experts"
+          }
+        ],
+        "scalar_result": "size_t"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_scalar_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[moe_softmax_topk_router_workspace_bytes]"
+      },
+      "name": "moe_softmax_topk_router_workspace_bytes",
+      "_source_file": "moe_softmax_topk_router_workspace_bytes.json"
     },
     {
       "id": "moe_swiglu_expert_backward_f32",
@@ -178610,6 +180653,231 @@
       "_source_file": "moe_swiglu_expert_forward_q4k_q8_0_workspace.json"
     },
     {
+      "id": "moe_swiglu_expert_q4k_q5k_workspace_bytes",
+      "op": "workspace_size",
+      "operation_interface": "workspace_size.moe_swiglu_expert_q4k_q5k_workspace_bytes.v1",
+      "variant": "moe_swiglu_expert_q4k_q5k_workspace_bytes",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "moe_swiglu_expert_q4k_q5k_workspace_bytes",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q4_k",
+        "activation": "none",
+        "output": "size_t"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "hidden_dim",
+        "intermediate_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "moe_swiglu_expert_q4k_q5k_workspace_bytes",
+        "c_declaration": "size_t moe_swiglu_expert_q4k_q5k_workspace_bytes(int hidden_dim, int intermediate_dim);",
+        "sources": [
+          "src/kernels/axpy_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "hidden_dim",
+            "source": "dim:hidden_dim"
+          },
+          {
+            "name": "intermediate_dim",
+            "source": "dim:intermediate_dim"
+          }
+        ],
+        "scalar_result": "size_t"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_scalar_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[moe_swiglu_expert_q4k_q5k_workspace_bytes]"
+      },
+      "name": "moe_swiglu_expert_q4k_q5k_workspace_bytes",
+      "_source_file": "moe_swiglu_expert_q4k_q5k_workspace_bytes.json"
+    },
+    {
+      "id": "moe_swiglu_expert_q4k_q8_0_workspace_bytes",
+      "op": "workspace_size",
+      "operation_interface": "workspace_size.moe_swiglu_expert_q4k_q8_0_workspace_bytes.v1",
+      "variant": "moe_swiglu_expert_q4k_q8_0_workspace_bytes",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "moe_swiglu_expert_q4k_q8_0_workspace_bytes",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q4_k",
+        "activation": "none",
+        "output": "size_t"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "hidden_dim",
+        "intermediate_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "moe_swiglu_expert_q4k_q8_0_workspace_bytes",
+        "c_declaration": "size_t moe_swiglu_expert_q4k_q8_0_workspace_bytes(int hidden_dim, int intermediate_dim);",
+        "sources": [
+          "src/kernels/axpy_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "hidden_dim",
+            "source": "dim:hidden_dim"
+          },
+          {
+            "name": "intermediate_dim",
+            "source": "dim:intermediate_dim"
+          }
+        ],
+        "scalar_result": "size_t"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_scalar_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[moe_swiglu_expert_q4k_q8_0_workspace_bytes]"
+      },
+      "name": "moe_swiglu_expert_q4k_q8_0_workspace_bytes",
+      "_source_file": "moe_swiglu_expert_q4k_q8_0_workspace_bytes.json"
+    },
+    {
+      "id": "moe_swiglu_nvfp4_workspace_bytes",
+      "op": "workspace_size",
+      "operation_interface": "workspace_size.moe_swiglu_nvfp4_workspace_bytes.v1",
+      "variant": "moe_swiglu_nvfp4_workspace_bytes",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "moe_swiglu_nvfp4_workspace_bytes",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "size_t"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "hidden_dim",
+        "intermediate_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "moe_swiglu_nvfp4_workspace_bytes",
+        "c_declaration": "size_t moe_swiglu_nvfp4_workspace_bytes(int hidden_dim, int intermediate_dim);",
+        "sources": [
+          "src/kernels/gemm_kernels_nvfp4.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "hidden_dim",
+            "source": "dim:hidden_dim"
+          },
+          {
+            "name": "intermediate_dim",
+            "source": "dim:intermediate_dim"
+          }
+        ],
+        "scalar_result": "size_t"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_scalar_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[moe_swiglu_nvfp4_workspace_bytes]"
+      },
+      "name": "moe_swiglu_nvfp4_workspace_bytes",
+      "_source_file": "moe_swiglu_nvfp4_workspace_bytes.json"
+    },
+    {
       "id": "moe_swiglu_packed_expert_forward_bf16",
       "op": "moe_swiglu_packed_expert_mlp",
       "operation_interface": "moe.swiglu_packed_expert.bf16.v1",
@@ -183658,6 +185926,231 @@
       },
       "name": "moe_swiglu_shared_forward_q8_0_gated_workspace",
       "_source_file": "moe_swiglu_shared_forward_q8_0_gated_workspace.json"
+    },
+    {
+      "id": "moe_swiglu_shared_q4k_q8_0_gated_workspace_bytes",
+      "op": "workspace_size",
+      "operation_interface": "workspace_size.moe_swiglu_shared_q4k_q8_0_gated_workspace_bytes.v1",
+      "variant": "moe_swiglu_shared_q4k_q8_0_gated_workspace_bytes",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "moe_swiglu_shared_q4k_q8_0_gated_workspace_bytes",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q4_k",
+        "activation": "none",
+        "output": "size_t"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "hidden_dim",
+        "intermediate_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "moe_swiglu_shared_q4k_q8_0_gated_workspace_bytes",
+        "c_declaration": "size_t moe_swiglu_shared_q4k_q8_0_gated_workspace_bytes(int hidden_dim, int intermediate_dim);",
+        "sources": [
+          "src/kernels/axpy_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "hidden_dim",
+            "source": "dim:hidden_dim"
+          },
+          {
+            "name": "intermediate_dim",
+            "source": "dim:intermediate_dim"
+          }
+        ],
+        "scalar_result": "size_t"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_scalar_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[moe_swiglu_shared_q4k_q8_0_gated_workspace_bytes]"
+      },
+      "name": "moe_swiglu_shared_q4k_q8_0_gated_workspace_bytes",
+      "_source_file": "moe_swiglu_shared_q4k_q8_0_gated_workspace_bytes.json"
+    },
+    {
+      "id": "moe_swiglu_shared_q4k_q8_k_gated_workspace_bytes",
+      "op": "workspace_size",
+      "operation_interface": "workspace_size.moe_swiglu_shared_q4k_q8_k_gated_workspace_bytes.v1",
+      "variant": "moe_swiglu_shared_q4k_q8_k_gated_workspace_bytes",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "moe_swiglu_shared_q4k_q8_k_gated_workspace_bytes",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q4_k",
+        "activation": "none",
+        "output": "size_t"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "hidden_dim",
+        "intermediate_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "moe_swiglu_shared_q4k_q8_k_gated_workspace_bytes",
+        "c_declaration": "size_t moe_swiglu_shared_q4k_q8_k_gated_workspace_bytes(int hidden_dim, int intermediate_dim);",
+        "sources": [
+          "src/kernels/axpy_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "hidden_dim",
+            "source": "dim:hidden_dim"
+          },
+          {
+            "name": "intermediate_dim",
+            "source": "dim:intermediate_dim"
+          }
+        ],
+        "scalar_result": "size_t"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_scalar_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[moe_swiglu_shared_q4k_q8_k_gated_workspace_bytes]"
+      },
+      "name": "moe_swiglu_shared_q4k_q8_k_gated_workspace_bytes",
+      "_source_file": "moe_swiglu_shared_q4k_q8_k_gated_workspace_bytes.json"
+    },
+    {
+      "id": "moe_swiglu_shared_q8_0_gated_workspace_bytes",
+      "op": "workspace_size",
+      "operation_interface": "workspace_size.moe_swiglu_shared_q8_0_gated_workspace_bytes.v1",
+      "variant": "moe_swiglu_shared_q8_0_gated_workspace_bytes",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "moe_swiglu_shared_q8_0_gated_workspace_bytes",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "size_t"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "hidden_dim",
+        "intermediate_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "moe_swiglu_shared_q8_0_gated_workspace_bytes",
+        "c_declaration": "size_t moe_swiglu_shared_q8_0_gated_workspace_bytes(int hidden_dim, int intermediate_dim);",
+        "sources": [
+          "src/kernels/axpy_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "hidden_dim",
+            "source": "dim:hidden_dim"
+          },
+          {
+            "name": "intermediate_dim",
+            "source": "dim:intermediate_dim"
+          }
+        ],
+        "scalar_result": "size_t"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_scalar_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[moe_swiglu_shared_q8_0_gated_workspace_bytes]"
+      },
+      "name": "moe_swiglu_shared_q8_0_gated_workspace_bytes",
+      "_source_file": "moe_swiglu_shared_q8_0_gated_workspace_bytes.json"
     },
     {
       "id": "mrope_qk_imrope_positions",
@@ -197000,6 +199493,447 @@
       },
       "name": "projection_bf16_train_forward",
       "_source_file": "projection_bf16_train_forward.json"
+    },
+    {
+      "id": "q4_k_packed_meta_block_size",
+      "op": "block_size",
+      "operation_interface": "block_size.q4_k_packed_meta_block_size.v1",
+      "variant": "q4_k_packed_meta_block_size",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "q4_k_packed_meta_block_size",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "size_t"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "q4_k_packed_meta_block_size",
+        "c_declaration": "size_t q4_k_packed_meta_block_size(void);",
+        "sources": [
+          "src/kernels/gemm_kernels_q4k_q8k_vnni.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [],
+        "scalar_result": "size_t"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_scalar_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[q4_k_packed_meta_block_size]"
+      },
+      "name": "q4_k_packed_meta_block_size",
+      "_source_file": "q4_k_packed_meta_block_size.json"
+    },
+    {
+      "id": "q4_k_packed_meta_x16_block_size",
+      "op": "block_size",
+      "operation_interface": "block_size.q4_k_packed_meta_x16_block_size.v1",
+      "variant": "q4_k_packed_meta_x16_block_size",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "q4_k_packed_meta_x16_block_size",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "size_t"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "q4_k_packed_meta_x16_block_size",
+        "c_declaration": "size_t q4_k_packed_meta_x16_block_size(void);",
+        "sources": [
+          "src/kernels/gemm_kernels_q4k_q8k_vnni.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [],
+        "scalar_result": "size_t"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_scalar_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[q4_k_packed_meta_x16_block_size]"
+      },
+      "name": "q4_k_packed_meta_x16_block_size",
+      "_source_file": "q4_k_packed_meta_x16_block_size.json"
+    },
+    {
+      "id": "q4_k_packed_meta_x8_block_size",
+      "op": "block_size",
+      "operation_interface": "block_size.q4_k_packed_meta_x8_block_size.v1",
+      "variant": "q4_k_packed_meta_x8_block_size",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "q4_k_packed_meta_x8_block_size",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "size_t"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "q4_k_packed_meta_x8_block_size",
+        "c_declaration": "size_t q4_k_packed_meta_x8_block_size(void);",
+        "sources": [
+          "src/kernels/gemm_kernels_q4k_q8k_vnni.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [],
+        "scalar_result": "size_t"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_scalar_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[q4_k_packed_meta_x8_block_size]"
+      },
+      "name": "q4_k_packed_meta_x8_block_size",
+      "_source_file": "q4_k_packed_meta_x8_block_size.json"
+    },
+    {
+      "id": "q4_k_packed_u8_block_size",
+      "op": "block_size",
+      "operation_interface": "block_size.q4_k_packed_u8_block_size.v1",
+      "variant": "q4_k_packed_u8_block_size",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "q4_k_packed_u8_block_size",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "size_t"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "q4_k_packed_u8_block_size",
+        "c_declaration": "size_t q4_k_packed_u8_block_size(void);",
+        "sources": [
+          "src/kernels/gemm_kernels_q4k_q8k_vnni.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [],
+        "scalar_result": "size_t"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_scalar_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[q4_k_packed_u8_block_size]"
+      },
+      "name": "q4_k_packed_u8_block_size",
+      "_source_file": "q4_k_packed_u8_block_size.json"
+    },
+    {
+      "id": "q4_k_packed_u8_x16_block_size",
+      "op": "block_size",
+      "operation_interface": "block_size.q4_k_packed_u8_x16_block_size.v1",
+      "variant": "q4_k_packed_u8_x16_block_size",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "q4_k_packed_u8_x16_block_size",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "size_t"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "q4_k_packed_u8_x16_block_size",
+        "c_declaration": "size_t q4_k_packed_u8_x16_block_size(void);",
+        "sources": [
+          "src/kernels/gemm_kernels_q4k_q8k_vnni.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [],
+        "scalar_result": "size_t"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_scalar_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[q4_k_packed_u8_x16_block_size]"
+      },
+      "name": "q4_k_packed_u8_x16_block_size",
+      "_source_file": "q4_k_packed_u8_x16_block_size.json"
+    },
+    {
+      "id": "q4_k_packed_vnni_x16_block_size",
+      "op": "block_size",
+      "operation_interface": "block_size.q4_k_packed_vnni_x16_block_size.v1",
+      "variant": "q4_k_packed_vnni_x16_block_size",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "q4_k_packed_vnni_x16_block_size",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "size_t"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "q4_k_packed_vnni_x16_block_size",
+        "c_declaration": "size_t q4_k_packed_vnni_x16_block_size(void);",
+        "sources": [
+          "src/kernels/gemm_kernels_q4k_q8k_vnni.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [],
+        "scalar_result": "size_t"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_scalar_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[q4_k_packed_vnni_x16_block_size]"
+      },
+      "name": "q4_k_packed_vnni_x16_block_size",
+      "_source_file": "q4_k_packed_vnni_x16_block_size.json"
+    },
+    {
+      "id": "q4_k_packed_vnni_x8_block_size",
+      "op": "block_size",
+      "operation_interface": "block_size.q4_k_packed_vnni_x8_block_size.v1",
+      "variant": "q4_k_packed_vnni_x8_block_size",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "q4_k_packed_vnni_x8_block_size",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "size_t"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "size_t",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "q4_k_packed_vnni_x8_block_size",
+        "c_declaration": "size_t q4_k_packed_vnni_x8_block_size(void);",
+        "sources": [
+          "src/kernels/gemm_kernels_q4k_q8k_vnni.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [],
+        "scalar_result": "size_t"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_scalar_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[q4_k_packed_vnni_x8_block_size]"
+      },
+      "name": "q4_k_packed_vnni_x8_block_size",
+      "_source_file": "q4_k_packed_vnni_x8_block_size.json"
     },
     {
       "id": "q_norm_forward",
@@ -250769,6 +253703,74 @@
       "notes": "Round the sigmoid gate to BF16, multiply by the other operand, then round to BF16.",
       "name": "sigmoid_mul_bf16_checked",
       "_source_file": "sigmoid_mul_bf16_checked.json"
+    },
+    {
+      "id": "sigmoid_scalar",
+      "op": "sigmoid",
+      "operation_interface": "sigmoid.sigmoid_scalar.v1",
+      "variant": "sigmoid_scalar",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "sigmoid_scalar",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "fp32"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "fp32",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "sigmoid_scalar",
+        "c_declaration": "float sigmoid_scalar(float x);",
+        "sources": [
+          "src/kernels/sigmoid_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "x",
+            "source": "runtime:x"
+          }
+        ],
+        "scalar_result": "float"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_scalar_leaf_replay.py"
+        ],
+        "oracle": "Independent scalar reference in tests/test_v8_scalar_leaf_replay.py::test_scalar_leaf[sigmoid_scalar]"
+      },
+      "name": "sigmoid_scalar",
+      "_source_file": "sigmoid_scalar.json"
     },
     {
       "id": "sigmoid_topk_router_checked_f32",

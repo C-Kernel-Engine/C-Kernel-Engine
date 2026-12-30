@@ -138,6 +138,18 @@ DECLARE(prototype)
                 with self.assertRaisesRegex(ValueError, "direct coverage"):
                     verify_promotions(previous, [new], [candidate], oracle, tests)
         self.assertEqual(verify_promotions([new], [new], [row], {}, {}), 0)
+        query = dict(row, selection={"status": "diagnostic"},
+                     call_abi={"version": 1, "scalar_result": "size_t", "params": []},
+                     impl=dict(row["impl"], c_declaration="size_t rows(void);"))
+        self.assertEqual(verify_promotions([old], [new], [query], cases, consumers), 1)
+        for broken in (
+            dict(query, impl=row["impl"]),
+            dict(query, selection={"status": "production"}),
+            dict(query, call_abi={"params": []}),
+            dict(query, call_abi=dict(query["call_abi"], scalar_result="int")),
+        ):
+            with self.assertRaisesRegex(ValueError, "direct coverage"):
+                verify_promotions([old], [new], [broken], cases, consumers)
 
     def test_attached_brace_and_pointer_return_are_definitions(self):
         source = "void first(void) {}int second(void) {return 1;}\nconst char* backend(void) {return 0;}"
