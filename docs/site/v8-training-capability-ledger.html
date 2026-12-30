@@ -1029,20 +1029,20 @@
     </header>
     <main>
 <h1>v8 training kernel capability ledger</h1>
-<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>f5192aff97fefc05c9c60256927d6149e801f56e48185162a09022257a6e0cda</code>; provider maps: 1454.</p>
+<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>becc8c7e67116ac67b15d84e96b50a5c91ea7fe0e9a59be0169e35facd2db704</code>; provider maps: 1463.</p>
 <p>This is a <strong>map inventory, not a training PASS</strong>. A backward declaration means a backward provider is registered; it does not prove matching geometry, selection by a generated circuit, or executed PyTorch parity. BF16-tagged includes storage or arithmetic tags. Quantized forward maps do not imply quantized-base gradients or QLoRA support. Direct executed evidence: <code>NOT_MEASURED_BY_MAP_INVENTORY</code>.</p>
 <p><strong>What gets a gradient?</strong> The six raw GGML GEMM backward providers compute the input gradient <code>dX = dY @ W</code> with frozen weights. The separate <code>packed_projection_backward</code> provider uses the formats listed below for generated LoRA. The base stays frozen while the FP32 adapters learn. See <code>tests/test_v8_provider_gradients.py</code> for direct kernel checks and <code>tests/test_v8_packed_lora_training.py</code> for generated training checks.</p>
 <p><strong>Authoring, lowering, and execution are separate.</strong> The public <code>cke.nn</code> module list below comes from its Python source. A class existing there does not establish that v8 can lower it, select a backward provider, or certify a generated training run. Exact kernel-map operation names are not automatically equivalent to Python modules.</p>
 <table class="table"><thead><tr><th>Dtype family</th><th>Provider maps</th><th>Forward or unspecified</th><th>Declared training forward</th><th>Declared backward</th><th>Backward-named without mode</th><th>Maps with registered tests</th></tr></thead><tbody>
-<tr><td>fp32-tagged</td><td>697</td><td>618</td><td>36</td><td>79</td><td>0</td><td>697</td></tr>
-<tr><td>bf16-tagged</td><td>310</td><td>278</td><td>7</td><td>32</td><td>0</td><td>310</td></tr>
-<tr><td>quantized</td><td>391</td><td>370</td><td>1</td><td>21</td><td>0</td><td>391</td></tr>
+<tr><td>fp32-tagged</td><td>702</td><td>620</td><td>36</td><td>82</td><td>0</td><td>702</td></tr>
+<tr><td>bf16-tagged</td><td>311</td><td>278</td><td>7</td><td>33</td><td>0</td><td>311</td></tr>
+<tr><td>quantized</td><td>394</td><td>373</td><td>1</td><td>21</td><td>0</td><td>394</td></tr>
 <tr><td>unspecified</td><td>56</td><td>56</td><td>1</td><td>0</td><td>1</td><td>56</td></tr>
 </tbody></table>
 <h2>Inference maps with explicit training bindings</h2>
 <p>This narrower count starts from maps declaring inference. Each map counts once if it has a direct gradient binding, a managed training rule or a checked pointwise, broadcast or projection rewrite. Specialized layouts can share a derivative. Cache updates and integer routing may need a different training graph. An unpaired map needs review before a parity claim.</p>
 <table class="table"><thead><tr><th>Family</th><th>Inference maps</th><th>Explicit binding</th><th>Unpaired</th></tr></thead><tbody>
-<tr><td>fp32-tagged</td><td>501</td><td>26</td><td>475</td></tr>
+<tr><td>fp32-tagged</td><td>503</td><td>26</td><td>477</td></tr>
 <tr><td>bf16-tagged</td><td>232</td><td>12</td><td>220</td></tr>
 </tbody></table>
 <details><summary>Unpaired fp32-tagged inference maps</summary><ul>
@@ -1206,6 +1206,7 @@
 <li><code>ck_fp16_to_fp32_row</code></li>
 <li><code>ck_fp32_to_fp16_2d</code></li>
 <li><code>ck_fp32_to_fp16_avx</code></li>
+<li><code>ck_fp32_to_fp16_inplace</code></li>
 <li><code>ck_fp32_to_fp16_row</code></li>
 <li><code>ck_layernorm_row_fixed_chunk4_f32</code></li>
 <li><code>ck_qkv_project_head_major_token</code></li>
@@ -1520,6 +1521,7 @@
 <li><code>unfused_rmsnorm_qkv_prefill</code></li>
 <li><code>video_depth_to_space_f32_checked</code></li>
 <li><code>video_space_to_depth_f32_checked</code></li>
+<li><code>weighted_sum_f32</code></li>
 <li><code>yarn_qkv_checked</code></li>
 </ul></details>
 <details><summary>Unpaired bf16-tagged inference maps</summary><ul>
@@ -1937,6 +1939,7 @@
 <tr><td>bf16-tagged</td><td>gqa_mix_l2_bf16_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>gqa_relative_sink_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>gradient_accumulate</td><td>1</td><td>gradient_accumulate_bf16</td><td>—</td></tr>
+<tr><td>bf16-tagged</td><td>gradient_clip_norm</td><td>1</td><td>gradient_clip_norm_bf16</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>gradient_scale</td><td>1</td><td>gradient_scale_bf16</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>grouped_weighted_rows_backward_checked</td><td>1</td><td>grouped_weighted_rows_backward_checked_bf16</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>hyper_connection_final_mix</td><td>1</td><td>—</td><td>—</td></tr>
@@ -2059,6 +2062,7 @@
 <tr><td>bf16-tagged</td><td>zero_gradients</td><td>1</td><td>zero_gradients_bf16</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>activation_train_f32_backward</td><td>1</td><td>activation_train_f32_backward</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>activation_train_f32_forward</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>adamw_clip_update</td><td>1</td><td>adamw_clip_update_multi_f32</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>adaptive_residual_rows_f32_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>adaptive_scale_rows_f32_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>add</td><td>1</td><td>—</td><td>—</td></tr>
@@ -2170,7 +2174,7 @@
 <tr><td>fp32-tagged</td><td>compressed_window_step_mx_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>concat_feature_rows_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>concat_flat_f32_checked</td><td>2</td><td>—</td><td>—</td></tr>
-<tr><td>fp32-tagged</td><td>convert</td><td>5</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>convert</td><td>6</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>copy_last_logits</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>copy_last_row_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>ctc_top1_confidence_checked</td><td>1</td><td>—</td><td>—</td></tr>
@@ -2223,6 +2227,8 @@
 <tr><td>fp32-tagged</td><td>gemv</td><td>2</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>gemv_backward</td><td>2</td><td>gemv_f16_backward, gemv_f16_backward_ref</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>gqa_relative_sink_checked</td><td>2</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>gradient_accumulate</td><td>1</td><td>gradient_accumulate_multi_f32</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>gradient_global_norm</td><td>1</td><td>gradient_global_norm_multi_f32</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>group_limited_topk_router</td><td>2</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>grouped_cross_entropy_checked</td><td>2</td><td>grouped_cross_entropy_checked_f32, prefix_cross_entropy_checked_f32</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>grouped_sigmoid_router_checked</td><td>1</td><td>—</td><td>—</td></tr>
@@ -2428,6 +2434,7 @@
 <tr><td>fp32-tagged</td><td>video_depth_to_space_f32_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>video_space_to_depth_f32_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>vision_patchify</td><td>2</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>weighted_sum</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>yarn_qkv_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>yarn_rope_init</td><td>2</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>zero_gradients</td><td>1</td><td>zero_gradients_f32</td><td>—</td></tr>
@@ -2440,7 +2447,7 @@
 <tr><td>quantized</td><td>affine_spatial_u8_i8_u8_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>quantized</td><td>attention_projection</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>quantized</td><td>block_size</td><td>9</td><td>—</td><td>—</td></tr>
-<tr><td>quantized</td><td>dequantize</td><td>16</td><td>—</td><td>—</td></tr>
+<tr><td>quantized</td><td>dequantize</td><td>17</td><td>—</td><td>—</td></tr>
 <tr><td>quantized</td><td>dot</td><td>19</td><td>—</td><td>—</td></tr>
 <tr><td>quantized</td><td>embedding</td><td>4</td><td>—</td><td>—</td></tr>
 <tr><td>quantized</td><td>embedding_lookup_q4_k_checked</td><td>1</td><td>—</td><td>—</td></tr>
@@ -2496,7 +2503,7 @@
 <tr><td>quantized</td><td>provider_label</td><td>9</td><td>—</td><td>—</td></tr>
 <tr><td>quantized</td><td>quantize</td><td>10</td><td>—</td><td>—</td></tr>
 <tr><td>quantized</td><td>quantize_batch</td><td>2</td><td>—</td><td>—</td></tr>
-<tr><td>quantized</td><td>rmsnorm</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>quantized</td><td>rmsnorm</td><td>3</td><td>—</td><td>—</td></tr>
 <tr><td>quantized</td><td>rmsnorm_backward_int4</td><td>1</td><td>rmsnorm_backward_int4</td><td>—</td></tr>
 <tr><td>quantized</td><td>rmsnorm_backward_int8</td><td>1</td><td>rmsnorm_backward_int8</td><td>—</td></tr>
 <tr><td>quantized</td><td>rmsnorm_linear</td><td>2</td><td>—</td><td>—</td></tr>
@@ -2533,12 +2540,13 @@
 <tr><td>unspecified</td><td>tokenizer</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>unspecified</td><td>workspace_size</td><td>14</td><td>—</td><td>—</td></tr>
 </tbody></table>
-<details><summary>All 1454 provider maps</summary>
+<details><summary>All 1463 provider maps</summary>
 <table class="table"><thead><tr><th>Map</th><th>Provider ID</th><th>Operation</th><th>Dtype family</th><th>Backward mode</th><th>Registered test</th></tr></thead><tbody>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/activation_train_bf16_backward.json">version/v8/kernel_maps/activation_train_bf16_backward.json</a></td><td>activation_train_bf16_backward</td><td>activation_train_bf16_backward</td><td>bf16-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/activation_train_bf16_forward.json">version/v8/kernel_maps/activation_train_bf16_forward.json</a></td><td>activation_train_bf16_forward</td><td>activation_train_bf16_forward</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/activation_train_f32_backward.json">version/v8/kernel_maps/activation_train_f32_backward.json</a></td><td>activation_train_f32_backward</td><td>activation_train_f32_backward</td><td>fp32-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/activation_train_f32_forward.json">version/v8/kernel_maps/activation_train_f32_forward.json</a></td><td>activation_train_f32_forward</td><td>activation_train_f32_forward</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/adamw_clip_update_multi_f32.json">version/v8/kernel_maps/adamw_clip_update_multi_f32.json</a></td><td>adamw_clip_update_multi_f32</td><td>adamw_clip_update</td><td>fp32-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/adamw_update_bf16.json">version/v8/kernel_maps/adamw_update_bf16.json</a></td><td>adamw_update_bf16</td><td>adamw_update</td><td>bf16-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/adamw_update_f32.json">version/v8/kernel_maps/adamw_update_f32.json</a></td><td>adamw_update_f32</td><td>optimizer</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/adaptive_residual_rows_f32_checked.json">version/v8/kernel_maps/adaptive_residual_rows_f32_checked.json</a></td><td>adaptive_residual_rows_f32_checked</td><td>adaptive_residual_rows_f32_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -2840,6 +2848,7 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_fp16_to_fp32_row.json">version/v8/kernel_maps/ck_fp16_to_fp32_row.json</a></td><td>ck_fp16_to_fp32_row</td><td>cast</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_fp32_to_fp16_2d.json">version/v8/kernel_maps/ck_fp32_to_fp16_2d.json</a></td><td>ck_fp32_to_fp16_2d</td><td>cast</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_fp32_to_fp16_avx.json">version/v8/kernel_maps/ck_fp32_to_fp16_avx.json</a></td><td>ck_fp32_to_fp16_avx</td><td>convert</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_fp32_to_fp16_inplace.json">version/v8/kernel_maps/ck_fp32_to_fp16_inplace.json</a></td><td>ck_fp32_to_fp16_inplace</td><td>convert</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_fp32_to_fp16_row.json">version/v8/kernel_maps/ck_fp32_to_fp16_row.json</a></td><td>ck_fp32_to_fp16_row</td><td>cast</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_gemm_bf16_amx_available.json">version/v8/kernel_maps/ck_gemm_bf16_amx_available.json</a></td><td>ck_gemm_bf16_amx_available</td><td>provider_capability</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_gemm_nt_f16_simd_lanes.json">version/v8/kernel_maps/ck_gemm_nt_f16_simd_lanes.json</a></td><td>ck_gemm_nt_f16_simd_lanes</td><td>simd_width</td><td>unspecified</td><td>not declared</td><td>registered</td></tr>
@@ -2951,6 +2960,7 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/dequant_q6_k_row.json">version/v8/kernel_maps/dequant_q6_k_row.json</a></td><td>dequant_q6_k_row</td><td>dequantize</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/dequant_q8_0_block.json">version/v8/kernel_maps/dequant_q8_0_block.json</a></td><td>dequant_q8_0_block</td><td>dequantize</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/dequant_q8_0_row.json">version/v8/kernel_maps/dequant_q8_0_row.json</a></td><td>dequant_q8_0_row</td><td>dequantize</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/dequant_row.json">version/v8/kernel_maps/dequant_row.json</a></td><td>dequant_row</td><td>dequantize</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/dequantize_row_nvfp4.json">version/v8/kernel_maps/dequantize_row_nvfp4.json</a></td><td>dequantize_row_nvfp4</td><td>dequantize</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/diffusion_embedding_posterior_checked.json">version/v8/kernel_maps/diffusion_embedding_posterior_checked.json</a></td><td>diffusion_embedding_posterior_checked</td><td>diffusion_embedding_posterior_checked</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/diffusion_flow_unipc_step_f32.json">version/v8/kernel_maps/diffusion_flow_unipc_step_f32.json</a></td><td>diffusion_flow_unipc_step_f32</td><td>diffusion_flow_unipc_step_f32</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -3341,7 +3351,10 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gqa_relative_sink_ring_checked_f32.json">version/v8/kernel_maps/gqa_relative_sink_ring_checked_f32.json</a></td><td>gqa_relative_sink_ring_checked_f32</td><td>gqa_relative_sink_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gradient_accumulate_bf16.json">version/v8/kernel_maps/gradient_accumulate_bf16.json</a></td><td>gradient_accumulate_bf16</td><td>gradient_accumulate</td><td>bf16-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gradient_accumulate_f32.json">version/v8/kernel_maps/gradient_accumulate_f32.json</a></td><td>gradient_accumulate_f32</td><td>optimizer</td><td>fp32-tagged</td><td>declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gradient_accumulate_multi_f32.json">version/v8/kernel_maps/gradient_accumulate_multi_f32.json</a></td><td>gradient_accumulate_multi_f32</td><td>gradient_accumulate</td><td>fp32-tagged</td><td>declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gradient_clip_norm_bf16.json">version/v8/kernel_maps/gradient_clip_norm_bf16.json</a></td><td>gradient_clip_norm_bf16</td><td>gradient_clip_norm</td><td>bf16-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gradient_clip_norm_f32.json">version/v8/kernel_maps/gradient_clip_norm_f32.json</a></td><td>gradient_clip_norm_f32</td><td>optimizer</td><td>fp32-tagged</td><td>declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gradient_global_norm_multi_f32.json">version/v8/kernel_maps/gradient_global_norm_multi_f32.json</a></td><td>gradient_global_norm_multi_f32</td><td>gradient_global_norm</td><td>fp32-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gradient_scale_bf16.json">version/v8/kernel_maps/gradient_scale_bf16.json</a></td><td>gradient_scale_bf16</td><td>gradient_scale</td><td>bf16-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gradient_scale_f32.json">version/v8/kernel_maps/gradient_scale_f32.json</a></td><td>gradient_scale_f32</td><td>optimizer</td><td>fp32-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/group_limited_topk_router_sigmoid_f32.json">version/v8/kernel_maps/group_limited_topk_router_sigmoid_f32.json</a></td><td>group_limited_topk_router_sigmoid_f32</td><td>group_limited_topk_router</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -3717,6 +3730,8 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rmsnorm_forward.json">version/v8/kernel_maps/rmsnorm_forward.json</a></td><td>rmsnorm_forward</td><td>rmsnorm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rmsnorm_forward_bf16.json">version/v8/kernel_maps/rmsnorm_forward_bf16.json</a></td><td>rmsnorm_forward_bf16</td><td>rmsnorm</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rmsnorm_forward_fp64_sum.json">version/v8/kernel_maps/rmsnorm_forward_fp64_sum.json</a></td><td>rmsnorm_forward_fp64_sum</td><td>rmsnorm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rmsnorm_forward_int4.json">version/v8/kernel_maps/rmsnorm_forward_int4.json</a></td><td>rmsnorm_forward_int4</td><td>rmsnorm</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rmsnorm_forward_int8.json">version/v8/kernel_maps/rmsnorm_forward_int8.json</a></td><td>rmsnorm_forward_int8</td><td>rmsnorm</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rmsnorm_forward_kv_lora.json">version/v8/kernel_maps/rmsnorm_forward_kv_lora.json</a></td><td>rmsnorm_forward_kv_lora</td><td>rmsnorm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rmsnorm_forward_llama_production.json">version/v8/kernel_maps/rmsnorm_forward_llama_production.json</a></td><td>rmsnorm_forward_llama_production</td><td>rmsnorm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/rmsnorm_forward_llama_production_parallel_prefill.json">version/v8/kernel_maps/rmsnorm_forward_llama_production_parallel_prefill.json</a></td><td>rmsnorm_forward_llama_production_parallel_prefill</td><td>rmsnorm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -3979,6 +3994,7 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/video_spatial_conv2d_bf16_checked.json">version/v8/kernel_maps/video_spatial_conv2d_bf16_checked.json</a></td><td>video_spatial_conv2d_bf16_checked</td><td>video_spatial_conv2d_bf16_checked</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/video_temporal_stride_bf16_checked.json">version/v8/kernel_maps/video_temporal_stride_bf16_checked.json</a></td><td>video_temporal_stride_bf16_checked</td><td>video_temporal_stride_bf16_checked</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/vision_position_ids_2d_merge.json">version/v8/kernel_maps/vision_position_ids_2d_merge.json</a></td><td>vision_position_ids_2d_merge</td><td>position_ids</td><td>unspecified</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/weighted_sum_f32.json">version/v8/kernel_maps/weighted_sum_f32.json</a></td><td>weighted_sum_f32</td><td>weighted_sum</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/wide_read_rms_checked.json">version/v8/kernel_maps/wide_read_rms_checked.json</a></td><td>wide_read_rms_checked</td><td>wide_read_rms_checked</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/wide_write_checked.json">version/v8/kernel_maps/wide_write_checked.json</a></td><td>wide_write_checked</td><td>wide_write_checked</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/widen_bf16_checked.json">version/v8/kernel_maps/widen_bf16_checked.json</a></td><td>widen_bf16_checked</td><td>widen_bf16_checked</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>

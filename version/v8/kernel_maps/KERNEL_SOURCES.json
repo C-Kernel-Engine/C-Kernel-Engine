@@ -128,11 +128,6 @@
         "role": "planning",
         "target": "haswell",
         "prototype": "size_t moe_swiglu_expert_q4k_q8_0_reuse_workspace_bytes(int rows, int hidden_dim, int intermediate_dim, int n_experts, int top_k);"
-      },
-      "weighted_sum_f32": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void weighted_sum_f32(float *y, const float **vectors, const float *weights, int k, int n);"
       }
     },
     "src/kernels/deltanet_kernels.c": {
@@ -157,11 +152,6 @@
         "role": "conversion",
         "target": "sapphirerapids",
         "prototype": "void dequant_q8_0_block_avx512(const block_q8_0 *block, __m512 *out0, __m512 *out1);"
-      },
-      "dequant_row": {
-        "role": "conversion",
-        "target": "haswell",
-        "prototype": "void dequant_row(CKDataType dtype, const void *src, float *dst, size_t n_elements);"
       }
     },
     "src/kernels/fp16_convert.c": {
@@ -174,11 +164,6 @@
         "role": "conversion",
         "target": "sapphirerapids",
         "prototype": "void ck_fp32_to_fp16_avx512(const float *src, uint16_t *dst, int n);"
-      },
-      "ck_fp32_to_fp16_inplace": {
-        "role": "conversion",
-        "target": "haswell",
-        "prototype": "void ck_fp32_to_fp16_inplace(float *data, void *scratch, int n);"
       }
     },
     "src/kernels/fused/attention_mlp_fused.c": {
@@ -536,44 +521,6 @@
         "role": "planning",
         "target": "haswell",
         "prototype": "int ck_kokoro_plan_shape_v8(const int32_t *durations, size_t phoneme_count, const CKKokoroShapeLimitsV8 *limits, CKKokoroShapeV8 *shape);"
-      }
-    },
-    "src/kernels/optimizer_kernels.c": {
-      "adamw_clip_update_multi_f32": {
-        "role": "optimizer",
-        "target": "haswell",
-        "prototype": "void adamw_clip_update_multi_f32(float *const *grads, float *const *weights, float *const *m_states, float *const *v_states, const size_t *numels, int tensor_count, float lr, float beta1, float beta2, float eps, float weight_decay, float max_grad_norm, int step);"
-      },
-      "gradient_accumulate_multi_f32": {
-        "role": "optimizer",
-        "target": "haswell",
-        "prototype": "void gradient_accumulate_multi_f32(float *const *dsts, const float *const *srcs, const size_t *numels, int tensor_count);"
-      },
-      "gradient_global_norm_multi_f32": {
-        "role": "optimizer",
-        "target": "haswell",
-        "prototype": "float gradient_global_norm_multi_f32(const float *const *grads, const size_t *numels, int tensor_count);"
-      }
-    },
-    "src/kernels/optimizer_kernels_bf16.c": {
-      "gradient_clip_norm_bf16": {
-        "role": "optimizer",
-        "target": "haswell",
-        "prototype": "float gradient_clip_norm_bf16(uint16_t *grad, size_t numel, float max_norm);"
-      }
-    },
-    "src/kernels/rmsnorm_kernels_int4.c": {
-      "rmsnorm_forward_int4": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void rmsnorm_forward_int4(const uint8_t *input, const float *gamma, uint8_t *output, float *rstd_cache, int tokens, int d_model, int aligned_embed_dim, float eps, float *scratch_input, float *scratch_output);"
-      }
-    },
-    "src/kernels/rmsnorm_kernels_int8.c": {
-      "rmsnorm_forward_int8": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void rmsnorm_forward_int8(const int8_t *input, const float *gamma, int8_t *output, float *rstd_cache, int tokens, int d_model, int aligned_embed_dim, float eps, float *scratch_input, float *scratch_output);"
       }
     },
     "src/kernels/rwkv7_decode.c": {

@@ -147,7 +147,8 @@ def emit_checked_calls(call_ir: dict, root: Path, *, provider_replay: bool = Fal
         c_type = param.get("c_type")
         if not isinstance(c_type, str) or not (re.fullmatch(
             r"(?:const )?(?:void|float|int32_t|size_t|int8_t|uint8_t|uint16_t|int)\s*\**", c_type
-        ) or (provider_replay and (PACKED_BLOCK_POINTER.fullmatch(c_type) or c_type in ("double *", "bool *", "const char **")))):
+        ) or (provider_replay and (PACKED_BLOCK_POINTER.fullmatch(c_type) or c_type in (
+            "double *", "bool *", "const char **", "float *const *", "const float *const *")))):
             raise CheckedCallCodegenError(f"invalid C type for {name}")
         declarations.append(f"{c_type} {name}")
         if name in parameter_types:
@@ -278,6 +279,8 @@ def emit_checked_calls(call_ir: dict, root: Path, *, provider_replay: bool = Fal
             expected_type = scalar + " "
         attention_status = op["returns_status"] and declaration.startswith("ck_attention_status_t ")
         # Packed block types are declared by the shared quantization ABI.
+        if provider_replay and "CKDataType " in declaration and '#include "ckernel_dtype.h"' not in lines:
+            lines.insert(3, '#include "ckernel_dtype.h"')
         if re.search(r"\bblock_q\w+\b", declaration) and '#include "ckernel_quant.h"' not in lines:
             lines.insert(3, '#include "ckernel_quant.h"')
         if attention_status and '#include "ckernel_engine.h"' not in lines:

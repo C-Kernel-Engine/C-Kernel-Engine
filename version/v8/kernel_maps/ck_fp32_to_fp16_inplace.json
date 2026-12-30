@@ -1,0 +1,113 @@
+{
+  "id": "ck_fp32_to_fp16_inplace",
+  "op": "convert",
+  "operation_interface": "convert.ck_fp32_to_fp16_inplace.v1",
+  "variant": "ck_fp32_to_fp16_inplace",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "ck_fp32_to_fp16_inplace",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp16"
+  },
+  "inputs": [
+    {
+      "name": "data",
+      "dtype": "u8",
+      "shape": [
+        "4 * n"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "desc": "n FP32 values"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "new_data",
+      "dtype": "u8",
+      "shape": [
+        "4 * n"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "alias_of": "input:data",
+      "desc": "n FP16 values in the first 2*n bytes with the trailing bytes preserved"
+    }
+  ],
+  "weights": [],
+  "scratch": [
+    {
+      "name": "scratch",
+      "dtype": "fp16",
+      "shape": [
+        "n"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read_write",
+      "storage_class": "scratch",
+      "consumption": "required",
+      "size_bytes": "2 * n",
+      "alignment": 2,
+      "lifetime": "kernel_call"
+    }
+  ],
+  "dims": [
+    "n"
+  ],
+  "params": [],
+  "impl": {
+    "function": "ck_fp32_to_fp16_inplace",
+    "c_declaration": "void ck_fp32_to_fp16_inplace(float *data, void *scratch, int n);",
+    "sources": [
+      "src/kernels/fp16_convert.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "data",
+        "cast": "float *",
+        "source": "activation:data",
+        "ports": [
+          "input:data",
+          "output:new_data"
+        ]
+      },
+      {
+        "name": "scratch",
+        "cast": "void *",
+        "source": "scratch:scratch"
+      },
+      {
+        "name": "n",
+        "source": "dim:n"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_buffers_leaf_replay.py"
+    ],
+    "oracle": "Independent buffer reference in tests/test_v8_buffers_leaf_replay.py::test_buffers_leaf[ck_fp32_to_fp16_inplace]"
+  }
+}

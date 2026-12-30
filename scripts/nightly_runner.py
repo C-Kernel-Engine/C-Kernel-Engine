@@ -838,6 +838,10 @@ TEST_SUITES = {
         "Circuit Provider Numerical Comparisons", "kernels",
         ROOT / "tests" / "test_v8_circuit_providers.py", pytest=True,
     ),
+    "v8_buffers_leaf_replay": TestSuite(
+        "Buffers kernel replay", "kernels",
+        ROOT / "tests" / "test_v8_buffers_leaf_replay.py", timeout_sec=420, pytest=True,
+    ),
     "v8_delta_leaf_replay": TestSuite(
         "Delta kernel replay", "kernels",
         ROOT / "tests" / "test_v8_delta_leaf_replay.py", timeout_sec=420, pytest=True,

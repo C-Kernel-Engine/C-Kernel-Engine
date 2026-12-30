@@ -5,12 +5,13 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 1454,
+      "total": 1463,
       "by_op": {
         "activation_train_bf16_backward": 1,
         "activation_train_bf16_forward": 1,
         "activation_train_f32_backward": 1,
         "activation_train_f32_forward": 1,
+        "adamw_clip_update": 1,
         "adamw_update": 1,
         "adaptive_residual_rows_f32_checked": 1,
         "adaptive_rmsnorm_rows_bf16_checked": 1,
@@ -163,7 +164,7 @@
         "concat_flat_f32_checked": 2,
         "concat_i32_checked": 1,
         "conv1d_token_major_bf16_checked": 2,
-        "convert": 5,
+        "convert": 6,
         "copy_i32_span_checked": 1,
         "copy_last_logits": 1,
         "copy_last_row_checked": 1,
@@ -173,7 +174,7 @@
         "deltanet_gates": 1,
         "deltanet_rows_checked": 1,
         "depth_residual_mix_checked": 1,
-        "dequantize": 16,
+        "dequantize": 17,
         "diffusion_embedding_posterior_checked": 1,
         "diffusion_flow_unipc_step_f32": 1,
         "diffusion_guidance_bf16_f32_checked": 2,
@@ -253,7 +254,9 @@
         "gemv_backward": 14,
         "gqa_mix_l2_bf16_checked": 1,
         "gqa_relative_sink_checked": 3,
-        "gradient_accumulate": 1,
+        "gradient_accumulate": 2,
+        "gradient_clip_norm": 1,
+        "gradient_global_norm": 1,
         "gradient_scale": 1,
         "group_limited_topk_router": 2,
         "grouped_cross_entropy_checked": 2,
@@ -422,7 +425,7 @@
         "rms_pair_concat_rows_checked": 1,
         "rms_prefix_checked": 1,
         "rms_then_scale_checked": 1,
-        "rmsnorm": 18,
+        "rmsnorm": 20,
         "rmsnorm_backward_bf16": 1,
         "rmsnorm_backward_int4": 1,
         "rmsnorm_backward_int8": 1,
@@ -577,6 +580,7 @@
         "video_spatial_conv2d_bf16_checked": 1,
         "video_temporal_stride_bf16_checked": 1,
         "vision_patchify": 2,
+        "weighted_sum": 1,
         "wide_read_rms_checked": 1,
         "wide_write_checked": 1,
         "widen_bf16_checked": 1,
@@ -1174,6 +1178,259 @@
       "notes": "Kinds 1..5: squared ReLU, SiLU, tanh, tanh GELU, erf GELU. FP32 output and gradients. BF16 mode saves a rounded operand with straight-through rounding derivative.",
       "name": "activation_train_f32_forward",
       "_source_file": "activation_train_f32_forward.json"
+    },
+    {
+      "id": "adamw_clip_update_multi_f32",
+      "op": "adamw_clip_update",
+      "operation_interface": "adamw_clip_update.adamw_clip_update_multi_f32.v1",
+      "variant": "adamw_clip_update_multi_f32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "adamw_clip_update_multi_f32",
+        "phases": [
+          "backward"
+        ]
+      },
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "grads",
+          "dtype": "fp32",
+          "shape": [
+            "tensor_count"
+          ],
+          "layout": "pointer_array",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required",
+          "desc": "Pointer table with numels[i] FP32 elements at entry i"
+        },
+        {
+          "name": "weights",
+          "dtype": "fp32",
+          "shape": [
+            "tensor_count"
+          ],
+          "layout": "pointer_array",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required",
+          "desc": "Pointer table with numels[i] FP32 elements at entry i"
+        },
+        {
+          "name": "m_states",
+          "dtype": "fp32",
+          "shape": [
+            "tensor_count"
+          ],
+          "layout": "pointer_array",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required",
+          "desc": "Pointer table with numels[i] FP32 elements at entry i"
+        },
+        {
+          "name": "v_states",
+          "dtype": "fp32",
+          "shape": [
+            "tensor_count"
+          ],
+          "layout": "pointer_array",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required",
+          "desc": "Pointer table with numels[i] FP32 elements at entry i"
+        },
+        {
+          "name": "numels",
+          "dtype": "size_t",
+          "shape": [
+            "tensor_count"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "new_grads",
+          "dtype": "fp32",
+          "shape": [
+            "tensor_count"
+          ],
+          "layout": "pointer_array",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required",
+          "desc": "Pointer table with numels[i] FP32 elements at entry i",
+          "alias_of": "input:grads"
+        },
+        {
+          "name": "new_weights",
+          "dtype": "fp32",
+          "shape": [
+            "tensor_count"
+          ],
+          "layout": "pointer_array",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required",
+          "desc": "Pointer table with numels[i] FP32 elements at entry i",
+          "alias_of": "input:weights"
+        },
+        {
+          "name": "new_m_states",
+          "dtype": "fp32",
+          "shape": [
+            "tensor_count"
+          ],
+          "layout": "pointer_array",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required",
+          "desc": "Pointer table with numels[i] FP32 elements at entry i",
+          "alias_of": "input:m_states"
+        },
+        {
+          "name": "new_v_states",
+          "dtype": "fp32",
+          "shape": [
+            "tensor_count"
+          ],
+          "layout": "pointer_array",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required",
+          "desc": "Pointer table with numels[i] FP32 elements at entry i",
+          "alias_of": "input:v_states"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "tensor_count",
+        "step"
+      ],
+      "params": [],
+      "impl": {
+        "function": "adamw_clip_update_multi_f32",
+        "c_declaration": "void adamw_clip_update_multi_f32(float *const *grads, float *const *weights, float *const *m_states, float *const *v_states, const size_t *numels, int tensor_count, float lr, float beta1, float beta2, float eps, float weight_decay, float max_grad_norm, int step);",
+        "sources": [
+          "src/kernels/optimizer_kernels.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "grads",
+            "cast": "float *const *",
+            "source": "activation:grads",
+            "ports": [
+              "input:grads",
+              "output:new_grads"
+            ]
+          },
+          {
+            "name": "weights",
+            "cast": "float *const *",
+            "source": "activation:weights",
+            "ports": [
+              "input:weights",
+              "output:new_weights"
+            ]
+          },
+          {
+            "name": "m_states",
+            "cast": "float *const *",
+            "source": "activation:m_states",
+            "ports": [
+              "input:m_states",
+              "output:new_m_states"
+            ]
+          },
+          {
+            "name": "v_states",
+            "cast": "float *const *",
+            "source": "activation:v_states",
+            "ports": [
+              "input:v_states",
+              "output:new_v_states"
+            ]
+          },
+          {
+            "name": "numels",
+            "cast": "const size_t *",
+            "source": "activation:numels",
+            "ports": [
+              "input:numels"
+            ]
+          },
+          {
+            "name": "tensor_count",
+            "source": "dim:tensor_count"
+          },
+          {
+            "name": "lr",
+            "source": "runtime:lr"
+          },
+          {
+            "name": "beta1",
+            "source": "runtime:beta1"
+          },
+          {
+            "name": "beta2",
+            "source": "runtime:beta2"
+          },
+          {
+            "name": "eps",
+            "source": "runtime:eps"
+          },
+          {
+            "name": "weight_decay",
+            "source": "runtime:weight_decay"
+          },
+          {
+            "name": "max_grad_norm",
+            "source": "runtime:max_grad_norm"
+          },
+          {
+            "name": "step",
+            "source": "dim:step"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_buffers_leaf_replay.py"
+        ],
+        "oracle": "Independent buffer reference in tests/test_v8_buffers_leaf_replay.py::test_buffers_leaf[adamw_clip_update_multi_f32]"
+      },
+      "name": "adamw_clip_update_multi_f32",
+      "_source_file": "adamw_clip_update_multi_f32.json"
     },
     {
       "id": "adamw_update_bf16",
@@ -65926,6 +66183,121 @@
       "_source_file": "ck_fp32_to_fp16_avx.json"
     },
     {
+      "id": "ck_fp32_to_fp16_inplace",
+      "op": "convert",
+      "operation_interface": "convert.ck_fp32_to_fp16_inplace.v1",
+      "variant": "ck_fp32_to_fp16_inplace",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_fp32_to_fp16_inplace",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp16"
+      },
+      "inputs": [
+        {
+          "name": "data",
+          "dtype": "u8",
+          "shape": [
+            "4 * n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required",
+          "desc": "n FP32 values"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "new_data",
+          "dtype": "u8",
+          "shape": [
+            "4 * n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required",
+          "alias_of": "input:data",
+          "desc": "n FP16 values in the first 2*n bytes with the trailing bytes preserved"
+        }
+      ],
+      "weights": [],
+      "scratch": [
+        {
+          "name": "scratch",
+          "dtype": "fp16",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "2 * n",
+          "alignment": 2,
+          "lifetime": "kernel_call"
+        }
+      ],
+      "dims": [
+        "n"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_fp32_to_fp16_inplace",
+        "c_declaration": "void ck_fp32_to_fp16_inplace(float *data, void *scratch, int n);",
+        "sources": [
+          "src/kernels/fp16_convert.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "data",
+            "cast": "float *",
+            "source": "activation:data",
+            "ports": [
+              "input:data",
+              "output:new_data"
+            ]
+          },
+          {
+            "name": "scratch",
+            "cast": "void *",
+            "source": "scratch:scratch"
+          },
+          {
+            "name": "n",
+            "source": "dim:n"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_buffers_leaf_replay.py"
+        ],
+        "oracle": "Independent buffer reference in tests/test_v8_buffers_leaf_replay.py::test_buffers_leaf[ck_fp32_to_fp16_inplace]"
+      },
+      "name": "ck_fp32_to_fp16_inplace",
+      "_source_file": "ck_fp32_to_fp16_inplace.json"
+    },
+    {
       "id": "ck_fp32_to_fp16_row",
       "op": "cast",
       "operation_interface": "cast.vector.fp32.fp16.v1",
@@ -81816,6 +82188,108 @@
       "description": "Decode a whole number of 32-element blocks. n_elements is the logical FP32 length.",
       "name": "dequant_q8_0_row",
       "_source_file": "dequant_q8_0_row.json"
+    },
+    {
+      "id": "dequant_row",
+      "op": "dequantize",
+      "operation_interface": "dequantize.dequant_row.v1",
+      "variant": "dequant_row",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "dequant_row",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q4_0",
+        "activation": "int32",
+        "output": "fp32"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "dst",
+          "dtype": "fp32",
+          "shape": [
+            "n_elements"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "src",
+          "dtype": "q4_0",
+          "shape": [
+            "n_elements"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "n_elements"
+      ],
+      "params": [],
+      "impl": {
+        "function": "dequant_row",
+        "c_declaration": "void dequant_row(CKDataType dtype, const void *src, float *dst, size_t n_elements);",
+        "sources": [
+          "src/kernels/dequant_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "dtype",
+            "source": "const:5"
+          },
+          {
+            "name": "src",
+            "cast": "const void *",
+            "source": "weight:src",
+            "ports": [
+              "weight:src"
+            ]
+          },
+          {
+            "name": "dst",
+            "cast": "float *",
+            "source": "output:dst",
+            "ports": [
+              "output:dst"
+            ]
+          },
+          {
+            "name": "n_elements",
+            "source": "dim:n_elements"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_buffers_leaf_replay.py"
+        ],
+        "oracle": "Independent buffer reference in tests/test_v8_buffers_leaf_replay.py::test_buffers_leaf[dequant_row]"
+      },
+      "name": "dequant_row",
+      "_source_file": "dequant_row.json"
     },
     {
       "id": "dequantize_row_nvfp4",
@@ -146001,6 +146475,252 @@
       "_source_file": "gradient_accumulate_f32.json"
     },
     {
+      "id": "gradient_accumulate_multi_f32",
+      "op": "gradient_accumulate",
+      "operation_interface": "gradient_accumulate.gradient_accumulate_multi_f32.v1",
+      "variant": "gradient_accumulate_multi_f32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gradient_accumulate_multi_f32",
+        "phases": [
+          "backward"
+        ]
+      },
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "dsts",
+          "dtype": "fp32",
+          "shape": [
+            "tensor_count"
+          ],
+          "layout": "pointer_array",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required",
+          "desc": "Pointer table with numels[i] FP32 elements at entry i"
+        },
+        {
+          "name": "srcs",
+          "dtype": "fp32",
+          "shape": [
+            "tensor_count"
+          ],
+          "layout": "pointer_array",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required",
+          "desc": "Pointer table with numels[i] FP32 elements at entry i"
+        },
+        {
+          "name": "numels",
+          "dtype": "size_t",
+          "shape": [
+            "tensor_count"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "new_dsts",
+          "dtype": "fp32",
+          "shape": [
+            "tensor_count"
+          ],
+          "layout": "pointer_array",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required",
+          "desc": "Pointer table with numels[i] FP32 elements at entry i",
+          "alias_of": "input:dsts"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "tensor_count"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gradient_accumulate_multi_f32",
+        "c_declaration": "void gradient_accumulate_multi_f32(float *const *dsts, const float *const *srcs, const size_t *numels, int tensor_count);",
+        "sources": [
+          "src/kernels/optimizer_kernels.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "dsts",
+            "cast": "float *const *",
+            "source": "activation:dsts",
+            "ports": [
+              "input:dsts",
+              "output:new_dsts"
+            ]
+          },
+          {
+            "name": "srcs",
+            "cast": "const float *const *",
+            "source": "activation:srcs",
+            "ports": [
+              "input:srcs"
+            ]
+          },
+          {
+            "name": "numels",
+            "cast": "const size_t *",
+            "source": "activation:numels",
+            "ports": [
+              "input:numels"
+            ]
+          },
+          {
+            "name": "tensor_count",
+            "source": "dim:tensor_count"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_buffers_leaf_replay.py"
+        ],
+        "oracle": "Independent buffer reference in tests/test_v8_buffers_leaf_replay.py::test_buffers_leaf[gradient_accumulate_multi_f32]"
+      },
+      "name": "gradient_accumulate_multi_f32",
+      "_source_file": "gradient_accumulate_multi_f32.json"
+    },
+    {
+      "id": "gradient_clip_norm_bf16",
+      "op": "gradient_clip_norm",
+      "operation_interface": "gradient_clip_norm.gradient_clip_norm_bf16.v1",
+      "variant": "gradient_clip_norm_bf16",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gradient_clip_norm_bf16",
+        "phases": [
+          "backward"
+        ]
+      },
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "grad",
+          "dtype": "bf16",
+          "shape": [
+            "numel"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "fp32",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "new_grad",
+          "dtype": "bf16",
+          "shape": [
+            "numel"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required",
+          "alias_of": "input:grad"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "numel"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gradient_clip_norm_bf16",
+        "c_declaration": "float gradient_clip_norm_bf16(uint16_t *grad, size_t numel, float max_norm);",
+        "sources": [
+          "src/kernels/optimizer_kernels_bf16.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "grad",
+            "cast": "uint16_t *",
+            "source": "activation:grad",
+            "ports": [
+              "input:grad",
+              "output:new_grad"
+            ]
+          },
+          {
+            "name": "numel",
+            "source": "dim:numel"
+          },
+          {
+            "name": "max_norm",
+            "source": "runtime:max_norm"
+          }
+        ],
+        "scalar_result": "float"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_buffers_leaf_replay.py"
+        ],
+        "oracle": "Independent buffer reference in tests/test_v8_buffers_leaf_replay.py::test_buffers_leaf[gradient_clip_norm_bf16]"
+      },
+      "name": "gradient_clip_norm_bf16",
+      "_source_file": "gradient_clip_norm_bf16.json"
+    },
+    {
       "id": "gradient_clip_norm_f32",
       "op": "optimizer",
       "variant": "fp32_clip_norm",
@@ -146092,6 +146812,120 @@
       "notes": "FP32 gradient norm clip kernel.",
       "name": "gradient_clip_norm_f32",
       "_source_file": "gradient_clip_norm_f32.json"
+    },
+    {
+      "id": "gradient_global_norm_multi_f32",
+      "op": "gradient_global_norm",
+      "operation_interface": "gradient_global_norm.gradient_global_norm_multi_f32.v1",
+      "variant": "gradient_global_norm_multi_f32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gradient_global_norm_multi_f32",
+        "phases": [
+          "backward"
+        ]
+      },
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "grads",
+          "dtype": "fp32",
+          "shape": [
+            "tensor_count"
+          ],
+          "layout": "pointer_array",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required",
+          "desc": "Pointer table with numels[i] FP32 elements at entry i"
+        },
+        {
+          "name": "numels",
+          "dtype": "size_t",
+          "shape": [
+            "tensor_count"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "fp32",
+          "shape": [
+            1
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "tensor_count"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gradient_global_norm_multi_f32",
+        "c_declaration": "float gradient_global_norm_multi_f32(const float *const *grads, const size_t *numels, int tensor_count);",
+        "sources": [
+          "src/kernels/optimizer_kernels.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "grads",
+            "cast": "const float *const *",
+            "source": "activation:grads",
+            "ports": [
+              "input:grads"
+            ]
+          },
+          {
+            "name": "numels",
+            "cast": "const size_t *",
+            "source": "activation:numels",
+            "ports": [
+              "input:numels"
+            ]
+          },
+          {
+            "name": "tensor_count",
+            "source": "dim:tensor_count"
+          }
+        ],
+        "scalar_result": "float"
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_buffers_leaf_replay.py"
+        ],
+        "oracle": "Independent buffer reference in tests/test_v8_buffers_leaf_replay.py::test_buffers_leaf[gradient_global_norm_multi_f32]"
+      },
+      "name": "gradient_global_norm_multi_f32",
+      "_source_file": "gradient_global_norm_multi_f32.json"
     },
     {
       "id": "gradient_scale_bf16",
@@ -223085,6 +223919,404 @@
       "_source_file": "rmsnorm_forward_fp64_sum.json"
     },
     {
+      "id": "rmsnorm_forward_int4",
+      "op": "rmsnorm",
+      "operation_interface": "rmsnorm.rmsnorm_forward_int4.v1",
+      "variant": "rmsnorm_forward_int4",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "rmsnorm_forward_int4",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "int4",
+        "output": "int4"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "u8",
+          "shape": [
+            "(tokens * aligned_embed_dim + 1) / 2"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "u8",
+          "shape": [
+            "(tokens * aligned_embed_dim + 1) / 2"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "rstd_cache",
+          "dtype": "fp32",
+          "shape": [
+            "tokens"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "gamma",
+          "dtype": "fp32",
+          "shape": [
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "scratch_input",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * tokens * aligned_embed_dim",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        },
+        {
+          "name": "scratch_output",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * tokens * aligned_embed_dim",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        }
+      ],
+      "dims": [
+        "tokens",
+        "d_model",
+        "aligned_embed_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "rmsnorm_forward_int4",
+        "c_declaration": "void rmsnorm_forward_int4(const uint8_t *input, const float *gamma, uint8_t *output, float *rstd_cache, int tokens, int d_model, int aligned_embed_dim, float eps, float *scratch_input, float *scratch_output);",
+        "sources": [
+          "src/kernels/rmsnorm_kernels_int4.c",
+          "src/kernels/rmsnorm_kernels.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "cast": "const uint8_t *",
+            "source": "activation:input",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "gamma",
+            "cast": "const float *",
+            "source": "weight:gamma",
+            "ports": [
+              "weight:gamma"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "uint8_t *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "rstd_cache",
+            "cast": "float *",
+            "source": "output:rstd_cache",
+            "ports": [
+              "output:rstd_cache"
+            ]
+          },
+          {
+            "name": "tokens",
+            "source": "dim:tokens"
+          },
+          {
+            "name": "d_model",
+            "source": "dim:d_model"
+          },
+          {
+            "name": "aligned_embed_dim",
+            "source": "dim:aligned_embed_dim"
+          },
+          {
+            "name": "eps",
+            "source": "runtime:eps"
+          },
+          {
+            "name": "scratch_input",
+            "cast": "float *",
+            "source": "scratch:scratch_input"
+          },
+          {
+            "name": "scratch_output",
+            "cast": "float *",
+            "source": "scratch:scratch_output"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_buffers_leaf_replay.py"
+        ],
+        "oracle": "Independent buffer reference in tests/test_v8_buffers_leaf_replay.py::test_buffers_leaf[rmsnorm_forward_int4]"
+      },
+      "name": "rmsnorm_forward_int4",
+      "_source_file": "rmsnorm_forward_int4.json"
+    },
+    {
+      "id": "rmsnorm_forward_int8",
+      "op": "rmsnorm",
+      "operation_interface": "rmsnorm.rmsnorm_forward_int8.v1",
+      "variant": "rmsnorm_forward_int8",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "rmsnorm_forward_int8",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "int8",
+        "output": "int8"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "i8",
+          "shape": [
+            "tokens",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "i8",
+          "shape": [
+            "tokens",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "rstd_cache",
+          "dtype": "fp32",
+          "shape": [
+            "tokens"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "gamma",
+          "dtype": "fp32",
+          "shape": [
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "scratch_input",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * tokens * aligned_embed_dim",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        },
+        {
+          "name": "scratch_output",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "aligned_embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * tokens * aligned_embed_dim",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        }
+      ],
+      "dims": [
+        "tokens",
+        "d_model",
+        "aligned_embed_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "rmsnorm_forward_int8",
+        "c_declaration": "void rmsnorm_forward_int8(const int8_t *input, const float *gamma, int8_t *output, float *rstd_cache, int tokens, int d_model, int aligned_embed_dim, float eps, float *scratch_input, float *scratch_output);",
+        "sources": [
+          "src/kernels/rmsnorm_kernels_int8.c",
+          "src/kernels/rmsnorm_kernels.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "cast": "const int8_t *",
+            "source": "activation:input",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "gamma",
+            "cast": "const float *",
+            "source": "weight:gamma",
+            "ports": [
+              "weight:gamma"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "int8_t *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "rstd_cache",
+            "cast": "float *",
+            "source": "output:rstd_cache",
+            "ports": [
+              "output:rstd_cache"
+            ]
+          },
+          {
+            "name": "tokens",
+            "source": "dim:tokens"
+          },
+          {
+            "name": "d_model",
+            "source": "dim:d_model"
+          },
+          {
+            "name": "aligned_embed_dim",
+            "source": "dim:aligned_embed_dim"
+          },
+          {
+            "name": "eps",
+            "source": "runtime:eps"
+          },
+          {
+            "name": "scratch_input",
+            "cast": "float *",
+            "source": "scratch:scratch_input"
+          },
+          {
+            "name": "scratch_output",
+            "cast": "float *",
+            "source": "scratch:scratch_output"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_buffers_leaf_replay.py"
+        ],
+        "oracle": "Independent buffer reference in tests/test_v8_buffers_leaf_replay.py::test_buffers_leaf[rmsnorm_forward_int8]"
+      },
+      "name": "rmsnorm_forward_int8",
+      "_source_file": "rmsnorm_forward_int8.json"
+    },
+    {
       "tests": {
         "unit": [
           "tests/test_v8_circuit_providers.py"
@@ -281480,6 +282712,131 @@
       "notes": "Build merged vision position IDs for 2D M-RoPE style encoders.",
       "name": "vision_position_ids_2d_merge",
       "_source_file": "vision_position_ids_2d_merge.json"
+    },
+    {
+      "id": "weighted_sum_f32",
+      "op": "weighted_sum",
+      "operation_interface": "weighted_sum.weighted_sum_f32.v1",
+      "variant": "weighted_sum_f32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "weighted_sum_f32",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "vectors",
+          "dtype": "fp32",
+          "shape": [
+            "k",
+            "n"
+          ],
+          "layout": "pointer_array",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required",
+          "desc": "One pointer per vector, length n"
+        },
+        {
+          "name": "weights",
+          "dtype": "fp32",
+          "shape": [
+            "k"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "y",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "k",
+        "n"
+      ],
+      "params": [],
+      "impl": {
+        "function": "weighted_sum_f32",
+        "c_declaration": "void weighted_sum_f32(float *y, const float **vectors, const float *weights, int k, int n);",
+        "sources": [
+          "src/kernels/axpy_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "y",
+            "cast": "float *",
+            "source": "output:y",
+            "ports": [
+              "output:y"
+            ]
+          },
+          {
+            "name": "vectors",
+            "cast": "const float **",
+            "source": "activation:vectors",
+            "ports": [
+              "input:vectors"
+            ]
+          },
+          {
+            "name": "weights",
+            "cast": "const float *",
+            "source": "activation:weights",
+            "ports": [
+              "input:weights"
+            ]
+          },
+          {
+            "name": "k",
+            "source": "dim:k"
+          },
+          {
+            "name": "n",
+            "source": "dim:n"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_buffers_leaf_replay.py"
+        ],
+        "oracle": "Independent buffer reference in tests/test_v8_buffers_leaf_replay.py::test_buffers_leaf[weighted_sum_f32]"
+      },
+      "name": "weighted_sum_f32",
+      "_source_file": "weighted_sum_f32.json"
     },
     {
       "id": "wide_read_rms_checked",

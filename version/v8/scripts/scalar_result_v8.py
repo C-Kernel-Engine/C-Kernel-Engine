@@ -9,12 +9,25 @@ def valid_scalar_result(kernel):
     scalar = kernel["call_abi"].get("scalar_result")
     impl = kernel.get("impl", {})
     outputs = kernel.get("outputs", [])
+    # A scalar-returning update can also mutate a bound tensor in place.
+    # Every additional output must share one writable argument with its input.
+    inputs = {"input:" + port["name"]: port for port in kernel.get("inputs", [])}
+    for port in outputs[1:]:
+        alias = port.get("alias_of")
+        source = inputs.get(alias)
+        if (not source or port.get("name") == "result" or port.get("access") != "write"
+                or any(port.get(k) != source.get(k) for k in ("dtype", "shape", "layout"))
+                or not any(arg.get("ports") == [alias, "output:" + port["name"]]
+                           and arg.get("cast", "").endswith("*")
+                           and not arg["cast"].startswith("const ")
+                           for arg in kernel["call_abi"]["params"])):
+            return False
     return (isinstance(scalar, str) and scalar in SCALAR_DTYPES
             and kernel.get("selection", {}).get("status") == "diagnostic"
             and (scalar not in ("bool", "const char *") or not kernel["call_abi"]["params"])
             and impl.get("function")
             and impl.get("c_declaration", "").startswith(f"{scalar} {impl['function']}(")
-            and len(outputs) == 1 and outputs[0].get("name") == "result"
+            and bool(outputs) and outputs[0].get("name") == "result"
             and outputs[0].get("dtype") == SCALAR_DTYPES[scalar]
             and outputs[0].get("shape") == [1] and outputs[0].get("access") == "write"
             and not outputs[0].get("alias_of")
