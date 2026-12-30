@@ -377,40 +377,15 @@
       }
     },
     "src/kernels/fused/attention_mlp_fused.c": {
-      "attention_mlp_fused_fp32": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void attention_mlp_fused_fp32(const float *q, const float *k_cache, const float *v_cache, int seq_len, int num_heads, int num_kv_heads, int head_dim, float attn_scale, const float *wo, const float *residual_1, const float *rms_weight, float eps, const float *w_gate, const float *w_up, const float *w_down, int embed_dim, int intermediate_dim, float *hidden_out);"
-      },
       "attention_mlp_fused_q4k": {
         "role": "compute",
         "target": "haswell",
         "prototype": "void attention_mlp_fused_q4k(const float *q, const float *k_cache, const float *v_cache, int seq_len, int num_heads, int num_kv_heads, int head_dim, float attn_scale, const void *wo, const float *residual_1, const float *rms_weight, float eps, const void *w_gate, const void *w_up, const void *w_down, int embed_dim, int intermediate_dim, float *hidden_out);"
       },
-      "attention_mlp_separate_fp32": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void attention_mlp_separate_fp32(const float *q, const float *k_cache, const float *v_cache, int seq_len, int num_heads, int num_kv_heads, int head_dim, float attn_scale, const float *wo, const float *residual_1, const float *rms_weight, float eps, const float *w_gate, const float *w_up, const float *w_down, int embed_dim, int intermediate_dim, float *attn_out_buf, float *hidden_after_attn_buf, float *normed_buf, float *gate_buf, float *up_buf, float *mlp_out_buf, float *hidden_out);"
-      },
       "layer_fused_attn_mlp_qkv_q4k": {
         "role": "compute",
         "target": "haswell",
         "prototype": "void layer_fused_attn_mlp_qkv_q4k(const float *q, const float *k_cache, const float *v_cache, int seq_len, float attn_scale, const void *wo, const float *rms_weight_mlp, const void *w_gate, const void *w_up, const void *w_down, const float *rms_weight_attn, const void *wq_next, const void *wk_next, const void *wv_next, const float *residual_in, int embed_dim, int intermediate_dim, int num_heads, int num_kv_heads, int head_dim, float eps, float *q_next, float *k_next, float *v_next, float *hidden_out);"
-      },
-      "mlp_fused_fp32_v2": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void mlp_fused_fp32_v2(const float *hidden_in, const float *rms_weight, float eps, const float *w_gate, const float *w_up, const float *w_down, int embed_dim, int intermediate_dim, float *hidden_out);"
-      },
-      "mlp_fused_fp32_v3": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void mlp_fused_fp32_v3(const float *hidden_in, const float *rms_weight, float eps, const float *w_gate, const float *w_up, const float *w_down, int embed_dim, int intermediate_dim, float *hidden_out);"
-      },
-      "mlp_separate_fp32": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void mlp_separate_fp32(const float *hidden_in, const float *rms_weight, float eps, const float *w_gate, const float *w_up, const float *w_down, float *normed_buf, float *gate_buf, float *up_buf, int embed_dim, int intermediate_dim, float *hidden_out);"
       }
     },
     "src/kernels/fused/gemv_fused_quant_bias.c": {
@@ -486,16 +461,6 @@
       }
     },
     "src/kernels/fused/prefill_fused_gemm.c": {
-      "fused_mlp_swiglu_prefill": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void fused_mlp_swiglu_prefill(const float *x, const float *W_gate, const float *W_up, const float *W_down, float *output, int seq_len, int hidden, int intermediate, float *scratch);"
-      },
-      "fused_mlp_swiglu_prefill_bias": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void fused_mlp_swiglu_prefill_bias(const float *x, const float *W_gate, const float *W_up, const float *W_down, const float *B_gate, const float *B_up, const float *B_down, float *output, int seq_len, int hidden, int intermediate, float *scratch);"
-      },
       "fused_mlp_swiglu_prefill_w1w2_quant": {
         "role": "compute",
         "target": "haswell",
@@ -532,13 +497,6 @@
         "role": "compute",
         "target": "haswell",
         "prototype": "void rmsnorm_q8_k_fused(const float *input, const float *gamma, void *vy, int tokens, int d_model, int aligned_embed_dim, float eps);"
-      }
-    },
-    "src/kernels/geglu_kernels.c": {
-      "geglu_forward_exact": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void geglu_forward_exact(const float *x, float *out, int tokens, int dim);"
       }
     },
     "src/kernels/gemm_batch_int8.c": {
@@ -1294,52 +1252,6 @@
         "role": "planning",
         "target": "haswell",
         "prototype": "int layernorm_rows_checked_workspace(size_t rows, size_t channels, size_t *elements);"
-      }
-    },
-    "src/kernels/mlp_fused_decode.c": {
-      "fused_mlp_swiglu_decode": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void fused_mlp_swiglu_decode(const float *x, const float *W_gate, const float *W_up, const float *W_down, const float *b_gate, const float *b_up, const float *b_down, float *output, int D, int Hff);"
-      },
-      "fused_mlp_swiglu_decode_tiled": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void fused_mlp_swiglu_decode_tiled(const float *x, const float *W_gate, const float *W_up, const float *W_down, const float *b_gate, const float *b_up, const float *b_down, float *output, int D, int Hff);"
-      },
-      "fused_mlp_swiglu_decode_v2": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void fused_mlp_swiglu_decode_v2(const float *x, const float *W_gate, const float *W_up, const float *W_down, const float *b_gate, const float *b_up, const float *b_down, float *output, int D, int Hff);"
-      }
-    },
-    "src/kernels/mlp_kernels.c": {
-      "fc1_backward_kernel": {
-        "role": "backward",
-        "target": "haswell",
-        "prototype": "void fc1_backward_kernel(const float *d_output, const float *fc1_input, const float *W_fc1, float *d_input, float *d_W_fc1, float *d_b_fc1, int T, int aligned_in, int aligned_out, int num_threads);"
-      },
-      "mlp_token_parallel": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void mlp_token_parallel(const float *input, const float *W_fc1, const float *b_fc1, const float *W_fc2, const float *b_fc2, float *fc1_output, float *output, int T, int aligned_dim, int num_threads);"
-      },
-      "mlp_token_parallel_exact": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void mlp_token_parallel_exact(const float *input, const float *W_fc1, const float *b_fc1, const float *W_fc2, const float *b_fc2, float *fc1_output, float *output, int T, int aligned_dim, int num_threads);"
-      }
-    },
-    "src/kernels/mlp_kernels_bf16.c": {
-      "mlp_token_parallel_bf16": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void mlp_token_parallel_bf16(const uint16_t *input, const uint16_t *W_fc1, const uint16_t *b_fc1, const uint16_t *W_fc2, const uint16_t *b_fc2, float *fc1_output, float *output, int T, int aligned_dim, int num_threads, float *scratch_bias1_f, float *scratch_bias2_f, uint16_t *scratch_fc1_bf16);"
-      },
-      "mlp_token_parallel_bf16_fp32act": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void mlp_token_parallel_bf16_fp32act(const uint16_t *input, const uint16_t *W_fc1, const uint16_t *b_fc1, const uint16_t *W_fc2, const uint16_t *b_fc2, float *fc1_output, float *output, int T, int aligned_dim, int num_threads, float *scratch_input_f, float *scratch_bias1_f, float *scratch_bias2_f, uint16_t *scratch_fc1_bf16);"
       }
     },
     "src/kernels/optimizer_kernels.c": {

@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 1284,
+      "total": 1300,
       "by_op": {
         "activation_train_bf16_backward": 1,
         "activation_train_bf16_forward": 1,
@@ -45,6 +45,7 @@
         "attention_decode_append_checked": 3,
         "attention_full_token_major_checked": 2,
         "attention_last_query_prob_trace": 1,
+        "attention_mlp": 2,
         "attention_projection": 1,
         "attention_ranges_checked": 6,
         "attention_relative_ranges_checked": 1,
@@ -207,7 +208,7 @@
         "gated_fir_checked": 1,
         "gated_shared_swiglu_expert_mlp": 6,
         "gather_rows_bf16_checked": 2,
-        "geglu": 7,
+        "geglu": 8,
         "geglu_backward_bf16_mixed": 1,
         "geglu_tanh_bf16_checked": 1,
         "gelu": 15,
@@ -288,6 +289,7 @@
         "layout_convert": 2,
         "layout_transform": 3,
         "leaky_relu_strided_checked": 1,
+        "linear": 1,
         "linear_rows_backward_train_f32": 1,
         "linear_rows_bf16_checked": 6,
         "linear_rows_bf16_train_bias_forward": 1,
@@ -332,6 +334,7 @@
         "mla_kv_cache_batch_store": 1,
         "mla_kv_cache_store": 1,
         "mla_yarn_step_checked": 1,
+        "mlp": 12,
         "mlp_token_parallel_bf16_backward_mixed": 1,
         "moe_accumulate": 1,
         "moe_relu2_expert_mlp": 4,
@@ -30686,6 +30689,732 @@
       },
       "name": "attention_last_query_prob_trace_f32",
       "_source_file": "attention_last_query_prob_trace_f32.json"
+    },
+    {
+      "id": "attention_mlp_fused_fp32",
+      "op": "attention_mlp",
+      "operation_interface": "attention_mlp.attention_mlp_fused_fp32.v1",
+      "variant": "attention_mlp_fused_fp32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "attention_mlp_fused_fp32",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "q",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "k_cache",
+          "dtype": "fp32",
+          "shape": [
+            "seq_len",
+            "num_kv_heads",
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "v_cache",
+          "dtype": "fp32",
+          "shape": [
+            "seq_len",
+            "num_kv_heads",
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "residual_1",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "hidden_out",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "wo",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim",
+            "num_heads",
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "rms_weight",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "w_gate",
+          "dtype": "fp32",
+          "shape": [
+            "intermediate_dim",
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "w_up",
+          "dtype": "fp32",
+          "shape": [
+            "intermediate_dim",
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "w_down",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim",
+            "intermediate_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "seq_len",
+        "num_heads",
+        "num_kv_heads",
+        "head_dim",
+        "embed_dim",
+        "intermediate_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "attention_mlp_fused_fp32",
+        "c_declaration": "void attention_mlp_fused_fp32(const float *q, const float *k_cache, const float *v_cache, int seq_len, int num_heads, int num_kv_heads, int head_dim, float attn_scale, const float *wo, const float *residual_1, const float *rms_weight, float eps, const float *w_gate, const float *w_up, const float *w_down, int embed_dim, int intermediate_dim, float *hidden_out);",
+        "sources": [
+          "src/kernels/fused/attention_mlp_fused.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "q",
+            "cast": "const float *",
+            "source": "activation:q",
+            "ports": [
+              "input:q"
+            ]
+          },
+          {
+            "name": "k_cache",
+            "cast": "const float *",
+            "source": "activation:k_cache",
+            "ports": [
+              "input:k_cache"
+            ]
+          },
+          {
+            "name": "v_cache",
+            "cast": "const float *",
+            "source": "activation:v_cache",
+            "ports": [
+              "input:v_cache"
+            ]
+          },
+          {
+            "name": "seq_len",
+            "source": "dim:seq_len"
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:num_heads"
+          },
+          {
+            "name": "num_kv_heads",
+            "source": "dim:num_kv_heads"
+          },
+          {
+            "name": "head_dim",
+            "source": "dim:head_dim"
+          },
+          {
+            "name": "attn_scale",
+            "source": "runtime:attn_scale"
+          },
+          {
+            "name": "wo",
+            "cast": "const float *",
+            "source": "weight:wo",
+            "ports": [
+              "weight:wo"
+            ]
+          },
+          {
+            "name": "residual_1",
+            "cast": "const float *",
+            "source": "activation:residual_1",
+            "ports": [
+              "input:residual_1"
+            ]
+          },
+          {
+            "name": "rms_weight",
+            "cast": "const float *",
+            "source": "weight:rms_weight",
+            "ports": [
+              "weight:rms_weight"
+            ]
+          },
+          {
+            "name": "eps",
+            "source": "runtime:eps"
+          },
+          {
+            "name": "w_gate",
+            "cast": "const float *",
+            "source": "weight:w_gate",
+            "ports": [
+              "weight:w_gate"
+            ]
+          },
+          {
+            "name": "w_up",
+            "cast": "const float *",
+            "source": "weight:w_up",
+            "ports": [
+              "weight:w_up"
+            ]
+          },
+          {
+            "name": "w_down",
+            "cast": "const float *",
+            "source": "weight:w_down",
+            "ports": [
+              "weight:w_down"
+            ]
+          },
+          {
+            "name": "embed_dim",
+            "source": "dim:embed_dim"
+          },
+          {
+            "name": "intermediate_dim",
+            "source": "dim:intermediate_dim"
+          },
+          {
+            "name": "hidden_out",
+            "cast": "float *",
+            "source": "output:hidden_out",
+            "ports": [
+              "output:hidden_out"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_feedforward_leaf_replay.py"
+        ],
+        "oracle": "Independent feedforward reference in tests/test_v8_feedforward_leaf_replay.py::test_feedforward_leaf[attention_mlp_fused_fp32]"
+      },
+      "name": "attention_mlp_fused_fp32",
+      "_source_file": "attention_mlp_fused_fp32.json"
+    },
+    {
+      "id": "attention_mlp_separate_fp32",
+      "op": "attention_mlp",
+      "operation_interface": "attention_mlp.attention_mlp_separate_fp32.v1",
+      "variant": "attention_mlp_separate_fp32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "attention_mlp_separate_fp32",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "q",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "k_cache",
+          "dtype": "fp32",
+          "shape": [
+            "seq_len",
+            "num_kv_heads",
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "v_cache",
+          "dtype": "fp32",
+          "shape": [
+            "seq_len",
+            "num_kv_heads",
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "residual_1",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "hidden_out",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "wo",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim",
+            "num_heads",
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "rms_weight",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "w_gate",
+          "dtype": "fp32",
+          "shape": [
+            "intermediate_dim",
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "w_up",
+          "dtype": "fp32",
+          "shape": [
+            "intermediate_dim",
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "w_down",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim",
+            "intermediate_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "attn_out_buf",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * num_heads * head_dim",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        },
+        {
+          "name": "hidden_after_attn_buf",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * embed_dim",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        },
+        {
+          "name": "normed_buf",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * embed_dim",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        },
+        {
+          "name": "gate_buf",
+          "dtype": "fp32",
+          "shape": [
+            "intermediate_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * intermediate_dim",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        },
+        {
+          "name": "up_buf",
+          "dtype": "fp32",
+          "shape": [
+            "intermediate_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * intermediate_dim",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        },
+        {
+          "name": "mlp_out_buf",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * embed_dim",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        }
+      ],
+      "dims": [
+        "seq_len",
+        "num_heads",
+        "num_kv_heads",
+        "head_dim",
+        "embed_dim",
+        "intermediate_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "attention_mlp_separate_fp32",
+        "c_declaration": "void attention_mlp_separate_fp32(const float *q, const float *k_cache, const float *v_cache, int seq_len, int num_heads, int num_kv_heads, int head_dim, float attn_scale, const float *wo, const float *residual_1, const float *rms_weight, float eps, const float *w_gate, const float *w_up, const float *w_down, int embed_dim, int intermediate_dim, float *attn_out_buf, float *hidden_after_attn_buf, float *normed_buf, float *gate_buf, float *up_buf, float *mlp_out_buf, float *hidden_out);",
+        "sources": [
+          "src/kernels/fused/attention_mlp_fused.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "q",
+            "cast": "const float *",
+            "source": "activation:q",
+            "ports": [
+              "input:q"
+            ]
+          },
+          {
+            "name": "k_cache",
+            "cast": "const float *",
+            "source": "activation:k_cache",
+            "ports": [
+              "input:k_cache"
+            ]
+          },
+          {
+            "name": "v_cache",
+            "cast": "const float *",
+            "source": "activation:v_cache",
+            "ports": [
+              "input:v_cache"
+            ]
+          },
+          {
+            "name": "seq_len",
+            "source": "dim:seq_len"
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:num_heads"
+          },
+          {
+            "name": "num_kv_heads",
+            "source": "dim:num_kv_heads"
+          },
+          {
+            "name": "head_dim",
+            "source": "dim:head_dim"
+          },
+          {
+            "name": "attn_scale",
+            "source": "runtime:attn_scale"
+          },
+          {
+            "name": "wo",
+            "cast": "const float *",
+            "source": "weight:wo",
+            "ports": [
+              "weight:wo"
+            ]
+          },
+          {
+            "name": "residual_1",
+            "cast": "const float *",
+            "source": "activation:residual_1",
+            "ports": [
+              "input:residual_1"
+            ]
+          },
+          {
+            "name": "rms_weight",
+            "cast": "const float *",
+            "source": "weight:rms_weight",
+            "ports": [
+              "weight:rms_weight"
+            ]
+          },
+          {
+            "name": "eps",
+            "source": "runtime:eps"
+          },
+          {
+            "name": "w_gate",
+            "cast": "const float *",
+            "source": "weight:w_gate",
+            "ports": [
+              "weight:w_gate"
+            ]
+          },
+          {
+            "name": "w_up",
+            "cast": "const float *",
+            "source": "weight:w_up",
+            "ports": [
+              "weight:w_up"
+            ]
+          },
+          {
+            "name": "w_down",
+            "cast": "const float *",
+            "source": "weight:w_down",
+            "ports": [
+              "weight:w_down"
+            ]
+          },
+          {
+            "name": "embed_dim",
+            "source": "dim:embed_dim"
+          },
+          {
+            "name": "intermediate_dim",
+            "source": "dim:intermediate_dim"
+          },
+          {
+            "name": "attn_out_buf",
+            "cast": "float *",
+            "source": "scratch:attn_out_buf"
+          },
+          {
+            "name": "hidden_after_attn_buf",
+            "cast": "float *",
+            "source": "scratch:hidden_after_attn_buf"
+          },
+          {
+            "name": "normed_buf",
+            "cast": "float *",
+            "source": "scratch:normed_buf"
+          },
+          {
+            "name": "gate_buf",
+            "cast": "float *",
+            "source": "scratch:gate_buf"
+          },
+          {
+            "name": "up_buf",
+            "cast": "float *",
+            "source": "scratch:up_buf"
+          },
+          {
+            "name": "mlp_out_buf",
+            "cast": "float *",
+            "source": "scratch:mlp_out_buf"
+          },
+          {
+            "name": "hidden_out",
+            "cast": "float *",
+            "source": "output:hidden_out",
+            "ports": [
+              "output:hidden_out"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_feedforward_leaf_replay.py"
+        ],
+        "oracle": "Independent feedforward reference in tests/test_v8_feedforward_leaf_replay.py::test_feedforward_leaf[attention_mlp_separate_fp32]"
+      },
+      "name": "attention_mlp_separate_fp32",
+      "_source_file": "attention_mlp_separate_fp32.json"
     },
     {
       "id": "attention_ranges_checked_bf16",
@@ -83777,6 +84506,221 @@
       "_source_file": "farskip_swiglu_shared_combine_pytorch_onednn_3_12_bf16_storage.json"
     },
     {
+      "id": "fc1_backward_kernel",
+      "op": "linear",
+      "operation_interface": "linear.fc1_backward_kernel.v1",
+      "variant": "fc1_backward_kernel",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "fc1_backward_kernel",
+        "phases": [
+          "backward"
+        ]
+      },
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "d_output",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "aligned_out"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "fc1_input",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "aligned_in"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_b_fc1",
+          "dtype": "fp32",
+          "shape": [
+            "aligned_out"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "d_input",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "aligned_in"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "d_W_fc1",
+          "dtype": "fp32",
+          "shape": [
+            "aligned_out",
+            "aligned_in"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "new_d_b_fc1",
+          "dtype": "fp32",
+          "shape": [
+            "aligned_out"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required",
+          "alias_of": "input:d_b_fc1"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W_fc1",
+          "dtype": "fp32",
+          "shape": [
+            "aligned_out",
+            "aligned_in"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "T",
+        "aligned_in",
+        "aligned_out",
+        "num_threads"
+      ],
+      "params": [],
+      "impl": {
+        "function": "fc1_backward_kernel",
+        "c_declaration": "void fc1_backward_kernel(const float *d_output, const float *fc1_input, const float *W_fc1, float *d_input, float *d_W_fc1, float *d_b_fc1, int T, int aligned_in, int aligned_out, int num_threads);",
+        "sources": [
+          "src/kernels/mlp_kernels.c",
+          "src/kernels/gemm_kernels.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "d_output",
+            "cast": "const float *",
+            "source": "activation:d_output",
+            "ports": [
+              "input:d_output"
+            ]
+          },
+          {
+            "name": "fc1_input",
+            "cast": "const float *",
+            "source": "activation:fc1_input",
+            "ports": [
+              "input:fc1_input"
+            ]
+          },
+          {
+            "name": "W_fc1",
+            "cast": "const float *",
+            "source": "weight:W_fc1",
+            "ports": [
+              "weight:W_fc1"
+            ]
+          },
+          {
+            "name": "d_input",
+            "cast": "float *",
+            "source": "output:d_input",
+            "ports": [
+              "output:d_input"
+            ]
+          },
+          {
+            "name": "d_W_fc1",
+            "cast": "float *",
+            "source": "output:d_W_fc1",
+            "ports": [
+              "output:d_W_fc1"
+            ]
+          },
+          {
+            "name": "d_b_fc1",
+            "cast": "float *",
+            "source": "activation:d_b_fc1",
+            "ports": [
+              "input:d_b_fc1",
+              "output:new_d_b_fc1"
+            ]
+          },
+          {
+            "name": "T",
+            "source": "dim:T"
+          },
+          {
+            "name": "aligned_in",
+            "source": "dim:aligned_in"
+          },
+          {
+            "name": "aligned_out",
+            "source": "dim:aligned_out"
+          },
+          {
+            "name": "num_threads",
+            "source": "dim:num_threads"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_feedforward_leaf_replay.py"
+        ],
+        "oracle": "Independent feedforward reference in tests/test_v8_feedforward_leaf_replay.py::test_feedforward_leaf[fc1_backward_kernel]"
+      },
+      "name": "fc1_backward_kernel",
+      "_source_file": "fc1_backward_kernel.json"
+    },
+    {
       "id": "feature_concat",
       "op": "feature_concat",
       "variant": "fp32",
@@ -85884,6 +86828,1141 @@
       "notes": "FP32 eight-lane softmax with reciprocal multiplication. Up to 64 experts. Partition into unsorted route slots with a deterministic median-of-three pivot. Preserve unrenormalized mass.",
       "name": "full_softmax_topk_unrenormalized_lanes8_f32_checked",
       "_source_file": "full_softmax_topk_unrenormalized_lanes8_f32_checked.json"
+    },
+    {
+      "id": "fused_mlp_swiglu_decode",
+      "op": "mlp",
+      "operation_interface": "mlp.fused_mlp_swiglu_decode.v1",
+      "variant": "fused_mlp_swiglu_decode",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "fused_mlp_swiglu_decode",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W_gate",
+          "dtype": "fp32",
+          "shape": [
+            "Hff",
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "W_up",
+          "dtype": "fp32",
+          "shape": [
+            "Hff",
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "W_down",
+          "dtype": "fp32",
+          "shape": [
+            "D",
+            "Hff"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "b_gate",
+          "dtype": "fp32",
+          "shape": [
+            "Hff"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "b_up",
+          "dtype": "fp32",
+          "shape": [
+            "Hff"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "b_down",
+          "dtype": "fp32",
+          "shape": [
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "D",
+        "Hff"
+      ],
+      "params": [],
+      "impl": {
+        "function": "fused_mlp_swiglu_decode",
+        "c_declaration": "void fused_mlp_swiglu_decode(const float *x, const float *W_gate, const float *W_up, const float *W_down, const float *b_gate, const float *b_up, const float *b_down, float *output, int D, int Hff);",
+        "sources": [
+          "src/kernels/mlp_fused_decode.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "W_gate",
+            "cast": "const float *",
+            "source": "weight:W_gate",
+            "ports": [
+              "weight:W_gate"
+            ]
+          },
+          {
+            "name": "W_up",
+            "cast": "const float *",
+            "source": "weight:W_up",
+            "ports": [
+              "weight:W_up"
+            ]
+          },
+          {
+            "name": "W_down",
+            "cast": "const float *",
+            "source": "weight:W_down",
+            "ports": [
+              "weight:W_down"
+            ]
+          },
+          {
+            "name": "b_gate",
+            "cast": "const float *",
+            "source": "weight:b_gate",
+            "ports": [
+              "weight:b_gate"
+            ]
+          },
+          {
+            "name": "b_up",
+            "cast": "const float *",
+            "source": "weight:b_up",
+            "ports": [
+              "weight:b_up"
+            ]
+          },
+          {
+            "name": "b_down",
+            "cast": "const float *",
+            "source": "weight:b_down",
+            "ports": [
+              "weight:b_down"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "D",
+            "source": "dim:D"
+          },
+          {
+            "name": "Hff",
+            "source": "dim:Hff"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_feedforward_leaf_replay.py"
+        ],
+        "oracle": "Independent feedforward reference in tests/test_v8_feedforward_leaf_replay.py::test_feedforward_leaf[fused_mlp_swiglu_decode]"
+      },
+      "name": "fused_mlp_swiglu_decode",
+      "_source_file": "fused_mlp_swiglu_decode.json"
+    },
+    {
+      "id": "fused_mlp_swiglu_decode_tiled",
+      "op": "mlp",
+      "operation_interface": "mlp.fused_mlp_swiglu_decode_tiled.v1",
+      "variant": "fused_mlp_swiglu_decode_tiled",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "fused_mlp_swiglu_decode_tiled",
+        "phases": [
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W_gate",
+          "dtype": "fp32",
+          "shape": [
+            "Hff",
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "W_up",
+          "dtype": "fp32",
+          "shape": [
+            "Hff",
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "W_down",
+          "dtype": "fp32",
+          "shape": [
+            "D",
+            "Hff"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "b_gate",
+          "dtype": "fp32",
+          "shape": [
+            "Hff"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "b_up",
+          "dtype": "fp32",
+          "shape": [
+            "Hff"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "b_down",
+          "dtype": "fp32",
+          "shape": [
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "D",
+        "Hff"
+      ],
+      "params": [],
+      "impl": {
+        "function": "fused_mlp_swiglu_decode_tiled",
+        "c_declaration": "void fused_mlp_swiglu_decode_tiled(const float *x, const float *W_gate, const float *W_up, const float *W_down, const float *b_gate, const float *b_up, const float *b_down, float *output, int D, int Hff);",
+        "sources": [
+          "src/kernels/mlp_fused_decode.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "W_gate",
+            "cast": "const float *",
+            "source": "weight:W_gate",
+            "ports": [
+              "weight:W_gate"
+            ]
+          },
+          {
+            "name": "W_up",
+            "cast": "const float *",
+            "source": "weight:W_up",
+            "ports": [
+              "weight:W_up"
+            ]
+          },
+          {
+            "name": "W_down",
+            "cast": "const float *",
+            "source": "weight:W_down",
+            "ports": [
+              "weight:W_down"
+            ]
+          },
+          {
+            "name": "b_gate",
+            "cast": "const float *",
+            "source": "weight:b_gate",
+            "ports": [
+              "weight:b_gate"
+            ]
+          },
+          {
+            "name": "b_up",
+            "cast": "const float *",
+            "source": "weight:b_up",
+            "ports": [
+              "weight:b_up"
+            ]
+          },
+          {
+            "name": "b_down",
+            "cast": "const float *",
+            "source": "weight:b_down",
+            "ports": [
+              "weight:b_down"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "D",
+            "source": "dim:D"
+          },
+          {
+            "name": "Hff",
+            "source": "dim:Hff"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_feedforward_leaf_replay.py"
+        ],
+        "oracle": "Independent feedforward reference in tests/test_v8_feedforward_leaf_replay.py::test_feedforward_leaf[fused_mlp_swiglu_decode_tiled]"
+      },
+      "name": "fused_mlp_swiglu_decode_tiled",
+      "_source_file": "fused_mlp_swiglu_decode_tiled.json"
+    },
+    {
+      "id": "fused_mlp_swiglu_decode_v2",
+      "op": "mlp",
+      "operation_interface": "mlp.fused_mlp_swiglu_decode_v2.v1",
+      "variant": "fused_mlp_swiglu_decode_v2",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "fused_mlp_swiglu_decode_v2",
+        "phases": [
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W_gate",
+          "dtype": "fp32",
+          "shape": [
+            "Hff",
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "W_up",
+          "dtype": "fp32",
+          "shape": [
+            "Hff",
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "W_down",
+          "dtype": "fp32",
+          "shape": [
+            "D",
+            "Hff"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "b_gate",
+          "dtype": "fp32",
+          "shape": [
+            "Hff"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "b_up",
+          "dtype": "fp32",
+          "shape": [
+            "Hff"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "b_down",
+          "dtype": "fp32",
+          "shape": [
+            "D"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "D",
+        "Hff"
+      ],
+      "params": [],
+      "impl": {
+        "function": "fused_mlp_swiglu_decode_v2",
+        "c_declaration": "void fused_mlp_swiglu_decode_v2(const float *x, const float *W_gate, const float *W_up, const float *W_down, const float *b_gate, const float *b_up, const float *b_down, float *output, int D, int Hff);",
+        "sources": [
+          "src/kernels/mlp_fused_decode.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "W_gate",
+            "cast": "const float *",
+            "source": "weight:W_gate",
+            "ports": [
+              "weight:W_gate"
+            ]
+          },
+          {
+            "name": "W_up",
+            "cast": "const float *",
+            "source": "weight:W_up",
+            "ports": [
+              "weight:W_up"
+            ]
+          },
+          {
+            "name": "W_down",
+            "cast": "const float *",
+            "source": "weight:W_down",
+            "ports": [
+              "weight:W_down"
+            ]
+          },
+          {
+            "name": "b_gate",
+            "cast": "const float *",
+            "source": "weight:b_gate",
+            "ports": [
+              "weight:b_gate"
+            ]
+          },
+          {
+            "name": "b_up",
+            "cast": "const float *",
+            "source": "weight:b_up",
+            "ports": [
+              "weight:b_up"
+            ]
+          },
+          {
+            "name": "b_down",
+            "cast": "const float *",
+            "source": "weight:b_down",
+            "ports": [
+              "weight:b_down"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "D",
+            "source": "dim:D"
+          },
+          {
+            "name": "Hff",
+            "source": "dim:Hff"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_feedforward_leaf_replay.py"
+        ],
+        "oracle": "Independent feedforward reference in tests/test_v8_feedforward_leaf_replay.py::test_feedforward_leaf[fused_mlp_swiglu_decode_v2]"
+      },
+      "name": "fused_mlp_swiglu_decode_v2",
+      "_source_file": "fused_mlp_swiglu_decode_v2.json"
+    },
+    {
+      "id": "fused_mlp_swiglu_prefill",
+      "op": "mlp",
+      "operation_interface": "mlp.fused_mlp_swiglu_prefill.v1",
+      "variant": "fused_mlp_swiglu_prefill",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "fused_mlp_swiglu_prefill",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "seq_len",
+            "hidden"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "seq_len",
+            "hidden"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W_gate",
+          "dtype": "fp32",
+          "shape": [
+            "intermediate",
+            "hidden"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "W_up",
+          "dtype": "fp32",
+          "shape": [
+            "intermediate",
+            "hidden"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "W_down",
+          "dtype": "fp32",
+          "shape": [
+            "hidden",
+            "intermediate"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "scratch",
+          "dtype": "fp32",
+          "shape": [
+            "2",
+            "64",
+            "512"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * 2 * 64 * 512",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        }
+      ],
+      "dims": [
+        "seq_len",
+        "hidden",
+        "intermediate"
+      ],
+      "params": [],
+      "impl": {
+        "function": "fused_mlp_swiglu_prefill",
+        "c_declaration": "void fused_mlp_swiglu_prefill(const float *x, const float *W_gate, const float *W_up, const float *W_down, float *output, int seq_len, int hidden, int intermediate, float *scratch);",
+        "sources": [
+          "src/kernels/fused/prefill_fused_gemm.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "W_gate",
+            "cast": "const float *",
+            "source": "weight:W_gate",
+            "ports": [
+              "weight:W_gate"
+            ]
+          },
+          {
+            "name": "W_up",
+            "cast": "const float *",
+            "source": "weight:W_up",
+            "ports": [
+              "weight:W_up"
+            ]
+          },
+          {
+            "name": "W_down",
+            "cast": "const float *",
+            "source": "weight:W_down",
+            "ports": [
+              "weight:W_down"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "seq_len",
+            "source": "dim:seq_len"
+          },
+          {
+            "name": "hidden",
+            "source": "dim:hidden"
+          },
+          {
+            "name": "intermediate",
+            "source": "dim:intermediate"
+          },
+          {
+            "name": "scratch",
+            "cast": "float *",
+            "source": "scratch:scratch"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_feedforward_leaf_replay.py"
+        ],
+        "oracle": "Independent feedforward reference in tests/test_v8_feedforward_leaf_replay.py::test_feedforward_leaf[fused_mlp_swiglu_prefill]"
+      },
+      "name": "fused_mlp_swiglu_prefill",
+      "_source_file": "fused_mlp_swiglu_prefill.json"
+    },
+    {
+      "id": "fused_mlp_swiglu_prefill_bias",
+      "op": "mlp",
+      "operation_interface": "mlp.fused_mlp_swiglu_prefill_bias.v1",
+      "variant": "fused_mlp_swiglu_prefill_bias",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "fused_mlp_swiglu_prefill_bias",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "seq_len",
+            "hidden"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "seq_len",
+            "hidden"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W_gate",
+          "dtype": "fp32",
+          "shape": [
+            "intermediate",
+            "hidden"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "W_up",
+          "dtype": "fp32",
+          "shape": [
+            "intermediate",
+            "hidden"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "W_down",
+          "dtype": "fp32",
+          "shape": [
+            "hidden",
+            "intermediate"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "B_gate",
+          "dtype": "fp32",
+          "shape": [
+            "intermediate"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "B_up",
+          "dtype": "fp32",
+          "shape": [
+            "intermediate"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "B_down",
+          "dtype": "fp32",
+          "shape": [
+            "hidden"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "scratch",
+          "dtype": "fp32",
+          "shape": [
+            "2",
+            "64",
+            "512"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * 2 * 64 * 512",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        }
+      ],
+      "dims": [
+        "seq_len",
+        "hidden",
+        "intermediate"
+      ],
+      "params": [],
+      "impl": {
+        "function": "fused_mlp_swiglu_prefill_bias",
+        "c_declaration": "void fused_mlp_swiglu_prefill_bias(const float *x, const float *W_gate, const float *W_up, const float *W_down, const float *B_gate, const float *B_up, const float *B_down, float *output, int seq_len, int hidden, int intermediate, float *scratch);",
+        "sources": [
+          "src/kernels/fused/prefill_fused_gemm.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "W_gate",
+            "cast": "const float *",
+            "source": "weight:W_gate",
+            "ports": [
+              "weight:W_gate"
+            ]
+          },
+          {
+            "name": "W_up",
+            "cast": "const float *",
+            "source": "weight:W_up",
+            "ports": [
+              "weight:W_up"
+            ]
+          },
+          {
+            "name": "W_down",
+            "cast": "const float *",
+            "source": "weight:W_down",
+            "ports": [
+              "weight:W_down"
+            ]
+          },
+          {
+            "name": "B_gate",
+            "cast": "const float *",
+            "source": "weight:B_gate",
+            "ports": [
+              "weight:B_gate"
+            ]
+          },
+          {
+            "name": "B_up",
+            "cast": "const float *",
+            "source": "weight:B_up",
+            "ports": [
+              "weight:B_up"
+            ]
+          },
+          {
+            "name": "B_down",
+            "cast": "const float *",
+            "source": "weight:B_down",
+            "ports": [
+              "weight:B_down"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "seq_len",
+            "source": "dim:seq_len"
+          },
+          {
+            "name": "hidden",
+            "source": "dim:hidden"
+          },
+          {
+            "name": "intermediate",
+            "source": "dim:intermediate"
+          },
+          {
+            "name": "scratch",
+            "cast": "float *",
+            "source": "scratch:scratch"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_feedforward_leaf_replay.py"
+        ],
+        "oracle": "Independent feedforward reference in tests/test_v8_feedforward_leaf_replay.py::test_feedforward_leaf[fused_mlp_swiglu_prefill_bias]"
+      },
+      "name": "fused_mlp_swiglu_prefill_bias",
+      "_source_file": "fused_mlp_swiglu_prefill_bias.json"
     },
     {
       "id": "fused_rmsnorm_linear_q4k",
@@ -91307,6 +93386,111 @@
       "notes": "Exact GeGLU forward: out = GELU_tanh(gate) * up using scalar tanhf semantics. The dispatcher parallelizes disjoint input/output buffers. In-place compaction overlaps unread [tokens, 2*dim] input rows, so it uses the ascending serial reference to prevent cross-row races.",
       "name": "geglu_forward_exact",
       "_source_file": "geglu_forward_exact.json"
+    },
+    {
+      "id": "geglu_forward_exact_native",
+      "op": "geglu",
+      "operation_interface": "geglu.geglu_forward_exact_native.v1",
+      "variant": "geglu_forward_exact",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "geglu_forward_exact_native",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "2 * dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "out",
+          "dtype": "fp32",
+          "shape": [
+            "tokens",
+            "dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "tokens",
+        "dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "geglu_forward_exact",
+        "c_declaration": "void geglu_forward_exact(const float *x, float *out, int tokens, int dim);",
+        "sources": [
+          "src/kernels/geglu_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "out",
+            "cast": "float *",
+            "source": "output:out",
+            "ports": [
+              "output:out"
+            ]
+          },
+          {
+            "name": "tokens",
+            "source": "dim:tokens"
+          },
+          {
+            "name": "dim",
+            "source": "dim:dim"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_feedforward_leaf_replay.py"
+        ],
+        "oracle": "Independent feedforward reference in tests/test_v8_feedforward_leaf_replay.py::test_feedforward_leaf[geglu_forward_exact_native]"
+      },
+      "name": "geglu_forward_exact_native",
+      "_source_file": "geglu_forward_exact_native.json"
     },
     {
       "id": "geglu_forward_fp32",
@@ -163605,6 +165789,1136 @@
       "_source_file": "mla_yarn_step_checked.json"
     },
     {
+      "id": "mlp_fused_fp32_v2",
+      "op": "mlp",
+      "operation_interface": "mlp.mlp_fused_fp32_v2.v1",
+      "variant": "mlp_fused_fp32_v2",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "mlp_fused_fp32_v2",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "hidden_in",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "hidden_out",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "rms_weight",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "w_gate",
+          "dtype": "fp32",
+          "shape": [
+            "intermediate_dim",
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "w_up",
+          "dtype": "fp32",
+          "shape": [
+            "intermediate_dim",
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "w_down",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim",
+            "intermediate_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "embed_dim",
+        "intermediate_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "mlp_fused_fp32_v2",
+        "c_declaration": "void mlp_fused_fp32_v2(const float *hidden_in, const float *rms_weight, float eps, const float *w_gate, const float *w_up, const float *w_down, int embed_dim, int intermediate_dim, float *hidden_out);",
+        "sources": [
+          "src/kernels/fused/attention_mlp_fused.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "hidden_in",
+            "cast": "const float *",
+            "source": "activation:hidden_in",
+            "ports": [
+              "input:hidden_in"
+            ]
+          },
+          {
+            "name": "rms_weight",
+            "cast": "const float *",
+            "source": "weight:rms_weight",
+            "ports": [
+              "weight:rms_weight"
+            ]
+          },
+          {
+            "name": "eps",
+            "source": "runtime:eps"
+          },
+          {
+            "name": "w_gate",
+            "cast": "const float *",
+            "source": "weight:w_gate",
+            "ports": [
+              "weight:w_gate"
+            ]
+          },
+          {
+            "name": "w_up",
+            "cast": "const float *",
+            "source": "weight:w_up",
+            "ports": [
+              "weight:w_up"
+            ]
+          },
+          {
+            "name": "w_down",
+            "cast": "const float *",
+            "source": "weight:w_down",
+            "ports": [
+              "weight:w_down"
+            ]
+          },
+          {
+            "name": "embed_dim",
+            "source": "dim:embed_dim"
+          },
+          {
+            "name": "intermediate_dim",
+            "source": "dim:intermediate_dim"
+          },
+          {
+            "name": "hidden_out",
+            "cast": "float *",
+            "source": "output:hidden_out",
+            "ports": [
+              "output:hidden_out"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_feedforward_leaf_replay.py"
+        ],
+        "oracle": "Independent feedforward reference in tests/test_v8_feedforward_leaf_replay.py::test_feedforward_leaf[mlp_fused_fp32_v2]"
+      },
+      "name": "mlp_fused_fp32_v2",
+      "_source_file": "mlp_fused_fp32_v2.json"
+    },
+    {
+      "id": "mlp_fused_fp32_v3",
+      "op": "mlp",
+      "operation_interface": "mlp.mlp_fused_fp32_v3.v1",
+      "variant": "mlp_fused_fp32_v3",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "mlp_fused_fp32_v3",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "hidden_in",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "hidden_out",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "rms_weight",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "w_gate",
+          "dtype": "fp32",
+          "shape": [
+            "intermediate_dim",
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "w_up",
+          "dtype": "fp32",
+          "shape": [
+            "intermediate_dim",
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "w_down",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim",
+            "intermediate_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "embed_dim",
+        "intermediate_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "mlp_fused_fp32_v3",
+        "c_declaration": "void mlp_fused_fp32_v3(const float *hidden_in, const float *rms_weight, float eps, const float *w_gate, const float *w_up, const float *w_down, int embed_dim, int intermediate_dim, float *hidden_out);",
+        "sources": [
+          "src/kernels/fused/attention_mlp_fused.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "hidden_in",
+            "cast": "const float *",
+            "source": "activation:hidden_in",
+            "ports": [
+              "input:hidden_in"
+            ]
+          },
+          {
+            "name": "rms_weight",
+            "cast": "const float *",
+            "source": "weight:rms_weight",
+            "ports": [
+              "weight:rms_weight"
+            ]
+          },
+          {
+            "name": "eps",
+            "source": "runtime:eps"
+          },
+          {
+            "name": "w_gate",
+            "cast": "const float *",
+            "source": "weight:w_gate",
+            "ports": [
+              "weight:w_gate"
+            ]
+          },
+          {
+            "name": "w_up",
+            "cast": "const float *",
+            "source": "weight:w_up",
+            "ports": [
+              "weight:w_up"
+            ]
+          },
+          {
+            "name": "w_down",
+            "cast": "const float *",
+            "source": "weight:w_down",
+            "ports": [
+              "weight:w_down"
+            ]
+          },
+          {
+            "name": "embed_dim",
+            "source": "dim:embed_dim"
+          },
+          {
+            "name": "intermediate_dim",
+            "source": "dim:intermediate_dim"
+          },
+          {
+            "name": "hidden_out",
+            "cast": "float *",
+            "source": "output:hidden_out",
+            "ports": [
+              "output:hidden_out"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_feedforward_leaf_replay.py"
+        ],
+        "oracle": "Independent feedforward reference in tests/test_v8_feedforward_leaf_replay.py::test_feedforward_leaf[mlp_fused_fp32_v3]"
+      },
+      "name": "mlp_fused_fp32_v3",
+      "_source_file": "mlp_fused_fp32_v3.json"
+    },
+    {
+      "id": "mlp_separate_fp32",
+      "op": "mlp",
+      "operation_interface": "mlp.mlp_separate_fp32.v1",
+      "variant": "mlp_separate_fp32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "mlp_separate_fp32",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "hidden_in",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "hidden_out",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "rms_weight",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "w_gate",
+          "dtype": "fp32",
+          "shape": [
+            "intermediate_dim",
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "w_up",
+          "dtype": "fp32",
+          "shape": [
+            "intermediate_dim",
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "w_down",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim",
+            "intermediate_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "normed_buf",
+          "dtype": "fp32",
+          "shape": [
+            "embed_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * embed_dim",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        },
+        {
+          "name": "gate_buf",
+          "dtype": "fp32",
+          "shape": [
+            "intermediate_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * intermediate_dim",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        },
+        {
+          "name": "up_buf",
+          "dtype": "fp32",
+          "shape": [
+            "intermediate_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * intermediate_dim",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        }
+      ],
+      "dims": [
+        "embed_dim",
+        "intermediate_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "mlp_separate_fp32",
+        "c_declaration": "void mlp_separate_fp32(const float *hidden_in, const float *rms_weight, float eps, const float *w_gate, const float *w_up, const float *w_down, float *normed_buf, float *gate_buf, float *up_buf, int embed_dim, int intermediate_dim, float *hidden_out);",
+        "sources": [
+          "src/kernels/fused/attention_mlp_fused.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "hidden_in",
+            "cast": "const float *",
+            "source": "activation:hidden_in",
+            "ports": [
+              "input:hidden_in"
+            ]
+          },
+          {
+            "name": "rms_weight",
+            "cast": "const float *",
+            "source": "weight:rms_weight",
+            "ports": [
+              "weight:rms_weight"
+            ]
+          },
+          {
+            "name": "eps",
+            "source": "runtime:eps"
+          },
+          {
+            "name": "w_gate",
+            "cast": "const float *",
+            "source": "weight:w_gate",
+            "ports": [
+              "weight:w_gate"
+            ]
+          },
+          {
+            "name": "w_up",
+            "cast": "const float *",
+            "source": "weight:w_up",
+            "ports": [
+              "weight:w_up"
+            ]
+          },
+          {
+            "name": "w_down",
+            "cast": "const float *",
+            "source": "weight:w_down",
+            "ports": [
+              "weight:w_down"
+            ]
+          },
+          {
+            "name": "normed_buf",
+            "cast": "float *",
+            "source": "scratch:normed_buf"
+          },
+          {
+            "name": "gate_buf",
+            "cast": "float *",
+            "source": "scratch:gate_buf"
+          },
+          {
+            "name": "up_buf",
+            "cast": "float *",
+            "source": "scratch:up_buf"
+          },
+          {
+            "name": "embed_dim",
+            "source": "dim:embed_dim"
+          },
+          {
+            "name": "intermediate_dim",
+            "source": "dim:intermediate_dim"
+          },
+          {
+            "name": "hidden_out",
+            "cast": "float *",
+            "source": "output:hidden_out",
+            "ports": [
+              "output:hidden_out"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_feedforward_leaf_replay.py"
+        ],
+        "oracle": "Independent feedforward reference in tests/test_v8_feedforward_leaf_replay.py::test_feedforward_leaf[mlp_separate_fp32]"
+      },
+      "name": "mlp_separate_fp32",
+      "_source_file": "mlp_separate_fp32.json"
+    },
+    {
+      "id": "mlp_token_parallel",
+      "op": "mlp",
+      "operation_interface": "mlp.mlp_token_parallel.v1",
+      "variant": "mlp_token_parallel",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "mlp_token_parallel",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "fc1_output",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "4 * aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W_fc1",
+          "dtype": "fp32",
+          "shape": [
+            "4 * aligned_dim",
+            "aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "b_fc1",
+          "dtype": "fp32",
+          "shape": [
+            "4 * aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "W_fc2",
+          "dtype": "fp32",
+          "shape": [
+            "aligned_dim",
+            "4 * aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "b_fc2",
+          "dtype": "fp32",
+          "shape": [
+            "aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "T",
+        "aligned_dim",
+        "num_threads"
+      ],
+      "params": [],
+      "impl": {
+        "function": "mlp_token_parallel",
+        "c_declaration": "void mlp_token_parallel(const float *input, const float *W_fc1, const float *b_fc1, const float *W_fc2, const float *b_fc2, float *fc1_output, float *output, int T, int aligned_dim, int num_threads);",
+        "sources": [
+          "src/kernels/mlp_kernels.c",
+          "src/kernels/gemm_kernels.c",
+          "src/kernels/gelu_kernels.c",
+          "src/ckernel_strict.c",
+          "src/kernels/gemm_microkernel.c",
+          "src/cpu_features.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "cast": "const float *",
+            "source": "activation:input",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "W_fc1",
+            "cast": "const float *",
+            "source": "weight:W_fc1",
+            "ports": [
+              "weight:W_fc1"
+            ]
+          },
+          {
+            "name": "b_fc1",
+            "cast": "const float *",
+            "source": "weight:b_fc1",
+            "ports": [
+              "weight:b_fc1"
+            ]
+          },
+          {
+            "name": "W_fc2",
+            "cast": "const float *",
+            "source": "weight:W_fc2",
+            "ports": [
+              "weight:W_fc2"
+            ]
+          },
+          {
+            "name": "b_fc2",
+            "cast": "const float *",
+            "source": "weight:b_fc2",
+            "ports": [
+              "weight:b_fc2"
+            ]
+          },
+          {
+            "name": "fc1_output",
+            "cast": "float *",
+            "source": "output:fc1_output",
+            "ports": [
+              "output:fc1_output"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "T",
+            "source": "dim:T"
+          },
+          {
+            "name": "aligned_dim",
+            "source": "dim:aligned_dim"
+          },
+          {
+            "name": "num_threads",
+            "source": "dim:num_threads"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_feedforward_leaf_replay.py"
+        ],
+        "oracle": "Independent feedforward reference in tests/test_v8_feedforward_leaf_replay.py::test_feedforward_leaf[mlp_token_parallel]"
+      },
+      "name": "mlp_token_parallel",
+      "_source_file": "mlp_token_parallel.json"
+    },
+    {
+      "id": "mlp_token_parallel_bf16",
+      "op": "mlp",
+      "operation_interface": "mlp.mlp_token_parallel_bf16.v1",
+      "variant": "mlp_token_parallel_bf16",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "mlp_token_parallel_bf16",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "bf16",
+        "activation": "bf16",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "bf16",
+          "shape": [
+            "T",
+            "aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "fc1_output",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "4 * aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W_fc1",
+          "dtype": "bf16",
+          "shape": [
+            "4 * aligned_dim",
+            "aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "b_fc1",
+          "dtype": "bf16",
+          "shape": [
+            "4 * aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "W_fc2",
+          "dtype": "bf16",
+          "shape": [
+            "aligned_dim",
+            "4 * aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "b_fc2",
+          "dtype": "bf16",
+          "shape": [
+            "aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "scratch_bias1_f",
+          "dtype": "fp32",
+          "shape": [
+            "4 * aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * 4 * aligned_dim",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        },
+        {
+          "name": "scratch_bias2_f",
+          "dtype": "fp32",
+          "shape": [
+            "aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * aligned_dim",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        },
+        {
+          "name": "scratch_fc1_bf16",
+          "dtype": "bf16",
+          "shape": [
+            "T",
+            "4 * aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "2 * T * 4 * aligned_dim",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        }
+      ],
+      "dims": [
+        "T",
+        "aligned_dim",
+        "num_threads"
+      ],
+      "params": [],
+      "impl": {
+        "function": "mlp_token_parallel_bf16",
+        "c_declaration": "void mlp_token_parallel_bf16(const uint16_t *input, const uint16_t *W_fc1, const uint16_t *b_fc1, const uint16_t *W_fc2, const uint16_t *b_fc2, float *fc1_output, float *output, int T, int aligned_dim, int num_threads, float *scratch_bias1_f, float *scratch_bias2_f, uint16_t *scratch_fc1_bf16);",
+        "sources": [
+          "src/kernels/mlp_kernels_bf16.c",
+          "src/kernels/gemm_kernels_bf16.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "cast": "const uint16_t *",
+            "source": "activation:input",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "W_fc1",
+            "cast": "const uint16_t *",
+            "source": "weight:W_fc1",
+            "ports": [
+              "weight:W_fc1"
+            ]
+          },
+          {
+            "name": "b_fc1",
+            "cast": "const uint16_t *",
+            "source": "weight:b_fc1",
+            "ports": [
+              "weight:b_fc1"
+            ]
+          },
+          {
+            "name": "W_fc2",
+            "cast": "const uint16_t *",
+            "source": "weight:W_fc2",
+            "ports": [
+              "weight:W_fc2"
+            ]
+          },
+          {
+            "name": "b_fc2",
+            "cast": "const uint16_t *",
+            "source": "weight:b_fc2",
+            "ports": [
+              "weight:b_fc2"
+            ]
+          },
+          {
+            "name": "fc1_output",
+            "cast": "float *",
+            "source": "output:fc1_output",
+            "ports": [
+              "output:fc1_output"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "T",
+            "source": "dim:T"
+          },
+          {
+            "name": "aligned_dim",
+            "source": "dim:aligned_dim"
+          },
+          {
+            "name": "num_threads",
+            "source": "dim:num_threads"
+          },
+          {
+            "name": "scratch_bias1_f",
+            "cast": "float *",
+            "source": "scratch:scratch_bias1_f"
+          },
+          {
+            "name": "scratch_bias2_f",
+            "cast": "float *",
+            "source": "scratch:scratch_bias2_f"
+          },
+          {
+            "name": "scratch_fc1_bf16",
+            "cast": "uint16_t *",
+            "source": "scratch:scratch_fc1_bf16"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_feedforward_leaf_replay.py"
+        ],
+        "oracle": "Independent feedforward reference in tests/test_v8_feedforward_leaf_replay.py::test_feedforward_leaf[mlp_token_parallel_bf16]"
+      },
+      "name": "mlp_token_parallel_bf16",
+      "_source_file": "mlp_token_parallel_bf16.json"
+    },
+    {
       "id": "mlp_token_parallel_bf16_backward_mixed",
       "op": "mlp_token_parallel_bf16_backward_mixed",
       "operation_interface": "mlp_token_parallel_bf16_backward_mixed.v1",
@@ -163940,6 +167254,523 @@
       "notes": "Recompute tanh GELU with BF16 hidden storage, return FP32 gradients. Requires 4 * aligned_dim to fit int. Thread count is a compatibility argument.",
       "name": "mlp_token_parallel_bf16_backward_mixed",
       "_source_file": "mlp_token_parallel_bf16_backward_mixed.json"
+    },
+    {
+      "id": "mlp_token_parallel_bf16_fp32act",
+      "op": "mlp",
+      "operation_interface": "mlp.mlp_token_parallel_bf16_fp32act.v1",
+      "variant": "mlp_token_parallel_bf16_fp32act",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "mlp_token_parallel_bf16_fp32act",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "bf16",
+        "activation": "bf16",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "bf16",
+          "shape": [
+            "T",
+            "aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "fc1_output",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "4 * aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W_fc1",
+          "dtype": "bf16",
+          "shape": [
+            "4 * aligned_dim",
+            "aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "b_fc1",
+          "dtype": "bf16",
+          "shape": [
+            "4 * aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "W_fc2",
+          "dtype": "bf16",
+          "shape": [
+            "aligned_dim",
+            "4 * aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "b_fc2",
+          "dtype": "bf16",
+          "shape": [
+            "aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "scratch_input_f",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * T * aligned_dim",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        },
+        {
+          "name": "scratch_bias1_f",
+          "dtype": "fp32",
+          "shape": [
+            "4 * aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * 4 * aligned_dim",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        },
+        {
+          "name": "scratch_bias2_f",
+          "dtype": "fp32",
+          "shape": [
+            "aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * aligned_dim",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        },
+        {
+          "name": "scratch_fc1_bf16",
+          "dtype": "bf16",
+          "shape": [
+            "T",
+            "4 * aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "2 * T * 4 * aligned_dim",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        }
+      ],
+      "dims": [
+        "T",
+        "aligned_dim",
+        "num_threads"
+      ],
+      "params": [],
+      "impl": {
+        "function": "mlp_token_parallel_bf16_fp32act",
+        "c_declaration": "void mlp_token_parallel_bf16_fp32act(const uint16_t *input, const uint16_t *W_fc1, const uint16_t *b_fc1, const uint16_t *W_fc2, const uint16_t *b_fc2, float *fc1_output, float *output, int T, int aligned_dim, int num_threads, float *scratch_input_f, float *scratch_bias1_f, float *scratch_bias2_f, uint16_t *scratch_fc1_bf16);",
+        "sources": [
+          "src/kernels/mlp_kernels_bf16.c",
+          "src/kernels/gemm_kernels_bf16.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "cast": "const uint16_t *",
+            "source": "activation:input",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "W_fc1",
+            "cast": "const uint16_t *",
+            "source": "weight:W_fc1",
+            "ports": [
+              "weight:W_fc1"
+            ]
+          },
+          {
+            "name": "b_fc1",
+            "cast": "const uint16_t *",
+            "source": "weight:b_fc1",
+            "ports": [
+              "weight:b_fc1"
+            ]
+          },
+          {
+            "name": "W_fc2",
+            "cast": "const uint16_t *",
+            "source": "weight:W_fc2",
+            "ports": [
+              "weight:W_fc2"
+            ]
+          },
+          {
+            "name": "b_fc2",
+            "cast": "const uint16_t *",
+            "source": "weight:b_fc2",
+            "ports": [
+              "weight:b_fc2"
+            ]
+          },
+          {
+            "name": "fc1_output",
+            "cast": "float *",
+            "source": "output:fc1_output",
+            "ports": [
+              "output:fc1_output"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "T",
+            "source": "dim:T"
+          },
+          {
+            "name": "aligned_dim",
+            "source": "dim:aligned_dim"
+          },
+          {
+            "name": "num_threads",
+            "source": "dim:num_threads"
+          },
+          {
+            "name": "scratch_input_f",
+            "cast": "float *",
+            "source": "scratch:scratch_input_f"
+          },
+          {
+            "name": "scratch_bias1_f",
+            "cast": "float *",
+            "source": "scratch:scratch_bias1_f"
+          },
+          {
+            "name": "scratch_bias2_f",
+            "cast": "float *",
+            "source": "scratch:scratch_bias2_f"
+          },
+          {
+            "name": "scratch_fc1_bf16",
+            "cast": "uint16_t *",
+            "source": "scratch:scratch_fc1_bf16"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_feedforward_leaf_replay.py"
+        ],
+        "oracle": "Independent feedforward reference in tests/test_v8_feedforward_leaf_replay.py::test_feedforward_leaf[mlp_token_parallel_bf16_fp32act]"
+      },
+      "name": "mlp_token_parallel_bf16_fp32act",
+      "_source_file": "mlp_token_parallel_bf16_fp32act.json"
+    },
+    {
+      "id": "mlp_token_parallel_exact",
+      "op": "mlp",
+      "operation_interface": "mlp.mlp_token_parallel_exact.v1",
+      "variant": "mlp_token_parallel_exact",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "mlp_token_parallel_exact",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "input",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "fc1_output",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "4 * aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W_fc1",
+          "dtype": "fp32",
+          "shape": [
+            "4 * aligned_dim",
+            "aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "b_fc1",
+          "dtype": "fp32",
+          "shape": [
+            "4 * aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "W_fc2",
+          "dtype": "fp32",
+          "shape": [
+            "aligned_dim",
+            "4 * aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "b_fc2",
+          "dtype": "fp32",
+          "shape": [
+            "aligned_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "T",
+        "aligned_dim",
+        "num_threads"
+      ],
+      "params": [],
+      "impl": {
+        "function": "mlp_token_parallel_exact",
+        "c_declaration": "void mlp_token_parallel_exact(const float *input, const float *W_fc1, const float *b_fc1, const float *W_fc2, const float *b_fc2, float *fc1_output, float *output, int T, int aligned_dim, int num_threads);",
+        "sources": [
+          "src/kernels/mlp_kernels.c",
+          "src/kernels/gemm_kernels.c",
+          "src/kernels/gelu_kernels.c",
+          "src/ckernel_strict.c",
+          "src/kernels/gemm_microkernel.c",
+          "src/cpu_features.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "input",
+            "cast": "const float *",
+            "source": "activation:input",
+            "ports": [
+              "input:input"
+            ]
+          },
+          {
+            "name": "W_fc1",
+            "cast": "const float *",
+            "source": "weight:W_fc1",
+            "ports": [
+              "weight:W_fc1"
+            ]
+          },
+          {
+            "name": "b_fc1",
+            "cast": "const float *",
+            "source": "weight:b_fc1",
+            "ports": [
+              "weight:b_fc1"
+            ]
+          },
+          {
+            "name": "W_fc2",
+            "cast": "const float *",
+            "source": "weight:W_fc2",
+            "ports": [
+              "weight:W_fc2"
+            ]
+          },
+          {
+            "name": "b_fc2",
+            "cast": "const float *",
+            "source": "weight:b_fc2",
+            "ports": [
+              "weight:b_fc2"
+            ]
+          },
+          {
+            "name": "fc1_output",
+            "cast": "float *",
+            "source": "output:fc1_output",
+            "ports": [
+              "output:fc1_output"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "T",
+            "source": "dim:T"
+          },
+          {
+            "name": "aligned_dim",
+            "source": "dim:aligned_dim"
+          },
+          {
+            "name": "num_threads",
+            "source": "dim:num_threads"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_feedforward_leaf_replay.py"
+        ],
+        "oracle": "Independent feedforward reference in tests/test_v8_feedforward_leaf_replay.py::test_feedforward_leaf[mlp_token_parallel_exact]"
+      },
+      "name": "mlp_token_parallel_exact",
+      "_source_file": "mlp_token_parallel_exact.json"
     },
     {
       "id": "moe_accumulate_expert_f32",
