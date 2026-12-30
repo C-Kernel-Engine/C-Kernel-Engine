@@ -15,7 +15,7 @@ from codegen_checked_calls_v8 import _kernel_map
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def checked_entry(tmp_path, provider):
+def checked_entry(tmp_path, provider, *, mode=None):
     spec = _kernel_map(ROOT, provider, replay=True)
     impl = spec["impl"]
     symbol = impl["function"]
@@ -59,7 +59,7 @@ def checked_entry(tmp_path, provider):
         tmp_path,
         dict(function="ck_compare", params=params),
         [op],
-        mode=phase[0],
+        mode=mode or phase[0],
         provider_warnings="report",
         target_isa="portable" if "sliding" in symbol else "avx2_fma_f16c",
     )
@@ -220,7 +220,18 @@ CASES = {
 
 @pytest.mark.parametrize("provider", CASES)
 def test_generated_comparison(tmp_path, provider, engine, monkeypatch):
-    symbol, run = checked_entry(tmp_path, provider)
+    phases = ("prefill", "decode") if provider in {
+        "moe_softmax_topk_router_llama_f32", "ple_gate_conv_inject_llama_bf16",
+        "ple_gate_conv_inject_llama_fp16",
+    } else (None,)
+    for phase in phases:
+        work = tmp_path / (phase or "default")
+        work.mkdir()
+        _compare_phase(work, provider, engine, monkeypatch, phase)
+
+
+def _compare_phase(tmp_path, provider, engine, monkeypatch, phase):
+    symbol, run = checked_entry(tmp_path, provider, mode=phase)
     oracle, args = CASES[provider]
     if oracle is reference.test_gemma4_strict_causal_token_output:
         args = [monkeypatch, *args]

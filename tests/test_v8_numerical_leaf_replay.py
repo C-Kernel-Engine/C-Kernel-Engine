@@ -32,8 +32,8 @@ def close(x, y, tol=2e-6):
     np.testing.assert_allclose(x, y, atol=tol, rtol=tol, equal_nan=False)
 
 
-def generated(path, name):
-    _, call = checked_entry(path, name)
+def generated(path, name, *, mode=None):
+    _, call = checked_entry(path, name, mode=mode)
 
     def run(*args):
         values = [x.ctypes.data if isinstance(x, np.ndarray) else x for x in args]
@@ -118,7 +118,15 @@ def test_pointwise(tmp_path, provider, monkeypatch):
     from pathlib import Path
 
     monkeypatch.setenv("CK_BLAS_LIBRARY", str(Path(torch.__file__).parent / "lib/libtorch_cpu.so"))
-    run = generated(tmp_path, provider)
+    phases = ("prefill", "decode") if provider == "attn_gate_softplus_mul_forward" else (None,)
+    for phase in phases:
+        work = tmp_path / (phase or "default")
+        work.mkdir()
+        _pointwise_phase(work, provider, phase)
+
+
+def _pointwise_phase(tmp_path, provider, phase):
+    run = generated(tmp_path, provider, mode=phase)
     x = data(3, 32)
     y = out(*x.shape)
     if provider.startswith("attn_gate"):

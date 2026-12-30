@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from scripts.check_kernel_representation import implementation
+from scripts.contract_replays import verify_run
 from version.v8.scripts.lowered_consumers_v8 import observed_maps
 
 MAPS = Path("version/v8/kernel_maps")
@@ -74,6 +75,7 @@ def observed_replays(nodes):
                     stdout=sys.stderr, check=True,
                 )
         head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+        verify_run(ROOT, nodes, Path(directory), head)
         return {test: {Path(path).name for path in maps}
                 for test, maps in observed_maps(Path(directory), head).items()}
 
@@ -130,7 +132,9 @@ def main():
     affected = affected_maps(paths)
     hits = {}
     recheck_index = bool(paths.intersection({
-        str(INDEX), "scripts/check_provider_consumers.py", "tests/conftest.py",
+        str(INDEX), "scripts/check_provider_consumers.py", "scripts/contract_replays.py",
+        "version/v8/regression/reduction_replays.tsv", "version/v8/regression/selection_replays.tsv",
+        "tests/fixtures/v8_numerical_coverage.tsv", "tests/fixtures/v8_reduction_maps.tsv", "tests/conftest.py",
         "version/v8/scripts/lowered_consumers_v8.py",
     })) or any(p.startswith(("version/v8/scripts/build_", "version/v8/scripts/codegen_",
                          "version/v8/dsl_compiler/", "version/v8/circuits/", "version/v8/contracts/")) or p in {
