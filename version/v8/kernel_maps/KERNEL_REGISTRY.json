@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 1553,
+      "total": 1556,
       "by_op": {
         "activation_train_bf16_backward": 1,
         "activation_train_bf16_forward": 1,
@@ -316,6 +316,7 @@
         "layout_convert": 2,
         "layout_transform": 3,
         "leaky_relu_strided_checked": 1,
+        "lifecycle": 3,
         "linear": 1,
         "linear_rows_backward_train_f32": 1,
         "linear_rows_bf16_checked": 6,
@@ -11535,6 +11536,59 @@
       "_source_file": "attention_decode_flash_gemma4.json"
     },
     {
+      "id": "attention_flash_cleanup",
+      "op": "lifecycle",
+      "operation_interface": "lifecycle.attention_flash_cleanup.v1",
+      "variant": "attention_flash_cleanup",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "attention_flash_cleanup",
+        "phases": [
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "none"
+      },
+      "inputs": [],
+      "outputs": [],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "attention_flash_cleanup",
+        "c_declaration": "void attention_flash_cleanup(void);",
+        "sources": [
+          "src/kernels/attention_flash_true.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": []
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_lifecycle_leaf_replay.py"
+        ],
+        "oracle": "Lifecycle behavior in tests/test_v8_lifecycle_leaf_replay.py::test_lifecycle_leaf[attention_flash_cleanup]"
+      },
+      "lifecycle": {
+        "action": "cleanup",
+        "companion": "attention_flash_decode"
+      },
+      "name": "attention_flash_cleanup",
+      "_source_file": "attention_flash_cleanup.json"
+    },
+    {
       "id": "attention_flash_decode",
       "op": "attention",
       "operation_interface": "attention.attention_flash_decode.v1",
@@ -11701,6 +11755,76 @@
       },
       "name": "attention_flash_decode",
       "_source_file": "attention_flash_decode.json"
+    },
+    {
+      "id": "attention_flash_init",
+      "op": "lifecycle",
+      "operation_interface": "lifecycle.attention_flash_init.v1",
+      "variant": "attention_flash_init",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "attention_flash_init",
+        "phases": [
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "none"
+      },
+      "inputs": [],
+      "outputs": [],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "max_context",
+        "max_heads",
+        "max_head_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "attention_flash_init",
+        "c_declaration": "void attention_flash_init(int max_context, int max_heads, int max_head_dim);",
+        "sources": [
+          "src/kernels/attention_flash_true.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "max_context",
+            "source": "dim:max_context"
+          },
+          {
+            "name": "max_heads",
+            "source": "dim:max_heads"
+          },
+          {
+            "name": "max_head_dim",
+            "source": "dim:max_head_dim"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_lifecycle_leaf_replay.py"
+        ],
+        "oracle": "Lifecycle behavior in tests/test_v8_lifecycle_leaf_replay.py::test_lifecycle_leaf[attention_flash_init]"
+      },
+      "lifecycle": {
+        "action": "init",
+        "companion": "attention_flash_decode"
+      },
+      "name": "attention_flash_init",
+      "_source_file": "attention_flash_init.json"
     },
     {
       "tests": {
@@ -71973,6 +72097,59 @@
       },
       "name": "ck_moe_q4k_reuse_stats",
       "_source_file": "ck_moe_q4k_reuse_stats.json"
+    },
+    {
+      "id": "ck_moe_q4k_reuse_stats_reset",
+      "op": "lifecycle",
+      "operation_interface": "lifecycle.ck_moe_q4k_reuse_stats_reset.v1",
+      "variant": "ck_moe_q4k_reuse_stats_reset",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_moe_q4k_reuse_stats_reset",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "none",
+        "output": "none"
+      },
+      "inputs": [],
+      "outputs": [],
+      "weights": [],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "ck_moe_q4k_reuse_stats_reset",
+        "c_declaration": "void ck_moe_q4k_reuse_stats_reset(void);",
+        "sources": [
+          "src/kernels/axpy_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": []
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_lifecycle_leaf_replay.py"
+        ],
+        "oracle": "Lifecycle behavior in tests/test_v8_lifecycle_leaf_replay.py::test_lifecycle_leaf[ck_moe_q4k_reuse_stats_reset]"
+      },
+      "lifecycle": {
+        "action": "reset",
+        "companion": "ck_moe_q4k_reuse_stats"
+      },
+      "name": "ck_moe_q4k_reuse_stats_reset",
+      "_source_file": "ck_moe_q4k_reuse_stats_reset.json"
     },
     {
       "id": "ck_muse_attention_compiled",
@@ -205824,7 +206001,11 @@
           "src/kernels/gemm_kernels_q4k_q8k.c",
           "src/kernels/gemm_kernels_q8_0.c",
           "src/kernels/swiglu_kernels.c",
-          "src/kernels/gemm_kernels_q4k_q8k_vnni.c"
+          "src/kernels/gemm_kernels_q4k_q8k_vnni.c",
+          "src/kernels/gemm_kernels_q6k_q8k.c",
+          "src/kernels/gemm_kernels_q5_0.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "execution_geometry": {

@@ -270,15 +270,17 @@ def verify_promotions(previous, current, rows, oracles, consumers, previous_ids=
                   and abi == {"version": 1, "params": []} and impl.get("function")
                   and impl.get("c_declaration") == f"void {impl['function']}(void);"
                   and all(row.get(k) == [] for k in ("inputs", "weights", "outputs", "scratch"))
-                  and companion in registry and companion != name
-                  and registry[companion].get("outputs")
-                  and any(row.get("_source_file") in consumers.get(case, [])
-                          and registry[companion].get("_source_file") in consumers.get(case, [])
-                          for case in oracle.get("cases", [])))
+                  )
         query = (abi.get("params") == [] and scalar in ("int", "size_t", "float", "const char *", "bool")
                  and row.get("selection", {}).get("status") == "diagnostic"
                  and impl.get("function")
                  and impl.get("c_declaration") == f"{scalar} {impl['function']}(void);")
+        if row.get("op") == "lifecycle":
+            if not companion or companion == name or not registry.get(companion, {}).get("outputs"):
+                return False
+            if not any({row.get("_source_file"), registry[companion].get("_source_file")}
+                       <= set(consumers.get(case, [])) for case in oracle.get("cases", [])):
+                return False
         return (row.get("operation_interface") and (abi.get("params") or query or action)
                 and row.get("impl", {}).get("c_declaration")
                 and row.get("_source_file") in observed
@@ -299,6 +301,13 @@ def verify_promotions(previous, current, rows, oracles, consumers, previous_ids=
             raise ValueError(f"{key}: {requirement}")
         promoted += 1
     return promoted
+
+
+def blocking_gaps(errors, previous):
+    """Require full bidirectional source coverage on every run, even HEAD vs HEAD."""
+    # Only independent circuit/declaration debt retains its incremental baseline.
+    return Counter({issue: count for issue, count in errors.items()
+                    if not issue.startswith("declaration gap: ")}) | (errors - previous)
 
 
 def main():
@@ -335,9 +344,10 @@ def main():
     print(f"Of {total-covered} unmatched definitions, {indirect} have a potential call path "
           f"from a registered implementation and {total-covered-indirect} need source review. "
           "Neither group counts as a direct map. See kernel-symbols.json.")
-    for issue in sorted(added):
+    blocking = blocking_gaps(errors, previous)
+    for issue in sorted(blocking):
         print(f"- {issue!r}")
-    return int(bool(added))
+    return int(bool(blocking))
 
 
 if __name__ == "__main__":

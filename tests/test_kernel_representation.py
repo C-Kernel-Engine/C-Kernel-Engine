@@ -39,6 +39,15 @@ class Representation(unittest.TestCase):
         self.assertTrue(missing - clear)
         self.assertFalse(clear - missing)
 
+    def test_source_coverage_has_no_baseline_exemption(self):
+        from scripts.check_kernel_representation import blocking_gaps
+        for symbols, maps in (({(self.path, "rows")}, []), (set(), [self.row])):
+            gaps = compare(symbols, maps, {self.path}, ["old"])[0]
+            self.assertEqual(len(blocking_gaps(gaps, gaps)), 1)
+        declarations = compare(set(), [], set(), ["old"])[0]
+        self.assertFalse(blocking_gaps(declarations, declarations))
+        self.assertTrue(blocking_gaps(declarations, type(declarations)()))
+
     def test_cannot_approve_own_debt(self):
         def gaps(lines):
             return compare(set(), [], set(), lines)[0]

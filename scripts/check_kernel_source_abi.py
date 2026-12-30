@@ -218,6 +218,8 @@ def main():
     scan.inventory("HEAD", index, definitions)
     labels = load_json(Path(scan.QUERIES))
     bindings = scan.source_bindings(Path(scan.SOURCE_ABI).read_bytes(), index, queries=labels)
+    if bindings or not index:
+        raise ValueError(f"every public kernel needs a direct map ({len(bindings)} unmatched)")
     rows = live_maps(Path(scan.REGISTRY))
     plan = binding_plan(rows, definitions, bindings)
     groups = defaultdict(dict)
@@ -252,8 +254,7 @@ def main():
     print("## Compiled kernel bindings")
     print(f"Verified {len(public)}/{len(public)} public kernel ABIs and "
           f"{len(rows)}/{len(rows)} provider maps in {len(groups)} objects.")
-    print(f"Direct provider coverage is {len(public)-len(bindings)}/{len(public)}. "
-          f"{len(bindings)} native bindings still lack numerical provider maps.")
+    print(f"Direct provider coverage is {len(public)}/{len(public)}.")
     print(json.dumps(totals, sort_keys=True))
 
 

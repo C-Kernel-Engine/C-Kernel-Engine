@@ -1029,15 +1029,15 @@
     </header>
     <main>
 <h1>v8 training kernel capability ledger</h1>
-<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>a0b69588b8926fc299dd1ce79048997fea8a49817bf5270172d9d424c2c58690</code>; provider maps: 1553.</p>
+<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>b78769d4772c05e1b33017cc104ea611c0d3cdb36d07e6bc1189cfae78ce1c75</code>; provider maps: 1556.</p>
 <p>This is a <strong>map inventory, not a training PASS</strong>. A backward declaration means a backward provider is registered; it does not prove matching geometry, selection by a generated circuit, or executed PyTorch parity. BF16-tagged includes storage or arithmetic tags. Quantized forward maps do not imply quantized-base gradients or QLoRA support. Direct executed evidence: <code>NOT_MEASURED_BY_MAP_INVENTORY</code>.</p>
 <p><strong>What gets a gradient?</strong> The six raw GGML GEMM backward providers compute the input gradient <code>dX = dY @ W</code> with frozen weights. The separate <code>packed_projection_backward</code> provider uses the formats listed below for generated LoRA. The base stays frozen while the FP32 adapters learn. See <code>tests/test_v8_provider_gradients.py</code> for direct kernel checks and <code>tests/test_v8_packed_lora_training.py</code> for generated training checks.</p>
 <p><strong>Authoring, lowering, and execution are separate.</strong> The public <code>cke.nn</code> module list below comes from its Python source. A class existing there does not establish that v8 can lower it, select a backward provider, or certify a generated training run. Exact kernel-map operation names are not automatically equivalent to Python modules.</p>
 <table class="table"><thead><tr><th>Dtype family</th><th>Provider maps</th><th>Forward or unspecified</th><th>Declared training forward</th><th>Declared backward</th><th>Backward-named without mode</th><th>Maps with registered tests</th></tr></thead><tbody>
 <tr><td>fp32-tagged</td><td>722</td><td>639</td><td>36</td><td>83</td><td>0</td><td>722</td></tr>
 <tr><td>bf16-tagged</td><td>324</td><td>291</td><td>7</td><td>33</td><td>0</td><td>324</td></tr>
-<tr><td>quantized</td><td>448</td><td>424</td><td>1</td><td>24</td><td>0</td><td>448</td></tr>
-<tr><td>unspecified</td><td>59</td><td>59</td><td>1</td><td>0</td><td>1</td><td>59</td></tr>
+<tr><td>quantized</td><td>449</td><td>425</td><td>1</td><td>24</td><td>0</td><td>449</td></tr>
+<tr><td>unspecified</td><td>61</td><td>61</td><td>1</td><td>0</td><td>1</td><td>61</td></tr>
 </tbody></table>
 <h2>Inference maps with explicit training bindings</h2>
 <p>This narrower count starts from maps declaring inference. Each map counts once if it has a direct gradient binding, a managed training rule or a checked pointwise, broadcast or projection rewrite. Specialized layouts can share a derivative. Cache updates and integer routing may need a different training graph. An unpaired map needs review before a parity claim.</p>
@@ -2519,6 +2519,7 @@
 <tr><td>quantized</td><td>hyper_connection_final_mix</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>quantized</td><td>hyper_connection_mix</td><td>2</td><td>—</td><td>—</td></tr>
 <tr><td>quantized</td><td>latent_mxfp4_checked</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>quantized</td><td>lifecycle</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>quantized</td><td>linear_rows_checked_no_bias</td><td>5</td><td>—</td><td>—</td></tr>
 <tr><td>quantized</td><td>linear_rows_iq1_m_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>quantized</td><td>linear_rows_iq1_s_checked</td><td>1</td><td>—</td><td>—</td></tr>
@@ -2575,6 +2576,7 @@
 <tr><td>unspecified</td><td>embedding</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>unspecified</td><td>equal_i32_scalar_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>unspecified</td><td>expand_group_row_indices_checked</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>unspecified</td><td>lifecycle</td><td>2</td><td>—</td><td>—</td></tr>
 <tr><td>unspecified</td><td>multimodal_position_builder</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>unspecified</td><td>position_ids</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>unspecified</td><td>provider_capability</td><td>7</td><td>—</td><td>qk_norm_backward_last_isa</td></tr>
@@ -2591,7 +2593,7 @@
 <tr><td>unspecified</td><td>wav_parse</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>unspecified</td><td>workspace_size</td><td>14</td><td>—</td><td>—</td></tr>
 </tbody></table>
-<details><summary>All 1553 provider maps</summary>
+<details><summary>All 1556 provider maps</summary>
 <table class="table"><thead><tr><th>Map</th><th>Provider ID</th><th>Operation</th><th>Dtype family</th><th>Backward mode</th><th>Registered test</th></tr></thead><tbody>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/activation_train_bf16_backward.json">version/v8/kernel_maps/activation_train_bf16_backward.json</a></td><td>activation_train_bf16_backward</td><td>activation_train_bf16_backward</td><td>bf16-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/activation_train_bf16_forward.json">version/v8/kernel_maps/activation_train_bf16_forward.json</a></td><td>activation_train_bf16_forward</td><td>activation_train_bf16_forward</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -2647,7 +2649,9 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/attention_decode_flash_f16kv_fp32.json">version/v8/kernel_maps/attention_decode_flash_f16kv_fp32.json</a></td><td>attention_forward_decode_head_major_gqa_flash_f16kv_fp32</td><td>attention</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/attention_decode_flash_f16kv_fp32_prescale.json">version/v8/kernel_maps/attention_decode_flash_f16kv_fp32_prescale.json</a></td><td>attention_forward_decode_head_major_gqa_flash_f16kv_fp32_prescale</td><td>attention</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/attention_decode_flash_gemma4.json">version/v8/kernel_maps/attention_decode_flash_gemma4.json</a></td><td>attention_forward_decode_head_major_gqa_flash_gemma4</td><td>attention</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/attention_flash_cleanup.json">version/v8/kernel_maps/attention_flash_cleanup.json</a></td><td>attention_flash_cleanup</td><td>lifecycle</td><td>unspecified</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/attention_flash_decode.json">version/v8/kernel_maps/attention_flash_decode.json</a></td><td>attention_flash_decode</td><td>attention</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/attention_flash_init.json">version/v8/kernel_maps/attention_flash_init.json</a></td><td>attention_flash_init</td><td>lifecycle</td><td>unspecified</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/attention_forward_block_bidir_head_major_gqa_bf16cache.json">version/v8/kernel_maps/attention_forward_block_bidir_head_major_gqa_bf16cache.json</a></td><td>attention_forward_block_bidir_head_major_gqa_bf16cache</td><td>attention</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/attention_forward_causal_head_major.json">version/v8/kernel_maps/attention_forward_causal_head_major.json</a></td><td>attention_forward_causal_head_major</td><td>attention</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/attention_forward_causal_head_major_exact.json">version/v8/kernel_maps/attention_forward_causal_head_major_exact.json</a></td><td>attention_forward_causal_head_major_exact</td><td>attention</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -2933,6 +2937,7 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_layer_forward_rmsnorm_swiglu_decode_fused_attn_mlp.json">version/v8/kernel_maps/ck_layer_forward_rmsnorm_swiglu_decode_fused_attn_mlp.json</a></td><td>ck_layer_forward_rmsnorm_swiglu_decode_fused_attn_mlp</td><td>layer_decode</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_layernorm_row_fixed_chunk4_f32.json">version/v8/kernel_maps/ck_layernorm_row_fixed_chunk4_f32.json</a></td><td>ck_layernorm_row_fixed_chunk4_f32</td><td>layernorm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_moe_q4k_reuse_stats.json">version/v8/kernel_maps/ck_moe_q4k_reuse_stats.json</a></td><td>ck_moe_q4k_reuse_stats</td><td>reuse_counters</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_moe_q4k_reuse_stats_reset.json">version/v8/kernel_maps/ck_moe_q4k_reuse_stats_reset.json</a></td><td>ck_moe_q4k_reuse_stats_reset</td><td>lifecycle</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_muse_attention_compiled.json">version/v8/kernel_maps/ck_muse_attention_compiled.json</a></td><td>ck_muse_attention_compiled</td><td>provider_capability</td><td>unspecified</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_nvfp4_uses_avx2.json">version/v8/kernel_maps/ck_nvfp4_uses_avx2.json</a></td><td>ck_nvfp4_uses_avx2</td><td>provider_capability</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_q4_k_q8_k_provider_name.json">version/v8/kernel_maps/ck_q4_k_q8_k_provider_name.json</a></td><td>ck_q4_k_q8_k_provider_name</td><td>provider_label</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
