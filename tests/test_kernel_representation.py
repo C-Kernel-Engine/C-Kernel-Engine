@@ -138,3 +138,92 @@ DECLARE(prototype)
                 with self.assertRaisesRegex(ValueError, "direct coverage"):
                     verify_promotions(previous, [new], [candidate], oracle, tests)
         self.assertEqual(verify_promotions([new], [new], [row], {}, {}), 0)
+
+    def test_attached_brace_and_pointer_return_are_definitions(self):
+        source = "void first(void) {}int second(void) {return 1;}\nconst char* backend(void) {return 0;}"
+        self.assertEqual(list(definitions(source)), ["first", "second", "backend"])
+
+    def test_map_is_checked_independently_of_registry_generation(self):
+        import json
+        from pathlib import Path
+        import tempfile
+        from scripts.check_kernel_source_abi import live_maps
+
+        with tempfile.TemporaryDirectory() as folder:
+            registry = Path(folder) / "KERNEL_REGISTRY.json"
+            path = Path(folder) / "rows.json"
+            row = dict(self.row, name="rows_v1", _source_file=path.name)
+            path.write_text(json.dumps(self.row))
+            registry.write_text(json.dumps({"kernels": [row]}))
+            self.assertEqual(live_maps(registry), [row])
+            registry.write_text(json.dumps({"kernels": [row, row]}))
+            with self.assertRaisesRegex(ValueError, "duplicate"):
+                live_maps(registry)
+            registry.write_text(json.dumps({"kernels": [row]}))
+            path.write_text(json.dumps(dict(self.row, impl={"function": "other"})))
+            with self.assertRaisesRegex(ValueError, "stale"):
+                live_maps(registry)
+            path.write_text('{"id":"rows_v1","id":"other"}')
+            with self.assertRaisesRegex(ValueError, "duplicate JSON"):
+                live_maps(registry)
+            registry.write_text('{"kernels":[]}')
+            with self.assertRaisesRegex(ValueError, "missing from registry"):
+                live_maps(registry)
+
+    def test_binding_plan_rejects_wrong_source_order_and_alias(self):
+        from scripts.check_kernel_source_abi import binding_plan
+        locations = {(self.path, "rows"): "external"}
+        row = dict(self.row, impl=dict(self.row["impl"], c_declaration="int rows(int n, int m);"),
+                   call_abi={"params": [{"name": "n"}, {"name": "m"}]})
+        self.assertEqual(binding_plan([row], locations, {})[0]["result"], "int")
+        with self.assertRaisesRegex(ValueError, "one external"):
+            binding_plan([row], {}, {})
+        with self.assertRaisesRegex(ValueError, "invalid C declaration"):
+            binding_plan([dict(row, impl=dict(row["impl"], function="fake"))],
+                         {(self.path, "fake"): "external"}, {})
+        row["call_abi"]["params"].reverse()
+        with self.assertRaisesRegex(ValueError, "order differs"):
+            binding_plan([row], locations, {})
+
+    def test_compiler_detects_unscanned_export(self):
+        from pathlib import Path
+        import platform
+        import tempfile
+        from scripts.check_kernel_source_abi import compile_group
+        if platform.machine() != "x86_64":
+            self.skipTest("x86 compile fixture")
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder).resolve() / "unexpected.c"
+            source.write_text("#define MAKE(name) int name(void) {return 1;}\nMAKE(hidden)")
+            with self.assertRaisesRegex(ValueError, "untracked compiled exports.*hidden"):
+                compile_group(str(source), "haswell", {}, "", "", known=set())
+
+    def test_alias_cannot_inherit_a_consumer(self):
+        from scripts.check_kernel_representation import verify_promotions
+        item = dict(source=self.path, symbol="rows", direct_maps=["rows_v1"])
+        alias = dict(self.row, id="alias", _source_file="alias.json")
+        with self.assertRaisesRegex(ValueError, "new map alias"):
+            verify_promotions([item], [dict(item, direct_maps=["rows_v1", "alias"])],
+                              [self.row, alias], {}, {"test.py::rows": ["rows.json"]}, {"rows_v1"})
+
+    def test_call_cast_must_match_pointee(self):
+        from scripts.check_kernel_source_abi import binding_plan
+        locations = {(self.path, "rows"): "external"}
+        arg = dict(name="x", cast="float*")
+        row = dict(self.row, impl=dict(self.row["impl"], c_declaration="void rows(const float *x);"),
+                   call_abi={"params": [arg]})
+        self.assertEqual(len(binding_plan([row], locations, {})), 1)
+        for cast in ("double *", "float **", "void *"):
+            arg["cast"] = cast
+            with self.assertRaisesRegex(ValueError, "incompatible cast"):
+                binding_plan([row], locations, {})
+
+    def test_logical_embedding_signature_preserves_dtype_dispatch(self):
+        import json
+        from pathlib import Path
+        from scripts.check_kernel_representation import implementation
+        root = Path(__file__).resolve().parents[1]
+        doc = json.loads((root / "version/v8/kernel_maps/dense_embedding_lookup.json").read_text())
+        self.assertEqual(implementation(doc)["function"], doc["signature"]["function"])
+        # A fixed physical entry would override FP32 training dispatch.
+        self.assertNotIn("impl", doc)

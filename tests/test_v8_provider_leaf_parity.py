@@ -598,3 +598,72 @@ def test_generated_rotary_bf16_rows(tmp_path):
     assert run(*args) == 0
     np.testing.assert_array_equal(out[..., ::2], left)
     np.testing.assert_array_equal(out[..., 1::2], right)
+
+
+def test_generated_time_mix_tail(tmp_path):
+    """Compare the recurrent state, residual value and preprojection, then reject short scratch."""
+    from tests.test_v8_decision_provider_replay import _provider_call
+    from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_provider_replay
+
+    heads, width = 2, 8
+    dim = heads * width
+    ranks = dict(w=3, a=4, g=5, v=6)
+    rng = np.random.default_rng(297)
+    arrays = {}
+
+    def sample(name, *shape):
+        arrays[name] = rng.normal(scale=0.3, size=shape).astype("f4")
+        return arrays[name].astype("f8")
+
+    r, raw, value, first, kk, ka, gain, bias = [
+        sample(k, dim) for k in ("r", "k_raw", "v_in", "v_first_in", "k_k", "k_a", "ln_w", "ln_b")]
+    rk = sample("rk", heads, width)
+    state = sample("state_in", heads, width, width)
+
+    def logistic(x):
+        return 1 / (1 + np.exp(-x))
+
+    def projection(key):
+        rank = ranks[key]
+        low = sample("x" + key, dim) @ sample(key + "1", dim, rank)
+        high = sample(key + "2", rank, dim)
+        if key == "g":
+            return logistic(low) @ high
+        return (np.tanh(low) if key == "w" else low) @ high + sample(key + "0", dim)
+
+    decay = np.exp(-logistic(projection("w")) / np.sqrt(np.e))
+    a, gate = logistic(projection("a")), projection("g")
+    mixed = value + (first - value) * logistic(projection("v"))
+    scaled = raw * (1 + (a - 1) * ka)
+    norm = (raw * kk).reshape(heads, width)
+    norm /= np.linalg.norm(norm, axis=1, keepdims=True)
+    expected = np.empty_like(state)
+    y = np.empty_like(r)
+    for h in range(heads):
+        idx = slice(h * width, (h + 1) * width)
+        delta = np.outer(-norm[h], norm[h] * a[idx])
+        expected[h] = (state[h] * decay[idx] + state[h] @ delta
+                       + np.outer(mixed[idx], scaled[idx]))
+        out = expected[h] @ r[idx]
+        z = (out - out.mean()) / np.sqrt(out.var() + 1e-5 * width)
+        y[idx] = (z * gain[idx] + bias[idx] + (r[idx] * scaled[idx] @ rk[h]) * mixed[idx]) * gate[idx]
+
+    bindings = {k: ("const float *", v) for k, v in arrays.items()}
+    for key, size in dict(dim=dim, num_heads=heads, head_dim=width,
+                          **{"rank_" + k: v for k, v in ranks.items()}).items():
+        bindings[key] = ("int", size)
+    outputs = {"state_out": expected, "y_preproj": y, "v_first_out": first}
+    for name, reference in outputs.items():
+        bindings[name] = ("float *", np.full_like(reference, np.nan, dtype="f4"))
+    bindings.update(norm_eps=("float", 1e-5), scratch=("float *", np.empty(7 * dim, dtype="f4")),
+                    scratch_elems=("size_t", 7 * dim))
+    params = []
+    call, args = _provider_call("tail", "rwkv7_time_mix_tail_f32", bindings, params)
+    *_, run = compile_checked_provider_replay(
+        tmp_path, {"function": "ck_replay_tail", "params": params}, [call],
+        mode="decode", provider_warnings="report")
+    assert run(*args[:-1], 7 * dim - 1) != 0
+    assert all(np.isnan(bindings[key][1]).all() for key in outputs)
+    assert run(*args) == 0
+    for name, reference in outputs.items():
+        np.testing.assert_allclose(bindings[name][1], reference, atol=1e-6, rtol=1e-5)

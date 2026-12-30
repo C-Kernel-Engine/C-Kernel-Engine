@@ -41,6 +41,7 @@
   },
   "impl": {
     "function": "gemm_blocked_serial",
+    "c_declaration": "void gemm_blocked_serial(const float *A, const float *B, const float *bias, float *C, int M, int N, int K);",
     "sources": ["src/kernels/gemm_kernels.c"],
     "variants": [
       {"name": "avx512", "requires": ["avx512f", "fma"], "compile_flags": ["-mavx512f", "-mfma"]},

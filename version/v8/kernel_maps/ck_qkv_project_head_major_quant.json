@@ -46,7 +46,9 @@
     "notes": "Supports mixed quant weights; input/output are fp32. Weights are head-major."
   },
   "impl": {
+    "linkage": "internal",
     "function": "ck_qkv_project_head_major_quant",
+    "c_declaration": "void ck_qkv_project_head_major_quant(const float *input, const void *wq, const float *bq, CKDataType wq_dtype, const void *wk, const float *bk, CKDataType wk_dtype, const void *wv, const float *bv, CKDataType wv_dtype, float *q, float *k, float *v, int tokens, int kv_stride_tokens, int aligned_embed_dim, int num_heads, int num_kv_heads, int aligned_head_dim);",
     "sources": ["src/ckernel_orchestration.c"],
     "variants": [
       {"name": "avx2", "requires": ["avx2", "fma"], "compile_flags": ["-mavx2", "-mfma"]}
