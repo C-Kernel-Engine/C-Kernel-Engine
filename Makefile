@@ -5944,6 +5944,14 @@ CK_DECISION_SRC := version/v8/src/ck_decision_host_v8.c version/v8/src/ck_text_i
 CK_DECISION_FLAGS := -DCK_NATIVE_DECISION=1 -DCK_NATIVE_AUTH=1 $(shell pkg-config --cflags libcrypto)
 CK_DECISION_LIBS := $(shell pkg-config --libs libcrypto)
 endif
+
+# Standalone checked audio requests use the same archive integrity library
+# as native service hosts. Paths come from the compiler's working directory.
+.PHONY: link-window-request-v8
+link-window-request-v8:
+	@test -n "$(CK_DECISION_LIBS)" || { echo "Archive verification requires pkg-config libcrypto" >&2; exit 2; }
+	cd "$$CK_WINDOW_BUILD" && $(CC) window.o -Wl,--gc-sections -lm $(CK_DECISION_LIBS) -o audio-request
+
 .PHONY: ck-reader-v8
 ck-reader-v8: $(BUILD_DIR)/reader.so
 

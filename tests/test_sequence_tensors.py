@@ -532,3 +532,18 @@ def test_published_streams(tmp_path):
             trace = chunks[:, 4096:].reshape(-1, 3)
             assert trace[trace != 0].tolist() == case[mode]["ids"], (code, mode)
             assert np.nonzero(trace)[0].tolist() == case[mode]["frames"], (code, mode)
+
+
+def test_diagnostic_round_trip(tmp_path):
+    from version.v8.scripts.run_tensor_blocks_v8 import export_outputs
+    raw, target = tmp_path / "output.f32", tmp_path / "outputs.npz"
+    values = np.arange(8, dtype=np.float32)
+    raw.write_bytes(values.tobytes())
+    shapes = {"encoder": {"shape": [2, 3]}, "ids": {"shape": [2]}}
+    export_outputs(raw, target, shapes, shapes)
+    with np.load(target, allow_pickle=False) as arrays:
+        np.testing.assert_array_equal(arrays["encoder"], values[:6].reshape(2, 3))
+        np.testing.assert_array_equal(arrays["ids"], values[6:])
+    raw.write_bytes(values[:-1].tobytes())
+    with pytest.raises(ValueError, match="short generated"):
+        export_outputs(raw, target, shapes, shapes)
