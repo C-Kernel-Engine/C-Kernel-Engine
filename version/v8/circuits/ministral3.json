@@ -207,14 +207,14 @@
       "phases": {
         "prefill": {
           "requires": {"execution.phase": "prefill", "tensor.q.dtype": "fp32", "tensor.kv.dtype": "fp32", "tensor.layout": "head_major", "numerics.attention_reduction": "f16_online_single_range"},
-          "validation": "observed",
-          "evidence": "Dense head-major provider shared with the llama circuit. Dedicated checkpoint parity is pending."
+          "validation": "validated",
+          "evidence": "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[prefill-ministral3] (operator only)"
         },
         "decode": {
           "provider_id": "attention_forward_decode_head_major_gqa_flash_f16kv",
           "requires": {"execution.phase": "decode", "tensor.q.dtype": "fp32", "tensor.kv.dtype": "fp32", "tensor.layout": "head_major", "numerics.attention_reduction": "f16_online_single_range"},
-          "validation": "observed",
-          "evidence": "Dense head-major provider shared with the llama circuit. Dedicated checkpoint parity is pending."
+          "validation": "validated",
+          "evidence": "tests/test_v8_causal_fp32_attention.py::test_lowered_causal_attention[decode-ministral3] (operator only)"
         }
       }
     }

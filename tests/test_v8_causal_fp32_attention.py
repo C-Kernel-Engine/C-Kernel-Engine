@@ -6,6 +6,8 @@ import subprocess
 import numpy as np
 import pytest
 
+from tests.v8_causal_attention_reference import causal_reference
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -62,7 +64,6 @@ def engine():
 @pytest.mark.parametrize("dim", [7, 64, 96, 128])
 @pytest.mark.parametrize("prescale", [False, True])
 def test_causal_fp32_query_strided(engine, dim, prescale):
-    import torch
 
     h, g, t, capacity, width = 4, 2, 17, 23, dim + 3
     rng = np.random.default_rng(6119)
@@ -70,13 +71,7 @@ def test_causal_fp32_query_strided(engine, dim, prescale):
     k, v = rng.standard_normal((2, g, capacity, width), dtype=np.float32)
     k[:, t:] = np.nan
     v[:, t:] = np.nan
-    query = torch.from_numpy(q[:, :, :dim])
-    keys, values = [torch.from_numpy(x[:, :t, :dim]).half().float().repeat_interleave(h // g, 0)
-                    for x in (k, v)]
-    mask = torch.ones(t, t, dtype=torch.bool).triu(1)
-    scale = np.float32(1) / np.sqrt(np.float32(dim))
-    scores = (query * scale) @ keys.transpose(1, 2) if prescale else (query @ keys.transpose(1, 2)) * scale
-    expected = (scores.masked_fill(mask, -torch.inf).softmax(-1) @ values).numpy()
+    expected = causal_reference(q, k, v, dim, prescale=prescale)
     scratch = np.empty((2, *k.shape), dtype=np.float32)
     result = np.full_like(q, np.nan)
     prefill = engine.attention_forward_causal_head_major_gqa_flash_strided_f16kv_fp32_workspace
@@ -119,30 +114,42 @@ def test_factored_recursive_theta(engine):
         theta *= step
 
 
-@pytest.mark.parametrize("family", ["llama", "phi3"])
+@pytest.mark.parametrize("family", ["llama", "phi3", "mixtral", "ministral3"])
 @pytest.mark.parametrize("phase", ["prefill", "decode"])
 def test_lowered_causal_attention(engine, tmp_path, family, phase):
     """Compile the resolved call with packed KV and compare with independent causal GQA."""
-    import hashlib
     import json
-    import sys
-    import torch
     from version.v8.scripts import resolve_attention_contracts_v8 as resolver
     from version.v8.dsl_compiler.ir_lower_2 import load_kernel_call_abis
-    from version.v8.dsl_compiler.ir_lower_3 import generate_ir_lower_3
 
     v8 = ROOT / "version/v8"
     path = v8 / "circuits" / f"{family}.json"
     doc = json.loads(path.read_text())
     selection = resolver.resolve_contract(
         doc, resolver.load_json(resolver.DEFAULT_CONTRACTS), resolver.load_kernel_capabilities(),
-        operation="decoder.attention", phase=phase, mode="bringup", source_circuit_path=path,
+        operation="decoder.attention", phase=phase, mode="production", source_circuit_path=path,
     )
     kid = selection["kernel"]["id"]
     assert kid.endswith("_prescale") == (family == "phi3")
     abi = load_kernel_call_abis(legacy_bindings={})[kid]
     provider = json.loads((v8 / "kernel_maps" / abi["source_file"]).read_text())
-    h, g, t, d = 4, 2, 7, 96
+    contract = selection["reduction"]["id"]
+    rounded = contract == "f16_online_single_range"
+    assert rounded == (family in {"mixtral", "ministral3"})
+    for t, d in ([(9, 128)] if rounded else [(7, 96), (9, 128)]):
+        work = tmp_path / str(d)
+        work.mkdir()
+        _run_lowered(engine, work, phase, doc, kid, abi, provider, contract, t, d)
+
+
+def _run_lowered(engine, tmp_path, phase, doc, kid, abi, provider, contract, t, d):
+    import hashlib
+    import sys
+    from version.v8.dsl_compiler.ir_lower_3 import generate_ir_lower_3
+
+    rounded = contract == "f16_online_single_range"
+    prescale = contract == "f16_kv_fp32_causal_prescale"
+    h, g = 4, 2
     dims = dict(num_heads=h, num_kv_heads=g, seq_len=t, head_dim=d, max_seq_len=t)
     # Byte layout is Q, K, V, rounded KV workspace, output.
     bank = g * t * d
@@ -179,14 +186,48 @@ void replay(unsigned char *ACT) {{
     q = rng.standard_normal((h, t, d), dtype=np.float32)
     kv = rng.standard_normal((2, g, t, d), dtype=np.float32)
     arena = np.full(8 * bank, np.nan, dtype=np.float32)
+    if rounded:
+        # Round deliberately off-grid Q/K inputs. Exact binary fractions after
+        # conversion keep the dot products independent of SIMD lane width.
+        q[:] = np.clip(np.rint(q * 4), -8, 8) / 4
+        q[q == 0] = .25
+        q += 3e-5
+        kv[0] = np.rint(kv[0] * 4) / 4
     rows = q if phase == "prefill" else q[:, -1:]
     arena[:rows.size] = rows.ravel()
     arena[2*bank:4*bank] = kv.ravel()
     fn(arena.ctypes.data)
-    k, v = torch.from_numpy(kv).half().float().repeat_interleave(h // g, 1)
-    scores = (torch.from_numpy(q) @ k.transpose(1, 2)) / d**0.5
-    expected = scores.masked_fill(torch.ones(t, t).triu(1).bool(), -torch.inf).softmax(-1) @ v
+    expected = causal_reference(q, *kv, d, prescale=prescale, rounded=rounded)
     actual = arena[6*bank:6*bank + rows.size].reshape(rows.shape)
-    np.testing.assert_allclose(actual, expected[:, -rows.shape[1]:].numpy(), atol=2e-6, rtol=2e-6)
+    np.testing.assert_allclose(actual, expected[:, -rows.shape[1]:], atol=2e-6, rtol=2e-6)
+    if phase == "prefill":
+        np.testing.assert_array_equal(arena[4*bank:6*bank], kv.astype("f2").astype("f4").ravel())
+    if rounded:
+        # At equal scores, FP16 loses the unit increment before cancellation.
+        # A single rounding at the end would instead leave a nonzero output.
+        q.fill(0)
+        kv.fill(0)
+        kv[1, :, :3, :] = np.array([2048, 1, -2048], dtype="f4")[:, None]
+        arena[:rows.size] = rows.ravel()
+        arena[2*bank:4*bank] = kv.ravel()
+        arena[6*bank:] = np.nan
+        fn(arena.ctypes.data)
+        np.testing.assert_array_equal(actual[:, -1], 0)
+    elif d == 128:
+        # Adjacent large terms cancel differently when scale precedes the dot.
+        # Only two nonzero lanes make the result independent of SIMD grouping.
+        q.fill(0)
+        kv.fill(0)
+        q[..., :2] = [2**24, 2**24 - 1]
+        kv[0, :, -1, :2] = [1, -1]
+        kv[1, :, -1, :] = 1
+        arena[:rows.size] = rows.ravel()
+        arena[2*bank:4*bank] = kv.ravel()
+        arena[6*bank:] = np.nan
+        fn(arena.ctypes.data)
+        expected = causal_reference(q, *kv, d, prescale=prescale)
+        other = causal_reference(q, *kv, d, prescale=not prescale)
+        assert np.max(np.abs(other - expected)) > 1e-4
+        np.testing.assert_allclose(actual, expected[:, -rows.shape[1]:], atol=2e-6, rtol=2e-6)
     plan["entry"] = {"function": "replay"}
     sys.audit("cke.attention.replayed", doc, plan, {kid: provider}, hashlib.sha256(so.read_bytes()).hexdigest())

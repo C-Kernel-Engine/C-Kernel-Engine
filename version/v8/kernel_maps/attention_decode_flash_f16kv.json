@@ -29,10 +29,10 @@
   },
   "supported_reductions": {
     "f16_online_single_range": {
-      "status": "observed",
+      "status": "validated",
       "function": "attention_forward_decode_head_major_gqa_flash_f16kv",
       "explicit_selector": true,
-      "notes": "Single-range FP16-rounded Q/K/V compatibility route; dedicated oracle promotion remains open."
+      "notes": "Single-range FP16-rounded Q/K/V compatibility route; generated prefill and decode compared with a per-update FP16 rounding oracle."
     }
   },
   "implementation": {
