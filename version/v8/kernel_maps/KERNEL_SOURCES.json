@@ -2,11 +2,6 @@
   "schema": "cke.v8.unbound_source_abi.v1",
   "sources": {
     "src/kernels/attention_decode_fused.c": {
-      "ck_attention_project_head_major_decode_token": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void ck_attention_project_head_major_decode_token(const float *attn_token, const float *wo, const float *bo, float *out_token, int embed_dim, int aligned_embed_dim, int num_heads, int aligned_head_dim);"
-      },
       "ck_layer_forward_rmsnorm_swiglu_decode_fused_attn": {
         "role": "compute",
         "target": "haswell",
@@ -16,11 +11,6 @@
         "role": "compute",
         "target": "haswell",
         "prototype": "void ck_layer_forward_rmsnorm_swiglu_decode_fused_attn_mlp(const CKLayerForwardParams *p, int token_index, int cache_capacity);"
-      },
-      "ck_qkv_project_head_major_token": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void ck_qkv_project_head_major_token(const float *input_row, const float *wq, const float *bq, const float *wk, const float *bk, const float *wv, const float *bv, float *q_token, float *k_token, float *v_token, int aligned_embed_dim, int num_heads, int num_kv_heads, int aligned_head_dim);"
       }
     },
     "src/kernels/attention_flash_true.c": {
@@ -33,13 +23,6 @@
         "role": "state",
         "target": "haswell",
         "prototype": "void attention_flash_init(int max_context, int max_heads, int max_head_dim);"
-      }
-    },
-    "src/kernels/attention_gqa_ring.c": {
-      "attention_gqa_ring_append_f32": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void attention_gqa_ring_append_f32(const float *q, const float *k, const float *v, float *keys, float *values, float *out, int rows, int heads, int kv_heads, int dim, int pos, int capacity);"
       }
     },
     "src/kernels/attention_kernels.c": {
@@ -258,28 +241,6 @@
         "role": "compute",
         "target": "haswell",
         "prototype": "void layer_fused_attn_mlp_qkv_q4k(const float *q, const float *k_cache, const float *v_cache, int seq_len, float attn_scale, const void *wo, const float *rms_weight_mlp, const void *w_gate, const void *w_up, const void *w_down, const float *rms_weight_attn, const void *wq_next, const void *wk_next, const void *wv_next, const float *residual_in, int embed_dim, int intermediate_dim, int num_heads, int num_kv_heads, int head_dim, float eps, float *q_next, float *k_next, float *v_next, float *hidden_out);"
-      }
-    },
-    "src/kernels/fused/mega_fused_attention_avx.c": {
-      "mega_fuse_flash_attention_avx": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void mega_fuse_flash_attention_avx(float *o_out, const float *q, const float *kv_cache_k, const float *kv_cache_v, int num_heads, int num_kv_heads, int seq_len, int cache_capacity, int head_dim, int aligned_head_dim);"
-      },
-      "mega_fuse_rmsnorm_qkv_avx": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void mega_fuse_rmsnorm_qkv_avx(float *q_out, float *k_out, float *v_out, const float *input, const float *gamma, const float *wq, const float *bq, const float *wk, const float *bk, const float *wv, const float *bv, int embed_dim, int aligned_embed_dim, int num_heads, int num_kv_heads, int head_dim, int aligned_head_dim, float eps);"
-      },
-      "mega_fuse_rope_inplace_avx": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void mega_fuse_rope_inplace_avx(float *q, float *k, const float *rope_cos, const float *rope_sin, int pos, int num_heads, int num_kv_heads, int head_dim, int aligned_head_dim);"
-      },
-      "mega_fused_attention_decode": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void mega_fused_attention_decode(float *output, const float *input, const float *residual, const float *ln1_gamma, const float *wq, const float *bq, const float *wk, const float *bk, const float *wv, const float *bv, const float *wo, const float *bo, float *kv_cache_k, float *kv_cache_v, const float *rope_cos, const float *rope_sin, int pos, int embed_dim, int aligned_embed_dim, int num_heads, int num_kv_heads, int head_dim, int aligned_head_dim, int cache_capacity, float eps);"
       }
     },
     "src/kernels/fused/mega_fused_attention_decode_q5_0.c": {
@@ -637,18 +598,6 @@
         "prototype": "int ck_kokoro_plan_shape_v8(const int32_t *durations, size_t phoneme_count, const CKKokoroShapeLimitsV8 *limits, CKKokoroShapeV8 *shape);"
       }
     },
-    "src/kernels/kv_cache_kernels.c": {
-      "kv_cache_repack_head_major_inplace": {
-        "role": "state",
-        "target": "haswell",
-        "prototype": "void kv_cache_repack_head_major_inplace(float *buf, int num_heads, int tokens, int cache_capacity, int aligned_head_dim);"
-      },
-      "kv_cache_write_head_major": {
-        "role": "state",
-        "target": "haswell",
-        "prototype": "void kv_cache_write_head_major(const float *__restrict k_token, const float *__restrict v_token, float *__restrict k_cache, float *__restrict v_cache, int num_kv_heads, int token_index, int cache_capacity, int head_dim, int aligned_head_dim);"
-      }
-    },
     "src/kernels/optimizer_kernels.c": {
       "adamw_clip_update_multi_f32": {
         "role": "optimizer",
@@ -671,20 +620,6 @@
         "role": "optimizer",
         "target": "haswell",
         "prototype": "float gradient_clip_norm_bf16(uint16_t *grad, size_t numel, float max_norm);"
-      }
-    },
-    "src/kernels/qk_norm_kernels.c": {
-      "qk_norm_forward": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void qk_norm_forward(float *q, float *k, const float *q_gamma, const float *k_gamma, int num_heads, int num_kv_heads, int num_tokens, int head_dim, float eps);"
-      }
-    },
-    "src/kernels/recurrent_state_kernels.c": {
-      "recurrent_conv_state_update_backward": {
-        "role": "backward",
-        "target": "haswell",
-        "prototype": "void recurrent_conv_state_update_backward(const float *d_conv_x, const float *d_state_out, float *d_state_in, float *d_q, float *d_k, float *d_v, int history_len, int num_seqs, int num_tokens, int q_dim, int k_dim, int v_dim);"
       }
     },
     "src/kernels/rmsnorm_kernels_int4.c": {

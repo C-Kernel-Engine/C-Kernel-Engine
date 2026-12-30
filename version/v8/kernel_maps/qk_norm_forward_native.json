@@ -1,0 +1,194 @@
+{
+  "id": "qk_norm_forward_native",
+  "op": "qk_norm",
+  "operation_interface": "qk_norm.qk_norm_forward_native.v1",
+  "variant": "qk_norm_forward",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "qk_norm_forward_native",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "fp32",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "q",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "num_tokens",
+        "head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "k",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "num_tokens",
+        "head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "new_q",
+      "dtype": "fp32",
+      "shape": [
+        "num_heads",
+        "num_tokens",
+        "head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "alias_of": "input:q"
+    },
+    {
+      "name": "new_k",
+      "dtype": "fp32",
+      "shape": [
+        "num_kv_heads",
+        "num_tokens",
+        "head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "alias_of": "input:k"
+    }
+  ],
+  "weights": [
+    {
+      "name": "q_gamma",
+      "dtype": "fp32",
+      "shape": [
+        "head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    },
+    {
+      "name": "k_gamma",
+      "dtype": "fp32",
+      "shape": [
+        "head_dim"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required"
+    }
+  ],
+  "scratch": [],
+  "dims": [
+    "num_heads",
+    "num_kv_heads",
+    "num_tokens",
+    "head_dim"
+  ],
+  "params": [],
+  "impl": {
+    "function": "qk_norm_forward",
+    "c_declaration": "void qk_norm_forward(float *q, float *k, const float *q_gamma, const float *k_gamma, int num_heads, int num_kv_heads, int num_tokens, int head_dim, float eps);",
+    "sources": [
+      "src/kernels/qk_norm_kernels.c",
+      "src/kernels/rmsnorm_kernels.c",
+      "src/ckernel_strict.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "q",
+        "cast": "float *",
+        "source": "activation:q",
+        "ports": [
+          "input:q",
+          "output:new_q"
+        ]
+      },
+      {
+        "name": "k",
+        "cast": "float *",
+        "source": "activation:k",
+        "ports": [
+          "input:k",
+          "output:new_k"
+        ]
+      },
+      {
+        "name": "q_gamma",
+        "cast": "const float *",
+        "source": "weight:q_gamma",
+        "ports": [
+          "weight:q_gamma"
+        ]
+      },
+      {
+        "name": "k_gamma",
+        "cast": "const float *",
+        "source": "weight:k_gamma",
+        "ports": [
+          "weight:k_gamma"
+        ]
+      },
+      {
+        "name": "num_heads",
+        "source": "dim:num_heads"
+      },
+      {
+        "name": "num_kv_heads",
+        "source": "dim:num_kv_heads"
+      },
+      {
+        "name": "num_tokens",
+        "source": "dim:num_tokens"
+      },
+      {
+        "name": "head_dim",
+        "source": "dim:head_dim"
+      },
+      {
+        "name": "eps",
+        "source": "runtime:eps"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_cache_leaf_replay.py"
+    ],
+    "oracle": "Independent cache reference in tests/test_v8_cache_leaf_replay.py::test_cache_leaf[qk_norm_forward_native]"
+  }
+}
