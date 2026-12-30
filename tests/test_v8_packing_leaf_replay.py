@@ -136,6 +136,7 @@ def _reference(name, rng, dims, given):
     "ck_gemm_nt_head_major_q8_0",
     "gemv_nt_q5_0_head_major_output",
     "gemv_nt_q5_0_head_major_output_avx",
+    "gemv_q4_k_q8_k_amx",
     "gemv_q4_k_q8_k_avx",
     "gemv_q4_k_q8_k_parallel_simd",
     "quantize_batch_q8_k_4row_nearest_even",

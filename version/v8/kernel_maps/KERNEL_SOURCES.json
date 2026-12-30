@@ -77,11 +77,6 @@
         "target": "haswell",
         "prototype": "int moe_swiglu_expert_forward_pytorch_onednn_3_12_bf16_storage_workspace(const float *hidden, const int *indices, const float *routing_weights, const uint16_t *expert_gate, const uint16_t *expert_up, const uint16_t *expert_down, float *output, int rows, int hidden_dim, int intermediate_dim, int n_experts, int top_k, void *workspace, size_t workspace_bytes);"
       },
-      "moe_swiglu_expert_forward_q4k_q5k_bucketed_prepared_workspace": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "int moe_swiglu_expert_forward_q4k_q5k_bucketed_prepared_workspace(const float *hidden, const int *indices, const float *routing_weights, const void *expert_gate, const void *expert_up, const void *expert_down, const void *expert_gate_packed, const void *expert_up_packed, float *output, int rows, int hidden_dim, int intermediate_dim, int n_experts, int top_k, void *workspace, size_t workspace_bytes);"
-      },
       "moe_swiglu_expert_q4k_q8_0_reuse_workspace_bytes": {
         "role": "planning",
         "target": "haswell",
@@ -151,11 +146,6 @@
         "role": "compute",
         "target": "sapphirerapids",
         "prototype": "void gemm_amx_int8_core(const int8_t *A, const int8_t *B, int32_t *C, int M, int N, int K);"
-      },
-      "gemv_q4_k_q8_k_amx": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemv_q4_k_q8_k_amx(float *y, const void *W, const void *x_q8, int M, int K);"
       }
     },
     "src/kernels/gemm_kernels_bf16.c": {

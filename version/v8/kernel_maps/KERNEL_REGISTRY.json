@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 1486,
+      "total": 1488,
       "by_op": {
         "activation_train_bf16_backward": 1,
         "activation_train_bf16_forward": 1,
@@ -253,7 +253,7 @@
         "gemm_swiglu": 1,
         "gemma4_per_layer_embed": 1,
         "gemma4_per_layer_prepare": 4,
-        "gemv": 67,
+        "gemv": 68,
         "gemv_backward": 14,
         "gqa_mix_l2_bf16_checked": 1,
         "gqa_relative_sink_checked": 3,
@@ -357,7 +357,7 @@
         "mlp_token_parallel_bf16_backward_mixed": 1,
         "moe_accumulate": 1,
         "moe_relu2_expert_mlp": 4,
-        "moe_swiglu_expert_mlp": 24,
+        "moe_swiglu_expert_mlp": 25,
         "moe_swiglu_packed_expert_mlp": 1,
         "moe_swiglu_shared_mlp": 9,
         "mrope_vision": 3,
@@ -140763,6 +140763,133 @@
       "_source_file": "gemv_q4_k_q8_k.json"
     },
     {
+      "id": "gemv_q4_k_q8_k_amx",
+      "op": "gemv",
+      "operation_interface": "gemv.gemv_q4_k_q8_k_amx.v1",
+      "variant": "gemv_q4_k_q8_k_amx",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemv_q4_k_q8_k_amx",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q4_k",
+        "activation": "q8_k",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x_q8",
+          "dtype": "q8_k",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "y",
+          "dtype": "fp32",
+          "shape": [
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W",
+          "dtype": "q4_k",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemv_q4_k_q8_k_amx",
+        "c_declaration": "void gemv_q4_k_q8_k_amx(float *y, const void *W, const void *x_q8, int M, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_amx.c",
+          "src/kernels/gemm_kernels_q4k_q8k_avx2.c",
+          "src/kernels/gemm_kernels_q4k_q8k.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "y",
+            "cast": "float *",
+            "source": "output:y",
+            "ports": [
+              "output:y"
+            ]
+          },
+          {
+            "name": "W",
+            "cast": "const void *",
+            "source": "weight:W",
+            "ports": [
+              "weight:W"
+            ]
+          },
+          {
+            "name": "x_q8",
+            "cast": "const void *",
+            "source": "activation:x_q8",
+            "ports": [
+              "input:x_q8"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_packing_leaf_replay.py"
+        ],
+        "oracle": "Independent packing reference in tests/test_v8_packing_leaf_replay.py::test_packing_leaf[gemv_q4_k_q8_k_amx]"
+      },
+      "name": "gemv_q4_k_q8_k_amx",
+      "_source_file": "gemv_q4_k_q8_k_amx.json"
+    },
+    {
       "id": "gemv_q4_k_q8_k_avx",
       "op": "gemv",
       "operation_interface": "gemv.gemv_q4_k_q8_k_avx.v1",
@@ -194382,6 +194509,309 @@
       "notes": "Locality candidate for routed Qwen3.5-style SwiGLU. It quantizes each hidden row once, groups work by expert, uses a map-owned prepared x8 gate/up layout when available, retains compact fallback, and preserves exact selected-slot merge order.",
       "name": "moe_swiglu_expert_forward_q4k_q5k_bucketed",
       "_source_file": "moe_swiglu_expert_forward_q4k_q5k_bucketed.json"
+    },
+    {
+      "id": "moe_swiglu_expert_forward_q4k_q5k_bucketed_prepared_workspace",
+      "op": "moe_swiglu_expert_mlp",
+      "operation_interface": "moe_swiglu_expert_mlp.expert_forward_q4k_q5k_bucketed_prepared_workspace.v1",
+      "variant": "expert_forward_q4k_q5k_bucketed_prepared_workspace",
+      "description": "Diagnostic expert replay. H is hidden width, I is intermediate width and R is the token count. E counts experts and K counts selected experts per row. Packed widths must be multiples of 256 for K-block weights or 32 for Q8_0 and Q5_0.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "moe_swiglu_expert_forward_q4k_q5k_bucketed_prepared_workspace",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q4_k",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "hidden",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "H"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "indices",
+          "dtype": "int32",
+          "shape": [
+            "R",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "routing_weights",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "R",
+            "H"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "expert_gate",
+          "dtype": "q4_k",
+          "shape": [
+            "E",
+            "I",
+            "H"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "expert_up",
+          "dtype": "q4_k",
+          "shape": [
+            "E",
+            "I",
+            "H"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "expert_down",
+          "dtype": "q5_k",
+          "shape": [
+            "E",
+            "H",
+            "I"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "expert_gate_packed",
+          "dtype": "u8",
+          "shape": [
+            "E",
+            "I / 8",
+            "H / 256",
+            "1192"
+          ],
+          "layout": "q4_k_packed_vnni_x8",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "expert_up_packed",
+          "dtype": "u8",
+          "shape": [
+            "E",
+            "I / 8",
+            "H / 256",
+            "1192"
+          ],
+          "layout": "q4_k_packed_vnni_x8",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [
+        {
+          "name": "workspace",
+          "dtype": "u8",
+          "alignment": 64,
+          "lifetime": "kernel_call",
+          "size_resolution": "required",
+          "size_bytes": "align64(R * align64(q8_k_row_bytes(H))) + align64(R * K * 4) + align64(K * (E + 1) * 4) + 2 * align64(E * 4) + 64 * (align64(8 * I * 4) + align64(4 * q8_k_row_bytes(H)) + align64(4 * q8_k_row_bytes(I)) + align64(4 * H * 4))"
+        }
+      ],
+      "dims": [
+        "R",
+        "H",
+        "I",
+        "E",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "moe_swiglu_expert_forward_q4k_q5k_bucketed_prepared_workspace",
+        "c_declaration": "int moe_swiglu_expert_forward_q4k_q5k_bucketed_prepared_workspace(const float *hidden, const int *indices, const float *routing_weights, const void *expert_gate, const void *expert_up, const void *expert_down, const void *expert_gate_packed, const void *expert_up_packed, float *output, int rows, int hidden_dim, int intermediate_dim, int n_experts, int top_k, void *workspace, size_t workspace_bytes);",
+        "sources": [
+          "src/kernels/axpy_kernels.c",
+          "src/kernels/swiglu_kernels.c",
+          "src/kernels/gemm_kernels_q4k_q8k.c",
+          "src/kernels/gemm_kernels_q5_k.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c",
+          "src/kernels/gemm_kernels_q4k_q8k_vnni.c",
+          "version/v8/src/ck_parallel_prefill_v8.c",
+          "src/kernels/quantize_row_q8_k_avx2.c",
+          "src/kernels/gemm_kernels_q4k_q8k_avx2.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "hidden",
+            "cast": "const float *",
+            "source": "activation:hidden",
+            "ports": [
+              "input:hidden"
+            ]
+          },
+          {
+            "name": "indices",
+            "cast": "const int *",
+            "source": "activation:indices",
+            "ports": [
+              "input:indices"
+            ]
+          },
+          {
+            "name": "routing_weights",
+            "cast": "const float *",
+            "source": "activation:routing_weights",
+            "ports": [
+              "input:routing_weights"
+            ]
+          },
+          {
+            "name": "expert_gate",
+            "cast": "const void *",
+            "source": "weight:expert_gate",
+            "ports": [
+              "weight:expert_gate"
+            ]
+          },
+          {
+            "name": "expert_up",
+            "cast": "const void *",
+            "source": "weight:expert_up",
+            "ports": [
+              "weight:expert_up"
+            ]
+          },
+          {
+            "name": "expert_down",
+            "cast": "const void *",
+            "source": "weight:expert_down",
+            "ports": [
+              "weight:expert_down"
+            ]
+          },
+          {
+            "name": "expert_gate_packed",
+            "cast": "const void *",
+            "source": "weight:expert_gate_packed",
+            "ports": [
+              "weight:expert_gate_packed"
+            ]
+          },
+          {
+            "name": "expert_up_packed",
+            "cast": "const void *",
+            "source": "weight:expert_up_packed",
+            "ports": [
+              "weight:expert_up_packed"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "rows",
+            "source": "dim:R"
+          },
+          {
+            "name": "hidden_dim",
+            "source": "dim:H"
+          },
+          {
+            "name": "intermediate_dim",
+            "source": "dim:I"
+          },
+          {
+            "name": "n_experts",
+            "source": "dim:E"
+          },
+          {
+            "name": "top_k",
+            "source": "dim:K"
+          },
+          {
+            "name": "workspace",
+            "cast": "void *",
+            "source": "scratch:workspace"
+          },
+          {
+            "name": "workspace_bytes",
+            "source": "scratch_size:workspace"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_expert_leaf_replay.py"
+        ],
+        "oracle": "Dense routed SwiGLU in tests/test_v8_expert_leaf_replay.py::test_expert_leaf[moe_swiglu_expert_forward_q4k_q5k_bucketed_prepared_workspace]"
+      },
+      "name": "moe_swiglu_expert_forward_q4k_q5k_bucketed_prepared_workspace",
+      "_source_file": "moe_swiglu_expert_forward_q4k_q5k_bucketed_prepared_workspace.json"
     },
     {
       "id": "moe_swiglu_expert_forward_q4k_q5k_bucketed_workspace",

@@ -28,6 +28,7 @@ def _quantize(values, block):
     "moe_swiglu_expert_forward_q4k_q4k_workspace",
     "moe_swiglu_expert_forward_q4k_q5_0_workspace",
     "moe_swiglu_expert_forward_q4k_q5k_auto_workspace",
+    "moe_swiglu_expert_forward_q4k_q5k_bucketed_prepared_workspace",
     "moe_swiglu_expert_forward_q4k_q5k_bucketed_workspace",
     "moe_swiglu_expert_forward_q4k_q5k_workspace",
     "moe_swiglu_expert_forward_q4k_q6k_workspace",
@@ -53,6 +54,9 @@ def test_expert_leaf(tmp_path, monkeypatch, provider):
     residual = provider.startswith("farskip")
     gated = "gated" in provider
     rows, h, size, count = 5, 11 if bf else 256, 7 if bf else 256, 3 if expert else 1
+    prepared = "bucketed_prepared" in provider
+    if prepared:
+        h = 512
     dims = dict(rows=rows, hidden_dim=h, intermediate_dim=size, n_experts=count,
                 top_k=2, row_begin=1, row_end=rows-1)
     inputs = {key: ("int", value) for key, value in dims.items()}
@@ -85,7 +89,13 @@ def test_expert_leaf(tmp_path, monkeypatch, provider):
                 ("q5k", "q5_k"), ("q6k", "q6_k"), ("q5_0", "q5_0"), ("q8_0", "q8_0")
             ] if token in provider), "q4_k")
         width = 256 if dtype.endswith("_k") else 32
-        raw, decoded = _weights(rng, dtype, np.prod(shape) // width)
+        if prepared and key != "down":
+            from tests.test_v8_tiles_leaf_replay import _weights_and_tiles
+            raw, packed, decoded = _weights_and_tiles(rng, count*size, 8, True)
+            buffers[key+"_packed"] = packed
+            inputs[prefix+key+"_packed"] = ("const void *", packed.ctypes.data)
+        else:
+            raw, decoded = _weights(rng, dtype, np.prod(shape) // width)
         matrices[key] = decoded.reshape(shape).astype("f4")
         buffers[key] = raw
         inputs[prefix+key] = ("const void *", raw.ctypes.data)
@@ -125,7 +135,8 @@ def test_expert_leaf(tmp_path, monkeypatch, provider):
     call, args = _provider_call("expert", provider, inputs, params)
     *_, run = compile_checked_provider_replay(
         tmp_path, {"function": "ck_expert_leaf", "params": params}, [call],
-        mode="prefill", provider_warnings="report")
+        mode="prefill", provider_warnings="report",
+        target_isa="avx_vnni" if prepared else "portable")
     if not bf:
         assert run(*args[:-1], 1) != 0
         assert all(np.isnan(inputs[key][1]).all() for key in expected)
