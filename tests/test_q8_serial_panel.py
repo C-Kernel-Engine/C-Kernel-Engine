@@ -36,7 +36,8 @@ def test_serial_panel():
 
     rng = np.random.default_rng(1913)
     for m, n, k in [(4, 8, 32), (16, 8, 32), (20, 24, 96), (32, 64, 1024),
-                    (128, 64, 2048), (17, 16, 512), (32, 17, 512), (16, 8, 2080)]:
+                    (128, 64, 2048), (17, 16, 512), (32, 17, 512), (16, 8, 2080),
+                    (32, 48, 3072), (16, 8, 3104)]:
         def blocks(rows):
             data = rng.integers(-127, 128, (rows, k // 32, 34), dtype=np.int8)
             data[:, :, :2].view(np.float16)[:] = rng.uniform(-1, 1, (rows, k // 32, 1))
@@ -54,7 +55,7 @@ def test_serial_panel():
             if panel:
                 taken = panel(a.ctypes.data, w.ctypes.data, out.ctypes.data, m, n, k)
                 debug = os.environ.get("CK_DEBUG_Q8_0_Q8_0_REF") == "1"
-                assert taken == (m >= 16 and m % 4 == n % 8 == 0 and k <= 2048
+                assert taken == (m >= 16 and m % 4 == n % 8 == 0 and k <= 3072
                                  and last != -128 and not debug)
                 if taken:
                     np.testing.assert_array_equal(out.view(np.uint32), expected.view(np.uint32))

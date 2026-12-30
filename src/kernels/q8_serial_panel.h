@@ -3,12 +3,12 @@
 
 /* Experimental serial route. Expand one octet of weights once per call site
  * and reuse its correction and scales across M/4 tiles. Bound scratch to
- * 48 KiB, independent of the number of tokens and output columns. */
+ * 72 KiB, independent of the number of tokens and output columns. */
 static int ck_q8_try_serial_panel(const block_q8_0 *a, const block_q8_0 *w,
                            float *C, int M, int N, int K)
 {
     const char *debug = getenv("CK_DEBUG_Q8_0_Q8_0_REF");
-    enum { MAX_BLOCKS = 64 };
+    enum { MAX_BLOCKS = 96 };
     if (M < 16 || M % 4 || N <= 0 || N % 8 || K <= 0 || K % QK8_0 ||
         K > MAX_BLOCKS * QK8_0 || (debug && *debug && *debug != '0')) return 0;
     const int nb = K / QK8_0;
