@@ -5245,6 +5245,8 @@ def main():
     parser.add_argument("--expected-reports", type=int, help="Require this many environment reports")
     parser.add_argument("--tests", nargs="+", choices=sorted(TEST_SUITES),
                         help="Select registered Python suites; no make/performance targets")
+    parser.add_argument("--oracle-providers", nargs="+",
+                        help="Run registered comparison routes for named providers, for scoped audits")
     parser.add_argument("--kernel-map-tests", nargs="+",
                         help="Select registered unit files and reviewed comparison routes for maps")
     parser.add_argument(
@@ -5281,11 +5283,13 @@ def main():
     parser.add_argument("--update-index", action="store_true", help="Update nightly results index (for CI)")
     parser.add_argument("--results-dir", type=str, help="Directory for nightly results (used with --update-index)")
     args = parser.parse_args()
-    if args.reviewed_oracles:
+    if args.oracle_providers and args.reviewed_oracles:
+        parser.error("select the full oracle inventory or a provider subset")
+    if args.reviewed_oracles or args.oracle_providers:
         if not args.json or any((args.tests, args.quick, args.category, args.profile,
                                  args.kernel_map_tests, args.ci, args.no_fail, args.merge_reports,
                                  args.list, args.update_index, args.github_gaps, args.capability_components)):
-            parser.error("--reviewed-oracles requires --json and a standalone selection")
+            parser.error("oracle selection requires --json and a standalone selection")
 
     if args.capability_components:
         if not args.json or any((args.tests, args.quick, args.category, args.profile,
@@ -5359,10 +5363,16 @@ def main():
             tests_to_run = [args.replay_gap]
         else:
             make_targets_to_run = [args.replay_gap]
-    elif args.reviewed_oracles:
+    elif args.reviewed_oracles or args.oracle_providers:
         try:
             inventory = ROOT / "version/v8/testing/kernel_oracles.json"
-            tests_to_run, make_targets_to_run = select_reviewed_oracles(json.loads(inventory.read_bytes()))
+            contracts = json.loads(inventory.read_bytes())
+            if args.oracle_providers:
+                missing = set(args.oracle_providers) - contracts.keys()
+                if missing:
+                    parser.error(f"unregistered oracle providers: {sorted(missing)}")
+                contracts = {name: contracts[name] for name in args.oracle_providers}
+            tests_to_run, make_targets_to_run = select_reviewed_oracles(contracts)
         except (OSError, ValueError) as exc:
             parser.error(str(exc))
     elif args.tests:
@@ -5425,6 +5435,7 @@ def main():
         "mode": (
             f"profile:{args.profile}"
             if args.profile
+            else "oracle-providers" if args.oracle_providers
             else "reviewed-oracles" if args.reviewed_oracles
             else "registered-tests" if args.tests else "kernel-map-tests" if args.kernel_map_tests
             else "quick" if args.quick else f"category:{args.category}" if args.category else "full"
