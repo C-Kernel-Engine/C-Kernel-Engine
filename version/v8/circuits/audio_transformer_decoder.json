@@ -289,11 +289,11 @@
         "type": "dense",
         "ops": [
           "layernorm",
-          "q_proj",
-          "k_proj",
-          "v_proj",
+          {"op": "q_proj", "graph_slots": {"inputs": {"x": "main_stream"}, "outputs": {"y": "q_scratch"}}},
+          {"op": "k_proj", "graph_slots": {"inputs": {"x": "main_stream"}, "outputs": {"y": "k_scratch"}}},
+          {"op": "v_proj", "graph_slots": {"inputs": {"x": "main_stream"}, "outputs": {"y": "v_scratch"}}},
           "attn",
-          "out_proj",
+          {"op": "out_proj", "graph_slots": {"inputs": {"x": "attn_scratch"}, "outputs": {"y": "main_stream"}}},
           "residual_add",
           "cross_attn_norm",
           "cross_q_proj",
@@ -303,7 +303,7 @@
           "cross_out_proj",
           "residual_add",
           "layernorm",
-          "mlp_up",
+          {"op": "mlp_up", "graph_slots": {"inputs": {"x": "main_stream"}, "outputs": {"y": "mlp_scratch"}}},
           {
             "id": "ffn_gelu",
             "op": "gelu",
@@ -318,14 +318,14 @@
               "outputs": {"output": "mlp_scratch"}
             }
           },
-          "mlp_down",
+          {"op": "mlp_down", "graph_slots": {"inputs": {"x": "mlp_scratch"}, "outputs": {"y": "main_stream"}}},
           "residual_add"
         ]
       },
       "footer": [
         "layernorm",
         "weight_tying",
-        "logits",
+        {"op": "logits", "graph_slots": {"inputs": {"x": "main_stream"}, "outputs": {"y": "logits"}}},
         {
           "id": "logits_bias",
           "op": "bias_add",

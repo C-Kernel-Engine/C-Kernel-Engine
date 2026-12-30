@@ -1528,10 +1528,7 @@
             "id": "attn",
             "op": "attn"
           },
-          {
-            "id": "attn_out_proj",
-            "op": "out_proj"
-          },
+          {"id": "attn_out_proj", "op": "out_proj", "graph_slots": {"inputs": {"x": "attn_scratch"}, "outputs": {"y": "main_stream"}}},
           {
             "id": "attn_residual",
             "op": "residual_add"
@@ -1540,18 +1537,12 @@
             "id": "ffn_norm",
             "op": "layernorm"
           },
-          {
-            "id": "mlp_up",
-            "op": "mlp_up"
-          },
+          {"id": "mlp_up", "op": "mlp_up", "graph_slots": {"inputs": {"x": "main_stream"}, "outputs": {"y": "mlp_scratch"}}},
           {
             "id": "mlp_gelu",
             "op": "gelu"
           },
-          {
-            "id": "mlp_down",
-            "op": "mlp_down"
-          },
+          {"id": "mlp_down", "op": "mlp_down", "graph_slots": {"inputs": {"x": "mlp_scratch"}, "outputs": {"y": "main_stream"}}},
           {
             "id": "mlp_residual",
             "op": "residual_add"

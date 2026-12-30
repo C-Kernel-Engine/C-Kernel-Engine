@@ -180,3 +180,12 @@ class CircuitInterfaceValidationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+def test_split_outputs_match_lowered_operations():
+    import pytest
+    item = {"op": "pair", "split_outputs": {"a": {"y": "left"}, "b": {"y": "right"}}}
+    assert validator.resolve_split_outputs(item, ["b", "a"])["b"] == {"y": "right"}
+    for emitted in (["a"], ["a", "a", "b"], ["a", "c"], ["a", "b", "c"]):
+        with pytest.raises(validator.CircuitInterfaceError):
+            validator.resolve_split_outputs(item, emitted)

@@ -231,22 +231,22 @@
         "type": "dense",
         "ops": [
           "rmsnorm",
-          "qkv_proj",
+          {"op": "qkv_proj", "graph_slots": {"inputs": {"x": "main_stream"}}, "split_outputs": {"q_proj": {"y": "q_scratch"}, "k_proj": {"y": "k_scratch"}, "v_proj": {"y": "v_scratch"}}},
           "rope_qk",
           "attn",
-          {"op": "out_proj", "graph_slots": {"inputs": {"A": "attn_scratch"}, "outputs": {"C": "main_stream"}}},
+          {"op": "out_proj", "graph_slots": {"inputs": {"x": "attn_scratch"}, "outputs": {"y": "main_stream"}}},
           "residual_add",
           "rmsnorm",
-          {"op": "mlp_gate_up", "graph_slots": {"inputs": {"A": "main_stream"}, "outputs": {"C": "mlp_scratch"}}},
+          {"op": "mlp_gate_up", "graph_slots": {"inputs": {"x": "main_stream"}, "outputs": {"y": "mlp_scratch"}}},
           "silu_mul",
-          {"op": "mlp_down", "graph_slots": {"inputs": {"A": "mlp_scratch"}, "outputs": {"C": "main_stream"}}},
+          {"op": "mlp_down", "graph_slots": {"inputs": {"x": "mlp_scratch"}, "outputs": {"y": "main_stream"}}},
           "residual_add"
         ]
       },
       "footer": [
         "rmsnorm",
         "weight_tying",
-        {"op": "logits", "graph_slots": {"inputs": {"A": "main_stream"}, "outputs": {"C": "logits"}}}
+        {"op": "logits", "graph_slots": {"inputs": {"x": "main_stream"}, "outputs": {"y": "logits"}}}
       ]
     }
   }

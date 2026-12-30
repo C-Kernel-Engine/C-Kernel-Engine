@@ -202,10 +202,10 @@
         "type": "dense",
         "ops": [
           "rmsnorm",
-          "qkv_proj",
+          {"op": "qkv_proj", "graph_slots": {"inputs": {"x": "main_stream"}}, "split_outputs": {"q_proj": {"y": "q_scratch"}, "k_proj": {"y": "k_scratch"}, "v_proj": {"y": "v_scratch"}}},
           "rope_qk",
           "attn",
-          "out_proj",
+          {"op": "out_proj", "graph_slots": {"inputs": {"x": "attn_scratch"}, "outputs": {"y": "main_stream"}}},
           "residual_add",
           {
             "op": "ffn_norm",
@@ -229,7 +229,7 @@
               }
             }
           },
-          "full_softmax_topk_router",
+          {"op": "full_softmax_topk_router", "graph_slots": {"inputs": {"logits": "mlp_scratch"}, "outputs": {"indices": "q_scratch", "weights": "k_scratch"}}},
           {
             "op": "moe_swiglu_expert_mlp",
             "graph_slots": {
@@ -249,7 +249,7 @@
       "footer": [
         "rmsnorm",
         "weight_tying",
-        "logits"
+        {"op": "logits", "graph_slots": {"inputs": {"x": "main_stream"}, "outputs": {"y": "logits"}}}
       ]
     }
   },

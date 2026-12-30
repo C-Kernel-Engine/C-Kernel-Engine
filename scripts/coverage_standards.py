@@ -125,6 +125,9 @@ def check(report, baseline, strict=False):
     known = Counter(baseline)
     errors = [f"New gap {key}" for key in (found - known).elements()]
     errors.extend(f"Remove resolved baseline entry {key}" for key in (known - found).elements())
+    for circuit in report["circuits"]:
+        if circuit["missing_edges"]:
+            errors.append(f"{circuit['id']}: explicit circuit edges required {circuit['missing_edges']}")
     for row in report["maps"]:
         if row["reduction"] == "undeclared":
             errors.append(f"{row['id']}: missing reduction declaration")

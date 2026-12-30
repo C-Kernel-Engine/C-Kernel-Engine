@@ -193,17 +193,17 @@
         "type": "dense",
         "ops": [
           "attn_norm",
-          "qkv_proj",
+          {"op": "qkv_proj", "graph_slots": {"inputs": {"x": "main_stream"}}, "split_outputs": {"q_proj": {"y": "q_scratch"}, "k_proj": {"y": "k_scratch"}, "v_proj": {"y": "v_scratch"}}},
           "qk_norm",
           "rope_qk",
           "attn_sliding",
-          "out_proj",
+          {"op": "out_proj", "graph_slots": {"inputs": {"x": "attn_scratch"}, "outputs": {"y": "main_stream"}}},
           "post_attention_norm",
           "residual_add",
           "ffn_norm",
-          "mlp_gate_up",
+          {"op": "mlp_gate_up", "graph_slots": {"inputs": {"x": "main_stream"}, "outputs": {"y": "mlp_scratch"}}},
           "geglu",
-          "mlp_down",
+          {"op": "mlp_down", "graph_slots": {"inputs": {"x": "mlp_scratch"}, "outputs": {"y": "main_stream"}}},
           "post_ffn_norm",
           "residual_add"
         ]
@@ -211,7 +211,7 @@
       "footer": [
         "final_rmsnorm",
         "weight_tying",
-        "logits"
+        {"op": "logits", "graph_slots": {"inputs": {"x": "main_stream"}, "outputs": {"y": "logits"}}}
       ]
     }
   }

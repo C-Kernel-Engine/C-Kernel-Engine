@@ -298,25 +298,25 @@
         "ops_by_kind": {
           "sliding_attention": [
             {"op": "attn_norm", "params": {"rms_eps_from_config": "rms_eps"}},
-            "q_proj", "k_proj", "v_proj",
+            {"op": "q_proj", "graph_slots": {"inputs": {"x": "main_stream"}, "outputs": {"y": "q_scratch"}}}, {"op": "k_proj", "graph_slots": {"inputs": {"x": "main_stream"}, "outputs": {"y": "k_scratch"}}}, {"op": "v_proj", "graph_slots": {"inputs": {"x": "main_stream"}, "outputs": {"y": "v_scratch"}}},
             {"op": "qk_norm_no_weight_scaled", "params": {"rms_eps_from_config": "rms_eps", "qk_scale_factor_from_config": "qk_scale_factor"}},
-            "rope_qk", "attention_gate_projection", "attn_sliding", "attn_gate_sigmoid_mul", "out_proj",
+            "rope_qk", "attention_gate_projection", "attn_sliding", "attn_gate_sigmoid_mul", {"op": "out_proj", "graph_slots": {"inputs": {"x": "attn_scratch"}, "outputs": {"y": "main_stream"}}},
             {"op": "post_attention_norm", "params": {"rms_eps_from_config": "post_norm_eps"}},
             "residual_add",
             {"op": "ffn_norm", "params": {"rms_eps_from_config": "rms_eps"}},
-            "mlp_gate_up", "silu_mul", "mlp_down",
+            {"op": "mlp_gate_up", "graph_slots": {"inputs": {"x": "main_stream"}, "outputs": {"y": "mlp_scratch"}}}, "silu_mul", {"op": "mlp_down", "graph_slots": {"inputs": {"x": "mlp_scratch"}, "outputs": {"y": "main_stream"}}},
             {"op": "post_ffn_norm", "params": {"rms_eps_from_config": "post_norm_eps"}},
             "residual_add"
           ],
           "full_attention": [
             {"op": "attn_norm", "params": {"rms_eps_from_config": "rms_eps"}},
-            "q_proj", "k_proj", "v_proj",
+            {"op": "q_proj", "graph_slots": {"inputs": {"x": "main_stream"}, "outputs": {"y": "q_scratch"}}}, {"op": "k_proj", "graph_slots": {"inputs": {"x": "main_stream"}, "outputs": {"y": "k_scratch"}}}, {"op": "v_proj", "graph_slots": {"inputs": {"x": "main_stream"}, "outputs": {"y": "v_scratch"}}},
             {"op": "qk_norm_no_weight_scaled", "params": {"rms_eps_from_config": "rms_eps", "qk_scale_factor_from_config": "qk_scale_factor"}},
-            "attention_gate_projection", "attn", "attn_gate_sigmoid_mul", "out_proj",
+            "attention_gate_projection", "attn", "attn_gate_sigmoid_mul", {"op": "out_proj", "graph_slots": {"inputs": {"x": "attn_scratch"}, "outputs": {"y": "main_stream"}}},
             {"op": "post_attention_norm", "params": {"rms_eps_from_config": "post_norm_eps"}},
             "residual_add",
             {"op": "ffn_norm", "params": {"rms_eps_from_config": "rms_eps"}},
-            "mlp_gate_up", "silu_mul", "mlp_down",
+            {"op": "mlp_gate_up", "graph_slots": {"inputs": {"x": "main_stream"}, "outputs": {"y": "mlp_scratch"}}}, "silu_mul", {"op": "mlp_down", "graph_slots": {"inputs": {"x": "mlp_scratch"}, "outputs": {"y": "main_stream"}}},
             {"op": "post_ffn_norm", "params": {"rms_eps_from_config": "post_norm_eps"}},
             "residual_add"
           ]
@@ -324,7 +324,7 @@
       },
       "footer": [
         {"op": "final_rmsnorm", "params": {"rms_eps_from_config": "rms_eps"}},
-        "lm_head", "logits", "final_logit_scale", "final_logit_softcap"
+        "lm_head", {"op": "logits", "graph_slots": {"inputs": {"x": "main_stream"}, "outputs": {"y": "logits"}}}, "final_logit_scale", "final_logit_softcap"
       ]
     }
   }

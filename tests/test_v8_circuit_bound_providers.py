@@ -115,6 +115,15 @@ def _registry_with_added_providers(providers: list):
 
 
 class CircuitBoundProviderTests(unittest.TestCase):
+    def test_phase_bindings_never_borrow_prefill_or_a_generic_kernel(self):
+        for op in ("attn_shared_kv", "attn_sliding_shared_kv", "mla_attention"):
+            providers = {op: "generic", op + "_prefill": "first"}
+            with self.assertRaisesRegex(RuntimeError, "exact circuit kernel mapping"):
+                circuits._require_phase_kernel_mapping(providers, op, "decode")
+            providers[op + "_decode"] = "next"
+            self.assertEqual(circuits._require_phase_kernel_mapping(providers, op, "decode"), "next")
+
+
     def test_in_tree_circuits_declare_every_bound_provider(self) -> None:
         registry = build_ir_v8.load_kernel_registry()
         registry_ids = {k["id"] for k in registry.get("kernels", [])}

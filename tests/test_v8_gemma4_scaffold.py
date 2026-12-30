@@ -568,7 +568,8 @@ class V8Gemma4ScaffoldTests(unittest.TestCase):
         self.assertEqual(body["kind_config_key"], "layer_kinds")
         self.assertIn("sliding_attention_shared_kv", body["ops_by_kind"])
         self.assertIn("full_attention_shared_kv", body["ops_by_kind"])
-        shared_ops = body["ops_by_kind"]["sliding_attention_shared_kv"]
+        from version.v8.scripts.template_operation_normalization_v8 import _extract_template_ops
+        shared_ops = _extract_template_ops(body["ops_by_kind"]["sliding_attention_shared_kv"])
         self.assertIn("q_proj", shared_ops)
         self.assertIn("q_norm", shared_ops)
         self.assertIn("rope_q", shared_ops)
@@ -914,8 +915,9 @@ class V8Gemma4ScaffoldTests(unittest.TestCase):
         template_path = REPO_ROOT / "version" / "v8" / "circuits" / "gemma4.json"
         template = json.loads(template_path.read_text(encoding="utf-8"))
         body = template["block_types"]["decoder"]["body"]
+        from version.v8.scripts.template_operation_normalization_v8 import _extract_template_ops
         for kind in ("sliding_attention_kv", "full_attention_kv"):
-            ops = body["ops_by_kind"][kind]
+            ops = _extract_template_ops(body["ops_by_kind"][kind])
             self.assertIn("v_norm", ops)
             self.assertLess(ops.index("v_proj"), ops.index("v_norm"))
             self.assertLess(ops.index("v_norm"), ops.index("qk_norm"))
