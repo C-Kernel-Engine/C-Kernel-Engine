@@ -45,3 +45,17 @@ class Representation(unittest.TestCase):
         self.assertTrue(gaps(["x", "x"]) - gaps(["x"]))
         self.assertTrue(gaps(["y"]) - gaps(["x"]))
         self.assertFalse(gaps([]) - gaps(["x"]))
+
+
+def test_macro_providers():
+    code = """
+    #define ROW(kind, value) static void helper_##kind(void) {} void run_##kind(void) {}
+    #define WRAP(NAME) int NAME(void) { return 0; }
+    #define PROTO(name) void name(void);
+    ROW(fp32, 1)
+    WRAP(rotary)
+    PROTO(unimplemented)
+    #undef WRAP
+    WRAP(unknown)
+    """
+    assert set(definitions(code)) == {"run_fp32", "rotary"}
