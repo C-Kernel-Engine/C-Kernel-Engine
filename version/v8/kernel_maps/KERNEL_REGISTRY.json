@@ -39735,7 +39735,7 @@
           },
           {
             "name": "bins",
-            "source": "dim:bins",
+            "source": "runtime:audio_filterbank_project_bins",
             "value_type": "size_t"
           },
           {
@@ -39748,7 +39748,7 @@
           },
           {
             "name": "coefficients",
-            "source": "dim:coefficients",
+            "source": "runtime:audio_filterbank_project_coefficients",
             "value_type": "size_t"
           },
           {
@@ -39761,7 +39761,7 @@
           },
           {
             "name": "rows",
-            "source": "dim:rows",
+            "source": "runtime:audio_filterbank_project_rows",
             "value_type": "size_t"
           }
         ]
@@ -39771,6 +39771,12 @@
           "tests/test_v8_audio_filterbank.py"
         ],
         "oracle": "Independent Python FP64 left fold and FP32 rounding"
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "bins": "audio_filterbank_project_bins",
+          "rows": "audio_filterbank_project_rows"
+        }
       },
       "name": "audio_filterbank_project_f32",
       "_source_file": "audio_filterbank_project_f32.json"
@@ -43303,7 +43309,7 @@
           },
           {
             "name": "count",
-            "source": "dim:count",
+            "source": "runtime:audio_overlap_add_count",
             "value_type": "size_t"
           }
         ]
@@ -43313,6 +43319,11 @@
           "tests/test_v8_audio_filterbank.py"
         ],
         "oracle": "Independent Python FP64 left fold and FP32 rounding"
+      },
+      "call_constant_contract": {
+        "shape_symbols": {
+          "count": "audio_overlap_add_count"
+        }
       },
       "name": "audio_overlap_add_f32",
       "_source_file": "audio_overlap_add_f32.json"

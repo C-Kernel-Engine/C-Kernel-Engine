@@ -134,7 +134,7 @@
       },
       {
         "name": "count",
-        "source": "dim:count",
+        "source": "runtime:audio_overlap_add_count",
         "value_type": "size_t"
       }
     ]
@@ -144,5 +144,10 @@
       "tests/test_v8_audio_filterbank.py"
     ],
     "oracle": "Independent Python FP64 left fold and FP32 rounding"
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "count": "audio_overlap_add_count"
+    }
   }
 }
