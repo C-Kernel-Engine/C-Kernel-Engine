@@ -1,10 +1,51 @@
 # V8 Local Inference Server
 
+## Python serving is frozen for decommissioning
+
+All new server work, including bug fixes, security hardening, HTTP routes,
+tool parsing, caching, scheduling and multimodal support, belongs in the
+[native C worker](../version/v8/src/ck_http_v8.c) and its native dependencies.
+Keep Python for compilation, packaging, control, test clients and parity
+verification. Never move request handling into those directories.
+
+Run `make server-discover` for contributor commands and
+`make test-python-server-freeze` before submitting. PR and nightly checks
+compare Python serving files with `server/python-serving-freeze.json`.
+Do not refresh hashes. When native parity is certified for a path, retire its
+Python files and remove only the corresponding entries in the same PR.
+Keep the compatibility server available for outstanding parity checks.
+Starting a legacy app prints a migration warning on stderr. Existing clients can continue during migration. Use the indicated native command with a compatible generated package.
+The same gate scans Python source across the repository, including clients
+and tests, for server framework imports and listener calls. Existing uses
+in fixtures, visualizers, launchers and ZIP workers are counted by path and
+symbol in `server/python-listener-sites.json`. Remove retired uses from the
+inventory. Adding new allowances is prohibited. Client connections and
+TestClient imports remain supported. Static analysis cannot detect every
+dynamic import or a change in behavior behind an unchanged listener.
+The Native serving workflow runs the freeze and launcher checks on every
+PR base and merge group. It builds the C host and checks the running
+executable, HTTP responses and streaming with a deterministic fixture.
+
+## Native launch policy
+
+Build `make ck-host-v8` with libmicrohttpd and json-c development packages.
+Run `version/v8/scripts/cks-v8-run serve BUNDLE --port 8080` for a trusted
+local text bundle. The command executes `build/ck-host-v8 --server` directly
+after source integrity checks. A GGUF source goes through the existing build
+pipeline first. Python exits before the worker accepts any connections.
+The worker listens on loopback and reports model ID `local`. It rejects
+unsupported launch flags and incompatible packages without a Python fallback.
+
+The Sigma and ZAYA first-run `--serve` aliases require a prepared native
+text bundle via `--checkpoint`. Raw resident checkpoints retain offline chat.
+For a prepared decision package use `build/ck-host-v8 --decision DIR --server`.
+The frozen compatibility code remains available for parity testing.
+
 The v8 server loads one generated CKE runtime and exposes the supported subset
 of the OpenAI Responses API. A Chat Completions compatibility route serves
 clients such as Qwen Code through the same Responses implementation.
 
-The HTTP layer remains a development server. Current boundaries are:
+For verified local text bundles, start with the [native C worker](#native-c-worker). The Python compatibility server has the following limits.
 
 - stores are process-local and non-durable;
 - ordinary serving admits one generation at a time; an experimental opt-in
@@ -12,8 +53,7 @@ The HTTP layer remains a development server. Current boundaries are:
 - there is no authentication or durable request queue;
 - the Chat Completions route intentionally rejects options it cannot preserve.
 
-FastAPI owns the current HTTP/session lifecycle. Native model execution remains
-behind the C session ABI shared with the native C worker.
+FastAPI owns the Python HTTP/session lifecycle. Both workers use the native C session ABI.
 
 ## Native C worker
 
@@ -22,8 +62,34 @@ libmicrohttpd, json-c and libcrypto development headers installed. Run
 `build/ck-host-v8 --server BUNDLE --port 8080` for a trusted local client.
 CLI and REPL use the same binary with `--bundle BUNDLE` and an optional
 `--prompt TEXT`. See [streaming and resident replay](../docs/site/serving.html#native-streams)
-for API limits, cancellation, storage and deployment boundaries. Keep the
-Python worker for structured tool dialogs or experimental batching.
+for API limits, cancellation, storage and deployment boundaries. Use a [verified native tool protocol](#check-tool-prompt-parity-before-debugging-generation) for tool dialogs. Keep Python available for unsupported templates, modalities and schedules.
+
+### Restore a resident branch point
+
+Use a single serial resident slot with a generated sequence checkpoint
+contract. The optional byte limit covers the full numerical checkpoint.
+Allow additional memory for token IDs, weights and the active arena.
+
+```sh
+CK_NATIVE_RESIDENT_SLOTS=1 CK_NATIVE_ROLLBACK_BYTES=1073741824 \
+  build/ck-host-v8 --server "$BUNDLE" --port 8080
+```
+
+The first successful request for an owner establishes one in-memory
+checkpoint at the evaluated token boundary. The active sequence can
+advance while that checkpoint stays fixed. A divergent branch must share
+every saved ID and leave at least one suffix ID to regenerate logits.
+A longer usable resident prefix wins. Any owner change replaces the saved
+branch point on successful completion. Give distinct conversations distinct
+identities. A user label alone provides no authentication.
+
+Inspect `performance.prefix_cache.checkpoint_restored`, `checkpoint_bytes`,
+`previous_request_id`, `reused_tokens` and `suffix_tokens` on Responses.
+A failed restore or cursor mismatch invalidates the saved history and
+replays the full input. This switch requires a generated checkpoint ABI,
+rejects batching and multiple slots, and leaves no disk checkpoint.
+A full state copy and integrity check can cost more than replaying a
+short prompt. Measure the workload before enabling this option.
 
 ## Native runtime boundary
 
@@ -81,16 +147,12 @@ version/v8/scripts/cks-v8-run serve \
   --run /path/to/qwen38-agent-runtime \
   --context-len 16384 \
   --force-compile \
-  --model-name qwen38-27b-q4km
+  --port 8080
 ```
 
-The server reuses cached model bytes and regenerates the candidate runtime. On
-later `--no-build` starts it reads the compiled capacity from
-`layout_decode.json`; an explicit context larger than that plan is rejected.
-Normal serving requires the converted `chat_template.jinja` before opening the
-native session. Intentional untemplated serving requires both
-`--no-chat-template` and `--allow-raw-prompt`; explicit serving overrides use
-`--chat-template-file` or `--chat-template-inline`.
+For subsequent launches pass the compiled directory as the model argument
+with `--no-build`. Recompile from source to change the context or template.
+The native host requires compiled chat and stop-token capabilities.
 The native template's `qwen_xml` protocol recognizes
 `<tool_call><function=...><parameter=...>` output. The Qwen Code compatibility
 variant declares `qwen_code_xml` for the two XML envelopes observed in actual

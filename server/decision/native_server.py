@@ -1,3 +1,4 @@
+# DECOMMISSIONING: Frozen compatibility server. All serving changes belong in native C.
 """Loopback-only experimental generated-head evaluation worker.
 
 No authentication/remote transport, text backbone, training, or business actions.
@@ -15,6 +16,8 @@ class NativeServer(ThreadingHTTPServer):
     daemon_threads=False
     block_on_close=True
     def __init__(self,head,port=0):
+        from server import warn_legacy_http
+        warn_legacy_http("decision")
         self.head=head;self.connections=threading.BoundedSemaphore(4)
         super().__init__(('127.0.0.1',port),Handler)
     def process_request(self,request,client_address):

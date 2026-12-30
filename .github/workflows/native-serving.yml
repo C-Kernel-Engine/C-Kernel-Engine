@@ -1,0 +1,44 @@
+name: Native serving
+on:
+  pull_request:
+  merge_group:
+
+permissions:
+  contents: read
+
+jobs:
+  native-serving:
+    name: Native C server and Python serving freeze
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Check existing Python inventory and prevent new launchers
+        env:
+          CK_SERVING_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: |
+          policy=server/tests/native_launch_policy.py
+          revision="$CK_SERVING_BASE_SHA"
+          if ! git cat-file -e "$revision:$policy"; then
+            revision=HEAD
+          fi
+          git show "$revision:$policy" > "$RUNNER_TEMP/native_launch_policy.py"
+          python -I -S "$RUNNER_TEMP/native_launch_policy.py" "$CK_SERVING_BASE_SHA" HEAD
+          python -m unittest server.tests.test_python_server_freeze server.tests.test_serving_boundaries
+      - name: Build native worker
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libmicrohttpd-dev libjson-c-dev libssl-dev pkg-config
+          make -j2 ck-host-v8
+          test -x build/ck-host-v8
+      - name: Verify CLI handoff, running process, Responses and Chat streaming
+        run: |
+          python -m unittest server.tests.test_native_launch \
+            server.tests.test_native_responses.NativeHTTP.test_default_chat \
+            server.tests.test_native_responses.NativeHTTP.test_stream_and_lookup \
+            tests.test_v8_first_run.FirstRun.test_serve_requires_native_bundle

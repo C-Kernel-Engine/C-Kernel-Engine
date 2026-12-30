@@ -30,7 +30,7 @@ def stage_code_variant(folder, template, protocol="qwen_code_xml_raw_v2"):
 
 @unittest.skipUnless(HOST.exists(), "build make ck-host-v8 first")
 class NativeHTTP(unittest.TestCase):
-    def start(self, raw, generated=False, health_key=None, rewind=False, measured=False, startup_error=None, **options):
+    def start(self, raw, generated=False, health_key=None, rewind=False, measured=False, startup_error=None, launcher=None, **options):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         folder = Path(tmp.name)
@@ -92,6 +92,8 @@ class NativeHTTP(unittest.TestCase):
             formatter.extend(["-Wl,--no-as-needed", "-Wl,-rpath,$ORIGIN", "-L" + str(folder),
                               "-lckernel_engine", "-lckernel_tokenizer"])
             (folder / "tokenizer.json").write_text("{}")
+        if options.pop("checkpoint", False):
+            formatter.append("-DTEST_CHECKPOINT")
         if rewind:
             formatter.append("-DAPPEND_ONLY_KV")
         subprocess.run(["cc", "-shared", "-fPIC", *formatter, "-I", ROOT / "include",
@@ -103,10 +105,12 @@ class NativeHTTP(unittest.TestCase):
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
         self.url = f"http://127.0.0.1:{port}"
-        proc = subprocess.Popen([HOST, "--server", folder, "--port", str(port)], cwd=folder,
+        command = [HOST, "--server"] if launcher is None else [launcher, "serve"]
+        proc = subprocess.Popen([*command, folder, "--port", str(port)], cwd=folder,
                                 stderr=subprocess.PIPE if startup_error else None,
-                                env={**options, "PATH": "/no-python", "CK_NATIVE_RAW_RESPONSES": str(int(raw)),
+                                env={"PATH": "/no-python", **options, "CK_NATIVE_RAW_RESPONSES": str(int(raw)),
                                      "LD_LIBRARY_PATH": os.getenv("LD_LIBRARY_PATH", "")})
+        self.worker_pid = proc.pid
         self.addCleanup(proc.wait, 5)
         self.addCleanup(proc.terminate)
         if startup_error:
@@ -294,6 +298,47 @@ class NativeHTTP(unittest.TestCase):
         self.assertEqual(ask("edited", "two")["performance"]["prefix_cache"]["reused_tokens"], 0)
         self.post("/v1/chat/completions", messages=[{"role":"user","content":"hi"}], max_tokens=2)
         self.assertEqual(ask("editedxxx more", "two")["performance"]["prefix_cache"]["reused_tokens"], 0)
+
+    def test_complete_checkpoint_branch(self):
+        self.start(True, checkpoint=True, CK_NATIVE_RESIDENT_SLOTS="1", CK_NATIVE_ROLLBACK_BYTES="64")
+        def ask(text, user="A"):
+            return self.post(input=text, max_output_tokens=3, user=user)["performance"]["prefix_cache"]
+        root = ask("root")
+        self.assertEqual(root["committed_tokens"], 6)
+        self.assertEqual(root["checkpoint_bytes"], 64)
+        child = ask("rootxx-left")
+        self.assertEqual(child["reused_tokens"], 6)
+        self.assertFalse(child["checkpoint_restored"])
+        for suffix in ("-right", "-other"):
+            branch = ask("rootxx" + suffix)
+            self.assertTrue(branch["checkpoint_restored"])
+            self.assertEqual(branch["reused_tokens"], 6)
+            self.assertEqual(branch["suffix_tokens"], len(suffix))
+            self.assertEqual(branch["previous_request_id"], root["request_id"])
+        self.assertEqual(ask("rootxy-new")["reused_tokens"], 0)
+        self.assertEqual(ask("rootxx-new", "B")["reused_tokens"], 0)
+        self.assertEqual(ask("rootxx-new")["reused_tokens"], 0)
+
+    def test_checkpoint_rejects_configuration(self):
+        for options in [dict(checkpoint=True, CK_NATIVE_ROLLBACK_BYTES="63"),
+                        dict(CK_NATIVE_ROLLBACK_BYTES="64"),
+                        dict(checkpoint=True, CK_NATIVE_ROLLBACK_BYTES="0"),
+                        dict(checkpoint=True, CK_NATIVE_ROLLBACK_BYTES="64", CK_NATIVE_BATCH2="replay")]:
+            with self.subTest(options=options):
+                self.start(True, CK_NATIVE_RESIDENT_SLOTS="1", startup_error=b"Invalid or unsupported", **options)
+
+    def test_checkpoint_restore_failure_replays_all_ids(self):
+        for flag in ("FAIL_RESTORE", "BAD_POSITION"):
+            with self.subTest(flag=flag):
+                self.start(True, checkpoint=True, CK_NATIVE_RESIDENT_SLOTS="1",
+                           CK_NATIVE_ROLLBACK_BYTES="64", **{flag: "1"})
+                for text in ("root", "root-left", "root-right"):
+                    result = self.post(input=text, max_output_tokens=1)
+                cache = result["performance"]["prefix_cache"]
+                self.assertEqual(cache["reused_tokens"], 0)
+                self.assertIsNone(cache["previous_request_id"])
+                self.assertEqual(cache["committed_tokens"], len("root-right"))
+                self.assertFalse(cache["checkpoint_restored"])
 
     def test_default_chat(self):
         self.start(False)

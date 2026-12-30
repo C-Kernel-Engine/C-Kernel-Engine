@@ -16,6 +16,8 @@ class SpeechRequest(BaseModel):
 
 
 def create_app(model, synthesize_wav):
+    from server import warn_legacy_http
+    warn_legacy_http("tts")
     app = FastAPI()
     busy = Lock()
 
