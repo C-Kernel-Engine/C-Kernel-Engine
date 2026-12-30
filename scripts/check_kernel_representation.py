@@ -257,7 +257,15 @@ def verify_promotions(previous, current, rows, oracles, consumers, previous_ids=
     def complete(name):
         row = registry[name]
         oracle = oracles.get(name, {})
-        return (row.get("operation_interface") and row.get("call_abi", {}).get("params")
+        abi = row.get("call_abi", {})
+        impl = row.get("impl", {})
+        scalar = abi.get("scalar_result")
+        # Empty inputs are valid only for a typed, zero-argument query.
+        query = (abi.get("params") == [] and scalar in ("int", "size_t", "float")
+                 and row.get("selection", {}).get("status") == "diagnostic"
+                 and impl.get("function")
+                 and impl.get("c_declaration") == f"{scalar} {impl['function']}(void);")
+        return (row.get("operation_interface") and (abi.get("params") or query)
                 and row.get("impl", {}).get("c_declaration")
                 and row.get("_source_file") in observed
                 and oracle.get("cases") and oracle.get("oracle") and oracle.get("python"))
