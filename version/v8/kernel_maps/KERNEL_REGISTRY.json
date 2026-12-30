@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 939,
+      "total": 954,
       "by_op": {
         "activation_train_bf16_backward": 1,
         "activation_train_bf16_forward": 1,
@@ -156,6 +156,7 @@
         "decoder_features_sequence": 1,
         "deltanet_rows_checked": 1,
         "depth_residual_mix_checked": 1,
+        "dequantize": 15,
         "diffusion_embedding_posterior_checked": 1,
         "diffusion_flow_unipc_step_f32": 1,
         "diffusion_guidance_bf16_f32_checked": 2,
@@ -64090,6 +64091,1449 @@
       },
       "name": "depth_residual_mix_checked_f32",
       "_source_file": "depth_residual_mix_checked_f32.json"
+    },
+    {
+      "id": "dequant_q4_0_block",
+      "op": "dequantize",
+      "operation_interface": "dequantize.block.q4_0.fp32.v1",
+      "variant": "dequant_q4_0_block",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "dequant_q4_0_block",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q4_0",
+        "activation": "none",
+        "output": "fp32"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "shape": [
+            32
+          ],
+          "layout": "contiguous",
+          "consumption": "required",
+          "name": "dst",
+          "dtype": "fp32",
+          "access": "write",
+          "storage_class": "activation"
+        }
+      ],
+      "weights": [
+        {
+          "shape": [
+            32
+          ],
+          "layout": "contiguous",
+          "consumption": "required",
+          "name": "src",
+          "dtype": "q4_0",
+          "access": "read",
+          "storage_class": "weight",
+          "placement": "local"
+        }
+      ],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "dequant_q4_0_block",
+        "c_declaration": "void dequant_q4_0_block(const block_q4_0 *block, float *output);",
+        "sources": [
+          "src/kernels/dequant_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "block",
+            "cast": "const block_q4_0 *",
+            "source": "weight:src",
+            "ports": [
+              "weight:src"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:dst",
+            "ports": [
+              "output:dst"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "Dense values before packing in tests/test_v8_provider_leaf_parity.py::test_generated_dequant_block[q4_0]"
+      },
+      "description": "Decode one packed q4_0 block.",
+      "name": "dequant_q4_0_block",
+      "_source_file": "dequant_q4_0_block.json"
+    },
+    {
+      "id": "dequant_q4_0_row",
+      "op": "dequantize",
+      "operation_interface": "dequantize.row.q4_0.fp32.v1",
+      "variant": "dequant_q4_0_row",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "dequant_q4_0_row",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q4_0",
+        "activation": "none",
+        "output": "fp32"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "consumption": "required",
+          "name": "dst",
+          "dtype": "fp32",
+          "access": "write",
+          "storage_class": "activation"
+        }
+      ],
+      "weights": [
+        {
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "consumption": "required",
+          "name": "src",
+          "dtype": "q4_0",
+          "access": "read",
+          "storage_class": "weight",
+          "placement": "local"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "n_elements"
+      ],
+      "params": [],
+      "impl": {
+        "function": "dequant_q4_0_row",
+        "c_declaration": "void dequant_q4_0_row(const void *src, float *dst, size_t n_elements);",
+        "sources": [
+          "src/kernels/dequant_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "src",
+            "cast": "const void *",
+            "source": "weight:src",
+            "ports": [
+              "weight:src"
+            ]
+          },
+          {
+            "name": "dst",
+            "cast": "float *",
+            "source": "output:dst",
+            "ports": [
+              "output:dst"
+            ]
+          },
+          {
+            "name": "n_elements",
+            "source": "dim:n_elements"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "Dense values before packing in tests/test_v8_provider_leaf_parity.py::test_generated_dequant_row[q4_0]"
+      },
+      "description": "Decode a whole number of 32-element blocks. n_elements is the logical FP32 length.",
+      "name": "dequant_q4_0_row",
+      "_source_file": "dequant_q4_0_row.json"
+    },
+    {
+      "id": "dequant_q4_1_block",
+      "op": "dequantize",
+      "operation_interface": "dequantize.block.q4_1.fp32.v1",
+      "variant": "dequant_q4_1_block",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "dequant_q4_1_block",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q4_1",
+        "activation": "none",
+        "output": "fp32"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "shape": [
+            32
+          ],
+          "layout": "contiguous",
+          "consumption": "required",
+          "name": "dst",
+          "dtype": "fp32",
+          "access": "write",
+          "storage_class": "activation"
+        }
+      ],
+      "weights": [
+        {
+          "shape": [
+            32
+          ],
+          "layout": "contiguous",
+          "consumption": "required",
+          "name": "src",
+          "dtype": "q4_1",
+          "access": "read",
+          "storage_class": "weight",
+          "placement": "local"
+        }
+      ],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "dequant_q4_1_block",
+        "c_declaration": "void dequant_q4_1_block(const block_q4_1 *block, float *output);",
+        "sources": [
+          "src/kernels/dequant_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "block",
+            "cast": "const block_q4_1 *",
+            "source": "weight:src",
+            "ports": [
+              "weight:src"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:dst",
+            "ports": [
+              "output:dst"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "Dense values before packing in tests/test_v8_provider_leaf_parity.py::test_generated_dequant_block[q4_1]"
+      },
+      "description": "Decode one packed q4_1 block.",
+      "name": "dequant_q4_1_block",
+      "_source_file": "dequant_q4_1_block.json"
+    },
+    {
+      "id": "dequant_q4_1_row",
+      "op": "dequantize",
+      "operation_interface": "dequantize.row.q4_1.fp32.v1",
+      "variant": "dequant_q4_1_row",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "dequant_q4_1_row",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q4_1",
+        "activation": "none",
+        "output": "fp32"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "consumption": "required",
+          "name": "dst",
+          "dtype": "fp32",
+          "access": "write",
+          "storage_class": "activation"
+        }
+      ],
+      "weights": [
+        {
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "consumption": "required",
+          "name": "src",
+          "dtype": "q4_1",
+          "access": "read",
+          "storage_class": "weight",
+          "placement": "local"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "n_elements"
+      ],
+      "params": [],
+      "impl": {
+        "function": "dequant_q4_1_row",
+        "c_declaration": "void dequant_q4_1_row(const void *src, float *dst, size_t n_elements);",
+        "sources": [
+          "src/kernels/dequant_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "src",
+            "cast": "const void *",
+            "source": "weight:src",
+            "ports": [
+              "weight:src"
+            ]
+          },
+          {
+            "name": "dst",
+            "cast": "float *",
+            "source": "output:dst",
+            "ports": [
+              "output:dst"
+            ]
+          },
+          {
+            "name": "n_elements",
+            "source": "dim:n_elements"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "Dense values before packing in tests/test_v8_provider_leaf_parity.py::test_generated_dequant_row[q4_1]"
+      },
+      "description": "Decode a whole number of 32-element blocks. n_elements is the logical FP32 length.",
+      "name": "dequant_q4_1_row",
+      "_source_file": "dequant_q4_1_row.json"
+    },
+    {
+      "id": "dequant_q4_k_block",
+      "op": "dequantize",
+      "operation_interface": "dequantize.block.q4_k.fp32.v1",
+      "variant": "dequant_q4_k_block",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "dequant_q4_k_block",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q4_k",
+        "activation": "none",
+        "output": "fp32"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "shape": [
+            256
+          ],
+          "layout": "contiguous",
+          "consumption": "required",
+          "name": "dst",
+          "dtype": "fp32",
+          "access": "write",
+          "storage_class": "activation"
+        }
+      ],
+      "weights": [
+        {
+          "shape": [
+            256
+          ],
+          "layout": "contiguous",
+          "consumption": "required",
+          "name": "src",
+          "dtype": "q4_k",
+          "access": "read",
+          "storage_class": "weight",
+          "placement": "local"
+        }
+      ],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "dequant_q4_k_block",
+        "c_declaration": "void dequant_q4_k_block(const block_q4_K *block, float *output);",
+        "sources": [
+          "src/kernels/dequant_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "block",
+            "cast": "const block_q4_K *",
+            "source": "weight:src",
+            "ports": [
+              "weight:src"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:dst",
+            "ports": [
+              "output:dst"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "Dense values before packing in tests/test_v8_provider_leaf_parity.py::test_generated_dequant_block[q4_k]"
+      },
+      "description": "Decode one packed q4_k block.",
+      "name": "dequant_q4_k_block",
+      "_source_file": "dequant_q4_k_block.json"
+    },
+    {
+      "id": "dequant_q4_k_row",
+      "op": "dequantize",
+      "operation_interface": "dequantize.row.q4_k.fp32.v1",
+      "variant": "dequant_q4_k_row",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "dequant_q4_k_row",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q4_k",
+        "activation": "none",
+        "output": "fp32"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "consumption": "required",
+          "name": "dst",
+          "dtype": "fp32",
+          "access": "write",
+          "storage_class": "activation"
+        }
+      ],
+      "weights": [
+        {
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "consumption": "required",
+          "name": "src",
+          "dtype": "q4_k",
+          "access": "read",
+          "storage_class": "weight",
+          "placement": "local"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "n_elements"
+      ],
+      "params": [],
+      "impl": {
+        "function": "dequant_q4_k_row",
+        "c_declaration": "void dequant_q4_k_row(const void *src, float *dst, size_t n_elements);",
+        "sources": [
+          "src/kernels/dequant_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "src",
+            "cast": "const void *",
+            "source": "weight:src",
+            "ports": [
+              "weight:src"
+            ]
+          },
+          {
+            "name": "dst",
+            "cast": "float *",
+            "source": "output:dst",
+            "ports": [
+              "output:dst"
+            ]
+          },
+          {
+            "name": "n_elements",
+            "source": "dim:n_elements"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "Dense values before packing in tests/test_v8_provider_leaf_parity.py::test_generated_dequant_row[q4_k]"
+      },
+      "description": "Decode a whole number of 256-element blocks. n_elements is the logical FP32 length.",
+      "name": "dequant_q4_k_row",
+      "_source_file": "dequant_q4_k_row.json"
+    },
+    {
+      "id": "dequant_q5_0_block",
+      "op": "dequantize",
+      "operation_interface": "dequantize.block.q5_0.fp32.v1",
+      "variant": "dequant_q5_0_block",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "dequant_q5_0_block",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q5_0",
+        "activation": "none",
+        "output": "fp32"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "shape": [
+            32
+          ],
+          "layout": "contiguous",
+          "consumption": "required",
+          "name": "dst",
+          "dtype": "fp32",
+          "access": "write",
+          "storage_class": "activation"
+        }
+      ],
+      "weights": [
+        {
+          "shape": [
+            32
+          ],
+          "layout": "contiguous",
+          "consumption": "required",
+          "name": "src",
+          "dtype": "q5_0",
+          "access": "read",
+          "storage_class": "weight",
+          "placement": "local"
+        }
+      ],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "dequant_q5_0_block",
+        "c_declaration": "void dequant_q5_0_block(const block_q5_0 *block, float *output);",
+        "sources": [
+          "src/kernels/dequant_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "block",
+            "cast": "const block_q5_0 *",
+            "source": "weight:src",
+            "ports": [
+              "weight:src"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:dst",
+            "ports": [
+              "output:dst"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "Dense values before packing in tests/test_v8_provider_leaf_parity.py::test_generated_dequant_block[q5_0]"
+      },
+      "description": "Decode one packed q5_0 block.",
+      "name": "dequant_q5_0_block",
+      "_source_file": "dequant_q5_0_block.json"
+    },
+    {
+      "id": "dequant_q5_0_row",
+      "op": "dequantize",
+      "operation_interface": "dequantize.row.q5_0.fp32.v1",
+      "variant": "dequant_q5_0_row",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "dequant_q5_0_row",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q5_0",
+        "activation": "none",
+        "output": "fp32"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "consumption": "required",
+          "name": "dst",
+          "dtype": "fp32",
+          "access": "write",
+          "storage_class": "activation"
+        }
+      ],
+      "weights": [
+        {
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "consumption": "required",
+          "name": "src",
+          "dtype": "q5_0",
+          "access": "read",
+          "storage_class": "weight",
+          "placement": "local"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "n_elements"
+      ],
+      "params": [],
+      "impl": {
+        "function": "dequant_q5_0_row",
+        "c_declaration": "void dequant_q5_0_row(const void *src, float *dst, size_t n_elements);",
+        "sources": [
+          "src/kernels/dequant_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "src",
+            "cast": "const void *",
+            "source": "weight:src",
+            "ports": [
+              "weight:src"
+            ]
+          },
+          {
+            "name": "dst",
+            "cast": "float *",
+            "source": "output:dst",
+            "ports": [
+              "output:dst"
+            ]
+          },
+          {
+            "name": "n_elements",
+            "source": "dim:n_elements"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "Dense values before packing in tests/test_v8_provider_leaf_parity.py::test_generated_dequant_row[q5_0]"
+      },
+      "description": "Decode a whole number of 32-element blocks. n_elements is the logical FP32 length.",
+      "name": "dequant_q5_0_row",
+      "_source_file": "dequant_q5_0_row.json"
+    },
+    {
+      "id": "dequant_q5_1_block",
+      "op": "dequantize",
+      "operation_interface": "dequantize.block.q5_1.fp32.v1",
+      "variant": "dequant_q5_1_block",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "dequant_q5_1_block",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q5_1",
+        "activation": "none",
+        "output": "fp32"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "shape": [
+            32
+          ],
+          "layout": "contiguous",
+          "consumption": "required",
+          "name": "dst",
+          "dtype": "fp32",
+          "access": "write",
+          "storage_class": "activation"
+        }
+      ],
+      "weights": [
+        {
+          "shape": [
+            32
+          ],
+          "layout": "contiguous",
+          "consumption": "required",
+          "name": "src",
+          "dtype": "q5_1",
+          "access": "read",
+          "storage_class": "weight",
+          "placement": "local"
+        }
+      ],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "dequant_q5_1_block",
+        "c_declaration": "void dequant_q5_1_block(const block_q5_1 *block, float *output);",
+        "sources": [
+          "src/kernels/dequant_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "block",
+            "cast": "const block_q5_1 *",
+            "source": "weight:src",
+            "ports": [
+              "weight:src"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:dst",
+            "ports": [
+              "output:dst"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "Dense values before packing in tests/test_v8_provider_leaf_parity.py::test_generated_dequant_block[q5_1]"
+      },
+      "description": "Decode one packed q5_1 block.",
+      "name": "dequant_q5_1_block",
+      "_source_file": "dequant_q5_1_block.json"
+    },
+    {
+      "id": "dequant_q5_1_row",
+      "op": "dequantize",
+      "operation_interface": "dequantize.row.q5_1.fp32.v1",
+      "variant": "dequant_q5_1_row",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "dequant_q5_1_row",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q5_1",
+        "activation": "none",
+        "output": "fp32"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "consumption": "required",
+          "name": "dst",
+          "dtype": "fp32",
+          "access": "write",
+          "storage_class": "activation"
+        }
+      ],
+      "weights": [
+        {
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "consumption": "required",
+          "name": "src",
+          "dtype": "q5_1",
+          "access": "read",
+          "storage_class": "weight",
+          "placement": "local"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "n_elements"
+      ],
+      "params": [],
+      "impl": {
+        "function": "dequant_q5_1_row",
+        "c_declaration": "void dequant_q5_1_row(const void *src, float *dst, size_t n_elements);",
+        "sources": [
+          "src/kernels/dequant_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "src",
+            "cast": "const void *",
+            "source": "weight:src",
+            "ports": [
+              "weight:src"
+            ]
+          },
+          {
+            "name": "dst",
+            "cast": "float *",
+            "source": "output:dst",
+            "ports": [
+              "output:dst"
+            ]
+          },
+          {
+            "name": "n_elements",
+            "source": "dim:n_elements"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "Dense values before packing in tests/test_v8_provider_leaf_parity.py::test_generated_dequant_row[q5_1]"
+      },
+      "description": "Decode a whole number of 32-element blocks. n_elements is the logical FP32 length.",
+      "name": "dequant_q5_1_row",
+      "_source_file": "dequant_q5_1_row.json"
+    },
+    {
+      "id": "dequant_q5_k_row",
+      "op": "dequantize",
+      "operation_interface": "dequantize.row.q5_k.fp32.v1",
+      "variant": "dequant_q5_k_row",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "dequant_q5_k_row",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q5_k",
+        "activation": "none",
+        "output": "fp32"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "consumption": "required",
+          "name": "dst",
+          "dtype": "fp32",
+          "access": "write",
+          "storage_class": "activation"
+        }
+      ],
+      "weights": [
+        {
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "consumption": "required",
+          "name": "src",
+          "dtype": "q5_k",
+          "access": "read",
+          "storage_class": "weight",
+          "placement": "local"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "n_elements"
+      ],
+      "params": [],
+      "impl": {
+        "function": "dequant_q5_k_row",
+        "c_declaration": "void dequant_q5_k_row(const void *src, float *dst, size_t n_elements);",
+        "sources": [
+          "src/kernels/dequant_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "src",
+            "cast": "const void *",
+            "source": "weight:src",
+            "ports": [
+              "weight:src"
+            ]
+          },
+          {
+            "name": "dst",
+            "cast": "float *",
+            "source": "output:dst",
+            "ports": [
+              "output:dst"
+            ]
+          },
+          {
+            "name": "n_elements",
+            "source": "dim:n_elements"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "Dense values before packing in tests/test_v8_provider_leaf_parity.py::test_generated_dequant_row[q5_k]"
+      },
+      "description": "Decode a whole number of 256-element blocks. n_elements is the logical FP32 length.",
+      "name": "dequant_q5_k_row",
+      "_source_file": "dequant_q5_k_row.json"
+    },
+    {
+      "id": "dequant_q6_k_block",
+      "op": "dequantize",
+      "operation_interface": "dequantize.block.q6_k.fp32.v1",
+      "variant": "dequant_q6_k_block",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "dequant_q6_k_block",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q6_k",
+        "activation": "none",
+        "output": "fp32"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "shape": [
+            256
+          ],
+          "layout": "contiguous",
+          "consumption": "required",
+          "name": "dst",
+          "dtype": "fp32",
+          "access": "write",
+          "storage_class": "activation"
+        }
+      ],
+      "weights": [
+        {
+          "shape": [
+            256
+          ],
+          "layout": "contiguous",
+          "consumption": "required",
+          "name": "src",
+          "dtype": "q6_k",
+          "access": "read",
+          "storage_class": "weight",
+          "placement": "local"
+        }
+      ],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "dequant_q6_k_block",
+        "c_declaration": "void dequant_q6_k_block(const block_q6_K *block, float *output);",
+        "sources": [
+          "src/kernels/dequant_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "block",
+            "cast": "const block_q6_K *",
+            "source": "weight:src",
+            "ports": [
+              "weight:src"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:dst",
+            "ports": [
+              "output:dst"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "Dense values before packing in tests/test_v8_provider_leaf_parity.py::test_generated_dequant_block[q6_k]"
+      },
+      "description": "Decode one packed q6_k block.",
+      "name": "dequant_q6_k_block",
+      "_source_file": "dequant_q6_k_block.json"
+    },
+    {
+      "id": "dequant_q6_k_row",
+      "op": "dequantize",
+      "operation_interface": "dequantize.row.q6_k.fp32.v1",
+      "variant": "dequant_q6_k_row",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "dequant_q6_k_row",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q6_k",
+        "activation": "none",
+        "output": "fp32"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "consumption": "required",
+          "name": "dst",
+          "dtype": "fp32",
+          "access": "write",
+          "storage_class": "activation"
+        }
+      ],
+      "weights": [
+        {
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "consumption": "required",
+          "name": "src",
+          "dtype": "q6_k",
+          "access": "read",
+          "storage_class": "weight",
+          "placement": "local"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "n_elements"
+      ],
+      "params": [],
+      "impl": {
+        "function": "dequant_q6_k_row",
+        "c_declaration": "void dequant_q6_k_row(const void *src, float *dst, size_t n_elements);",
+        "sources": [
+          "src/kernels/dequant_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "src",
+            "cast": "const void *",
+            "source": "weight:src",
+            "ports": [
+              "weight:src"
+            ]
+          },
+          {
+            "name": "dst",
+            "cast": "float *",
+            "source": "output:dst",
+            "ports": [
+              "output:dst"
+            ]
+          },
+          {
+            "name": "n_elements",
+            "source": "dim:n_elements"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "Dense values before packing in tests/test_v8_provider_leaf_parity.py::test_generated_dequant_row[q6_k]"
+      },
+      "description": "Decode a whole number of 256-element blocks. n_elements is the logical FP32 length.",
+      "name": "dequant_q6_k_row",
+      "_source_file": "dequant_q6_k_row.json"
+    },
+    {
+      "id": "dequant_q8_0_block",
+      "op": "dequantize",
+      "operation_interface": "dequantize.block.q8_0.fp32.v1",
+      "variant": "dequant_q8_0_block",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "dequant_q8_0_block",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q8_0",
+        "activation": "none",
+        "output": "fp32"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "shape": [
+            32
+          ],
+          "layout": "contiguous",
+          "consumption": "required",
+          "name": "dst",
+          "dtype": "fp32",
+          "access": "write",
+          "storage_class": "activation"
+        }
+      ],
+      "weights": [
+        {
+          "shape": [
+            32
+          ],
+          "layout": "contiguous",
+          "consumption": "required",
+          "name": "src",
+          "dtype": "q8_0",
+          "access": "read",
+          "storage_class": "weight",
+          "placement": "local"
+        }
+      ],
+      "scratch": [],
+      "dims": [],
+      "params": [],
+      "impl": {
+        "function": "dequant_q8_0_block",
+        "c_declaration": "void dequant_q8_0_block(const block_q8_0 *block, float *output);",
+        "sources": [
+          "src/kernels/dequant_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "block",
+            "cast": "const block_q8_0 *",
+            "source": "weight:src",
+            "ports": [
+              "weight:src"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:dst",
+            "ports": [
+              "output:dst"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "Dense values before packing in tests/test_v8_provider_leaf_parity.py::test_generated_dequant_block[q8_0]"
+      },
+      "description": "Decode one packed q8_0 block.",
+      "name": "dequant_q8_0_block",
+      "_source_file": "dequant_q8_0_block.json"
+    },
+    {
+      "id": "dequant_q8_0_row",
+      "op": "dequantize",
+      "operation_interface": "dequantize.row.q8_0.fp32.v1",
+      "variant": "dequant_q8_0_row",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "dequant_q8_0_row",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q8_0",
+        "activation": "none",
+        "output": "fp32"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "consumption": "required",
+          "name": "dst",
+          "dtype": "fp32",
+          "access": "write",
+          "storage_class": "activation"
+        }
+      ],
+      "weights": [
+        {
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "consumption": "required",
+          "name": "src",
+          "dtype": "q8_0",
+          "access": "read",
+          "storage_class": "weight",
+          "placement": "local"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "n_elements"
+      ],
+      "params": [],
+      "impl": {
+        "function": "dequant_q8_0_row",
+        "c_declaration": "void dequant_q8_0_row(const void *src, float *dst, size_t n_elements);",
+        "sources": [
+          "src/kernels/dequant_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "src",
+            "cast": "const void *",
+            "source": "weight:src",
+            "ports": [
+              "weight:src"
+            ]
+          },
+          {
+            "name": "dst",
+            "cast": "float *",
+            "source": "output:dst",
+            "ports": [
+              "output:dst"
+            ]
+          },
+          {
+            "name": "n_elements",
+            "source": "dim:n_elements"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "Dense values before packing in tests/test_v8_provider_leaf_parity.py::test_generated_dequant_row[q8_0]"
+      },
+      "description": "Decode a whole number of 32-element blocks. n_elements is the logical FP32 length.",
+      "name": "dequant_q8_0_row",
+      "_source_file": "dequant_q8_0_row.json"
     },
     {
       "id": "diffusion_embedding_posterior_checked",

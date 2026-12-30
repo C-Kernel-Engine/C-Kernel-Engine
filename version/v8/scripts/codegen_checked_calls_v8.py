@@ -17,6 +17,8 @@ from runtime_extent_contract_v8 import (
 )
 
 
+# Replay only borrows read-only, single-level pointers to these packed C types.
+PACKED_BLOCK_POINTER = re.compile(r"const block_q(?:[45]_[01]|8_0|[34568]_K) *\*")
 _IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 
@@ -142,9 +144,9 @@ def emit_checked_calls(call_ir: dict, root: Path, *, provider_replay: bool = Fal
             raise CheckedCallCodegenError("entry param must be an object")
         name = _ident(param.get("name"), "entry parameter")
         c_type = param.get("c_type")
-        if not isinstance(c_type, str) or not re.fullmatch(
+        if not isinstance(c_type, str) or not (re.fullmatch(
             r"(?:const )?(?:void|float|int32_t|size_t|int8_t|uint8_t|uint16_t|int)\s*\**", c_type
-        ):
+        ) or (provider_replay and PACKED_BLOCK_POINTER.fullmatch(c_type))):
             raise CheckedCallCodegenError(f"invalid C type for {name}")
         declarations.append(f"{c_type} {name}")
         if name in parameter_types:
@@ -263,6 +265,9 @@ def emit_checked_calls(call_ir: dict, root: Path, *, provider_replay: bool = Fal
         declaration = kernel.get("impl", {}).get("c_declaration", "")
         expected_type = "void " if provider_replay and op.get("returns_status") is False else "int "
         attention_status = op["returns_status"] and declaration.startswith("ck_attention_status_t ")
+        # Packed block types are declared by the shared quantization ABI.
+        if re.search(r"\bblock_q\w+\b", declaration) and '#include "ckernel_quant.h"' not in lines:
+            lines.insert(3, '#include "ckernel_quant.h"')
         if attention_status and '#include "ckernel_engine.h"' not in lines:
             lines.insert(3, '#include "ckernel_engine.h"')
         if not declaration.startswith(expected_type) and not attention_status:

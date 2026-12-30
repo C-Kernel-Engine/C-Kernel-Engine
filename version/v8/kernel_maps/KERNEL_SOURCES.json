@@ -655,95 +655,20 @@
       }
     },
     "src/kernels/dequant_kernels.c": {
-      "dequant_q4_0_block": {
-        "role": "conversion",
-        "target": "haswell",
-        "prototype": "void dequant_q4_0_block(const block_q4_0 *block, float *output);"
-      },
       "dequant_q4_0_block_avx512": {
         "role": "conversion",
         "target": "sapphirerapids",
         "prototype": "void dequant_q4_0_block_avx512(const block_q4_0 *block, __m512 *out_lo, __m512 *out_hi);"
-      },
-      "dequant_q4_0_row": {
-        "role": "conversion",
-        "target": "haswell",
-        "prototype": "void dequant_q4_0_row(const void *src, float *dst, size_t n_elements);"
-      },
-      "dequant_q4_1_block": {
-        "role": "conversion",
-        "target": "haswell",
-        "prototype": "void dequant_q4_1_block(const block_q4_1 *block, float *output);"
-      },
-      "dequant_q4_1_row": {
-        "role": "conversion",
-        "target": "haswell",
-        "prototype": "void dequant_q4_1_row(const void *src, float *dst, size_t n_elements);"
-      },
-      "dequant_q4_k_block": {
-        "role": "conversion",
-        "target": "haswell",
-        "prototype": "void dequant_q4_k_block(const block_q4_K *block, float *output);"
       },
       "dequant_q4_k_block_avx512": {
         "role": "conversion",
         "target": "sapphirerapids",
         "prototype": "void dequant_q4_k_block_avx512(const block_q4_K *block, float *output);"
       },
-      "dequant_q4_k_row": {
-        "role": "conversion",
-        "target": "haswell",
-        "prototype": "void dequant_q4_k_row(const void *src, float *dst, size_t n_elements);"
-      },
-      "dequant_q5_0_block": {
-        "role": "conversion",
-        "target": "haswell",
-        "prototype": "void dequant_q5_0_block(const block_q5_0 *block, float *output);"
-      },
-      "dequant_q5_0_row": {
-        "role": "conversion",
-        "target": "haswell",
-        "prototype": "void dequant_q5_0_row(const void *src, float *dst, size_t n_elements);"
-      },
-      "dequant_q5_1_block": {
-        "role": "conversion",
-        "target": "haswell",
-        "prototype": "void dequant_q5_1_block(const block_q5_1 *block, float *output);"
-      },
-      "dequant_q5_1_row": {
-        "role": "conversion",
-        "target": "haswell",
-        "prototype": "void dequant_q5_1_row(const void *src, float *dst, size_t n_elements);"
-      },
-      "dequant_q5_k_row": {
-        "role": "conversion",
-        "target": "haswell",
-        "prototype": "void dequant_q5_k_row(const void *src, float *dst, size_t n_elements);"
-      },
-      "dequant_q6_k_block": {
-        "role": "conversion",
-        "target": "haswell",
-        "prototype": "void dequant_q6_k_block(const block_q6_K *block, float *output);"
-      },
-      "dequant_q6_k_row": {
-        "role": "conversion",
-        "target": "haswell",
-        "prototype": "void dequant_q6_k_row(const void *src, float *dst, size_t n_elements);"
-      },
-      "dequant_q8_0_block": {
-        "role": "conversion",
-        "target": "haswell",
-        "prototype": "void dequant_q8_0_block(const block_q8_0 *block, float *output);"
-      },
       "dequant_q8_0_block_avx512": {
         "role": "conversion",
         "target": "sapphirerapids",
         "prototype": "void dequant_q8_0_block_avx512(const block_q8_0 *block, __m512 *out0, __m512 *out1);"
-      },
-      "dequant_q8_0_row": {
-        "role": "conversion",
-        "target": "haswell",
-        "prototype": "void dequant_q8_0_row(const void *src, float *dst, size_t n_elements);"
       },
       "dequant_row": {
         "role": "conversion",

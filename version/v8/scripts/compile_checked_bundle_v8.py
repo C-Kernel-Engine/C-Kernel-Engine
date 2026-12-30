@@ -258,7 +258,13 @@ def _compile_checked_plan(root, source, circuit, layout, call_ir, providers, exp
     scalar_types = {"float": ctypes.c_float, "int32_t": ctypes.c_int32,
                     "size_t": ctypes.c_size_t, "int8_t": ctypes.c_int8, "uint8_t": ctypes.c_uint8, "uint16_t": ctypes.c_uint16,
                     "int": ctypes.c_int}
+    from codegen_checked_calls_v8 import PACKED_BLOCK_POINTER
+
     def parameter_type(parameter):
+        if policy.get("provider_replay") and PACKED_BLOCK_POINTER.fullmatch(parameter["c_type"]):
+            # The compiled entry keeps the exact block pointer. Python only
+            # passes an address and never interprets the packed layout.
+            return ctypes.c_void_p
         declared = parameter["c_type"].replace("const ", "").strip()
         pointers = declared.count("*")
         base = declared.replace("*", "").strip()

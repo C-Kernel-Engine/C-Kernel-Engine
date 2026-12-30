@@ -253,3 +253,82 @@ def test_generated_storage(tmp_path, symbol):
         _, operands = _provider_call("storage", symbol, bindings, [])
         assert run(*operands) == 0
         np.testing.assert_array_equal(actual.view("u2"), reference.view("u2"))
+
+
+@pytest.mark.parametrize("dtype", [
+    "q4_0", "q4_1", "q5_0", "q5_1", "q8_0", "q4_k", "q5_k", "q6_k",
+])
+def test_generated_dequant_row(tmp_path, dtype):
+    _check_dequant(tmp_path, dtype, "row")
+
+
+@pytest.mark.parametrize("dtype", ["q4_0", "q4_1", "q5_0", "q5_1", "q8_0", "q4_k", "q6_k"])
+def test_generated_dequant_block(tmp_path, dtype):
+    _check_dequant(tmp_path, dtype, "block")
+
+
+def _check_dequant(tmp_path, dtype, kind):
+    """Compare one typed block or three consecutive blocks with the original dense data."""
+    from tests.test_v8_decision_provider_replay import _provider_call
+    from tests.test_v8_intellect3_gguf import q4_k_blocks, q6_k_blocks, q5_0_blocks
+    from tests.test_v8_intellect3_decoder_block import q5_k_blocks
+    from tests.test_v8_intellect3_routed_mlp import q8_0_blocks
+    from tests.test_v8_q3_k_projection import q5_1_blocks
+    from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_provider_replay
+
+    rng = np.random.default_rng(405)
+    factories = {
+        "q4_k": q4_k_blocks, "q5_k": q5_k_blocks, "q6_k": q6_k_blocks,
+        "q5_0": q5_0_blocks, "q5_1": q5_1_blocks, "q8_0": q8_0_blocks,
+    }
+    if dtype in factories:
+        packed, reference = factories[dtype](rng, 3)
+    else:
+        codes = rng.integers(0, 16, size=(3, 32), dtype=np.uint8)
+        scales = np.array([[0.5], [-0.125], [0.03125]], dtype="<f2")
+        header = scales.view("u1")
+        if dtype == "q4_1":
+            offsets = np.array([[-2], [1], [-0.75]], dtype="<f2")
+            header = np.column_stack((header, offsets.view("u1")))
+        else:
+            offsets = -8 * scales
+        reference = scales.astype("f4") * codes + offsets
+        packed = np.column_stack((header, codes[:, :16] | (codes[:, 16:] << 4)))
+    assert packed.flags.c_contiguous
+    if kind == "block":
+        packed = packed.reshape(3, -1)[1]
+        reference = reference.reshape(3, -1)[1]
+    original = packed.copy()
+    out = np.full(reference.size + 2, np.nan, dtype="f4")
+    out[[0, -1]] = [-999, 999]
+    params = []
+    block_type = dtype.replace("_k", "_K")
+    pointer = f"const block_{block_type} *" if kind == "block" else "const void *"
+    source = (pointer, packed.ctypes.data)
+    destination = ("float *", out[1:])
+    bindings = (dict(src=source, dst=destination, n_elements=("size_t", reference.size))
+                if kind == "row" else dict(block=source, output=destination))
+    call, args = _provider_call("unpack", f"dequant_{dtype}_{kind}", bindings, params)
+    *_, run = compile_checked_provider_replay(
+        tmp_path, {"function": "ck_replay_unpack", "params": params}, [call],
+        mode="prefill", provider_warnings="report")
+    assert run(*args) == 0
+    np.testing.assert_array_equal(packed, original)
+    np.testing.assert_array_equal(out[[0, -1]], [-999, 999])
+    np.testing.assert_array_equal(out[1:-1], reference.ravel())
+
+
+def test_generated_block_requires_exact_type():
+    from tests.test_v8_decision_provider_replay import _provider_call
+    from version.v8.scripts.codegen_checked_calls_v8 import CheckedCallCodegenError, emit_checked_calls
+
+    for pointer in ("const void *", "const block_q5_0 *", "block_q4_0 *",
+                    "const block_q4_0 **", "const block_q9_0 *"):
+        params = []
+        call, _ = _provider_call("typed", "dequant_q4_0_block",
+                                 dict(block=(pointer, None), output=("float *", None)), params)
+        plan = {"entry": {"function": "ck_test_block", "params": params},
+                "mode": "prefill", "operations": [call],
+                "runtime_extent_contract": {"version": 1, "lengths": {}}}
+        with pytest.raises(CheckedCallCodegenError, match="invalid C type|entry argument type"):
+            emit_checked_calls(plan, ROOT, provider_replay=True)
