@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 1471,
+      "total": 1475,
       "by_op": {
         "activation_train_bf16_backward": 1,
         "activation_train_bf16_forward": 1,
@@ -37,7 +37,7 @@
         "argmax_last_row_checked": 1,
         "argmax_values_bf16_checked": 1,
         "assistant_layer_scale": 1,
-        "attention": 78,
+        "attention": 82,
         "attention_additive_bias_f32_checked": 1,
         "attention_backward_causal_head_major_gqa_bf16": 1,
         "attention_causal_bounded": 1,
@@ -19881,6 +19881,221 @@
       "_source_file": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_gemma4_fp16_q_prob.json"
     },
     {
+      "id": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_gqa_reuse_config",
+      "op": "attention",
+      "operation_interface": "attention.attention_forward_causal_head_major_gqa_prefill_append_f16cache_gqa_reuse_config.v1",
+      "variant": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_gqa_reuse_config",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_gqa_reuse_config",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "q",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "q_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "k_cache",
+          "dtype": "fp16",
+          "shape": [
+            "num_kv_heads",
+            "cache_capacity",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "v_cache",
+          "dtype": "fp16",
+          "shape": [
+            "num_kv_heads",
+            "cache_capacity",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "q_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [
+        {
+          "name": "workspace",
+          "dtype": "fp32",
+          "shape": [
+            "1048576"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * 1048576",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        }
+      ],
+      "dims": [
+        "num_heads",
+        "num_kv_heads",
+        "q_tokens",
+        "past_tokens",
+        "cache_capacity",
+        "head_dim",
+        "aligned_head_dim",
+        "query_tile_size",
+        "concurrent_query_tiles"
+      ],
+      "params": [],
+      "impl": {
+        "function": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_gqa_reuse_config",
+        "c_declaration": "ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_append_f16cache_gqa_reuse_config(const float *q, const uint16_t *k_cache, const uint16_t *v_cache, float *output, int num_heads, int num_kv_heads, int q_tokens, int past_tokens, int cache_capacity, int head_dim, int aligned_head_dim, int query_tile_size, int concurrent_query_tiles, void *workspace, size_t workspace_bytes);",
+        "sources": [
+          "src/kernels/attention_kernels.c",
+          "src/kernels/softmax_kernels.c",
+          "src/ckernel_strict.c",
+          "src/ck_threadpool.c",
+          "src/kernels/attention_flash_true.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "q",
+            "cast": "const float *",
+            "source": "activation:q",
+            "ports": [
+              "input:q"
+            ]
+          },
+          {
+            "name": "k_cache",
+            "cast": "const uint16_t *",
+            "source": "activation:k_cache",
+            "ports": [
+              "input:k_cache"
+            ]
+          },
+          {
+            "name": "v_cache",
+            "cast": "const uint16_t *",
+            "source": "activation:v_cache",
+            "ports": [
+              "input:v_cache"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:num_heads"
+          },
+          {
+            "name": "num_kv_heads",
+            "source": "dim:num_kv_heads"
+          },
+          {
+            "name": "q_tokens",
+            "source": "dim:q_tokens"
+          },
+          {
+            "name": "past_tokens",
+            "source": "dim:past_tokens"
+          },
+          {
+            "name": "cache_capacity",
+            "source": "dim:cache_capacity"
+          },
+          {
+            "name": "head_dim",
+            "source": "dim:head_dim"
+          },
+          {
+            "name": "aligned_head_dim",
+            "source": "dim:aligned_head_dim"
+          },
+          {
+            "name": "query_tile_size",
+            "source": "dim:query_tile_size"
+          },
+          {
+            "name": "concurrent_query_tiles",
+            "source": "dim:concurrent_query_tiles"
+          },
+          {
+            "name": "workspace",
+            "cast": "void *",
+            "source": "scratch:workspace"
+          },
+          {
+            "name": "workspace_bytes",
+            "source": "scratch_size:workspace"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_window_leaf_replay.py"
+        ],
+        "oracle": "Independent attention reference in tests/test_v8_window_leaf_replay.py::test_window_leaf[attention_forward_causal_head_major_gqa_prefill_append_f16cache_gqa_reuse_config]"
+      },
+      "name": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_gqa_reuse_config",
+      "_source_file": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_gqa_reuse_config.json"
+    },
+    {
       "id": "attention_forward_causal_head_major_gqa_prefill_append_f16cache_gqa_reuse_workspace_bytes",
       "op": "workspace_size",
       "operation_interface": "workspace_size.attention_forward_causal_head_major_gqa_prefill_append_f16cache_gqa_reuse_workspace_bytes.v1",
@@ -21425,6 +21640,483 @@
       },
       "name": "attention_forward_causal_head_major_gqa_prefill_segmented_f16cache_contract_workspace",
       "_source_file": "attention_forward_causal_head_major_gqa_prefill_segmented_f16cache_contract_workspace.json"
+    },
+    {
+      "id": "attention_forward_causal_head_major_gqa_prefill_segmented_f16cache_gemma4_workspace",
+      "op": "attention",
+      "operation_interface": "attention.attention_forward_causal_head_major_gqa_prefill_segmented_f16cache_gemma4_workspace.v1",
+      "variant": "attention_forward_causal_head_major_gqa_prefill_segmented_f16cache_gemma4_workspace",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "attention_forward_causal_head_major_gqa_prefill_segmented_f16cache_gemma4_workspace",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "q",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "q_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "k_cache",
+          "dtype": "fp16",
+          "shape": [
+            "num_kv_heads",
+            "cache_capacity",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "v_cache",
+          "dtype": "fp16",
+          "shape": [
+            "num_kv_heads",
+            "cache_capacity",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "segment_lengths",
+          "dtype": "int32",
+          "shape": [
+            "num_segments"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "q_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [
+        {
+          "name": "token_workspace",
+          "dtype": "fp32",
+          "shape": [
+            "2",
+            "num_heads",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * 2 * num_heads * aligned_head_dim",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        }
+      ],
+      "dims": [
+        "num_heads",
+        "num_kv_heads",
+        "q_tokens",
+        "past_tokens",
+        "cache_capacity",
+        "head_dim",
+        "aligned_head_dim",
+        "num_segments"
+      ],
+      "params": [],
+      "impl": {
+        "function": "attention_forward_causal_head_major_gqa_prefill_segmented_f16cache_gemma4_workspace",
+        "c_declaration": "ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_segmented_f16cache_gemma4_workspace(const float *q, const uint16_t *k_cache, const uint16_t *v_cache, float *output, int num_heads, int num_kv_heads, int q_tokens, int past_tokens, int cache_capacity, int head_dim, int aligned_head_dim, ck_attention_reduction_t reduction, float *token_workspace, size_t token_workspace_bytes, const int *segment_lengths, int num_segments);",
+        "sources": [
+          "src/kernels/attention_kernels.c",
+          "src/kernels/softmax_kernels.c",
+          "src/ckernel_strict.c",
+          "src/ck_threadpool.c",
+          "src/kernels/attention_flash_true.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "q",
+            "cast": "const float *",
+            "source": "activation:q",
+            "ports": [
+              "input:q"
+            ]
+          },
+          {
+            "name": "k_cache",
+            "cast": "const uint16_t *",
+            "source": "activation:k_cache",
+            "ports": [
+              "input:k_cache"
+            ]
+          },
+          {
+            "name": "v_cache",
+            "cast": "const uint16_t *",
+            "source": "activation:v_cache",
+            "ports": [
+              "input:v_cache"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:num_heads"
+          },
+          {
+            "name": "num_kv_heads",
+            "source": "dim:num_kv_heads"
+          },
+          {
+            "name": "q_tokens",
+            "source": "dim:q_tokens"
+          },
+          {
+            "name": "past_tokens",
+            "source": "dim:past_tokens"
+          },
+          {
+            "name": "cache_capacity",
+            "source": "dim:cache_capacity"
+          },
+          {
+            "name": "head_dim",
+            "source": "dim:head_dim"
+          },
+          {
+            "name": "aligned_head_dim",
+            "source": "dim:aligned_head_dim"
+          },
+          {
+            "name": "reduction",
+            "source": "const:2"
+          },
+          {
+            "name": "token_workspace",
+            "cast": "float *",
+            "source": "scratch:token_workspace"
+          },
+          {
+            "name": "token_workspace_bytes",
+            "source": "scratch_size:token_workspace"
+          },
+          {
+            "name": "segment_lengths",
+            "cast": "const int *",
+            "source": "activation:segment_lengths",
+            "ports": [
+              "input:segment_lengths"
+            ]
+          },
+          {
+            "name": "num_segments",
+            "source": "dim:num_segments"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_window_leaf_replay.py"
+        ],
+        "oracle": "Independent attention reference in tests/test_v8_window_leaf_replay.py::test_window_leaf[attention_forward_causal_head_major_gqa_prefill_segmented_f16cache_gemma4_workspace]"
+      },
+      "name": "attention_forward_causal_head_major_gqa_prefill_segmented_f16cache_gemma4_workspace",
+      "_source_file": "attention_forward_causal_head_major_gqa_prefill_segmented_f16cache_gemma4_workspace.json"
+    },
+    {
+      "id": "attention_forward_causal_head_major_gqa_prefill_segmented_f16cache_sliding_gemma4_workspace",
+      "op": "attention",
+      "operation_interface": "attention.attention_forward_causal_head_major_gqa_prefill_segmented_f16cache_sliding_gemma4_workspace.v1",
+      "variant": "attention_forward_causal_head_major_gqa_prefill_segmented_f16cache_sliding_gemma4_workspace",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "attention_forward_causal_head_major_gqa_prefill_segmented_f16cache_sliding_gemma4_workspace",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "q",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "q_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "k_cache",
+          "dtype": "fp16",
+          "shape": [
+            "num_kv_heads",
+            "cache_capacity",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "v_cache",
+          "dtype": "fp16",
+          "shape": [
+            "num_kv_heads",
+            "cache_capacity",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "segment_lengths",
+          "dtype": "int32",
+          "shape": [
+            "num_segments"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "q_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [
+        {
+          "name": "token_workspace",
+          "dtype": "fp32",
+          "shape": [
+            "2",
+            "num_heads",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * 2 * num_heads * aligned_head_dim",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        }
+      ],
+      "dims": [
+        "num_heads",
+        "num_kv_heads",
+        "q_tokens",
+        "past_tokens",
+        "cache_capacity",
+        "head_dim",
+        "aligned_head_dim",
+        "sliding_window",
+        "num_segments"
+      ],
+      "params": [],
+      "impl": {
+        "function": "attention_forward_causal_head_major_gqa_prefill_segmented_f16cache_sliding_gemma4_workspace",
+        "c_declaration": "ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_segmented_f16cache_sliding_gemma4_workspace(const float *q, const uint16_t *k_cache, const uint16_t *v_cache, float *output, int num_heads, int num_kv_heads, int q_tokens, int past_tokens, int cache_capacity, int head_dim, int aligned_head_dim, int sliding_window, ck_attention_reduction_t reduction, float *token_workspace, size_t token_workspace_bytes, const int *segment_lengths, int num_segments);",
+        "sources": [
+          "src/kernels/attention_kernels.c",
+          "src/kernels/softmax_kernels.c",
+          "src/ckernel_strict.c",
+          "src/ck_threadpool.c",
+          "src/kernels/attention_flash_true.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "q",
+            "cast": "const float *",
+            "source": "activation:q",
+            "ports": [
+              "input:q"
+            ]
+          },
+          {
+            "name": "k_cache",
+            "cast": "const uint16_t *",
+            "source": "activation:k_cache",
+            "ports": [
+              "input:k_cache"
+            ]
+          },
+          {
+            "name": "v_cache",
+            "cast": "const uint16_t *",
+            "source": "activation:v_cache",
+            "ports": [
+              "input:v_cache"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:num_heads"
+          },
+          {
+            "name": "num_kv_heads",
+            "source": "dim:num_kv_heads"
+          },
+          {
+            "name": "q_tokens",
+            "source": "dim:q_tokens"
+          },
+          {
+            "name": "past_tokens",
+            "source": "dim:past_tokens"
+          },
+          {
+            "name": "cache_capacity",
+            "source": "dim:cache_capacity"
+          },
+          {
+            "name": "head_dim",
+            "source": "dim:head_dim"
+          },
+          {
+            "name": "aligned_head_dim",
+            "source": "dim:aligned_head_dim"
+          },
+          {
+            "name": "sliding_window",
+            "source": "dim:sliding_window"
+          },
+          {
+            "name": "reduction",
+            "source": "const:2"
+          },
+          {
+            "name": "token_workspace",
+            "cast": "float *",
+            "source": "scratch:token_workspace"
+          },
+          {
+            "name": "token_workspace_bytes",
+            "source": "scratch_size:token_workspace"
+          },
+          {
+            "name": "segment_lengths",
+            "cast": "const int *",
+            "source": "activation:segment_lengths",
+            "ports": [
+              "input:segment_lengths"
+            ]
+          },
+          {
+            "name": "num_segments",
+            "source": "dim:num_segments"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_window_leaf_replay.py"
+        ],
+        "oracle": "Independent attention reference in tests/test_v8_window_leaf_replay.py::test_window_leaf[attention_forward_causal_head_major_gqa_prefill_segmented_f16cache_sliding_gemma4_workspace]"
+      },
+      "name": "attention_forward_causal_head_major_gqa_prefill_segmented_f16cache_sliding_gemma4_workspace",
+      "_source_file": "attention_forward_causal_head_major_gqa_prefill_segmented_f16cache_sliding_gemma4_workspace.json"
     },
     {
       "numerical_contract": "unit_scale_shared_qkv_flash_causal_gemma4",
@@ -25294,6 +25986,258 @@
       },
       "notes": "Single-token causal/sliding attention matching llama.cpp CPU non-flash matvec reduction order.",
       "_source_file": "attention_forward_decode_head_major_gqa_llama_regular_sliding.json"
+    },
+    {
+      "id": "attention_forward_decode_head_major_gqa_llama_regular_sliding_prefill_phase_workspace",
+      "op": "attention",
+      "operation_interface": "attention.attention_forward_decode_head_major_gqa_llama_regular_sliding_prefill_phase_workspace.v1",
+      "variant": "attention_forward_decode_head_major_gqa_llama_regular_sliding_prefill_phase_workspace",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "attention_forward_decode_head_major_gqa_llama_regular_sliding_prefill_phase_workspace",
+        "phases": [
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "q",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "k",
+          "dtype": "fp32",
+          "shape": [
+            "num_kv_heads",
+            "kv_stride_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "v",
+          "dtype": "fp32",
+          "shape": [
+            "num_kv_heads",
+            "kv_stride_tokens",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "num_heads",
+            "aligned_head_dim"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [
+        {
+          "name": "scores",
+          "dtype": "fp32",
+          "shape": [
+            "kv_stride_tokens"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * kv_stride_tokens",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        },
+        {
+          "name": "value_columns",
+          "dtype": "fp32",
+          "shape": [
+            "head_dim",
+            "kv_stride_tokens"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * head_dim * kv_stride_tokens",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        },
+        {
+          "name": "scaled_scores",
+          "dtype": "fp32",
+          "shape": [
+            "kv_stride_tokens"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read_write",
+          "storage_class": "scratch",
+          "consumption": "required",
+          "size_bytes": "4 * kv_stride_tokens",
+          "alignment": 4,
+          "lifetime": "kernel_call"
+        }
+      ],
+      "dims": [
+        "num_heads",
+        "num_kv_heads",
+        "live_tokens",
+        "kv_stride_tokens",
+        "head_dim",
+        "aligned_head_dim",
+        "sliding_window"
+      ],
+      "params": [],
+      "impl": {
+        "function": "attention_forward_decode_head_major_gqa_llama_regular_sliding_prefill_phase_workspace",
+        "c_declaration": "void attention_forward_decode_head_major_gqa_llama_regular_sliding_prefill_phase_workspace(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int live_tokens, int kv_stride_tokens, int head_dim, int aligned_head_dim, int sliding_window, float *scores, size_t scores_bytes, float *value_columns, size_t value_columns_bytes, float *scaled_scores, size_t scaled_scores_bytes);",
+        "sources": [
+          "src/kernels/attention_kernels.c",
+          "src/kernels/softmax_kernels.c",
+          "src/ckernel_strict.c",
+          "src/ck_threadpool.c",
+          "src/kernels/attention_flash_true.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "q",
+            "cast": "const float *",
+            "source": "activation:q",
+            "ports": [
+              "input:q"
+            ]
+          },
+          {
+            "name": "k",
+            "cast": "const float *",
+            "source": "activation:k",
+            "ports": [
+              "input:k"
+            ]
+          },
+          {
+            "name": "v",
+            "cast": "const float *",
+            "source": "activation:v",
+            "ports": [
+              "input:v"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "num_heads",
+            "source": "dim:num_heads"
+          },
+          {
+            "name": "num_kv_heads",
+            "source": "dim:num_kv_heads"
+          },
+          {
+            "name": "live_tokens",
+            "source": "dim:live_tokens"
+          },
+          {
+            "name": "kv_stride_tokens",
+            "source": "dim:kv_stride_tokens"
+          },
+          {
+            "name": "head_dim",
+            "source": "dim:head_dim"
+          },
+          {
+            "name": "aligned_head_dim",
+            "source": "dim:aligned_head_dim"
+          },
+          {
+            "name": "sliding_window",
+            "source": "dim:sliding_window"
+          },
+          {
+            "name": "scores",
+            "cast": "float *",
+            "source": "scratch:scores"
+          },
+          {
+            "name": "scores_bytes",
+            "source": "scratch_size:scores"
+          },
+          {
+            "name": "value_columns",
+            "cast": "float *",
+            "source": "scratch:value_columns"
+          },
+          {
+            "name": "value_columns_bytes",
+            "source": "scratch_size:value_columns"
+          },
+          {
+            "name": "scaled_scores",
+            "cast": "float *",
+            "source": "scratch:scaled_scores"
+          },
+          {
+            "name": "scaled_scores_bytes",
+            "source": "scratch_size:scaled_scores"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_window_leaf_replay.py"
+        ],
+        "oracle": "Independent attention reference in tests/test_v8_window_leaf_replay.py::test_window_leaf[attention_forward_decode_head_major_gqa_llama_regular_sliding_prefill_phase_workspace]"
+      },
+      "name": "attention_forward_decode_head_major_gqa_llama_regular_sliding_prefill_phase_workspace",
+      "_source_file": "attention_forward_decode_head_major_gqa_llama_regular_sliding_prefill_phase_workspace.json"
     },
     {
       "id": "attention_forward_decode_head_major_gqa_muse_eager_bf16_storage",

@@ -26,21 +26,6 @@
       }
     },
     "src/kernels/attention_kernels.c": {
-      "attention_forward_causal_head_major_gqa_prefill_append_f16cache_gqa_reuse_config": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_append_f16cache_gqa_reuse_config(const float *q, const uint16_t *k_cache, const uint16_t *v_cache, float *output, int num_heads, int num_kv_heads, int q_tokens, int past_tokens, int cache_capacity, int head_dim, int aligned_head_dim, int query_tile_size, int concurrent_query_tiles, void *workspace, size_t workspace_bytes);"
-      },
-      "attention_forward_causal_head_major_gqa_prefill_segmented_f16cache_gemma4_workspace": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_segmented_f16cache_gemma4_workspace(const float *q, const uint16_t *k_cache, const uint16_t *v_cache, float *output, int num_heads, int num_kv_heads, int q_tokens, int past_tokens, int cache_capacity, int head_dim, int aligned_head_dim, ck_attention_reduction_t reduction, float *token_workspace, size_t token_workspace_bytes, const int *segment_lengths, int num_segments);"
-      },
-      "attention_forward_causal_head_major_gqa_prefill_segmented_f16cache_sliding_gemma4_workspace": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_segmented_f16cache_sliding_gemma4_workspace(const float *q, const uint16_t *k_cache, const uint16_t *v_cache, float *output, int num_heads, int num_kv_heads, int q_tokens, int past_tokens, int cache_capacity, int head_dim, int aligned_head_dim, int sliding_window, ck_attention_reduction_t reduction, float *token_workspace, size_t token_workspace_bytes, const int *segment_lengths, int num_segments);"
-      },
       "attention_forward_causal_head_major_gqa_pytorch_eager_bf16_storage_workspace": {
         "role": "compute",
         "target": "haswell",
@@ -50,11 +35,6 @@
         "role": "planning",
         "target": "haswell",
         "prototype": "size_t attention_forward_cross_head_major_gqa_pytorch_eager_bf16_storage_workspace_bytes(int q_tokens, int kv_tokens, int head_dim);"
-      },
-      "attention_forward_decode_head_major_gqa_llama_regular_sliding_prefill_phase_workspace": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void attention_forward_decode_head_major_gqa_llama_regular_sliding_prefill_phase_workspace(const float *q, const float *k, const float *v, float *output, int num_heads, int num_kv_heads, int live_tokens, int kv_stride_tokens, int head_dim, int aligned_head_dim, int sliding_window, float *scores, size_t scores_bytes, float *value_columns, size_t value_columns_bytes, float *scaled_scores, size_t scaled_scores_bytes);"
       }
     },
     "src/kernels/attention_oracle_ggml.c": {
