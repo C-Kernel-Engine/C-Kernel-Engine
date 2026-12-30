@@ -4115,9 +4115,9 @@ typedef struct {
     int blocks_per_row;
 } gemm_q4_gateup_swiglu_work_t;
 
+#if defined(__AVX512VNNI__) && defined(__AVX512VL__)
 static void gemm_q4_gateup_swiglu_thread_fn(int ith, int nth, void *args)
 {
-#if defined(__AVX512VNNI__) && defined(__AVX512VL__)
     gemm_q4_gateup_swiglu_work_t *a = (gemm_q4_gateup_swiglu_work_t *)args;
     if (!a || ith < 0 || nth <= 0 || ith >= nth) return;
 
@@ -4142,12 +4142,8 @@ static void gemm_q4_gateup_swiglu_thread_fn(int ith, int nth, void *args)
             a->C[(size_t)m * (size_t)a->D + (size_t)d] = ck_q4k_silu_f32(gate) * up;
         }
     }
-#else
-    (void)ith;
-    (void)nth;
-    (void)args;
-#endif
 }
+#endif
 
 void gemm_nt_q4_k_q8_k_gateup_swiglu_fused_vnni(const void *A_q8,
                                                  const void *B_gate_up,

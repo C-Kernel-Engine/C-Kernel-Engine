@@ -1674,26 +1674,6 @@
         "target": "haswell",
         "prototype": "int ck_q4k_packed_vnni_x8_compact_order_available(void);"
       },
-      "gemm_nt_q4_k_packed_meta_q8_k": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q4_k_packed_meta_q8_k(const void *A_q8, const void *B_packed, const float *bias, float *C, int M, int N, int K);"
-      },
-      "gemm_nt_q4_k_packed_meta_q8_k_threaded": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q4_k_packed_meta_q8_k_threaded(const void *A_q8, const void *B_packed, const float *bias, float *C, int M, int N, int K, int active_threads);"
-      },
-      "gemm_nt_q4_k_packed_meta_q8_k_threaded_nsplit": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q4_k_packed_meta_q8_k_threaded_nsplit(const void *A_q8, const void *B_packed, const float *bias, float *C, int M, int N, int K, int active_threads);"
-      },
-      "gemm_nt_q4_k_packed_meta_q8_k_tile": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q4_k_packed_meta_q8_k_tile(const void *A_q8, const void *B_packed, const float *bias, float *C, int M, int N, int K, int m0, int m1, int n0, int n1);"
-      },
       "gemm_nt_q4_k_packed_meta_x16_gateup_swiglu_fused_vnni": {
         "role": "compute",
         "target": "haswell",
@@ -1703,81 +1683,6 @@
         "role": "compute",
         "target": "haswell",
         "prototype": "void gemm_nt_q4_k_packed_meta_x16_q8_k_llama_order(const void *A_q8, const void *B_packed_x8, const float *bias, float *C, int M, int N, int K);"
-      },
-      "gemm_nt_q4_k_packed_meta_x16_q8_k_threaded_mreuse": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q4_k_packed_meta_x16_q8_k_threaded_mreuse(const void *A_q8, const void *B_packed_x16, const float *bias, float *C, int M, int N, int K, int tile_m, int active_threads);"
-      },
-      "gemm_nt_q4_k_packed_meta_x16_q8_k_threaded_mtile": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q4_k_packed_meta_x16_q8_k_threaded_mtile(const void *A_q8, const void *B_packed_x16, const float *bias, float *C, int M, int N, int K, int tile_m, int active_threads);"
-      },
-      "gemm_nt_q4_k_packed_meta_x8_q8_k": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q4_k_packed_meta_x8_q8_k(const void *A_q8, const void *B_packed_x8, const float *bias, float *C, int M, int N, int K);"
-      },
-      "gemm_nt_q4_k_packed_meta_x8_q8_k_gemv_order": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q4_k_packed_meta_x8_q8_k_gemv_order(const void *A_q8, const void *B_packed_x8, const float *bias, float *C, int M, int N, int K);"
-      },
-      "gemm_nt_q4_k_packed_meta_x8_q8_k_gemv_order_m2": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q4_k_packed_meta_x8_q8_k_gemv_order_m2(const void *A_q8, const void *B_packed_x8, const float *bias, float *C, int M, int N, int K);"
-      },
-      "gemm_nt_q4_k_packed_meta_x8_q8_k_gemv_order_m2_strided": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q4_k_packed_meta_x8_q8_k_gemv_order_m2_strided(const void *A_q8, const void *B_packed_x8, const float *bias, float *C, int M, int N, int K, int output_stride);"
-      },
-      "gemm_nt_q4_k_packed_meta_x8_q8_k_split_min_threaded_4m": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q4_k_packed_meta_x8_q8_k_split_min_threaded_4m(const void *A_q8, const void *B_packed_x8, const float *bias, float *C, int M, int N, int K, int active_threads);"
-      },
-      "gemm_nt_q4_k_packed_meta_x8_q8_k_split_min_threaded_8m": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q4_k_packed_meta_x8_q8_k_split_min_threaded_8m(const void *A_q8, const void *B_packed_x8, const float *bias, float *C, int M, int N, int K, int active_threads);"
-      },
-      "gemm_nt_q4_k_packed_meta_x8_q8_k_split_min_threaded_mreuse": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q4_k_packed_meta_x8_q8_k_split_min_threaded_mreuse(const void *A_q8, const void *B_packed_x8, const float *bias, float *C, int M, int N, int K, int tile_m, int active_threads);"
-      },
-      "gemm_nt_q4_k_packed_meta_x8_q8_k_superblock_order": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q4_k_packed_meta_x8_q8_k_superblock_order(const void *A_q8, const void *B_packed_x8, const float *bias, float *C, int M, int N, int K);"
-      },
-      "gemm_nt_q4_k_packed_meta_x8_q8_k_threaded_mreuse": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q4_k_packed_meta_x8_q8_k_threaded_mreuse(const void *A_q8, const void *B_packed_x8, const float *bias, float *C, int M, int N, int K, int tile_m, int active_threads);"
-      },
-      "gemm_nt_q4_k_packed_meta_x8_q8_k_threaded_mtile": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q4_k_packed_meta_x8_q8_k_threaded_mtile(const void *A_q8, const void *B_packed_x8, const float *bias, float *C, int M, int N, int K, int tile_m, int active_threads);"
-      },
-      "gemm_nt_q4_k_packed_meta_x8_q8_k_threaded_nsplit": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q4_k_packed_meta_x8_q8_k_threaded_nsplit(const void *A_q8, const void *B_packed_x8, const float *bias, float *C, int M, int N, int K, int active_threads);"
-      },
-      "gemm_nt_q4_k_packed_u8_q8_k": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q4_k_packed_u8_q8_k(const void *A_q8, const void *B_packed, const float *bias, float *C, int M, int N, int K);"
-      },
-      "gemm_nt_q4_k_packed_u8_x16_q8_k_threaded_mtile": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void gemm_nt_q4_k_packed_u8_x16_q8_k_threaded_mtile(const void *A_q8, const void *B_packed_u8_x16, const float *bias, float *C, int M, int N, int K, int tile_m, int active_threads);"
       },
       "gemm_nt_q4_k_packed_vnni_x16_q8_k_gemv_order": {
         "role": "compute",
@@ -1823,31 +1728,6 @@
         "role": "compute",
         "target": "haswell",
         "prototype": "void gemv_q4_k_q8_k_vnni(float *y, const void *W, const void *x_q8, int M, int K);"
-      },
-      "pack_q4_k_to_packed_meta": {
-        "role": "conversion",
-        "target": "haswell",
-        "prototype": "void pack_q4_k_to_packed_meta(const void *src, void *dst, int N, int K);"
-      },
-      "pack_q4_k_to_packed_meta_x16": {
-        "role": "conversion",
-        "target": "haswell",
-        "prototype": "void pack_q4_k_to_packed_meta_x16(const void *src, void *dst, int N, int K);"
-      },
-      "pack_q4_k_to_packed_meta_x8": {
-        "role": "conversion",
-        "target": "haswell",
-        "prototype": "void pack_q4_k_to_packed_meta_x8(const void *src, void *dst, int N, int K);"
-      },
-      "pack_q4_k_to_packed_u8": {
-        "role": "conversion",
-        "target": "haswell",
-        "prototype": "void pack_q4_k_to_packed_u8(const void *src, void *dst, int N, int K);"
-      },
-      "pack_q4_k_to_packed_u8_x16": {
-        "role": "conversion",
-        "target": "haswell",
-        "prototype": "void pack_q4_k_to_packed_u8_x16(const void *src, void *dst, int N, int K);"
       },
       "pack_q4_k_to_packed_vnni_x16": {
         "role": "conversion",

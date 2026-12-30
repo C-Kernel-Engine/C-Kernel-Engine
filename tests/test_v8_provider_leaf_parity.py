@@ -667,3 +667,101 @@ def test_generated_time_mix_tail(tmp_path):
     assert run(*args) == 0
     for name, reference in outputs.items():
         np.testing.assert_allclose(bindings[name][1], reference, atol=1e-6, rtol=1e-5)
+
+
+@pytest.mark.parametrize("provider", [
+    "gemm_nt_q4_k_packed_u8_q8_k",
+    "pack_q4_k_to_packed_u8",
+    "gemm_nt_q4_k_packed_meta_q8_k",
+    "gemm_nt_q4_k_packed_meta_q8_k_tile",
+    "gemm_nt_q4_k_packed_meta_q8_k_threaded",
+    "gemm_nt_q4_k_packed_meta_q8_k_threaded_nsplit",
+    "pack_q4_k_to_packed_meta",
+    "gemm_nt_q4_k_packed_meta_x8_q8_k",
+    "gemm_nt_q4_k_packed_meta_x8_q8_k_superblock_order",
+    "gemm_nt_q4_k_packed_meta_x8_q8_k_gemv_order",
+    "gemm_nt_q4_k_packed_meta_x8_q8_k_gemv_order_m2",
+    "gemm_nt_q4_k_packed_meta_x8_q8_k_gemv_order_m2_strided",
+    "gemm_nt_q4_k_packed_meta_x8_q8_k_threaded_nsplit",
+    "gemm_nt_q4_k_packed_meta_x8_q8_k_threaded_mreuse",
+    "gemm_nt_q4_k_packed_meta_x8_q8_k_threaded_mtile",
+    "gemm_nt_q4_k_packed_meta_x8_q8_k_split_min_threaded_mreuse",
+    "gemm_nt_q4_k_packed_meta_x8_q8_k_split_min_threaded_4m",
+    "gemm_nt_q4_k_packed_meta_x8_q8_k_split_min_threaded_8m",
+    "pack_q4_k_to_packed_meta_x8",
+    "gemm_nt_q4_k_packed_meta_x16_q8_k_threaded_mreuse",
+    "gemm_nt_q4_k_packed_meta_x16_q8_k_threaded_mtile",
+    "pack_q4_k_to_packed_meta_x16",
+    "gemm_nt_q4_k_packed_u8_x16_q8_k_threaded_mtile",
+    "pack_q4_k_to_packed_u8_x16",
+])
+def test_generated_packed_projection(tmp_path, provider, monkeypatch):
+    """Build both sides of the packed interface independently of the native packer."""
+    from tests.test_v8_decision_provider_replay import _provider_call
+    from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_provider_replay
+
+    monkeypatch.setenv("CK_NUM_THREADS", "2")
+    rng = np.random.default_rng(453)
+    packing = provider.startswith("pack_")
+    fmt = provider.split("_packed_")[1].split("_q8_k")[0]
+    width = int(fmt.split("_x")[1]) if "_x" in fmt else 1
+    m, n, blocks = 2 if "m2" in provider else 9, 19, 2
+    k = 256 * blocks
+    codes = rng.integers(0, 16, (n, blocks, 8, 32), dtype="u1")
+    scales, mins = rng.integers(0, 64, (2, n, blocks, 8), dtype="u1")
+    d, dm = rng.integers(1, 4, (2, n, blocks, 1)).astype("<f2") / np.float16(1024)
+    low, high = codes[:, :, ::2], codes[:, :, 1::2]
+    nibbles = (low | (high << 4)).reshape(n, blocks, 128)
+    header = [d.view("u1"), dm.view("u1")]
+    raw = np.concatenate(header + [
+        scales[..., :4] | ((scales[..., 4:] >> 4) << 6),
+        mins[..., :4] | ((mins[..., 4:] >> 4) << 6),
+        (scales[..., 4:] & 15) | (mins[..., 4:] << 4), nibbles], axis=-1)
+    payload = codes.reshape(n, blocks, 256) if fmt.startswith("u8") else nibbles
+    fields = header + [scales, mins, payload]
+    expected = bytearray()
+    for start in range(0, n, width):
+        active = min(width, n - start)
+        for block in range(blocks):
+            for field in fields:
+                expected.extend(field[start:start + active, block].tobytes())
+                expected.extend(bytes((width - active) * field.shape[-1]))
+            if width > 1:
+                expected.extend(bytes([active]) + bytes(width - 1))
+    packed = np.frombuffer(expected, dtype="u1")
+    dims = dict(M=m, N=n, K=k, active_threads=2, tile_m=4, m0=1, m1=m-1,
+                n0=2, n1=n-1, output_stride=n+3)
+    bindings = {key: ("int", value) for key, value in dims.items()}
+    if packing:
+        dest = np.full(packed.size + 32, 0xCA, dtype="u1")
+        bindings.update(src=("const void *", raw.ctypes.data),
+                        dst=("void *", dest[16:].ctypes.data))
+    else:
+        q = rng.integers(-127, 128, (m, blocks, 256), dtype="i1")
+        sums = q.reshape(m, blocks, 16, 16).sum(axis=-1, dtype="<i2")
+        scale = rng.integers(1, 4, (m, blocks, 1)).astype("<f4") / 128
+        a = np.concatenate([scale.view("u1"), q.view("u1"), sums.view("u1")], axis=-1)
+        bias = rng.normal(size=n).astype("f4")
+        stride = dims["output_stride"] if provider.endswith("_strided") else n
+        out = np.full((m, stride), np.nan, dtype="f4")
+        bindings.update(A_q8=("const void *", a.ctypes.data), bias=("const float *", bias),
+                        C=("float *", out))
+        for suffix in ("", "_x8", "_x16", "_u8_x16"):
+            bindings["B_packed" + suffix] = ("const void *", packed.ctypes.data)
+    params = []
+    call, args = _provider_call("projection", provider, bindings, params)
+    *_, run = compile_checked_provider_replay(
+        tmp_path, {"function": "ck_replay_projection", "params": params}, [call],
+        mode="prefill", provider_warnings="report")
+    assert run(*args) == 0
+    if packing:
+        np.testing.assert_array_equal(dest[16:-16], packed)
+        assert (dest[:16] == 0xCA).all() and (dest[-16:] == 0xCA).all()
+    else:
+        w = ((d.astype("f8") * scales)[..., None] * codes
+             - (dm.astype("f8") * mins)[..., None])
+        dense = (scale.astype("f8") * q).reshape(m, k) @ w.reshape(n, k).T + bias
+        reference = np.full(out.shape, np.nan)
+        tile = np.s_[1:m-1, 2:n-1] if provider.endswith("_tile") else np.s_[:, :n]
+        reference[tile] = dense[tile]
+        np.testing.assert_allclose(out, reference, rtol=2e-5, atol=2e-5)
