@@ -39776,7 +39776,33 @@
         "shape_symbols": {
           "bins": "audio_filterbank_project_bins",
           "rows": "audio_filterbank_project_rows"
-        }
+        },
+        "buffer_spans": [
+          {
+            "pointer": "samples",
+            "elements": "audio_filterbank_project_bins",
+            "element_bytes": 4,
+            "storage_dtype": "fp32",
+            "rows": 1,
+            "width": "audio_filterbank_project_bins"
+          },
+          {
+            "pointer": "basis",
+            "elements": "audio_filterbank_project_coefficients",
+            "element_bytes": 4,
+            "storage_dtype": "fp32",
+            "rows": "audio_filterbank_project_rows",
+            "width": "audio_filterbank_project_bins"
+          },
+          {
+            "pointer": "output",
+            "elements": "audio_filterbank_project_rows",
+            "element_bytes": 4,
+            "storage_dtype": "fp32",
+            "rows": 1,
+            "width": "audio_filterbank_project_rows"
+          }
+        ]
       },
       "name": "audio_filterbank_project_f32",
       "_source_file": "audio_filterbank_project_f32.json"
@@ -43323,7 +43349,33 @@
       "call_constant_contract": {
         "shape_symbols": {
           "count": "audio_overlap_add_count"
-        }
+        },
+        "buffer_spans": [
+          {
+            "pointer": "tail",
+            "elements": "audio_overlap_add_count",
+            "element_bytes": 4,
+            "storage_dtype": "fp32",
+            "rows": 1,
+            "width": "audio_overlap_add_count"
+          },
+          {
+            "pointer": "head",
+            "elements": "audio_overlap_add_count",
+            "element_bytes": 4,
+            "storage_dtype": "fp32",
+            "rows": 1,
+            "width": "audio_overlap_add_count"
+          },
+          {
+            "pointer": "output",
+            "elements": "audio_overlap_add_count",
+            "element_bytes": 4,
+            "storage_dtype": "fp32",
+            "rows": 1,
+            "width": "audio_overlap_add_count"
+          }
+        ]
       },
       "name": "audio_overlap_add_f32",
       "_source_file": "audio_overlap_add_f32.json"
