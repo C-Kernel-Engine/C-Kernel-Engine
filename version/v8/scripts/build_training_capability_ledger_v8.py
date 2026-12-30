@@ -161,6 +161,15 @@ def shared_adjoints(providers, doc):
     return sorted(result, key=lambda g: (-len(g["inference"]), -len(g["forward"]), g["backward"]))
 
 
+def _group_sources(rows):
+    """Count distinct sources per dtype and take the union across mixed paths."""
+    grouped = defaultdict(set)
+    for dtype, source in rows:
+        grouped[dtype].add(source)
+        grouped["All"].add(source)
+    return grouped
+
+
 def render_adjoints(ledger):
     lines = ['<h2 id="shared-adjoints">Which forward maps share a backward kernel?</h2>',
              '<p>Count each source once per backward kernel. The same source can use different saved '
@@ -170,14 +179,16 @@ def render_adjoints(ledger):
              '<th>Bound</th><th>Missing</th><th>Excluded</th><th>Bound inference maps</th>'
              '<th>Distinct backward kernels for inference</th></tr></thead><tbody>']
     groups = ledger["shared_adjoints"]
+    targets = {k for g in groups for k in g["forward"]}
+    training = _group_sources((p["family"], p["id"]) for p in ledger["providers"]
+                              if p["declared_training_forward"])
+    inference = _group_sources((r["family"], (r["forward"], g["backward"]))
+                               for g in groups for r in g["routes"] if r["inference"])
     for family in ("fp32-tagged", "bf16-tagged", "quantized", "unspecified", "All"):
-        selected = {p["id"] for p in ledger["providers"] if p["declared_training_forward"]
-                    and family in (p["family"], "All")}
+        selected, pairs = training[family], inference[family]
         excluded = selected.intersection(ledger["excluded_ids"])
         eligible = selected - excluded
-        pairs = {(r["forward"], g["backward"]) for g in groups for r in g["routes"]
-                 if r["inference"] and family in (r["family"], "All")}
-        bound = eligible.intersection(k for g in groups for k in g["forward"])
+        bound = eligible.intersection(targets)
         values = (family, len(eligible), len(bound), len(eligible - bound), len(excluded),
                   len({k for k, _ in pairs}), len({k for _, k in pairs}))
         lines.append('<tr>' + ''.join(f'<td>{v}</td>' for v in values) + '</tr>')
