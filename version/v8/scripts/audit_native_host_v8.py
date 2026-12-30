@@ -13,6 +13,8 @@ OWNERS = {
     "tools/ck_server.c": {"listen": 1, "accept": 1},
     "version/v8/src/ck_text_main_v8.c": {"accept": 1},
 }
+SESSION_OWNERS = {"version/v8/src/ck_cli_v8.c", "version/v8/src/ck_session_state_v8.c"}
+PRIVATE_SESSION = re.compile(r'^\s*#\s*include\s*[<"](?:[^">]*/)?ck_session_internal_v8\.h[">]', re.M)
 LISTENER = re.compile(r"\b(?:MHD_start_daemon(?:_va)?|listen|accept4?|zmq_bind|evhttp_bind_socket(?:_with_handle)?|"
                       r"mg_http_listen|mg_start|uv_listen|evconnlistener_new_bind|g_socket_listener_add_address)\b")
 TOKENS = re.compile(r'("(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\')|//[^\n]*|/\*.*?\*/', re.S)
@@ -83,6 +85,10 @@ def check(root=ROOT):
     for p in sorted(paths):
         name = p.relative_to(root).as_posix()
         text = p.read_text(errors="replace").replace("\\\n", "")
+        if name not in SESSION_OWNERS and "ck_session_internal_v8.h" in text:
+            source = TOKENS.sub(lambda m: m[1] or " ", text)
+            if PRIVATE_SESSION.search(source):
+                raise ValueError(f"{name}: private session layout. Use the opaque ck_session_v8.h API.")
         if not LISTENER.search(text):
             continue
         allowed = OWNERS.get(name, {}).copy()

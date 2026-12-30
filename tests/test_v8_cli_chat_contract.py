@@ -44,6 +44,9 @@ class CliChatTests(unittest.TestCase):
                 (root / "unrelated.cpp").write_text(example)
                 with self.subTest(example=example), self.assertRaisesRegex(ValueError, "unregistered"):
                     check(root)
+            (root / "unrelated.cpp").write_text('#include /* private */ "../src/ck_session_internal_v8.h"')
+            with self.assertRaisesRegex(ValueError, "private session layout"):
+                check(root)
             (root / "unrelated.cpp").unlink()
             (src / "ck_http_v8.c").write_text('MHD_start_daemon(0); MHD_start_daemon(1);')
             with self.assertRaisesRegex(ValueError, "unregistered"):
@@ -71,6 +74,16 @@ void ck_model_embed_tokens(void) {}
                                             capture_output=True, text=True, timeout=10)
                     self.assertEqual(result.returncode, 1, result.stderr)
                     self.assertIn("Recompile the model", result.stderr)
+
+    def test_state_module_links_without_cli_or_transport(self):
+        # No model, loader, HTTP library or CLI translation unit in this link.
+        with tempfile.TemporaryDirectory() as tmp:
+            binary = Path(tmp) / "session-state"
+            subprocess.run(["cc", "-std=c11", "-pthread", "-Wall", "-Wextra", "-Werror",
+                            "-Iinclude", "-Iversion/v8/src", "version/v8/src/ck_session_state_v8.c",
+                            "-x", "c", "-", "-o", binary], cwd=ROOT, input=STATE_FIXTURE,
+                           text=True, check=True)
+            subprocess.run([binary], check=True, timeout=10)
 
     def test_native(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -116,6 +129,35 @@ int main(void) {
     assert(!is_eos_token(&api, &opt, 42) && is_eos_token(&api, &opt, 7));
     opt.ignore_eos = true;
     assert(!is_eos_token(&api, &opt, 7));
+    return 0;
+}
+"""
+
+
+STATE_FIXTURE = r"""
+#include "ck_session_internal_v8.h"
+#include <assert.h>
+
+int main(void) {
+    CKSessionV8 session = {0};
+    size_t bytes = 1, alignment = 0;
+    assert(pthread_mutex_init(&session.generation_lock, NULL) == 0);
+    session.api.descriptor.capabilities = CK_MODEL_CAP_SEQUENCE_CHECKPOINT |
+        CK_MODEL_CAP_SEQUENCE_STATE_SWITCH | CK_MODEL_CAP_BATCH_DECODE_TWO_ROWS;
+    /* A capability bit alone cannot authorize a missing generated callback. */
+    assert(ck_session_v8_batch2_enable(&session, 4096, &bytes) == CK_SESSION_V8_ERROR_CAPABILITY);
+    assert(bytes == 0 && !session.batch_enabled);
+    assert(ck_session_v8_checkpoint_requirements(&session, &bytes, &alignment) ==
+           CK_SESSION_V8_ERROR_CAPABILITY);
+    session.extra_states = 1;
+    assert(ck_session_v8_batch2_enable(&session, 4096, &bytes) == CK_SESSION_V8_ERROR_BUSY);
+    session.extra_states = 0;
+    session.batch_enabled = 1;
+    assert(ck_session_v8_checkpoint_requirements(&session, &bytes, &alignment) ==
+           CK_SESSION_V8_ERROR_BUSY);
+    assert(pthread_mutex_trylock(&session.generation_lock) == 0);
+    assert(pthread_mutex_unlock(&session.generation_lock) == 0);
+    assert(pthread_mutex_destroy(&session.generation_lock) == 0);
     return 0;
 }
 """
