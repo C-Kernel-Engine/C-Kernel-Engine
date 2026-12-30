@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 931,
+      "total": 939,
       "by_op": {
         "activation_train_bf16_backward": 1,
         "activation_train_bf16_forward": 1,
@@ -14,7 +14,7 @@
         "adaptive_residual_rows_f32_checked": 1,
         "adaptive_rmsnorm_rows_bf16_checked": 1,
         "adaptive_scale_rows_f32_checked": 1,
-        "add": 3,
+        "add": 4,
         "add_backward": 1,
         "add_backward_bf16": 1,
         "add_bf16_checked": 2,
@@ -112,7 +112,7 @@
         "audio_upsample_nearest_checked": 1,
         "audio_wav_decode": 1,
         "audio_zero_pad1d_left_checked": 1,
-        "axpy": 1,
+        "axpy": 2,
         "backward_causal_softmax_head_major": 1,
         "backward_causal_softmax_head_major_bf16": 1,
         "bf16_affine_checked": 1,
@@ -127,6 +127,7 @@
         "broadcast_add_rows_bf16_checked": 1,
         "broadcast_add_rows_checked": 1,
         "calibrated_prefix_softmax_rows_checked": 1,
+        "cast": 4,
         "cast_bf16_f32_checked": 1,
         "cast_f32_bf16_checked": 1,
         "causal_depthwise_residual_checked": 2,
@@ -316,6 +317,7 @@
         "moe_relu2_expert_mlp": 4,
         "moe_swiglu_expert_mlp": 15,
         "moe_swiglu_packed_expert_mlp": 1,
+        "mul_add": 1,
         "mul_bf16_checked": 1,
         "multi_delta_step_checked": 1,
         "multimodal_position_builder": 1,
@@ -427,7 +429,7 @@
         "scalar_exp_clamped_checked": 1,
         "scalar_sigmoid_backward_checked": 1,
         "scalar_sigmoid_checked": 1,
-        "scale": 2,
+        "scale": 3,
         "scale_bf16_checked": 2,
         "scale_rows_bf16_checked": 1,
         "scale_shift_rows_f32_checked": 1,
@@ -2215,6 +2217,135 @@
       "notes": "FP32 add with one BF16 output store. Disjoint staging and output. Rejects nonfinite operands or results.",
       "name": "add_bf16_checked",
       "_source_file": "add_bf16_checked.json"
+    },
+    {
+      "id": "add_forward_2d_bf16",
+      "op": "add",
+      "operation_interface": "add.strided.bf16.bf16.v1",
+      "variant": "add_forward_2d_bf16",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "add_forward_2d_bf16",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "a",
+          "dtype": "bf16",
+          "shape": [
+            "T",
+            "D"
+          ],
+          "layout": "strided",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "b",
+          "dtype": "bf16",
+          "shape": [
+            "T",
+            "D"
+          ],
+          "layout": "strided",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "bf16",
+          "shape": [
+            "T",
+            "D"
+          ],
+          "layout": "strided",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "tokens",
+        "dim",
+        "aligned_dim"
+      ],
+      "params": [],
+      "impl": {
+        "function": "add_forward_2d_bf16",
+        "c_declaration": "void add_forward_2d_bf16(const uint16_t *a, const uint16_t *b, uint16_t *y, int tokens, int dim, int aligned_dim);",
+        "sources": [
+          "src/kernels/add_kernels_bf16.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "a",
+            "cast": "const uint16_t *",
+            "source": "activation:a",
+            "ports": [
+              "input:a"
+            ]
+          },
+          {
+            "name": "b",
+            "cast": "const uint16_t *",
+            "source": "activation:b",
+            "ports": [
+              "input:b"
+            ]
+          },
+          {
+            "name": "y",
+            "cast": "uint16_t *",
+            "source": "output:result",
+            "ports": [
+              "output:result"
+            ]
+          },
+          {
+            "name": "tokens",
+            "source": "dim:tokens"
+          },
+          {
+            "name": "dim",
+            "source": "dim:dim"
+          },
+          {
+            "name": "aligned_dim",
+            "source": "dim:aligned_dim"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "NumPy storage and padding reference in tests/test_v8_provider_leaf_parity.py::test_generated_storage[add_forward_2d_bf16]"
+      },
+      "name": "add_forward_2d_bf16",
+      "_source_file": "add_forward_2d_bf16.json"
     },
     {
       "id": "add_forward_bf16",
@@ -50894,6 +51025,138 @@
       "_source_file": "audio_zero_pad1d_left_channel_major_f32_checked.json"
     },
     {
+      "id": "axpy_2d_f32",
+      "op": "axpy",
+      "operation_interface": "axpy.strided.fp32.fp32.v1",
+      "variant": "axpy_2d_f32",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "axpy_2d_f32",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "Y",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "D"
+          ],
+          "layout": "strided",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "X",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "D"
+          ],
+          "layout": "strided",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "D"
+          ],
+          "layout": "strided",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required",
+          "alias_of": "input:Y"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "num_tokens",
+        "dim",
+        "y_stride",
+        "x_stride"
+      ],
+      "params": [],
+      "impl": {
+        "function": "axpy_2d_f32",
+        "c_declaration": "void axpy_2d_f32(float *Y, const float *X, float alpha, int num_tokens, int dim, int y_stride, int x_stride);",
+        "sources": [
+          "src/kernels/axpy_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "Y",
+            "cast": "float *",
+            "source": "activation:Y",
+            "ports": [
+              "input:Y",
+              "output:result"
+            ]
+          },
+          {
+            "name": "X",
+            "cast": "const float *",
+            "source": "activation:X",
+            "ports": [
+              "input:X"
+            ]
+          },
+          {
+            "name": "alpha",
+            "source": "runtime:alpha"
+          },
+          {
+            "name": "num_tokens",
+            "source": "dim:num_tokens"
+          },
+          {
+            "name": "dim",
+            "source": "dim:dim"
+          },
+          {
+            "name": "y_stride",
+            "source": "dim:y_stride"
+          },
+          {
+            "name": "x_stride",
+            "source": "dim:x_stride"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "NumPy storage and padding reference in tests/test_v8_provider_leaf_parity.py::test_generated_storage[axpy_2d_f32]"
+      },
+      "name": "axpy_2d_f32",
+      "_source_file": "axpy_2d_f32.json"
+    },
+    {
       "id": "axpy_f32",
       "op": "axpy",
       "operation_interface": "axpy.vector.inplace.fp32.v1",
@@ -56254,6 +56517,563 @@
       "_source_file": "ck_attention_project_head_major_quant.json"
     },
     {
+      "id": "ck_fma_f32_to_f16",
+      "op": "mul_add",
+      "operation_interface": "mul_add.vector.fp32.fp16.v1",
+      "variant": "ck_fma_f32_to_f16",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_fma_f32_to_f16",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp16"
+      },
+      "inputs": [
+        {
+          "name": "a",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "b",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        },
+        {
+          "name": "c",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "fp16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "n"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_fma_f32_to_f16",
+        "c_declaration": "void ck_fma_f32_to_f16(const float *a, const float *b, const float *c, uint16_t *dst, int n);",
+        "sources": [
+          "src/kernels/fp16_convert.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "a",
+            "cast": "const float *",
+            "source": "activation:a",
+            "ports": [
+              "input:a"
+            ]
+          },
+          {
+            "name": "b",
+            "cast": "const float *",
+            "source": "activation:b",
+            "ports": [
+              "input:b"
+            ]
+          },
+          {
+            "name": "c",
+            "cast": "const float *",
+            "source": "activation:c",
+            "ports": [
+              "input:c"
+            ]
+          },
+          {
+            "name": "dst",
+            "cast": "uint16_t *",
+            "source": "output:result",
+            "ports": [
+              "output:result"
+            ]
+          },
+          {
+            "name": "n",
+            "source": "dim:n"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "NumPy storage and padding reference in tests/test_v8_provider_leaf_parity.py::test_generated_storage[ck_fma_f32_to_f16]"
+      },
+      "name": "ck_fma_f32_to_f16",
+      "_source_file": "ck_fma_f32_to_f16.json"
+    },
+    {
+      "id": "ck_fp16_to_fp32_2d",
+      "op": "cast",
+      "operation_interface": "cast.strided.fp16.fp32.v1",
+      "variant": "ck_fp16_to_fp32_2d",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_fp16_to_fp32_2d",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp16",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "src",
+          "dtype": "fp16",
+          "shape": [
+            "T",
+            "D"
+          ],
+          "layout": "strided",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "D"
+          ],
+          "layout": "strided",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "rows",
+        "cols",
+        "src_stride",
+        "dst_stride"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_fp16_to_fp32_2d",
+        "c_declaration": "void ck_fp16_to_fp32_2d(const uint16_t *src, float *dst, int rows, int cols, int src_stride, int dst_stride);",
+        "sources": [
+          "src/kernels/fp16_convert.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "src",
+            "cast": "const uint16_t *",
+            "source": "activation:src",
+            "ports": [
+              "input:src"
+            ]
+          },
+          {
+            "name": "dst",
+            "cast": "float *",
+            "source": "output:result",
+            "ports": [
+              "output:result"
+            ]
+          },
+          {
+            "name": "rows",
+            "source": "dim:rows"
+          },
+          {
+            "name": "cols",
+            "source": "dim:cols"
+          },
+          {
+            "name": "src_stride",
+            "source": "dim:src_stride"
+          },
+          {
+            "name": "dst_stride",
+            "source": "dim:dst_stride"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "NumPy storage and padding reference in tests/test_v8_provider_leaf_parity.py::test_generated_storage[ck_fp16_to_fp32_2d]"
+      },
+      "name": "ck_fp16_to_fp32_2d",
+      "_source_file": "ck_fp16_to_fp32_2d.json"
+    },
+    {
+      "id": "ck_fp16_to_fp32_row",
+      "op": "cast",
+      "operation_interface": "cast.vector.fp16.fp32.v1",
+      "variant": "ck_fp16_to_fp32_row",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_fp16_to_fp32_row",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp16",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "src",
+          "dtype": "fp16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "n"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_fp16_to_fp32_row",
+        "c_declaration": "void ck_fp16_to_fp32_row(const uint16_t *src, float *dst, int n);",
+        "sources": [
+          "src/kernels/fp16_convert.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "src",
+            "cast": "const uint16_t *",
+            "source": "activation:src",
+            "ports": [
+              "input:src"
+            ]
+          },
+          {
+            "name": "dst",
+            "cast": "float *",
+            "source": "output:result",
+            "ports": [
+              "output:result"
+            ]
+          },
+          {
+            "name": "n",
+            "source": "dim:n"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "NumPy storage and padding reference in tests/test_v8_provider_leaf_parity.py::test_generated_storage[ck_fp16_to_fp32_row]"
+      },
+      "name": "ck_fp16_to_fp32_row",
+      "_source_file": "ck_fp16_to_fp32_row.json"
+    },
+    {
+      "id": "ck_fp32_to_fp16_2d",
+      "op": "cast",
+      "operation_interface": "cast.strided.fp32.fp16.v1",
+      "variant": "ck_fp32_to_fp16_2d",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_fp32_to_fp16_2d",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp16"
+      },
+      "inputs": [
+        {
+          "name": "src",
+          "dtype": "fp32",
+          "shape": [
+            "T",
+            "D"
+          ],
+          "layout": "strided",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "fp16",
+          "shape": [
+            "T",
+            "D"
+          ],
+          "layout": "strided",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "rows",
+        "cols",
+        "src_stride",
+        "dst_stride"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_fp32_to_fp16_2d",
+        "c_declaration": "void ck_fp32_to_fp16_2d(const float *src, uint16_t *dst, int rows, int cols, int src_stride, int dst_stride);",
+        "sources": [
+          "src/kernels/fp16_convert.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "src",
+            "cast": "const float *",
+            "source": "activation:src",
+            "ports": [
+              "input:src"
+            ]
+          },
+          {
+            "name": "dst",
+            "cast": "uint16_t *",
+            "source": "output:result",
+            "ports": [
+              "output:result"
+            ]
+          },
+          {
+            "name": "rows",
+            "source": "dim:rows"
+          },
+          {
+            "name": "cols",
+            "source": "dim:cols"
+          },
+          {
+            "name": "src_stride",
+            "source": "dim:src_stride"
+          },
+          {
+            "name": "dst_stride",
+            "source": "dim:dst_stride"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "NumPy storage and padding reference in tests/test_v8_provider_leaf_parity.py::test_generated_storage[ck_fp32_to_fp16_2d]"
+      },
+      "name": "ck_fp32_to_fp16_2d",
+      "_source_file": "ck_fp32_to_fp16_2d.json"
+    },
+    {
+      "id": "ck_fp32_to_fp16_row",
+      "op": "cast",
+      "operation_interface": "cast.vector.fp32.fp16.v1",
+      "variant": "ck_fp32_to_fp16_row",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_fp32_to_fp16_row",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp16"
+      },
+      "inputs": [
+        {
+          "name": "src",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "fp16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "n"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_fp32_to_fp16_row",
+        "c_declaration": "void ck_fp32_to_fp16_row(const float *src, uint16_t *dst, int n);",
+        "sources": [
+          "src/kernels/fp16_convert.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "src",
+            "cast": "const float *",
+            "source": "activation:src",
+            "ports": [
+              "input:src"
+            ]
+          },
+          {
+            "name": "dst",
+            "cast": "uint16_t *",
+            "source": "output:result",
+            "ports": [
+              "output:result"
+            ]
+          },
+          {
+            "name": "n",
+            "source": "dim:n"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "NumPy storage and padding reference in tests/test_v8_provider_leaf_parity.py::test_generated_storage[ck_fp32_to_fp16_row]"
+      },
+      "name": "ck_fp32_to_fp16_row",
+      "_source_file": "ck_fp32_to_fp16_row.json"
+    },
+    {
       "id": "ck_qkv_project_head_major_quant",
       "op": "qkv_projection",
       "variant": "mixed_w_fp32_a",
@@ -56835,6 +57655,107 @@
       },
       "name": "ck_residual_add_token_major_bf16_storage",
       "_source_file": "ck_residual_add_token_major_bf16_storage.json"
+    },
+    {
+      "id": "ck_scale_f32_to_f16",
+      "op": "scale",
+      "operation_interface": "scale.vector.fp32.fp16.v1",
+      "variant": "ck_scale_f32_to_f16",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_scale_f32_to_f16",
+        "phases": [
+          "prefill",
+          "decode"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp16"
+      },
+      "inputs": [
+        {
+          "name": "src",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "dtype": "fp16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "n"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_scale_f32_to_f16",
+        "c_declaration": "void ck_scale_f32_to_f16(const float *src, float scale, uint16_t *dst, int n);",
+        "sources": [
+          "src/kernels/fp16_convert.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "src",
+            "cast": "const float *",
+            "source": "activation:src",
+            "ports": [
+              "input:src"
+            ]
+          },
+          {
+            "name": "scale",
+            "source": "runtime:scale"
+          },
+          {
+            "name": "dst",
+            "cast": "uint16_t *",
+            "source": "output:result",
+            "ports": [
+              "output:result"
+            ]
+          },
+          {
+            "name": "n",
+            "source": "dim:n"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_provider_leaf_parity.py"
+        ],
+        "oracle": "NumPy storage and padding reference in tests/test_v8_provider_leaf_parity.py::test_generated_storage[ck_scale_f32_to_f16]"
+      },
+      "name": "ck_scale_f32_to_f16",
+      "_source_file": "ck_scale_f32_to_f16.json"
     },
     {
       "id": "clamped_relu2_checked",

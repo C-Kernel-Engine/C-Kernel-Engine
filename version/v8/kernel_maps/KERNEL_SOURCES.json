@@ -1,13 +1,6 @@
 {
   "schema": "cke.v8.unbound_source_abi.v1",
   "sources": {
-    "src/kernels/add_kernels_bf16.c": {
-      "add_forward_2d_bf16": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void add_forward_2d_bf16(const uint16_t *a, const uint16_t *b, uint16_t *y, int tokens, int dim, int aligned_dim);"
-      }
-    },
     "src/kernels/attention_decode_fused.c": {
       "ck_attention_project_head_major_decode_token": {
         "role": "compute",
@@ -351,11 +344,6 @@
       }
     },
     "src/kernels/axpy_kernels.c": {
-      "axpy_2d_f32": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void axpy_2d_f32(float *Y, const float *X, float alpha, int num_tokens, int dim, int y_stride, int x_stride);"
-      },
       "ck_moe_q4k_reuse_stats": {
         "role": "introspection",
         "target": "haswell",
@@ -771,16 +759,6 @@
       }
     },
     "src/kernels/fp16_convert.c": {
-      "ck_fma_f32_to_f16": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void ck_fma_f32_to_f16(const float *a, const float *b, const float *c, uint16_t *dst, int n);"
-      },
-      "ck_fp16_to_fp32_2d": {
-        "role": "conversion",
-        "target": "haswell",
-        "prototype": "void ck_fp16_to_fp32_2d(const uint16_t *src, float *dst, int rows, int cols, int src_stride, int dst_stride);"
-      },
       "ck_fp16_to_fp32_avx": {
         "role": "conversion",
         "target": "haswell",
@@ -790,16 +768,6 @@
         "role": "conversion",
         "target": "sapphirerapids",
         "prototype": "void ck_fp16_to_fp32_avx512(const uint16_t *src, float *dst, int n);"
-      },
-      "ck_fp16_to_fp32_row": {
-        "role": "conversion",
-        "target": "haswell",
-        "prototype": "void ck_fp16_to_fp32_row(const uint16_t *src, float *dst, int n);"
-      },
-      "ck_fp32_to_fp16_2d": {
-        "role": "conversion",
-        "target": "haswell",
-        "prototype": "void ck_fp32_to_fp16_2d(const float *src, uint16_t *dst, int rows, int cols, int src_stride, int dst_stride);"
       },
       "ck_fp32_to_fp16_avx": {
         "role": "conversion",
@@ -815,16 +783,6 @@
         "role": "conversion",
         "target": "haswell",
         "prototype": "void ck_fp32_to_fp16_inplace(float *data, void *scratch, int n);"
-      },
-      "ck_fp32_to_fp16_row": {
-        "role": "conversion",
-        "target": "haswell",
-        "prototype": "void ck_fp32_to_fp16_row(const float *src, uint16_t *dst, int n);"
-      },
-      "ck_scale_f32_to_f16": {
-        "role": "compute",
-        "target": "haswell",
-        "prototype": "void ck_scale_f32_to_f16(const float *src, float scale, uint16_t *dst, int n);"
       }
     },
     "src/kernels/fused/attention_mlp_fused.c": {

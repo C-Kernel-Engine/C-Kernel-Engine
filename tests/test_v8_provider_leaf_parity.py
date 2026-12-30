@@ -156,3 +156,100 @@ def test_generated_elementwise(tmp_path, symbol):
         np.testing.assert_array_equal(out[1:-1], encode(expected))
     else:
         np.testing.assert_allclose(out[1:-1], expected, rtol=1e-6, atol=1e-7)
+
+
+@pytest.mark.parametrize("symbol", [
+    "ck_fp16_to_fp32_row", "ck_fp32_to_fp16_row",
+    "ck_fp16_to_fp32_2d", "ck_fp32_to_fp16_2d",
+    "ck_scale_f32_to_f16", "ck_fma_f32_to_f16",
+    "add_forward_2d_bf16", "axpy_2d_f32",
+])
+def test_generated_storage(tmp_path, symbol):
+    """Compare actual storage bits, including signed zero and row padding."""
+    from tests.test_v8_decision_provider_replay import _provider_call
+    from version.v8.scripts.compile_checked_bundle_v8 import compile_checked_provider_replay
+
+    rows, cols = (3 if "_2d" in symbol else 1), 19
+    src_stride, dst_stride = cols + 3, cols + 5
+    x = np.arange(rows * src_stride, dtype="f4").reshape(rows, src_stride) / 8 - 2
+    bindings = {}
+    if symbol == "axpy_2d_f32":
+        out = np.arange(rows * dst_stride, dtype="f4").reshape(rows, dst_stride)
+        expected = out.copy()
+        expected[:, :cols] -= x[:, :cols] * 0.5
+        bindings.update(Y=("float *", out), X=("const float *", x), alpha=("float", -0.5),
+                        num_tokens=("int", rows), dim=("int", cols),
+                        x_stride=("int", src_stride), y_stride=("int", dst_stride))
+    elif symbol == "add_forward_2d_bf16":
+        def bf16(v):
+            return (v.view("u4") >> 16).astype("u2")
+
+        other = x[:, ::-1].copy()
+        out = np.full(x.shape, 0xdead, dtype="u2")
+        expected = out.copy()
+        expected[:, :cols] = bf16(x[:, :cols] + other[:, :cols])
+        bindings.update(a=("const uint16_t *", bf16(x)), b=("const uint16_t *", bf16(other)),
+                        y=("uint16_t *", out), tokens=("int", rows), dim=("int", cols),
+                        aligned_dim=("int", src_stride))
+    else:
+        # Halfway ties in both directions, subnormals and largest finite half.
+        x[0, :10] = [-0., 0., 2**-25, 3 * 2**-25, -2**-24, 2**-14,
+                     1 + 2**-11, 1 + 3 * 2**-11, -1.0009, 65504.]
+        widen = symbol.startswith("ck_fp16")
+        out = np.full((rows, dst_stride), 99, dtype="f4" if widen else "u2")
+        expected = out.copy()
+        if widen:
+            src = x.astype("f2")
+            expected[:, :cols] = src[:, :cols].astype("f4")
+            bindings["src"] = ("const uint16_t *", src.view("u2"))
+        else:
+            values = x
+            if symbol.startswith("ck_fma"):
+                b, c = np.full_like(x, 0.5), np.full_like(x, 0.25)
+                values = x * b + c
+                bindings.update(a=("const float *", x), b=("const float *", b),
+                                c=("const float *", c))
+            else:
+                bindings["src"] = ("const float *", x)
+                if symbol.startswith("ck_scale"):
+                    values = x * -0.5
+                    bindings["scale"] = ("float", -0.5)
+            expected[:, :cols] = values[:, :cols].astype("f2").view("u2")
+        bindings["dst"] = ("float *" if widen else "uint16_t *", out)
+        if rows == 1:
+            bindings["n"] = ("int", cols)
+        else:
+            bindings.update(rows=("int", rows), cols=("int", cols),
+                            src_stride=("int", src_stride), dst_stride=("int", dst_stride))
+    originals = {k: v.copy() for k, (t, v) in bindings.items() if t.startswith("const ")}
+    params = []
+    call, args = _provider_call("storage", symbol, bindings, params)
+    *_, run = compile_checked_provider_replay(
+        tmp_path, {"function": "ck_replay_storage", "params": params}, [call],
+        mode="prefill", provider_warnings="report")
+    assert run(*args) == 0
+    for key, original in originals.items():
+        assert original.tobytes() == bindings[key][1].tobytes()
+    np.testing.assert_array_equal(out.view("u2"), expected.view("u2"))
+
+    if symbol.endswith("_row"):
+        # Sweep all finite half encodings, then test each positive midpoint
+        # and its immediate FP32 neighbours with both signs.
+        half = np.arange(65536, dtype="u2").view("f2")
+        finite = half[np.isfinite(half)]
+        if widen:
+            source = finite.view("u2")
+            reference = finite.astype("f4")
+        else:
+            positive = half[:0x7c00].astype("f4")
+            ties = (positive[1:] + positive[:-1]) * 0.5
+            samples = np.concatenate([positive, ties, np.nextafter(ties, np.float32(0)),
+                                      np.nextafter(ties, np.float32(np.inf))])
+            source = np.concatenate([samples, -samples])
+            reference = source.astype("f2").view("u2")
+        actual = np.empty_like(reference)
+        bindings.update(src=(bindings["src"][0], source), dst=(bindings["dst"][0], actual),
+                        n=("int", source.size))
+        _, operands = _provider_call("storage", symbol, bindings, [])
+        assert run(*operands) == 0
+        np.testing.assert_array_equal(actual.view("u2"), reference.view("u2"))
