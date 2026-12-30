@@ -431,7 +431,7 @@ def verified_tile_route(baseline, candidate, *, exact, minimum_gain=1.05, tile="
     return dict(selected=tile if result.pop("promote") else "default", **result)
 
 
-def q4_geometry_header(routes):
+def q4_geometry_header(routes, *, probe_decode=False):
     """Emit numeric keys only. A different shape or thread count falls through."""
     lines = ["#define CK_Q4_GEOMETRY_V1 1",
              "static inline int ck_q4_geometry_v1(int m, int n, int k, int workers) {"]
@@ -444,6 +444,14 @@ def q4_geometry_header(routes):
         seen.add(key)
         lines.append(f"    if (m == {m} && n == {n} && k == {k} && workers == {workers}) return 1;")
     lines.extend(["    (void)m; (void)n; (void)k; (void)workers;", "    return 0;", "}"])
+    if probe_decode:
+        # Prefill qualification does not promote decode. This opt-in trial
+        # only considers matrices from the profile and needs a cache hit.
+        lines += ["#define CK_Q4_DECODE_PROBE_V1 1",
+                  "static inline int ck_q4_decode_probe_v1(int n, int k, int workers) {"]
+        for n, k, workers in sorted({key[1:] for key in seen if key[1] % 16 == 0}):
+            lines.append(f"    if (n == {n} && k == {k} && workers == {workers}) return 1;")
+        lines += ["    (void)n; (void)k; (void)workers;", "    return 0;", "}"]
     return "\n".join(lines) + "\n"
 
 
@@ -923,3 +931,77 @@ def decode_residency(*, private_bytes, mapped_weights, reserve_bytes, budget_byt
                 reserve_bytes=reserve_bytes, budget_bytes=budget_bytes,
                 required_bytes=needed, deficit_bytes=max(0, needed-budget_bytes),
                 release_transient=needed > budget_bytes)
+
+
+def q4_tail_schedule(tokens, projections, *, chunk=256, panel_budget):
+    """X8 VNNI prefill with a distinct metadata panel for GEMV residuals.
+
+    projections contains (N,K) once per distinct Q4 weight pointer. Budget
+    covers Q4 panels only. Assumes threaded dispatch with a 16-row threshold.
+    """
+    if (type(tokens) is not int or tokens <= 0 or type(chunk) is not int
+            or chunk < 32 or chunk % 4 or type(panel_budget) is not int or panel_budget < 0):
+        raise ValueError('invalid prefill geometry or panel budget')
+    sizes = []
+    for n, k in projections:
+        if n < 512 or k < 1024:
+            raise ValueError('outside threaded x8 geometry')
+        sizes.append(packed_q4_plan(1, n, k, 8)['payload_bytes']['q4_k_interleaved'])
+    if not sizes:
+        raise ValueError('no Q4 projections')
+    full, tail = divmod(tokens, chunk)
+    batches = [chunk]*full
+    if tail:
+        # Move a whole set of four-row groups. Keep the last batch on the
+        # same matrix route and preserve the global residual positions.
+        if full and tail < 16:
+            batches[-1] -= 16
+            tail += 16
+        batches.append(tail)
+    dual = batches[-1] >= 16 and tokens % 4 != 0
+    body = sum(sizes)
+    cached = body * (2 if dual else 1)
+    bounded = body + (max(sizes) if dual else 0)
+    transient = dual and cached > panel_budget
+    return dict(batches=batches, residual_rows=tokens % 4, panel_budget=panel_budget,
+                cached_peak=cached, transient_peak=bounded, transient_tail=transient,
+                deficit=max(0, (bounded if transient else cached)-panel_budget))
+
+
+def q4_replay_schedule(tokens, projections, *, panel_budget, reuse_tail=False):
+    """Fixed 256-row numerical replay with borrowed VNNI x8 decode panels.
+
+    Budget covers the supplied block projections only. A short final append
+    cannot be rebalanced because changing the attention tile changes logits.
+    """
+    projections = list(projections)
+    plan = q4_tail_schedule(tokens, projections, panel_budget=panel_budget)
+    full, tail = divmod(tokens, 256)
+    plan["batches"] = [256]*full + ([tail] if tail else [])
+    if type(reuse_tail) is not bool:
+        raise ValueError("expected a boolean x8 tail capability")
+    plan["reuse_x8_tail"] = reuse_tail and tail >= 16 and tail % 4 != 0
+    if full and 1 < tail < 16:
+        # The small GEMM fallback requires metadata for every projection.
+        # Unlike a residual attached to a VNNI body, it retains the layout.
+        peak = 2 * sum(packed_q4_plan(1, n, k, 8)["payload_bytes"]["q4_k_interleaved"]
+                       for n, k in projections)
+        plan.update(cached_peak=peak, transient_peak=peak, transient_tail=False,
+                    deficit=max(0, peak-panel_budget))
+    elif (full and tail == 1) or plan["reuse_x8_tail"]:
+        # A singleton append or a bias-free VNNI residual can use one panel.
+        peak = plan["cached_peak"] // 2
+        plan.update(cached_peak=peak, transient_peak=peak, transient_tail=False,
+                    deficit=max(0, peak-panel_budget))
+    plan["probe_x8_decode"] = tokens >= 16
+    return plan
+
+
+def arena_admission(arena_bytes, budget_bytes, reserve_bytes):
+    """Lower bound from generated BUMP_TOTAL_SIZE plus caller-specified overhead."""
+    if (any(type(x) is not int or x < 0 for x in (arena_bytes, budget_bytes, reserve_bytes))
+            or not arena_bytes or not budget_bytes):
+        raise ValueError('invalid arena budget')
+    needed = arena_bytes + reserve_bytes
+    return dict(arena_bytes=arena_bytes, reserve_bytes=reserve_bytes, budget_bytes=budget_bytes,
+                deficit_bytes=max(0, needed-budget_bytes), fits=needed <= budget_bytes)

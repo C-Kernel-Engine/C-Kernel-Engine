@@ -234,6 +234,7 @@ extern void pack_q4_k_to_packed_vnni_x8(
 extern void gemm_nt_q4_k_packed_vnni_x8_q8_k_split_min_threaded_4m(
     const void *A_q8, const void *B_packed_vnni_x8, const float *bias,
     float *C, int M, int N, int K, int threads);
+extern void ck_q4_vnni_x8_decode(const void *, const void *, float *, int, int);
 extern size_t q4_k_packed_vnni_x16_block_size(void);
 extern int ck_q4k_packed_vnni_x16_available(void);
 extern void pack_q4_k_to_packed_vnni_x16(
@@ -2170,7 +2171,21 @@ static void work_q4_pack(int ith, int nth, void *opaque)
               (int)(stop - row), job->k);
 }
 
-static void *ck_get_q4k_packed_meta_x8_cached(const void *B, int N, int K)
+/* Count completed ownership transfers on the submitting thread only. */
+static _Thread_local size_t ck_tail_releases;
+static _Thread_local size_t ck_tail_reused_rows;
+
+size_t ck_q4k_reused_tail_rows(void)
+{
+    return ck_tail_reused_rows;
+}
+
+size_t ck_q4k_transient_tail_releases(void)
+{
+    return ck_tail_releases;
+}
+
+static void *ck_get_q4k_packed_meta_x8(const void *B, int N, int K, void **owned)
 {
     if (!B || N <= 0 || K <= 0 || (K % QK_K) != 0) return NULL;
 
@@ -2224,6 +2239,14 @@ static void *ck_get_q4k_packed_meta_x8_cached(const void *B, int N, int K)
     } else {
         pack_q4_k_to_packed_meta_x8(B, packed, N, K);
     }
+    /* A cache hit is borrowed. Only transfer a new, unpublished pack to
+     * this call after the duplicate-publisher check above. */
+    if (owned) {
+        *owned = packed;
+        free(entry);
+        pthread_mutex_unlock(&ck_q4k_packed_meta_x8_cache_mu);
+        return packed;
+    }
     entry->src = B;
     entry->N = N;
     entry->K = K;
@@ -2232,6 +2255,11 @@ static void *ck_get_q4k_packed_meta_x8_cached(const void *B, int N, int K)
     ck_q4k_packed_meta_x8_cache_head = entry;
     pthread_mutex_unlock(&ck_q4k_packed_meta_x8_cache_mu);
     return packed;
+}
+
+static void *ck_get_q4k_packed_meta_x8_cached(const void *B, int N, int K)
+{
+    return ck_get_q4k_packed_meta_x8(B, N, K, NULL);
 }
 
 static void *ck_get_q4k_packed_vnni_x8_cached(const void *B, int N, int K,
@@ -4102,9 +4130,18 @@ void gemm_nt_q4_k_q8_k_pairwise_split_min_parallel_dispatch(
                 ck_env_enabled("CK_EXPERIMENTAL_TRANSIENT_Q4_X8") ? &temporary_x8 : NULL);
     }
     void *packed_x8 = NULL;
+    void *owned_tail = NULL;
+    /* Reuse the exact panel returned to this call, including a call-owned
+     * allocation. Bias and strict parity retain their established route. */
+    const int reuse_tail = packed_rows < M && packed_vnni_x8 && !bias &&
+            ck_env_enabled("CK_EXPERIMENTAL_Q4_X8_TAIL_REUSE") && !ck_strict_parity_enabled();
     if ((!packed_vnni_x16 && !packed_vnni_x8) ||
-        (packed_rows < M && !packed_vnni_x16)) {
-        packed_x8 = ck_get_q4k_packed_meta_x8_cached(B, N, K);
+        (packed_rows < M && !packed_vnni_x16 && !reuse_tail)) {
+        /* Only a VNNI body with a residual needs two different layouts.
+         * Keep the reusable body and bound the tail to this projection. */
+        const int transient = packed_vnni_x8 &&
+                ck_env_enabled("CK_EXPERIMENTAL_TRANSIENT_Q4_TAIL");
+        packed_x8 = ck_get_q4k_packed_meta_x8(B, N, K, transient ? &owned_tail : NULL);
         if (!packed_x8) {
             free(temporary_x8);
             return;
@@ -4168,8 +4205,6 @@ void gemm_nt_q4_k_q8_k_pairwise_split_min_parallel_dispatch(
         }
     }
 
-    /* Threaded GEMM has joined. Residual GEMV uses a different layout. */
-    if (temporary_x8) free(temporary_x8);
 
     /* The loaded CPU provider executes complete four-row groups through its
      * repacked matrix kernel and routes residual rows through its repacked
@@ -4200,7 +4235,10 @@ void gemm_nt_q4_k_q8_k_pairwise_split_min_parallel_dispatch(
                         (size_t)(packed_rows + row) * row_bytes;
                 float *c_row =
                         C + (size_t)(packed_rows + row) * (size_t)N;
-                if (packed_vnni_x16) {
+                if (reuse_tail) {
+                    ck_q4_vnni_x8_decode(a_row, packed_vnni_x8, c_row, N, K);
+                    ++ck_tail_reused_rows;
+                } else if (packed_vnni_x16) {
                     run_gemv_q4_k_q8_k_repacked_x16_parallel(
                             pool, a_row, packed_vnni_x16, bias, c_row,
                             1, N, K, tail_thread_cap);
@@ -4211,6 +4249,12 @@ void gemm_nt_q4_k_q8_k_pairwise_split_min_parallel_dispatch(
                 }
             }
         }
+    }
+    /* All residual GEMV dispatches have joined. Never free a borrowed hit. */
+    free(temporary_x8);
+    if (owned_tail) {
+        free(owned_tail);
+        ++ck_tail_releases;
     }
 }
 
@@ -4311,14 +4355,23 @@ void gemv_q4_k_q8_k_repacked_parallel_dispatch(
 {
     if (!y || !W || !x_q8 || N <= 0 || K <= 0 || (K % QK_K) != 0) return;
 
-    /* Reuse x16 weights only for a map-owned decode route and when model
-     * initialization prepared the exact view. */
+    /* A map route or explicit planner trial may reuse an existing view.
+     * Never allocate x16 weights on the decode path. */
     const ck_gemm_route_v8 *decode_route = ck_find_gemm_route_v8(
         ck_policy_gemm_nt_q4_k_q8_k_avx512_vnni_x16_decode_prepared,
         CK_POLICY_GEMM_NT_Q4_K_Q8_K_AVX512_VNNI_X16_DECODE_PREPARED_COUNT,
         1, N, K);
-    if (decode_route &&
-        ck_q4k_packed_vnni_x16_available()) {
+    int reuse = decode_route != NULL;
+    int probe_x8 = 0;
+#ifdef CK_Q4_DECODE_PROBE_V1
+    ck_threadpool_t *probe_pool = ck_threadpool_global();
+    if (!reuse && probe_pool && !ck_strict_parity_enabled() &&
+            !ck_env_enabled("CK_DISABLE_Q4K_X16_DECODE_PROBE")) {
+        reuse = ck_q4_decode_probe_v1(N, K, ck_threadpool_n_threads(probe_pool));
+        probe_x8 = reuse;
+    }
+#endif
+    if (reuse && ck_q4k_packed_vnni_x16_available()) {
         void *packed_x16 =
                 ck_find_prepared_q4k_packed_vnni_x16(W, N, K);
         if (packed_x16) {
@@ -4344,6 +4397,14 @@ void gemv_q4_k_q8_k_repacked_parallel_dispatch(
     }
 #endif
 
+    if (!ck_strict_parity_enabled() && (probe_x8 || ck_env_enabled("CK_EXPERIMENTAL_Q4_X8_DECODE_REUSE")) &&
+            ck_q4k_packed_vnni_x8_available()) {
+        const void *panel = ck_find_prepared_q4k_packed_vnni_x8(W, N, K);
+        if (panel) {
+            ck_q4_vnni_x8_decode(x_q8, panel, y, N, K);
+            return;
+        }
+    }
     void *packed_x8 = ck_get_q4k_packed_meta_x8_cached(W, N, K);
     if (!packed_x8) {
         fprintf(stderr, "Q4_K repacked decode contract: weight packing failed\n");

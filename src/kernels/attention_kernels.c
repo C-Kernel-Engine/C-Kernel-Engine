@@ -2389,7 +2389,7 @@ static inline float ck_attention_dot_fp32_query(const float *q, const float *k,
 static void attention_flash_query_causal_exact_prerounded_f16kv(
     const float *q_vec, const float *k_head, const float *v_head,
     int kv_tokens, int head_dim, int aligned_head_dim, float scale,
-    float *out_vec, enum ck_causal_precision precision, int rounded_kv)
+    float *out_vec, enum ck_causal_precision precision, int rounded_kv, float *partial)
 {
     if (kv_tokens <= 0) {
         memset(out_vec, 0, (size_t)aligned_head_dim * sizeof(float));
@@ -2467,6 +2467,11 @@ static void attention_flash_query_causal_exact_prerounded_f16kv(
         sum = precision ? fmaf(sum, max_scale, value_scale) : sum * max_scale + value_scale;
     }
 
+    if (partial) {
+        partial[0] = max_score;
+        partial[1] = sum;
+        return;
+    }
     if (sum > 0.0f) {
         const float inv_sum = 1.0f / sum;
         for (int d = 0; d < head_dim; ++d) {
@@ -5667,7 +5672,7 @@ static void ck_attention_causal_f16kv_work(int ith, int nth, void *opaque)
             if (args->inputs_prerounded) {
                 attention_flash_query_causal_exact_prerounded_f16kv(
                     q_vec, k_head, v_head, /*kv_tokens=*/i + 1,
-                    args->head_dim, args->aligned_head_dim, scale, out_vec, args->precision, 1);
+                    args->head_dim, args->aligned_head_dim, scale, out_vec, args->precision, 1, NULL);
             } else {
                 attention_flash_query_causal_exact_f16kv(
                     q_vec, k_head, v_head, /*kv_tokens=*/i + 1,
@@ -6836,7 +6841,7 @@ static void attention_forward_decode_head_major_gqa_flash_f16kv_impl(const float
 
         if (precision) {
             attention_flash_query_causal_exact_prerounded_f16kv(
-                q_head, k_head, v_head, kv_tokens, head_dim, aligned_head_dim, scale, out_head, precision, 0);
+                q_head, k_head, v_head, kv_tokens, head_dim, aligned_head_dim, scale, out_head, precision, 0, NULL);
             continue;
         }
         attention_flash_query_causal_exact_f16kv(q_head,
@@ -6862,6 +6867,65 @@ void attention_forward_decode_head_major_gqa_flash_f16kv(const float *q_token,
                                                          int aligned_head_dim)
 {
     attention_forward_decode_head_major_gqa_flash_f16kv_impl(q_token, k_cache, v_cache, out_token, num_heads, num_kv_heads, kv_tokens, cache_capacity, head_dim, aligned_head_dim, 0);
+}
+
+/* Split on absolute padded positions even when the caller retains only the
+ * live suffix. Each head folds its nonempty partitions in ascending order. */
+typedef struct {
+    const float *query, *keys, *values;
+    float *out;
+    int heads, group, live, stride, dim, total, span;
+} ck_fp32_partition_job;
+
+static void ck_fp32_partition_work(int ith, int nth, void *data)
+{
+    const ck_fp32_partition_job *j = data;
+    const int first = j->total - j->live;
+    const float scale = 1.0f / sqrtf((float)j->dim);
+    for (int h = ith; h < j->heads; h += nth) {
+        const size_t base = (size_t)(h / j->group) * j->stride;
+        float *dst = j->out + (size_t)h * j->dim;
+        float peak = -INFINITY, weight = 0.0f;
+        memset(dst, 0, j->dim * sizeof(float));
+        for (int begin = first; begin < j->total; ) {
+            int end = (begin / j->span + 1) * j->span;
+            if (end > j->total) end = j->total;
+            const size_t offset = (base + begin - first) * j->dim;
+            float block[256], stats[2];
+            attention_flash_query_causal_exact_prerounded_f16kv(
+                j->query + (size_t)h * j->dim, j->keys + offset, j->values + offset,
+                end - begin, j->dim, j->dim, scale, block, CK_CAUSAL_FP32_SCORE_SCALE, 0, stats);
+            const float next = fmaxf(peak, stats[0]);
+            const float a = expf(peak - next), b = expf(stats[0] - next);
+            for (int i = 0; i < j->dim; ++i) dst[i] = dst[i] * a + block[i] * b;
+            weight = weight * a + stats[1] * b;
+            peak = next;
+            begin = end;
+        }
+        const float inverse = 1.0f / weight;
+        for (int i = 0; i < j->dim; ++i) dst[i] *= inverse;
+    }
+}
+
+int ck_attention_decode_f16kv_fp32_partitioned(
+    const float *query, const float *keys, const float *values, float *out,
+    int heads, int kv_heads, int live, int stride, int dim, int total)
+{
+    if (!query || !keys || !values || !out || heads <= 0 || kv_heads <= 0 ||
+        heads % kv_heads || live <= 0 || live > stride || live > total ||
+        total > (1 << 24) || dim <= 0 || dim > 256)
+        return CK_ATTENTION_STATUS_INVALID_ARGUMENT;
+    ck_threadpool_t *pool = ck_threadpool_global();
+    const int workers = pool ? ck_threadpool_n_threads(pool) : 1;
+    const int padded = (total + 255) / 256 * 256;
+    const int span = padded < 512 ? padded : (padded + workers - 1) / workers;
+    ck_fp32_partition_job job = {query, keys, values, out, heads, heads / kv_heads,
+                                 live, stride, dim, total, span};
+    if (pool && workers > 1 && !ck_threadpool_in_dispatch(pool))
+        ck_threadpool_dispatch(pool, ck_fp32_partition_work, &job);
+    else
+        ck_fp32_partition_work(0, 1, &job);
+    return CK_ATTENTION_STATUS_OK;
 }
 
 void attention_forward_decode_head_major_gqa_flash_f16kv_fp32(const float *q_token,
@@ -7716,6 +7780,7 @@ typedef struct {
     size_t q_head_stride;
     size_t output_head_stride;
     int block_bidirectional;
+    int window;
 } ck_attention_f16_prefill_qtile64_args_t;
 
 typedef struct {
@@ -8033,6 +8098,12 @@ static void ck_attention_f16_prefill_qtile64_work(int ith, int nth, void *opaque
                     } else if (!args->block_bidirectional) {
                         const int causal = args->past_tokens + iq + tq + 1 - ik;
                         if (causal < visible) visible = causal > 0 ? causal : 0;
+                    }
+                    /* Preserve absolute KV tile boundaries during window rollover. */
+                    if (args->window && visible) {
+                        const int first = args->past_tokens + iq + tq + 1 - args->window - ik;
+                        for (int tk = 0; tk < first && tk < visible; ++tk)
+                            kq_row[tk] = -INFINITY;
                     }
                     for (int tk = visible; tk < CK_GGML_FA_TILE_KV; ++tk)
                         kq_row[tk] = -INFINITY;
@@ -8417,14 +8488,14 @@ static ck_attention_status_t ck_attention_f16_prefill_qtile64_dispatch(
     size_t q_head_stride,
     size_t output_head_stride,
     ck_attention_prefill_schedule_t schedule,
-    int round_q_and_prob_f16)
+    int round_q_and_prob_f16, int window)
 {
     if (schedule < CK_ATTN_PREFILL_SCHEDULE_KV_HEADS ||
         schedule > CK_ATTN_PREFILL_SCHEDULE_KV_GROUP_QUERY_TILES) {
         return CK_ATTENTION_STATUS_INVALID_ARGUMENT;
     }
     ck_attention_f16_prefill_qtile64_args_t args = {
-        .q = q,
+        .q = q, .window = window,
         .k_cache = k_cache,
         .v_cache = v_cache,
         .output = output,
@@ -8626,6 +8697,34 @@ ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_append_f16
         reduction, token_workspace, token_workspace_bytes);
 }
 
+ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_append_f16cache_qtile64_window(
+    const float *q,
+    const uint16_t *k_cache,
+    const uint16_t *v_cache,
+    float *output,
+    int num_heads,
+    int num_kv_heads,
+    int q_tokens,
+    int past_tokens,
+    int cache_capacity,
+    int head_dim,
+    int aligned_head_dim,
+    int window)
+{
+    if (!q || !k_cache || !v_cache || !output || num_heads <= 0 ||
+        num_kv_heads <= 0 || num_heads % num_kv_heads || window < 0 || head_dim > 256 ||
+        q_tokens < CK_GGML_FA_TILE_Q || past_tokens < 0 ||
+        past_tokens > cache_capacity || q_tokens > cache_capacity - past_tokens || head_dim <= 0 ||
+        aligned_head_dim < head_dim) {
+        return CK_ATTENTION_STATUS_INVALID_ARGUMENT;
+    }
+    return ck_attention_f16_prefill_qtile64_dispatch(
+        q, k_cache, v_cache, output, num_heads, num_kv_heads, q_tokens,
+        past_tokens, cache_capacity, head_dim, aligned_head_dim, 0, 0.0f,
+        (size_t) q_tokens * (size_t) aligned_head_dim,
+        (size_t) q_tokens * (size_t) aligned_head_dim, CK_ATTN_PREFILL_SCHEDULE_QUERY_TILES, 0, window);
+}
+
 ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_append_f16cache_qtile64_schedule(
     const float *q,
     const uint16_t *k_cache,
@@ -8650,7 +8749,7 @@ ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_append_f16
         q, k_cache, v_cache, output, num_heads, num_kv_heads, q_tokens,
         past_tokens, cache_capacity, head_dim, aligned_head_dim, 0, 0.0f,
         (size_t) q_tokens * (size_t) aligned_head_dim,
-        (size_t) q_tokens * (size_t) aligned_head_dim, schedule, 0);
+        (size_t) q_tokens * (size_t) aligned_head_dim, schedule, 0, 0);
 }
 
 ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_append_f16cache_contract_workspace(
@@ -8695,7 +8794,7 @@ ck_attention_status_t attention_forward_causal_head_major_gqa_prefill_append_f16
             past_tokens, cache_capacity, head_dim, aligned_head_dim, 0, 0.0f,
             (size_t) q_tokens * (size_t) aligned_head_dim,
             (size_t) q_tokens * (size_t) aligned_head_dim,
-            CK_ATTN_PREFILL_SCHEDULE_QUERY_TILES, 0);
+            CK_ATTN_PREFILL_SCHEDULE_QUERY_TILES, 0, 0);
     }
 
     if (reduction != CK_ATTN_REDUCTION_F16_ONLINE_SINGLE_RANGE &&
@@ -8932,7 +9031,7 @@ static ck_attention_status_t ck_attention_prefill_append_f16cache_gemma4_workspa
                 (size_t) q_tokens * (size_t) aligned_head_dim,
                 (size_t) q_tokens * (size_t) aligned_head_dim,
                 CK_ATTN_PREFILL_SCHEDULE_QUERY_TILES,
-                reduction == CK_ATTN_REDUCTION_F16_Q_PROB_ROUND_QTILE64_REGULAR_TAIL_NOSCALE);
+                reduction == CK_ATTN_REDUCTION_F16_Q_PROB_ROUND_QTILE64_REGULAR_TAIL_NOSCALE, 0);
             if (status != CK_ATTENTION_STATUS_OK) return status;
             row_offset += rows;
             continue;

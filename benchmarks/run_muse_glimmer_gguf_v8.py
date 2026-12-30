@@ -152,10 +152,17 @@ def check_weights(reader):
 
 
 class Decoder:
-    def __init__(self, reader, lib, capacity):
+    match_q4 = False
+
+    def __init__(self, reader, lib, capacity, *, match_q4=False):
         self.meta, self.kinds, self.scales, self.w = check_weights(reader)
         if not 1 <= capacity <= self.meta["context_length"]:
             raise ValueError("invalid token budget")
+        if match_q4:
+            if set(self.kinds.values()) != {"Q4_K"} or capacity > 11008:
+                raise ValueError("Q4 replay requires Q4_K matrices and at most 11008 tokens")
+            self._bind_replay_q4(lib)
+        self.match_q4 = match_q4
         self.lib = lib
         self.capacity = capacity
         self.pos = 0
@@ -179,10 +186,99 @@ class Decoder:
             for swa in self.sliding
         ]
 
+    @staticmethod
+    def _bind_replay_q4(lib):
+        ptr, integer = ct.c_void_p, ct.c_int
+        for name, signature in {
+            "rmsnorm_forward_llama_production_parallel_dispatch": [ptr]*4 + [integer]*3 + [ct.c_float],
+            "quantize_batch_q8_k_parallel_dispatch": [ptr]*2 + [integer]*2,
+            "recurrent_sigmoid_forward_ggml": [ptr]*2 + [integer]*2,
+            "swiglu_forward_ggml": [ptr]*2 + [integer]*2,
+            "attention_forward_causal_head_major_gqa_flash_strided_f16kv_fp32_workspace":
+                [ptr]*4 + [integer]*6 + [ptr, ct.c_size_t],
+            "attention_forward_decode_head_major_gqa_flash_f16kv_fp32": [ptr]*4 + [integer]*6,
+        }.items():
+            fn = getattr(lib, name)
+            fn.argtypes = signature
+            fn.restype = None
+
+        tiled = lib.attention_forward_causal_head_major_gqa_prefill_append_f16cache_qtile64_window
+        tiled.argtypes = [ptr]*4 + [integer]*8
+        tiled.restype = integer
+        split = lib.ck_attention_decode_f16kv_fp32_partitioned
+        split.argtypes = [ptr]*4 + [integer]*6
+        split.restype = integer
+
+    def _replay_attention(self, i, q, k, v, gate):
+        rows = len(q)
+        cache = self.cache[i]
+        capacity = cache.shape[2]
+        past = min(self.pos, capacity)
+        stop = past + rows
+        # Keep the preceding window until every query in the append has read
+        # its own prefix. Full chunks advance by a multiple of the 64-key tile.
+        if stop > capacity:
+            live = np.empty((2, 2, stop, 128), np.float32)
+            live[:, :, :past] = cache[:, :, :past]
+        else:
+            live = cache
+        keys, values = live
+        keys[:, past:stop] = k.reshape(rows, 2, 128).transpose(1, 0, 2)
+        values[:, past:stop] = v.reshape(rows, 2, 128).transpose(1, 0, 2)
+        if rows >= 64:
+            heads = np.ascontiguousarray(q.reshape(rows, 32, 128).transpose(1, 0, 2))
+            result = np.empty_like(heads)
+            halves = live[:, :, :stop].astype(np.float16, order="C")
+            status = self.lib.attention_forward_causal_head_major_gqa_prefill_append_f16cache_qtile64_window(
+                heads.ctypes.data, halves[0].ctypes.data, halves[1].ctypes.data, result.ctypes.data,
+                32, 2, rows, past, stop, 128, 128, capacity,
+            )
+            if status:
+                raise RuntimeError(f"Q4 tiled attention failed ({status})")
+            out = np.ascontiguousarray(result.transpose(1, 0, 2)).reshape(rows, -1)
+        elif rows == 1 and self.pos >= 256:
+            out = np.empty_like(q)
+            start = max(0, stop - capacity)
+            status = self.lib.ck_attention_decode_f16kv_fp32_partitioned(
+                q.ctypes.data, keys[:, start:].ctypes.data, values[:, start:].ctypes.data,
+                out.ctypes.data, 32, 2, stop-start, keys.shape[1], 128, self.pos + 1,
+            )
+            if status:
+                raise RuntimeError(f"Q4 partitioned attention failed ({status})")
+        elif past:
+            out = np.empty_like(q)
+            for j in range(rows):
+                end = past + j + 1
+                start = max(0, end - capacity)
+                self.lib.attention_forward_decode_head_major_gqa_flash_f16kv_fp32(
+                    q[j].ctypes.data, keys[:, start:].ctypes.data, values[:, start:].ctypes.data,
+                    out[j].ctypes.data, 32, 2, end-start, keys.shape[1], 128, 128,
+                )
+        else:
+            # Only convert the live prefix, never the uninitialized suffix.
+            heads = np.ascontiguousarray(q.reshape(rows, 32, 128).transpose(1, 0, 2))
+            kh = np.ascontiguousarray(keys[:, :rows])
+            vh = np.ascontiguousarray(values[:, :rows])
+            result = np.empty_like(heads)
+            scratch = np.empty((2, *kh.shape), np.float32)
+            self.lib.attention_forward_causal_head_major_gqa_flash_strided_f16kv_fp32_workspace(
+                heads.ctypes.data, kh.ctypes.data, vh.ctypes.data, result.ctypes.data,
+                32, 2, rows, 128, 128, rows, scratch.ctypes.data, scratch.nbytes,
+            )
+            out = np.ascontiguousarray(result.transpose(1, 0, 2)).reshape(rows, -1)
+        if live is not cache:
+            cache[:] = live[:, :, -capacity:]
+        sigmoid = np.empty_like(gate)
+        self.lib.recurrent_sigmoid_forward_ggml(gate.ctypes.data, sigmoid.ctypes.data, rows, 4096)
+        out *= sigmoid
+        return out
+
     def norm(self, x, gamma, eps):
         y = np.empty_like(x)
         width = gamma.size
-        self.lib.rmsnorm_forward(
+        norm = (self.lib.rmsnorm_forward_llama_production_parallel_dispatch
+                if self.match_q4 else self.lib.rmsnorm_forward)
+        norm(
             x.ctypes.data,
             gamma.ctypes.data,
             y.ctypes.data,
@@ -206,7 +302,9 @@ class Decoder:
                 # Share a pack across Q/K/V/gate or gate/up, even for mixed weights.
                 block, size = (256, 292) if activation == "q8_k" else (32, 34)
                 packed = np.empty(x.size // block * size, np.uint8)
-                getattr(self.lib, "quantize_batch_" + activation)(
+                quantize = ("quantize_batch_q8_k_parallel_dispatch" if self.match_q4
+                            else "quantize_batch_" + activation)
+                getattr(self.lib, quantize)(
                     x.ctypes.data, packed.ctypes.data, rows, width
                 )
                 inputs[activation] = packed
@@ -218,6 +316,8 @@ class Decoder:
             # The pairwise provider handles the final 1-3 rows internally.
             if kind == "Q4_K" and not vector:
                 suffix += "_pairwise_split_min"
+            if vector and self.match_q4:
+                suffix += "_repacked"
             fn = getattr(self.lib, f"{op}_{suffix}_parallel_dispatch")
             if fn.argtypes is None:
                 fn.argtypes = [ct.c_void_p] * (3 if vector else 4) + [ct.c_int] * (
@@ -257,6 +357,8 @@ class Decoder:
                     pos,
                     128,
                 )
+        if self.match_q4:
+            return self.project(self._replay_attention(i, q, k, v, gate), p + "output")[0]
         keys, values = self.cache[i]
         self.lib.attention_gqa_ring_append_f32(
             q.ctypes.data, k.ctypes.data, v.ctypes.data,
@@ -276,6 +378,8 @@ class Decoder:
             or any(not 0 <= t < 202048 for t in tokens)
         ):
             raise ValueError("token or position out of range")
+        if self.match_q4 and (len(tokens) > 256 or (len(tokens) > 1 and self.pos % 256)):
+            raise ValueError("Q4 replay expects aligned 256-token chunks, a tail and singleton decode")
         row = gguf.dequantize(
             self.w["token_embd"][tokens], gguf.GGMLQuantizationType[self.kinds["token_embd"]]
         )
@@ -288,7 +392,8 @@ class Decoder:
             h = self.norm(x, self.w[p + "ffn_norm"], self.eps)
             pair = np.concatenate(self.project(h, p + "ffn_gate", p + "ffn_up"), axis=1)
             act = np.empty((len(tokens), pair.shape[1] // 2), np.float32)
-            self.lib.swiglu_forward(pair.ctypes.data, act.ctypes.data, len(tokens), act.shape[1])
+            swiglu = self.lib.swiglu_forward_ggml if self.match_q4 else self.lib.swiglu_forward
+            swiglu(pair.ctypes.data, act.ctypes.data, len(tokens), act.shape[1])
             (down,) = self.project(act, p + "ffn_down")
             x += self.norm(down, self.w[p + "post_ffw_norm"], 1e-8)
         self.pos += len(tokens)
@@ -343,6 +448,7 @@ def main():
     parser.add_argument("--tokenizer", type=Path, required=True, help="Meta 1.5 tokenizer.json")
     parser.add_argument("--engine", type=Path, default=ROOT / "build/libckernel_engine.so")
     parser.add_argument("--prompt", required=True)
+    parser.add_argument("--match-q4", action="store_true", help="experimental Q4_K flash numerical replay")
     parser.add_argument("--raw", action="store_true", help="skip the embedded chat template")
     parser.add_argument(
         "--reasoning-effort", choices=["low", "medium", "high", "xhigh"], default="xhigh"
@@ -378,7 +484,7 @@ def main():
     if not ids or ids[0] != bos:
         parser.error("tokenizer must prepend the Muse BOS token")
     decoder = Decoder(
-        reader, bind_engine(args.engine.resolve()), len(ids) + args.max_new_tokens - 1
+        reader, bind_engine(args.engine.resolve()), len(ids) + args.max_new_tokens - 1, match_q4=args.match_q4
     )
     result = generate(decoder, ids, args.max_new_tokens, {eos, eot})
     print(

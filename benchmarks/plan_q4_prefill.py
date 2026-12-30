@@ -107,6 +107,8 @@ def main():
     parser.add_argument("--lib", type=Path, default=ROOT / "build/libckernel_engine.so")
     parser.add_argument("--out", type=Path, default=ROOT / "build/q4-plan.json")
     parser.add_argument("--header", type=Path)
+    parser.add_argument("--probe-decode", action="store_true",
+                        help="also test reusing prepared x16 or x8 weights in repacked GEMV")
     parser.add_argument("--family", choices=list(SHAPES), action="append")
     parser.add_argument("--tokens", type=int, default=32)
     parser.add_argument("--workers", type=int, default=16)
@@ -139,6 +141,7 @@ def main():
     routes = [(*r["shape"], r["workers"]) for r in runs if r["decision"]["selected"] == "x16_4m"]
     report = {
         "runs": runs,
+        "probe_decode": args.probe_decode,
         "machine": platform.machine(),
         "affinity": sorted(os.sched_getaffinity(0)),
         "engine_sha256": hashlib.sha256(args.lib.read_bytes()).hexdigest(),
@@ -147,7 +150,7 @@ def main():
     args.out.write_text(json.dumps(report, indent=2) + "\n")
     if args.header:
         args.header.parent.mkdir(parents=True, exist_ok=True)
-        args.header.write_text(q4_geometry_header(routes))
+        args.header.write_text(q4_geometry_header(routes, probe_decode=args.probe_decode))
 
 
 if __name__ == "__main__":

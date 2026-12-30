@@ -733,6 +733,77 @@ the whole process. A residual deficit can still cause paging. This estimate
 does not enforce a memory limit or include every source of memory pressure.
 A longer session with repeated prefill may need to repack panels. Include
 repacking, the first decode and steady decode separately in comparisons.</p>
+<h3 id="q4-tail-lifetime">Plan the lifetime of Q4 prefill panels</h3>
+<p>On threaded AVX-VNNI x8, groups of four rows use a matrix layout.
+One to three residual rows can require a second packed layout for GEMV.
+The experimental runner prices each eligible Q4_K matrix at
+<code>ceil(N / 8) × 8 × (K / 256) × 149</code> bytes per layout.
+Count one copy for each distinct weight address. For a mixed batch the
+retained estimate is twice their sum. Keeping the residual pack local to
+one synchronous projection bounds live panel payload by their sum plus
+the largest panel. Allocator overhead, scratch, the GGUF and KV are separate.</p>
+<p>Use a dedicated process. The optional <code>--x8-panel-mib</code> budget
+selects transient tails when retaining both layouts exceeds the budget.
+A positive deficit means even the estimated bounded payload cannot fit.
+The runner records that rejection before prefill. Two views of the same
+address only share a native pack if their dimensions also match.
+If the final chunk has fewer than 16 rows, the experimental schedule moves
+16 rows from the preceding full chunk into the last chunk. This preserves
+the positions of the residual rows. The new chunk boundaries still require
+a full numerical comparison. The source-review runner stores an estimate
+of anonymous memory in SQLite before prefill. It adds the live FP32 KV payload
+and panel estimate to the initial anonymous footprint. The observed difference
+also includes temporary workspaces and allocator behavior. Check the submitting
+thread's <code>q4_tail_releases</code> counter to confirm execution.
+Cache hits remain borrowed. Only an unpublished
+allocation owned by the call may be freed after the final worker joins.</p>
+<pre><code>CK_NUM_THREADS=4 python benchmarks/q4_tail_probe.py build/libckernel_engine.so
+python benchmarks/lifetime_review.py &gt; audit.txt
+CK_NUM_THREADS=16 python benchmarks/muse_svg_session.py --model "$MUSE_GGUF" \
+  --engine "$ENGINE" --tokenizer "$MUSE_TOKENIZER" --source-review audit.txt \
+  --limit 2048 --save-probe --x8-panel-mib 16384 --decode-budget-mib 33792 \
+  --reserve-mib 2048 --out muse-bounded
+python benchmarks/native_lifetime_review.py --cli build/ck-cli-v8 \
+  --bundle "$QWEN_BUNDLE" --family qwen3.8-27b --prompt audit.txt \
+  --budget-mib 49152 --reserve-mib 20480 --out qwen-review</code></pre>
+<p>Generate the audit from a checkout containing commit <code>30d31c51f3</code>.
+Both runners check the prompt digest. The native runner checks the generated
+arena plus a caller-provided reserve before loading weights. This is a lower
+bound. Enforce the real process limit separately. Repeat the Muse command
+without the panel option and with a fresh output directory for the retained
+control. Compare the saved logit vectors only up to the first divergence
+in token history. Record the first decode, steady decode, re-packing time
+and source-review correctness separately. Directly compare throughput only
+within a matched model, host and execution protocol.</p>
+<h3 id="svg-feedback">Compare direct generation with a validator-assisted retry</h3>
+<p>Run a direct SVG attempt first. Repeat the same command with a fresh output
+directory and <code>--feedback-trial "$(cat direct/trial.id)"</code>.
+Both Muse and native SVG runners read the original record from the same
+SQLite database. The retry appends a fixed checklist and Boolean validation
+results to the original task. No generated XML, free-form errors or hidden
+reasoning are inserted into the retry. The shared Muse runner accepts
+<code>--feedback-from series</code> with a fresh <code>--out</code> directory.
+It verifies each direct branch against its recorded digest before scoring.</p>
+<p>Compare raw and assisted render success, strict structure and human
+technical review separately. Include both attempts and validation overhead
+in total harness cost. A retry is a second model call. An XML repair applied
+outside the model is a separate artifact. Do not count an archived example
+as a matched direct trial.</p>
+<h3 id="compiler-panel-admission">Budget generated weight preparation</h3>
+<p>At model load, generated C takes a shared headroom snapshot with the largest
+reserve required by the selected maps. Each mapped provider still checks its
+own budget. A successful preparation consumes shared headroom, including
+opportunistic x16 preparation. A declined preparation consumes none.
+On Linux the runtime checks the process cgroup and its ancestors at the
+standard cgroup v2 mount. A sibling can reduce available memory at a parent.
+These checks bound optional eager preparation. Lazy packs, scratch and
+concurrent allocations can still increase process memory.</p>
+<p>To isolate the final batch, use the same mapped weights and synthetic
+activation seed in alternating order. The following probe warms matrix
+panels, then times the 89-row calls including residual packing and release.
+Compare within each geometry. Keep raw output hashes and host pressure.</p>
+<pre><code>CK_NUM_THREADS=16 OPENBLAS_NUM_THREADS=1 python benchmarks/muse_tail_pairs.py \
+  "$MUSE_GGUF" build/libckernel_engine.so --rows 89 --pairs 10</code></pre>
 <h3 id="muse-repository-review">Can the model improve CKE?</h3>
 <p>Use <code>--review blind</code> with the single-session runner in place of
 <code>--task rope_simd</code>, then repeat with <code>--review trace</code>
