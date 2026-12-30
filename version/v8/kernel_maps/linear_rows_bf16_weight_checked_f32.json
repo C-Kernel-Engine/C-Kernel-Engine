@@ -238,5 +238,36 @@
       "tests/test_v8_mochi.py"
     ]
   },
-  "notes": "Expand BF16 weights into planner scratch and apply the checked FP32 linear projection. Stage results before publication."
+  "notes": "Expand BF16 weights into planner scratch and apply the checked FP32 linear projection. Stage results before publication.",
+  "numerical_capabilities": [
+    {
+      "contract_id": "bf16_expand_fp32_scalar_fp64_accumulation",
+      "status": "validated",
+      "phases": [
+        "prefill"
+      ],
+      "function": "ck_linear_rows_bf16_weight_checked",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "runtime",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "none"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "fp64",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "serial"
+      }
+    }
+  ]
 }

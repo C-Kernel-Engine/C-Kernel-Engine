@@ -116,7 +116,7 @@
             "tensor.layout": "head_major",
             "numerics.attention_reduction": "f16_online_single_range"
           },
-          "validation": "observed",
+          "validation": "validated",
           "evidence": "GLM-4 production prefill writes FP16 K/V for persistent decode; generated-IR and cache write-through tests guard the phase boundary."
         },
         "decode": {

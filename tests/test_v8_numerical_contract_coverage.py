@@ -67,6 +67,11 @@ def test_production_attention_cannot_use_bringup():
         "template": _load_builtin_template_doc("gemma4"),
         "config": {"numerical_contract_mode": "production"},
     }
+    _resolve_manifest_numerical_contracts(manifest, "prefill")
+    # Downgrade an actual selected phase, independent of the current baseline.
+    manifest["template"] = _load_builtin_template_doc("gemma4")
+    request = manifest["template"]["required_contracts"]["decoder.attention.gemma4_full"]
+    request["phases"]["prefill"]["validation"] = "observed"
     with pytest.raises(RuntimeError, match="Production contract resolution rejected"):
         _resolve_manifest_numerical_contracts(manifest, "prefill")
 
