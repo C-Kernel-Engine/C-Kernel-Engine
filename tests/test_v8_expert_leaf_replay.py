@@ -175,14 +175,21 @@ def test_expert_leaf(tmp_path, monkeypatch, provider):
                       workspace_bytes=("size_t", 2**21))
     params = []
     call, args = _provider_call("expert", provider, inputs, params)
-    *_, run = compile_checked_provider_replay(
-        tmp_path, {"function": "ck_expert_leaf", "params": params}, [call],
-        mode="prefill", provider_warnings="report",
-        target_isa="avx_vnni" if prepared else "portable")
-    if not bf and not relu:
-        assert run(*args[:-1], 1) != 0
-        assert all(np.isnan(inputs[key][1]).all() for key in expected)
-    assert run(*args) == 0
+    entry = {"function": "ck_expert_leaf", "params": params}
+    if prepared:
+        from tests.cross_provider_replay_v8 import replay_vnni
+        arrays = {"expert_" + k: v for k, v in buffers.items()}
+        arrays.update(hidden=hidden, indices=indices, routing_weights=mix,
+                      output=inputs["output"][1], workspace=raw_scratch[offset:offset+2**21])
+        replay_vnni(tmp_path, entry, call, args, arrays, reject_short_workspace=True)
+    else:
+        *_, run = compile_checked_provider_replay(
+            tmp_path, entry, [call], mode="prefill", provider_warnings="report",
+            target_isa="portable")
+        if not bf and not relu:
+            assert run(*args[:-1], 1) != 0
+            assert all(np.isnan(inputs[key][1]).all() for key in expected)
+        assert run(*args) == 0
     if not bf:
         assert (raw_scratch[:offset] == 0xca).all() and (raw_scratch[offset+2**21:] == 0xca).all()
     for key, reference in expected.items():

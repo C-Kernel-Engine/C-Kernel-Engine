@@ -132611,6 +132611,7 @@
       ],
       "params": [],
       "impl": {
+        "replay_target": "avx_vnni",
         "function": "gemm_nt_q4_k_packed_vnni_x8_q8_k_split_min_threaded_4m",
         "c_declaration": "void gemm_nt_q4_k_packed_vnni_x8_q8_k_split_min_threaded_4m(const void *A_q8, const void *B_packed_vnni_x8, const float *bias, float *C, int M, int N, int K, int active_threads);",
         "sources": [
@@ -144226,6 +144227,7 @@
       ],
       "params": [],
       "impl": {
+        "replay_target": "avx_vnni",
         "function": "gemm_q4_k_q8_k_packed_vnni_x8_compact_order_rows4",
         "c_declaration": "void gemm_q4_k_q8_k_packed_vnni_x8_compact_order_rows4(float *output, const void *weights_packed, const void *input_q8, int rows, int output_dim, int input_dim);",
         "sources": [
@@ -211180,6 +211182,7 @@
       ],
       "params": [],
       "impl": {
+        "replay_target": "avx_vnni",
         "function": "moe_swiglu_expert_forward_q4k_q5k_bucketed_prepared_workspace",
         "c_declaration": "int moe_swiglu_expert_forward_q4k_q5k_bucketed_prepared_workspace(const float *hidden, const int *indices, const float *routing_weights, const void *expert_gate, const void *expert_up, const void *expert_down, const void *expert_gate_packed, const void *expert_up_packed, float *output, int rows, int hidden_dim, int intermediate_dim, int n_experts, int top_k, void *workspace, size_t workspace_bytes);",
         "sources": [

@@ -88,6 +88,7 @@
   ],
   "params": [],
   "impl": {
+    "replay_target": "avx_vnni",
     "function": "gemm_nt_q4_k_packed_vnni_x8_q8_k_split_min_threaded_4m",
     "c_declaration": "void gemm_nt_q4_k_packed_vnni_x8_q8_k_split_min_threaded_4m(const void *A_q8, const void *B_packed_vnni_x8, const float *bias, float *C, int M, int N, int K, int active_threads);",
     "sources": [
