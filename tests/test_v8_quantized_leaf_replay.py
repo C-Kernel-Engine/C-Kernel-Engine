@@ -141,6 +141,12 @@ CASES = [
     ("vec_dot_q8_0_q8_0", "q8_0", "q8_0", "portable"),
     ("vec_dot_q8_0_q8_0_avx2", "q8_0", "q8_0", "avx2_fma"),
     ("vec_dot_q8_0_q8_0_ref", "q8_0", "q8_0", "portable"),
+    ("gemm_nt_q8_0_q8_0_avx", "q8_0", "q8_0", "avx_f16c"),
+    ("gemv_q5_0_avx", "q5_0", "fp32", "avx_f16c"),
+    ("gemv_q6_k_q8_k_avx", "q6_k", "q8_k", "avx_f16c"),
+    ("gemv_q8_0_avx", "q8_0", "fp32", "avx_f16c"),
+    ("vec_dot_q8_0_q8_0_avx", "q8_0", "q8_0", "avx_f16c"),
+    ("vec_dot_q8_0_q8_0_sse", "q8_0", "q8_0", "sse42"),
 ]
 
 
@@ -184,7 +190,7 @@ def test_quantized_leaf(tmp_path, provider, weight, activation, isa):
     elif nt:
         out, expected = "C", product[:m].copy()
         if name not in ("gemm_nt_q5_0_q8_0_ref", "gemm_nt_q8_0_q8_0_ref",
-                        "gemm_nt_q8_0_q8_0_avx2") and not name.startswith("gemm_q8_0_q8_0_"):
+                        "gemm_nt_q8_0_q8_0_avx", "gemm_nt_q8_0_q8_0_avx2") and not name.startswith("gemm_q8_0_q8_0_"):
             expected += bias
         if name.startswith("gemm_nt_q6_k") and name.endswith("_tile"):
             expected[[0, -1]] = expected[:, [0, -1]] = np.nan

@@ -324,11 +324,6 @@
         "target": "sapphirerapids",
         "prototype": "void gemm_nt_q8_0_q8_0_amx(const void *A, const void *B, float *C, int M, int N, int K);"
       },
-      "gemm_nt_q8_0_q8_0_avx": {
-        "role": "compute",
-        "target": "avx-f16c",
-        "prototype": "void gemm_nt_q8_0_q8_0_avx(const void *A, const void *B, float *C, int M, int N, int K);"
-      },
       "gemm_nt_q8_0_q8_0_avx512": {
         "role": "compute",
         "target": "sapphirerapids",
@@ -537,11 +532,6 @@
       }
     },
     "src/kernels/gemm_kernels_q5_0.c": {
-      "gemv_q5_0_avx": {
-        "role": "compute",
-        "target": "avx-f16c",
-        "prototype": "void gemv_q5_0_avx(float *y, const void *W, const float *x, int M, int K);"
-      },
       "gemv_q5_0_avx512": {
         "role": "compute",
         "target": "sapphirerapids",
@@ -590,11 +580,6 @@
         "target": "sapphirerapids",
         "prototype": "void ck_q6_slab_m4_tile(const void *A_q8, const void *B, const float *bias, float *C, int M, int N, int K, int m0, int m1, int n0, int n1);"
       },
-      "gemv_q6_k_q8_k_avx": {
-        "role": "compute",
-        "target": "avx-f16c",
-        "prototype": "void gemv_q6_k_q8_k_avx(float *y, const void *W, const void *x_q8, int M, int K);"
-      },
       "gemv_q6_k_q8_k_avx512": {
         "role": "compute",
         "target": "sapphirerapids",
@@ -617,11 +602,6 @@
         "target": "sapphirerapids",
         "prototype": "int ck_q8_try_m4n8(const block_q8_0 *a, const block_q8_0 *w, const float *bias, float *C, int N, int K);"
       },
-      "gemv_q8_0_avx": {
-        "role": "compute",
-        "target": "avx-f16c",
-        "prototype": "void gemv_q8_0_avx(float *y, const void *W, const float *x, int M, int K);"
-      },
       "gemv_q8_0_avx512": {
         "role": "compute",
         "target": "sapphirerapids",
@@ -632,11 +612,6 @@
         "target": "sapphirerapids",
         "prototype": "void gemv_q8_0_backward_avx512(float *dX, const void *W, const float *dY, int M, int K);"
       },
-      "vec_dot_q8_0_q8_0_avx": {
-        "role": "compute",
-        "target": "avx-f16c",
-        "prototype": "void vec_dot_q8_0_q8_0_avx(int n, float *s, const void *vx, const void *vy);"
-      },
       "vec_dot_q8_0_q8_0_avx512": {
         "role": "compute",
         "target": "sapphirerapids",
@@ -646,11 +621,6 @@
         "role": "compute",
         "target": "armv8.2-dotprod",
         "prototype": "void vec_dot_q8_0_q8_0_neon(int n, float *s, const void *vx, const void *vy);"
-      },
-      "vec_dot_q8_0_q8_0_sse": {
-        "role": "compute",
-        "target": "sse4.2",
-        "prototype": "void vec_dot_q8_0_q8_0_sse(int n, float *s, const void *vx, const void *vy);"
       }
     },
     "src/kernels/gemm_kernels_q8_0_q8_0_contract.c": {

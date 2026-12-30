@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 1425,
+      "total": 1431,
       "by_op": {
         "activation_train_bf16_backward": 1,
         "activation_train_bf16_forward": 1,
@@ -177,7 +177,7 @@
         "diffusion_vp_condition_inputs_checked": 1,
         "diffusion_vp_ddim_step_checked": 1,
         "diffusion_vp_ddpm_step_checked": 2,
-        "dot": 18,
+        "dot": 20,
         "elu_strided_checked": 1,
         "embedding": 8,
         "embedding_backward": 1,
@@ -225,7 +225,7 @@
         "gelu_erf": 1,
         "gelu_erf_backward_checked": 2,
         "gelu_tanh_mul_f32_checked": 1,
-        "gemm": 124,
+        "gemm": 125,
         "gemm_backward": 2,
         "gemm_backward_bf16_mixed": 1,
         "gemm_backward_input_accum64_f32": 1,
@@ -242,7 +242,7 @@
         "gemm_swiglu": 1,
         "gemma4_per_layer_embed": 1,
         "gemma4_per_layer_prepare": 4,
-        "gemv": 64,
+        "gemv": 67,
         "gemv_backward": 14,
         "gqa_mix_l2_bf16_checked": 1,
         "gqa_relative_sink_checked": 3,
@@ -124604,6 +124604,140 @@
       "_source_file": "gemm_nt_q8_0_q8_0.json"
     },
     {
+      "id": "gemm_nt_q8_0_q8_0_avx",
+      "op": "gemm",
+      "operation_interface": "gemm.q8_0.q8_0.nt_nobias_a.v1",
+      "variant": "gemm_nt_q8_0_q8_0_avx",
+      "description": "Q8_0 projection. Packed row width must be divisible by 32.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_nt_q8_0_q8_0_avx",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q8_0",
+        "activation": "q8_0",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "A",
+          "dtype": "q8_0",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B",
+          "dtype": "q8_0",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "abi_target": "avx-f16c",
+        "function": "gemm_nt_q8_0_q8_0_avx",
+        "c_declaration": "void gemm_nt_q8_0_q8_0_avx(const void *A, const void *B, float *C, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_batch_int8.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "A",
+            "cast": "const void *",
+            "source": "activation:A",
+            "ports": [
+              "input:A"
+            ]
+          },
+          {
+            "name": "B",
+            "cast": "const void *",
+            "source": "weight:B",
+            "ports": [
+              "weight:B"
+            ]
+          },
+          {
+            "name": "C",
+            "cast": "float *",
+            "source": "output:C",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_quantized_leaf_replay.py"
+        ],
+        "oracle": "Dense operands before packing in tests/test_v8_quantized_leaf_replay.py::test_quantized_leaf[gemm_nt_q8_0_q8_0_avx]"
+      },
+      "name": "gemm_nt_q8_0_q8_0_avx",
+      "_source_file": "gemm_nt_q8_0_q8_0_avx.json"
+    },
+    {
       "id": "gemm_nt_q8_0_q8_0_avx2",
       "op": "gemm",
       "operation_interface": "gemm.q8_0.q8_0.nt_nobias_a.v1",
@@ -135694,6 +135828,133 @@
       "_source_file": "gemv_q5_0.json"
     },
     {
+      "id": "gemv_q5_0_avx",
+      "op": "gemv",
+      "operation_interface": "gemv.q5_0.fp32.dense.v1",
+      "variant": "gemv_q5_0_avx",
+      "description": "Q5_0 projection. Packed row width must be divisible by 32.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemv_q5_0_avx",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q5_0",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "y",
+          "dtype": "fp32",
+          "shape": [
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W",
+          "dtype": "q5_0",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "abi_target": "avx-f16c",
+        "function": "gemv_q5_0_avx",
+        "c_declaration": "void gemv_q5_0_avx(float *y, const void *W, const float *x, int M, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_q5_0.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "y",
+            "cast": "float *",
+            "source": "output:y",
+            "ports": [
+              "output:y"
+            ]
+          },
+          {
+            "name": "W",
+            "cast": "const void *",
+            "source": "weight:W",
+            "ports": [
+              "weight:W"
+            ]
+          },
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_quantized_leaf_replay.py"
+        ],
+        "oracle": "Dense operands before packing in tests/test_v8_quantized_leaf_replay.py::test_quantized_leaf[gemv_q5_0_avx]"
+      },
+      "name": "gemv_q5_0_avx",
+      "_source_file": "gemv_q5_0_avx.json"
+    },
+    {
       "id": "gemv_q5_0_avx2",
       "op": "gemv",
       "operation_interface": "gemv.q5_0.fp32.dense.v1",
@@ -138763,6 +139024,133 @@
       "_source_file": "gemv_q6_k_q8_k.json"
     },
     {
+      "id": "gemv_q6_k_q8_k_avx",
+      "op": "gemv",
+      "operation_interface": "gemv.q6_k.q8_k.dense.v1",
+      "variant": "gemv_q6_k_q8_k_avx",
+      "description": "Q6_K projection. Packed row width must be divisible by 256.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemv_q6_k_q8_k_avx",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q6_k",
+        "activation": "q8_k",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x_q8",
+          "dtype": "q8_k",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "y",
+          "dtype": "fp32",
+          "shape": [
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W",
+          "dtype": "q6_k",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "abi_target": "avx-f16c",
+        "function": "gemv_q6_k_q8_k_avx",
+        "c_declaration": "void gemv_q6_k_q8_k_avx(float *y, const void *W, const void *x_q8, int M, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_q6k_q8k.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "y",
+            "cast": "float *",
+            "source": "output:y",
+            "ports": [
+              "output:y"
+            ]
+          },
+          {
+            "name": "W",
+            "cast": "const void *",
+            "source": "weight:W",
+            "ports": [
+              "weight:W"
+            ]
+          },
+          {
+            "name": "x_q8",
+            "cast": "const void *",
+            "source": "activation:x_q8",
+            "ports": [
+              "input:x_q8"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_quantized_leaf_replay.py"
+        ],
+        "oracle": "Dense operands before packing in tests/test_v8_quantized_leaf_replay.py::test_quantized_leaf[gemv_q6_k_q8_k_avx]"
+      },
+      "name": "gemv_q6_k_q8_k_avx",
+      "_source_file": "gemv_q6_k_q8_k_avx.json"
+    },
+    {
       "id": "gemv_q6_k_q8_k_avx2",
       "op": "gemv",
       "operation_interface": "gemv.q6_k.q8_k.dense.v1",
@@ -139604,6 +139992,133 @@
       "notes": "GEMV for Q8_0 weights with FP32 activation input. No activation quantization needed.",
       "name": "gemv_q8_0",
       "_source_file": "gemv_q8_0.json"
+    },
+    {
+      "id": "gemv_q8_0_avx",
+      "op": "gemv",
+      "operation_interface": "gemv.q8_0.fp32.dense.v1",
+      "variant": "gemv_q8_0_avx",
+      "description": "Q8_0 projection. Packed row width must be divisible by 32.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemv_q8_0_avx",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q8_0",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "y",
+          "dtype": "fp32",
+          "shape": [
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W",
+          "dtype": "q8_0",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "abi_target": "avx-f16c",
+        "function": "gemv_q8_0_avx",
+        "c_declaration": "void gemv_q8_0_avx(float *y, const void *W, const float *x, int M, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_q8_0.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "y",
+            "cast": "float *",
+            "source": "output:y",
+            "ports": [
+              "output:y"
+            ]
+          },
+          {
+            "name": "W",
+            "cast": "const void *",
+            "source": "weight:W",
+            "ports": [
+              "weight:W"
+            ]
+          },
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_quantized_leaf_replay.py"
+        ],
+        "oracle": "Dense operands before packing in tests/test_v8_quantized_leaf_replay.py::test_quantized_leaf[gemv_q8_0_avx]"
+      },
+      "name": "gemv_q8_0_avx",
+      "_source_file": "gemv_q8_0_avx.json"
     },
     {
       "id": "gemv_q8_0_avx2",
@@ -273574,6 +274089,127 @@
       "_source_file": "vec_dot_q8_0_q8_0.json"
     },
     {
+      "id": "vec_dot_q8_0_q8_0_avx",
+      "op": "dot",
+      "operation_interface": "dot.q8_0.q8_0.dense.v1",
+      "variant": "vec_dot_q8_0_q8_0_avx",
+      "description": "Q8_0 projection. Packed row width must be divisible by 32.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "vec_dot_q8_0_q8_0_avx",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q8_0",
+        "activation": "q8_0",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "vy",
+          "dtype": "q8_0",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "s",
+          "dtype": "fp32",
+          "shape": [
+            "1"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "vx",
+          "dtype": "q8_0",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "n"
+      ],
+      "params": [],
+      "impl": {
+        "abi_target": "avx-f16c",
+        "function": "vec_dot_q8_0_q8_0_avx",
+        "c_declaration": "void vec_dot_q8_0_q8_0_avx(int n, float *s, const void *vx, const void *vy);",
+        "sources": [
+          "src/kernels/gemm_kernels_q8_0.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "n",
+            "source": "dim:n"
+          },
+          {
+            "name": "s",
+            "cast": "float *",
+            "source": "output:s",
+            "ports": [
+              "output:s"
+            ]
+          },
+          {
+            "name": "vx",
+            "cast": "const void *",
+            "source": "weight:vx",
+            "ports": [
+              "weight:vx"
+            ]
+          },
+          {
+            "name": "vy",
+            "cast": "const void *",
+            "source": "activation:vy",
+            "ports": [
+              "input:vy"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_quantized_leaf_replay.py"
+        ],
+        "oracle": "Dense operands before packing in tests/test_v8_quantized_leaf_replay.py::test_quantized_leaf[vec_dot_q8_0_q8_0_avx]"
+      },
+      "name": "vec_dot_q8_0_q8_0_avx",
+      "_source_file": "vec_dot_q8_0_q8_0_avx.json"
+    },
+    {
       "id": "vec_dot_q8_0_q8_0_avx2",
       "op": "dot",
       "operation_interface": "dot.q8_0.q8_0.dense.v1",
@@ -273812,6 +274448,127 @@
       },
       "name": "vec_dot_q8_0_q8_0_ref",
       "_source_file": "vec_dot_q8_0_q8_0_ref.json"
+    },
+    {
+      "id": "vec_dot_q8_0_q8_0_sse",
+      "op": "dot",
+      "operation_interface": "dot.q8_0.q8_0.dense.v1",
+      "variant": "vec_dot_q8_0_q8_0_sse",
+      "description": "Q8_0 projection. Packed row width must be divisible by 32.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "vec_dot_q8_0_q8_0_sse",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "q8_0",
+        "activation": "q8_0",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "vy",
+          "dtype": "q8_0",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "s",
+          "dtype": "fp32",
+          "shape": [
+            "1"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "vx",
+          "dtype": "q8_0",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "n"
+      ],
+      "params": [],
+      "impl": {
+        "abi_target": "sse4.2",
+        "function": "vec_dot_q8_0_q8_0_sse",
+        "c_declaration": "void vec_dot_q8_0_q8_0_sse(int n, float *s, const void *vx, const void *vy);",
+        "sources": [
+          "src/kernels/gemm_kernels_q8_0.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "n",
+            "source": "dim:n"
+          },
+          {
+            "name": "s",
+            "cast": "float *",
+            "source": "output:s",
+            "ports": [
+              "output:s"
+            ]
+          },
+          {
+            "name": "vx",
+            "cast": "const void *",
+            "source": "weight:vx",
+            "ports": [
+              "weight:vx"
+            ]
+          },
+          {
+            "name": "vy",
+            "cast": "const void *",
+            "source": "activation:vy",
+            "ports": [
+              "input:vy"
+            ]
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_quantized_leaf_replay.py"
+        ],
+        "oracle": "Dense operands before packing in tests/test_v8_quantized_leaf_replay.py::test_quantized_leaf[vec_dot_q8_0_q8_0_sse]"
+      },
+      "name": "vec_dot_q8_0_q8_0_sse",
+      "_source_file": "vec_dot_q8_0_q8_0_sse.json"
     },
     {
       "id": "video_block_mean_bf16_checked",

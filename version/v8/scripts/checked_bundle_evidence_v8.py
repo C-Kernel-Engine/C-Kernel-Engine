@@ -16,6 +16,7 @@ def checked_target_flags(target_isa):
     if target_isa == "portable":
         return ()
     profiles = {
+        "sse42": (("sse4_2",), ("-msse4.2",)),
         "avx_f16c": (("avx", "f16c"), ("-mavx", "-mf16c")),
         "avx2": (("avx2",), ("-mavx2",)),
         "avx2_fma": (("avx2", "fma"), ("-mavx2", "-mfma")),

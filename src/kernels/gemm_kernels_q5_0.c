@@ -459,8 +459,6 @@ void gemv_q5_0_avx(float *y,
     const block_q5_0 *blocks = (const block_q5_0 *)W;
     const int blocks_per_row = K / QK5_0;  /* QK5_0 = 32 */
 
-    const __m128i mask_0f = _mm_set1_epi8(0x0F);
-    const __m128i mask_10 = _mm_set1_epi8(0x10);
 
     for (int row = 0; row < M; row++) {
         float sum = 0.0f;
@@ -470,24 +468,12 @@ void gemv_q5_0_avx(float *y,
             const float d = CK_FP16_TO_FP32(block->d);
             const float *xp = &x[b * QK5_0];
 
-            /* Load 16 packed bytes (32 nibbles) */
-            __m128i qs = _mm_loadu_si128((const __m128i *)block->qs);
-
-            /* Extract low and high nibbles */
-            __m128i lo_nibbles = _mm_and_si128(qs, mask_0f);  /* 16 low nibbles */
-            __m128i hi_nibbles = _mm_and_si128(_mm_srli_epi16(qs, 4), mask_0f);  /* 16 high nibbles */
-
             /* Get high bits as 32-bit integer */
             uint32_t qh;
             memcpy(&qh, block->qh, sizeof(qh));
 
-            /* Q5_0 layout: weight j uses qs[j/2] nibble (low if j<16, high if j>=16)
-             * plus high bit from qh:
-             *   - weights 0-15: low nibbles of qs[0-15], high bit at qh[0-15]
-             *   - weights 16-31: high nibbles of qs[0-15], high bit at qh[12-27]
-             *
-             * For efficiency, we process 32 weights in 4 groups of 8:
-             */
+            /* Lane j uses nibble j % 16 and bit j in qh. The upper
+             * half shifts by j - 4 because the mask selects bit 4. */
 
             /* Group 0: weights 0-7 (low nibbles of qs[0-7], high bits from qh[0-7]) */
             {
@@ -513,7 +499,7 @@ void gemv_q5_0_avx(float *y,
                 sum += dot_int8_float8_sse(q8, &xp[8], d);
             }
 
-            /* Group 2: weights 16-23 (high nibbles of qs[0-7], high bits from qh[12-19]) */
+            /* Group 2: weights 16-23 (high nibbles of qs[0-7], high bits from qh[16-23]) */
             {
                 uint8_t w8[8];
                 for (int i = 0; i < 8; i++) {
@@ -525,7 +511,7 @@ void gemv_q5_0_avx(float *y,
                 sum += dot_int8_float8_sse(q8, &xp[16], d);
             }
 
-            /* Group 3: weights 24-31 (high nibbles of qs[8-15], high bits from qh[20-27]) */
+            /* Group 3: weights 24-31 (high nibbles of qs[8-15], high bits from qh[24-31]) */
             {
                 uint8_t w8[8];
                 for (int i = 0; i < 8; i++) {
