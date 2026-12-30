@@ -5791,15 +5791,8 @@ CK_CLI_V65 := src/v6.5/ck_cli_v6.5.c
 CK_CLI_V66 := version/legacy/v6.6/src/ck_cli_v6.6.c
 CK_CLI_V7 := version/v7/src/ck_cli_v7.c
 CK_CLI_V8 := version/v8/src/ck_cli_v8.c
-CK_CLI_CHAT_HEADERS := version/v8/src/ck_legacy_chat_v8.h version/v8/src/ck_legacy_chat_data_v8.h
-$(BUILD_DIR)/ck-cli-v8 $(BUILD_DIR)/ck-host-v8 $(BUILD_DIR)/libck_session_v8.so: $(CK_CLI_CHAT_HEADERS)
-
-.PHONY: generate-legacy-cli-chat-v8 test-cli-chat-v8
-generate-legacy-cli-chat-v8:
-	$(PYTHON) version/v8/scripts/generate_legacy_cli_chat_v8.py
-
-test-cli-chat-v8:
-	$(PYTHON) version/v8/scripts/generate_legacy_cli_chat_v8.py --check
+.PHONY: test-cli-chat-v8
+test-cli-chat-v8: ck-cli-v8
 	$(PYTHON) -m unittest tests.test_v8_cli_chat_contract
 
 test-native-session-v8 test-native-responses-v8: test-cli-chat-v8

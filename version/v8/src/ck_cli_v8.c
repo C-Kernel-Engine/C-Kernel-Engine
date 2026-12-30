@@ -8,7 +8,7 @@
  *   - Capability-driven text, audio, and multimodal bridge execution
  *   - Temperature/top-p sampling
  *   - Streaming output
- *   - Legacy artifact compatibility without new model-family routing
+ *   - Versioned generated runtime descriptor required before initialization
  *
  * Usage:
  *   ck-cli-v8 --model <name>                    # Auto-discover from cache
@@ -232,7 +232,6 @@ typedef struct {
     get_capabilities_t get_capabilities;
     get_runtime_descriptor_t get_runtime_descriptor;
     CKModelRuntimeDescriptorV8 descriptor;
-    bool has_descriptor;
     run_audio_wav_t run_audio_wav;
     get_image_tensor_shape_t get_image_tensor_shape;
     run_image_tensor_f32_t run_image_tensor_f32;
@@ -258,10 +257,7 @@ typedef struct {
 } ModelAPI;
 
 static void print_runtime_capabilities(const ModelAPI *api) {
-    if (!api || !api->has_descriptor) {
-        printf("[Runtime] ABI: legacy compatibility (no generated descriptor)\n");
-        return;
-    }
+    if (!api) return;
     const uint64_t caps = api->descriptor.capabilities;
     printf("[Runtime] ABI: v%u | Role: %s | Capabilities:",
            api->descriptor.abi_version,
@@ -286,12 +282,6 @@ static void print_runtime_capabilities(const ModelAPI *api) {
 }
 
 /* ============================================================================
- * Chat Template Types
- * ============================================================================ */
-
-#include "ck_legacy_chat_v8.h"
-
-/* ============================================================================
  * CLI Options
  * ============================================================================ */
 
@@ -311,7 +301,6 @@ typedef struct {
     const char *language;
     const char *task;
     bool timestamps;
-    bool require_generated_abi;
     const char *prompt_once;
     const char *prompt_tokens_csv;
     const char *prompt_tokens_file;
@@ -337,7 +326,6 @@ typedef struct {
     bool quiet_output;
     bool no_chat_template;
     bool multiline_input;
-    const LegacyChat *legacy_chat;
     int eos_ids[CK_CLI_EOS_MAX];
     int eos_count;
     ck_session_token_callback_v8 token_callback;
@@ -1326,65 +1314,8 @@ static bool find_model_in_cache(const char *model_name, char *lib_out, char *wei
  * EOS Token Loading
  * ============================================================================ */
 
-static bool load_eos_from_vocab_json(const char *weights_path, CLIOptions *opt) {
-    if (!weights_path || !opt) return false;
-
-    /* Construct vocab.json path from weights path */
-    char vocab_path[4096];
-    const char *slash = strrchr(weights_path, '/');
-    if (!slash) return false;
-
-    size_t dir_len = (size_t)(slash - weights_path);
-    if (dir_len + 12 >= sizeof(vocab_path)) return false;
-
-    memcpy(vocab_path, weights_path, dir_len);
-    vocab_path[dir_len] = '\0';
-    strcat(vocab_path, "/vocab.json");
-
-    FILE *f = fopen(vocab_path, "r");
-    if (!f) return false;
-
-    /* Simple JSON parsing for special_tokens */
-    char buf[8192];
-    size_t n = fread(buf, 1, sizeof(buf) - 1, f);
-    fclose(f);
-    buf[n] = '\0';
-
-    /* Look for "special_tokens" section */
-    const char *st = strstr(buf, "\"special_tokens\"");
-    if (!st) return false;
-
-    /* Extract eos token */
-    const char *eos = strstr(st, "\"eos\"");
-    if (eos) {
-        const char *colon = strchr(eos, ':');
-        if (colon) {
-            int eos_id = atoi(colon + 1);
-            if (eos_id > 0) {
-                opt->eos_ids[0] = eos_id;
-                opt->eos_count = 1;
-            }
-        }
-    }
-
-    /* Extract bos token (often used as im_end for chat) */
-    const char *bos = strstr(st, "\"bos\"");
-    if (bos) {
-        const char *colon = strchr(bos, ':');
-        if (colon) {
-            int bos_id = atoi(colon + 1);
-            if (bos_id > 0 && bos_id != opt->eos_ids[0]) {
-                opt->eos_ids[opt->eos_count++] = bos_id;
-            }
-        }
-    }
-
-    return opt->eos_count > 0;
-}
-
-/* Explicit stops override the loaded model. Only descriptorless libraries
- * without a stop contract need legacy vocabulary discovery. */
-static void configure_cli_stops(const ModelAPI *api, CLIOptions *opt, bool tokenizer, int vocab_size) {
+/* Use only the explicit caller override or generated stop exports. */
+static void configure_cli_stops(const ModelAPI *api, CLIOptions *opt, int vocab_size) {
     if (opt->eos_explicit || api->is_stop_token) return;
     if (api->get_num_stop_tokens && api->get_stop_tokens) {
         int count = api->get_num_stop_tokens();
@@ -1399,17 +1330,6 @@ static void configure_cli_stops(const ModelAPI *api, CLIOptions *opt, bool token
         int id = api->get_eos_token_id();
         if (id >= 0 && id < vocab_size) opt->eos_ids[opt->eos_count++] = id;
     }
-    if (api->has_descriptor) return;
-    if (tokenizer && api->lookup_token) {
-        for (int i = 0; legacy_probes[i] && opt->eos_count < CK_CLI_EOS_MAX; ++i) {
-            int id = api->lookup_token(legacy_probes[i]);
-            if (id < 0 || id >= vocab_size) continue;
-            int j = 0;
-            while (j < opt->eos_count && opt->eos_ids[j] != id) ++j;
-            if (j == opt->eos_count) opt->eos_ids[opt->eos_count++] = id;
-        }
-    }
-    if (!opt->eos_count) load_eos_from_vocab_json(opt->weights_path, opt);
 }
 
 static void list_available_models(void) {
@@ -1825,8 +1745,8 @@ static void close_model_library(ModelAPI *api) {
 #endif
 }
 
-static bool load_model_api(const char *lib_path, ModelAPI *api) {
-    if (!lib_path || !api) return false;
+static int load_model_api(const char *lib_path, ModelAPI *api) {
+    if (!lib_path || !api) return CK_SESSION_V8_ERROR_LOAD;
     memset(api, 0, sizeof(*api));
 #ifdef CK_SESSION_STATIC
     /* One generated translation unit is linked directly. Optional ABI
@@ -1837,7 +1757,7 @@ static bool load_model_api(const char *lib_path, ModelAPI *api) {
 } while (0)
 #else
     api->handle = open_generated_library(lib_path);
-    if (!api->handle) return false;
+    if (!api->handle) return CK_SESSION_V8_ERROR_LOAD;
 #define CK_BIND_MODEL(symbol, field) resolve_symbol(api->handle, #symbol, (void **)&api->field, false)
 #endif
     CK_BIND_MODEL(ck_model_init, init);
@@ -1925,37 +1845,35 @@ static bool load_model_api(const char *lib_path, ModelAPI *api) {
         goto fail;
     }
 
-    if (api->get_abi_version || api->get_capabilities || api->get_runtime_descriptor) {
-        if (!api->get_abi_version || !api->get_capabilities || !api->get_runtime_descriptor) {
-            fprintf(stderr, "Error: generated runtime exposes an incomplete v8 capability ABI\n");
-            close_model_library(api);
-            memset(api, 0, sizeof(*api));
-            return false;
-        }
-        const uint32_t version = api->get_abi_version();
-        if (version != CK_MODEL_ABI_V8_VERSION) {
-            fprintf(stderr,
-                    "Error: unsupported generated runtime ABI version %u (host supports %u)\n",
-                    version, CK_MODEL_ABI_V8_VERSION);
-            close_model_library(api);
-            memset(api, 0, sizeof(*api));
-            return false;
-        }
-        memset(&api->descriptor, 0, sizeof(api->descriptor));
-        if (api->get_runtime_descriptor(&api->descriptor, sizeof(api->descriptor)) != 0 ||
-            api->descriptor.struct_size != sizeof(CKModelRuntimeDescriptorV8) ||
-            api->descriptor.abi_version != CK_MODEL_ABI_V8_VERSION ||
-            api->descriptor.capabilities != api->get_capabilities() ||
-            !validate_runtime_descriptor(&api->descriptor)) {
-            fprintf(stderr, "Error: generated runtime capability descriptor is inconsistent\n");
-            close_model_library(api);
-            memset(api, 0, sizeof(*api));
-            return false;
-        }
-        api->has_descriptor = true;
+    if (!api->get_abi_version || !api->get_capabilities || !api->get_runtime_descriptor) {
+        fprintf(stderr, "Error: missing or incomplete v8 capability ABI in %s. "
+                        "Recompile the model with the current v8 compiler. Keep the original weights.\n",
+                lib_path);
+        close_model_library(api);
+        memset(api, 0, sizeof(*api));
+        return CK_SESSION_V8_ERROR_ABI;
     }
-
-    if (api->has_descriptor) {
+    const uint32_t version = api->get_abi_version();
+    if (version != CK_MODEL_ABI_V8_VERSION) {
+        fprintf(stderr,
+                "Error: unsupported generated runtime ABI version %u (host supports %u)\n",
+                version, CK_MODEL_ABI_V8_VERSION);
+        close_model_library(api);
+        memset(api, 0, sizeof(*api));
+        return CK_SESSION_V8_ERROR_LOAD;
+    }
+    memset(&api->descriptor, 0, sizeof(api->descriptor));
+    if (api->get_runtime_descriptor(&api->descriptor, sizeof(api->descriptor)) != 0 ||
+        api->descriptor.struct_size != sizeof(CKModelRuntimeDescriptorV8) ||
+        api->descriptor.abi_version != CK_MODEL_ABI_V8_VERSION ||
+        api->descriptor.capabilities != api->get_capabilities() ||
+        !validate_runtime_descriptor(&api->descriptor)) {
+        fprintf(stderr, "Error: generated runtime capability descriptor is inconsistent\n");
+        close_model_library(api);
+        memset(api, 0, sizeof(*api));
+        return CK_SESSION_V8_ERROR_LOAD;
+    }
+    {
         const uint64_t caps = api->descriptor.capabilities;
 #define CK_REQUIRE_CAPABILITY_SYMBOL(capability, symbol, label) \
         do { \
@@ -1963,7 +1881,7 @@ static bool load_model_api(const char *lib_path, ModelAPI *api) {
                 fprintf(stderr, "Error: runtime declares %s but does not export its function\n", label); \
                 close_model_library(api); \
                 memset(api, 0, sizeof(*api)); \
-                return false; \
+                return CK_SESSION_V8_ERROR_LOAD; \
             } \
         } while (0)
         CK_REQUIRE_CAPABILITY_SYMBOL(CK_MODEL_CAP_TEXT_ENCODE, api->encode_text, "text encode");
@@ -1991,22 +1909,13 @@ static bool load_model_api(const char *lib_path, ModelAPI *api) {
                     "Error: decoder runtime lacks required embed/forward/decode entrypoints\n");
             goto fail;
         }
-    } else if (!api->embed || !api->forward || !api->decode) {
-        fprintf(stderr,
-                "Error: legacy runtime lacks required embed/forward/decode entrypoints\n");
-        goto fail;
     }
-
-    /* For id_to_token, we need to load the tokenizer's function from the model */
-    /* The model uses ck_true_bpe_id_to_token internally, but we need direct access */
-    /* For now, we'll handle this via decode_tokens with single token */
-
-    return true;
+    return CK_SESSION_V8_OK;
 
 fail:
     close_model_library(api);
     memset(api, 0, sizeof(*api));
-    return false;
+    return CK_SESSION_V8_ERROR_LOAD;
 }
 
 void ck_token_decoder_close_v8(CKTokenDecoderV8 *decoder) {
@@ -2019,9 +1928,9 @@ void ck_token_decoder_close_v8(CKTokenDecoderV8 *decoder) {
 int ck_token_decoder_open_v8(CKTokenDecoderV8 *out, const char *library,
                              const char *weights, const CKTokenDecoderV8 *exclude) {
     ModelAPI api;
-    if (!out || out->handle || !weights || !load_model_api(library, &api)) return -1;
+    if (!out || out->handle || !weights || load_model_api(library, &api) != CK_SESSION_V8_OK) return -1;
     if ((exclude && exclude->handle == api.handle) ||
-        (api.has_descriptor && !(api.descriptor.capabilities & CK_MODEL_CAP_AUTOREGRESSIVE_DECODE)) ||
+        !(api.descriptor.capabilities & CK_MODEL_CAP_AUTOREGRESSIVE_DECODE) ||
         !api.init || !api.free_fn || !api.decode || !api.kv_reset || !api.get_logits ||
         !api.get_active_tokens || !api.get_vocab_offsets || !api.get_vocab_strings ||
         !api.get_vocab_strings_size || !api.get_vocab_size || !api.get_context || api.init(weights)) {
@@ -2306,11 +2215,6 @@ static int run_generation_loop(ModelAPI *api, CLIOptions *opt) {
     char out_buf[CK_CLI_OUTPUT_BUF_SIZE];
     size_t out_len = 0;
 
-    /* Never infer text stops for generated artifacts or override explicit IDs. */
-    const bool generated_stop_contract = api->has_descriptor || api->is_stop_token ||
-        opt->eos_explicit || !opt->legacy_chat;
-    LegacyStop pending = {0};
-
     g_generation_active = 1;
 
     struct timespec t0, t1;
@@ -2370,16 +2274,8 @@ static int run_generation_loop(ModelAPI *api, CLIOptions *opt) {
         emitted_tokens++;
 
         if (!opt->quiet_output) {
-            if (generated_stop_contract || opt->ignore_eos) {
-                /* Token IDs are authoritative, so no textual EOS buffering is
-                 * needed. The token still must reach the output stream. */
-                output_token(out_buf, &out_len, word);
-            } else if (word && decode_bpe_token(word, pending.text + pending.length, 1024) > 0 &&
-                       legacy_chat_filter(&pending, opt->legacy_chat->stop, output_append, out_buf, &out_len)) {
-                stop_reason = CK_SESSION_STOP_EOS;
-                break;
-            }
-
+            /* Stop IDs were handled before output. Never interpret ordinary text as a stop. */
+            output_token(out_buf, &out_len, word);
             if (opt->stream) {
                 output_flush(out_buf, &out_len);
                 fflush(stdout);
@@ -2427,7 +2323,6 @@ static int run_generation_loop(ModelAPI *api, CLIOptions *opt) {
     #undef SAMPLE_NEXT_TOKEN
     g_generation_active = 0;
     if (!opt->quiet_output) {
-        if (pending.length) output_append(out_buf, &out_len, pending.text);
         output_flush(out_buf, &out_len);
         printf("\n");
     }
@@ -2733,8 +2628,7 @@ static int initialize_model_api(
         status = api->init(weights_path);
     }
     if (status != 0) return status;
-    if (api->has_descriptor &&
-        (api->descriptor.capabilities & CK_MODEL_CAP_SEQUENCE_CHECKPOINT)) {
+    if ((api->descriptor.capabilities & CK_MODEL_CAP_SEQUENCE_CHECKPOINT)) {
         uint64_t nonce[2] = {0, 0};
         if (fresh_checkpoint_nonce(nonce) != 0 ||
             api->checkpoint_bind_instance(nonce[0], nonce[1]) != 0) {
@@ -2897,18 +2791,16 @@ static int audio_repl(AudioPair *pair) {
 
 static int run_audio(ModelAPI *decoder, CLIOptions *opt, int port) {
     if (!decoder || !opt || (!opt->audio_path && !decoder->kv_reset)) return -1;
-    if (!decoder->has_descriptor ||
-        !(decoder->descriptor.capabilities & CK_MODEL_CAP_ENCODER_MEMORY)) {
+    if (!(decoder->descriptor.capabilities & CK_MODEL_CAP_ENCODER_MEMORY)) {
         fprintf(stderr, "Error: decoder does not declare generated encoder-memory capability\n");
         return -1;
     }
 
     ModelAPI encoder;
-    if (!load_model_api(opt->encoder_lib_path, &encoder)) return -1;
+    if (load_model_api(opt->encoder_lib_path, &encoder) != CK_SESSION_V8_OK) return -1;
     int result = -1;
 
-    if (!encoder.has_descriptor ||
-        !(encoder.descriptor.capabilities & CK_MODEL_CAP_AUDIO_WAV_ENCODER) ||
+    if (!(encoder.descriptor.capabilities & CK_MODEL_CAP_AUDIO_WAV_ENCODER) ||
         !(encoder.descriptor.capabilities & CK_MODEL_CAP_ENCODER_OUTPUT)) {
         fprintf(stderr, "Error: encoder does not declare WAV input and encoder-output capabilities\n");
         goto cleanup;
@@ -2952,8 +2844,7 @@ static int run_bridge_report_with_prefix(
     int prefix_override_dim) {
     if (!api || !opt || !bridge_report_path) return -1;
     if (g_exit_requested) return -1;
-    if (api->has_descriptor &&
-        !(api->descriptor.capabilities & CK_MODEL_CAP_MIXED_EMBEDDING_PREFILL)) {
+    if (!(api->descriptor.capabilities & CK_MODEL_CAP_MIXED_EMBEDDING_PREFILL)) {
         fprintf(stderr,
                 "Error: runtime does not declare mixed-embedding prefill capability\n");
         return -1;
@@ -3148,13 +3039,12 @@ static int run_image_tensor_file(ModelAPI *decoder, CLIOptions *opt) {
     if (!decoder || !opt || !opt->image_tensor_f32_path || !opt->bridge_report_path) return -1;
 
     ModelAPI encoder;
-    if (!load_model_api(opt->encoder_lib_path, &encoder)) return -1;
+    if (load_model_api(opt->encoder_lib_path, &encoder) != CK_SESSION_V8_OK) return -1;
     int result = -1;
     uint8_t *tensor_bytes = NULL;
     size_t tensor_size = 0;
 
-    if (!encoder.has_descriptor ||
-        !(encoder.descriptor.capabilities & CK_MODEL_CAP_IMAGE_TENSOR_ENCODER) ||
+    if (!(encoder.descriptor.capabilities & CK_MODEL_CAP_IMAGE_TENSOR_ENCODER) ||
         !(encoder.descriptor.capabilities & CK_MODEL_CAP_ENCODER_OUTPUT)) {
         fprintf(stderr,
                 "Error: encoder does not declare image-tensor and encoder-output capabilities\n");
@@ -3226,6 +3116,11 @@ cleanup:
     return result;
 }
 
+static bool has_generated_chat(const ModelAPI *api) {
+    return (api->descriptor.capabilities & CK_MODEL_CAP_CHAT_FORMAT) && api->format_chat &&
+           (!api->has_chat_template || api->has_chat_template());
+}
+
 static int run_prompt(ModelAPI *api, CLIOptions *opt, const char *input) {
     if (!api || !opt || !input) return -1;
     if (g_exit_requested) return -1;
@@ -3244,14 +3139,12 @@ static int run_prompt(ModelAPI *api, CLIOptions *opt, const char *input) {
         if (raw_n > 0) user_tokens = raw_n;
     }
 
-    /* Prefer the formatter generated from the circuit contract. Family-name
-     * templates remain only as compatibility for older cached artifacts. */
+    /* Chat formatting belongs to the loaded runtime. */
     char *formatted = NULL;
-    const bool generated_chat = !opt->no_chat_template && api->format_chat &&
-        (!api->has_chat_template || api->has_chat_template());
+    const bool generated_chat = !opt->no_chat_template && has_generated_chat(api);
     if (generated_chat) {
         int required = api->format_chat(opt->system_prompt, input, NULL, 0);
-        if (required >= 0) {
+        if (required >= 0 && required < INT_MAX) {
             formatted = (char *)malloc((size_t)required + 1);
             if (formatted) {
                 int written = api->format_chat(
@@ -3264,8 +3157,6 @@ static int run_prompt(ModelAPI *api, CLIOptions *opt, const char *input) {
         }
     } else if (opt->no_chat_template) {
         formatted = strdup(input);
-    } else if (!api->has_descriptor && opt->legacy_chat) {
-        formatted = legacy_chat_render(opt->legacy_chat, opt->system_prompt, input);
     } else {
         fprintf(stderr,
                 "Error: generated runtime has no circuit-derived chat formatter; "
@@ -5208,7 +5099,7 @@ static void print_help(const char *prog) {
     fprintf(stderr, "  --language CODE         Audio generation language (default: en)\n");
     fprintf(stderr, "  --task NAME             Audio generation task (default: transcribe)\n");
     fprintf(stderr, "  --timestamps            Request timestamp-token generation when supported\n");
-    fprintf(stderr, "  --require-generated-abi Reject legacy artifacts without the versioned capability ABI\n");
+    fprintf(stderr, "  --require-generated-abi Accepted for compatibility. Always enforced.\n");
     fprintf(stderr, "  --synthetic-prefix-tokens N  Use N zero prefix rows with ck_model_forward_mixed\n");
     fprintf(stderr, "  --prompt, -p TEXT       Run single prompt (non-interactive)\n");
     fprintf(stderr, "  -mli, --multiline-input Accept pasted multiline turns; submit with /send or /\n");
@@ -5288,7 +5179,6 @@ static bool parse_args(int argc, char **argv, CLIOptions *opt,
         opt->lib_path = lib;
         opt->weights_path = weights;
         opt->manifest_path = manifest;
-        opt->require_generated_abi = true;
     }
     for (int i = lib ? 3 : 1; i < argc; i++) {
         const char *arg = argv[i];
@@ -5333,7 +5223,7 @@ static bool parse_args(int argc, char **argv, CLIOptions *opt,
         } else if (!strcmp(arg, "--timestamps")) {
             opt->timestamps = true;
         } else if (!strcmp(arg, "--require-generated-abi")) {
-            opt->require_generated_abi = true;
+            /* Kept for existing launchers. The loader always enforces the ABI. */
         } else if (!strcmp(arg, "--synthetic-prefix-tokens") && i + 1 < argc) {
             opt->synthetic_prefix_tokens = atoi(argv[++i]);
         } else if ((!strcmp(arg, "--prompt") || !strcmp(arg, "-p")) && i + 1 < argc) {
@@ -5783,17 +5673,12 @@ int ck_session_v8_open(
         snprintf(thread_text, sizeof(thread_text), "%d", config->num_threads);
         setenv("CK_NUM_THREADS", thread_text, 1);
     }
-    if (!load_model_api(config->model_library_path, &session->api)) {
+    int load_status = load_model_api(config->model_library_path, &session->api);
+    if (load_status != CK_SESSION_V8_OK) {
         pthread_mutex_destroy(&session->progress_lock);
         pthread_mutex_destroy(&session->generation_lock);
         free(session);
-        return CK_SESSION_V8_ERROR_LOAD;
-    }
-    if (!session->api.has_descriptor) {
-        failure_status = session_error(
-            session, CK_SESSION_V8_ERROR_ABI,
-            "generated model has no versioned runtime descriptor");
-        goto fail;
+        return load_status;
     }
     const uint64_t required = config->required_capabilities |
         CK_MODEL_CAP_INIT | CK_MODEL_CAP_AUTOREGRESSIVE_DECODE |
@@ -6029,7 +5914,7 @@ int ck_session_v8_format_turns(CKSessionV8 *session, const char *system,
                                const char *const *turns, int count, char *output, int capacity) {
     if (!session || !turns || count < 1 || count > 255 || !(count & 1) || capacity < 0)
         return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
-    if (!session->api.format_turns) return CK_SESSION_V8_ERROR_CAPABILITY;
+    if (!has_generated_chat(&session->api) || !session->api.format_turns) return CK_SESSION_V8_ERROR_CAPABILITY;
     return session->api.format_turns(system, turns, count, output, capacity);
 }
 
@@ -6042,7 +5927,7 @@ int ck_session_v8_format_chat(
     if (!session || !user_text || capacity < 0) {
         return CK_SESSION_V8_ERROR_INVALID_ARGUMENT;
     }
-    if (!session->api.format_chat) {
+    if (!has_generated_chat(&session->api)) {
         return session_error(session, CK_SESSION_V8_ERROR_CAPABILITY,
                              "generated chat formatting is unavailable");
     }
@@ -6053,8 +5938,7 @@ static int session_validate_visual(CKSessionV8 *session,
         const CKSessionGenerateRequestV8 *request,
         const CKSessionVisualInputV8 *v) {
     ModelAPI *api = &session->api;
-    if (!api->has_descriptor ||
-        !(api->descriptor.capabilities & CK_MODEL_CAP_MIXED_EMBEDDING_PREFILL) ||
+    if (!(api->descriptor.capabilities & CK_MODEL_CAP_MIXED_EMBEDDING_PREFILL) ||
         !(api->descriptor.capabilities & CK_MODEL_CAP_AUTOREGRESSIVE_DECODE) ||
         !api->forward_segments_grid_ex || !api->get_visual_prefix_width ||
         api->get_visual_prefix_width() <= 0 || !api->get_logits ||
@@ -7536,7 +7420,7 @@ int main(int argc, char **argv) {
     printf("Loading: %s\n", opt.lib_path);
 
     ModelAPI api;
-    if (!load_model_api(opt.lib_path, &api)) {
+    if (load_model_api(opt.lib_path, &api) != CK_SESSION_V8_OK) {
         return 1;
     }
     const int gemm_schedule = !strcmp(opt.gemm_schedule, "static") ? 1 :
@@ -7546,12 +7430,6 @@ int main(int argc, char **argv) {
         if (api.handle) dlclose(api.handle);
         return 1;
     }
-    if (opt.require_generated_abi && !api.has_descriptor) {
-        fprintf(stderr, "Error: runtime has no generated v8 capability descriptor\n");
-        if (api.handle) dlclose(api.handle);
-        return 1;
-    }
-
     printf("Initializing model...\n");
     if (initialize_model_api(&api, opt.weights_path, opt.manifest_path) != 0) {
         fprintf(stderr, "Error: generated model initialization failed\n");
@@ -7590,17 +7468,13 @@ int main(int argc, char **argv) {
         }
     }
 
-    const bool generated_chat = api.format_chat &&
-        (!api.has_chat_template || api.has_chat_template());
-    if (!api.has_descriptor && !generated_chat && !opt.no_chat_template)
-        opt.legacy_chat = legacy_chat_select(opt.model_name ? opt.model_name : opt.lib_path);
-    configure_cli_stops(&api, &opt, has_decode_tokenizer, vocab_size);
+    const bool generated_chat = has_generated_chat(&api);
+    configure_cli_stops(&api, &opt, vocab_size);
 
     printf("Ready! Vocab: %d, Context: %d, Template: %s\n",
            vocab_size, ctx,
            opt.no_chat_template ? "none" :
-           generated_chat ? "generated" :
-           opt.legacy_chat ? opt.legacy_chat->name : "unavailable");
+           generated_chat ? "generated" : "unavailable");
     print_runtime_capabilities(&api);
 
     /* Print CPU capability info */

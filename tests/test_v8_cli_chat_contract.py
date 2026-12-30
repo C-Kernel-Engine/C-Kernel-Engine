@@ -1,47 +1,83 @@
 """No model download or Python inference required for native prompt policy tests."""
-import json
 from pathlib import Path
-import re
 import subprocess
 import tempfile
 import unittest
 
-from version.v8.scripts import generate_legacy_cli_chat_v8 as gen
-
-
-def check_shared_code(source):
-    # Preserve quoted literals including URLs. Ignore prose in comments.
-    source = re.sub(r'("(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\')|//[^\n]*|/\*.*?\*/',
-                    lambda m: m[1] or " ", source.replace("\\\n", ""), flags=re.S)
-    source = re.sub(r'"\s*"', '', source)
-    stems = {re.split("[0-9_]", p.stem)[0] for p in (gen.ROOT / "circuits").glob("*.json")}
-    names = "|".join(sorted(stems - {"audio", "text", "vision", "decision"}))
-    found = re.search(r"(?<![a-z])(?:" + names + r")(?![a-z])"
-                      r"|\beos_ids\s*\[[^]]+\]\s*=\s*[0-9]|<\|im_start\|>|<start_of_turn>", source, re.I)
-    if found:
-        raise ValueError(f"Move {found[0]} out of shared CLI code into a generated contract")
+from version.v8.scripts.audit_native_host_v8 import ROOT, check
 
 
 class CliChatTests(unittest.TestCase):
-    def test_generated_data_and_dispatch(self):
-        doc = json.loads((gen.ROOT / "contracts/legacy_cli_chat.json").read_text())
-        self.assertEqual(gen.HEADER.read_bytes(), gen.generate(doc).encode())
-        for name in ("ck_cli_v8.c", "ck_legacy_chat_v8.h"):
-            check_shared_code((gen.ROOT / "src" / name).read_text())
-        check_shared_code('/* whisper */ int generic(void); // qwen')
-        for example in ('if (!strcmp(path, "whis" "per"))', 'strstr(path, "qwen4")', 'case CHAT_TEMPLATE_LLAMA:', 'opt->eos_ids[0] = 123;'):
-            with self.assertRaises(ValueError):
-                check_shared_code(example)
-        doc["profiles"].reverse()
-        with self.assertRaisesRegex(ValueError, "shadowed"):
-            gen.generate(doc)
+    def test_repository(self):
+        check()
+
+    def test_ad_hoc_dispatch_and_new_listeners(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / "version/v8/src"
+            src.mkdir(parents=True)
+            (src.parent / "circuits").mkdir()
+            (src.parent / "circuits/qwen3.json").touch()
+            (src / "ck_cli_v8.c").write_text('#include "helper.h"')
+            helper = src / "helper.h"
+            helper.write_text('/* qwen */ int generic(void); // listen()')
+            check(root)
+            for example in ('strstr(path, "qw" "en4")', 'if (strcmp(model_name, "future"))',
+                            'opt->eos_ids[0] = 123;', 'detect_chat_template(path)'):
+                helper.write_text(example)
+                with self.subTest(example=example), self.assertRaisesRegex(ValueError, "helper.h"):
+                    check(root)
+            helper.unlink()
+            (root / "include").mkdir()
+            (root / "include/private.h").write_text('if (strcmp(model_id, "future")) return 1;')
+            (src / "ck_cli_v8.c").write_text('#include <private.h>')
+            with self.assertRaisesRegex(ValueError, "private.h"):
+                check(root)
+            (src / "ck_cli_v8.c").write_text("")
+
+            new_host = src / "another_name.c"
+            new_host.write_text('if (strcmp(model, "future")) return 1;')
+            with self.assertRaisesRegex(ValueError, "another_name.c"):
+                check(root)
+            new_host.unlink()
+            for example in ('MHD_start_daemon(0)', 'listen /* new */ (fd, 10)', 'zmq_bind(s, address)'):
+                (root / "unrelated.cpp").write_text(example)
+                with self.subTest(example=example), self.assertRaisesRegex(ValueError, "unregistered"):
+                    check(root)
+            (root / "unrelated.cpp").unlink()
+            (src / "ck_http_v8.c").write_text('MHD_start_daemon(0); MHD_start_daemon(1);')
+            with self.assertRaisesRegex(ValueError, "unregistered"):
+                check(root)
+
+    def test_missing_descriptor_fails_before_initialization(self):
+        if not (ROOT / "build/ck-cli-v8").is_file():
+            subprocess.run(["make", "ck-cli-v8"], cwd=ROOT, check=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            lib = Path(tmp) / "libmodel.so"
+            weights = lib.with_name("weights.bump")
+            weights.touch()
+            for partial in ("", "unsigned ck_model_get_abi_version(void){return 8;}"):
+                code = """#include <stdlib.h>
+int ck_model_init(const char *path) { abort(); }
+void ck_model_forward(void) {}
+void ck_model_decode(void) {}
+void ck_model_embed_tokens(void) {}
+""" + partial
+                subprocess.run(["cc", "-shared", "-fPIC", "-x", "c", "-", "-o", lib],
+                               text=True, input=code, check=True)
+                for flags in ([], ["--no-chat-template"], ["--require-generated-abi"]):
+                    result = subprocess.run([ROOT / "build/ck-cli-v8", "--lib", lib, "--weights",
+                                             weights, "--prompt", "test", *flags],
+                                            capture_output=True, text=True, timeout=10)
+                    self.assertEqual(result.returncode, 1, result.stderr)
+                    self.assertIn("Recompile the model", result.stderr)
 
     def test_native(self):
         with tempfile.TemporaryDirectory() as tmp:
             binary = Path(tmp) / "cli-policy"
             subprocess.run(["cc", "-std=c11", "-ffunction-sections", "-fdata-sections",
                             "-Wl,--gc-sections", "-Iinclude", "-Iversion/v8/src", "-x", "c", "-",
-                            "-o", binary, "-lm"], cwd=gen.ROOT.parents[1], input=FIXTURE, text=True, check=True)
+                            "-o", binary, "-lm"], cwd=ROOT, input=FIXTURE, text=True, check=True)
             subprocess.run([binary], check=True)
 
 
@@ -50,47 +86,33 @@ FIXTURE = r"""
 #include "ck_cli_v8.c"
 #include <assert.h>
 
-static void check(const char *path, const char *system, const char *expected) {
-    const LegacyChat *t = legacy_chat_select(path);
-    char *rendered = legacy_chat_render(t, system, "Hi");
-    assert(rendered && !strcmp(rendered, expected));
-    free(rendered);
-    for (size_t split = 0; split < strlen(t->stop); ++split) {
-        LegacyStop state = {0};
-        char out[256] = {0};
-        size_t n = 0;
-        snprintf(state.text, sizeof state.text, "literal im_end %.*s", (int)split, t->stop);
-        assert(!legacy_chat_filter(&state, t->stop, output_append, out, &n));
-        assert(state.length == split);
-        strcpy(state.text + state.length, t->stop + split);
-        assert(legacy_chat_filter(&state, t->stop, output_append, out, &n));
-        assert(!state.length && !strcmp(out, "literal im_end "));
-    }
-}
 static int32_t probe(const char *text) { (void)text; return 9; }
+static int formatter(const char *s, const char *u, char *o, int n) { return 0; }
+static int absent(void) { return 0; }
 static int eos(void) { return 5; }
 static int is_stop(int32_t id) { return id == 42; }
 
 int main(void) {
-    check("QWEN3", "S", "<|im_start|>system\nS<|im_end|>\n<|im_start|>user\nHi<|im_end|>\n<|im_start|>assistant\n");
-    check("Gemma-4", "S", "<|turn>system\nS<turn|>\n<|turn>user\nHi<turn|>\n<|turn>model\n");
-    check("gemma", "S", "<start_of_turn>user\nS\n\nHi<end_of_turn>\n<start_of_turn>model\n");
-    check("mistral", NULL, "[INST] Hi [/INST]");
-    check("llama", "S", "[INST] <<SYS>>\nS\n<</SYS>>\n\nHi [/INST] ");
-    check(NULL, NULL, "<|im_start|>user\nHi<|im_end|>\n<|im_start|>assistant\n");
-    char path[4096];
-    memset(path, 'x', sizeof path);
-    strcpy(path + 4000, "gemma_4");
-    assert(!strcmp(legacy_chat_select(path)->name, "gemma4"));
-    ModelAPI api = { .has_descriptor = true, .lookup_token = probe, .get_eos_token_id = eos };
+    char buf[128] = {0};
+    size_t len = 0;
+    output_token(buf, &len, "im_end");
+    output_token(buf, &len, "<|im_end|>");
+    assert(!strcmp(buf, "im_end<|im_end|>"));
+    ModelAPI api = { .lookup_token = probe, .get_eos_token_id = eos };
     CLIOptions opt = {0};
-    configure_cli_stops(&api, &opt, true, 200000);
+    api.format_chat = formatter;
+    assert(!has_generated_chat(&api));
+    api.descriptor.capabilities = CK_MODEL_CAP_CHAT_FORMAT;
+    assert(has_generated_chat(&api));
+    api.has_chat_template = absent;
+    assert(!has_generated_chat(&api));
+    configure_cli_stops(&api, &opt, 200000);
     assert(opt.eos_count == 1 && is_eos_token(&api, &opt, 5));
     assert(!is_eos_token(&api, &opt, 9) && !is_eos_token(&api, &opt, 151643));
     api.is_stop_token = is_stop;
     assert(is_eos_token(&api, &opt, 42) && !is_eos_token(&api, &opt, 5));
     assert(parse_eos_ids("7", &opt));
-    configure_cli_stops(&api, &opt, true, 200000);
+    configure_cli_stops(&api, &opt, 200000);
     assert(!is_eos_token(&api, &opt, 42) && is_eos_token(&api, &opt, 7));
     opt.ignore_eos = true;
     assert(!is_eos_token(&api, &opt, 7));
