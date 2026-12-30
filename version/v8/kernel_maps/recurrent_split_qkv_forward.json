@@ -15,7 +15,11 @@
         "R",
         "Q+K+V"
       ],
-      "desc": "Packed recurrent QKV rows"
+      "desc": "Packed recurrent QKV rows",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [],
@@ -28,7 +32,11 @@
         "R",
         "Q"
       ],
-      "desc": "Split query rows"
+      "desc": "Split query rows",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "k",
@@ -37,7 +45,11 @@
         "R",
         "K"
       ],
-      "desc": "Split key rows"
+      "desc": "Split key rows",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "v",
@@ -46,7 +58,11 @@
         "R",
         "V"
       ],
-      "desc": "Split value rows"
+      "desc": "Split value rows",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -121,22 +137,34 @@
       {
         "name": "packed_qkv",
         "source": "activation:packed_qkv",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:packed_qkv"
+        ]
       },
       {
         "name": "q",
         "source": "output:q",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:q"
+        ]
       },
       {
         "name": "k",
         "source": "output:k",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:k"
+        ]
       },
       {
         "name": "v",
         "source": "output:v",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:v"
+        ]
       },
       {
         "name": "rows",
@@ -160,5 +188,6 @@
     "inference": true,
     "training": false,
     "backward": false
-  }
+  },
+  "operation_interface": "recurrent_split_qkv.recurrent_split_qkv_forward.v1"
 }

@@ -20,7 +20,11 @@
       "shape": [
         "K"
       ],
-      "desc": "Input vector [K] (FP32, rounded to BF16 inside kernel)"
+      "desc": "Input vector [K] (FP32, rounded to BF16 inside kernel)",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [
@@ -31,7 +35,11 @@
         "M",
         "K"
       ],
-      "desc": "Weight matrix [rows, cols] BF16"
+      "desc": "Weight matrix [rows, cols] BF16",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -41,7 +49,11 @@
       "shape": [
         "M"
       ],
-      "desc": "Output vector [M] = W @ x"
+      "desc": "Output vector [M] = W @ x",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -101,16 +113,25 @@
       {
         "name": "y",
         "source": "output:y",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:y"
+        ]
       },
       {
         "name": "W",
-        "source": "weight:_first_weight"
+        "source": "weight:_first_weight",
+        "ports": [
+          "weight:W"
+        ]
       },
       {
         "name": "x",
         "source": "activation:x",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:x"
+        ]
       },
       {
         "name": "M",
@@ -122,5 +143,6 @@
       }
     ]
   },
-  "notes": "Exact safetensors/BUMP BF16 weight inference path for decode. Activation is rounded to BF16 before multiply."
+  "notes": "Exact safetensors/BUMP BF16 weight inference path for decode. Activation is rounded to BF16 before multiply.",
+  "operation_interface": "gemv.gemv_bf16.v1"
 }

@@ -16,7 +16,11 @@
         "T",
         "AD"
       ],
-      "desc": "Attention output [heads, tokens, aligned_head_dim]"
+      "desc": "Attention output [heads, tokens, aligned_head_dim]",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "wo",
@@ -26,7 +30,11 @@
         "AE",
         "AD"
       ],
-      "desc": "Output projection weights [heads, aligned_embed_dim, aligned_head_dim]"
+      "desc": "Output projection weights [heads, aligned_embed_dim, aligned_head_dim]",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "bo",
@@ -35,7 +43,11 @@
         "AE"
       ],
       "optional": true,
-      "desc": "Output bias [aligned_embed_dim] (or NULL)"
+      "desc": "Output bias [aligned_embed_dim] (or NULL)",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "optional",
+      "layout": "contiguous"
     },
     {
       "name": "scratch",
@@ -44,7 +56,11 @@
         "T",
         "AE"
       ],
-      "desc": "Scratch buffer for head flattening"
+      "desc": "Scratch buffer for head flattening",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "outputs": [
@@ -55,7 +71,11 @@
         "T",
         "AE"
       ],
-      "desc": "Projected output [tokens, aligned_embed_dim]"
+      "desc": "Projected output [tokens, aligned_embed_dim]",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -161,26 +181,41 @@
       {
         "name": "attn_out",
         "source": "activation:attn_out",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:attn_out"
+        ]
       },
       {
         "name": "wo",
-        "source": "weight:wo"
+        "source": "weight:wo",
+        "ports": [
+          "input:wo"
+        ]
       },
       {
         "name": "bo",
         "source": "weight_f:bo",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:bo"
+        ]
       },
       {
         "name": "out",
         "source": "output:out",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:out"
+        ]
       },
       {
         "name": "scratch",
         "source": "activation:scratch",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "input:scratch"
+        ]
       },
       {
         "name": "tokens",
@@ -203,5 +238,8 @@
         "source": "dtype_weight:wo"
       }
     ]
-  }
+  },
+  "execution_mode": "replay_only",
+  "operation_interface": "attention_projection.ck_attention_project_head_major_quant.v1",
+  "weights": []
 }

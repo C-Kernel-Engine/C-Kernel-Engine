@@ -20,7 +20,11 @@
       "shape": [
         "K"
       ],
-      "desc": "Input vector [K] (FP32)"
+      "desc": "Input vector [K] (FP32)",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [
@@ -31,7 +35,11 @@
         "M",
         "K"
       ],
-      "desc": "Weight matrix [rows, cols] Q4_K quantized"
+      "desc": "Weight matrix [rows, cols] Q4_K quantized",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "opaque_packed"
     }
   ],
   "activations": [],
@@ -42,7 +50,11 @@
       "shape": [
         "M"
       ],
-      "desc": "Output vector [M] = W @ x"
+      "desc": "Output vector [M] = W @ x",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -71,16 +83,25 @@
       {
         "name": "y",
         "source": "output:y",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:y"
+        ]
       },
       {
         "name": "W",
-        "source": "weight:_first_weight"
+        "source": "weight:_first_weight",
+        "ports": [
+          "weight:W"
+        ]
       },
       {
         "name": "x",
         "source": "activation:x",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:x"
+        ]
       },
       {
         "name": "M",
@@ -96,5 +117,6 @@
     "inference": true,
     "training": false,
     "backward": false
-  }
+  },
+  "operation_interface": "gemv.gemv_q4_k.v1"
 }

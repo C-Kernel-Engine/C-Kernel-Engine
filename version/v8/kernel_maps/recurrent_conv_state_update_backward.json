@@ -8,73 +8,256 @@
     "status": "production",
     "priority": 200,
     "equivalence_group": "recurrent_conv_state_update_backward_fp32_ordered",
-    "phases": ["backward"]
+    "phases": [
+      "backward"
+    ]
   },
   "modes": {
     "inference": false,
     "training": true,
     "backward": true
   },
-  "quant": {"weight": "none", "activation": "fp32", "output": "fp32"},
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
   "inputs": [
-    {"name": "d_conv_x", "dtype": "fp32", "shape": ["S", "Q+K+V", "H+T"], "layout": "sequence_channel_major", "placement": "local", "access": "read", "storage_class": "activation", "consumption": "required"},
-    {"name": "d_state_out", "dtype": "fp32", "shape": ["S", "Q+K+V", "H"], "layout": "sequence_channel_major", "placement": "local", "access": "read", "storage_class": "activation", "consumption": "required"}
+    {
+      "name": "d_conv_x",
+      "dtype": "fp32",
+      "shape": [
+        "S",
+        "Q+K+V",
+        "H+T"
+      ],
+      "layout": "sequence_channel_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_state_out",
+      "dtype": "fp32",
+      "shape": [
+        "S",
+        "Q+K+V",
+        "H"
+      ],
+      "layout": "sequence_channel_major",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
   ],
   "weights": [],
   "activations": [],
   "outputs": [
-    {"name": "d_state_in", "dtype": "fp32", "shape": ["S", "Q+K+V", "H"], "layout": "sequence_channel_major", "placement": "local", "access": "write", "storage_class": "activation", "consumption": "required"},
-    {"name": "d_q", "dtype": "fp32", "shape": ["S*T", "Q"], "layout": "token_major_contiguous", "placement": "local", "access": "write", "storage_class": "activation", "consumption": "required"},
-    {"name": "d_k", "dtype": "fp32", "shape": ["S*T", "K"], "layout": "token_major_contiguous", "placement": "local", "access": "write", "storage_class": "activation", "consumption": "required"},
-    {"name": "d_v", "dtype": "fp32", "shape": ["S*T", "V"], "layout": "token_major_contiguous", "placement": "local", "access": "write", "storage_class": "activation", "consumption": "required"}
+    {
+      "name": "d_state_in",
+      "dtype": "fp32",
+      "shape": [
+        "S",
+        "Q+K+V",
+        "H"
+      ],
+      "layout": "sequence_channel_major",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_q",
+      "dtype": "fp32",
+      "shape": [
+        "S*T",
+        "Q"
+      ],
+      "layout": "token_major_contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_k",
+      "dtype": "fp32",
+      "shape": [
+        "S*T",
+        "K"
+      ],
+      "layout": "token_major_contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    },
+    {
+      "name": "d_v",
+      "dtype": "fp32",
+      "shape": [
+        "S*T",
+        "V"
+      ],
+      "layout": "token_major_contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
   ],
   "scratch": [
     {
       "name": "d_conv_total",
       "dtype": "fp32",
-      "shape": ["num_seqs", "conv_total_tokens", "ssm_conv_channels"],
+      "shape": [
+        "num_seqs",
+        "conv_total_tokens",
+        "ssm_conv_channels"
+      ],
       "size_resolution": "required",
       "lifetime": "kernel_call",
       "desc": "Planner-owned accumulated convolution gradient workspace."
     }
   ],
-  "dims": ["H", "S", "T", "Q", "K", "V"],
+  "dims": [
+    "H",
+    "S",
+    "T",
+    "Q",
+    "K",
+    "V"
+  ],
   "params": [],
   "parallelization": {
-    "supported": ["seq"],
-    "preferred": {"prefill": "seq", "decode": "seq"},
+    "supported": [
+      "seq"
+    ],
+    "preferred": {
+      "prefill": "seq",
+      "decode": "seq"
+    },
     "strategies": [
-      {"name": "seq", "partition_dim": "S", "param_style": "range", "range": {"min_chunk": 1}}
+      {
+        "name": "seq",
+        "partition_dim": "S",
+        "param_style": "range",
+        "range": {
+          "min_chunk": 1
+        }
+      }
     ]
   },
   "impl": {
     "function": "recurrent_conv_state_update_backward_workspace",
     "c_declaration": "void recurrent_conv_state_update_backward_workspace(const float *d_conv_x, const float *d_state_out, float *d_state_in, float *d_q, float *d_k, float *d_v, float *d_conv_total, int history_len, int num_seqs, int num_tokens, int q_dim, int k_dim, int v_dim);",
-    "sources": ["src/kernels/recurrent_state_kernels.c"],
-    "variants": [{"name": "ref", "requires": [], "compile_flags": []}]
+    "sources": [
+      "src/kernels/recurrent_state_kernels.c"
+    ],
+    "variants": [
+      {
+        "name": "ref",
+        "requires": [],
+        "compile_flags": []
+      }
+    ]
   },
   "call_abi": {
     "version": 1,
     "params": [
-      {"name": "d_conv_x", "source": "activation:d_conv_x", "cast": "const float*", "ports": ["input:d_conv_x"]},
-      {"name": "d_state_out", "source": "activation:d_state_out", "cast": "const float*", "ports": ["input:d_state_out"]},
-      {"name": "d_state_in", "source": "output:d_state_in", "cast": "float*", "ports": ["output:d_state_in"]},
-      {"name": "d_q", "source": "output:d_q", "cast": "float*", "ports": ["output:d_q"]},
-      {"name": "d_k", "source": "output:d_k", "cast": "float*", "ports": ["output:d_k"]},
-      {"name": "d_v", "source": "output:d_v", "cast": "float*", "ports": ["output:d_v"]},
-      {"name": "d_conv_total", "source": "scratch:d_conv_total", "cast": "float*"},
-      {"name": "history_len", "source": "dim:ssm_conv_history"},
-      {"name": "num_seqs", "source": "dim:num_seqs"},
-      {"name": "num_tokens", "source": "runtime:seq_len"},
-      {"name": "q_dim", "source": "dim:q_dim"},
-      {"name": "k_dim", "source": "dim:k_dim"},
-      {"name": "v_dim", "source": "dim:v_dim"}
+      {
+        "name": "d_conv_x",
+        "source": "activation:d_conv_x",
+        "cast": "const float*",
+        "ports": [
+          "input:d_conv_x"
+        ]
+      },
+      {
+        "name": "d_state_out",
+        "source": "activation:d_state_out",
+        "cast": "const float*",
+        "ports": [
+          "input:d_state_out"
+        ]
+      },
+      {
+        "name": "d_state_in",
+        "source": "output:d_state_in",
+        "cast": "float*",
+        "ports": [
+          "output:d_state_in"
+        ]
+      },
+      {
+        "name": "d_q",
+        "source": "output:d_q",
+        "cast": "float*",
+        "ports": [
+          "output:d_q"
+        ]
+      },
+      {
+        "name": "d_k",
+        "source": "output:d_k",
+        "cast": "float*",
+        "ports": [
+          "output:d_k"
+        ]
+      },
+      {
+        "name": "d_v",
+        "source": "output:d_v",
+        "cast": "float*",
+        "ports": [
+          "output:d_v"
+        ]
+      },
+      {
+        "name": "d_conv_total",
+        "source": "scratch:d_conv_total",
+        "cast": "float*"
+      },
+      {
+        "name": "history_len",
+        "source": "dim:ssm_conv_history"
+      },
+      {
+        "name": "num_seqs",
+        "source": "dim:num_seqs"
+      },
+      {
+        "name": "num_tokens",
+        "source": "runtime:seq_len"
+      },
+      {
+        "name": "q_dim",
+        "source": "dim:q_dim"
+      },
+      {
+        "name": "k_dim",
+        "source": "dim:k_dim"
+      },
+      {
+        "name": "v_dim",
+        "source": "dim:v_dim"
+      }
     ]
   },
   "tests": {
-    "unit": ["unittest/test_recurrent_conv_state_update.py"],
+    "unit": [
+      "unittest/test_recurrent_conv_state_update.py",
+      "tests/test_v8_comparison_replay.py"
+    ],
     "parity": [
-      {"kind": "pytorch", "command": ".venv/bin/python unittest/test_recurrent_conv_state_update.py", "tolerance": "5e-5"}
+      {
+        "kind": "pytorch",
+        "command": ".venv/bin/python unittest/test_recurrent_conv_state_update.py",
+        "tolerance": "5e-5"
+      }
     ]
   }
 }

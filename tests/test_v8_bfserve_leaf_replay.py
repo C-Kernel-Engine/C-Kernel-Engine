@@ -20,6 +20,32 @@ def _case(name):
     def values(*shape):
         return rng.integers(-4, 5, shape).astype("f4") / 16
 
+    if name.startswith("linear_rows"):
+        x, w = values(2,16), values(64,16)
+        packed = _bits(w).reshape(64,8,2).transpose(1,0,2).copy()
+        return dict(input=_bits(x),input_elements=x.size,weight=packed,weight_elements=w.size,
+            output_elements=128,staged_elements=128,rows=2,input_width=16,output_width=64,pair_chunk=4), dict(output=_bits(x@w.T),staged=_bits(x@w.T))
+    if name.startswith("recurrent_dt_gate"):
+        bias, a = values(48), values(48)
+        x = np.tile(-bias,(7,1))
+        return dict(alpha=x,dt_bias=bias,a=a,rows=7,num_heads=48,state_dim=1), dict(gate=np.logaddexp(0,x+bias)*a)
+    if name.startswith("qsa_attention"):
+        q,k,v = values(1,2,128),values(4,128),values(4,128)
+        return dict(query=q,key_cache=_bits(k),value_cache=_bits(v),selected_indices=np.array([2],"f4"),
+            score_scratch=np.zeros(65536,"u1"),rows=1,query_heads=2,kv_heads=1,head_dim=128,
+            selection_width=1,context_length=4,position=3), dict(output=np.tile(v[2],(2,1)))
+    if name.startswith("mrope_qk_vision"):
+        q,k = values(1,4,72),values(1,4,72)
+        positions = np.array([[0,0,1,1],[0,1,0,1]],'i4')
+        theta = positions.T[:,:,None]*10000.**(-np.arange(18)/18)
+        phase = np.tile(theta.reshape(4,36),2)
+        def rotate(x):
+            rotated = np.concatenate((-x[...,36:],x[...,:36]),axis=-1)
+            return _bf(x*np.cos(phase)+rotated*np.sin(phase))
+        return dict(q=q,k=k,positions=positions,num_heads=1,num_kv_heads=1,num_tokens=4,
+            head_dim=72,aligned_head_dim=72,n_dims=72,section_0=18,section_1=18,section_2=0,
+            section_3=0,n_ctx_orig=32768,freq_base=10000.,freq_scale=1.,ext_factor=0.,
+            attn_factor=1.,beta_fast=32.,beta_slow=1.),dict(q=rotate(q),k=rotate(k))
     if name.startswith(("gemm", "ck_gemm", "patch")):
         m, n, k = 16, 32, 64
         a, b, bias = values(m, k), values(n, k), values(n)
@@ -46,6 +72,25 @@ def _case(name):
         windows = np.lib.stride_tricks.sliding_window_view(padded, (kh, 3), axis=(1, 2))
         out = np.einsum("chwij,ocij->ohw", windows[:, ::2, ::2], w)
         return dict(input=x, weights=_bits(w), bias=bias, **dims), dict(output=_bf(out + bias[:, None, None]))
+    if name == "gelu_pytorch_erf_sleef_bf16_storage":
+        import math
+        x = values(128)
+        y = _bf(.5*x*(1+np.vectorize(math.erf)(x/np.sqrt(2))))
+        return dict(data=x, n=x.size), dict(data=y)
+    if name.startswith("attention_forward_causal_head_major_gqa_prefill_full_bf16cache"):
+        q = values(2, 16, 64)
+        k = _bits(values(1, 16, 64))
+        v = np.tile(values(1, 1, 64), (1, 16, 1))
+        return dict(q=q,k_cache=k,v_cache=_bits(v),num_heads=2,num_kv_heads=1,
+                    q_tokens=16,past_tokens=0,cache_capacity=16,head_dim=64,
+                    aligned_head_dim=64,reduction=4), dict(output=np.tile(v,(2,1,1)))
+    if name.startswith("attention_forward_full_head_major_gqa_pytorch_cpu_flash"):
+        q = values(1,16,72)
+        k = np.tile(values(1,1,72),(1,16,1))
+        v = values(1,16,72)
+        # Equal key rows force exactly representable 1/16 softmax weights.
+        return dict(q=q,k=k,v=v,num_heads=1,num_kv_heads=1,num_tokens=16,
+                    head_dim=72,aligned_head_dim=72,kv_stride_tokens=16), dict(output=_bf(np.broadcast_to(v.mean(1),v.shape)))
     if name.startswith("attention"):
         q, k, v = values(4, 5, 16), values(2, 5, 16), values(2, 5, 16)
         scores = _bf(q @ k.repeat(2, axis=0).transpose(0, 2, 1)) / 4
@@ -96,6 +141,14 @@ def _case(name):
 
 
 @pytest.mark.parametrize("provider", [
+    "attention_forward_full_head_major_gqa_pytorch_cpu_flash_bf16_storage",
+    "attention_forward_full_head_major_gqa_pytorch_cpu_flash_bf16_storage_token_output",
+    "attention_forward_causal_head_major_gqa_prefill_full_bf16cache_pytorch_contract",
+    "linear_rows_bf16_interleaved64_checked",
+    "mrope_qk_vision_bf16_pytorch_storage",
+    "qsa_attention_bf16",
+    "recurrent_dt_gate_forward_pytorch_fp32",
+    "gelu_pytorch_erf_sleef_bf16_storage",
     "attention_forward_causal_head_major_gqa_pytorch_eager_bf16_storage_workspace",
     "farskip_swiglu_shared_combine_pytorch_onednn_3_12_bf16_storage_workspace",
     "moe_swiglu_expert_forward_pytorch_onednn_3_12_bf16_storage_workspace",
@@ -113,21 +166,28 @@ def test_bfserve_leaf(tmp_path, provider):
 
     spec = json.loads((MAPS / (provider + ".json")).read_text())
     given, expected = _case(provider)
+    from scripts.check_kernel_source_abi import signature
+    impl = spec["impl"]
+    exact_types = {p["name"]: p["type"] for p in signature(impl["function"], impl["c_declaration"])[1]}
     given.update(workspace=np.zeros(65536, "u1"), workspace_bytes=65536)
     inputs, outputs, params = {}, [], []
     for arg in spec["call_abi"]["params"]:
         key = arg["name"]
         typ = arg.get("cast", "size_t" if key == "workspace_bytes" else
                       "float" if key in ("rms_norm_epsilon", "rope_theta") else "int")
+        if impl.get("replay_target") == "sapphirerapids":
+            typ = exact_types[key]
         if key in expected:
             outputs.append(expected[key])
-            value = np.full(expected[key].size, np.nan, "f4").tobytes()
+            value = given.get(key, np.full_like(expected[key], -99 if expected[key].dtype.kind == "f" else 0xffff)).tobytes()
         else:
             value = given[key].tobytes() if "*" in typ else given[key]
-            if key == "workspace":
+            if key in ("workspace","score_scratch"):
                 outputs.append(None)
         inputs[key] = typ, value
     call, args = _provider_call("bf", provider, inputs, params)
+    if impl["c_declaration"].startswith(("ck_attention_status_t ", "int ")):
+        call["returns_status"]=True
     scalar = spec["call_abi"].get("scalar_result")
     if scalar:
         call["returns_status"] = False
@@ -139,7 +199,7 @@ def test_bfserve_leaf(tmp_path, provider):
         if ref is None:
             data = data[65536:]
             continue
-        got = np.frombuffer(data, "<f4", count=ref.size)
+        got = np.frombuffer(data, ref.dtype, count=ref.size)
         np.testing.assert_array_equal(got, ref.ravel())
         data = data[got.nbytes:]
     assert data == ((1).to_bytes(4, "little") if scalar else b"")

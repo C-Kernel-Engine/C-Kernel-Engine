@@ -15,25 +15,12 @@
         "M",
         "K"
       ],
-      "desc": "Input matrix [M, K] (row-major)"
-    },
-    {
-      "name": "B",
-      "dtype": "fp32",
-      "shape": [
-        "N",
-        "K"
-      ],
-      "desc": "Weight matrix [N, K] (row-major, stored transposed)"
-    },
-    {
-      "name": "bias",
-      "dtype": "fp32",
-      "shape": [
-        "N"
-      ],
-      "optional": true,
-      "desc": "Bias vector [N] (or NULL for no bias)"
+      "desc": "Input matrix [M, K] (row-major)",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous",
+      "circuit_port": "x"
     }
   ],
   "outputs": [
@@ -44,7 +31,12 @@
         "M",
         "N"
       ],
-      "desc": "Output matrix [M, N] = A @ B + bias"
+      "desc": "Output matrix [M, N] = A @ B + bias",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous",
+      "circuit_port": "y"
     }
   ],
   "scratch": [],
@@ -145,20 +137,32 @@
       {
         "name": "A",
         "source": "activation:a",
-        "cast": "const float*"
+        "cast": "const float*",
+        "ports": [
+          "input:A"
+        ]
       },
       {
         "name": "B",
-        "source": "weight:_first_weight"
+        "source": "weight:_first_weight",
+        "ports": [
+          "weight:B"
+        ]
       },
       {
         "name": "bias",
-        "source": "weight_f:_bias"
+        "source": "weight_f:_bias",
+        "ports": [
+          "weight:bias"
+        ]
       },
       {
         "name": "C",
         "source": "output:c",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:C"
+        ]
       },
       {
         "name": "M",
@@ -179,5 +183,34 @@
     "inference": true,
     "training": false,
     "backward": false
-  }
+  },
+  "operation_interface": "gemm.gemm_blocked_serial.v1",
+  "weights": [
+    {
+      "name": "B",
+      "dtype": "fp32",
+      "shape": [
+        "N",
+        "K"
+      ],
+      "desc": "Weight matrix [N, K] (row-major, stored transposed)",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
+    },
+    {
+      "name": "bias",
+      "dtype": "fp32",
+      "shape": [
+        "N"
+      ],
+      "optional": true,
+      "desc": "Bias vector [N] (or NULL for no bias)",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "optional",
+      "layout": "contiguous"
+    }
+  ]
 }

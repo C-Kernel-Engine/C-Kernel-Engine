@@ -177,13 +177,19 @@
   "tests": {
     "unit": [
       "tests/test_v8_audio_duration_expand_token_major_oracle.py",
-      "tests/test_v8_kokoro_generated_expansion.py", "tests/test_v8_kokoro_runtime_text_expansion.py"
+      "tests/test_v8_kokoro_generated_expansion.py",
+      "tests/test_v8_kokoro_runtime_text_expansion.py",
+      "tests/test_v8_kokoro_generated_waveform.py",
+      "tests/test_v8_kokoro_generated_decoder_encode.py",
+      "tests/test_v8_kokoro_generated_text_embedding.py"
     ],
     "oracle": "Pinned Kokoro/PyTorch duration feature expansion; optional live PyTorch repeat_interleave"
   },
   "notes": "Caller-owned token-major input and channel-major output; checked extents and size arithmetic before writes. No heap or stack-sized temporary. Input, durations, and output must not overlap. Only valid frame columns are written. Backward unsupported.",
   "call_constant_contract": {
-    "shape_symbols": {"T": "phoneme_count"},
+    "shape_symbols": {
+      "T": "phoneme_count"
+    },
     "buffer_spans": [
       {
         "pointer": "features",

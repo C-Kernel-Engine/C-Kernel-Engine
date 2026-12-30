@@ -44,8 +44,8 @@ def replay_cross(directory, entry, operation, values, target):
         name, typ = param["name"], param["c_type"]
         value = values[name]
         args.append(name)
-        if typ == "int" and type(value) is int:
-            text.append(f"int {name};")
+        if typ in ("int", "ck_attention_reduction_t") and type(value) is int:
+            text.append(f"{typ} {name};")
             payload += value.to_bytes(4, "little", signed=True)
         elif typ == "size_t":
             text.append(f"size_t {name};")
@@ -122,11 +122,16 @@ def replay_cross(directory, entry, operation, values, target):
         libraries.extend([lib, "-Wl,-rpath," + str(lib.parent)])
         deps[runtime] = hashlib.sha256(lib.read_bytes()).hexdigest()
         env["LD_LIBRARY_PATH"] = os.pathsep.join(filter(None, (str(lib.parent), env.get("LD_LIBRARY_PATH"))))
-        if any(p.endswith(("attention_kernels.c", "swiglu_kernels.c", "recurrent_gate_kernels.c")) for p in sources):
-            torch = Path(importlib.util.find_spec("torch").origin).parent / "lib/libtorch_cpu.so"
-            env["CK_SLEEF_LIBRARY"] = env["CK_MKL_LIBRARY"] = str(torch)
-            with torch.open("rb") as handle:
-                deps["torch_cpu"] = hashlib.file_digest(handle, "sha256").hexdigest()
+    if provider["impl"].get("replay_math_library") == "torch_cpu" or (
+            runtime and any(p.endswith(("attention_kernels.c", "swiglu_kernels.c",
+                                        "recurrent_gate_kernels.c")) for p in sources)):
+        torch = Path(importlib.util.find_spec("torch").origin).parent / "lib/libtorch_cpu.so"
+        env["CK_SLEEF_LIBRARY"] = env["CK_MKL_LIBRARY"] = str(torch)
+        if provider["impl"].get("replay_mkl"):
+            flags.append("-DUSE_MKL")
+            libraries.extend([torch, "-Wl,-rpath," + str(torch.parent)])
+        with torch.open("rb") as handle:
+            deps["torch_cpu"] = hashlib.file_digest(handle, "sha256").hexdigest()
     build = subprocess.run([compiler, *flags, "-I", ROOT / "include", unit, *(ROOT / p for p in sources),
                     "-Wl,--gc-sections", *libraries, "-lm", "-o", exe], text=True,
                     stderr=subprocess.PIPE, env={**os.environ, "LC_ALL": "C"})

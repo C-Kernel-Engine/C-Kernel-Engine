@@ -11,22 +11,41 @@
     {
       "name": "input",
       "dtype": "fp32",
-      "shape": ["T", "E"],
-      "desc": "Input activations [tokens, embed_dim]"
+      "shape": [
+        "T",
+        "E"
+      ],
+      "desc": "Input activations [tokens, embed_dim]",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [
     {
       "name": "gamma",
       "dtype": "fp32",
-      "shape": ["E"],
-      "desc": "LayerNorm scale weight"
+      "shape": [
+        "E"
+      ],
+      "desc": "LayerNorm scale weight",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "beta",
       "dtype": "fp32",
-      "shape": ["E"],
-      "desc": "LayerNorm bias weight"
+      "shape": [
+        "E"
+      ],
+      "desc": "LayerNorm bias weight",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "activations": [],
@@ -34,12 +53,22 @@
     {
       "name": "output",
       "dtype": "fp32",
-      "shape": ["T", "E"],
-      "desc": "BF16-rounded normalized output in the FP32 activation arena"
+      "shape": [
+        "T",
+        "E"
+      ],
+      "desc": "BF16-rounded normalized output in the FP32 activation arena",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
-  "dims": ["T", "E"],
+  "dims": [
+    "T",
+    "E"
+  ],
   "params": [
     {
       "name": "eps",
@@ -48,31 +77,47 @@
     }
   ],
   "constraints": {
-    "isa": ["avx2", "fma"],
+    "isa": [
+      "avx2",
+      "fma"
+    ],
     "notes": "ATen AVX2 BF16 Welford structure selected only by an explicit numerical policy."
   },
   "impl": {
     "function": "layernorm_pytorch_welford_bf16_storage",
     "c_declaration": "void layernorm_pytorch_welford_bf16_storage(const float *input, const float *gamma, const float *beta, float *output, float *mean_cache, float *rstd_cache, int tokens, int d_model, float eps);",
-    "sources": ["src/kernels/layernorm_kernels.c"]
+    "sources": [
+      "src/kernels/layernorm_kernels.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
+    ]
   },
   "tests": {
-    "unit": ["unittest/bf16/test_layernorm_storage_contract_bf16.py"]
+    "unit": [
+      "unittest/bf16/test_layernorm_storage_contract_bf16.py",
+      "tests/test_v8_numerical_leaf_replay.py"
+    ]
   },
   "notes": "Separate PyTorch-compatible candidate; does not replace the ggml numerical provider.",
   "numerical_capabilities": [
     {
       "contract_id": "layernorm_bf16_storage_fp32_compute_aten_avx2_welford_bf16_output",
       "status": "validated",
-      "phases": ["prefill"],
+      "phases": [
+        "prefill"
+      ],
       "function": "layernorm_pytorch_welford_bf16_storage",
       "explicit_selector": true,
       "implementation": {
         "isa_dispatch": "compile_time",
         "threading": {
           "runtime": "serial",
-          "work_partition": ["independent_rows"],
-          "dispatch": ["inline"],
+          "work_partition": [
+            "independent_rows"
+          ],
+          "dispatch": [
+            "inline"
+          ],
           "reduction_order_effect": "none"
         }
       },
@@ -88,15 +133,74 @@
   "call_abi": {
     "version": 1,
     "params": [
-      {"cast": "const float*", "name": "input", "source": "activation:input"},
-      {"alt": ["ln1_gamma", "ln2_gamma", "final_ln_weight", "branch_norm_gamma"], "name": "gamma", "source": "weight_f:gamma"},
-      {"alt": ["ln1_beta", "ln2_beta", "final_ln_bias", "branch_norm_beta"], "name": "beta", "source": "weight_f:beta"},
-      {"cast": "float*", "name": "output", "source": "output:output"},
-      {"name": "mean_cache", "source": "null"},
-      {"name": "rstd_cache", "source": "null"},
-      {"name": "tokens", "source": "dim:seq_len"},
-      {"name": "d_model", "source": "dim:embed_dim"},
-      {"name": "eps", "source": "dim:rms_eps"}
+      {
+        "cast": "const float*",
+        "name": "input",
+        "source": "activation:input",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "alt": [
+          "ln1_gamma",
+          "ln2_gamma",
+          "final_ln_weight",
+          "branch_norm_gamma"
+        ],
+        "name": "gamma",
+        "source": "weight_f:gamma",
+        "ports": [
+          "weight:gamma"
+        ]
+      },
+      {
+        "alt": [
+          "ln1_beta",
+          "ln2_beta",
+          "final_ln_bias",
+          "branch_norm_beta"
+        ],
+        "name": "beta",
+        "source": "weight_f:beta",
+        "ports": [
+          "weight:beta"
+        ]
+      },
+      {
+        "cast": "float*",
+        "name": "output",
+        "source": "output:output",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "mean_cache",
+        "source": "null"
+      },
+      {
+        "name": "rstd_cache",
+        "source": "null"
+      },
+      {
+        "name": "tokens",
+        "source": "dim:seq_len"
+      },
+      {
+        "name": "d_model",
+        "source": "dim:embed_dim"
+      },
+      {
+        "name": "eps",
+        "source": "dim:rms_eps"
+      }
     ]
-  }
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "operation_interface": "layernorm.layernorm_bf16_pytorch_welford.v1"
 }

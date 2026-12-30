@@ -15,7 +15,11 @@
       "shape": [
         "K"
       ],
-      "desc": "Input vector [K] (quantized q8_0)"
+      "desc": "Input vector [K] (quantized q8_0)",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "opaque_packed"
     }
   ],
   "weights": [
@@ -26,7 +30,11 @@
         "M",
         "K"
       ],
-      "desc": "Weight matrix [rows, cols] stored transposed as [M, K] row-major"
+      "desc": "Weight matrix [rows, cols] stored transposed as [M, K] row-major",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "opaque_packed"
     }
   ],
   "activations": [],
@@ -37,7 +45,11 @@
       "shape": [
         "M"
       ],
-      "desc": "Output vector [M] = W @ x"
+      "desc": "Output vector [M] = W @ x",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -147,16 +159,25 @@
       {
         "name": "y",
         "source": "output:y",
-        "cast": "float*"
+        "cast": "float*",
+        "ports": [
+          "output:y"
+        ]
       },
       {
         "name": "W",
-        "source": "weight:_first_weight"
+        "source": "weight:_first_weight",
+        "ports": [
+          "weight:W"
+        ]
       },
       {
         "name": "x_q8",
         "source": "activation:x",
-        "cast": "const void *"
+        "cast": "const void *",
+        "ports": [
+          "input:x"
+        ]
       },
       {
         "name": "M",
@@ -172,5 +193,6 @@
     "inference": true,
     "training": false,
     "backward": false
-  }
+  },
+  "operation_interface": "gemv.gemv_q5_0_q8_0.v1"
 }

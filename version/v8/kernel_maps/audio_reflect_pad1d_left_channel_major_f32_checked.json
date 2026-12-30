@@ -7,64 +7,194 @@
     "status": "candidate",
     "priority": 100,
     "equivalence_group": "audio_reflect_pad1d_left_fp32",
-    "phases": ["prefill"]
+    "phases": [
+      "prefill"
+    ]
   },
-  "quant": {"weight": "none", "activation": "fp32", "output": "fp32"},
-  "inputs": [{"name": "input", "dtype": "fp32", "shape": ["C", "T"],
-    "layout": "channel_major_input_stride", "placement": "local", "access": "read",
-    "storage_class": "activation", "consumption": "required"}],
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "fp32",
+      "shape": [
+        "C",
+        "T"
+      ],
+      "layout": "channel_major_input_stride",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
   "weights": [],
-  "outputs": [{"name": "output", "dtype": "fp32", "shape": ["C", "U"],
-    "layout": "channel_major_output_stride", "placement": "local", "access": "write",
-    "storage_class": "activation", "consumption": "required"}],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "C",
+        "U"
+      ],
+      "layout": "channel_major_output_stride",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
   "scratch": [],
-  "dims": ["input_elements", "input_stride", "output_elements", "output_stride",
-    "channels", "input_frames", "left_padding", "output_frames"],
+  "dims": [
+    "input_elements",
+    "input_stride",
+    "output_elements",
+    "output_stride",
+    "channels",
+    "input_frames",
+    "left_padding",
+    "output_frames"
+  ],
   "impl": {
     "function": "audio_reflect_pad1d_left_channel_major_f32_checked",
     "c_declaration": "int audio_reflect_pad1d_left_channel_major_f32_checked(const float *input, size_t input_elements, size_t input_stride, float *output, size_t output_elements, size_t output_stride, size_t channels, size_t input_frames, size_t left_padding, size_t output_frames);",
-    "sources": ["src/kernels/audio_reflect_pad_checked.c"]
+    "sources": [
+      "src/kernels/audio_reflect_pad_checked.c"
+    ]
   },
-  "modes": {"inference": true, "training": false, "backward": false},
-  "numerical_capabilities": [{
-    "contract_id": "audio_reflect_pad1d_left_exact_fp32",
-    "status": "validated", "phases": ["prefill"],
-    "function": "audio_reflect_pad1d_left_channel_major_f32_checked",
-    "explicit_selector": true,
-    "implementation": {"isa_dispatch": "scalar", "threading": {
-      "runtime": "serial", "work_partition": ["serial"], "dispatch": ["inline"],
-      "reduction_order_effect": "none"}},
-    "arithmetic": {"partial_accumulator": "none", "merge_order": "none",
-      "deterministic": true, "thread_count_changes_arithmetic_order": false,
-      "split_strategy": "independent_outputs"}
-  }],
-  "call_abi": {"version": 1, "params": [
-    {"name": "input", "source": "activation:input", "cast": "const float*", "ports": ["input:input"]},
-    {"name": "input_elements", "source": "runtime:reflect_pad_input_elements", "value_type": "size_t"},
-    {"name": "input_stride", "source": "runtime:reflect_pad_input_stride", "value_type": "size_t"},
-    {"name": "output", "source": "output:output", "cast": "float*", "ports": ["output:output"]},
-    {"name": "output_elements", "source": "runtime:reflect_pad_output_elements", "value_type": "size_t"},
-    {"name": "output_stride", "source": "runtime:reflect_pad_output_stride", "value_type": "size_t"},
-    {"name": "channels", "source": "runtime:reflect_pad_channels", "value_type": "size_t"},
-    {"name": "input_frames", "source": "runtime:reflect_pad_input_frames", "value_type": "size_t"},
-    {"name": "left_padding", "source": "runtime:reflect_pad_left_padding", "value_type": "size_t"},
-    {"name": "output_frames", "source": "runtime:reflect_pad_output_frames", "value_type": "size_t"}
-  ]},
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "numerical_capabilities": [
+    {
+      "contract_id": "audio_reflect_pad1d_left_exact_fp32",
+      "status": "validated",
+      "phases": [
+        "prefill"
+      ],
+      "function": "audio_reflect_pad1d_left_channel_major_f32_checked",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "none"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "none",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "independent_outputs"
+      }
+    }
+  ],
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const float*",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "input_elements",
+        "source": "runtime:reflect_pad_input_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "input_stride",
+        "source": "runtime:reflect_pad_input_stride",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "output_elements",
+        "source": "runtime:reflect_pad_output_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output_stride",
+        "source": "runtime:reflect_pad_output_stride",
+        "value_type": "size_t"
+      },
+      {
+        "name": "channels",
+        "source": "runtime:reflect_pad_channels",
+        "value_type": "size_t"
+      },
+      {
+        "name": "input_frames",
+        "source": "runtime:reflect_pad_input_frames",
+        "value_type": "size_t"
+      },
+      {
+        "name": "left_padding",
+        "source": "runtime:reflect_pad_left_padding",
+        "value_type": "size_t"
+      },
+      {
+        "name": "output_frames",
+        "source": "runtime:reflect_pad_output_frames",
+        "value_type": "size_t"
+      }
+    ]
+  },
   "call_constant_contract": {
-    "shape_symbols": {"C": "reflect_pad_channels", "T": "reflect_pad_input_frames",
-      "U": "reflect_pad_output_frames"},
+    "shape_symbols": {
+      "C": "reflect_pad_channels",
+      "T": "reflect_pad_input_frames",
+      "U": "reflect_pad_output_frames"
+    },
     "buffer_spans": [
-      {"pointer": "input", "elements": "reflect_pad_input_elements", "rows": "reflect_pad_channels",
-        "width": "reflect_pad_input_frames", "element_bytes": 4,
-        "stride": "reflect_pad_input_stride", "physical_row_stride": true},
-      {"pointer": "output", "elements": "reflect_pad_output_elements", "rows": "reflect_pad_channels",
-        "width": "reflect_pad_output_frames", "element_bytes": 4,
-        "stride": "reflect_pad_output_stride", "physical_row_stride": true}
+      {
+        "pointer": "input",
+        "elements": "reflect_pad_input_elements",
+        "rows": "reflect_pad_channels",
+        "width": "reflect_pad_input_frames",
+        "element_bytes": 4,
+        "stride": "reflect_pad_input_stride",
+        "physical_row_stride": true
+      },
+      {
+        "pointer": "output",
+        "elements": "reflect_pad_output_elements",
+        "rows": "reflect_pad_channels",
+        "width": "reflect_pad_output_frames",
+        "element_bytes": 4,
+        "stride": "reflect_pad_output_stride",
+        "physical_row_stride": true
+      }
     ]
   },
   "tests": {
-    "unit": ["tests/test_v8_audio_reflect_pad_oracle.py",
-      "tests/test_v8_audio_reflect_pad_generated.py"],
+    "unit": [
+      "tests/test_v8_audio_reflect_pad_oracle.py",
+      "tests/test_v8_audio_reflect_pad_generated.py",
+      "tests/test_v8_kokoro_generated_waveform.py"
+    ],
     "oracle": "Independent NumPy reflect-padding values and optional live PyTorch ReflectionPad1d; exact FP32 copying"
   },
   "notes": "Left reflection excludes the edge element. Caller owns input and output; no scratch or allocation. Checked dimensions, spans, disjoint regions and finite input precede writes; rejected calls preserve output. Valid frames differ from physical row strides. Inference only."

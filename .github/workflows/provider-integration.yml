@@ -63,7 +63,7 @@ jobs:
           if grep -q '^tests/test_v8_ggml_leaf_replay.py::' /tmp/provider-consumers; then
             echo "ggml=true" >> "$GITHUB_OUTPUT"
           fi
-          if grep -q '^tests/test_v8_hyper_training.py::' /tmp/provider-consumers; then
+          if grep -Eq '^tests/test_v8_(hyper_training|comparison_replay|numerical_leaf_replay)\.py::' /tmp/provider-consumers; then
             echo "training=true" >> "$GITHUB_OUTPUT"
           fi
           if grep -Eq '^tests/[^ ]+::' /tmp/provider-consumers; then
@@ -85,7 +85,10 @@ jobs:
           make -j2 PYTHON=python test-v8-artifact-compile-matrix
       - name: Check native arithmetic and packed input gradients
         run: make -j2 PYTHON=python test-provider-matrix
-      - name: Build native engine for generated training consumers
+      - name: Install BLAS for numerical comparisons
+        if: steps.consumers.outputs.training == 'true'
+        run: sudo apt-get update -qq && sudo apt-get install -y libblas3
+      - name: Build native engine for generated consumers
         if: steps.consumers.outputs.training == 'true'
         run: make -j2 PYTHON=python build/libckernel_engine.so
       - uses: ./.github/actions/onednn-replay

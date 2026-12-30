@@ -2,32 +2,122 @@
   "id": "audio_transpose_channel_to_token_f32",
   "op": "layout_transform",
   "variant": "channel_major_to_token_major_fp32_copy",
-  "quant": {"weight": "none", "activation": "fp32", "output": "fp32"},
-  "inputs": [{"name": "input", "dtype": "fp32", "shape": ["C", "T"]}],
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp32"
+  },
+  "inputs": [
+    {
+      "name": "input",
+      "dtype": "fp32",
+      "shape": [
+        "C",
+        "T"
+      ],
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
+  ],
   "weights": [],
-  "outputs": [{"name": "output", "dtype": "fp32", "shape": ["T", "C"]}],
+  "outputs": [
+    {
+      "name": "output",
+      "dtype": "fp32",
+      "shape": [
+        "T",
+        "C"
+      ],
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
+    }
+  ],
   "scratch": [],
-  "dims": ["channels", "frames"],
+  "dims": [
+    "channels",
+    "frames"
+  ],
   "impl": {
     "function": "audio_transpose_channel_to_token_f32",
     "c_declaration": "int audio_transpose_channel_to_token_f32(const float *input, float *output, int channels, int frames);",
-    "sources": ["src/kernels/audio_kernels.c"]
+    "sources": [
+      "src/kernels/audio_kernels.c"
+    ]
   },
-  "modes": {"inference": true, "training": false, "backward": false},
-  "numerical_capabilities": [{
-    "contract_id": "layout_channel_to_token_copy_fp32",
-    "status": "validated",
-    "phases": ["prefill"],
-    "function": "audio_transpose_channel_to_token_f32",
-    "explicit_selector": true,
-    "implementation": {"isa_dispatch": "scalar", "threading": {"runtime": "serial", "work_partition": ["serial"], "dispatch": ["inline"], "reduction_order_effect": "none"}},
-    "arithmetic": {"partial_accumulator": "none", "merge_order": "none", "deterministic": true, "thread_count_changes_arithmetic_order": false, "split_strategy": "independent_outputs"}
-  }],
-  "call_abi": {"version": 1, "params": [
-    {"name": "input", "source": "activation:input", "cast": "const float*"},
-    {"name": "output", "source": "output:output", "cast": "float*"},
-    {"name": "channels", "source": "dim:channels"},
-    {"name": "frames", "source": "dim:frames"}
-  ]},
-  "tests": {"unit": ["unittest/test_audio_encoder.py"]}
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "numerical_capabilities": [
+    {
+      "contract_id": "layout_channel_to_token_copy_fp32",
+      "status": "validated",
+      "phases": [
+        "prefill"
+      ],
+      "function": "audio_transpose_channel_to_token_f32",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "none"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "none",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "independent_outputs"
+      }
+    }
+  ],
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "input",
+        "source": "activation:input",
+        "cast": "const float*",
+        "ports": [
+          "input:input"
+        ]
+      },
+      {
+        "name": "output",
+        "source": "output:output",
+        "cast": "float*",
+        "ports": [
+          "output:output"
+        ]
+      },
+      {
+        "name": "channels",
+        "source": "dim:channels"
+      },
+      {
+        "name": "frames",
+        "source": "dim:frames"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "unittest/test_audio_encoder.py",
+      "tests/test_v8_comparison_replay.py"
+    ]
+  },
+  "operation_interface": "layout_transform.audio_transpose_channel_to_token_f32.v1"
 }

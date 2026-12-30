@@ -15,7 +15,11 @@
         "T",
         "E"
       ],
-      "desc": "Input activations [tokens, embed_dim]"
+      "desc": "Input activations [tokens, embed_dim]",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "weights": [
@@ -25,7 +29,11 @@
       "shape": [
         "E"
       ],
-      "desc": "LayerNorm scale weight"
+      "desc": "LayerNorm scale weight",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     },
     {
       "name": "beta",
@@ -33,7 +41,11 @@
       "shape": [
         "E"
       ],
-      "desc": "LayerNorm bias weight"
+      "desc": "LayerNorm bias weight",
+      "access": "read",
+      "storage_class": "weight",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "activations": [],
@@ -45,7 +57,11 @@
         "T",
         "E"
       ],
-      "desc": "Normalized output"
+      "desc": "Normalized output",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required",
+      "layout": "contiguous"
     }
   ],
   "scratch": [],
@@ -67,12 +83,15 @@
     "function": "layernorm_naive_serial_bf16_storage",
     "c_declaration": "void layernorm_naive_serial_bf16_storage(const float *input, const float *gamma, const float *beta, float *output, float *mean_cache, float *rstd_cache, int tokens, int d_model, float eps);",
     "sources": [
-      "src/kernels/layernorm_kernels.c"
+      "src/kernels/layernorm_kernels.c",
+      "src/ck_threadpool.c",
+      "src/ckernel_strict.c"
     ]
   },
   "tests": {
     "unit": [
-      "unittest/bf16/test_layernorm_storage_contract_bf16.py"
+      "unittest/bf16/test_layernorm_storage_contract_bf16.py",
+      "tests/test_v8_numerical_leaf_replay.py"
     ]
   },
   "notes": "Float activation ABI with explicit BF16 RNE input/output storage boundaries.",
@@ -106,15 +125,17 @@
         "split_strategy": "independent_outputs"
       }
     }
-  ]
-,
+  ],
   "call_abi": {
     "version": 1,
     "params": [
       {
         "cast": "const float*",
         "name": "input",
-        "source": "activation:input"
+        "source": "activation:input",
+        "ports": [
+          "input:input"
+        ]
       },
       {
         "alt": [
@@ -124,7 +145,10 @@
           "branch_norm_gamma"
         ],
         "name": "gamma",
-        "source": "weight_f:gamma"
+        "source": "weight_f:gamma",
+        "ports": [
+          "weight:gamma"
+        ]
       },
       {
         "alt": [
@@ -134,12 +158,18 @@
           "branch_norm_beta"
         ],
         "name": "beta",
-        "source": "weight_f:beta"
+        "source": "weight_f:beta",
+        "ports": [
+          "weight:beta"
+        ]
       },
       {
         "cast": "float*",
         "name": "output",
-        "source": "output:output"
+        "source": "output:output",
+        "ports": [
+          "output:output"
+        ]
       },
       {
         "name": "mean_cache",
@@ -162,5 +192,11 @@
         "source": "dim:rms_eps"
       }
     ]
-  }
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "operation_interface": "layernorm.layernorm_bf16_storage.v1"
 }

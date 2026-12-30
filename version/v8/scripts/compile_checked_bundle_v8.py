@@ -284,7 +284,7 @@ def _compile_checked_plan(root, source, circuit, layout, call_ir, providers, exp
     identity['embedded_runtime_build_identity'] = 'VERIFIED'
     (root / 'build-identity.json').write_text(json.dumps(identity, indent=2))
     fn = getattr(loaded, function)
-    scalar_types = {"CKDataType": ctypes.c_int, "float": ctypes.c_float, "int32_t": ctypes.c_int32,
+    scalar_types = {"uint64_t": ctypes.c_uint64, "int64_t": ctypes.c_int64, "int16_t": ctypes.c_int16, "ck_attention_reduction_t": ctypes.c_int, "CKDataType": ctypes.c_int, "float": ctypes.c_float, "int32_t": ctypes.c_int32,
                     "size_t": ctypes.c_size_t, "int8_t": ctypes.c_int8, "uint8_t": ctypes.c_uint8, "uint16_t": ctypes.c_uint16,
                     "int": ctypes.c_int}
     from codegen_checked_calls_v8 import PACKED_BLOCK_POINTER
@@ -294,7 +294,7 @@ def _compile_checked_plan(root, source, circuit, layout, call_ir, providers, exp
         if policy.get("provider_replay"):
             if parameter["c_type"] == "const CKTokenizer*":
                 return ctypes.c_void_p
-            if parameter["c_type"] == "const char*":
+            if parameter["c_type"] in ("const char*", "const char *"):
                 return ctypes.c_char_p
             if parameter["c_type"] in CALLBACK_HEADERS:
                 return callback_type(parameter["c_type"])

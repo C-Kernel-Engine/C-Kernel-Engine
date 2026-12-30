@@ -3,49 +3,172 @@
   "op": "copy_i32_span_checked",
   "operation_interface": "tensor.copy.span.checked.i32.v1",
   "variant": "exact_disjoint_span_copy",
-  "selection": {"status": "candidate", "priority": 100,
+  "selection": {
+    "status": "candidate",
+    "priority": 100,
     "equivalence_group": "tensor.copy.span.checked.i32.v1",
-    "phases": ["prefill", "decode"]},
-  "quant": {"weight": "none", "activation": "i32", "output": "i32"},
-  "inputs": [{"name": "source", "dtype": "i32", "shape": ["S"],
-    "layout": "contiguous", "placement": "local", "access": "read",
-    "storage_class": "activation", "consumption": "required"}],
+    "phases": [
+      "prefill",
+      "decode"
+    ]
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "i32",
+    "output": "i32"
+  },
+  "inputs": [
+    {
+      "name": "source",
+      "dtype": "i32",
+      "shape": [
+        "S"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
   "weights": [],
-  "outputs": [{"name": "destination", "dtype": "i32", "shape": ["D"],
-    "layout": "contiguous", "placement": "local", "access": "write",
-    "storage_class": "activation", "consumption": "required"}],
+  "outputs": [
+    {
+      "name": "destination",
+      "dtype": "i32",
+      "shape": [
+        "D"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
   "scratch": [],
-  "dims": ["S", "D"],
-  "impl": {"function": "ck_copy_i32_span_checked",
+  "dims": [
+    "S",
+    "D"
+  ],
+  "impl": {
+    "function": "ck_copy_i32_span_checked",
     "c_declaration": "int ck_copy_i32_span_checked(const int32_t *source, size_t source_elements, size_t source_offset, int32_t *destination, size_t destination_elements, size_t destination_offset, size_t count);",
-    "sources": ["src/kernels/copy_i32_span_checked.c"]},
-  "modes": {"inference": true, "training": false, "backward": false},
-  "numerical_capabilities": [{"contract_id": "copy_i32_disjoint_span_exact",
-    "status": "validated", "phases": ["prefill", "decode"],
-    "function": "ck_copy_i32_span_checked", "explicit_selector": true,
-    "implementation": {"isa_dispatch": "scalar", "threading": {
-      "runtime": "serial", "work_partition": ["serial"],
-      "dispatch": ["inline"], "reduction_order_effect": "none"}},
-    "arithmetic": {"partial_accumulator": "none", "merge_order": "none",
-      "deterministic": true, "thread_count_changes_arithmetic_order": false,
-      "split_strategy": "serial"}}],
-  "call_abi": {"version": 1, "params": [
-    {"name": "source", "source": "activation:source", "cast": "const int32_t*", "ports": ["input:source"]},
-    {"name": "source_elements", "source": "runtime:source_elements", "value_type": "size_t"},
-    {"name": "source_offset", "source": "runtime:source_offset", "value_type": "size_t"},
-    {"name": "destination", "source": "output:destination", "cast": "int32_t*", "ports": ["output:destination"]},
-    {"name": "destination_elements", "source": "runtime:destination_elements", "value_type": "size_t"},
-    {"name": "destination_offset", "source": "runtime:destination_offset", "value_type": "size_t"},
-    {"name": "count", "source": "runtime:count", "value_type": "size_t"}
-  ]},
-  "call_constant_contract": {"shape_symbols": {"S": "source_elements", "D": "destination_elements"},
+    "sources": [
+      "src/kernels/copy_i32_span_checked.c"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "numerical_capabilities": [
+    {
+      "contract_id": "copy_i32_disjoint_span_exact",
+      "status": "validated",
+      "phases": [
+        "prefill",
+        "decode"
+      ],
+      "function": "ck_copy_i32_span_checked",
+      "explicit_selector": true,
+      "implementation": {
+        "isa_dispatch": "scalar",
+        "threading": {
+          "runtime": "serial",
+          "work_partition": [
+            "serial"
+          ],
+          "dispatch": [
+            "inline"
+          ],
+          "reduction_order_effect": "none"
+        }
+      },
+      "arithmetic": {
+        "partial_accumulator": "none",
+        "merge_order": "none",
+        "deterministic": true,
+        "thread_count_changes_arithmetic_order": false,
+        "split_strategy": "serial"
+      }
+    }
+  ],
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "source",
+        "source": "activation:source",
+        "cast": "const int32_t*",
+        "ports": [
+          "input:source"
+        ]
+      },
+      {
+        "name": "source_elements",
+        "source": "runtime:source_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "source_offset",
+        "source": "runtime:source_offset",
+        "value_type": "size_t"
+      },
+      {
+        "name": "destination",
+        "source": "output:destination",
+        "cast": "int32_t*",
+        "ports": [
+          "output:destination"
+        ]
+      },
+      {
+        "name": "destination_elements",
+        "source": "runtime:destination_elements",
+        "value_type": "size_t"
+      },
+      {
+        "name": "destination_offset",
+        "source": "runtime:destination_offset",
+        "value_type": "size_t"
+      },
+      {
+        "name": "count",
+        "source": "runtime:count",
+        "value_type": "size_t"
+      }
+    ]
+  },
+  "call_constant_contract": {
+    "shape_symbols": {
+      "S": "source_elements",
+      "D": "destination_elements"
+    },
     "buffer_spans": [
-      {"pointer": "source", "elements": "source_elements", "rows": 1,
-       "width": "source_elements", "element_bytes": 4},
-      {"pointer": "destination", "elements": "destination_elements", "rows": 1,
-       "width": "destination_elements", "element_bytes": 4}
-    ]},
-  "tests": {"unit": ["tests/test_v8_copy_i32_span_checked.py"],
-    "oracle": "Exact integer span copy with unchanged destination on rejection"},
+      {
+        "pointer": "source",
+        "elements": "source_elements",
+        "rows": 1,
+        "width": "source_elements",
+        "element_bytes": 4
+      },
+      {
+        "pointer": "destination",
+        "elements": "destination_elements",
+        "rows": 1,
+        "width": "destination_elements",
+        "element_bytes": 4
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_copy_i32_span_checked.py",
+      "tests/test_v8_numerical_leaf_replay.py"
+    ],
+    "oracle": "Exact integer span copy with unchanged destination on rejection"
+  },
   "notes": "Copies one bounded disjoint integer span without allocation. Offsets and count are checked before writing; untouched destination elements remain unchanged."
 }
