@@ -148,6 +148,8 @@ TEMPLATE_TO_KERNEL_OP = {
     "tanh_strided_checked": "tanh_strided_checked",
     "elu_strided_checked": "elu_strided_checked",
     "audio_snake_strided_checked": "audio_snake_strided_checked",
+    "audio_filterbank_project": "audio_filterbank_project",
+    "audio_overlap_add": "audio_overlap_add",
     "audio_snake_beta_strided_checked": "audio_snake_beta_strided_checked",
     "embedding_three_table_layer_norm": "embedding_three_table_layer_norm",
     "embedding_lookup_checked": "embedding_lookup_checked",
