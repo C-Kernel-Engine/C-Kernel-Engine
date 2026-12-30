@@ -4738,6 +4738,15 @@ numerical evidence.</p>
     <p style="margin-bottom: 0;">A healthy prompt shell uses the GGUF chat template in <code>auto</code> mode and preserves the vision markers around <code>&lt;image_embeds&gt;</code>.</p>
 </div>
 
+<h2 id="ir-evidence">Reading profiling evidence</h2>
+<p>Open a standalone report with <code>#tab=profile</code>, <code>#tab=kernels</code> or
+<code>#tab=xray</code> to jump directly to the corresponding panel. Check both core files and optional
+observations. A skipped LIKWID probe supplies a reason but no counter measurements. A text decoder
+normally has no multimodal bridge. A successful build need not produce a failure diagnostic.</p>
+<p>Cachegrind derives data misses from the named read and write events in the annotation.
+Simulation may need a separate compatible ISA build. Compare its rates separately from hardware
+performance counters. Check the named X-Ray oracle before interpreting a ranking match.
+Comparing profiled and uninstrumented CKE verifies instrumentation on the sampled tokens only.</p>
 <h2 id="ir-gallery">Keep a portable gallery without checkpoints</h2>
 <pre>make ir-gallery
 make ir-gallery IR_ROOT=/path/to/trusted/runs OPEN=1</pre>

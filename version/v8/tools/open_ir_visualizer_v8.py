@@ -5072,7 +5072,7 @@ def load_model_data(
             pe = int(prefill.get("error_count") or 0)
             pw = int(prefill.get("warning_count") or 0)
             data["meta"]["warnings"].append(
-                f"ERROR: Call-IR issues detected. decode(e={de}, w={dw}) prefill(e={pe}, w={pw})."
+                f"{'ERROR' if total_err else 'WARNING'}: Call-IR issues detected. decode(e={de}, w={dw}) prefill(e={pe}, w={pw})."
             )
             for mode_name, mode_payload in (("decode", decode), ("prefill", prefill)):
                 sample_errs = mode_payload.get("sample_errors")
