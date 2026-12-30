@@ -1029,21 +1029,21 @@
     </header>
     <main>
 <h1>v8 training kernel capability ledger</h1>
-<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>1d4fc2cb26b157a56f82550339f5b4361e375ddb936b03fc6206b85e879d9079</code>; provider maps: 1112.</p>
+<p>Generated from <code>version/v8/kernel_maps/*.json</code> by <code>version/v8/scripts/build_training_capability_ledger_v8.py</code>. Source digest: <code>efffdb00ccd2b98f7ff00ce7d273100a0f02f8ea2b5dd0ba2edb442f266c5cde</code>; provider maps: 1157.</p>
 <p>This is a <strong>map inventory, not a training PASS</strong>. A backward declaration means a backward provider is registered; it does not prove matching geometry, selection by a generated circuit, or executed PyTorch parity. BF16-tagged includes storage or arithmetic tags. Quantized forward maps do not imply quantized-base gradients or QLoRA support. Direct executed evidence: <code>NOT_MEASURED_BY_MAP_INVENTORY</code>.</p>
 <p><strong>What gets a gradient?</strong> The six raw GGML GEMM backward providers compute the input gradient <code>dX = dY @ W</code> with frozen weights. The separate <code>packed_projection_backward</code> provider uses the formats listed below for generated LoRA. The base stays frozen while the FP32 adapters learn. See <code>tests/test_v8_provider_gradients.py</code> for direct kernel checks and <code>tests/test_v8_packed_lora_training.py</code> for generated training checks.</p>
 <p><strong>Authoring, lowering, and execution are separate.</strong> The public <code>cke.nn</code> module list below comes from its Python source. A class existing there does not establish that v8 can lower it, select a backward provider, or certify a generated training run. Exact kernel-map operation names are not automatically equivalent to Python modules.</p>
 <table class="table"><thead><tr><th>Dtype family</th><th>Provider maps</th><th>Forward or unspecified</th><th>Declared training forward</th><th>Declared backward</th><th>Backward-named without mode</th><th>Maps with registered tests</th></tr></thead><tbody>
-<tr><td>fp32-tagged</td><td>542</td><td>477</td><td>36</td><td>65</td><td>0</td><td>542</td></tr>
-<tr><td>bf16-tagged</td><td>256</td><td>226</td><td>7</td><td>30</td><td>0</td><td>256</td></tr>
+<tr><td>fp32-tagged</td><td>574</td><td>506</td><td>36</td><td>68</td><td>0</td><td>574</td></tr>
+<tr><td>bf16-tagged</td><td>269</td><td>239</td><td>7</td><td>30</td><td>0</td><td>269</td></tr>
 <tr><td>quantized</td><td>288</td><td>267</td><td>1</td><td>21</td><td>0</td><td>288</td></tr>
 <tr><td>unspecified</td><td>26</td><td>26</td><td>1</td><td>0</td><td>0</td><td>26</td></tr>
 </tbody></table>
 <h2>Inference maps with explicit training bindings</h2>
 <p>This narrower count starts from maps declaring inference. Each map counts once if it has a direct gradient binding, a managed training rule or a checked pointwise, broadcast or projection rewrite. Specialized layouts can share a derivative. Cache updates and integer routing may need a different training graph. An unpaired map needs review before a parity claim.</p>
 <table class="table"><thead><tr><th>Family</th><th>Inference maps</th><th>Explicit binding</th><th>Unpaired</th></tr></thead><tbody>
-<tr><td>fp32-tagged</td><td>360</td><td>26</td><td>334</td></tr>
-<tr><td>bf16-tagged</td><td>180</td><td>12</td><td>168</td></tr>
+<tr><td>fp32-tagged</td><td>389</td><td>26</td><td>363</td></tr>
+<tr><td>bf16-tagged</td><td>193</td><td>12</td><td>181</td></tr>
 </tbody></table>
 <details><summary>Unpaired fp32-tagged inference maps</summary><ul>
 <li><code>adaptive_residual_rows_f32_checked</code></li>
@@ -1168,8 +1168,10 @@
 <li><code>channel_time_transpose_f32_checked</code></li>
 <li><code>ck_fma_f32_to_f16</code></li>
 <li><code>ck_fp16_to_fp32_2d</code></li>
+<li><code>ck_fp16_to_fp32_avx</code></li>
 <li><code>ck_fp16_to_fp32_row</code></li>
 <li><code>ck_fp32_to_fp16_2d</code></li>
+<li><code>ck_fp32_to_fp16_avx</code></li>
 <li><code>ck_fp32_to_fp16_row</code></li>
 <li><code>ck_scale_f32_to_f16</code></li>
 <li><code>clamped_relu2_checked</code></li>
@@ -1180,6 +1182,8 @@
 <li><code>compressed_window_step_mx_checked_f32</code></li>
 <li><code>concat_feature_rows_checked_f32</code></li>
 <li><code>concat_flat_f32_checked</code></li>
+<li><code>convert_f16_to_f32</code></li>
+<li><code>convert_f32_to_f16</code></li>
 <li><code>copy_last_row_checked_f32</code></li>
 <li><code>ctc_top1_confidence_f32</code></li>
 <li><code>decoder_features_sequence_checked_f32</code></li>
@@ -1213,13 +1217,38 @@
 <li><code>gelu_rows_vector_erf_checked_f32</code></li>
 <li><code>gelu_rows_vector_erf_pool_checked_f32</code></li>
 <li><code>gelu_tanh_mul_f32_checked</code></li>
+<li><code>gemm_avx512_parallel</code></li>
+<li><code>gemm_bias_gelu_fused</code></li>
+<li><code>gemm_bias_relu_fused</code></li>
+<li><code>gemm_bias_silu_fused</code></li>
+<li><code>gemm_f16</code></li>
+<li><code>gemm_f16_ref</code></li>
+<li><code>gemm_fine_grained_parallel</code></li>
+<li><code>gemm_microkernel</code></li>
+<li><code>gemm_microkernel_blocked</code></li>
+<li><code>gemm_microkernel_blocked_bt</code></li>
+<li><code>gemm_microkernel_packed</code></li>
+<li><code>gemm_naive_parallel</code></li>
+<li><code>gemm_nn_avx512</code></li>
+<li><code>gemm_nn_avx512_probe</code></li>
+<li><code>gemm_nn_blocked</code></li>
+<li><code>gemm_nn_parallel</code></li>
+<li><code>gemm_nn_simd</code></li>
 <li><code>gemm_nt_f16</code></li>
 <li><code>gemm_nt_f16_clipped_n8</code></li>
 <li><code>gemm_nt_f16_fp32_input</code></li>
 <li><code>gemm_nt_f32_llama_production</code></li>
+<li><code>gemm_nt_f32_llama_production_native</code></li>
+<li><code>gemm_nt_f32_llama_production_output_range</code></li>
 <li><code>gemm_nt_fp32_exact</code></li>
+<li><code>gemm_swiglu_fused</code></li>
+<li><code>gemm_tn_avx512</code></li>
+<li><code>gemm_tn_blocked</code></li>
+<li><code>gemm_tn_parallel</code></li>
 <li><code>gemma4_final_logit_softcap_forward</code></li>
 <li><code>gemma4_per_layer_embed_forward</code></li>
+<li><code>gemv_f16</code></li>
+<li><code>gemv_f16_ref</code></li>
 <li><code>gqa_relative_sink_checked_f32</code></li>
 <li><code>gqa_relative_sink_ring_checked_f32</code></li>
 <li><code>group_limited_topk_router_sigmoid_f32</code></li>
@@ -1439,17 +1468,30 @@
 <li><code>gated_fir_checked</code></li>
 <li><code>gather_rows_bf16_checked</code></li>
 <li><code>gather_weight_rows_bf16_checked</code></li>
+<li><code>gemm_bf16_fp32out</code></li>
+<li><code>gemm_blocked_serial_bf16</code></li>
+<li><code>gemm_nn_bf16</code></li>
 <li><code>gemm_nt_bf16</code></li>
 <li><code>gemm_nt_bf16_accurate_storage</code></li>
+<li><code>gemm_nt_bf16_accurate_storage_native</code></li>
+<li><code>gemm_nt_bf16_accurate_storage_row_range</code></li>
 <li><code>gemm_nt_bf16_amx_bf16_storage</code></li>
 <li><code>gemm_nt_bf16_bf16_storage</code></li>
+<li><code>gemm_nt_bf16_bf16_storage_native</code></li>
+<li><code>gemm_nt_bf16_bf16_storage_row_range</code></li>
+<li><code>gemm_nt_bf16_native</code></li>
 <li><code>gemm_nt_bf16_native_bf16_storage</code></li>
 <li><code>gemm_nt_bf16_prefill_shape_safe_bf16_storage</code></li>
+<li><code>gemm_nt_bf16_prefill_shape_safe_bf16_storage_native</code></li>
 <li><code>gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage</code></li>
 <li><code>gemm_nt_bf16_pytorch_onednn_brgemm_bf16_storage</code></li>
+<li><code>gemm_nt_bf16_row_range</code></li>
+<li><code>gemm_tn_bf16</code></li>
 <li><code>gemma4_per_layer_prepare_bf16_forward</code></li>
 <li><code>gemv_bf16</code></li>
 <li><code>gemv_bf16_bf16_storage</code></li>
+<li><code>gemv_bf16_bf16_storage_native</code></li>
+<li><code>gemv_bf16_native</code></li>
 <li><code>gqa_mix_l2_bf16_checked</code></li>
 <li><code>gqa_relative_sink_checked_bf16</code></li>
 <li><code>hyper_connection_final_mix_bf16</code></li>
@@ -1733,10 +1775,10 @@
 <tr><td>bf16-tagged</td><td>gelu_backward_exact_bf16</td><td>1</td><td>gelu_backward_exact_bf16</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>gelu_backward_fast_bf16</td><td>1</td><td>gelu_backward_fast_bf16</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>gelu_erf_backward_checked</td><td>1</td><td>gelu_erf_backward_checked_bf16</td><td>—</td></tr>
-<tr><td>bf16-tagged</td><td>gemm</td><td>8</td><td>—</td><td>—</td></tr>
+<tr><td>bf16-tagged</td><td>gemm</td><td>19</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>gemm_backward_bf16_mixed</td><td>1</td><td>gemm_backward_bf16_mixed</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>gemma4_per_layer_prepare</td><td>1</td><td>—</td><td>—</td></tr>
-<tr><td>bf16-tagged</td><td>gemv</td><td>2</td><td>—</td><td>—</td></tr>
+<tr><td>bf16-tagged</td><td>gemv</td><td>4</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>gqa_mix_l2_bf16_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>gqa_relative_sink_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>bf16-tagged</td><td>gradient_accumulate</td><td>1</td><td>gradient_accumulate_bf16</td><td>—</td></tr>
@@ -1951,6 +1993,7 @@
 <tr><td>fp32-tagged</td><td>compressed_window_step_mx_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>concat_feature_rows_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>concat_flat_f32_checked</td><td>2</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>convert</td><td>4</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>copy_last_logits</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>copy_last_row_checked</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>ctc_top1_confidence_checked</td><td>1</td><td>—</td><td>—</td></tr>
@@ -1989,10 +2032,16 @@
 <tr><td>fp32-tagged</td><td>gelu_erf</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>gelu_erf_backward_checked</td><td>1</td><td>gelu_erf_backward_checked_f32</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>gelu_tanh_mul_f32_checked</td><td>1</td><td>—</td><td>—</td></tr>
-<tr><td>fp32-tagged</td><td>gemm</td><td>7</td><td>—</td><td>—</td></tr>
-<tr><td>fp32-tagged</td><td>gemm_backward</td><td>1</td><td>gemm_backward_f32</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>gemm</td><td>26</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>gemm_backward</td><td>2</td><td>gemm_backward_f32, gemm_f16_backward</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>gemm_backward_input_accum64_f32</td><td>1</td><td>gemm_backward_input_accum64_f32</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>gemm_gelu</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>gemm_relu</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>gemm_silu</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>gemm_swiglu</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>gemma4_per_layer_embed</td><td>1</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>gemv</td><td>2</td><td>—</td><td>—</td></tr>
+<tr><td>fp32-tagged</td><td>gemv_backward</td><td>2</td><td>gemv_f16_backward, gemv_f16_backward_ref</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>gqa_relative_sink_checked</td><td>2</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>group_limited_topk_router</td><td>2</td><td>—</td><td>—</td></tr>
 <tr><td>fp32-tagged</td><td>grouped_cross_entropy_checked</td><td>2</td><td>grouped_cross_entropy_checked_f32, prefix_cross_entropy_checked_f32</td><td>—</td></tr>
@@ -2272,7 +2321,7 @@
 <tr><td>unspecified</td><td>speculative_commit_or_reject</td><td>1</td><td>—</td><td>—</td></tr>
 <tr><td>unspecified</td><td>tokenizer</td><td>1</td><td>—</td><td>—</td></tr>
 </tbody></table>
-<details><summary>All 1112 provider maps</summary>
+<details><summary>All 1157 provider maps</summary>
 <table class="table"><thead><tr><th>Map</th><th>Provider ID</th><th>Operation</th><th>Dtype family</th><th>Backward mode</th><th>Registered test</th></tr></thead><tbody>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/activation_train_bf16_backward.json">version/v8/kernel_maps/activation_train_bf16_backward.json</a></td><td>activation_train_bf16_backward</td><td>activation_train_bf16_backward</td><td>bf16-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/activation_train_bf16_forward.json">version/v8/kernel_maps/activation_train_bf16_forward.json</a></td><td>activation_train_bf16_forward</td><td>activation_train_bf16_forward</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -2519,8 +2568,10 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_attention_project_head_major_quant.json">version/v8/kernel_maps/ck_attention_project_head_major_quant.json</a></td><td>ck_attention_project_head_major_quant</td><td>attention_projection</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_fma_f32_to_f16.json">version/v8/kernel_maps/ck_fma_f32_to_f16.json</a></td><td>ck_fma_f32_to_f16</td><td>mul_add</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_fp16_to_fp32_2d.json">version/v8/kernel_maps/ck_fp16_to_fp32_2d.json</a></td><td>ck_fp16_to_fp32_2d</td><td>cast</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_fp16_to_fp32_avx.json">version/v8/kernel_maps/ck_fp16_to_fp32_avx.json</a></td><td>ck_fp16_to_fp32_avx</td><td>convert</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_fp16_to_fp32_row.json">version/v8/kernel_maps/ck_fp16_to_fp32_row.json</a></td><td>ck_fp16_to_fp32_row</td><td>cast</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_fp32_to_fp16_2d.json">version/v8/kernel_maps/ck_fp32_to_fp16_2d.json</a></td><td>ck_fp32_to_fp16_2d</td><td>cast</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_fp32_to_fp16_avx.json">version/v8/kernel_maps/ck_fp32_to_fp16_avx.json</a></td><td>ck_fp32_to_fp16_avx</td><td>convert</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_fp32_to_fp16_row.json">version/v8/kernel_maps/ck_fp32_to_fp16_row.json</a></td><td>ck_fp32_to_fp16_row</td><td>cast</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_qkv_project_head_major_quant.json">version/v8/kernel_maps/ck_qkv_project_head_major_quant.json</a></td><td>ck_qkv_project_head_major_quant</td><td>qkv_projection</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/ck_residual_add_token_major.json">version/v8/kernel_maps/ck_residual_add_token_major.json</a></td><td>ck_residual_add_token_major</td><td>residual_add</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -2538,6 +2589,8 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/concat_i32_checked.json">version/v8/kernel_maps/concat_i32_checked.json</a></td><td>concat_i32_checked</td><td>concat_i32_checked</td><td>unspecified</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/conv1d_token_major_bf16_checked.json">version/v8/kernel_maps/conv1d_token_major_bf16_checked.json</a></td><td>conv1d_token_major_bf16_checked</td><td>conv1d_token_major_bf16_checked</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/conv1d_token_major_bf16_packed_checked.json">version/v8/kernel_maps/conv1d_token_major_bf16_packed_checked.json</a></td><td>conv1d_token_major_bf16_packed_checked</td><td>conv1d_token_major_bf16_checked</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/convert_f16_to_f32.json">version/v8/kernel_maps/convert_f16_to_f32.json</a></td><td>convert_f16_to_f32</td><td>convert</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/convert_f32_to_f16.json">version/v8/kernel_maps/convert_f32_to_f16.json</a></td><td>convert_f32_to_f16</td><td>convert</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/copy_i32_span_checked.json">version/v8/kernel_maps/copy_i32_span_checked.json</a></td><td>copy_i32_span_checked</td><td>copy_i32_span_checked</td><td>unspecified</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/copy_last_logits.json">version/v8/kernel_maps/copy_last_logits.json</a></td><td>copy_last_logits</td><td>copy_last_logits</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/copy_last_row_checked_f32.json">version/v8/kernel_maps/copy_last_row_checked_f32.json</a></td><td>copy_last_row_checked_f32</td><td>copy_last_row_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -2662,23 +2715,53 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gelu_rows_vector_erf_checked_f32.json">version/v8/kernel_maps/gelu_rows_vector_erf_checked_f32.json</a></td><td>gelu_rows_vector_erf_checked_f32</td><td>gelu</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gelu_rows_vector_erf_pool_checked_f32.json">version/v8/kernel_maps/gelu_rows_vector_erf_pool_checked_f32.json</a></td><td>gelu_rows_vector_erf_pool_checked_f32</td><td>gelu</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gelu_tanh_mul_f32_checked.json">version/v8/kernel_maps/gelu_tanh_mul_f32_checked.json</a></td><td>gelu_tanh_mul_f32_checked</td><td>gelu_tanh_mul_f32_checked</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_avx512_parallel.json">version/v8/kernel_maps/gemm_avx512_parallel.json</a></td><td>gemm_avx512_parallel</td><td>gemm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_backward_bf16_mixed.json">version/v8/kernel_maps/gemm_backward_bf16_mixed.json</a></td><td>gemm_backward_bf16_mixed</td><td>gemm_backward_bf16_mixed</td><td>bf16-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_backward_f32.json">version/v8/kernel_maps/gemm_backward_f32.json</a></td><td>gemm_backward_f32</td><td>gemm_backward</td><td>fp32-tagged</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_backward_input_accum64_f32.json">version/v8/kernel_maps/gemm_backward_input_accum64_f32.json</a></td><td>gemm_backward_input_accum64_f32</td><td>gemm_backward_input_accum64_f32</td><td>fp32-tagged</td><td>declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_bf16_fp32out.json">version/v8/kernel_maps/gemm_bf16_fp32out.json</a></td><td>gemm_bf16_fp32out</td><td>gemm</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_bias_gelu_fused.json">version/v8/kernel_maps/gemm_bias_gelu_fused.json</a></td><td>gemm_bias_gelu_fused</td><td>gemm_gelu</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_bias_relu_fused.json">version/v8/kernel_maps/gemm_bias_relu_fused.json</a></td><td>gemm_bias_relu_fused</td><td>gemm_relu</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_bias_silu_fused.json">version/v8/kernel_maps/gemm_bias_silu_fused.json</a></td><td>gemm_bias_silu_fused</td><td>gemm_silu</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_blocked_serial.json">version/v8/kernel_maps/gemm_blocked_serial.json</a></td><td>gemm_blocked_serial</td><td>gemm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_blocked_serial_bf16.json">version/v8/kernel_maps/gemm_blocked_serial_bf16.json</a></td><td>gemm_blocked_serial_bf16</td><td>gemm</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_f16.json">version/v8/kernel_maps/gemm_f16.json</a></td><td>gemm_f16</td><td>gemm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_f16_backward.json">version/v8/kernel_maps/gemm_f16_backward.json</a></td><td>gemm_f16_backward</td><td>gemm_backward</td><td>fp32-tagged</td><td>declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_f16_ref.json">version/v8/kernel_maps/gemm_f16_ref.json</a></td><td>gemm_f16_ref</td><td>gemm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_fine_grained_parallel.json">version/v8/kernel_maps/gemm_fine_grained_parallel.json</a></td><td>gemm_fine_grained_parallel</td><td>gemm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_microkernel.json">version/v8/kernel_maps/gemm_microkernel.json</a></td><td>gemm_microkernel</td><td>gemm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_microkernel_blocked.json">version/v8/kernel_maps/gemm_microkernel_blocked.json</a></td><td>gemm_microkernel_blocked</td><td>gemm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_microkernel_blocked_bt.json">version/v8/kernel_maps/gemm_microkernel_blocked_bt.json</a></td><td>gemm_microkernel_blocked_bt</td><td>gemm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_microkernel_packed.json">version/v8/kernel_maps/gemm_microkernel_packed.json</a></td><td>gemm_microkernel_packed</td><td>gemm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_naive_parallel.json">version/v8/kernel_maps/gemm_naive_parallel.json</a></td><td>gemm_naive_parallel</td><td>gemm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_nn_avx512.json">version/v8/kernel_maps/gemm_nn_avx512.json</a></td><td>gemm_nn_avx512</td><td>gemm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_nn_avx512_probe.json">version/v8/kernel_maps/gemm_nn_avx512_probe.json</a></td><td>gemm_nn_avx512_probe</td><td>gemm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_nn_bf16.json">version/v8/kernel_maps/gemm_nn_bf16.json</a></td><td>gemm_nn_bf16</td><td>gemm</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_nn_blocked.json">version/v8/kernel_maps/gemm_nn_blocked.json</a></td><td>gemm_nn_blocked</td><td>gemm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_nn_parallel.json">version/v8/kernel_maps/gemm_nn_parallel.json</a></td><td>gemm_nn_parallel</td><td>gemm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_nn_simd.json">version/v8/kernel_maps/gemm_nn_simd.json</a></td><td>gemm_nn_simd</td><td>gemm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_nt_bf16.json">version/v8/kernel_maps/gemm_nt_bf16.json</a></td><td>gemm_nt_bf16</td><td>gemm</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_nt_bf16_accurate_storage.json">version/v8/kernel_maps/gemm_nt_bf16_accurate_storage.json</a></td><td>gemm_nt_bf16_accurate_storage</td><td>gemm</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_nt_bf16_accurate_storage_native.json">version/v8/kernel_maps/gemm_nt_bf16_accurate_storage_native.json</a></td><td>gemm_nt_bf16_accurate_storage_native</td><td>gemm</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_nt_bf16_accurate_storage_row_range.json">version/v8/kernel_maps/gemm_nt_bf16_accurate_storage_row_range.json</a></td><td>gemm_nt_bf16_accurate_storage_row_range</td><td>gemm</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_nt_bf16_amx_bf16_storage.json">version/v8/kernel_maps/gemm_nt_bf16_amx_bf16_storage.json</a></td><td>gemm_nt_bf16_amx_bf16_storage</td><td>gemm</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_nt_bf16_bf16_storage.json">version/v8/kernel_maps/gemm_nt_bf16_bf16_storage.json</a></td><td>gemm_nt_bf16_bf16_storage</td><td>gemm</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_nt_bf16_bf16_storage_native.json">version/v8/kernel_maps/gemm_nt_bf16_bf16_storage_native.json</a></td><td>gemm_nt_bf16_bf16_storage_native</td><td>gemm</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_nt_bf16_bf16_storage_row_range.json">version/v8/kernel_maps/gemm_nt_bf16_bf16_storage_row_range.json</a></td><td>gemm_nt_bf16_bf16_storage_row_range</td><td>gemm</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_nt_bf16_native.json">version/v8/kernel_maps/gemm_nt_bf16_native.json</a></td><td>gemm_nt_bf16_native</td><td>gemm</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_nt_bf16_native_bf16_storage.json">version/v8/kernel_maps/gemm_nt_bf16_native_bf16_storage.json</a></td><td>gemm_nt_bf16_native_bf16_storage</td><td>gemm</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_nt_bf16_prefill_shape_safe_bf16_storage.json">version/v8/kernel_maps/gemm_nt_bf16_prefill_shape_safe_bf16_storage.json</a></td><td>gemm_nt_bf16_prefill_shape_safe_bf16_storage</td><td>gemm</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_nt_bf16_prefill_shape_safe_bf16_storage_native.json">version/v8/kernel_maps/gemm_nt_bf16_prefill_shape_safe_bf16_storage_native.json</a></td><td>gemm_nt_bf16_prefill_shape_safe_bf16_storage_native</td><td>gemm</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage.json">version/v8/kernel_maps/gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage.json</a></td><td>gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage</td><td>gemm</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_nt_bf16_pytorch_onednn_brgemm_bf16_storage.json">version/v8/kernel_maps/gemm_nt_bf16_pytorch_onednn_brgemm_bf16_storage.json</a></td><td>gemm_nt_bf16_pytorch_onednn_brgemm_bf16_storage</td><td>gemm</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_nt_bf16_row_range.json">version/v8/kernel_maps/gemm_nt_bf16_row_range.json</a></td><td>gemm_nt_bf16_row_range</td><td>gemm</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_nt_f16.json">version/v8/kernel_maps/gemm_nt_f16.json</a></td><td>gemm_nt_f16</td><td>gemm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_nt_f16_clipped.json">version/v8/kernel_maps/gemm_nt_f16_clipped.json</a></td><td>gemm_nt_f16_clipped</td><td>gemm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_nt_f16_clipped_n8.json">version/v8/kernel_maps/gemm_nt_f16_clipped_n8.json</a></td><td>gemm_nt_f16_clipped_n8</td><td>gemm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_nt_f16_fp32_input.json">version/v8/kernel_maps/gemm_nt_f16_fp32_input.json</a></td><td>gemm_nt_f16_fp32_input</td><td>gemm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_nt_f32_llama_production.json">version/v8/kernel_maps/gemm_nt_f32_llama_production.json</a></td><td>gemm_nt_f32_llama_production</td><td>gemm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_nt_f32_llama_production_native.json">version/v8/kernel_maps/gemm_nt_f32_llama_production_native.json</a></td><td>gemm_nt_f32_llama_production_native</td><td>gemm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_nt_f32_llama_production_output_range.json">version/v8/kernel_maps/gemm_nt_f32_llama_production_output_range.json</a></td><td>gemm_nt_f32_llama_production_output_range</td><td>gemm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_nt_fp32_exact.json">version/v8/kernel_maps/gemm_nt_fp32_exact.json</a></td><td>gemm_nt_fp32_exact</td><td>gemm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_nt_q4_0.json">version/v8/kernel_maps/gemm_nt_q4_0.json</a></td><td>gemm_nt_q4_0</td><td>gemm</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_nt_q4_1.json">version/v8/kernel_maps/gemm_nt_q4_1.json</a></td><td>gemm_nt_q4_1</td><td>gemm</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
@@ -2766,6 +2849,11 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_q8_0_backward.json">version/v8/kernel_maps/gemm_q8_0_backward.json</a></td><td>gemm_q8_0_backward</td><td>gemm_q8_0_backward</td><td>quantized</td><td>declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_q8_0_q8_0_m2n4.json">version/v8/kernel_maps/gemm_q8_0_q8_0_m2n4.json</a></td><td>gemm_q8_0_q8_0_m2n4</td><td>gemm</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_q8_0_q8_0_m2n4_strided.json">version/v8/kernel_maps/gemm_q8_0_q8_0_m2n4_strided.json</a></td><td>gemm_q8_0_q8_0_m2n4_strided</td><td>gemm</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_swiglu_fused.json">version/v8/kernel_maps/gemm_swiglu_fused.json</a></td><td>gemm_swiglu_fused</td><td>gemm_swiglu</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_tn_avx512.json">version/v8/kernel_maps/gemm_tn_avx512.json</a></td><td>gemm_tn_avx512</td><td>gemm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_tn_bf16.json">version/v8/kernel_maps/gemm_tn_bf16.json</a></td><td>gemm_tn_bf16</td><td>gemm</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_tn_blocked.json">version/v8/kernel_maps/gemm_tn_blocked.json</a></td><td>gemm_tn_blocked</td><td>gemm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemm_tn_parallel.json">version/v8/kernel_maps/gemm_tn_parallel.json</a></td><td>gemm_tn_parallel</td><td>gemm</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemma4_final_logit_softcap_forward.json">version/v8/kernel_maps/gemma4_final_logit_softcap_forward.json</a></td><td>gemma4_final_logit_softcap_forward</td><td>final_logit_softcap</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemma4_per_layer_embed_forward.json">version/v8/kernel_maps/gemma4_per_layer_embed_forward.json</a></td><td>gemma4_per_layer_embed_forward</td><td>gemma4_per_layer_embed</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemma4_per_layer_prepare_bf16_forward.json">version/v8/kernel_maps/gemma4_per_layer_prepare_bf16_forward.json</a></td><td>gemma4_per_layer_prepare_bf16_forward</td><td>gemma4_per_layer_prepare</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
@@ -2775,6 +2863,12 @@
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemma4_vision_projector_prep_forward.json">version/v8/kernel_maps/gemma4_vision_projector_prep_forward.json</a></td><td>gemma4_vision_projector_prep_forward</td><td>projector_prep</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemv_bf16.json">version/v8/kernel_maps/gemv_bf16.json</a></td><td>gemv_bf16</td><td>gemv</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemv_bf16_bf16_storage.json">version/v8/kernel_maps/gemv_bf16_bf16_storage.json</a></td><td>gemv_bf16_bf16_storage</td><td>gemv</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemv_bf16_bf16_storage_native.json">version/v8/kernel_maps/gemv_bf16_bf16_storage_native.json</a></td><td>gemv_bf16_bf16_storage_native</td><td>gemv</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemv_bf16_native.json">version/v8/kernel_maps/gemv_bf16_native.json</a></td><td>gemv_bf16_native</td><td>gemv</td><td>bf16-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemv_f16.json">version/v8/kernel_maps/gemv_f16.json</a></td><td>gemv_f16</td><td>gemv</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemv_f16_backward.json">version/v8/kernel_maps/gemv_f16_backward.json</a></td><td>gemv_f16_backward</td><td>gemv_backward</td><td>fp32-tagged</td><td>declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemv_f16_backward_ref.json">version/v8/kernel_maps/gemv_f16_backward_ref.json</a></td><td>gemv_f16_backward_ref</td><td>gemv_backward</td><td>fp32-tagged</td><td>declared</td><td>registered</td></tr>
+<tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemv_f16_ref.json">version/v8/kernel_maps/gemv_f16_ref.json</a></td><td>gemv_f16_ref</td><td>gemv</td><td>fp32-tagged</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemv_fused_q5_0_bias.json">version/v8/kernel_maps/gemv_fused_q5_0_bias.json</a></td><td>gemv_fused_q5_0_bias</td><td>fused_linear_bias</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemv_fused_q5_0_bias_parallel_omp.json">version/v8/kernel_maps/gemv_fused_q5_0_bias_parallel_omp.json</a></td><td>gemv_fused_q5_0_bias_parallel_omp</td><td>fused_linear_bias</td><td>quantized</td><td>not declared</td><td>registered</td></tr>
 <tr><td><a href="https://github.com/C-Kernel-Engine/C-Kernel-Engine/blob/main/version/v8/kernel_maps/gemv_fused_q8_0_bias.json">version/v8/kernel_maps/gemv_fused_q8_0_bias.json</a></td><td>gemv_fused_q8_0_bias</td><td>fused_linear_bias</td><td>quantized</td><td>not declared</td><td>registered</td></tr>

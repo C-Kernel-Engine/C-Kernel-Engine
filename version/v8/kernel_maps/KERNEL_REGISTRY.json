@@ -5,7 +5,7 @@
     "generated_by": "ck_run_v8.py",
     "source_dir": "version/v8/kernel_maps",
     "counts": {
-      "total": 1112,
+      "total": 1157,
       "by_op": {
         "activation_train_bf16_backward": 1,
         "activation_train_bf16_forward": 1,
@@ -149,6 +149,7 @@
         "concat_flat_f32_checked": 2,
         "concat_i32_checked": 1,
         "conv1d_token_major_bf16_checked": 2,
+        "convert": 4,
         "copy_i32_span_checked": 1,
         "copy_last_logits": 1,
         "copy_last_row_checked": 1,
@@ -214,10 +215,11 @@
         "gelu_erf": 1,
         "gelu_erf_backward_checked": 2,
         "gelu_tanh_mul_f32_checked": 1,
-        "gemm": 76,
-        "gemm_backward": 1,
+        "gemm": 106,
+        "gemm_backward": 2,
         "gemm_backward_bf16_mixed": 1,
         "gemm_backward_input_accum64_f32": 1,
+        "gemm_gelu": 1,
         "gemm_nt": 19,
         "gemm_q4_0_backward": 1,
         "gemm_q4_1_backward": 1,
@@ -225,10 +227,13 @@
         "gemm_q5_0_backward": 1,
         "gemm_q5_1_backward": 1,
         "gemm_q8_0_backward": 1,
+        "gemm_relu": 1,
+        "gemm_silu": 1,
+        "gemm_swiglu": 1,
         "gemma4_per_layer_embed": 1,
         "gemma4_per_layer_prepare": 4,
-        "gemv": 50,
-        "gemv_backward": 12,
+        "gemv": 54,
+        "gemv_backward": 14,
         "gqa_mix_l2_bf16_checked": 1,
         "gqa_relative_sink_checked": 3,
         "gradient_accumulate": 1,
@@ -56981,6 +56986,105 @@
       "_source_file": "ck_fp16_to_fp32_2d.json"
     },
     {
+      "id": "ck_fp16_to_fp32_avx",
+      "op": "convert",
+      "operation_interface": "convert.none.fp16.fp32.int.v1",
+      "variant": "ck_fp16_to_fp32_avx",
+      "description": "Diagnostic generated replay.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_fp16_to_fp32_avx",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp16",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "src",
+          "dtype": "fp16",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "dst",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "n"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_fp16_to_fp32_avx",
+        "c_declaration": "void ck_fp16_to_fp32_avx(const uint16_t *src, float *dst, int n);",
+        "sources": [
+          "src/kernels/fp16_convert.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "src",
+            "cast": "const uint16_t *",
+            "source": "activation:src",
+            "ports": [
+              "input:src"
+            ]
+          },
+          {
+            "name": "dst",
+            "cast": "float *",
+            "source": "output:dst",
+            "ports": [
+              "output:dst"
+            ]
+          },
+          {
+            "name": "n",
+            "source": "dim:n"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[ck_fp16_to_fp32_avx]"
+      },
+      "name": "ck_fp16_to_fp32_avx",
+      "_source_file": "ck_fp16_to_fp32_avx.json"
+    },
+    {
       "id": "ck_fp16_to_fp32_row",
       "op": "cast",
       "operation_interface": "cast.vector.fp16.fp32.v1",
@@ -57190,6 +57294,105 @@
       },
       "name": "ck_fp32_to_fp16_2d",
       "_source_file": "ck_fp32_to_fp16_2d.json"
+    },
+    {
+      "id": "ck_fp32_to_fp16_avx",
+      "op": "convert",
+      "operation_interface": "convert.none.fp32.fp16.int.v1",
+      "variant": "ck_fp32_to_fp16_avx",
+      "description": "Diagnostic generated replay.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "ck_fp32_to_fp16_avx",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp16"
+      },
+      "inputs": [
+        {
+          "name": "src",
+          "dtype": "fp32",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "dst",
+          "dtype": "fp16",
+          "shape": [
+            "n"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "n"
+      ],
+      "params": [],
+      "impl": {
+        "function": "ck_fp32_to_fp16_avx",
+        "c_declaration": "void ck_fp32_to_fp16_avx(const float *src, uint16_t *dst, int n);",
+        "sources": [
+          "src/kernels/fp16_convert.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "src",
+            "cast": "const float *",
+            "source": "activation:src",
+            "ports": [
+              "input:src"
+            ]
+          },
+          {
+            "name": "dst",
+            "cast": "uint16_t *",
+            "source": "output:dst",
+            "ports": [
+              "output:dst"
+            ]
+          },
+          {
+            "name": "n",
+            "source": "dim:n"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[ck_fp32_to_fp16_avx]"
+      },
+      "name": "ck_fp32_to_fp16_avx",
+      "_source_file": "ck_fp32_to_fp16_avx.json"
     },
     {
       "id": "ck_fp32_to_fp16_row",
@@ -60676,6 +60879,204 @@
       },
       "name": "conv1d_token_major_bf16_packed_checked",
       "_source_file": "conv1d_token_major_bf16_packed_checked.json"
+    },
+    {
+      "id": "convert_f16_to_f32",
+      "op": "convert",
+      "operation_interface": "convert.none.fp16.fp32.size.v1",
+      "variant": "convert_f16_to_f32",
+      "description": "Diagnostic generated replay.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "convert_f16_to_f32",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp16",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "src",
+          "dtype": "fp16",
+          "shape": [
+            "count"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "dst",
+          "dtype": "fp32",
+          "shape": [
+            "count"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "count"
+      ],
+      "params": [],
+      "impl": {
+        "function": "convert_f16_to_f32",
+        "c_declaration": "void convert_f16_to_f32(float *dst, const uint16_t *src, size_t count);",
+        "sources": [
+          "src/kernels/gemm_kernels_f16.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "dst",
+            "cast": "float *",
+            "source": "output:dst",
+            "ports": [
+              "output:dst"
+            ]
+          },
+          {
+            "name": "src",
+            "cast": "const uint16_t *",
+            "source": "activation:src",
+            "ports": [
+              "input:src"
+            ]
+          },
+          {
+            "name": "count",
+            "source": "dim:count"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[convert_f16_to_f32]"
+      },
+      "name": "convert_f16_to_f32",
+      "_source_file": "convert_f16_to_f32.json"
+    },
+    {
+      "id": "convert_f32_to_f16",
+      "op": "convert",
+      "operation_interface": "convert.none.fp32.fp16.size.v1",
+      "variant": "convert_f32_to_f16",
+      "description": "Diagnostic generated replay.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "convert_f32_to_f16",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "none",
+        "activation": "fp32",
+        "output": "fp16"
+      },
+      "inputs": [
+        {
+          "name": "src",
+          "dtype": "fp32",
+          "shape": [
+            "count"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "dst",
+          "dtype": "fp16",
+          "shape": [
+            "count"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [],
+      "scratch": [],
+      "dims": [
+        "count"
+      ],
+      "params": [],
+      "impl": {
+        "function": "convert_f32_to_f16",
+        "c_declaration": "void convert_f32_to_f16(uint16_t *dst, const float *src, size_t count);",
+        "sources": [
+          "src/kernels/gemm_kernels_f16.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "dst",
+            "cast": "uint16_t *",
+            "source": "output:dst",
+            "ports": [
+              "output:dst"
+            ]
+          },
+          {
+            "name": "src",
+            "cast": "const float *",
+            "source": "activation:src",
+            "ports": [
+              "input:src"
+            ]
+          },
+          {
+            "name": "count",
+            "source": "dim:count"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[convert_f32_to_f16]"
+      },
+      "name": "convert_f32_to_f16",
+      "_source_file": "convert_f32_to_f16.json"
     },
     {
       "id": "copy_i32_span_checked",
@@ -82373,6 +82774,160 @@
       "_source_file": "gelu_tanh_mul_f32_checked.json"
     },
     {
+      "id": "gemm_avx512_parallel",
+      "op": "gemm",
+      "operation_interface": "gemm.fp32.fp32.fp32.nt.v1",
+      "variant": "gemm_avx512_parallel",
+      "description": "Diagnostic generated replay.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_avx512_parallel",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "A",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B",
+          "dtype": "fp32",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_avx512_parallel",
+        "c_declaration": "void gemm_avx512_parallel(const float *A, const float *B, const float *bias, float *C, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "A",
+            "cast": "const float *",
+            "source": "activation:A",
+            "ports": [
+              "input:A"
+            ]
+          },
+          {
+            "name": "B",
+            "cast": "const float *",
+            "source": "weight:B",
+            "ports": [
+              "weight:B"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "C",
+            "cast": "float *",
+            "source": "output:C",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemm_avx512_parallel]"
+      },
+      "name": "gemm_avx512_parallel",
+      "_source_file": "gemm_avx512_parallel.json"
+    },
+    {
       "id": "gemm_backward_bf16_mixed",
       "op": "gemm_backward_bf16_mixed",
       "operation_interface": "gemm_backward_bf16_mixed.v1",
@@ -82844,6 +83399,620 @@
       "_source_file": "gemm_backward_input_accum64_f32.json"
     },
     {
+      "id": "gemm_bf16_fp32out",
+      "op": "gemm",
+      "operation_interface": "gemm.bf16.bf16.fp32.nt.v1",
+      "variant": "gemm_bf16_fp32out",
+      "description": "Diagnostic generated replay.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_bf16_fp32out",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "bf16",
+        "activation": "bf16",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "A",
+          "dtype": "bf16",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B",
+          "dtype": "bf16",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_bf16_fp32out",
+        "c_declaration": "void gemm_bf16_fp32out(const uint16_t *A, const uint16_t *B, const float *bias, float *C, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_bf16.c",
+          "src/ckernel_strict.c",
+          "src/ck_threadpool.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "A",
+            "cast": "const uint16_t *",
+            "source": "activation:A",
+            "ports": [
+              "input:A"
+            ]
+          },
+          {
+            "name": "B",
+            "cast": "const uint16_t *",
+            "source": "weight:B",
+            "ports": [
+              "weight:B"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "C",
+            "cast": "float *",
+            "source": "output:C",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemm_bf16_fp32out]"
+      },
+      "name": "gemm_bf16_fp32out",
+      "_source_file": "gemm_bf16_fp32out.json"
+    },
+    {
+      "id": "gemm_bias_gelu_fused",
+      "op": "gemm_gelu",
+      "operation_interface": "gemm_gelu.fp32.fp32.fp32.nt.v1",
+      "variant": "gemm_bias_gelu_fused",
+      "description": "Diagnostic generated replay. QuickGELU uses a sigmoid slope of 1.702.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_bias_gelu_fused",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "A",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B",
+          "dtype": "fp32",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_bias_gelu_fused",
+        "c_declaration": "void gemm_bias_gelu_fused(const float *A, const float *B, const float *bias, float *C, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_fused_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "A",
+            "cast": "const float *",
+            "source": "activation:A",
+            "ports": [
+              "input:A"
+            ]
+          },
+          {
+            "name": "B",
+            "cast": "const float *",
+            "source": "weight:B",
+            "ports": [
+              "weight:B"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "C",
+            "cast": "float *",
+            "source": "output:C",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemm_bias_gelu_fused]"
+      },
+      "name": "gemm_bias_gelu_fused",
+      "_source_file": "gemm_bias_gelu_fused.json"
+    },
+    {
+      "id": "gemm_bias_relu_fused",
+      "op": "gemm_relu",
+      "operation_interface": "gemm_relu.fp32.fp32.fp32.nt.v1",
+      "variant": "gemm_bias_relu_fused",
+      "description": "Diagnostic generated replay.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_bias_relu_fused",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "A",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B",
+          "dtype": "fp32",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_bias_relu_fused",
+        "c_declaration": "void gemm_bias_relu_fused(const float *A, const float *B, const float *bias, float *C, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_fused_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "A",
+            "cast": "const float *",
+            "source": "activation:A",
+            "ports": [
+              "input:A"
+            ]
+          },
+          {
+            "name": "B",
+            "cast": "const float *",
+            "source": "weight:B",
+            "ports": [
+              "weight:B"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "C",
+            "cast": "float *",
+            "source": "output:C",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemm_bias_relu_fused]"
+      },
+      "name": "gemm_bias_relu_fused",
+      "_source_file": "gemm_bias_relu_fused.json"
+    },
+    {
+      "id": "gemm_bias_silu_fused",
+      "op": "gemm_silu",
+      "operation_interface": "gemm_silu.fp32.fp32.fp32.nt.v1",
+      "variant": "gemm_bias_silu_fused",
+      "description": "Diagnostic generated replay.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_bias_silu_fused",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "A",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B",
+          "dtype": "fp32",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_bias_silu_fused",
+        "c_declaration": "void gemm_bias_silu_fused(const float *A, const float *B, const float *bias, float *C, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_fused_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "A",
+            "cast": "const float *",
+            "source": "activation:A",
+            "ports": [
+              "input:A"
+            ]
+          },
+          {
+            "name": "B",
+            "cast": "const float *",
+            "source": "weight:B",
+            "ports": [
+              "weight:B"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "C",
+            "cast": "float *",
+            "source": "output:C",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemm_bias_silu_fused]"
+      },
+      "name": "gemm_bias_silu_fused",
+      "_source_file": "gemm_bias_silu_fused.json"
+    },
+    {
       "id": "gemm_blocked_serial",
       "op": "gemm",
       "variant": "fp32_nt",
@@ -82982,6 +84151,2333 @@
       "notes": "General matrix multiplication: C = A @ B^T + bias. This is the 'nt' variant; weights are stored as [N, K]. Used for projection layers in transformer blocks.",
       "name": "gemm_blocked_serial",
       "_source_file": "gemm_blocked_serial.json"
+    },
+    {
+      "id": "gemm_blocked_serial_bf16",
+      "op": "gemm",
+      "operation_interface": "gemm.bf16.bf16.bf16.nt.v1",
+      "variant": "gemm_blocked_serial_bf16",
+      "description": "Diagnostic generated replay.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_blocked_serial_bf16",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "bf16",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "A",
+          "dtype": "bf16",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "bf16",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B",
+          "dtype": "bf16",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "bf16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_blocked_serial_bf16",
+        "c_declaration": "void gemm_blocked_serial_bf16(const uint16_t *A, const uint16_t *B, const uint16_t *bias, uint16_t *C, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_bf16.c",
+          "src/ckernel_strict.c",
+          "src/ck_threadpool.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "A",
+            "cast": "const uint16_t *",
+            "source": "activation:A",
+            "ports": [
+              "input:A"
+            ]
+          },
+          {
+            "name": "B",
+            "cast": "const uint16_t *",
+            "source": "weight:B",
+            "ports": [
+              "weight:B"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const uint16_t *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "C",
+            "cast": "uint16_t *",
+            "source": "output:C",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemm_blocked_serial_bf16]"
+      },
+      "name": "gemm_blocked_serial_bf16",
+      "_source_file": "gemm_blocked_serial_bf16.json"
+    },
+    {
+      "id": "gemm_f16",
+      "op": "gemm",
+      "operation_interface": "gemm.fp16.fp32.fp32.nt.v1",
+      "variant": "gemm_f16",
+      "description": "Diagnostic generated replay.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_f16",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp16",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "X",
+          "dtype": "fp32",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "Y",
+          "dtype": "fp32",
+          "shape": [
+            "N",
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W",
+          "dtype": "fp16",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_f16",
+        "c_declaration": "void gemm_f16(float *Y, const uint16_t *W, const float *X, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_f16.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "Y",
+            "cast": "float *",
+            "source": "output:Y",
+            "ports": [
+              "output:Y"
+            ]
+          },
+          {
+            "name": "W",
+            "cast": "const uint16_t *",
+            "source": "weight:W",
+            "ports": [
+              "weight:W"
+            ]
+          },
+          {
+            "name": "X",
+            "cast": "const float *",
+            "source": "activation:X",
+            "ports": [
+              "input:X"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemm_f16]"
+      },
+      "name": "gemm_f16",
+      "_source_file": "gemm_f16.json"
+    },
+    {
+      "id": "gemm_f16_backward",
+      "op": "gemm_backward",
+      "operation_interface": "gemm_backward.fp16.fp32.fp32.nt.v1",
+      "variant": "gemm_f16_backward",
+      "description": "Diagnostic generated replay.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_f16_backward",
+        "phases": [
+          "backward"
+        ]
+      },
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "quant": {
+        "weight": "fp16",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "dY",
+          "dtype": "fp32",
+          "shape": [
+            "N",
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "dX",
+          "dtype": "fp32",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W",
+          "dtype": "fp16",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_f16_backward",
+        "c_declaration": "void gemm_f16_backward(float *dX, const uint16_t *W, const float *dY, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_f16.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "dX",
+            "cast": "float *",
+            "source": "output:dX",
+            "ports": [
+              "output:dX"
+            ]
+          },
+          {
+            "name": "W",
+            "cast": "const uint16_t *",
+            "source": "weight:W",
+            "ports": [
+              "weight:W"
+            ]
+          },
+          {
+            "name": "dY",
+            "cast": "const float *",
+            "source": "activation:dY",
+            "ports": [
+              "input:dY"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemm_f16_backward]"
+      },
+      "name": "gemm_f16_backward",
+      "_source_file": "gemm_f16_backward.json"
+    },
+    {
+      "id": "gemm_f16_ref",
+      "op": "gemm",
+      "operation_interface": "gemm.fp16.fp32.fp32.nt.v1",
+      "variant": "gemm_f16_ref",
+      "description": "Diagnostic generated replay.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_f16_ref",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp16",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "X",
+          "dtype": "fp32",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "Y",
+          "dtype": "fp32",
+          "shape": [
+            "N",
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W",
+          "dtype": "fp16",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_f16_ref",
+        "c_declaration": "void gemm_f16_ref(float *Y, const uint16_t *W, const float *X, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_f16.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "Y",
+            "cast": "float *",
+            "source": "output:Y",
+            "ports": [
+              "output:Y"
+            ]
+          },
+          {
+            "name": "W",
+            "cast": "const uint16_t *",
+            "source": "weight:W",
+            "ports": [
+              "weight:W"
+            ]
+          },
+          {
+            "name": "X",
+            "cast": "const float *",
+            "source": "activation:X",
+            "ports": [
+              "input:X"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemm_f16_ref]"
+      },
+      "name": "gemm_f16_ref",
+      "_source_file": "gemm_f16_ref.json"
+    },
+    {
+      "id": "gemm_fine_grained_parallel",
+      "op": "gemm",
+      "operation_interface": "gemm.fp32.fp32.fp32.nt.v1",
+      "variant": "gemm_fine_grained_parallel",
+      "description": "Diagnostic generated replay.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_fine_grained_parallel",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "A",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B",
+          "dtype": "fp32",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_fine_grained_parallel",
+        "c_declaration": "void gemm_fine_grained_parallel(const float *A, const float *B, const float *bias, float *C, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "A",
+            "cast": "const float *",
+            "source": "activation:A",
+            "ports": [
+              "input:A"
+            ]
+          },
+          {
+            "name": "B",
+            "cast": "const float *",
+            "source": "weight:B",
+            "ports": [
+              "weight:B"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "C",
+            "cast": "float *",
+            "source": "output:C",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemm_fine_grained_parallel]"
+      },
+      "name": "gemm_fine_grained_parallel",
+      "_source_file": "gemm_fine_grained_parallel.json"
+    },
+    {
+      "id": "gemm_microkernel",
+      "op": "gemm",
+      "operation_interface": "gemm.fp32.fp32.fp32.transpose_flag.v1",
+      "variant": "gemm_microkernel",
+      "description": "Diagnostic generated replay. B is [N,K] when B_transposed is set and [K,N] otherwise.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_microkernel",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "A",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B",
+          "dtype": "fp32",
+          "shape": [
+            "N * K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K",
+        "B_transposed"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_microkernel",
+        "c_declaration": "void gemm_microkernel(const float *A, const float *B, float *C, int M, int N, int K, int B_transposed);",
+        "sources": [
+          "src/kernels/gemm_microkernel.c",
+          "src/cpu_features.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "A",
+            "cast": "const float *",
+            "source": "activation:A",
+            "ports": [
+              "input:A"
+            ]
+          },
+          {
+            "name": "B",
+            "cast": "const float *",
+            "source": "weight:B",
+            "ports": [
+              "weight:B"
+            ]
+          },
+          {
+            "name": "C",
+            "cast": "float *",
+            "source": "output:C",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          },
+          {
+            "name": "B_transposed",
+            "source": "dim:B_transposed"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemm_microkernel]"
+      },
+      "name": "gemm_microkernel",
+      "_source_file": "gemm_microkernel.json"
+    },
+    {
+      "id": "gemm_microkernel_blocked",
+      "op": "gemm",
+      "operation_interface": "gemm.fp32.fp32.fp32.nn_nobias.v1",
+      "variant": "gemm_microkernel_blocked",
+      "description": "Diagnostic generated replay.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_microkernel_blocked",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "A",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B",
+          "dtype": "fp32",
+          "shape": [
+            "K",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_microkernel_blocked",
+        "c_declaration": "void gemm_microkernel_blocked(const float *A, const float *B, float *C, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_microkernel.c",
+          "src/cpu_features.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "A",
+            "cast": "const float *",
+            "source": "activation:A",
+            "ports": [
+              "input:A"
+            ]
+          },
+          {
+            "name": "B",
+            "cast": "const float *",
+            "source": "weight:B",
+            "ports": [
+              "weight:B"
+            ]
+          },
+          {
+            "name": "C",
+            "cast": "float *",
+            "source": "output:C",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemm_microkernel_blocked]"
+      },
+      "name": "gemm_microkernel_blocked",
+      "_source_file": "gemm_microkernel_blocked.json"
+    },
+    {
+      "id": "gemm_microkernel_blocked_bt",
+      "op": "gemm",
+      "operation_interface": "gemm.fp32.fp32.fp32.nt_nobias.v1",
+      "variant": "gemm_microkernel_blocked_bt",
+      "description": "Diagnostic generated replay.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_microkernel_blocked_bt",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "A",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B",
+          "dtype": "fp32",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_microkernel_blocked_bt",
+        "c_declaration": "void gemm_microkernel_blocked_bt(const float *A, const float *B, float *C, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_microkernel.c",
+          "src/cpu_features.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "A",
+            "cast": "const float *",
+            "source": "activation:A",
+            "ports": [
+              "input:A"
+            ]
+          },
+          {
+            "name": "B",
+            "cast": "const float *",
+            "source": "weight:B",
+            "ports": [
+              "weight:B"
+            ]
+          },
+          {
+            "name": "C",
+            "cast": "float *",
+            "source": "output:C",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemm_microkernel_blocked_bt]"
+      },
+      "name": "gemm_microkernel_blocked_bt",
+      "_source_file": "gemm_microkernel_blocked_bt.json"
+    },
+    {
+      "id": "gemm_microkernel_packed",
+      "op": "gemm",
+      "operation_interface": "gemm.fp32.fp32.fp32.nn_nobias.v1",
+      "variant": "gemm_microkernel_packed",
+      "description": "Diagnostic generated replay.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_microkernel_packed",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "A",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B",
+          "dtype": "fp32",
+          "shape": [
+            "K",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_microkernel_packed",
+        "c_declaration": "void gemm_microkernel_packed(const float *A, const float *B, float *C, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_microkernel.c",
+          "src/cpu_features.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "A",
+            "cast": "const float *",
+            "source": "activation:A",
+            "ports": [
+              "input:A"
+            ]
+          },
+          {
+            "name": "B",
+            "cast": "const float *",
+            "source": "weight:B",
+            "ports": [
+              "weight:B"
+            ]
+          },
+          {
+            "name": "C",
+            "cast": "float *",
+            "source": "output:C",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemm_microkernel_packed]"
+      },
+      "name": "gemm_microkernel_packed",
+      "_source_file": "gemm_microkernel_packed.json"
+    },
+    {
+      "id": "gemm_naive_parallel",
+      "op": "gemm",
+      "operation_interface": "gemm.fp32.fp32.fp32.nt.v1",
+      "variant": "gemm_naive_parallel",
+      "description": "Diagnostic generated replay.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_naive_parallel",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "A",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B",
+          "dtype": "fp32",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_naive_parallel",
+        "c_declaration": "void gemm_naive_parallel(const float *A, const float *B, const float *bias, float *C, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "A",
+            "cast": "const float *",
+            "source": "activation:A",
+            "ports": [
+              "input:A"
+            ]
+          },
+          {
+            "name": "B",
+            "cast": "const float *",
+            "source": "weight:B",
+            "ports": [
+              "weight:B"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "C",
+            "cast": "float *",
+            "source": "output:C",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemm_naive_parallel]"
+      },
+      "name": "gemm_naive_parallel",
+      "_source_file": "gemm_naive_parallel.json"
+    },
+    {
+      "id": "gemm_nn_avx512",
+      "op": "gemm",
+      "operation_interface": "gemm.fp32.fp32.fp32.nn.v1",
+      "variant": "gemm_nn_avx512",
+      "description": "Diagnostic generated replay.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_nn_avx512",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "A",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B",
+          "dtype": "fp32",
+          "shape": [
+            "K",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_nn_avx512",
+        "c_declaration": "void gemm_nn_avx512(const float *A, const float *B, const float *bias, float *C, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "A",
+            "cast": "const float *",
+            "source": "activation:A",
+            "ports": [
+              "input:A"
+            ]
+          },
+          {
+            "name": "B",
+            "cast": "const float *",
+            "source": "weight:B",
+            "ports": [
+              "weight:B"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "C",
+            "cast": "float *",
+            "source": "output:C",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemm_nn_avx512]"
+      },
+      "name": "gemm_nn_avx512",
+      "_source_file": "gemm_nn_avx512.json"
+    },
+    {
+      "id": "gemm_nn_avx512_probe",
+      "op": "gemm",
+      "operation_interface": "gemm.fp32.fp32.fp32.nn.v1",
+      "variant": "gemm_nn_avx512_probe",
+      "description": "Diagnostic generated replay.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_nn_avx512_probe",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "A",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B",
+          "dtype": "fp32",
+          "shape": [
+            "K",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_nn_avx512_probe",
+        "c_declaration": "void gemm_nn_avx512_probe(const float *A, const float *B, const float *bias, float *C, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "A",
+            "cast": "const float *",
+            "source": "activation:A",
+            "ports": [
+              "input:A"
+            ]
+          },
+          {
+            "name": "B",
+            "cast": "const float *",
+            "source": "weight:B",
+            "ports": [
+              "weight:B"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "C",
+            "cast": "float *",
+            "source": "output:C",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemm_nn_avx512_probe]"
+      },
+      "name": "gemm_nn_avx512_probe",
+      "_source_file": "gemm_nn_avx512_probe.json"
+    },
+    {
+      "id": "gemm_nn_bf16",
+      "op": "gemm",
+      "operation_interface": "gemm.bf16.bf16.bf16.nn.v1",
+      "variant": "gemm_nn_bf16",
+      "description": "Diagnostic generated replay.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_nn_bf16",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "bf16",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "A",
+          "dtype": "bf16",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "bf16",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B",
+          "dtype": "bf16",
+          "shape": [
+            "K",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "bf16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_nn_bf16",
+        "c_declaration": "void gemm_nn_bf16(const uint16_t *A, const uint16_t *B, const uint16_t *bias, uint16_t *C, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_bf16.c",
+          "src/ckernel_strict.c",
+          "src/ck_threadpool.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "A",
+            "cast": "const uint16_t *",
+            "source": "activation:A",
+            "ports": [
+              "input:A"
+            ]
+          },
+          {
+            "name": "B",
+            "cast": "const uint16_t *",
+            "source": "weight:B",
+            "ports": [
+              "weight:B"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const uint16_t *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "C",
+            "cast": "uint16_t *",
+            "source": "output:C",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemm_nn_bf16]"
+      },
+      "name": "gemm_nn_bf16",
+      "_source_file": "gemm_nn_bf16.json"
+    },
+    {
+      "id": "gemm_nn_blocked",
+      "op": "gemm",
+      "operation_interface": "gemm.fp32.fp32.fp32.nn.v1",
+      "variant": "gemm_nn_blocked",
+      "description": "Diagnostic generated replay.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_nn_blocked",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "A",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B",
+          "dtype": "fp32",
+          "shape": [
+            "K",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_nn_blocked",
+        "c_declaration": "void gemm_nn_blocked(const float *A, const float *B, const float *bias, float *C, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "A",
+            "cast": "const float *",
+            "source": "activation:A",
+            "ports": [
+              "input:A"
+            ]
+          },
+          {
+            "name": "B",
+            "cast": "const float *",
+            "source": "weight:B",
+            "ports": [
+              "weight:B"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "C",
+            "cast": "float *",
+            "source": "output:C",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemm_nn_blocked]"
+      },
+      "name": "gemm_nn_blocked",
+      "_source_file": "gemm_nn_blocked.json"
+    },
+    {
+      "id": "gemm_nn_parallel",
+      "op": "gemm",
+      "operation_interface": "gemm.fp32.fp32.fp32.nn.v1",
+      "variant": "gemm_nn_parallel",
+      "description": "Diagnostic generated replay.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_nn_parallel",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "A",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B",
+          "dtype": "fp32",
+          "shape": [
+            "K",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_nn_parallel",
+        "c_declaration": "void gemm_nn_parallel(const float *A, const float *B, const float *bias, float *C, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "A",
+            "cast": "const float *",
+            "source": "activation:A",
+            "ports": [
+              "input:A"
+            ]
+          },
+          {
+            "name": "B",
+            "cast": "const float *",
+            "source": "weight:B",
+            "ports": [
+              "weight:B"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "C",
+            "cast": "float *",
+            "source": "output:C",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemm_nn_parallel]"
+      },
+      "name": "gemm_nn_parallel",
+      "_source_file": "gemm_nn_parallel.json"
+    },
+    {
+      "id": "gemm_nn_simd",
+      "op": "gemm",
+      "operation_interface": "gemm.fp32.fp32.fp32.nn.v1",
+      "variant": "gemm_nn_simd",
+      "description": "Diagnostic generated replay.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_nn_simd",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "A",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B",
+          "dtype": "fp32",
+          "shape": [
+            "K",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_nn_simd",
+        "c_declaration": "void gemm_nn_simd(const float *A, const float *B, const float *bias, float *C, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "A",
+            "cast": "const float *",
+            "source": "activation:A",
+            "ports": [
+              "input:A"
+            ]
+          },
+          {
+            "name": "B",
+            "cast": "const float *",
+            "source": "weight:B",
+            "ports": [
+              "weight:B"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "C",
+            "cast": "float *",
+            "source": "output:C",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemm_nn_simd]"
+      },
+      "name": "gemm_nn_simd",
+      "_source_file": "gemm_nn_simd.json"
     },
     {
       "tests": {
@@ -83348,6 +86844,326 @@
       "_source_file": "gemm_nt_bf16_accurate_storage.json"
     },
     {
+      "id": "gemm_nt_bf16_accurate_storage_native",
+      "op": "gemm",
+      "operation_interface": "gemm.bf16.fp32.fp32.nt_rounded.v1",
+      "variant": "gemm_nt_bf16_accurate_storage",
+      "description": "Diagnostic generated replay. Output is rounded to BF16 and stored in FP32.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_nt_bf16_accurate_storage_native",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "bf16",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "A",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B",
+          "dtype": "bf16",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_nt_bf16_accurate_storage",
+        "c_declaration": "void gemm_nt_bf16_accurate_storage(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_bf16.c",
+          "src/ckernel_strict.c",
+          "src/ck_threadpool.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "A",
+            "cast": "const float *",
+            "source": "activation:A",
+            "ports": [
+              "input:A"
+            ]
+          },
+          {
+            "name": "B",
+            "cast": "const void *",
+            "source": "weight:B",
+            "ports": [
+              "weight:B"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "C",
+            "cast": "float *",
+            "source": "output:C",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemm_nt_bf16_accurate_storage_native]"
+      },
+      "name": "gemm_nt_bf16_accurate_storage_native",
+      "_source_file": "gemm_nt_bf16_accurate_storage_native.json"
+    },
+    {
+      "id": "gemm_nt_bf16_accurate_storage_row_range",
+      "op": "gemm",
+      "operation_interface": "gemm.bf16.fp32.fp32.nt_range_rounded.v1",
+      "variant": "gemm_nt_bf16_accurate_storage_row_range",
+      "description": "Diagnostic generated replay. Only rows [row_begin,row_end) are written. Output is rounded to BF16 and stored in FP32.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_nt_bf16_accurate_storage_row_range",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "bf16",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "A",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B",
+          "dtype": "bf16",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K",
+        "row_begin",
+        "row_end"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_nt_bf16_accurate_storage_row_range",
+        "c_declaration": "void gemm_nt_bf16_accurate_storage_row_range(const float *A, const void *B, const float *bias, float *C, int M, int N, int K, int row_begin, int row_end);",
+        "sources": [
+          "src/kernels/gemm_kernels_bf16.c",
+          "src/ckernel_strict.c",
+          "src/ck_threadpool.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "A",
+            "cast": "const float *",
+            "source": "activation:A",
+            "ports": [
+              "input:A"
+            ]
+          },
+          {
+            "name": "B",
+            "cast": "const void *",
+            "source": "weight:B",
+            "ports": [
+              "weight:B"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "C",
+            "cast": "float *",
+            "source": "output:C",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          },
+          {
+            "name": "row_begin",
+            "source": "dim:row_begin"
+          },
+          {
+            "name": "row_end",
+            "source": "dim:row_end"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemm_nt_bf16_accurate_storage_row_range]"
+      },
+      "name": "gemm_nt_bf16_accurate_storage_row_range",
+      "_source_file": "gemm_nt_bf16_accurate_storage_row_range.json"
+    },
+    {
       "id": "gemm_nt_bf16_amx_bf16_storage",
       "op": "gemm",
       "variant": "bf16_w_fp32_bf16_values_amx_tile32_out",
@@ -83693,6 +87509,481 @@
       "_source_file": "gemm_nt_bf16_bf16_storage.json"
     },
     {
+      "id": "gemm_nt_bf16_bf16_storage_native",
+      "op": "gemm",
+      "operation_interface": "gemm.bf16.fp32.fp32.nt_rounded.v1",
+      "variant": "gemm_nt_bf16_bf16_storage",
+      "description": "Diagnostic generated replay. Output is rounded to BF16 and stored in FP32.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_nt_bf16_bf16_storage_native",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "bf16",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "A",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B",
+          "dtype": "bf16",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_nt_bf16_bf16_storage",
+        "c_declaration": "void gemm_nt_bf16_bf16_storage(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_bf16.c",
+          "src/ckernel_strict.c",
+          "src/ck_threadpool.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "A",
+            "cast": "const float *",
+            "source": "activation:A",
+            "ports": [
+              "input:A"
+            ]
+          },
+          {
+            "name": "B",
+            "cast": "const void *",
+            "source": "weight:B",
+            "ports": [
+              "weight:B"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "C",
+            "cast": "float *",
+            "source": "output:C",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemm_nt_bf16_bf16_storage_native]"
+      },
+      "name": "gemm_nt_bf16_bf16_storage_native",
+      "_source_file": "gemm_nt_bf16_bf16_storage_native.json"
+    },
+    {
+      "id": "gemm_nt_bf16_bf16_storage_row_range",
+      "op": "gemm",
+      "operation_interface": "gemm.bf16.fp32.fp32.nt_range_rounded.v1",
+      "variant": "gemm_nt_bf16_bf16_storage_row_range",
+      "description": "Diagnostic generated replay. Only rows [row_begin,row_end) are written. Output is rounded to BF16 and stored in FP32.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_nt_bf16_bf16_storage_row_range",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "bf16",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "A",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B",
+          "dtype": "bf16",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K",
+        "row_begin",
+        "row_end"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_nt_bf16_bf16_storage_row_range",
+        "c_declaration": "void gemm_nt_bf16_bf16_storage_row_range(const float *A, const void *B, const float *bias, float *C, int M, int N, int K, int row_begin, int row_end);",
+        "sources": [
+          "src/kernels/gemm_kernels_bf16.c",
+          "src/ckernel_strict.c",
+          "src/ck_threadpool.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "A",
+            "cast": "const float *",
+            "source": "activation:A",
+            "ports": [
+              "input:A"
+            ]
+          },
+          {
+            "name": "B",
+            "cast": "const void *",
+            "source": "weight:B",
+            "ports": [
+              "weight:B"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "C",
+            "cast": "float *",
+            "source": "output:C",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          },
+          {
+            "name": "row_begin",
+            "source": "dim:row_begin"
+          },
+          {
+            "name": "row_end",
+            "source": "dim:row_end"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemm_nt_bf16_bf16_storage_row_range]"
+      },
+      "name": "gemm_nt_bf16_bf16_storage_row_range",
+      "_source_file": "gemm_nt_bf16_bf16_storage_row_range.json"
+    },
+    {
+      "id": "gemm_nt_bf16_native",
+      "op": "gemm",
+      "operation_interface": "gemm.bf16.fp32.fp32.nt.v1",
+      "variant": "gemm_nt_bf16",
+      "description": "Diagnostic generated replay.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_nt_bf16_native",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "bf16",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "A",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B",
+          "dtype": "bf16",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_nt_bf16",
+        "c_declaration": "void gemm_nt_bf16(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_bf16.c",
+          "src/ckernel_strict.c",
+          "src/ck_threadpool.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "A",
+            "cast": "const float *",
+            "source": "activation:A",
+            "ports": [
+              "input:A"
+            ]
+          },
+          {
+            "name": "B",
+            "cast": "const void *",
+            "source": "weight:B",
+            "ports": [
+              "weight:B"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "C",
+            "cast": "float *",
+            "source": "output:C",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemm_nt_bf16_native]"
+      },
+      "name": "gemm_nt_bf16_native",
+      "_source_file": "gemm_nt_bf16_native.json"
+    },
+    {
       "id": "gemm_nt_bf16_native_bf16_storage",
       "op": "gemm",
       "physical_contract_version": 1,
@@ -84025,6 +88316,161 @@
       },
       "name": "gemm_nt_bf16_prefill_shape_safe_bf16_storage",
       "_source_file": "gemm_nt_bf16_prefill_shape_safe_bf16_storage.json"
+    },
+    {
+      "id": "gemm_nt_bf16_prefill_shape_safe_bf16_storage_native",
+      "op": "gemm",
+      "operation_interface": "gemm.bf16.fp32.fp32.nt_rounded.v1",
+      "variant": "gemm_nt_bf16_prefill_shape_safe_bf16_storage",
+      "description": "Diagnostic generated replay. Output is rounded to BF16 and stored in FP32.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_nt_bf16_prefill_shape_safe_bf16_storage_native",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "bf16",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "A",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B",
+          "dtype": "bf16",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_nt_bf16_prefill_shape_safe_bf16_storage",
+        "c_declaration": "void gemm_nt_bf16_prefill_shape_safe_bf16_storage(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_bf16.c",
+          "src/ckernel_strict.c",
+          "src/ck_threadpool.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "A",
+            "cast": "const float *",
+            "source": "activation:A",
+            "ports": [
+              "input:A"
+            ]
+          },
+          {
+            "name": "B",
+            "cast": "const void *",
+            "source": "weight:B",
+            "ports": [
+              "weight:B"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "C",
+            "cast": "float *",
+            "source": "output:C",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemm_nt_bf16_prefill_shape_safe_bf16_storage_native]"
+      },
+      "name": "gemm_nt_bf16_prefill_shape_safe_bf16_storage_native",
+      "_source_file": "gemm_nt_bf16_prefill_shape_safe_bf16_storage_native.json"
     },
     {
       "id": "gemm_nt_bf16_pytorch_onednn_3_12_brgemm_bf16_storage",
@@ -84477,6 +88923,171 @@
       },
       "name": "gemm_nt_bf16_pytorch_onednn_brgemm_bf16_storage",
       "_source_file": "gemm_nt_bf16_pytorch_onednn_brgemm_bf16_storage.json"
+    },
+    {
+      "id": "gemm_nt_bf16_row_range",
+      "op": "gemm",
+      "operation_interface": "gemm.bf16.fp32.fp32.nt_range.v1",
+      "variant": "gemm_nt_bf16_row_range",
+      "description": "Diagnostic generated replay. Only rows [row_begin,row_end) are written.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_nt_bf16_row_range",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "bf16",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "A",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B",
+          "dtype": "bf16",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K",
+        "row_begin",
+        "row_end"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_nt_bf16_row_range",
+        "c_declaration": "void gemm_nt_bf16_row_range(const float *A, const void *B, const float *bias, float *C, int M, int N, int K, int row_begin, int row_end);",
+        "sources": [
+          "src/kernels/gemm_kernels_bf16.c",
+          "src/ckernel_strict.c",
+          "src/ck_threadpool.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "A",
+            "cast": "const float *",
+            "source": "activation:A",
+            "ports": [
+              "input:A"
+            ]
+          },
+          {
+            "name": "B",
+            "cast": "const void *",
+            "source": "weight:B",
+            "ports": [
+              "weight:B"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "C",
+            "cast": "float *",
+            "source": "output:C",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          },
+          {
+            "name": "row_begin",
+            "source": "dim:row_begin"
+          },
+          {
+            "name": "row_end",
+            "source": "dim:row_end"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemm_nt_bf16_row_range]"
+      },
+      "name": "gemm_nt_bf16_row_range",
+      "_source_file": "gemm_nt_bf16_row_range.json"
     },
     {
       "id": "gemm_nt_f16",
@@ -85542,6 +90153,324 @@
       "notes": "Scoped FP32 projection provider matching llama.cpp's one-accumulator-per-output llamafile prefill, including its high/low then lane 0+2 and 1+3 horizontal reduction, and four-accumulator ggml_vec_dot_f32 decode paths. On AVX2 and AVX-512, vector-aligned multi-row output ranges evaluate four independent outputs together to reuse activation loads without changing any output's reduction order. Reduction tails retain the original one-output path. Independent output ranges are assigned to CKE's persistent thread pool when the workload threshold is met; small shapes retain the serial leaf.",
       "name": "gemm_nt_f32_llama_production",
       "_source_file": "gemm_nt_f32_llama_production.json"
+    },
+    {
+      "id": "gemm_nt_f32_llama_production_native",
+      "op": "gemm",
+      "operation_interface": "gemm.fp32.fp32.fp32.nt.v1",
+      "variant": "gemm_nt_f32_llama_production",
+      "description": "Diagnostic generated replay.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_nt_f32_llama_production_native",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "A",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B",
+          "dtype": "fp32",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_nt_f32_llama_production",
+        "c_declaration": "void gemm_nt_f32_llama_production(const float *A, const float *B, const float *bias, float *C, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "A",
+            "cast": "const float *",
+            "source": "activation:A",
+            "ports": [
+              "input:A"
+            ]
+          },
+          {
+            "name": "B",
+            "cast": "const float *",
+            "source": "weight:B",
+            "ports": [
+              "weight:B"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "C",
+            "cast": "float *",
+            "source": "output:C",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemm_nt_f32_llama_production_native]"
+      },
+      "name": "gemm_nt_f32_llama_production_native",
+      "_source_file": "gemm_nt_f32_llama_production_native.json"
+    },
+    {
+      "id": "gemm_nt_f32_llama_production_output_range",
+      "op": "gemm",
+      "operation_interface": "gemm.fp32.fp32.fp32.nt_range.v1",
+      "variant": "gemm_nt_f32_llama_production_output_range",
+      "description": "Diagnostic generated replay. Only flattened elements [output_begin,output_end) are written.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_nt_f32_llama_production_output_range",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "A",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B",
+          "dtype": "fp32",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K",
+        "output_begin",
+        "output_end"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_nt_f32_llama_production_output_range",
+        "c_declaration": "void gemm_nt_f32_llama_production_output_range(const float *A, const float *B, const float *bias, float *C, int M, int N, int K, int output_begin, int output_end);",
+        "sources": [
+          "src/kernels/gemm_kernels.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "A",
+            "cast": "const float *",
+            "source": "activation:A",
+            "ports": [
+              "input:A"
+            ]
+          },
+          {
+            "name": "B",
+            "cast": "const float *",
+            "source": "weight:B",
+            "ports": [
+              "weight:B"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "C",
+            "cast": "float *",
+            "source": "output:C",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          },
+          {
+            "name": "output_begin",
+            "source": "dim:output_begin"
+          },
+          {
+            "name": "output_end",
+            "source": "dim:output_end"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemm_nt_f32_llama_production_output_range]"
+      },
+      "name": "gemm_nt_f32_llama_production_output_range",
+      "_source_file": "gemm_nt_f32_llama_production_output_range.json"
     },
     {
       "id": "gemm_nt_fp32_exact",
@@ -99814,6 +104743,817 @@
       "_source_file": "gemm_q8_0_q8_0_m2n4_strided.json"
     },
     {
+      "id": "gemm_swiglu_fused",
+      "op": "gemm_swiglu",
+      "operation_interface": "gemm_swiglu.fp32.fp32.fp32.nt.v1",
+      "variant": "gemm_swiglu_fused",
+      "description": "Diagnostic generated replay.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_swiglu_fused",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "output",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W_gate",
+          "dtype": "fp32",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "W_up",
+          "dtype": "fp32",
+          "shape": [
+            "N",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "b_gate",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "b_up",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_swiglu_fused",
+        "c_declaration": "void gemm_swiglu_fused(const float *x, const float *W_gate, const float *W_up, const float *b_gate, const float *b_up, float *output, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_fused_kernels.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "W_gate",
+            "cast": "const float *",
+            "source": "weight:W_gate",
+            "ports": [
+              "weight:W_gate"
+            ]
+          },
+          {
+            "name": "W_up",
+            "cast": "const float *",
+            "source": "weight:W_up",
+            "ports": [
+              "weight:W_up"
+            ]
+          },
+          {
+            "name": "b_gate",
+            "cast": "const float *",
+            "source": "weight:b_gate",
+            "ports": [
+              "weight:b_gate"
+            ]
+          },
+          {
+            "name": "b_up",
+            "cast": "const float *",
+            "source": "weight:b_up",
+            "ports": [
+              "weight:b_up"
+            ]
+          },
+          {
+            "name": "output",
+            "cast": "float *",
+            "source": "output:output",
+            "ports": [
+              "output:output"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemm_swiglu_fused]"
+      },
+      "name": "gemm_swiglu_fused",
+      "_source_file": "gemm_swiglu_fused.json"
+    },
+    {
+      "id": "gemm_tn_avx512",
+      "op": "gemm",
+      "operation_interface": "gemm.fp32.fp32.fp32.tn.v1",
+      "variant": "gemm_tn_avx512",
+      "description": "Diagnostic generated replay.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_tn_avx512",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "A",
+          "dtype": "fp32",
+          "shape": [
+            "K",
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B",
+          "dtype": "fp32",
+          "shape": [
+            "K",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_tn_avx512",
+        "c_declaration": "void gemm_tn_avx512(const float *A, const float *B, const float *bias, float *C, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "A",
+            "cast": "const float *",
+            "source": "activation:A",
+            "ports": [
+              "input:A"
+            ]
+          },
+          {
+            "name": "B",
+            "cast": "const float *",
+            "source": "weight:B",
+            "ports": [
+              "weight:B"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "C",
+            "cast": "float *",
+            "source": "output:C",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemm_tn_avx512]"
+      },
+      "name": "gemm_tn_avx512",
+      "_source_file": "gemm_tn_avx512.json"
+    },
+    {
+      "id": "gemm_tn_bf16",
+      "op": "gemm",
+      "operation_interface": "gemm.bf16.bf16.bf16.tn.v1",
+      "variant": "gemm_tn_bf16",
+      "description": "Diagnostic generated replay.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_tn_bf16",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "bf16",
+        "activation": "bf16",
+        "output": "bf16"
+      },
+      "inputs": [
+        {
+          "name": "A",
+          "dtype": "bf16",
+          "shape": [
+            "K",
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "bf16",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B",
+          "dtype": "bf16",
+          "shape": [
+            "K",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "bf16",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_tn_bf16",
+        "c_declaration": "void gemm_tn_bf16(const uint16_t *A, const uint16_t *B, const uint16_t *bias, uint16_t *C, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_bf16.c",
+          "src/ckernel_strict.c",
+          "src/ck_threadpool.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "A",
+            "cast": "const uint16_t *",
+            "source": "activation:A",
+            "ports": [
+              "input:A"
+            ]
+          },
+          {
+            "name": "B",
+            "cast": "const uint16_t *",
+            "source": "weight:B",
+            "ports": [
+              "weight:B"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const uint16_t *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "C",
+            "cast": "uint16_t *",
+            "source": "output:C",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemm_tn_bf16]"
+      },
+      "name": "gemm_tn_bf16",
+      "_source_file": "gemm_tn_bf16.json"
+    },
+    {
+      "id": "gemm_tn_blocked",
+      "op": "gemm",
+      "operation_interface": "gemm.fp32.fp32.fp32.tn.v1",
+      "variant": "gemm_tn_blocked",
+      "description": "Diagnostic generated replay.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_tn_blocked",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "A",
+          "dtype": "fp32",
+          "shape": [
+            "K",
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B",
+          "dtype": "fp32",
+          "shape": [
+            "K",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_tn_blocked",
+        "c_declaration": "void gemm_tn_blocked(const float *A, const float *B, const float *bias, float *C, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "A",
+            "cast": "const float *",
+            "source": "activation:A",
+            "ports": [
+              "input:A"
+            ]
+          },
+          {
+            "name": "B",
+            "cast": "const float *",
+            "source": "weight:B",
+            "ports": [
+              "weight:B"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "C",
+            "cast": "float *",
+            "source": "output:C",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemm_tn_blocked]"
+      },
+      "name": "gemm_tn_blocked",
+      "_source_file": "gemm_tn_blocked.json"
+    },
+    {
+      "id": "gemm_tn_parallel",
+      "op": "gemm",
+      "operation_interface": "gemm.fp32.fp32.fp32.tn.v1",
+      "variant": "gemm_tn_parallel",
+      "description": "Diagnostic generated replay.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemm_tn_parallel",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp32",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "A",
+          "dtype": "fp32",
+          "shape": [
+            "K",
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "C",
+          "dtype": "fp32",
+          "shape": [
+            "M",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "B",
+          "dtype": "fp32",
+          "shape": [
+            "K",
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        },
+        {
+          "name": "bias",
+          "dtype": "fp32",
+          "shape": [
+            "N"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "N",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemm_tn_parallel",
+        "c_declaration": "void gemm_tn_parallel(const float *A, const float *B, const float *bias, float *C, int M, int N, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels.c",
+          "src/ckernel_strict.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "A",
+            "cast": "const float *",
+            "source": "activation:A",
+            "ports": [
+              "input:A"
+            ]
+          },
+          {
+            "name": "B",
+            "cast": "const float *",
+            "source": "weight:B",
+            "ports": [
+              "weight:B"
+            ]
+          },
+          {
+            "name": "bias",
+            "cast": "const float *",
+            "source": "weight:bias",
+            "ports": [
+              "weight:bias"
+            ]
+          },
+          {
+            "name": "C",
+            "cast": "float *",
+            "source": "output:C",
+            "ports": [
+              "output:C"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "N",
+            "source": "dim:N"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemm_tn_parallel]"
+      },
+      "name": "gemm_tn_parallel",
+      "_source_file": "gemm_tn_parallel.json"
+    },
+    {
       "tests": {
         "unit": [
           "tests/test_v8_circuit_providers.py"
@@ -101477,6 +107217,766 @@
       "notes": "Decode GEMV with BF16 activation-load and output-storage boundaries matching PyTorch BF16 linear.",
       "name": "gemv_bf16_bf16_storage",
       "_source_file": "gemv_bf16_bf16_storage.json"
+    },
+    {
+      "id": "gemv_bf16_bf16_storage_native",
+      "op": "gemv",
+      "operation_interface": "gemv.bf16.fp32.fp32.nt_rounded.v1",
+      "variant": "gemv_bf16_bf16_storage",
+      "description": "Diagnostic generated replay. Output is rounded to BF16 and stored in FP32.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemv_bf16_bf16_storage_native",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "bf16",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "y",
+          "dtype": "fp32",
+          "shape": [
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W",
+          "dtype": "bf16",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemv_bf16_bf16_storage",
+        "c_declaration": "void gemv_bf16_bf16_storage(float *y, const void *W, const float *x, int M, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_bf16.c",
+          "src/ckernel_strict.c",
+          "src/ck_threadpool.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "y",
+            "cast": "float *",
+            "source": "output:y",
+            "ports": [
+              "output:y"
+            ]
+          },
+          {
+            "name": "W",
+            "cast": "const void *",
+            "source": "weight:W",
+            "ports": [
+              "weight:W"
+            ]
+          },
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemv_bf16_bf16_storage_native]"
+      },
+      "name": "gemv_bf16_bf16_storage_native",
+      "_source_file": "gemv_bf16_bf16_storage_native.json"
+    },
+    {
+      "id": "gemv_bf16_native",
+      "op": "gemv",
+      "operation_interface": "gemv.bf16.fp32.fp32.nt.v1",
+      "variant": "gemv_bf16",
+      "description": "Diagnostic generated replay.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemv_bf16_native",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "bf16",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "y",
+          "dtype": "fp32",
+          "shape": [
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W",
+          "dtype": "bf16",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemv_bf16",
+        "c_declaration": "void gemv_bf16(float *y, const void *W, const float *x, int M, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_bf16.c",
+          "src/ckernel_strict.c",
+          "src/ck_threadpool.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "y",
+            "cast": "float *",
+            "source": "output:y",
+            "ports": [
+              "output:y"
+            ]
+          },
+          {
+            "name": "W",
+            "cast": "const void *",
+            "source": "weight:W",
+            "ports": [
+              "weight:W"
+            ]
+          },
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemv_bf16_native]"
+      },
+      "name": "gemv_bf16_native",
+      "_source_file": "gemv_bf16_native.json"
+    },
+    {
+      "id": "gemv_f16",
+      "op": "gemv",
+      "operation_interface": "gemv.fp16.fp32.fp32.nt.v1",
+      "variant": "gemv_f16",
+      "description": "Diagnostic generated replay.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemv_f16",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp16",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "y",
+          "dtype": "fp32",
+          "shape": [
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W",
+          "dtype": "fp16",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemv_f16",
+        "c_declaration": "void gemv_f16(float *y, const uint16_t *W, const float *x, int M, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_f16.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "y",
+            "cast": "float *",
+            "source": "output:y",
+            "ports": [
+              "output:y"
+            ]
+          },
+          {
+            "name": "W",
+            "cast": "const uint16_t *",
+            "source": "weight:W",
+            "ports": [
+              "weight:W"
+            ]
+          },
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemv_f16]"
+      },
+      "name": "gemv_f16",
+      "_source_file": "gemv_f16.json"
+    },
+    {
+      "id": "gemv_f16_backward",
+      "op": "gemv_backward",
+      "operation_interface": "gemv_backward.fp16.fp32.fp32.nt.v1",
+      "variant": "gemv_f16_backward",
+      "description": "Diagnostic generated replay.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemv_f16_backward",
+        "phases": [
+          "backward"
+        ]
+      },
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "quant": {
+        "weight": "fp16",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "dY",
+          "dtype": "fp32",
+          "shape": [
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "dX",
+          "dtype": "fp32",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W",
+          "dtype": "fp16",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemv_f16_backward",
+        "c_declaration": "void gemv_f16_backward(float *dX, const uint16_t *W, const float *dY, int M, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_f16.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "dX",
+            "cast": "float *",
+            "source": "output:dX",
+            "ports": [
+              "output:dX"
+            ]
+          },
+          {
+            "name": "W",
+            "cast": "const uint16_t *",
+            "source": "weight:W",
+            "ports": [
+              "weight:W"
+            ]
+          },
+          {
+            "name": "dY",
+            "cast": "const float *",
+            "source": "activation:dY",
+            "ports": [
+              "input:dY"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemv_f16_backward]"
+      },
+      "name": "gemv_f16_backward",
+      "_source_file": "gemv_f16_backward.json"
+    },
+    {
+      "id": "gemv_f16_backward_ref",
+      "op": "gemv_backward",
+      "operation_interface": "gemv_backward.fp16.fp32.fp32.nt.v1",
+      "variant": "gemv_f16_backward_ref",
+      "description": "Diagnostic generated replay.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemv_f16_backward_ref",
+        "phases": [
+          "backward"
+        ]
+      },
+      "modes": {
+        "inference": false,
+        "training": true,
+        "backward": true
+      },
+      "quant": {
+        "weight": "fp16",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "dY",
+          "dtype": "fp32",
+          "shape": [
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "dX",
+          "dtype": "fp32",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W",
+          "dtype": "fp16",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemv_f16_backward_ref",
+        "c_declaration": "void gemv_f16_backward_ref(float *dX, const uint16_t *W, const float *dY, int M, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_f16.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "dX",
+            "cast": "float *",
+            "source": "output:dX",
+            "ports": [
+              "output:dX"
+            ]
+          },
+          {
+            "name": "W",
+            "cast": "const uint16_t *",
+            "source": "weight:W",
+            "ports": [
+              "weight:W"
+            ]
+          },
+          {
+            "name": "dY",
+            "cast": "const float *",
+            "source": "activation:dY",
+            "ports": [
+              "input:dY"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemv_f16_backward_ref]"
+      },
+      "name": "gemv_f16_backward_ref",
+      "_source_file": "gemv_f16_backward_ref.json"
+    },
+    {
+      "id": "gemv_f16_ref",
+      "op": "gemv",
+      "operation_interface": "gemv.fp16.fp32.fp32.nt.v1",
+      "variant": "gemv_f16_ref",
+      "description": "Diagnostic generated replay.",
+      "selection": {
+        "status": "diagnostic",
+        "priority": 0,
+        "equivalence_group": "gemv_f16_ref",
+        "phases": [
+          "prefill"
+        ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
+      "quant": {
+        "weight": "fp16",
+        "activation": "fp32",
+        "output": "fp32"
+      },
+      "inputs": [
+        {
+          "name": "x",
+          "dtype": "fp32",
+          "shape": [
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "y",
+          "dtype": "fp32",
+          "shape": [
+            "M"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "write",
+          "storage_class": "activation",
+          "consumption": "required"
+        }
+      ],
+      "weights": [
+        {
+          "name": "W",
+          "dtype": "fp16",
+          "shape": [
+            "M",
+            "K"
+          ],
+          "layout": "contiguous",
+          "placement": "local",
+          "access": "read",
+          "storage_class": "weight",
+          "consumption": "required"
+        }
+      ],
+      "scratch": [],
+      "dims": [
+        "M",
+        "K"
+      ],
+      "params": [],
+      "impl": {
+        "function": "gemv_f16_ref",
+        "c_declaration": "void gemv_f16_ref(float *y, const uint16_t *W, const float *x, int M, int K);",
+        "sources": [
+          "src/kernels/gemm_kernels_f16.c"
+        ]
+      },
+      "call_abi": {
+        "version": 1,
+        "params": [
+          {
+            "name": "y",
+            "cast": "float *",
+            "source": "output:y",
+            "ports": [
+              "output:y"
+            ]
+          },
+          {
+            "name": "W",
+            "cast": "const uint16_t *",
+            "source": "weight:W",
+            "ports": [
+              "weight:W"
+            ]
+          },
+          {
+            "name": "x",
+            "cast": "const float *",
+            "source": "activation:x",
+            "ports": [
+              "input:x"
+            ]
+          },
+          {
+            "name": "M",
+            "source": "dim:M"
+          },
+          {
+            "name": "K",
+            "source": "dim:K"
+          }
+        ]
+      },
+      "tests": {
+        "unit": [
+          "tests/test_v8_dense_leaf_replay.py"
+        ],
+        "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[gemv_f16_ref]"
+      },
+      "name": "gemv_f16_ref",
+      "_source_file": "gemv_f16_ref.json"
     },
     {
       "tests": {

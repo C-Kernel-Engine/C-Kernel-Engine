@@ -1,0 +1,97 @@
+{
+  "id": "convert_f32_to_f16",
+  "op": "convert",
+  "operation_interface": "convert.none.fp32.fp16.size.v1",
+  "variant": "convert_f32_to_f16",
+  "description": "Diagnostic generated replay.",
+  "selection": {
+    "status": "diagnostic",
+    "priority": 0,
+    "equivalence_group": "convert_f32_to_f16",
+    "phases": [
+      "prefill"
+    ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
+  },
+  "quant": {
+    "weight": "none",
+    "activation": "fp32",
+    "output": "fp16"
+  },
+  "inputs": [
+    {
+      "name": "src",
+      "dtype": "fp32",
+      "shape": [
+        "count"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "read",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "outputs": [
+    {
+      "name": "dst",
+      "dtype": "fp16",
+      "shape": [
+        "count"
+      ],
+      "layout": "contiguous",
+      "placement": "local",
+      "access": "write",
+      "storage_class": "activation",
+      "consumption": "required"
+    }
+  ],
+  "weights": [],
+  "scratch": [],
+  "dims": [
+    "count"
+  ],
+  "params": [],
+  "impl": {
+    "function": "convert_f32_to_f16",
+    "c_declaration": "void convert_f32_to_f16(uint16_t *dst, const float *src, size_t count);",
+    "sources": [
+      "src/kernels/gemm_kernels_f16.c"
+    ]
+  },
+  "call_abi": {
+    "version": 1,
+    "params": [
+      {
+        "name": "dst",
+        "cast": "uint16_t *",
+        "source": "output:dst",
+        "ports": [
+          "output:dst"
+        ]
+      },
+      {
+        "name": "src",
+        "cast": "const float *",
+        "source": "activation:src",
+        "ports": [
+          "input:src"
+        ]
+      },
+      {
+        "name": "count",
+        "source": "dim:count"
+      }
+    ]
+  },
+  "tests": {
+    "unit": [
+      "tests/test_v8_dense_leaf_replay.py"
+    ],
+    "oracle": "Independent dense reference in tests/test_v8_dense_leaf_replay.py::test_dense_leaf[convert_f32_to_f16]"
+  }
+}
