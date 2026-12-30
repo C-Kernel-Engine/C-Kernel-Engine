@@ -5,6 +5,11 @@ The optional diagnostic path receives concatenated FP32 outputs.
 """
 
 import argparse
+import math
+import os
+import struct
+import sys
+import zipfile
 import re
 import subprocess
 from pathlib import Path
@@ -218,8 +223,8 @@ def compile_audio(folder, doc, *, worker=False):
     subprocess.run(
         [
             "cc",
-            *(["-r", "-nostdlib", "-DCK_WINDOW_WORKER"] if worker else []),
-            "-std=c11",
+            "-r", "-nostdlib", "-std=c11",
+            *(["-DCK_WINDOW_WORKER"] if worker else []),
             "-O2",
             "-ffunction-sections",
             "-fdata-sections",
@@ -232,12 +237,16 @@ def compile_audio(folder, doc, *, worker=False):
             V8 / "src/ck_tzf3.c",
             *(ROOT / src for src in sorted(sources)),
             folder / "generated.o",
-            *([] if worker else ["-Wl,--gc-sections", "-lm", "-lcrypto"]),
             "-o",
-            exe,
+            folder / "window.o",
         ],
         check=True,
     )
+    if worker:
+        return exe
+    subprocess.run(["make", "--no-print-directory", "link-window-request-v8"], cwd=ROOT,
+                   env={**os.environ, "CK_WINDOW_BUILD": str(folder.resolve())}, check=True,
+                   stdout=subprocess.DEVNULL)
     return exe
 
 
@@ -272,20 +281,28 @@ def main():
             doc = select_variant(doc, "int8")
     exe = compile_audio(args.folder.resolve(), doc)
     if args.archive is not None:
-        # Compatibility for callers consuming the optional NumPy diagnostics.
-        import numpy as np
-
         raw = args.folder / "outputs.f32"
         subprocess.run([exe, args.archive, args.wav, str(args.offset), raw], check=True)
         shapes = load_unique_json(args.folder / "circuit.json")["activation_buffers"]
-        with raw.open("rb") as f:
-            outputs = {}
-            for key in doc["outputs"]:
-                shape = shapes[key]["shape"]
-                outputs[key] = np.fromfile(
-                    f, np.float32, count=int(np.prod(shape))
-                ).reshape(shape)
-        np.savez(args.folder / "outputs.npz", **outputs)
+        export_outputs(raw, args.folder / "outputs.npz", shapes, doc["outputs"])
+
+
+def export_outputs(raw, target, shapes, names):
+    """Write uncompressed NPY 1.0 entries directly from native FP32 output."""
+    dtype = "<f4" if sys.byteorder == "little" else ">f4"
+    with raw.open("rb") as src, zipfile.ZipFile(target, "w") as archive:
+        for name in names:
+            shape = tuple(shapes[name]["shape"])
+            size = 4 * math.prod(shape)
+            data = src.read(size)
+            if len(data) != size:
+                raise ValueError("short generated tensor output")
+            header = repr(dict(descr=dtype, fortran_order=False, shape=shape)).encode("ascii")
+            header += b" " * (-(11 + len(header)) % 64) + b"\n"
+            archive.writestr(name + ".npy", b"\x93NUMPY\x01\x00" +
+                             struct.pack("<H", len(header)) + header + data)
+        if src.read(1):
+            raise ValueError("unexpected trailing tensor data")
 
 
 if __name__ == "__main__":
