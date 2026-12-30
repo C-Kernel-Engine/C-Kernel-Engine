@@ -99,6 +99,10 @@ def binding_plan(rows, definitions, outstanding):
         variants = [v for v in row.get("variants", []) if isinstance(v, dict)]
         mkl = variants and all("-DUSE_MKL" in v.get("compile_flags", []) for v in variants)
         target = "mkl" if mkl else "haswell"
+        if "abi_target" in impl:
+            if mkl or impl["abi_target"] not in ("avx-f16c", "sse4.2"):
+                raise ValueError(f"{name}: invalid architecture-specific ABI target")
+            target = impl["abi_target"]
         proto = impl["c_declaration"]
         result, args = signature(symbol, proto)
         if "call_abi" in row:
