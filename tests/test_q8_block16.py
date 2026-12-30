@@ -44,7 +44,7 @@ extern "C" int run(const void *a, const void *w, const float *bias, float *out, 
     for shape in [(7, 16, 32), (8, 17, 32), (8, 16, 31), (8, 16, 3104)]:
         assert not fn(None, None, None, None, *shape)
     rng = np.random.default_rng(76)
-    for m, n, k in [(8, 16, 256), (32, 48, 1024), (128, 64, 2048), (16, 16, 3072), (512, 32, 3072)]:
+    for m, n, k in [(8, 16, 256), (32, 48, 1024), (40, 16, 3072), (512, 32, 3072), (128, 64, 2048), (16, 16, 3072)]:
         def blocks(rows):
             raw = rng.integers(-128, 128, (rows, k//32, 34), dtype=np.int8)
             raw[:, :, :2].view(np.float16)[:] = rng.uniform(-1, 1, (rows, k//32, 1))

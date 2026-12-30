@@ -224,3 +224,25 @@ def test_decode_probe_is_opt_in_and_reuses_only_full_groups():
     assert probe.count("n == 6656 && k == 19968 && workers == 16") == 1
     assert "6657" not in probe
     assert "return 0;" in probe
+
+
+def test_q4_replay_preserves_attention_boundaries_and_accounts_for_metadata():
+    from version.v8.scripts.performance_planner_v8 import q4_replay_schedule
+    size = 512 * 4 * 149
+    for rows, peak in [(256, 2), (257, 2), (258, 4), (271, 4), (272, 2), (10585, 3)]:
+        plan = q4_replay_schedule(rows, [(512, 1024)] * 2, panel_budget=3*size)
+        assert plan["batches"] == [min(256, rows-i) for i in range(0, rows, 256)]
+        assert plan["probe_x8_decode"]
+        assert plan["transient_peak"] == peak*size
+        assert plan["deficit"] == max(0, peak-3)*size
+
+
+def test_x8_tail_probe_needs_a_vnni_body():
+    from version.v8.scripts.performance_planner_v8 import q4_replay_schedule
+    body = 2 * 512 * 4 * 149
+    for tokens in (1, 15, 16, 17, 18, 19, 257, 258, 271, 272, 273, 10585):
+        plan = q4_replay_schedule(tokens, [(512, 1024)] * 2, panel_budget=body, reuse_tail=True)
+        assert plan["reuse_x8_tail"] == (tokens in (17, 18, 19, 273, 10585))
+        assert not plan["transient_tail"]
+        assert plan["deficit"] == (body if tokens in (258, 271) else 0)
+        assert plan["cached_peak"] == plan["transient_peak"] == body + plan["deficit"]

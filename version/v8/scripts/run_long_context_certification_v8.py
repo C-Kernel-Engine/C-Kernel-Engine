@@ -1469,14 +1469,15 @@ def run_quality(
             if isinstance(fixed_output_budget, int)
             else configured_prompt_cap
         )
-        command_output_limit = output_budget_tokens + (
-            0 if resolved_context_plan.get("mode") == "fixed_total_context" else 1
-        )
+        # The CLI counts the first sampled token toward --max-tokens.
+        # Only the separate performance probe asks for N further decode calls.
+        command_output_limit = output_budget_tokens
         run_signature_sha256 = hashlib.sha256(
             json.dumps(
                 {
                     "prompt_sha256": prompt_sha256,
                     "prompt_file": file_input,
+                    "command_output_limit": command_output_limit,
                     "runtime_context": runtime_context,
                     "output_budget_tokens": output_budget_tokens,
                     "context_mode": resolved_context_plan.get("mode"),

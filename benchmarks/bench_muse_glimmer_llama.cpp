@@ -4,6 +4,13 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <vector>
+
+#if defined(CK_MUSE_IK) && !defined(CK_BENCH_IK)
+#define CK_BENCH_IK
+#endif
 
 #if defined(CK_MUSE_IK) && !defined(CK_BENCH_IK)
 #define CK_BENCH_IK 1
@@ -22,36 +29,36 @@ static int evaluate(llama_context *ctx, llama_token *ids, int count, int pos) {
 using Clock = std::chrono::steady_clock;
 
 int main(int argc, char **argv) {
-    if ((argc != 3 && argc != 4) || std::atoi(argv[2]) <= 0) {
-        std::fprintf(stderr, "usage: %s MODEL.gguf THREADS [rollover.ids]\n", argv[0]);
+    const bool fixed = argc == 5 && std::strcmp(argv[4], "--fixed-history") == 0;
+    if ((argc != 3 && argc != 4 && !fixed) || std::atoi(argv[2]) <= 0) {
+        std::fprintf(stderr, "usage: %s MODEL.gguf THREADS [prompt.ids [--fixed-history]]\n", argv[0]);
         return 1;
     }
-    const bool rollover = argc == 4;
-    const int tokens = rollover ? 2304 : 32;
-    llama_token prompt[2304] = {200000};
+    const bool rollover = argc >= 4;
+    std::vector<llama_token> storage;
     if (rollover) {
-        auto *file = std::fopen(argv[3], "r");
+        std::ifstream file(argv[3]);
         if (!file) return 1;
-        for (int j = 0; j < tokens; ++j) {
-            if (std::fscanf(file, "%d", prompt+j) != 1 || prompt[j] < 0 || prompt[j] >= 202048) {
-                std::fclose(file);
-                return 1;
-            }
+        while (file >> std::ws && !file.eof()) {
+            int id;
+            if (!(file >> id) || id < 0 || id >= 202048 || storage.size() >= 11008) return 1;
+            storage.push_back(id);
         }
-        char extra;
-        const int trailing = std::fscanf(file, " %c", &extra);
-        std::fclose(file);
-        if (trailing != EOF) return 1;
+        if (file.bad()) return 1;
     } else {
-        for (int i = 1; i < tokens; ++i) prompt[i] = i + 950;
+        storage.push_back(200000);
+        for (int i = 1; i < 32; ++i) storage.push_back(i + 950);
     }
+    const int tokens = int(storage.size()) - (fixed ? 8 : 0);
+    if (tokens <= 0 || tokens > 11000) return 1;
+    auto *prompt = storage.data();
     llama_backend_init();
     auto mp = llama_model_default_params();
     mp.n_gpu_layers = 0;
     auto model = llama_model_load_from_file(argv[1], mp);
     if (!model) return 1;
     auto cp = llama_context_default_params();
-    cp.n_ctx = rollover ? 2560 : 512;
+    cp.n_ctx = std::max(512, (tokens + 8 + 255) / 256 * 256);
     if (rollover) cp.n_batch = cp.n_ubatch = 256;
     cp.n_threads = cp.n_threads_batch = std::atoi(argv[2]);
 #ifdef CK_BENCH_IK
@@ -83,6 +90,7 @@ int main(int argc, char **argv) {
         }
         llama_token id = 0;
         for (int i = 0; i <= 8; i++) {
+            if (fixed && i) id = prompt[tokens + i - 1];
             if (evaluate(ctx, i ? &id : prompt+offset, i ? 1 : tokens-offset,
                          i ? tokens+i-1 : offset)) return 3;
             auto x = llama_get_logits_ith(ctx, -1);
