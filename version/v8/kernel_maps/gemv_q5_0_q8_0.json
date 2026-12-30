@@ -125,7 +125,8 @@
   "tests": {
     "unit": [
       "unittest/fusion/test_gemv_fused_quant_bias.py",
-      "unittest/test_gemv_kernels_comprehensive.py"
+      "unittest/test_gemv_kernels_comprehensive.py",
+      "tests/test_v8_quantized_leaf_replay.py"
     ],
     "bench": [
       "unittest/test_provider_matrix.py"
@@ -166,5 +167,10 @@
         "source": "dim:_input_dim"
       }
     ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
   }
 }

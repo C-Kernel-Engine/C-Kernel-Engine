@@ -98,12 +98,10 @@ def main():
     if not args.paths and not args.changed_since:
         parser.error("provide a source or map path, or --changed-since BASE")
     paths = {str(p.resolve(strict=True).relative_to(ROOT)) for p in args.paths}
-    added = set()
     if args.changed_since:
         base = subprocess.check_output(["git", "rev-parse", "--verify", args.changed_since + "^{commit}"],
                                        cwd=ROOT, text=True).strip()
         paths.update(changed_paths(base, args.staged))
-        added = changed_paths(base, args.staged, "--diff-filter=A", "--no-renames")
 
     index = json.loads((ROOT / INDEX).read_text())
     if not isinstance(index, dict) or not index:
@@ -142,8 +140,8 @@ def main():
     gaps = affected.difference(*hits.values())
     for name in sorted(gaps):
         print(f"No registered generated consumer: {MAPS / name}")
-    if any(str(MAPS / name) in added for name in gaps):
-        parser.exit(1, "New provider maps require a passing generated consumer. Record it with --record.\n")
+    if gaps:
+        parser.exit(1, "All affected provider maps require a passing generated consumer. Record it with --record.\n")
     if not hits:
         if not affected:
             print("No affected provider maps or registered tests.")

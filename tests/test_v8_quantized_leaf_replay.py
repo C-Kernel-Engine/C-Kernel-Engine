@@ -53,6 +53,29 @@ def _activations(rng, dtype, rows, k):
 
 
 CASES = [
+    ("gemm_nt_q4_k", "q4_k", "fp32", "portable"),
+    ("gemm_nt_q4_k_q8_k", "q4_k", "q8_k", "portable"),
+    ("gemm_nt_q4_k_q8_k_decode_m2", "q4_k", "q8_k", "portable"),
+    ("gemm_nt_q5_0", "q5_0", "fp32", "portable"),
+    ("gemm_nt_q5_0_q8_0", "q5_0", "q8_0", "portable"),
+    ("gemm_nt_q5_1", "q5_1", "fp32", "portable"),
+    ("gemm_nt_q5_k", "q5_k", "fp32", "portable"),
+    ("gemm_nt_q6_k", "q6_k", "fp32", "portable"),
+    ("gemm_nt_q6_k_q8_k", "q6_k", "q8_k", "portable"),
+    ("gemm_nt_q8_0", "q8_0", "fp32", "portable"),
+    ("gemm_nt_q8_0_q8_0", "q8_0", "q8_0", "portable"),
+    ("gemm_nt_q8_0_q8_0_contract", "q8_0", "fp32", "portable"),
+    ("gemv_fused_q5_0_bias", "q5_0", "fp32", "portable"),
+    ("gemv_fused_q8_0_bias", "q8_0", "fp32", "portable"),
+    ("gemv_q4_k", "q4_k", "fp32", "portable"),
+    ("gemv_q4_k_q8_k", "q4_k", "q8_k", "portable"),
+    ("gemv_q5_0", "q5_0", "fp32", "portable"),
+    ("gemv_q5_0_q8_0", "q5_0", "q8_0", "portable"),
+    ("gemv_q6_k", "q6_k", "fp32", "portable"),
+    ("gemv_q6_k_q8_k", "q6_k", "q8_k", "portable"),
+    ("gemv_q8_0", "q8_0", "fp32", "portable"),
+    ("gemv_q8_0_q8_0", "q8_0", "q8_0", "portable"),
+    ("gemv_q8_0_q8_0_contract", "q8_0", "fp32", "portable"),
     ("gemm_nt_q5_0_q8_0_ref", "q5_0", "q8_0", "portable"),
     ("gemm_nt_q8_0_q8_0_avx2", "q8_0", "q8_0", "avx2_fma"),
     ("gemm_nt_q8_0_q8_0_m2n4", "q8_0", "q8_0", "portable"),
@@ -171,7 +194,7 @@ def test_quantized_leaf(tmp_path, provider, weight, activation, isa):
         # Explicit extremes let the on-the-fly Q8 quantizers represent each value exactly.
         x = rng.integers(-60, 60, x.shape).astype("f4") / 128
         x[:, ::width] = -127 / 128 if width == 256 or name == "gemm_nt_q5_0_sse_v2" else 127 / 128
-    bias = rng.normal(size=n).astype("f4")
+    bias = rng.normal(size=n if nt else m).astype("f4")
     dy = rng.normal(size=m).astype("f4")
     dims = dict(M=m, N=n, K=k, rows=m, width=k, n=k, ith=1, nth=3, ldc=n+3,
                 m0=1, m1=m-1, n0=1, n1=n-1)
@@ -184,6 +207,9 @@ def test_quantized_leaf(tmp_path, provider, weight, activation, isa):
         bindings["A"] = ("const float *", x)
     for key, value in dict(X=x, x=x[0], dY=dy, bias=bias).items():
         bindings[key] = ("const float *", value)
+    if name == "gemm_nt_q5_k":
+        scratch = np.zeros(m * k * 4, "u1")
+        bindings.update(scratch=("void *", scratch.ctypes.data), scratch_bytes=("size_t", scratch.nbytes))
     product = x.astype("f8") @ weights.T
     if name.startswith("vec_dot"):
         out, expected = "s", product[0, :1]
@@ -202,6 +228,8 @@ def test_quantized_leaf(tmp_path, provider, weight, activation, isa):
         out, expected = "Y", product[:n]
     else:
         out, expected = ("out" if "checked" in name else "y"), product[0]
+        if name.startswith("gemv_fused_"):
+            expected += bias
         if "parallel" in name:
             expected[:3] = expected[6:] = np.nan
     output = np.full(expected.shape, np.nan, dtype="f4")
@@ -210,7 +238,7 @@ def test_quantized_leaf(tmp_path, provider, weight, activation, isa):
     call, args = _provider_call("projection", provider, bindings, params)
     *_, run = compile_checked_provider_replay(
         tmp_path, {"function": "ck_replay_projection", "params": params}, [call],
-        mode="backward" if "backward" in name else "prefill",
+        mode="backward" if "backward" in name else "decode" if name.endswith("_decode_m2") else "prefill",
         provider_warnings="report", target_isa=isa)
     assert run(*args) == 0
     np.testing.assert_allclose(output, expected, atol=1e-6, rtol=1e-5)

@@ -123,7 +123,8 @@
   },
   "tests": {
     "unit": [
-      "unittest/test_quant_kernels.py"
+      "unittest/test_quant_kernels.py",
+      "tests/test_v8_quantized_leaf_replay.py"
     ],
     "bench": [
       "unittest/test_provider_matrix.py"
@@ -164,5 +165,10 @@
         "source": "dim:_input_dim"
       }
     ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
   }
 }

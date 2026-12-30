@@ -13,6 +13,16 @@ def _rounded(x):
 
 
 @pytest.mark.parametrize("provider", [
+    "gemm_blocked_serial",
+    "gemm_nt_bf16",
+    "gemm_nt_bf16_accurate_storage",
+    "gemm_nt_bf16_bf16_storage",
+    "gemm_nt_bf16_native_bf16_storage",
+    "gemm_nt_bf16_prefill_shape_safe_bf16_storage",
+    "gemm_nt_f32_llama_production",
+    "gemm_nt_fp32_exact",
+    "gemv_bf16",
+    "gemv_bf16_bf16_storage",
     "ck_fp16_to_fp32_avx",
     "ck_fp32_to_fp16_avx",
     "gemm_bias_gelu_fused",
@@ -117,6 +127,9 @@ def test_dense_leaf(tmp_path, provider, monkeypatch):
         elif not (name.startswith("gemm_nn") or "microkernel" in name and not name.endswith("_bt")):
             b = b.T.copy()
         if name.startswith("gemm_nt_bf16"):
+            if name == "gemm_nt_bf16_prefill_shape_safe_bf16_storage":
+                scratch = np.zeros((m, k), "u2")
+                inputs.update(a_bf16=("uint16_t *", scratch), a_bf16_bytes=("size_t", scratch.nbytes))
             bits = _bf16(b)
             inputs.update(A=(fp, a), B=("const void *", bits.ctypes.data), bias=(fp, bias))
             if "storage" in name:

@@ -118847,7 +118847,10 @@
         "function": "gemm_blocked_serial",
         "c_declaration": "void gemm_blocked_serial(const float *A, const float *B, const float *bias, float *C, int M, int N, int K);",
         "sources": [
-          "src/kernels/gemm_kernels.c"
+          "src/kernels/gemm_kernels.c",
+          "src/ckernel_strict.c",
+          "src/kernels/gemm_microkernel.c",
+          "src/cpu_features.c"
         ],
         "variants": [
           {
@@ -118879,7 +118882,8 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_gemm.py"
+          "unittest/test_gemm.py",
+          "tests/test_v8_dense_leaf_replay.py"
         ],
         "bench": [
           "unittest/test_provider_matrix.py"
@@ -118929,6 +118933,11 @@
           }
         ],
         "last_token_dispatch": "preserve_provider"
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
       },
       "name": "gemm_blocked_serial",
       "_source_file": "gemm_blocked_serial.json"
@@ -121459,7 +121468,8 @@
     {
       "tests": {
         "unit": [
-          "unittest/bf16/test_gemm_storage_contract_bf16.py"
+          "unittest/bf16/test_gemm_storage_contract_bf16.py",
+          "tests/test_v8_dense_leaf_replay.py"
         ]
       },
       "id": "gemm_nt_bf16",
@@ -121540,7 +121550,9 @@
         "function": "gemm_nt_bf16_parallel_dispatch",
         "c_declaration": "void gemm_nt_bf16_parallel_dispatch(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);",
         "sources": [
-          "src/kernels/gemm_kernels_bf16.c"
+          "src/kernels/gemm_kernels_bf16.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "modes": {
@@ -121690,7 +121702,9 @@
         "function": "gemm_nt_bf16_accurate_storage_parallel_dispatch",
         "c_declaration": "void gemm_nt_bf16_accurate_storage_parallel_dispatch(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);",
         "sources": [
-          "src/kernels/gemm_kernels_bf16.c"
+          "src/kernels/gemm_kernels_bf16.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "modes": {
@@ -121734,7 +121748,8 @@
       "tests": {
         "unit": [
           "tests/test_v8_circuit_providers.py",
-          "tests/test_v8_instella_moe_bringup.py"
+          "tests/test_v8_instella_moe_bringup.py",
+          "tests/test_v8_dense_leaf_replay.py"
         ]
       },
       "call_abi": {
@@ -122556,7 +122571,9 @@
         "function": "gemm_nt_bf16_bf16_storage_parallel_dispatch",
         "c_declaration": "void gemm_nt_bf16_bf16_storage_parallel_dispatch(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);",
         "sources": [
-          "src/kernels/gemm_kernels_bf16.c"
+          "src/kernels/gemm_kernels_bf16.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "modes": {
@@ -122599,7 +122616,8 @@
       "notes": "BF16 input/weight GEMM with explicit BF16 RNE output storage boundary.",
       "tests": {
         "unit": [
-          "unittest/bf16/test_gemm_storage_contract_bf16.py"
+          "unittest/bf16/test_gemm_storage_contract_bf16.py",
+          "tests/test_v8_dense_leaf_replay.py"
         ]
       },
       "call_abi": {
@@ -123184,7 +123202,9 @@
         "function": "gemm_nt_bf16_native_bf16_storage",
         "c_declaration": "void gemm_nt_bf16_native_bf16_storage(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);",
         "sources": [
-          "src/kernels/gemm_kernels_bf16.c"
+          "src/kernels/gemm_kernels_bf16.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ],
         "variants": [
           {
@@ -123239,7 +123259,8 @@
       "notes": "Native AVX-512 BF16 paired-dot GEMM with CK threadpool row partitioning and BF16 RNE output storage.",
       "tests": {
         "unit": [
-          "unittest/bf16/test_gemm_storage_contract_bf16.py"
+          "unittest/bf16/test_gemm_storage_contract_bf16.py",
+          "tests/test_v8_dense_leaf_replay.py"
         ]
       },
       "call_abi": {
@@ -123349,7 +123370,9 @@
         "function": "gemm_nt_bf16_prefill_shape_safe_bf16_storage_workspace",
         "c_declaration": "void gemm_nt_bf16_prefill_shape_safe_bf16_storage_workspace(const float *A, const void *B, const float *bias, float *C, int M, int N, int K, uint16_t *a_bf16, size_t a_bf16_bytes);",
         "sources": [
-          "src/kernels/gemm_kernels_bf16.c"
+          "src/kernels/gemm_kernels_bf16.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ],
         "variants": [
           {
@@ -123399,7 +123422,8 @@
       "tests": {
         "unit": [
           "unittest/bf16/test_gemm_storage_contract_bf16.py",
-          "tests/test_v8_codegen_bridge.py"
+          "tests/test_v8_codegen_bridge.py",
+          "tests/test_v8_dense_leaf_replay.py"
         ]
       },
       "call_abi": {
@@ -125378,7 +125402,9 @@
         "c_declaration": "void gemm_nt_f32_llama_production_parallel_dispatch(const float *A, const float *B, const float *bias, float *C, int M, int N, int K);",
         "sources": [
           "src/kernels/gemm_kernels.c",
-          "version/v8/src/ck_parallel_prefill_v8.c"
+          "version/v8/src/ck_parallel_prefill_v8.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "implementation": {
@@ -125524,7 +125550,8 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_f32_gemm_llama_production.cpp"
+          "unittest/test_f32_gemm_llama_production.cpp",
+          "tests/test_v8_dense_leaf_replay.py"
         ],
         "parity": [
           {
@@ -125978,7 +126005,9 @@
         "function": "gemm_nt_fp32_exact_parallel_dispatch",
         "c_declaration": "void gemm_nt_fp32_exact_parallel_dispatch(const float *A, const float *B, const float *bias, float *C, int M, int N, int K);",
         "sources": [
-          "src/kernels/gemm_kernels.c"
+          "src/kernels/gemm_kernels.c",
+          "src/ckernel_strict.c",
+          "src/ck_threadpool.c"
         ]
       },
       "call_abi": {
@@ -126034,7 +126063,8 @@
         "unit": [
           "tests/test_v8_circuit_providers.py",
           "unittest/test_gemm.py",
-          "tests/test_v8_qwen3vl_template.py"
+          "tests/test_v8_qwen3vl_template.py",
+          "tests/test_v8_dense_leaf_replay.py"
         ]
       },
       "notes": "Generic exact FP32 NT GEMM for parity-sensitive matmuls such as MoE routing and image patch projection.",
@@ -128045,7 +128075,8 @@
     {
       "tests": {
         "unit": [
-          "tests/test_v8_circuit_providers.py"
+          "tests/test_v8_circuit_providers.py",
+          "tests/test_v8_quantized_leaf_replay.py"
         ]
       },
       "id": "gemm_nt_q4_k",
@@ -128112,7 +128143,8 @@
         "function": "gemm_nt_q4_k",
         "c_declaration": "void gemm_nt_q4_k(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);",
         "sources": [
-          "src/kernels/gemm_kernels_q4k.c"
+          "src/kernels/gemm_kernels_q4k.c",
+          "src/kernels/gemm_kernels_q4k_q8k.c"
         ]
       },
       "notes": "GEMM for Q4_K weights with FP32 activation input. No activation quantization needed.",
@@ -128150,6 +128182,11 @@
             "source": "dim:_input_dim"
           }
         ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
       },
       "name": "gemm_nt_q4_k",
       "_source_file": "gemm_nt_q4_k.json"
@@ -132631,7 +132668,9 @@
         "sources": [
           "src/kernels/gemm_kernels_q4k.c",
           "src/kernels/gemm_kernels_q4k_q8k_vnni.c",
-          "version/v8/src/ck_parallel_prefill_v8.c"
+          "version/v8/src/ck_parallel_prefill_v8.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ],
         "variants": [
           {
@@ -132677,7 +132716,8 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_q4k_q8k_llama_packed.cpp"
+          "unittest/test_q4k_q8k_llama_packed.cpp",
+          "tests/test_v8_quantized_leaf_replay.py"
         ],
         "bench": [
           "unittest/test_provider_matrix.py",
@@ -132734,6 +132774,11 @@
             "source": "dim:_input_dim"
           }
         ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
       },
       "name": "gemm_nt_q4_k_q8_k",
       "_source_file": "gemm_nt_q4_k_q8_k.json"
@@ -132842,7 +132887,9 @@
         "c_declaration": "void gemm_nt_q4_k_q8_k_decode_m2(const void *A_q8, const void *B, const float *bias, float *C, int M, int N, int K);",
         "sources": [
           "version/v8/src/ck_parallel_prefill_v8.c",
-          "src/kernels/gemm_kernels_q4k_q8k_vnni.c"
+          "src/kernels/gemm_kernels_q4k_q8k_vnni.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "call_abi": {
@@ -132895,10 +132942,16 @@
       "tests": {
         "unit": [
           "tests/test_v8_q4k_decode_m2.py",
-          "tests/test_v8_two_row_batch_decode.py"
+          "tests/test_v8_two_row_batch_decode.py",
+          "tests/test_v8_quantized_leaf_replay.py"
         ]
       },
       "notes": "Opt-in generated two-row decode provider. Reuses the M=1 weight-identity cache; does not alter ordinary prefill or one-row decode selection. Packed-cache allocation failure follows the existing M=1 abort contract.",
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
       "name": "gemm_nt_q4_k_q8_k_decode_m2",
       "_source_file": "gemm_nt_q4_k_q8_k_decode_m2.json"
     },
@@ -133221,7 +133274,8 @@
     {
       "tests": {
         "unit": [
-          "tests/test_v8_circuit_providers.py"
+          "tests/test_v8_circuit_providers.py",
+          "tests/test_v8_quantized_leaf_replay.py"
         ]
       },
       "id": "gemm_nt_q5_0",
@@ -133326,6 +133380,11 @@
             "source": "dim:_input_dim"
           }
         ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
       },
       "name": "gemm_nt_q5_0",
       "_source_file": "gemm_nt_q5_0.json"
@@ -133505,7 +133564,8 @@
       "tests": {
         "unit": [
           "unittest/test_gemm.py",
-          "unittest/test_q5_0_q8_0_prefill_tiles.py"
+          "unittest/test_q5_0_q8_0_prefill_tiles.py",
+          "tests/test_v8_quantized_leaf_replay.py"
         ],
         "bench": [
           "unittest/test_provider_matrix.py",
@@ -133561,6 +133621,11 @@
             "source": "dim:_input_dim"
           }
         ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
       },
       "name": "gemm_nt_q5_0_q8_0",
       "_source_file": "gemm_nt_q5_0_q8_0.json"
@@ -135251,7 +135316,9 @@
         "c_declaration": "void gemm_nt_q5_1_q8_1_parallel_dispatch(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);",
         "sources": [
           "src/kernels/gemm_kernels_q5_1_q8_1.c",
-          "version/v8/src/ck_parallel_prefill_v8.c"
+          "version/v8/src/ck_parallel_prefill_v8.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ],
         "variants": [
           {
@@ -135373,7 +135440,8 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_q5_1_q8_1_prefill_m4.py"
+          "unittest/test_q5_1_q8_1_prefill_m4.py",
+          "tests/test_v8_quantized_leaf_replay.py"
         ],
         "parity": [
           {
@@ -135389,6 +135457,11 @@
         ]
       },
       "notes": "Gemma-sensitive Q5_1 prefill. AVX2 candidates unpack each weight block once for up to eight activation rows while retaining the established Q8_1 bytes and per-output reduction order.",
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
       "name": "gemm_nt_q5_1",
       "_source_file": "gemm_nt_q5_1.json"
     },
@@ -136432,7 +136505,10 @@
         "c_declaration": "void gemm_nt_q5_k_parallel_dispatch_with_scratch(const float *A, const void *B, const float *bias, float *C, int M, int N, int K, void *scratch, size_t scratch_bytes);",
         "sources": [
           "src/kernels/gemm_kernels_q5_k.c",
-          "version/v8/src/ck_parallel_prefill_v8.c"
+          "version/v8/src/ck_parallel_prefill_v8.c",
+          "src/ck_threadpool.c",
+          "src/kernels/gemm_kernels_q4k_q8k.c",
+          "src/ckernel_strict.c"
         ],
         "variants": [
           {
@@ -136688,7 +136764,8 @@
       "tests": {
         "unit": [
           "unittest/test_q5_k_q8_k_neon_parity.py",
-          "tests/test_v8_circuit_providers.py"
+          "tests/test_v8_circuit_providers.py",
+          "tests/test_v8_quantized_leaf_replay.py"
         ],
         "parity": [
           {
@@ -136699,6 +136776,11 @@
         ]
       },
       "notes": "GEMM adapter for Q5_K weights and FP32 input. Each FP32 activation row is quantized internally to canonical Q8_K before the llama-compatible Q5_K x Q8_K dot product. On AArch64, CK_ARM_Q5K_STRIDED=1 builds the row dot with eight strided NEON lanes. The SDOT default groups consecutive terms. Compare the strided dot against CK_DEBUG_Q5K_GENERIC_DOT=1 under the same compiler contraction policy.",
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
       "name": "gemm_nt_q5_k",
       "_source_file": "gemm_nt_q5_k.json"
     },
@@ -138098,7 +138180,8 @@
     {
       "tests": {
         "unit": [
-          "tests/test_v8_circuit_providers.py"
+          "tests/test_v8_circuit_providers.py",
+          "tests/test_v8_quantized_leaf_replay.py"
         ]
       },
       "id": "gemm_nt_q6_k",
@@ -138203,6 +138286,11 @@
             "source": "dim:_input_dim"
           }
         ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
       },
       "name": "gemm_nt_q6_k",
       "_source_file": "gemm_nt_q6_k.json"
@@ -138610,7 +138698,8 @@
       "tests": {
         "unit": [
           "unittest/test_q6k_q8k_parity.py",
-          "unittest/test_q6k_q8k_llama_production.cpp"
+          "unittest/test_q6k_q8k_llama_production.cpp",
+          "tests/test_v8_quantized_leaf_replay.py"
         ],
         "bench": [
           "unittest/test_provider_matrix.py"
@@ -138665,6 +138754,11 @@
             "source": "dim:_input_dim"
           }
         ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
       },
       "name": "gemm_nt_q6_k_q8_k",
       "_source_file": "gemm_nt_q6_k_q8_k.json"
@@ -140438,7 +140532,8 @@
     {
       "tests": {
         "unit": [
-          "tests/test_v8_circuit_providers.py"
+          "tests/test_v8_circuit_providers.py",
+          "tests/test_v8_quantized_leaf_replay.py"
         ]
       },
       "id": "gemm_nt_q8_0",
@@ -140543,6 +140638,11 @@
             "source": "dim:_input_dim"
           }
         ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
       },
       "name": "gemm_nt_q8_0",
       "_source_file": "gemm_nt_q8_0.json"
@@ -140859,7 +140959,8 @@
       "tests": {
         "unit": [
           "unittest/test_gemm_batch_int8.py",
-          "unittest/test_q8_0_q8_0_x4.py"
+          "unittest/test_q8_0_q8_0_x4.py",
+          "tests/test_v8_quantized_leaf_replay.py"
         ],
         "bench": [
           "tests/test_gemm_avx_bench.c",
@@ -140927,6 +141028,11 @@
             "source": "dim:_input_dim"
           }
         ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
       },
       "name": "gemm_nt_q8_0_q8_0",
       "_source_file": "gemm_nt_q8_0_q8_0.json"
@@ -141468,7 +141574,8 @@
     {
       "tests": {
         "unit": [
-          "tests/test_v8_circuit_providers.py"
+          "tests/test_v8_circuit_providers.py",
+          "tests/test_v8_quantized_leaf_replay.py"
         ]
       },
       "id": "gemm_nt_q8_0_q8_0_contract",
@@ -141546,7 +141653,8 @@
         "c_declaration": "void gemm_nt_q8_0_q8_0_contract(const float *A, const void *B, const float *bias, float *C, int M, int N, int K);",
         "sources": [
           "src/kernels/gemm_kernels_q8_0_q8_0_contract.c",
-          "src/kernels/gemm_kernels_q8_0.c"
+          "src/kernels/gemm_kernels_q8_0.c",
+          "src/ckernel_strict.c"
         ]
       },
       "numerical_capabilities": [
@@ -141617,6 +141725,11 @@
         ]
       },
       "notes": "Opt-in contract path: internally quantizes FP32 activations to Q8_0 before compute.",
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
       "name": "gemm_nt_q8_0_q8_0_contract",
       "_source_file": "gemm_nt_q8_0_q8_0_contract.json"
     },
@@ -147843,7 +147956,8 @@
     {
       "tests": {
         "unit": [
-          "tests/test_v8_circuit_providers.py"
+          "tests/test_v8_circuit_providers.py",
+          "tests/test_v8_dense_leaf_replay.py"
         ]
       },
       "id": "gemv_bf16",
@@ -147895,7 +148009,9 @@
         "function": "gemv_bf16_parallel_dispatch",
         "c_declaration": "void gemv_bf16_parallel_dispatch(float *y, const void *W, const float *x, int M, int K);",
         "sources": [
-          "src/kernels/gemm_kernels_bf16.c"
+          "src/kernels/gemm_kernels_bf16.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "modes": {
@@ -147968,7 +148084,8 @@
     {
       "tests": {
         "unit": [
-          "tests/test_v8_circuit_providers.py"
+          "tests/test_v8_circuit_providers.py",
+          "tests/test_v8_dense_leaf_replay.py"
         ]
       },
       "id": "gemv_bf16_bf16_storage",
@@ -148033,7 +148150,9 @@
         "function": "gemv_bf16_bf16_storage_parallel_dispatch",
         "c_declaration": "void gemv_bf16_bf16_storage_parallel_dispatch(float *y, const void *W, const float *x, int M, int K);",
         "sources": [
-          "src/kernels/gemm_kernels_bf16.c"
+          "src/kernels/gemm_kernels_bf16.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ]
       },
       "modes": {
@@ -149127,7 +149246,8 @@
     {
       "tests": {
         "unit": [
-          "tests/test_v8_circuit_providers.py"
+          "tests/test_v8_circuit_providers.py",
+          "tests/test_v8_quantized_leaf_replay.py"
         ]
       },
       "id": "gemv_fused_q5_0_bias",
@@ -149238,6 +149358,11 @@
             "source": "dim:_input_dim"
           }
         ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
       },
       "name": "gemv_fused_q5_0_bias",
       "_source_file": "gemv_fused_q5_0_bias.json"
@@ -149510,7 +149635,8 @@
     {
       "tests": {
         "unit": [
-          "tests/test_v8_circuit_providers.py"
+          "tests/test_v8_circuit_providers.py",
+          "tests/test_v8_quantized_leaf_replay.py"
         ]
       },
       "id": "gemv_fused_q8_0_bias",
@@ -149607,6 +149733,11 @@
             "source": "dim:_input_dim"
           }
         ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
       },
       "name": "gemv_fused_q8_0_bias",
       "_source_file": "gemv_fused_q8_0_bias.json"
@@ -151609,7 +151740,8 @@
     {
       "tests": {
         "unit": [
-          "tests/test_v8_circuit_providers.py"
+          "tests/test_v8_circuit_providers.py",
+          "tests/test_v8_quantized_leaf_replay.py"
         ]
       },
       "id": "gemv_q4_k",
@@ -151667,7 +151799,8 @@
         "function": "gemv_q4_k",
         "c_declaration": "void gemv_q4_k(float *y, const void *W, const float *x, int M, int K);",
         "sources": [
-          "src/kernels/gemm_kernels_q4k.c"
+          "src/kernels/gemm_kernels_q4k.c",
+          "src/kernels/gemm_kernels_q4k_q8k.c"
         ]
       },
       "notes": "GEMV for Q4_K weights with FP32 activation input. No activation quantization needed.",
@@ -151697,6 +151830,11 @@
             "source": "dim:_input_dim"
           }
         ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
       },
       "name": "gemv_q4_k",
       "_source_file": "gemv_q4_k.json"
@@ -152484,7 +152622,10 @@
         "function": "gemv_q4_k_q8_k_repacked_parallel_dispatch",
         "c_declaration": "void gemv_q4_k_q8_k_repacked_parallel_dispatch(float *y, const void *W, const void *x_q8, int M, int K);",
         "sources": [
-          "version/v8/src/ck_parallel_prefill_v8.c"
+          "version/v8/src/ck_parallel_prefill_v8.c",
+          "src/kernels/gemm_kernels_q4k_q8k_vnni.c",
+          "src/ck_threadpool.c",
+          "src/ckernel_strict.c"
         ],
         "variants": [
           {
@@ -152516,7 +152657,8 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_q4k_q8k_llama_packed.cpp"
+          "unittest/test_q4k_q8k_llama_packed.cpp",
+          "tests/test_v8_quantized_leaf_replay.py"
         ],
         "bench": [
           "unittest/test_provider_matrix.py"
@@ -152557,6 +152699,11 @@
             "source": "dim:_input_dim"
           }
         ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
       },
       "name": "gemv_q4_k_q8_k",
       "_source_file": "gemv_q4_k_q8_k.json"
@@ -154268,7 +154415,8 @@
       },
       "tests": {
         "unit": [
-          "unittest/test_quant_kernels.py"
+          "unittest/test_quant_kernels.py",
+          "tests/test_v8_quantized_leaf_replay.py"
         ],
         "bench": [
           "unittest/test_provider_matrix.py"
@@ -154309,6 +154457,11 @@
             "source": "dim:_input_dim"
           }
         ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
       },
       "name": "gemv_q5_0",
       "_source_file": "gemv_q5_0.json"
@@ -155343,7 +155496,8 @@
       "tests": {
         "unit": [
           "unittest/fusion/test_gemv_fused_quant_bias.py",
-          "unittest/test_gemv_kernels_comprehensive.py"
+          "unittest/test_gemv_kernels_comprehensive.py",
+          "tests/test_v8_quantized_leaf_replay.py"
         ],
         "bench": [
           "unittest/test_provider_matrix.py"
@@ -155384,6 +155538,11 @@
             "source": "dim:_input_dim"
           }
         ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
       },
       "name": "gemv_q5_0_q8_0",
       "_source_file": "gemv_q5_0_q8_0.json"
@@ -157517,7 +157676,8 @@
     {
       "tests": {
         "unit": [
-          "tests/test_v8_circuit_providers.py"
+          "tests/test_v8_circuit_providers.py",
+          "tests/test_v8_quantized_leaf_replay.py"
         ]
       },
       "id": "gemv_q6_k",
@@ -157605,6 +157765,11 @@
             "source": "dim:_input_dim"
           }
         ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
       },
       "name": "gemv_q6_k",
       "_source_file": "gemv_q6_k.json"
@@ -157758,7 +157923,8 @@
         "function": "gemv_q6_k_q8_k",
         "c_declaration": "void gemv_q6_k_q8_k(float *y, const void *W, const void *x_q8, int M, int K);",
         "sources": [
-          "src/kernels/gemm_kernels_q6k_q8k.c"
+          "src/kernels/gemm_kernels_q6k_q8k.c",
+          "src/ckernel_strict.c"
         ],
         "variants": [
           {
@@ -157824,7 +157990,8 @@
       "tests": {
         "unit": [
           "unittest/test_q6k_q8k_parity.py",
-          "unittest/test_q6k_q8k_llama_production.cpp"
+          "unittest/test_q6k_q8k_llama_production.cpp",
+          "tests/test_v8_quantized_leaf_replay.py"
         ],
         "bench": [
           "unittest/test_provider_matrix.py"
@@ -157865,6 +158032,11 @@
             "source": "dim:_input_dim"
           }
         ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
       },
       "name": "gemv_q6_k_q8_k",
       "_source_file": "gemv_q6_k_q8_k.json"
@@ -159027,7 +159199,8 @@
     {
       "tests": {
         "unit": [
-          "tests/test_v8_circuit_providers.py"
+          "tests/test_v8_circuit_providers.py",
+          "tests/test_v8_quantized_leaf_replay.py"
         ]
       },
       "id": "gemv_q8_0",
@@ -159114,6 +159287,11 @@
             "source": "dim:_input_dim"
           }
         ]
+      },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
       },
       "name": "gemv_q8_0",
       "_source_file": "gemv_q8_0.json"
@@ -160137,7 +160315,8 @@
       },
       "tests": {
         "unit": [
-          "unittest/fusion/test_gemv_fused_quant_bias.py"
+          "unittest/fusion/test_gemv_fused_quant_bias.py",
+          "tests/test_v8_quantized_leaf_replay.py"
         ],
         "bench": [
           "unittest/test_provider_matrix.py"
@@ -160179,13 +160358,19 @@
           }
         ]
       },
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
       "name": "gemv_q8_0_q8_0",
       "_source_file": "gemv_q8_0_q8_0.json"
     },
     {
       "tests": {
         "unit": [
-          "tests/test_v8_circuit_providers.py"
+          "tests/test_v8_circuit_providers.py",
+          "tests/test_v8_quantized_leaf_replay.py"
         ]
       },
       "id": "gemv_q8_0_q8_0_contract",
@@ -160246,7 +160431,8 @@
         "c_declaration": "void gemv_q8_0_q8_0_contract(float *y, const void *W, const float *x, int M, int K);",
         "sources": [
           "src/kernels/gemm_kernels_q8_0_q8_0_contract.c",
-          "src/kernels/gemm_kernels_q8_0.c"
+          "src/kernels/gemm_kernels_q8_0.c",
+          "src/ckernel_strict.c"
         ]
       },
       "numerical_capabilities": [
@@ -160308,6 +160494,11 @@
         ]
       },
       "notes": "Opt-in contract path: internally quantizes FP32 activations to Q8_0 before compute.",
+      "modes": {
+        "inference": true,
+        "training": false,
+        "backward": false
+      },
       "name": "gemv_q8_0_q8_0_contract",
       "_source_file": "gemv_q8_0_q8_0_contract.json"
     },

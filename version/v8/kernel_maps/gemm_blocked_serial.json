@@ -88,7 +88,10 @@
     "function": "gemm_blocked_serial",
     "c_declaration": "void gemm_blocked_serial(const float *A, const float *B, const float *bias, float *C, int M, int N, int K);",
     "sources": [
-      "src/kernels/gemm_kernels.c"
+      "src/kernels/gemm_kernels.c",
+      "src/ckernel_strict.c",
+      "src/kernels/gemm_microkernel.c",
+      "src/cpu_features.c"
     ],
     "variants": [
       {
@@ -120,7 +123,8 @@
   },
   "tests": {
     "unit": [
-      "unittest/test_gemm.py"
+      "unittest/test_gemm.py",
+      "tests/test_v8_dense_leaf_replay.py"
     ],
     "bench": [
       "unittest/test_provider_matrix.py"
@@ -170,5 +174,10 @@
       }
     ],
     "last_token_dispatch": "preserve_provider"
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
   }
 }

@@ -1,7 +1,8 @@
 {
   "tests": {
     "unit": [
-      "tests/test_v8_circuit_providers.py"
+      "tests/test_v8_circuit_providers.py",
+      "tests/test_v8_quantized_leaf_replay.py"
     ]
   },
   "id": "gemv_q4_k",
@@ -59,7 +60,8 @@
     "function": "gemv_q4_k",
     "c_declaration": "void gemv_q4_k(float *y, const void *W, const float *x, int M, int K);",
     "sources": [
-      "src/kernels/gemm_kernels_q4k.c"
+      "src/kernels/gemm_kernels_q4k.c",
+      "src/kernels/gemm_kernels_q4k_q8k.c"
     ]
   },
   "notes": "GEMV for Q4_K weights with FP32 activation input. No activation quantization needed.",
@@ -89,5 +91,10 @@
         "source": "dim:_input_dim"
       }
     ]
+  },
+  "modes": {
+    "inference": true,
+    "training": false,
+    "backward": false
   }
 }
