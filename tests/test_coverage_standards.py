@@ -154,3 +154,45 @@ def test_logical_replay_does_not_certify_order():
     report = sample()
     report["maps"][0].update(reduction="logical_only:gemm/dot:k", reduction_replay="case")
     assert standards.check(report, [], strict=True)
+
+
+def test_training_requires_linked_calls_in_one_certified_build():
+    from scripts.contract_replays import verify_gradients
+    edge = ("f", "vjp", "b")
+    cases = {edge: "case"}
+    providers = {"f": {"calls": 1}, "b": {"calls": 1}}
+    build = dict(build="library", phase="training", providers=providers, gradient_edges=[edge])
+    def check(*builds):
+        records = [dict(test="case", revision="head", builds=builds)]
+        return verify_gradients(cases, {"case"}, records, "head")
+    assert check(build)[0]["build"] == "library"
+    for invalid in (dict(gradient_edges=[]), dict(phase="prefill"), dict(build=""),
+                    dict(gradient_edges=[("f", "other", "b")])):
+        with pytest.raises(ValueError, match="connected native gradient"):
+            check(dict(build, **invalid))
+    with pytest.raises(ValueError, match="connected native gradient"):
+        check(dict(build, providers={"f": {"calls": 1}}),
+              dict(build, build="second", providers={"b": {"calls": 1}}))
+
+
+def test_changed_arithmetic_and_new_gradient_debt_require_evidence():
+    from scripts.contract_replays import check_changes
+    edge = ("f", "vjp", "b")
+    check_changes({edge: "-"}, {edge: "-"}, [], [], {})
+    for before in ({}, {edge: "passed_case"}):
+        with pytest.raises(ValueError, match="new training pair"):
+            check_changes(before, {edge: "-"}, [], [], {})
+    old = ["c", "op", "prefill", "arithmetic", "provider", "bringup"]
+    new = [*old[:-1], "production"]
+    with pytest.raises(ValueError, match="changed numerical selection"):
+        check_changes({}, {}, [old], [new], {})
+    check_changes({}, {}, [old], [new], {("selection", *new[:3]): {}})
+
+
+def test_retained_production_scopes_cannot_drop_replays():
+    from scripts.contract_replays import check_changes
+    row = ["c", "op", "decode", "arithmetic", "provider", "production"]
+    with pytest.raises(ValueError, match="lost selection"):
+        check_changes({}, {}, [row], [row], {}, old_requests=[row])
+    with pytest.raises(ValueError, match="lost reduction"):
+        check_changes({}, {}, [], [], {}, retained_reductions={"provider"})

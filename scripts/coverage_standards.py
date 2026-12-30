@@ -89,6 +89,7 @@ def scan(errors):
     for row in maps:
         row["replay"] = row["source"] in registered
     bindings = snapshot(coverage(), "v8_numerical_coverage.tsv", errors)
+    gradient_cases = contract_replays.check_gradients(ROOT, providers, consumers)
     required = contract_replays.requirements(ROOT)
     contract_replays.check_inventory(required, providers, consumers, reductions, bindings)
     for row in maps:
@@ -113,7 +114,10 @@ def scan(errors):
                              production=modes["production"], bringup=modes["bringup"],
                              explicit=edges["explicit_count"], missing_edges=edges["missing"],
                              missing_reductions=sites))
-    return dict(maps=maps, circuits=circuits, bindings=bindings)
+    return dict(maps=maps, circuits=circuits, bindings=bindings, gradients=[
+        dict(forward=fwd, rule=rule, backward=bwd, test=None if test == "-" else test)
+        for (fwd, rule, bwd), test in gradient_cases.items()
+    ])
 
 
 def gaps(report):
@@ -148,6 +152,8 @@ def check(report, baseline, strict=False):
             errors.append(f"{row['id']}: indexed generated replay required")
         if not row["owned_abi"]:
             errors.append(f"{row['id']}: map-owned call ABI required even on the baseline")
+    if strict and any(not edge["test"] for edge in report.get("gradients", [])):
+        errors.append("Strict mode requires connected training replays")
     if strict and (found or any(m["reduction"] == "undeclared" or
                                m["reduction"].startswith("logical_only:") for m in report["maps"])
                    or any(c["missing_reductions"] or c["bringup"] for c in report["circuits"])):
@@ -176,6 +182,9 @@ def markdown(report, errors):
         ("Numerical comparison registered", maps, "oracle")]:
         n = sum(bool(r[key]) and r[key] != "undeclared" for r in rows)
         lines.append(f"| {label} | {n} | {len(rows)-n} | {len(rows)} |")
+    gradients = report.get("gradients", [])
+    paired = sum(bool(edge["test"]) for edge in gradients)
+    lines.append(f"| Registered forward and backward pairs in one training build | {paired} | {len(gradients)-paired} | {len(gradients)} |")
     logical = sum(r["reduction"].startswith("logical_only:") for r in governed)
     tracked = [r for r in governed if r["reduction"].startswith("logical_only:")]
     bound = sum(bool(r.get("reduction_replay")) for r in tracked)
@@ -194,6 +203,13 @@ def markdown(report, errors):
         name = c["id"] + (" (*)" if c["components"] else "")
         lines.append(f"| `{name}` | " + " | ".join(map(str, counts)) + " |")
     lines.append("| Total across circuits | " + " | ".join(str(totals[i]) for i in range(7)) + " |")
+    if gradients:
+        lines.extend(["", "### Declared training provider pairs", "",
+                      "| Forward | Gradient rule | Backward | Registered training case |",
+                      "|---|---|---|---|"])
+        for edge in gradients:
+            case = edge["test"] or "Outstanding"
+            lines.append(f"| {edge['forward']} | {edge['rule']} | {edge['backward']} | {case} |")
     lines.extend(["", "See maps.csv and standards.json for individual maps, bindings, ports and reduction sites.", ""])
     return "\n".join(lines)
 
