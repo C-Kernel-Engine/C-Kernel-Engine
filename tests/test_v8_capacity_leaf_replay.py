@@ -39,7 +39,7 @@ def _case(name):
 ])
 def test_capacity_leaf(tmp_path, provider):
     from tests.test_v8_decision_provider_replay import _provider_call
-    from version.v8.scripts.cross_provider_replay_v8 import replay_cross
+    from tests.cross_provider_replay_v8 import replay_cross
 
     dims, expected = _case(provider)
     params = []
